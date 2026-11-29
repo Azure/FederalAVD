@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "15534093749982439992"
+      "templateHash": "16271322557933950011"
     }
   },
   "definitions": {
@@ -8013,7 +8013,7 @@
     "resolvedNetworking": "[__bicep.resolveFunctionAppNetworking(parameters('paasNetworking'))]",
     "storagePublicNetworkAccess": "[variables('resolvedNetworking').storage.publicNetworkAccess]",
     "storagePermittedIPs": "[variables('resolvedNetworking').storage.permittedIPs]",
-    "storageServiceEndpointSubnetResourceIds": "[variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds]",
+    "storageServiceEndpointSubnetResourceIds": "[if(and(and(and(equals(variables('storagePublicNetworkAccess'), 'EnabledWithRestrictions'), not(variables('storagePrivateEndpoint'))), not(empty(trim(parameters('functionAppDelegatedSubnetResourceId'))))), not(contains(map(variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds, lambda('id', toLower(trim(lambdaVariables('id'))))), toLower(trim(parameters('functionAppDelegatedSubnetResourceId')))))), fail('paasNetworking.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.'), variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds)]",
     "storagePrivateEndpoint": "[variables('resolvedNetworking').storage.privateEndpoint]",
     "functionAppPublicNetworkAccess": "[variables('resolvedNetworking').functionApp.publicNetworkAccess]",
     "functionAppPermittedIPs": "[variables('resolvedNetworking').functionApp.permittedIPs]",

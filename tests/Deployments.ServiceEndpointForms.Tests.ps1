@@ -251,6 +251,113 @@ Describe 'Session Host Replacer grouped networking outputs' {
         $replacerForm = Get-Content (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\uiFormDefinition.json') -Raw |
             ConvertFrom-Json -AsHashtable
         $outputs = $replacerForm.view.outputs.parameters
+        $infrastructure = $replacerForm.view.properties.steps | Where-Object name -eq infrastructure
+        $dnsSection = $infrastructure.elements | Where-Object name -eq privateDns
+    }
+
+    It 'uses one VNet, one DNS block, and Boolean checkboxes without prerequisite fields' {
+        $controls = @($infrastructure.elements) + @($infrastructure.elements.elements)
+        @($controls | Where-Object name -eq virtualNetwork).Count | Should -Be 1
+        $controls.name | Should -Not -Contain 'privateEndpointVirtualNetwork'
+        $controls.name | Should -Not -Contain 'privateEndpointSubnetsApi'
+        @($controls | Where-Object { $_.name -match 'Prerequisite$' }).Count | Should -Be 0
+        @($controls | Where-Object name -eq enablePrivateDNSIntegration).Count | Should -Be 1
+        @($dnsSection.elements | Where-Object type -eq 'Microsoft.Common.SubscriptionSelector').Count | Should -Be 1
+        foreach ($name in @('enableVnetIntegration', 'storagePrivateEndpoint', 'functionAppPrivateEndpoint', 'enablePrivateDNSIntegration')) {
+            $control = $controls | Where-Object name -eq $name
+            $control.type | Should -BeExactly 'Microsoft.Common.CheckBox'
+            $control.defaultValue | Should -BeTrue
+            $control.constraints.required | Should -Not -BeTrue
+        }
+        $names = @($infrastructure.elements.name)
+        [array]::IndexOf($names, 'paasConnectivity') | Should -BeLessThan ([array]::IndexOf($names, 'virtualNetwork'))
+        @($controls | Where-Object { $_.name -match 'PrivateDnsZone$' }).Count | Should -Be 3
+    }
+
+    It 'shows the external DNS warning only after integration is explicitly unchecked' {
+        $fixture = New-FormFixture 'infrastructure'
+        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Private'
+        $warning = $dnsSection.elements | Where-Object name -eq externalDnsInfo
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        foreach ($enabled in @($true, $false)) {
+            Set-CuiValue $fixture "steps('infrastructure').privateDns.enablePrivateDNSIntegration" $enabled
+            Invoke-CuiExpression $warning.visible $fixture | Should -Be (-not $enabled)
+        }
+    }
+
+    It 'places each public allowlist immediately after its owning Custom controls' {
+        $names = @($infrastructure.elements.name)
+        foreach ($family in @('storage', 'functionApp')) {
+            [array]::IndexOf($names, "${family}ServiceEndpointAccess") |
+                Should -Be ([array]::IndexOf($names, "${family}PublicNetworking") + 1)
+            $section = $infrastructure.elements | Where-Object name -eq "${family}ServiceEndpointAccess"
+            foreach ($mode in @('Disabled', 'Enabled', 'EnabledWithRestrictions')) {
+                $fixture = New-FormFixture 'infrastructure'
+                Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Custom'
+                Set-CuiValue $fixture "steps('infrastructure').${family}PublicNetworking.${family}PublicNetworkAccess" $mode
+                $expected = $mode -eq 'EnabledWithRestrictions'
+                Invoke-CuiExpression $section.visible $fixture | Should -Be $expected
+                foreach ($name in @("${family}PermittedIPs", "${family}ServiceEndpointSubnets")) {
+                    $control = $section.elements | Where-Object name -eq $name
+                    Invoke-CuiExpression $control.visible $fixture | Should -Be $expected
+                }
+            }
+        }
+    }
+
+    It 'flags missing explicit outbound authorization only for the restricted public Storage path' {
+        $section = $infrastructure.elements | Where-Object name -eq storageServiceEndpointAccess
+        $warning = $section.elements | Where-Object name -eq outboundSubnetWarning
+        $warning.options.style | Should -BeExactly 'Error'
+        $fixture = New-FormFixture 'infrastructure'
+        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $true
+        Set-CuiValue $fixture "steps('infrastructure').functionAppOutboundSubnet" '/OUTBOUND'
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('/other')
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('/other', '/outbound')
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets" @()
+        Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $false
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $true
+        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Custom'
+        Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.storagePrivateEndpoint" $true
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.storagePrivateEndpoint" $false
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+    }
+
+    It 'requires outbound selection for private runtime storage independently of the optional switch' {
+        $fixture = New-FormFixture 'infrastructure'
+        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Private'
+        Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $false
+        Set-CuiValue $fixture "steps('infrastructure').functionAppOutboundSubnet" '/delegated-subnet'
+        $control = $infrastructure.elements | Where-Object name -eq functionAppOutboundSubnet
+        Invoke-CuiExpression $control.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $fixture | Should -BeExactly '/delegated-subnet'
+    }
+
+    It 'shares one subnet inventory and accepts any matching outbound delegation' {
+        $fixture = New-FormFixture 'infrastructure'
+        Set-CuiValue $fixture "steps('infrastructure').subnetsApi.value" @(
+            @{ name = 'outbound'; id = '/outbound'; properties = @{ delegations = @(
+                @{ properties = @{ serviceName = 'Other.Service' } }
+                @{ properties = @{ serviceName = 'Microsoft.Web/serverFarms' } }
+            ) } }
+            @{ name = 'private'; id = '/private'; properties = @{} }
+        )
+        Set-CuiValue $fixture "steps('infrastructure').functionAppOutboundSubnet" '/outbound'
+        $outbound = $infrastructure.elements | Where-Object name -eq functionAppOutboundSubnet
+        $placement = $infrastructure.elements | Where-Object name -eq privateEndpointSubnets
+        $private = $placement.elements | Where-Object name -eq privateEndpointSubnet
+        (Invoke-CuiExpression $outbound.constraints.allowedValues $fixture -PortalLambdaScope).value | Should -BeExactly '/outbound'
+        (Invoke-CuiExpression $private.constraints.allowedValues $fixture -PortalLambdaScope).value.id | Should -BeExactly '/private'
+        Set-CuiValue $fixture "steps('infrastructure').subnetsApi.value" $null
+        (Invoke-CuiExpression $outbound.constraints.allowedValues $fixture -PortalLambdaScope).Count | Should -Be 0
+        (Invoke-CuiExpression $private.constraints.allowedValues $fixture -PortalLambdaScope).Count | Should -Be 0
     }
 
     It 'preserves complete typed objects for <Scenario>' -TestCases @(
@@ -264,17 +371,17 @@ Describe 'Session Host Replacer grouped networking outputs' {
         Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.storagePrivateEndpoint" $false
         Set-CuiValue $fixture "steps('infrastructure').functionAppPrivateNetworking.functionAppPrivateEndpoint" $true
         Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.privateEndpointSubnet.id" '/selected-subnet'
+        Set-CuiValue $fixture "steps('infrastructure').privateDns.enablePrivateDNSIntegration" $true
         foreach ($family in @('storage', 'functionApp')) {
-            Set-CuiValue $fixture "steps('infrastructure').${family}PrivateNetworking.enablePrivateDNSIntegration" $true
             Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PermittedIPs" @(
                 @{ ipAddress = '203.0.113.1' }, @{ ipAddress = '' }
             )
             Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}ServiceEndpointSubnets" @('/allowed-subnet', '')
         }
         $zone = '/zone\with"quotes'
-        Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.blobPrivateDnsZone" $zone
-        Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.tablePrivateDnsZone" '/table-zone'
-        Set-CuiValue $fixture "steps('infrastructure').functionAppPrivateNetworking.websitesPrivateDnsZone" '/websites-zone'
+        Set-CuiValue $fixture "steps('infrastructure').privateDns.blobPrivateDnsZone" $zone
+        Set-CuiValue $fixture "steps('infrastructure').privateDns.tablePrivateDnsZone" '/table-zone'
+        Set-CuiValue $fixture "steps('infrastructure').privateDns.websitesPrivateDnsZone" '/websites-zone'
 
         $network = Invoke-CuiExpression $outputs.paasNetworking $fixture -PortalLambdaScope
         @($network.Keys | Sort-Object) | Should -Be @('functionApp', 'privateEndpoint', 'publicNetworkAccess', 'storage')
@@ -553,8 +660,13 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
             }
             $choiceSection = if ($Folder -in @('hostpools', 'automatedHostPools')) { $sections["${service}Networking"] } else { $sections["${service}${privateSectionSuffix}"] }
             $privateToggle = $choiceSection.elements | Where-Object name -eq "${service}PrivateEndpoint"
-            $privateToggle.constraints.allowedValues.value | Should -Contain $true
-            $privateToggle.constraints.allowedValues.value | Should -Contain $false
+            if ($Folder -eq 'add-ons\sessionHostReplacer') {
+                $privateToggle.type | Should -BeExactly 'Microsoft.Common.CheckBox'
+                $privateToggle.defaultValue | Should -BeTrue
+            } else {
+                $privateToggle.constraints.allowedValues.value | Should -Contain $true
+                $privateToggle.constraints.allowedValues.value | Should -Contain $false
+            }
             $privatePrefix = if ($Folder -in @('hostpools', 'automatedHostPools')) { "steps('$Step').${service}Networking" } else { "steps('$Step').${service}${privateSectionSuffix}" }
             Set-CuiValue $fixture "$privatePrefix.privateEndpointSubnet.id" "/private/$service/subnet"
             Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.privateEndpointSubnet.id" "/private/$service/subnet"
@@ -591,8 +703,13 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
                 $dnsApi = $privateSection.elements | Where-Object name -eq privateDnsZonesApi
                 $dnsPrefix = $prefix
             }
+            if ($Folder -eq 'add-ons\sessionHostReplacer') {
+                $privateSection = $sections.privateDns
+                $dnsApi = $privateSection.elements | Where-Object name -eq privateDnsZonesApi
+                $dnsPrefix = "steps('$Step').privateDns"
+            }
             Set-CuiValue $fixture "$prefix.${service}PrivateEndpoint" $true
-            Set-CuiValue $fixture "$prefix.enablePrivateDNSIntegration" $true
+            Set-CuiValue $fixture "$dnsPrefix.enablePrivateDNSIntegration" $true
             $dnsControls = @($privateSection.elements | Where-Object {
                 $_.type -eq 'Microsoft.Common.DropDown' -and
                 $_.constraints.allowedValues -match ([regex]::Escape("$dnsPrefix.$($dnsApi.name).value"))
@@ -719,8 +836,18 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
             $private = "steps('$Step').${service}${privateSectionSuffix}"
             $endpointReference = if ($Folder -in @('hostpools', 'automatedHostPools')) { "steps('$Step').${service}Networking.${service}PrivateEndpoint" } else { "$private.${service}PrivateEndpoint" }
             Set-CuiValue $fixture $endpointReference $true
+            $zoneSection = $sections["${service}${privateSectionSuffix}"]
+            if ($Folder -eq 'add-ons\sessionHostReplacer') {
+                $private = "steps('$Step').privateDns"
+                $zoneSection = $sections.privateDns
+            }
             Set-CuiValue $fixture "$private.enablePrivateDNSIntegration" $true
-            $zones = @($sections["${service}${privateSectionSuffix}"].elements | Where-Object { $_.name -match 'PrivateDnsZone$' })
+            $zones = @($zoneSection.elements | Where-Object {
+                $_.name -match 'PrivateDnsZone$' -and
+                ($Folder -ne 'add-ons\sessionHostReplacer' -or
+                    ($service -eq 'storage' -and $_.name -in @('blobPrivateDnsZone', 'tablePrivateDnsZone')) -or
+                    ($service -eq 'functionApp' -and $_.name -eq 'websitesPrivateDnsZone'))
+            })
             foreach ($zone in $zones) {
                 $parameter = "$($zone.name)ResourceId"
                 $form.view.outputs.parameters[$parameter] | Should -Match ([regex]::Escape("$private.$($zone.name)"))
@@ -792,7 +919,10 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
         if ('functionApp' -notin $Services) { return }
         $control = $sections.functionAppServiceEndpointAccess.elements | Where-Object name -eq functionAppServiceEndpointSubnets
         $control.toolTip | Should -Match 'inbound.*not outbound'
-        $form.view.outputs.parameters.functionAppDelegatedSubnetResourceId | Should -Not -Match 'PublicNetworking|PrivateNetworking|ServiceEndpointAccess'
+        $form.view.outputs.parameters.functionAppDelegatedSubnetResourceId | Should -Not -Match 'PublicNetworking|functionAppPrivateNetworking|ServiceEndpointAccess'
+        if ($Folder -eq 'add-ons\sessionHostReplacer') {
+            Set-CuiValue $fixture "steps('$Step').storagePrivateNetworking.storagePrivateEndpoint" $false
+        }
         $integration = if ($Folder -eq 'add-ons\sessionHostReplacer') {
             "steps('$Step').enableVnetIntegration"
         } else {

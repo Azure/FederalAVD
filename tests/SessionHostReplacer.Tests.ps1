@@ -48,6 +48,85 @@ Describe 'Session Host Replacer Portal initialization' {
     }
 }
 
+Describe 'Session Host Replacer outbound Storage authorization' {
+    BeforeAll {
+        $source = Get-Content -LiteralPath $bicepPath -Raw
+        $expression = [regex]::Match($source, '(?ms)^var storageServiceEndpointSubnetResourceIds = (.*?)\r?\nvar storagePrivateEndpoint').Groups[1].Value.Trim()
+        if (-not $expression) { throw 'Replacer outbound Storage validation expression was not found.' }
+        $command = Get-Command bicep -ErrorAction SilentlyContinue
+        $configRoot = if ($env:AZURE_CONFIG_DIR) { $env:AZURE_CONFIG_DIR } else { Join-Path $HOME '.azure' }
+        $binaryName = if ($env:OS -eq 'Windows_NT') { 'bicep.exe' } else { 'bicep' }
+        $bicep = if ($command) { $command.Source } else { Join-Path $configRoot "bin\$binaryName" }
+        if (-not (Test-Path -LiteralPath $bicep)) { throw 'Bicep CLI is required for outbound Storage authorization tests.' }
+        [IO.File]::WriteAllText((Join-Path $TestDrive 'bicepconfig.json'), '{"experimentalFeaturesEnabled":{"localDeploy":true}}')
+        $fixture = @"
+targetScope = 'local'
+param storagePublicNetworkAccess string = 'EnabledWithRestrictions'
+param storagePrivateEndpoint bool = false
+param functionAppDelegatedSubnetResourceId string = '/outbound'
+param allowedSubnets string[] = []
+var resolvedNetworking = {
+  storage: {
+    serviceEndpointSubnetResourceIds: allowedSubnets
+  }
+}
+var validatedSubnets = $expression
+output encodedResults string = base64(string(validatedSubnets))
+"@
+        [IO.File]::WriteAllText((Join-Path $TestDrive 'outbound.bicep'), $fixture)
+        function Invoke-ReplacerOutboundParameters($Mode, $PrivateEndpoint, $Outbound, $Allowed) {
+            $subnets = ($Allowed | ForEach-Object { "'$_'" }) -join ', '
+            $parameters = @"
+using './outbound.bicep'
+param storagePublicNetworkAccess = '$Mode'
+param storagePrivateEndpoint = $($PrivateEndpoint.ToString().ToLowerInvariant())
+param functionAppDelegatedSubnetResourceId = '$Outbound'
+param allowedSubnets = [$subnets]
+"@
+            $path = Join-Path $TestDrive "outbound-$([guid]::NewGuid().ToString('N')).bicepparam"
+            [IO.File]::WriteAllText($path, $parameters)
+            $raw = @(& $bicep local-deploy $path --format Json 2>&1)
+            [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $raw -join [Environment]::NewLine }
+        }
+    }
+
+    It 'preserves explicit subnet rules for <Name>' -TestCases @(
+        @{ Name = 'authorized outbound'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $false; Outbound = '/outbound'; Allowed = @('/other', '/outbound') }
+        @{ Name = 'case and whitespace differences'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $false; Outbound = ' /OUTBOUND '; Allowed = @(' /outbound ') }
+        @{ Name = 'private Storage path'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $true; Outbound = '/outbound'; Allowed = @('/other') }
+        @{ Name = 'disabled public access'; Mode = 'Disabled'; PrivateEndpoint = $false; Outbound = '/outbound'; Allowed = @() }
+        @{ Name = 'unrestricted public access'; Mode = 'Enabled'; PrivateEndpoint = $false; Outbound = '/outbound'; Allowed = @() }
+        @{ Name = 'no outbound integration'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $false; Outbound = ''; Allowed = @('/other') }
+    ) {
+        param($Name, $Mode, $PrivateEndpoint, $Outbound, $Allowed)
+        $result = Invoke-ReplacerOutboundParameters $Mode $PrivateEndpoint $Outbound $Allowed
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $encoded = ($result.Output | ConvertFrom-Json).outputs.encodedResults
+        $actual = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded)) | ConvertFrom-Json -NoEnumerate
+        ($actual | ConvertTo-Json -Compress -AsArray) | Should -Be ($Allowed | ConvertTo-Json -Compress -AsArray)
+    }
+
+    It 'rejects <Name> without silently adding the outbound subnet' -TestCases @(
+        @{ Name = 'empty subnet rules'; Allowed = @() }
+        @{ Name = 'unrelated subnet rules'; Allowed = @('/other') }
+        @{ Name = 'similarly prefixed subnet'; Allowed = @('/outbound-other') }
+    ) {
+        param($Name, $Allowed)
+        $result = Invoke-ReplacerOutboundParameters 'EnabledWithRestrictions' $false '/outbound' $Allowed
+        $result.ExitCode | Should -Not -Be 0
+        ($result.Output -replace '\s+', ' ') | Should -Match 'paasNetworking\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
+    }
+
+    It 'passes validated Storage rules while leaving Function App inbound rules independent' {
+        $arm = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
+        $arm.resources.functionApp.properties.parameters.storageServiceEndpointSubnetResourceIds.value |
+            Should -BeExactly "[variables('storageServiceEndpointSubnetResourceIds')]"
+        $arm.variables.storageServiceEndpointSubnetResourceIds | Should -Match 'must include functionAppDelegatedSubnetResourceId'
+        $arm.variables.functionAppServiceEndpointSubnetResourceIds |
+            Should -BeExactly "[variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds]"
+    }
+}
+
 Describe 'Session Host Replacer PowerShell runtime alignment' {
     BeforeAll {
         $entryPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\main.bicep'
@@ -130,16 +209,17 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         $selector.constraints.required | Should -Be $true
     }
 
-    It 'places VNet integration before the replacer RG with its hidden API dependency before the selector' {
-        $infrastructure.elements[0].name | Should -Be 'enableVnetIntegration'
-        $infrastructure.elements[1].name | Should -Be 'resourceGroupsApi'
+    It 'keeps RG lookup before its selector and places VNet integration with networking' {
+        $infrastructure.elements[0].name | Should -Be 'resourceGroupsApi'
         $visibleControls = @($infrastructure.elements | Where-Object {
             $_.type -ne 'Microsoft.Solutions.ArmApiControl' -and $_.visible -ne $false
         })
-        $visibleControls[0].name | Should -Be 'enableVnetIntegration'
-        $visibleControls[1].name | Should -Be 'functionAppResourceGroup'
-        $visibleControls[2].name | Should -Be 'functionAppResourceGroupInfo'
-        $visibleControls[3].name | Should -Be 'powerShellVersion'
+        $visibleControls[0].name | Should -Be 'functionAppResourceGroup'
+        $visibleControls[1].name | Should -Be 'functionAppResourceGroupInfo'
+        $visibleControls[2].name | Should -Be 'powerShellVersion'
+        $names = @($infrastructure.elements.name)
+        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeGreaterThan ([array]::IndexOf($names, 'paasConnectivity'))
+        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeLessThan ([array]::IndexOf($names, 'virtualNetwork'))
     }
 
     It 'offers existing deployment-subscription groups without constraining their metadata location' {

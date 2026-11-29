@@ -557,6 +557,27 @@ Networking intent uses three sealed object parameters, each defaulting to `{}`:
 
 The Portal provides three scenarios:
 
+The main-style networking layout uses one VNet selector, separate delegated outbound
+and nondelegated private-endpoint subnet selectors, and one Private DNS block for
+Blob, Table, and Function App zones. The DNS integration switch and subscription are
+shared by selected private endpoints. Native Boolean checkboxes replace Yes/No
+option groups; unchecking DNS integration shows the external-DNS warning.
+Private runtime Storage always requires the outbound subnet, even when the optional
+integration switch is off. Required selectors and backend validation replace
+read-only prerequisite fields. Custom retains independent Storage and app public/PE
+choices; existing API/CLI inputs still support separately owned VNet and DNS resources.
+Each family's public IP and subnet selectors appear immediately after its public-access
+controls, rather than below the private DNS block.
+
+**Checkbox schema/runtime discrepancy:** the four networking switches intentionally
+retain `defaultValue: true`, matching the main-branch layout. Microsoft's published
+[CheckBox reference](https://learn.microsoft.com/azure/azure-resource-manager/managed-applications/microsoft-common-checkbox)
+and Form View schema do not declare this property, so strict schema validation rejects
+these defaults. The live Portal sandbox honors the checked default; DNS integration
+was verified checked initially, with its warning hidden, and unchecking it hid the DNS
+selectors and displayed the warning. This is an intentional compatibility exception,
+not a schema-validation pass. Recheck defaults and toggles after Portal changes.
+
 Grouped networking, subnet, and DNS outputs use `parse(concat(...))` with serialized
 JSON values. Object-literal lambda bodies (`=> {...}`) are rejected by the Portal
 sandbox even when an offline expression evaluator accepts them. Reload the current
@@ -580,8 +601,13 @@ Outbound integration remains the separate `functionAppDelegatedSubnetResourceId`
 It is required when runtime Storage has private endpoints, with a subnet delegated to
 `Microsoft.Web/serverFarms`; private endpoint placement does not configure that route.
 For Storage service endpoints, explicitly authorize the integration subnet in the
-Storage source list and enable the required endpoint before deployment. No PE,
-session-host, or integration subnet is implicitly added to an allowlist.
+Storage source list and enable the required endpoint before deployment. When runtime
+Storage is restricted public without a private endpoint and outbound integration is
+configured, the form flags a missing outbound subnet rule and the template rejects
+it, even if Storage IP rules or other subnet rules exist. Private Storage paths and
+deployments without outbound integration retain their existing behavior. No PE,
+session-host, or integration subnet is implicitly added to an allowlist; the Function
+App inbound source list remains independent.
 
 **Operator access:** timer triggers do not require inbound requests, but SCM/Kudu,
 code/file editing, and runtime-backed Portal operations still need a reachable app/SCM

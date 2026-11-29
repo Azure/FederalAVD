@@ -581,7 +581,9 @@ param sessionHostCustomizations artifactCustomizationType[] = []
 var resolvedNetworking = resolveFunctionAppNetworking(paasNetworking)
 var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess
 var storagePermittedIPs = resolvedNetworking.storage.permittedIPs
-var storageServiceEndpointSubnetResourceIds = resolvedNetworking.storage.serviceEndpointSubnetResourceIds
+var storageServiceEndpointSubnetResourceIds = storagePublicNetworkAccess == 'EnabledWithRestrictions' && !storagePrivateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(map(resolvedNetworking.storage.serviceEndpointSubnetResourceIds, id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
+  ? fail('paasNetworking.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
+  : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
 var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
 var functionAppPublicNetworkAccess = resolvedNetworking.functionApp.publicNetworkAccess
 var functionAppPermittedIPs = resolvedNetworking.functionApp.permittedIPs

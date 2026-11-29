@@ -431,7 +431,13 @@ Describe 'Service endpoint deployment contracts' {
                 $schema = Get-ContractSchema $template $paas.properties.$family
                 $schema.properties.serviceEndpointSubnetResourceIds.type | Should -Be 'array'
                 $resolvedVariable = if ($Directory -eq 'automatedHostPools') { 'networking' } else { 'resolvedNetworking' }
-                $template.variables.$name | Should -Be "[variables('$resolvedVariable').$family.serviceEndpointSubnetResourceIds]"
+                if ($Directory -eq 'add-ons\sessionHostReplacer' -and $family -eq 'storage') {
+                    $template.variables.$name | Should -Match '^\[if\('
+                    $template.variables.$name | Should -Match 'must include functionAppDelegatedSubnetResourceId'
+                    $template.variables.$name | Should -Match "variables\('resolvedNetworking'\)\.storage\.serviceEndpointSubnetResourceIds\)\]$"
+                } else {
+                    $template.variables.$name | Should -Be "[variables('$resolvedVariable').$family.serviceEndpointSubnetResourceIds]"
+                }
                 if ($Modules[$name]) {
                     $template.resources.($Modules[$name]).properties.parameters.$name.value |
                         Should -Be "[variables('$name')]"
