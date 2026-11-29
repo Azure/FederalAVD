@@ -65,9 +65,8 @@ Describe 'VMApplications script regression checks' {
         }
 
         $global:vmApplicationTestState = @{
-            ApplicationExists = $false
-            VersionExists = $false
-            VersionPayload = $null
+            Applications = @{}
+            Versions = @{}
             VersionPutCount = 0
         }
 
@@ -93,19 +92,19 @@ Describe 'VMApplications script regression checks' {
             if ($Path -match '/galleries/gallery-test\?') {
                 $response.Content = '{"location":"usgovvirginia","identity":{"type":"UserAssigned","userAssignedIdentities":{"/subscriptions/test/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uai":{}}}}'
             }
-            elseif ($Path -match '/applications/Microsoft-AzCLI/versions/1\.0\.0') {
+            elseif ($Path -match '/applications/([^/?]+)/versions/([^/?]+)\?') {
+                $versionKey = "$($Matches[1])/$($Matches[2])"
                 if ($Method -eq 'PUT') {
-                    $state.VersionExists = $true
-                    $state.VersionPayload = $Payload
+                    $state.Versions[$versionKey] = $Payload
                     $state.VersionPutCount++
                     $response.StatusCode = 201
                 }
-                elseif (-not $state.VersionExists) {
+                elseif (-not $state.Versions.ContainsKey($versionKey)) {
                     $response.StatusCode = 404
                     $response.Content = ''
                 }
                 else {
-                    $version = $state.VersionPayload | ConvertFrom-Json -Depth 20
+                    $version = $state.Versions[$versionKey] | ConvertFrom-Json -Depth 20
                     $response.Content = [ordered]@{
                         properties = [ordered]@{
                             provisioningState = 'Succeeded'
@@ -118,12 +117,13 @@ Describe 'VMApplications script regression checks' {
                     } | ConvertTo-Json -Depth 20 -Compress
                 }
             }
-            elseif ($Path -match '/applications/Microsoft-AzCLI\?') {
+            elseif ($Path -match '/applications/([^/?]+)\?') {
+                $applicationName = $Matches[1]
                 if ($Method -eq 'PUT') {
-                    $state.ApplicationExists = $true
+                    $state.Applications[$applicationName] = $true
                     $response.StatusCode = 201
                 }
-                elseif (-not $state.ApplicationExists) {
+                elseif (-not $state.Applications.ContainsKey($applicationName)) {
                     $response.StatusCode = 404
                     $response.Content = ''
                 }
@@ -148,25 +148,28 @@ Describe 'VMApplications script regression checks' {
                 -PollingIntervalSeconds 5 `
                 -TimeoutMinutes 1)
 
-            if ($result.Count -ne 1) {
-                throw "Expected one publisher output object, received $($result.Count)."
+            if ($result.Count -ne $sampleManifest.applications.Count) {
+                throw "Expected $($sampleManifest.applications.Count) publisher output objects, received $($result.Count)."
             }
-            $expectedId = "$galleryId/applications/Microsoft-AzCLI/versions/1.0.0"
-            if ($result[0].packageReferenceId -ne $expectedId) {
-                throw 'Publisher returned an incorrect packageReferenceId.'
-            }
-
-            $payload = $global:vmApplicationTestState.VersionPayload | ConvertFrom-Json -Depth 20
-            $mediaLink = $payload.properties.publishingProfile.source.mediaLink
-            $expectedMediaLink = 'https://sttest.blob.core.usgovcloudapi.net/artifacts/Microsoft-AzCLI.zip'
-            if ($mediaLink -ne $expectedMediaLink) {
-                throw "Publisher returned an incorrect mediaLink: $mediaLink"
-            }
-            if ($mediaLink.Contains('?')) {
-                throw 'Publisher added a query string or SAS token to the package URL.'
-            }
-            if ($payload.properties.publishingProfile.settings.packageFileName -ne 'Microsoft-AzCLI.zip') {
-                throw 'Publisher did not preserve the ZIP package filename.'
+            foreach ($application in $sampleManifest.applications) {
+                $published = @($result | Where-Object name -eq $application.name)
+                $expectedId = "$galleryId/applications/$($application.name)/versions/$($application.version)"
+                if ($published.Count -ne 1 -or $published[0].packageReferenceId -ne $expectedId) {
+                    throw "Publisher returned an incorrect packageReferenceId for '$($application.name)'."
+                }
+                $versionKey = "$($application.name)/$($application.version)"
+                $payload = $global:vmApplicationTestState.Versions[$versionKey] | ConvertFrom-Json -Depth 20
+                $mediaLink = $payload.properties.publishingProfile.source.mediaLink
+                $expectedMediaLink = "https://sttest.blob.core.usgovcloudapi.net/artifacts/$($application.packageBlob)"
+                if ($mediaLink -ne $expectedMediaLink) {
+                    throw "Publisher returned an incorrect mediaLink: $mediaLink"
+                }
+                if ($mediaLink.Contains('?')) {
+                    throw 'Publisher added a query string or SAS token to the package URL.'
+                }
+                if ($payload.properties.publishingProfile.settings.packageFileName -ne $application.packageFileName) {
+                    throw "Publisher did not preserve the ZIP package filename for '$($application.name)'."
+                }
             }
 
             $rerunResult = @(& $publisherPath `
@@ -175,7 +178,8 @@ Describe 'VMApplications script regression checks' {
                 -StorageAccountResourceId $storageId `
                 -PollingIntervalSeconds 5 `
                 -TimeoutMinutes 1)
-            if ($rerunResult.Count -ne 1 -or $global:vmApplicationTestState.VersionPutCount -ne 1) {
+            if ($rerunResult.Count -ne $sampleManifest.applications.Count -or
+                $global:vmApplicationTestState.VersionPutCount -ne $sampleManifest.applications.Count) {
                 throw 'An identical manifest rerun was not idempotent.'
             }
 

@@ -409,15 +409,15 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
 
 #### Zero Trust / Security Configuration
 
-> **Portal form:** Zero Trust keeps encryption settings separate from the PaaS connectivity scenario. Private connectivity is the default; restricted public connectivity reveals independent Storage/Key Vault source allowlists; Custom configuration exposes advanced overrides. Secrets Key Vault deploy controls remain in **Identity → Credentials**. See the [typed networking contract](parameters.md#standard-host-pool-typed-networking).
+> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription; Public hides PaaS placement and DNS. For restricted access or separate PaaS placement, deploy Shared Services and/or FSLogix Storage first and adopt their resources. AVD Private Link stays independent. Secrets Key Vault controls remain in **Identity -> Credentials**. See [networking inputs](parameters.md#standard-host-pool-networking).
 
 ```json
 {
-  "paasNetworking": { "privateEndpoint": true, "publicNetworkAccess": "Disabled" },
-  "privateEndpointSubnetResourceIds": {
-    "sharedResources": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints",
-    "hostPoolResources": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints"
-  },
+"paasPublicNetworkAccess": "Disabled",
+  "deployPrivateEndpoints": true,
+  "operationsPrivateEndpointSubnetResourceId": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints",
+  "hostPoolResourcesPrivateEndpointSubnetResourceId": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints",
+
   "keyManagementDisks": "CustomerManaged",
   "encryptionAtHost": true,
   "secureBootEnabled": true,

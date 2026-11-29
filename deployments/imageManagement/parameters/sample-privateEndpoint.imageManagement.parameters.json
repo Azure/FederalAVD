@@ -8,21 +8,20 @@
     "deployBuildLogsStorageAccount": {
       "value": true
     },
-    "paasNetworking": {
-      "value": { "privateEndpoint": true, "publicNetworkAccess": "Disabled" }
+    "storageNetworkAccess": {
+      "value": "PrivateEndpoint"
+    },
+    "paasPublicNetworkAccess": {
+      "value": "Disabled"
     },
     "storageAllowSharedKeyAccess": {
       "value": false
     },
-    "privateEndpointSubnetResourceIds": {
-      "value": {
-        "sharedResources": "/subscriptions/<subscriptionId>/resourceGroups/<networkResourceGroup>/providers/Microsoft.Network/virtualNetworks/<vnetName>/subnets/<subnetName>"
-      }
+    "privateEndpointSubnetResourceId": {
+      "value": "/subscriptions/<subscriptionId>/resourceGroups/<networkResourceGroup>/providers/Microsoft.Network/virtualNetworks/<vnetName>/subnets/<subnetName>"
     },
-    "privateDnsZoneResourceIds": {
-      "value": {
-        "blob": "/subscriptions/<subscriptionId>/resourceGroups/<dnsResourceGroup>/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.usgovcloudapi.net"
-      }
+    "azureBlobPrivateDnsZoneResourceId": {
+      "value": "/subscriptions/<subscriptionId>/resourceGroups/<dnsResourceGroup>/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.usgovcloudapi.net"
     },
     "tags": {
       "value": {}

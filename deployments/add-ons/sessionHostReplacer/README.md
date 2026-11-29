@@ -557,6 +557,12 @@ Networking intent uses three sealed object parameters, each defaulting to `{}`:
 
 The Portal provides three scenarios:
 
+Grouped networking, subnet, and DNS outputs use `parse(concat(...))` with serialized
+JSON values. Object-literal lambda bodies (`=> {...}`) are rejected by the Portal
+sandbox even when an offline expression evaluator accepts them. Reload the current
+form or republish the Template Spec after updating it; verify all three scenarios
+and the exported parameter objects in the live sandbox.
+
 | Scenario | Runtime Storage | Function App and SCM |
 | --- | --- | --- |
 | Private connectivity (default) | Public disabled, private endpoints | Public disabled, private endpoint |

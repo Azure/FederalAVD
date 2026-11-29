@@ -3,6 +3,8 @@ BeforeAll {
     Import-Module (Join-Path $artifact 'scripts\CertificateSignIn.Core.psm1') -Force
     Import-Module (Join-Path $artifact 'scripts\CertificateBackup.Core.psm1') -Force
     $moduleName = 'CertificateSignIn.Core'
+    $signInCoreAst = [Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $artifact 'scripts\CertificateSignIn.Core.psm1'), [ref]$null, [ref]$null)
     $testRoot = 'Software\FederalAVD\Tests\CertificateFolders-' + [guid]::NewGuid().ToString('N')
     $registryBase = [Microsoft.Win32.RegistryKey]::OpenBaseKey(
         [Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]::Registry64)
@@ -222,6 +224,7 @@ Describe 'Certificate redirected Documents token' {
         $keyPath = "$testRoot\$([guid]::NewGuid().ToString('N'))"
         $key = $registryBase.CreateSubKey($keyPath)
         $previousOneDrive = [Environment]::GetEnvironmentVariable('OneDriveCommercial', 'Process')
+        if ($null -eq $previousOneDrive) { $previousOneDrive = [NullString]::Value }
         $workRoot = Join-Path $TestDrive 'Configured Work OneDrive'
         [void][IO.Directory]::CreateDirectory($workRoot)
         [Environment]::SetEnvironmentVariable('OneDriveCommercial', $workRoot, 'Process')
@@ -296,7 +299,11 @@ Describe 'Certificate redirected Documents token' {
             Should -Be '{Documents}\CertificateBackups'
     }
     It 'uses the non-creating Windows API option in the production lookup' {
-        $definition = & (Get-Module $moduleName) { (Get-Command Get-CertificateDocumentsFolder).Definition }
+        $definition = $signInCoreAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -eq 'Get-CertificateDocumentsFolder'
+        }, $true).Body.Extent.Text
         $definition | Should -Match 'SpecialFolder\]::MyDocuments'
         $definition | Should -Match 'SpecialFolderOption\]::DoNotVerify'
         $definition | Should -Not -Match 'SpecialFolderOption\]::Create|CreateDirectory|UserShellFolders'
@@ -309,7 +316,7 @@ Describe 'Certificate redirected Documents token' {
     It 'can retry readiness after OneDrive initializes without updating the process environment' {
         Mock Test-CertificateDocumentsKfmExpected -ModuleName $moduleName { $true }
         Mock Get-CertificateOneDriveRoot -ModuleName $moduleName { $global:certificateFolderTest.WorkRoot }
-        [Environment]::SetEnvironmentVariable('OneDriveCommercial', $null, 'Process')
+        [Environment]::SetEnvironmentVariable('OneDriveCommercial', [NullString]::Value, 'Process')
         $global:certificateFolderTest.WorkRoot = $null
         { Resolve-CertificateInputPath -DefaultInputPath '{Documents}\CertificateBackups' } |
             Should -Throw '*Waiting for Documents redirection*'
@@ -319,7 +326,11 @@ Describe 'Certificate redirected Documents token' {
         Should -Invoke Get-CertificateOneDriveRoot -ModuleName $moduleName -Times 2 -Exactly
     }
     It 'reads fresh user environment before inherited process environment without writing either' {
-        $definition = & (Get-Module $moduleName) { (Get-Command Get-CertificateOneDriveRoot).Definition }
+        $definition = $signInCoreAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -eq 'Get-CertificateOneDriveRoot'
+        }, $true).Body.Extent.Text
         $definition | Should -Match 'EnvironmentVariableTarget\]::User'
         $definition | Should -Match 'EnvironmentVariableTarget\]::Process'
         $definition.IndexOf('EnvironmentVariableTarget]::User') |
@@ -346,15 +357,15 @@ Describe 'Certificate redirected Documents token' {
     ) {
         param($Root)
         Mock Test-CertificateDocumentsKfmExpected -ModuleName $moduleName { $true }
-        $value = if ($Root -eq 'MissingVariable') { $null } else { Join-Path $TestDrive 'Not Configured Work Root' }
+        $value = if ($Root -eq 'MissingVariable') { [NullString]::Value } else { Join-Path $TestDrive 'Not Configured Work Root' }
         [Environment]::SetEnvironmentVariable('OneDriveCommercial', $value, 'Process')
         { Resolve-CertificateInputPath -DefaultInputPath '{Documents}\CertificateBackups' } |
             Should -Throw '*Waiting for Documents redirection*'
-        if ($null -ne $value) { Test-Path -LiteralPath $value | Should -BeFalse }
+        if ($Root -eq 'MissingFolder') { Test-Path -LiteralPath $value | Should -BeFalse }
     }
     It 'allows ordinary local Documents when Documents KFM is not expected' {
         $global:certificateFolderTest.DocumentsPath = Join-Path $TestDrive 'Local Documents'
-        [Environment]::SetEnvironmentVariable('OneDriveCommercial', $null, 'Process')
+        [Environment]::SetEnvironmentVariable('OneDriveCommercial', [NullString]::Value, 'Process')
         Resolve-CertificateInputPath -DefaultInputPath '{Documents}\CertificateBackups' |
             Should -Be (Join-Path $global:certificateFolderTest.DocumentsPath 'CertificateBackups')
     }
@@ -405,6 +416,7 @@ Describe 'Certificate effective OneDrive KFM policy scope' {
 Describe 'Certificate OneDrive path safety' {
     BeforeEach {
         $previousOneDrive = [Environment]::GetEnvironmentVariable('OneDriveCommercial', 'Process')
+        if ($null -eq $previousOneDrive) { $previousOneDrive = [NullString]::Value }
         $oneDriveRoot = Join-Path $TestDrive 'Work OneDrive - Example'
         [Environment]::SetEnvironmentVariable('OneDriveCommercial', $oneDriveRoot, 'Process')
     }
@@ -419,21 +431,39 @@ Describe 'Certificate OneDrive path safety' {
     }
 
     It 'keeps the original template available for display and saving even before OneDrive is configured' {
-        [Environment]::SetEnvironmentVariable('OneDriveCommercial', $null, 'Process')
+        [Environment]::SetEnvironmentVariable('OneDriveCommercial', [NullString]::Value, 'Process')
         Resolve-CertificateInputPath -DefaultInputPath '%OneDriveCommercial%\Certificates' `
             -PreserveEnvironmentReferences | Should -Be '%OneDriveCommercial%\Certificates'
         { Resolve-CertificateInputPath -DefaultInputPath '%OneDriveCommercial%\Certificates' } |
             Should -Throw '*unresolved environment variable*'
     }
 
-    It 'blocks <Operation> before unresolved paths can be used or directories created' -TestCases @(
-        @{ Operation = 'Discovery' }
-        @{ Operation = 'Status' }
-        @{ Operation = 'NewBackup' }
-        @{ Operation = 'Backup' }
+    It 'rejects empty and whitespace environment values without changing the editable template' -TestCases @(
+        @{ Value = '' }
+        @{ Value = '  ' }
     ) {
-        param($Operation)
-        [Environment]::SetEnvironmentVariable('OneDriveCommercial', $null, 'Process')
+        param($Value)
+        [Environment]::SetEnvironmentVariable('OneDriveCommercial', $Value, 'Process')
+        Resolve-CertificateInputPath -DefaultInputPath '%OneDriveCommercial%\Certificates' `
+            -PreserveEnvironmentReferences | Should -Be '%OneDriveCommercial%\Certificates'
+        { Resolve-CertificateInputPath -DefaultInputPath '%OneDriveCommercial%\Certificates' } |
+            Should -Throw '*empty environment variable*'
+    }
+
+    It 'blocks <Operation> before <EnvironmentState> environment paths can be used or directories created' -TestCases @(
+        @{ Operation = 'Discovery'; EnvironmentState = 'Missing' }
+        @{ Operation = 'Status'; EnvironmentState = 'Missing' }
+        @{ Operation = 'NewBackup'; EnvironmentState = 'Missing' }
+        @{ Operation = 'Backup'; EnvironmentState = 'Missing' }
+        @{ Operation = 'Discovery'; EnvironmentState = 'Empty' }
+        @{ Operation = 'Status'; EnvironmentState = 'Empty' }
+        @{ Operation = 'NewBackup'; EnvironmentState = 'Empty' }
+        @{ Operation = 'Backup'; EnvironmentState = 'Empty' }
+    ) {
+        param($Operation, $EnvironmentState)
+        $value = if ($EnvironmentState -eq 'Missing') { [NullString]::Value } else { '' }
+        $expectedError = if ($EnvironmentState -eq 'Missing') { '*unresolved environment variable*' } else { '*empty environment variable*' }
+        [Environment]::SetEnvironmentVariable('OneDriveCommercial', $value, 'Process')
         $folderPath = Join-Path $TestDrive '%OneDriveCommercial%\Certificates'
         $secret = ConvertTo-SecureString 'Test-only-passphrase' -AsPlainText -Force
         $emptyCertificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new()
@@ -446,8 +476,9 @@ Describe 'Certificate OneDrive path safety' {
                     Backup { Backup-UserCertificates -Thumbprints @('TestOnly') -Password $secret -Folder $folderPath }
                 }
             }
-            $invoke | Should -Throw '*unresolved environment variable*'
+            $invoke | Should -Throw $expectedError
             Test-Path -LiteralPath $folderPath | Should -BeFalse
+            Test-Path -LiteralPath (Join-Path $TestDrive 'Certificates') | Should -BeFalse
         } finally {
             $emptyCertificate.Dispose()
             $secret.Dispose()

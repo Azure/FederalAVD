@@ -204,7 +204,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Select the storage authentication family, independently of how externally managed VDI hosts are joined. AD DS also offers Azure NetApp Files. Microsoft Entra Kerberos and storage account keys use Azure Files. This add-on provisions storage only; it does not join or configure AVD or Citrix hosts. Verify client and FSLogix requirements separately.",
+                "text": "Select storage authentication independently of external host join type. AD DS supports Azure Files or NetApp Files; Entra Kerberos and account keys use Azure Files. This add-on does not configure hosts. Verify client/FSLogix requirements separately.",
                 "uri": "https://learn.microsoft.com/en-us/azure/storage/files/storage-files-active-directory-overview"
               }
             },
@@ -368,7 +368,7 @@
               "visible": "[and(equals(steps('identity').machineIdentity, 'EntraID'), contains(steps('identity').identitySolution, 'EntraKerberos'))]",
               "options": {
                 "style": "Info",
-                "text": "Entra Kerberos automation updates each storage account application manifest, enables cloud group SIDs for cloud-only identities, and grants delegated Microsoft Graph consent. Select an existing user-assigned identity with Microsoft Graph application permissions Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All. Multifactor authentication exclusions remain a manual task.",
+                "text": "Automation updates storage application manifests, enables cloud group SIDs for cloud-only users, and grants delegated Graph consent. Supply an existing identity with Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All application permissions. MFA exclusions remain manual.",
                 "uri": "[if(equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly'), 'https://github.com/Azure/FederalAVD/blob/main/docs/entra-kerberos-cloud-only.md', 'https://github.com/Azure/FederalAVD/blob/main/docs/entra-kerberos-hybrid.md')]"
               }
             },
@@ -394,11 +394,11 @@
               "label": "Entra Kerberos Application Update Identity",
               "filter": true,
               "multiLine": true,
-              "toolTip": "Select an identity in the deployment region with Microsoft Graph Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All application permissions.",
+              "toolTip": "Select an identity in the selected subscription, in any region, with Microsoft Graph Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All application permissions.",
               "visible": "[and(equals(steps('identity').machineIdentity, 'EntraID'), contains(steps('identity').identitySolution, 'EntraKerberos'), steps('identity').automateEntraKerberosTasks)]",
               "constraints": {
                 "required": true,
-                "allowedValues": "[map(filter(steps('identity').userAssignedIdentitiesApi.value, (identity) => equals(identity.location, steps('scope').resourceScope.location.name)), (identity) => parse(concat('{\"label\":\"', identity.name, '\",\"description\":\"Resource Group: ', first(skip(split(identity.id, '/'), 4)), ', Location: ', identity.location, '\",\"value\":\"', identity.id, '\"}')))]"
+                "allowedValues": "[map(steps('identity').userAssignedIdentitiesApi.value, (identity) => parse(concat('{\"label\":\"', identity.name, '\",\"description\":\"Resource Group: ', first(skip(split(identity.id, '/'), 4)), ', Location: ', identity.location, '\",\"value\":\"', identity.id, '\"}')))]"
               }
             }
           ]
@@ -479,11 +479,17 @@
               }
             },
             {
+              "name": "customizePerformance",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Override automatic Azure Files performance",
+              "visible": "[startsWith(steps('storage').storageService, 'AzureFiles')]"
+            },
+            {
               "name": "profileProvisionedIops",
               "type": "Microsoft.Common.TextBox",
               "label": "Profile Provisioned IOPS (0 = Automatic (capacity-based))",
               "defaultValue": "0",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), equals(steps('storage').customizePerformance, true))]",
               "constraints": {
                 "required": true,
                 "regex": "^(0|[1-9][0-9]*)$",
@@ -495,7 +501,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Profile Provisioned Throughput MiB/s (0 = Automatic (capacity-based))",
               "defaultValue": "0",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), equals(steps('storage').customizePerformance, true))]",
               "constraints": {
                 "required": true,
                 "regex": "^(0|[1-9][0-9]*)$",
@@ -506,18 +512,18 @@
               "name": "storageRedundancy",
               "type": "Microsoft.Common.DropDown",
               "label": "Profile Azure Files Redundancy",
-              "defaultValue": "[if(not(empty(filter(if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumV2Zrs, steps('scope').storageSkusApi.transformed.standardV2Zrs), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumZrs, steps('scope').storageSkusApi.transformed.standardZrs)), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))), 'Zone Redundant', 'Locally Redundant')]",
+              "defaultValue": "[if(not(empty(filter(if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))), 'Zone Redundant', if(if(not(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(equals('LocallyRedundant', 'ZoneRedundant'), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), 'Locally Redundant', 'Select an available SKU'))]",
               "toolTip": "Defaults to Zone Redundant when the selected Azure Files tier supports ZRS in the deployment region. Only supported redundancy choices are shown.",
               "visible": "[startsWith(steps('storage').storageService, 'AzureFiles')]",
               "constraints": {
                 "required": true,
-                "allowedValues": "[if(not(empty(filter(if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumV2Zrs, steps('scope').storageSkusApi.transformed.standardV2Zrs), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumZrs, steps('scope').storageSkusApi.transformed.standardZrs)), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))), parse('[{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), parse('[{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"}]'))]"
+                "allowedValues": "[filter(parse('[{\"label\":\"Select an available SKU\",\"value\":\"\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), (choice) => if(equals(choice.value, ''), true, and(if(not(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(equals(choice.value, 'ZoneRedundant'), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), if(equals(choice.value, 'ZoneRedundant'), not(empty(filter(if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))), true))))]"
               }
             },
             {
               "name": "storageRedundancyWarning",
               "type": "Microsoft.Common.InfoBox",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').storageRedundancy, 'LocallyRedundant'), not(empty(filter(if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumV2Zrs, steps('scope').storageSkusApi.transformed.standardV2Zrs), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumZrs, steps('scope').storageSkusApi.transformed.standardZrs)), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))]",
+              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').storageRedundancy, 'LocallyRedundant'), not(empty(filter(if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))]",
               "options": {
                 "style": "Warning",
                 "text": "Zone-redundant storage is available for the selected Azure Files tier and region, but locally redundant storage is selected. A zone-level storage outage could make FSLogix profiles unavailable."
@@ -562,6 +568,15 @@
               }
             },
             {
+              "name": "skuAvailabilityWarning",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), not(and(if(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), if(not(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(equals(steps('storage').storageRedundancy, 'ZoneRedundant'), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), true), if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), and(if(or(not(contains(steps('storage').containerType, 'OfficeContainer')), not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))))), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), or(not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant')))), not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), true))))]",
+              "options": {
+                "style": "Warning",
+                "text": "Profile/Office SKU unavailable. Wait for inventory, change tier/redundancy, or explicitly select Legacy."
+              }
+            },
+            {
               "name": "shareSizeInGB",
               "type": "Microsoft.Common.TextBox",
               "label": "Profile Share or NetApp Volume Size (GB)",
@@ -576,6 +591,14 @@
                   {
                     "isValid": "[or(not(startsWith(steps('storage').storageService, 'AzureFiles')), and(greaterOrEquals(int(steps('storage').shareSizeInGB), if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), 32, if(equals(steps('storage').profileStorageTier, 'Premium'), 100, 1))), lessOrEquals(int(steps('storage').shareSizeInGB), if(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), 262144, 102400))))]",
                     "message": "Azure Files v2 requires 32-262144 GiB. Legacy permits up to 102400 GiB (Premium minimum 100 GiB)."
+                  },
+                  {
+                    "isValid": "[if(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), if(not(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(equals(steps('storage').storageRedundancy, 'ZoneRedundant'), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(equals(steps('storage').profileStorageTier, 'Premium'), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), true)]",
+                    "message": "Profile SKU unavailable. Wait for inventory or change tier, redundancy, or billing."
+                  },
+                  {
+                    "isValid": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), and(if(or(not(contains(steps('storage').containerType, 'OfficeContainer')), not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))))), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), or(not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant')))), not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), true)]",
+                    "message": "Office SKU unavailable, including inherited settings. Wait or change tier, redundancy, or billing."
                   }
                 ]
               }
@@ -585,15 +608,21 @@
               "type": "Microsoft.Common.TextBlock",
               "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'))]",
               "options": {
-                "text": "Office containers use separate Azure Files accounts, with paired Profile/Office shards in the same group order and indices. Generated accounts use fslpc and fsloc prefixes. Existing data is not moved, renamed, or deleted; Office shares are never backed up. Existing remote Office accounts must match the remote Profile array order."
+                "text": "Office containers use separate accounts paired in Profile shard order. Tier, billing, redundancy, and quota inherit Profile unless customized. Only Profile shares are backed up; existing data is not migrated."
               }
+            },
+            {
+              "name": "customizeOfficeStorage",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Customize Office storage settings",
+              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'))]"
             },
             {
               "name": "officeStorageBillingModel",
               "type": "Microsoft.Common.DropDown",
               "label": "Office Azure Files Billing Model",
               "defaultValue": "Inherit Profile",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'))]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), equals(steps('storage').customizeOfficeStorage, true))]",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -617,7 +646,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Office Provisioned IOPS (0 = Automatic (capacity-based))",
               "defaultValue": "0",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))))]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')))), equals(steps('storage').customizePerformance, true))]",
               "constraints": {
                 "required": true,
                 "regex": "^(0|[1-9][0-9]*)$",
@@ -629,7 +658,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Office Provisioned Throughput MiB/s (0 = Automatic (capacity-based))",
               "defaultValue": "0",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))))]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')))), equals(steps('storage').customizePerformance, true))]",
               "constraints": {
                 "required": true,
                 "regex": "^(0|[1-9][0-9]*)$",
@@ -641,7 +670,7 @@
               "type": "Microsoft.Common.DropDown",
               "label": "Office Azure Files Tier",
               "defaultValue": "Inherit Profile",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'))]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), equals(steps('storage').customizeOfficeStorage, true))]",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -664,11 +693,11 @@
               "name": "officeStorageRedundancy",
               "type": "Microsoft.Common.DropDown",
               "label": "Office Azure Files Redundancy",
-              "defaultValue": "Inherit Profile",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'))]",
+              "defaultValue": "[if(and(if(or(not(contains(steps('storage').containerType, 'OfficeContainer')), not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))))), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), 'Inherit', 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), 'Inherit', 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), or(not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), 'Inherit', 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), 'Inherit', 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant')))), not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), 'Inherit Profile', 'Select an available SKU')]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), equals(steps('storage').customizeOfficeStorage, true))]",
               "constraints": {
                 "required": true,
-                "allowedValues": "[if(not(empty(filter(if(or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), if(or(equals(steps('storage').officeStorageTier, 'Premium'), and(equals(steps('storage').officeStorageTier, 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), steps('scope').storageSkusApi.transformed.premiumV2Zrs, steps('scope').storageSkusApi.transformed.standardV2Zrs), if(or(equals(steps('storage').officeStorageTier, 'Premium'), and(equals(steps('storage').officeStorageTier, 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), steps('scope').storageSkusApi.transformed.premiumZrs, steps('scope').storageSkusApi.transformed.standardZrs)), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))), parse('[{\"label\":\"Inherit Profile\",\"value\":\"Inherit\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), parse('[{\"label\":\"Inherit Profile\",\"value\":\"Inherit\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"}]'))]"
+                "allowedValues": "[filter(parse('[{\"label\":\"Select an available SKU\",\"value\":\"\"},{\"label\":\"Inherit Profile\",\"value\":\"Inherit\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), (choice) => if(equals(choice.value, ''), true, and(if(or(not(contains(steps('storage').containerType, 'OfficeContainer')), not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))))), true, if(and(empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs)), empty(if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs))), false, not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), choice.value, 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), choice.value, 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Lrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Lrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Lrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))), or(not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), choice.value, 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), choice.value, 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant')))), not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name))))))))]"
               }
             },
             {
@@ -676,7 +705,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Office Share Quota (GB; 0 inherits Profile)",
               "defaultValue": "0",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'))]",
+              "visible": "[and(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), equals(steps('storage').customizeOfficeStorage, true))]",
               "constraints": {
                 "required": true,
                 "validations": [
@@ -685,33 +714,12 @@
                     "message": "Enter 0 to inherit Profile quota, or a positive whole number."
                   },
                   {
-                    "isValid": "[and(greaterOrEquals(if(equals(int(steps('storage').officeShareSizeInGB), 0), int(steps('storage').shareSizeInGB), int(steps('storage').officeShareSizeInGB)), if(or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), 32, if(or(equals(steps('storage').officeStorageTier, 'Premium'), and(equals(steps('storage').officeStorageTier, 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), 100, 1))), lessOrEquals(if(equals(int(steps('storage').officeShareSizeInGB), 0), int(steps('storage').shareSizeInGB), int(steps('storage').officeShareSizeInGB)), if(or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), 262144, 102400)))]",
+                    "isValid": "[and(greaterOrEquals(if(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), int(steps('storage').officeShareSizeInGB), 0), 0), int(steps('storage').shareSizeInGB), if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), int(steps('storage').officeShareSizeInGB), 0)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), 32, if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), 100, 1))), lessOrEquals(if(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), int(steps('storage').officeShareSizeInGB), 0), 0), int(steps('storage').shareSizeInGB), if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), int(steps('storage').officeShareSizeInGB), 0)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), 262144, 102400)))]",
                     "message": "Use 0 to inherit quota; otherwise v2 requires 32-262144 GiB, legacy up to 102400 GiB (Premium minimum 100 GiB)."
                   },
                   {
-                    "isValid": "[or(not(or(equals(steps('storage').officeStorageRedundancy, 'ZoneRedundant'), and(equals(steps('storage').officeStorageRedundancy, 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant')))), not(empty(filter(if(or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), if(or(equals(steps('storage').officeStorageTier, 'Premium'), and(equals(steps('storage').officeStorageTier, 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), steps('scope').storageSkusApi.transformed.premiumV2Zrs, steps('scope').storageSkusApi.transformed.standardV2Zrs), if(or(equals(steps('storage').officeStorageTier, 'Premium'), and(equals(steps('storage').officeStorageTier, 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), steps('scope').storageSkusApi.transformed.premiumZrs, steps('scope').storageSkusApi.transformed.standardZrs)), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))]",
+                    "isValid": "[or(not(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'ZoneRedundant'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant')))), not(empty(filter(if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'))), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumV2Zrs), if(empty(steps('scope').storageSkusApi.transformed.standardV2Zrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardV2Zrs)), if(or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Premium'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), if(empty(steps('scope').storageSkusApi.transformed.premiumZrs), parse('[]'), steps('scope').storageSkusApi.transformed.premiumZrs), if(empty(steps('scope').storageSkusApi.transformed.standardZrs), parse('[]'), steps('scope').storageSkusApi.transformed.standardZrs))), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))]",
                     "message": "Office ZRS is unavailable for this tier and region. Select Office Locally Redundant or a supported tier."
-                  }
-                ]
-              }
-            },
-            {
-              "name": "provisionedV2SkuValidation",
-              "type": "Microsoft.Common.TextBox",
-              "label": "Provisioned v2 Regional Availability",
-              "defaultValue": "Selected SKU must be available",
-              "readOnly": true,
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), or(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2'), and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'))))]",
-              "constraints": {
-                "required": true,
-                "validations": [
-                  {
-                    "isValid": "[or(not(equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), not(empty(filter(if(equals(steps('storage').storageRedundancy, 'ZoneRedundant'), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumV2Zrs, steps('scope').storageSkusApi.transformed.standardV2Zrs), if(equals(steps('storage').profileStorageTier, 'Premium'), steps('scope').storageSkusApi.transformed.premiumV2Lrs, steps('scope').storageSkusApi.transformed.standardV2Lrs)), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))]",
-                    "message": "The selected Profile v2 SKU is not available in this subscription and region. Choose an available tier/redundancy or explicitly select Legacy; there is no automatic legacy fallback."
-                  },
-                  {
-                    "isValid": "[or(not(contains(steps('storage').containerType, 'OfficeContainer')), not(or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')))), not(empty(filter(if(or(equals(steps('storage').officeStorageRedundancy, 'ZoneRedundant'), and(equals(steps('storage').officeStorageRedundancy, 'Inherit'), equals(steps('storage').storageRedundancy, 'ZoneRedundant'))), if(or(equals(steps('storage').officeStorageTier, 'Premium'), and(equals(steps('storage').officeStorageTier, 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), steps('scope').storageSkusApi.transformed.premiumV2Zrs, steps('scope').storageSkusApi.transformed.standardV2Zrs), if(or(equals(steps('storage').officeStorageTier, 'Premium'), and(equals(steps('storage').officeStorageTier, 'Inherit'), equals(steps('storage').profileStorageTier, 'Premium'))), steps('scope').storageSkusApi.transformed.premiumV2Lrs, steps('scope').storageSkusApi.transformed.standardV2Lrs)), (sku) => contains(sku.locations, steps('scope').resourceScope.location.name)))))]",
-                    "message": "The selected Office v2 SKU is not available in this subscription and region. Choose an available tier/redundancy or explicitly select Legacy."
                   }
                 ]
               }
@@ -738,7 +746,7 @@
               "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId'))))]",
               "options": {
                 "style": "Info",
-                "text": "Sharding deploys one Azure Files storage account per selected user group to distribute profile load. Both sharding options provision group-scoped storage permissions. Object Specific Settings also require supported host-side group-SID-to-storage-path mappings. Entra Kerberos hybrid storage can be provisioned for externally managed hybrid-Entra joined Citrix or other VDI hosts using OSS. Entra-only joined hosts and cloud-only identities cannot use OSS. This add-on does not configure the hosts.",
+                "text": "Sharding creates one Azure Files account per group with group-scoped permissions. Object Specific Settings (OSS) also require host-side group-SID/path mappings. Supported hybrid-Entra joined Citrix/VDI hosts can use OSS; Entra-only hosts and cloud-only identities cannot. This add-on does not configure hosts.",
                 "uri": "https://learn.microsoft.com/en-us/fslogix/how-to-configure-object-specific-settings"
               }
             },
@@ -791,7 +799,7 @@
               "type": "Microsoft.Common.TextBlock",
               "visible": "[and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-Hybrid'), equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'ShardOSS'))]",
               "options": {
-                "text": "Use this option for externally managed, supported hosts, such as AD DS hybrid-Entra joined Citrix VDI hosts with synchronized AD users and groups. Configure FSLogix OSS on those hosts separately using traditional AD group SIDs and the matching storage paths. Hybrid users on Entra-only joined hosts remain unsupported. FederalAVD AVD host-pool guards are unchanged.",
+                "text": "For supported external AD DS hybrid-Entra joined hosts (for example, Citrix VDI) with synchronized users/groups. Configure OSS separately with AD group SIDs and matching storage paths. Entra-only hosts remain unsupported; FederalAVD AVD guards are unchanged.",
                 "link": {
                   "label": "FSLogix OSS identity requirements",
                   "uri": "https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities"
@@ -864,7 +872,7 @@
               "visible": "[and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-Hybrid'), or(steps('storage').leastPrivilegedNtfs, not(equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None'))))]",
               "options": {
                 "style": "Info",
-                "text": "Hybrid Entra Kerberos does not domain-join the storage account or temporary VM. Selecting group-scoped NTFS access or either sharding option requires the temporary deployment VM to have network line of sight to an AD DS domain controller. The supplied AD credentials are used only to look up the on-premises SIDs of the selected synchronized groups before applying NTFS permissions. An authenticated account with read access to the domain is sufficient."
+                "text": "Hybrid Entra Kerberos joins neither storage nor the temporary VM to AD DS. Group-scoped NTFS access and sharding require VM connectivity to a domain controller. AD credentials look up synchronized groups' on-premises SIDs only; authenticated read access is sufficient."
               }
             },
             {
@@ -1374,7 +1382,7 @@
               "condition": "[not(empty(steps('scope').resourceScope.subscription.id))]",
               "request": {
                 "method": "GET",
-                "path": "[if(empty(steps('scope').resourceScope.subscription.id), '', concat(steps('scope').resourceScope.subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01'))]",
+                "path": "[concat(steps('scope').resourceScope.subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]",
                 "transforms": {
                   "loaded": "`true`",
                   "vnets": "value",
@@ -1382,6 +1390,41 @@
                   "nextLink": "nextLink"
                 }
               }
+            },
+            {
+              "name": "paasConnectivity",
+              "type": "Microsoft.Common.Section",
+              "label": "Deployment-owned PaaS connectivity",
+              "visible": "[startsWith(steps('storage').storageService, 'AzureFiles')]",
+              "elements": [
+                {
+                  "name": "scenario",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Connectivity scenario",
+                  "defaultValue": "Private connectivity",
+                  "multiLine": true,
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Private connectivity",
+                        "value": "Private",
+                        "description": "Private endpoints with public access disabled for new Profile and Office accounts."
+                      },
+                      {
+                        "label": "Restricted public connectivity",
+                        "value": "Restricted",
+                        "description": "IP/CIDR or service-endpoint subnet allowlists, without private endpoints."
+                      },
+                      {
+                        "label": "Custom configuration (advanced)",
+                        "value": "Custom",
+                        "description": "Configure private endpoints and public access independently for new Profile and Office accounts."
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "storagePrivateNetworking",
@@ -1414,7 +1457,8 @@
                         "value": false
                       }
                     ]
-                  }
+                  },
+                  "visible": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom')]"
                 },
                 {
                   "name": "privateEndpointVirtualNetwork",
@@ -1422,7 +1466,7 @@
                   "label": "Private endpoint virtual network",
                   "defaultValue": "",
                   "multiLine": true,
-                  "visible": "[steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint]",
+                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]",
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), parse('[{\"label\":\"Loading VNet inventory\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name))), parse('[{\"label\":\"No regional VNets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Resource group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"id\":\"', vnet.id, '\"}}')))))]"
@@ -1431,7 +1475,7 @@
                 {
                   "name": "privateEndpointSubnetsApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, not(empty(steps('zeroTrust').storagePrivateNetworking.privateEndpointVirtualNetwork.id)))]",
+                  "condition": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), not(empty(steps('zeroTrust').storagePrivateNetworking.privateEndpointVirtualNetwork.id)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('zeroTrust').storagePrivateNetworking.privateEndpointVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
@@ -1442,7 +1486,7 @@
                   "type": "Microsoft.Common.DropDown",
                   "label": "Private endpoint subnet",
                   "defaultValue": "",
-                  "visible": "[steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint]",
+                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]",
                   "toolTip": "Choose an existing nondelegated subnet. Function outbound integration requires a separate delegated subnet.",
                   "constraints": {
                     "required": true,
@@ -1467,7 +1511,7 @@
                       }
                     ]
                   },
-                  "visible": "[steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint]"
+                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]"
                 },
                 {
                   "name": "externalDnsInfo",
@@ -1476,7 +1520,7 @@
                     "style": "Warning",
                     "text": "If Azure Private DNS integration is disabled, provide DNS records through your approved DNS or policy process. Private endpoints alone do not configure client name resolution."
                   },
-                  "visible": "[and(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, not(steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration))]"
+                  "visible": "[and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), not(steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration))]"
                 },
                 {
                   "name": "privateDnsSubscription",
@@ -1484,12 +1528,12 @@
                   "resourceProviders": [
                     "Microsoft.Network"
                   ],
-                  "visible": "[and(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)]"
+                  "visible": "[and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)]"
                 },
                 {
                   "name": "privateDnsZonesApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration, not(empty(steps('zeroTrust').storagePrivateNetworking.privateDnsSubscription.subscriptionId)))]",
+                  "condition": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration, not(empty(steps('zeroTrust').storagePrivateNetworking.privateDnsSubscription.subscriptionId)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat('/subscriptions/', steps('zeroTrust').storagePrivateNetworking.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
@@ -1502,7 +1546,7 @@
                   "label": "Azure Files private DNS zone",
                   "defaultValue": "[if(empty(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
                   "multiLine": true,
-                  "visible": "[and(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)]",
+                  "visible": "[and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)]",
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(empty(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
@@ -1514,7 +1558,7 @@
               "name": "storagePublicNetworking",
               "type": "Microsoft.Common.Section",
               "label": "Storage networking: Public endpoint access",
-              "visible": "[startsWith(steps('storage').storageService, 'AzureFiles')]",
+              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'))]",
               "elements": [
                 {
                   "name": "storagePublicNetworkAccess",
@@ -1543,7 +1587,7 @@
                 {
                   "name": "publicAccessDisabledInfo",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'Disabled')]",
+                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Disabled')]",
                   "options": {
                     "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
                   }
@@ -1551,7 +1595,7 @@
                 {
                   "name": "publicAccessEnabledWithRestrictionsInfo",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'EnabledWithRestrictions')]",
+                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')]",
                   "options": {
                     "text": "Allow IP addresses, service-endpoint subnets, or both. Other public traffic is denied, subject to existing service exceptions."
                   }
@@ -1559,7 +1603,7 @@
                 {
                   "name": "publicAccessEnabledInfo",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'Enabled')]",
+                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Enabled')]",
                   "options": {
                     "text": "Public network access is unrestricted. Stored IP and subnet rules do not limit traffic. Authentication is still required."
                   }
@@ -1571,7 +1615,7 @@
                     "style": "Warning",
                     "text": "Public access is disabled and this deployment is not creating private endpoints for this service. Provide an existing approved connectivity path before deploying."
                   },
-                  "visible": "[and(equals(steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'Disabled'), not(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint))]"
+                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Disabled'), not(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))))]"
                 }
               ]
             },
@@ -1579,7 +1623,7 @@
               "name": "storageServiceEndpointAccess",
               "type": "Microsoft.Common.Section",
               "label": "Storage networking: Allowed public-endpoint sources",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'EnabledWithRestrictions'))]",
+              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
               "elements": [
                 {
                   "name": "requirements",
@@ -1592,7 +1636,7 @@
                 {
                   "name": "storagePermittedIPs",
                   "type": "Microsoft.Common.EditableGrid",
-                  "visible": "[equals(steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'EnabledWithRestrictions')]",
+                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')]",
                   "label": "Permitted IP Addresses and CIDR Blocks",
                   "ariaLabel": "Permitted IP Addresses and CIDR Blocks",
                   "constraints": {
@@ -1646,7 +1690,7 @@
                   "multiLine": true,
                   "defaultValue": "[parse('[]')]",
                   "toolTip": "Requires existing Microsoft.Storage in the storage region, or Microsoft.Storage.Global for cross-region access where supported. Applies only to storage accounts created by this deployment. Does not change private endpoints or DNS.",
-                  "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'EnabledWithRestrictions'))]",
+                  "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
                   "constraints": {
                     "required": false,
                     "allowedValues": "[if(not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), parse('[{\"label\":\"Loading subnet inventory\",\"value\":\"\"}]'), if(or(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets), empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets)), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/')))))))), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), '\",\"value\":\"', snet.id, '\"}'))))))]"
@@ -1709,12 +1753,44 @@
                   }
                 },
                 {
+                  "name": "backupConnectivity",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "New backup vault connectivity",
+                  "defaultValue": "Public connectivity",
+                  "visible": "[and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')))]",
+                  "multiLine": true,
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Public connectivity",
+                        "value": "Public",
+                        "description": "Public access enabled; no vault private endpoint. Storage remains independently configured."
+                      },
+                      {
+                        "label": "Private connectivity",
+                        "value": "Private",
+                        "description": "Public access disabled; select an existing private-endpoint subnet and private DNS zones."
+                      }
+                    ]
+                  }
+                },
+                {
                   "name": "backupInfo",
                   "type": "Microsoft.Common.InfoBox",
                   "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), not(equals(steps('zeroTrust').operations.backupMode, 'None')))]",
                   "options": {
                     "style": "Info",
-                    "text": "Snapshot backup protects profile-containers on every storage account. office-containers is always excluded. New vaults use the shared Azure Files backup module with a daily policy at 23:00; snapshots remain in the storage accounts and do not require a vault private endpoint. Existing vaults and policies are not modified. For later storage expansion, select the existing vault to avoid recreating or changing its policy."
+                    "text": "Snapshot backup protects profile-containers only; office-containers is excluded. New policies run daily at 23:00. Existing vaults/policies are unchanged; select Existing for later expansion."
+                  }
+                },
+                {
+                  "name": "newBackupVaultNetworkingInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), not(equals(steps('zeroTrust').operations.backupConnectivity, 'Private')))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Public backup access is enabled; no private endpoint. Storage networking is independent. Existing vaults and policies are unchanged."
                   }
                 },
                 {
@@ -1790,6 +1866,127 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "backupNetworking",
+              "type": "Microsoft.Common.Section",
+              "label": "New Backup Vault Private Networking",
+              "visible": "[and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private'))]",
+              "elements": [
+                {
+                  "name": "privateBackupInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Create private endpoints before backup registration. Use a new vault or Existing; do not switch a protected vault. Link DNS zones to the endpoint VNet or use DNS forwarding."
+                  }
+                },
+                {
+                  "name": "networkSubscription",
+                  "type": "Microsoft.Common.SubscriptionSelector",
+                  "resourceProviders": [
+                    "Microsoft.Network"
+                  ]
+                },
+                {
+                  "name": "virtualNetworksApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), not(empty(steps('zeroTrust').backupNetworking.networkSubscription.subscriptionId)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('zeroTrust').backupNetworking.networkSubscription.subscriptionId, '/providers/Microsoft.Network/virtualNetworks?api-version=2024-05-01')]"
+                  }
+                },
+                {
+                  "name": "virtualNetwork",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Backup private-endpoint virtual network",
+                  "multiLine": true,
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('zeroTrust').backupNetworking.virtualNetworksApi.value), parse('[{\"label\":\"Select a network subscription or check VNet availability\",\"value\":\"\"}]'), map(steps('zeroTrust').backupNetworking.virtualNetworksApi.value, (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Resource group: ', first(skip(split(vnet.id, '/'), 4)), ', Location: ', vnet.location, '\",\"value\":{\"id\":\"', vnet.id, '\"}}'))))]"
+                  }
+                },
+                {
+                  "name": "subnetsApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), not(empty(steps('zeroTrust').backupNetworking.virtualNetwork.id)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('zeroTrust').backupNetworking.virtualNetwork.id, '/subnets?api-version=2024-05-01')]"
+                  }
+                },
+                {
+                  "name": "subnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Backup private-endpoint subnet",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('zeroTrust').backupNetworking.subnetsApi.value), parse('[{\"label\":\"Select a VNet or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').backupNetworking.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No nondelegated subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').backupNetworking.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}')))))]"
+                  }
+                },
+                {
+                  "name": "dnsSubscription",
+                  "type": "Microsoft.Common.SubscriptionSelector",
+                  "resourceProviders": [
+                    "Microsoft.Network"
+                  ]
+                },
+                {
+                  "name": "privateDnsZonesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), not(empty(steps('zeroTrust').backupNetworking.dnsSubscription.subscriptionId)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('zeroTrust').backupNetworking.dnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                  }
+                },
+                {
+                  "name": "backupPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Azure Backup private DNS zone",
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check matching zone availability', if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'Select a DNS subscription or check matching zone availability', first(map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                },
+                {
+                  "name": "blobPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Backup Blob private DNS zone",
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check matching zone availability', if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select a DNS subscription or check matching zone availability', first(map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                },
+                {
+                  "name": "queuePrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Backup Queue private DNS zone",
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check matching zone availability', if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'Select a DNS subscription or check matching zone availability', first(map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                },
+                {
+                  "name": "inventoryPageWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[or(not(empty(steps('zeroTrust').backupNetworking.virtualNetworksApi.nextLink)), not(empty(steps('zeroTrust').backupNetworking.subnetsApi.nextLink)), not(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.nextLink)))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Network or DNS inventory is paginated. Use parameter files for resources on later pages."
+                  }
+                }
+              ]
             }
           ]
         },
@@ -1803,7 +2000,7 @@
               "visible": "[not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId')))]",
               "options": {
                 "style": "Info",
-                "text": "A temporary virtual machine and managed identity initialize root NTFS permissions for identity-based storage authentication. Domain-backed and Entra Kerberos configurations also use the VM for applicable identity setup. Domain join is optional for AD DS and Entra Domain Services; Azure NetApp Files retains its automatic domain join. Cleanup removes external role assignments and deletes the temporary resource group after configuration completes. Remove any temporary VM computer account through your approved directory cleanup process."
+                "text": "A temporary VM and identity initialize NTFS permissions for identity-based authentication and applicable identity settings. AD DS/Entra Domain Services domain join is optional; NetApp Files joins automatically. Cleanup removes external roles and the temporary resource group. Remove any VM computer account through approved directory cleanup."
               }
             },
             {
@@ -1899,7 +2096,7 @@
         },
         {
           "name": "tagsAndNaming",
-          "label": "Tags & Naming",
+          "label": "Tags and Naming",
           "elements": [
             {
               "name": "naming",
@@ -2017,7 +2214,7 @@
                   "visible": "[steps('tagsAndNaming').naming.enableNameOverrides]",
                   "options": {
                     "style": "Info",
-                    "text": "Each field shows the standard generated name as a placeholder. Leave a field blank to use the naming engine. In placeholders, {identifier}, {location}, {unique}, and {vmName} describe generated values and should be replaced in explicit names. In private endpoint conventions, RESOURCE, SUBRESOURCE, and VNETID are required runtime tokens and must remain in the entered convention."
+                    "text": "Blank overrides use generated names. Replace placeholder tokens {identifier}, {location}, {unique}, and {vmName} in explicit names. Keep required RESOURCE, SUBRESOURCE, and VNETID runtime tokens in private endpoint conventions."
                   }
                 },
                 {
@@ -2134,7 +2331,7 @@
                   "label": "Private Endpoint Naming Convention",
                   "placeholder": "pe-RESOURCE-SUBRESOURCE-VNETID",
                   "toolTip": "Optional. Naming convention for private endpoints. RESOURCE, SUBRESOURCE, and VNETID are replaced at deployment time and must remain in the convention.",
-                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint)]",
+                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')))]",
                   "constraints": {
                     "required": false,
                     "regex": "^$|^(?=.*RESOURCE)(?=.*SUBRESOURCE)(?=.*VNETID).+$",
@@ -2147,7 +2344,7 @@
                   "label": "Private Endpoint NIC Naming Convention",
                   "placeholder": "nic-pe-RESOURCE-SUBRESOURCE-VNETID",
                   "toolTip": "Optional. Naming convention for private endpoint network interfaces. RESOURCE, SUBRESOURCE, and VNETID are replaced at deployment time and must remain in the convention.",
-                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint)]",
+                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')))]",
                   "constraints": {
                     "required": false,
                     "regex": "^$|^(?=.*RESOURCE)(?=.*SUBRESOURCE)(?=.*VNETID).+$",
@@ -2256,14 +2453,14 @@
         "fslogixProfileStorageTier": "[if(equals(steps('storage').storageService, 'AzureFiles'), steps('storage').profileStorageTier, 'Standard')]",
         "fslogixNetAppServiceLevel": "[if(equals(steps('storage').storageService, 'AzureNetAppFiles'), steps('storage').netAppServiceLevel, 'Premium')]",
         "fslogixProfileStorageBillingModel": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), steps('storage').profileStorageBillingModel, 'Legacy')]",
-        "fslogixOfficeStorageBillingModel": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), steps('storage').officeStorageBillingModel, 'Inherit')]",
-        "fslogixProfileProvisionedIops": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), int(steps('storage').profileProvisionedIops), 0)]",
-        "fslogixProfileProvisionedThroughputMiBps": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), int(steps('storage').profileProvisionedThroughputMiBps), 0)]",
-        "fslogixOfficeProvisionedIops": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')))), int(steps('storage').officeProvisionedIops), 0)]",
-        "fslogixOfficeProvisionedThroughputMiBps": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(steps('storage').officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('storage').officeStorageBillingModel, 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')))), int(steps('storage').officeProvisionedThroughputMiBps), 0)]",
-        "fslogixOfficeStorageTier": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), steps('storage').officeStorageTier, 'Inherit')]",
-        "fslogixOfficeStorageRedundancy": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), steps('storage').officeStorageRedundancy, 'Inherit')]",
-        "fslogixOfficeShareSizeInGB": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), int(steps('storage').officeShareSizeInGB), 0)]",
+        "fslogixOfficeStorageBillingModel": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit')]",
+        "fslogixProfileProvisionedIops": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), if(equals(steps('storage').customizePerformance, true), int(steps('storage').profileProvisionedIops), 0), 0)]",
+        "fslogixProfileProvisionedThroughputMiBps": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')), if(equals(steps('storage').customizePerformance, true), int(steps('storage').profileProvisionedThroughputMiBps), 0), 0)]",
+        "fslogixOfficeProvisionedIops": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')))), if(equals(steps('storage').customizePerformance, true), int(steps('storage').officeProvisionedIops), 0), 0)]",
+        "fslogixOfficeProvisionedThroughputMiBps": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer'), or(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'ProvisionedV2'), and(equals(if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageBillingModel, 'Inherit'), 'Inherit'), equals(steps('storage').profileStorageBillingModel, 'ProvisionedV2')))), if(equals(steps('storage').customizePerformance, true), int(steps('storage').officeProvisionedThroughputMiBps), 0), 0)]",
+        "fslogixOfficeStorageTier": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageTier, 'Inherit'), 'Inherit')]",
+        "fslogixOfficeStorageRedundancy": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), steps('storage').officeStorageRedundancy, 'Inherit'), 'Inherit')]",
+        "fslogixOfficeShareSizeInGB": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), if(and(contains(steps('storage').containerType, 'OfficeContainer'), equals(steps('storage').customizeOfficeStorage, true)), int(steps('storage').officeShareSizeInGB), 0), 0)]",
         "fslogixContainerType": "[steps('storage').containerType]",
         "profileSizeInMBs": "[int(steps('storage').profileSizeInMBs)]",
         "fslogixProfileShareSizeInGB": "[int(steps('storage').shareSizeInGB)]",
@@ -2274,9 +2471,9 @@
         "officeStorageAccountNamePrefix": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), coalesce(steps('tagsAndNaming').naming.officeStorageAccountNamePrefixOverride, ''), '')]",
         "storageIndex": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), int(steps('storage').storageIndex), 1)]",
         "parentResourceId": "[if(equals(steps('scope').storagePurpose.storageAssociation, 'ExistingHostPool'), steps('scope').storagePurpose.hostPool.id, '')]",
-        "filePrivateDnsZoneResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), and(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)), steps('zeroTrust').storagePrivateNetworking.filePrivateDnsZone, '')]",
-        "privateEndpointNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint), coalesce(steps('tagsAndNaming').naming.privateEndpointNameConventionOverride, ''), '')]",
-        "privateEndpointNicNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint), coalesce(steps('tagsAndNaming').naming.privateEndpointNicNameConventionOverride, ''), '')]",
+        "filePrivateDnsZoneResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)), if(empty(steps('zeroTrust').storagePrivateNetworking.filePrivateDnsZone), '', steps('zeroTrust').storagePrivateNetworking.filePrivateDnsZone), '')]",
+        "privateEndpointNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), coalesce(steps('tagsAndNaming').naming.privateEndpointNameConventionOverride, ''), '')]",
+        "privateEndpointNicNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), coalesce(steps('tagsAndNaming').naming.privateEndpointNicNameConventionOverride, ''), '')]",
         "logAnalyticsWorkspaceResourceId": "[if(empty(steps('zeroTrust').operations.logAnalyticsWorkspace), '', steps('zeroTrust').operations.logAnalyticsWorkspace.id)]",
         "keyManagementStorage": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged')]",
         "existingEncryptionKeyVaultResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')]",
@@ -2301,10 +2498,15 @@
         "remoteNetAppVolumeResourceIds": "[if(and(startsWith(steps('storage').storageService, 'AzureNetAppFiles'), contains(steps('storage').containerType, 'CloudCache')), steps('storage').remoteNetAppVolumes, parse('[]'))]",
         "tags": "[steps('tagsAndNaming').tagsSection.tags]",
         "storageServiceEndpointSubnetResourceIds": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(empty(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
-        "storagePrivateEndpoint": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, false)]",
-        "storagePrivateEndpointSubnetResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint), steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id, '')]",
+        "storagePrivateEndpoint": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), false)]",
+        "storagePrivateEndpointSubnetResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), if(empty(steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id), '', steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id), '')]",
         "storagePermittedIPs": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(empty(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))]",
-        "storagePublicNetworkAccess": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, 'Disabled')]"
+        "storagePublicNetworkAccess": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Disabled')]",
+        "backupConnectivity": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), 'Private', 'Public')]",
+        "backupPrivateEndpointSubnetResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.subnet.id), '', steps('zeroTrust').backupNetworking.subnet.id), '')]",
+        "backupPrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '', steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '')]",
+        "blobPrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.blobPrivateDnsZone), '', steps('zeroTrust').backupNetworking.blobPrivateDnsZone), '')]",
+        "queuePrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.queuePrivateDnsZone), '', steps('zeroTrust').backupNetworking.queuePrivateDnsZone), '')]"
       },
       "kind": "Subscription",
       "subscriptionId": "[steps('scope').resourceScope.subscription.id]",

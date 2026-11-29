@@ -1,6 +1,7 @@
 targetScope = 'subscription'
 
-import { sharedServicesPaasNetworkingType, sharedPrivateEndpointSubnetResourceIdsType, sharedServicesPrivateDnsZoneResourceIdsType, resolvePaasNetworking, requirePrivateEndpointSubnet } from '../shared/modules/orchestration/networking/scenarios.bicep'
+import { publicNetworkAccessMode, resolveNetworkAccess } from '../shared/modules/orchestration/networking/functions.bicep'
+import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
 import { sharedServicesNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
 
 // Deploys the AVD Key Vault prerequisites into the operations resource group: a Secrets Key Vault for
@@ -83,15 +84,25 @@ param encryptionKeyVaultRetentionInDays int = 90
 
 // ── Private Endpoints ──────────────────────────────────────────────────────────
 
-@description('Optional. Common secure networking defaults and Key Vault/Backup overrides for newly created resources. Restricted public Backup requires an explicit Enabled or Disabled choice; vaults have no IP/subnet ACL equivalent.')
-param paasNetworking sharedServicesPaasNetworkingType = {}
+@description('Optional. Deploy private endpoints for the Key Vaults; enabled by default. Public access is controlled separately by paasPublicNetworkAccess.')
+param privateEndpoint bool = true
 
-@description('Conditional. One shared-resource subnet for all selected Key Vault, Backup and AVD private endpoints. Required when any applicable endpoint is selected; no public or session-host subnet fallback.')
-param privateEndpointSubnetResourceIds sharedPrivateEndpointSubnetResourceIdsType = {}
+@description('Conditional. Existing subnet for selected Key Vault and Backup private endpoints. Required when either endpoint family is enabled.')
+param privateEndpointSubnetResourceId string = ''
 
-@description('Optional. Existing private DNS zone IDs by namespace, including AVD feed/global feed. Backup is required when a new Backup private endpoint is selected.')
-param privateDnsZoneResourceIds sharedServicesPrivateDnsZoneResourceIdsType = {}
+@description('Conditional. The resource ID of the Azure Key Vault Private DNS Zone. Required when privateEndpoint is true.')
+param azureKeyVaultPrivateDnsZoneResourceId string = ''
 
+// ── Permitted IPs ─────────────────────────────────────────────────────────────
+
+@description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of all Key Vaults deployed by this module. Use when managing from a trusted workstation outside the Azure network boundary.')
+param permittedIPs array = []
+
+@description('Optional. Public-access mode for newly deployed Key Vaults; Disabled by default. Explicit Auto preserves legacy inference. IP rules and AzureServices bypass remain configured.')
+param paasPublicNetworkAccess publicNetworkAccessMode = 'Disabled'
+
+@description('Optional. Allowed subnet IDs for both new Key Vaults. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults.')
+param keyVaultServiceEndpointSubnetResourceIds string[] = []
 
 // ── Monitoring ─────────────────────────────────────────────────────────────────
 
@@ -160,8 +171,11 @@ param avdWorkspaceNameOverride string = ''
 @description('Optional. Public network access mode managed on the shared AVD workspace.')
 param avdWorkspacePublicNetworkAccess 'Disabled' | 'Enabled' = 'Enabled'
 
-@description('Optional. Create or update the deterministic workspace feed private endpoint when manageAvdWorkspace is true, using sharedResourcesPrivateEndpointSubnetResourceId. Does not enable Key Vault, Backup, or global-feed endpoints.')
-param deployWorkspaceFeedPrivateEndpoint bool = false
+@description('Optional. Subnet resource ID for the deterministically named workspace feed private endpoint. Empty disables feed endpoint management.')
+param workspaceFeedPrivateEndpointSubnetResourceId string = ''
+
+@description('Optional. AVD feed Private DNS zone resource ID for the workspace feed private endpoint.')
+param avdPrivateDnsZoneResourceId string = ''
 
 @description('Optional. Create or update and manage the global-feed workspace and its deterministically named private endpoint.')
 param manageGlobalAvdWorkspace bool = false
@@ -181,6 +195,12 @@ param globalFeedResourceGroupNameOverride string = ''
 
 @description('Optional. Complete name override for a newly created global-feed workspace.')
 param globalFeedWorkspaceNameOverride string = ''
+
+@description('Conditional. Subnet resource ID for the deterministically named global-feed private endpoint. Required when manageGlobalAvdWorkspace is true.')
+param globalFeedPrivateEndpointSubnetResourceId string = ''
+
+@description('Optional. AVD global-feed Private DNS zone resource ID.')
+param globalFeedPrivateDnsZoneResourceId string = ''
 
 // FSLogix Backup
 
@@ -203,6 +223,22 @@ param fslogixBackupRetentionDays int = 30
 
 @description('Optional. Time zone used by the shared Azure Files snapshot backup policy.')
 param fslogixBackupTimeZone string = 'UTC'
+
+// Backup inherits the private default; explicit values allow independent connectivity.
+@description('Optional. Deploy a private endpoint for a newly created Backup vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true).')
+param backupPrivateEndpoint bool = privateEndpoint
+
+@description('Optional. Public access for a newly created Backup vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists.')
+param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupPrivateEndpoint ? 'Disabled' : 'Enabled'
+
+@description('Conditional. Resource ID of the Azure Backup private DNS zone used by the FSLogix backup vault private endpoint.')
+param azureBackupPrivateDnsZoneResourceId string = ''
+
+@description('Conditional. Resource ID of the Azure Blob private DNS zone used by the FSLogix backup vault private endpoint.')
+param azureBlobPrivateDnsZoneResourceId string = ''
+
+@description('Conditional. Resource ID of the Azure Queue private DNS zone used by the FSLogix backup vault private endpoint.')
+param azureQueuePrivateDnsZoneResourceId string = ''
 
 // ── Tags ───────────────────────────────────────────────────────────────────────
 
@@ -258,23 +294,14 @@ var createSecretsKeyVault = deploySecretsKeyVault && empty(existingSecretsKeyVau
 var createEncryptionKeyVault = deployEncryptionKeyVault && empty(existingEncryptionKeyVaultResourceId)
 var createFSLogixBackupVault = deployFSLogixBackupVault && empty(existingFSLogixBackupVaultResourceId)
 var deployOperationsResourceGroup = createSecretsKeyVault || createEncryptionKeyVault || createFSLogixBackupVault
-var keyVaultCreated = createSecretsKeyVault || createEncryptionKeyVault
-var resolvedNetworking = resolvePaasNetworking(paasNetworking, false, keyVaultCreated, createFSLogixBackupVault)
-var keyVaultPublicNetworkAccess = resolvedNetworking.keyVault.publicNetworkAccess
-var keyVaultPrivateEndpoint = resolvedNetworking.keyVault.privateEndpoint
-var keyVaultPermittedIPs = resolvedNetworking.keyVault.permittedIPs
-var keyVaultServiceEndpointSubnetResourceIds = resolvedNetworking.keyVault.serviceEndpointSubnetResourceIds
-var deployBackupPrivateEndpoints = resolvedNetworking.backup.privateEndpoint
-var backupPublicNetworkAccess = resolvedNetworking.backup.publicNetworkAccess
-var sharedResourcesPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?sharedResources ?? '', (keyVaultCreated && keyVaultPrivateEndpoint) || (createFSLogixBackupVault && deployBackupPrivateEndpoints) || (manageAvdWorkspace && deployWorkspaceFeedPrivateEndpoint) || manageGlobalAvdWorkspace, 'sharedResources')
-var vaultPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?vault ?? ''
-var backupPrivateDnsZoneResourceId = createFSLogixBackupVault && deployBackupPrivateEndpoints && empty(trim(privateDnsZoneResourceIds.?backup ?? ''))
-  ? fail('privateDnsZoneResourceIds.backup is required for the selected new Backup private endpoint.')
-  : privateDnsZoneResourceIds.?backup ?? ''
-var blobPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?blob ?? ''
-var queuePrivateDnsZoneResourceId = privateDnsZoneResourceIds.?queue ?? ''
-var avdPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?avdFeed ?? ''
-var globalFeedPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?avdGlobalFeed ?? ''
+var keyVaultNetworkAccess = resolveNetworkAccess(paasPublicNetworkAccess, privateEndpoint, !empty(filter(permittedIPs, ip => !empty(trim(ip)))) || !empty(keyVaultServiceEndpointSubnetResourceIds))
+var keyVaultPublicNetworkAccess = keyVaultNetworkAccess.publicNetworkAccess == 'Disabled'
+  ? 'Disabled'
+  : keyVaultNetworkAccess.defaultAction == 'Deny' ? 'EnabledWithRestrictions' : 'Enabled'
+var operationsPrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, ((createSecretsKeyVault || createEncryptionKeyVault) && privateEndpoint) || (createFSLogixBackupVault && backupPrivateEndpoint), 'privateEndpointSubnetResourceId')
+var backupDnsConfigurationIsValid = !createFSLogixBackupVault || !backupPrivateEndpoint || (!empty(trim(azureBackupPrivateDnsZoneResourceId)) && !empty(trim(azureBlobPrivateDnsZoneResourceId)) && !empty(trim(azureQueuePrivateDnsZoneResourceId)))
+  ? true
+  : fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.')
 
 var naming = sharedServicesNames(namingConvention, {
   subscriptionId: subscription().subscriptionId
@@ -349,9 +376,9 @@ module monitoring '../shared/modules/orchestration/monitoring/monitoring.bicep' 
 var avdWorkspaceConfigurationIsValid = !manageAvdWorkspace || avdWorkspaceMode == 'Create' && empty(existingAvdWorkspaceResourceId) || avdWorkspaceMode == 'Update' && !empty(existingAvdWorkspaceResourceId)
   ? true
   : fail('AVD workspace management requires an empty existingAvdWorkspaceResourceId for Create, or a workspace resource ID for Update.')
-var globalAvdWorkspaceConfigurationIsValid = !manageGlobalAvdWorkspace || !empty(sharedResourcesPrivateEndpointSubnetResourceId) && (globalAvdWorkspaceMode == 'Create' && empty(existingGlobalAvdWorkspaceResourceId) || globalAvdWorkspaceMode == 'Update' && !empty(existingGlobalAvdWorkspaceResourceId))
+var globalAvdWorkspaceConfigurationIsValid = !manageGlobalAvdWorkspace || !empty(globalFeedPrivateEndpointSubnetResourceId) && (globalAvdWorkspaceMode == 'Create' && empty(existingGlobalAvdWorkspaceResourceId) || globalAvdWorkspaceMode == 'Update' && !empty(existingGlobalAvdWorkspaceResourceId))
   ? true
-  : fail('Global-feed workspace management requires sharedResourcesPrivateEndpointSubnetResourceId and an empty existingGlobalAvdWorkspaceResourceId for Create, or a workspace resource ID for Update.')
+  : fail('Global-feed workspace management requires an endpoint subnet and an empty existingGlobalAvdWorkspaceResourceId for Create, or a workspace resource ID for Update.')
 
 module avdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep' = if ((manageAvdWorkspace || manageGlobalAvdWorkspace) && avdWorkspaceConfigurationIsValid && globalAvdWorkspaceConfigurationIsValid) {
   scope: subscription()
@@ -365,7 +392,7 @@ module avdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.b
     workspaceLocation: location
     workspaceFriendlyName: avdWorkspaceFriendlyName
     workspacePublicNetworkAccess: avdWorkspacePublicNetworkAccess
-    workspaceFeedPrivateEndpointSubnetResourceId: manageAvdWorkspace && deployWorkspaceFeedPrivateEndpoint ? sharedResourcesPrivateEndpointSubnetResourceId : ''
+    workspaceFeedPrivateEndpointSubnetResourceId: workspaceFeedPrivateEndpointSubnetResourceId
     avdPrivateDnsZoneResourceId: avdPrivateDnsZoneResourceId
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     manageGlobalWorkspace: manageGlobalAvdWorkspace
@@ -373,7 +400,7 @@ module avdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.b
     globalWorkspaceName: globalFeedWorkspaceName
     globalWorkspaceResourceId: existingGlobalAvdWorkspaceResourceId
     globalWorkspaceResourceGroupName: globalFeedResourceGroupName
-    globalFeedPrivateEndpointSubnetResourceId: manageGlobalAvdWorkspace ? sharedResourcesPrivateEndpointSubnetResourceId : ''
+    globalFeedPrivateEndpointSubnetResourceId: globalFeedPrivateEndpointSubnetResourceId
     globalFeedPrivateDnsZoneResourceId: globalFeedPrivateDnsZoneResourceId
     privateEndpointNameConv: privateEndpointNameConv
     privateEndpointNICNameConv: privateEndpointNICNameConv
@@ -412,12 +439,12 @@ module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
     deployEncryptionKeyVault: createEncryptionKeyVault
     encryptionKeyVaultName: encryptionKeyVaultName
     encryptionKeyVaultRetentionInDays: encryptionKeyVaultRetentionInDays
-    keyVaultPrivateEndpoint: keyVaultPrivateEndpoint
-    keyVaultPrivateEndpointSubnetResourceId: sharedResourcesPrivateEndpointSubnetResourceId
-    vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId
+    keyVaultPrivateEndpoint: privateEndpoint
+    keyVaultPrivateEndpointSubnetResourceId: operationsPrivateEndpointSubnetResourceId
+    vaultPrivateDnsZoneResourceId: azureKeyVaultPrivateDnsZoneResourceId
     privateEndpointNameConv: privateEndpointNameConv
     privateEndpointNICNameConv: privateEndpointNICNameConv
-    keyVaultPermittedIPs: keyVaultPermittedIPs
+    keyVaultPermittedIPs: permittedIPs
     keyVaultServiceEndpointSubnetResourceIds: keyVaultServiceEndpointSubnetResourceIds
     keyVaultPublicNetworkAccess: keyVaultPublicNetworkAccess
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
@@ -428,7 +455,7 @@ module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
 
 // Shared FSLogix Backup Vault
 
-module fslogixBackupVault '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault) {
+module fslogixBackupVault '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault && backupDnsConfigurationIsValid) {
   params: {
     createVault: true
     manageBackupPolicy: true
@@ -437,11 +464,11 @@ module fslogixBackupVault '../shared/modules/orchestration/recoveryServices/fslo
     location: location
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     publicNetworkAccess: backupPublicNetworkAccess
-    privateEndpoint: deployBackupPrivateEndpoints
-    privateEndpointSubnetResourceId: sharedResourcesPrivateEndpointSubnetResourceId
-    backupPrivateDnsZoneResourceId: backupPrivateDnsZoneResourceId
-    blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
-    queuePrivateDnsZoneResourceId: queuePrivateDnsZoneResourceId
+    privateEndpoint: backupPrivateEndpoint
+    privateEndpointSubnetResourceId: operationsPrivateEndpointSubnetResourceId
+    backupPrivateDnsZoneResourceId: azureBackupPrivateDnsZoneResourceId
+    blobPrivateDnsZoneResourceId: azureBlobPrivateDnsZoneResourceId
+    queuePrivateDnsZoneResourceId: azureQueuePrivateDnsZoneResourceId
     privateEndpointNameConv: privateEndpointNameConv
     privateEndpointNICNameConv: privateEndpointNICNameConv
     tags: tags

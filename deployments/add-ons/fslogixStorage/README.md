@@ -4,6 +4,9 @@ This add-on provisions FSLogix storage independently of a FederalAVD host pool d
 the same `deployments/shared/modules/orchestration/fslogix/fslogix.bicep` module as the host pool and is
 also composed by the automated host-pool deployment before policy and session-host provisioning.
 
+The Portal emits empty strings for unselected private endpoint subnet and DNS IDs, never placeholder
+labels or null strings. Required private-network inputs still block submission or fail deployment validation.
+
 ## Boundary
 
 The add-on owns profile storage configuration and the temporary resources needed to initialize it.
@@ -24,7 +27,10 @@ For service-endpoint-only customer networks, set `storagePublicNetworkAccess` to
 `EnabledWithRestrictions` and supply `storageServiceEndpointSubnetResourceIds`.
 This applies to every new Profile and Office Azure Files account; existing subnets
 must already have the appropriate Storage service endpoint enabled. Private
-endpoints remain optional and independently selected. See the
+endpoints default to disabled when this public-access mode is selected and
+`storagePrivateEndpoint` is omitted. An explicit `true` still enables private
+endpoints alongside public access and requires `storagePrivateEndpointSubnetResourceId`.
+See the
 [subnet allowlist reference](../../../docs/parameters.md#service-endpoint-subnet-allowlists).
 
 Use the Template Spec portal form for the first deployment. Publish the add-on Template Specs with
@@ -43,24 +49,109 @@ host-pool FSLogix experience. Encryption key management, private networking, mon
 recovery are grouped on the Zero Trust Configuration page. Resource tags and optional naming
 overrides are grouped on the final Tags and Naming page.
 
-Azure Files networking uses three adjacent sections before **Monitoring and Recovery**:
+Tags are selected per resource type, not inherited from the storage resource
+group. Select **Microsoft.Storage/storageAccounts** to tag both the Profile and
+Office accounts created by this deployment. The downloaded parameter file should
+contain an object such as:
+
+```json
+"tags": {
+  "value": {
+    "Microsoft.Storage/storageAccounts": { "Workload": "FSLogix" }
+  }
+}
+```
+
+Private endpoints and newly created resource groups use their own tag bags.
+Existing remote accounts and an existing storage resource group are not retagged.
+If account tags are missing, first inspect this parameter in the submitted
+deployment and verify that its Template Spec version contains the current form
+and template. Local source changes do not update an already published version.
+
+Azure Files starts with a **Deployment-owned PaaS connectivity** scenario before **Monitoring and Recovery**:
+
+- **Private connectivity** (default): private endpoints, public access disabled.
+- **Restricted public connectivity**: public access with IP/subnet restrictions, no private endpoints.
+- **Custom configuration (advanced)**: independent private-endpoint and public-access controls.
+
+The existing detailed networking sections remain adjacent:
 **Storage networking: Private endpoints**, **Storage networking: Public endpoint access**,
 and, for restricted public access, **Storage networking: Allowed public-endpoint sources**.
-Private endpoint deployment and public access are independent. The Portal defaults
-public access to **Disabled**, even when private endpoint deployment is unchecked;
-changing the private endpoint radio choice does not change that default. The form warns when public
-access is disabled without deploying private endpoints. Direct parameter-file deployments
+The independent switches appear in **Custom configuration (advanced)**. Custom defaults public
+access to **Disabled**, even when private endpoint deployment is unchecked; changing the private
+endpoint radio choice does not change that setting. The form warns when public access is disabled
+without deploying private endpoints. Direct parameter-file deployments
 also default to `Disabled`; there is no legacy `Auto` compatibility mode.
+When omitted, `storagePrivateEndpoint` defaults to `true` with `Disabled` public
+access and `false` with `Enabled` or `EnabledWithRestrictions`. Explicit `true`
+and `false` values override that default. Azure Files private endpoints require
+a nonempty subnet resource ID; missing it produces a parameter-specific error.
+Rebuild and republish the template to use these defaults. Resubmitting a historical
+deployment uses its old template, so retain an explicit `false` for service-endpoint-only retries.
 
-For service-endpoint-only access, select No for private endpoint deployment, choose
-**Enabled with restrictions**, and select **Storage access subnets**; IP rules are
+For service-endpoint-only access, choose **Restricted public connectivity** and select
+**Storage access subnets**; IP rules are
 optional. Restricted access accepts IP rules, subnet rules, or both. Empty allowlists
 deny ordinary public traffic without disabling private connectivity. Trusted Azure
 service exceptions remain configured. Service endpoints reach the public Storage
 endpoint over the Azure backbone, not a private IP. Private endpoint traffic is not
 controlled by these public-path allowlists; DNS determines the path clients use.
 Both allowlists retain selections across public-mode changes.
+Preset scenarios ignore hidden Custom connectivity switches. Private-endpoint subnet and DNS
+outputs are cleared when the effective scenario does not deploy private endpoints.
 
+On **Storage**, capacity-based automatic performance remains the default. Select
+**Override automatic Azure Files performance** to enter Provisioned v2 IOPS or throughput.
+Office tier, billing, redundancy, and quota inherit Profile settings unless
+**Customize Office storage settings** is selected. Turning these options off emits automatic
+performance (`0`) and Office inheritance (`Inherit`/`0`), ignoring stale hidden overrides.
+These UI-only options do not change the Bicep parameter defaults.
+
+The Entra Kerberos application-update identity selector lists user-assigned identities from
+the selected subscription in any region; the identity need not match the storage deployment
+region. Its resource group and region remain visible in the option description. Required
+Microsoft Graph application permissions must be assigned beforehand; the form does not verify them.
+
+For **Shared** or **Dedicated** backup, choose **New backup vault connectivity** independently
+of storage networking. **Public connectivity** remains the default, with public access enabled
+and no vault private endpoint. **Private connectivity** disables public access and deploys an
+endpoint in the selected nondelegated subnet. Select its network subscription, VNet, subnet,
+and DNS subscription with existing Azure Backup, Blob, and Queue zones. Link those zones to the
+endpoint VNet or configure equivalent DNS forwarding; this add-on does not create VNet links.
+The endpoint uses its VNet's region, which may differ from the storage/vault region.
+
+Private endpoints must be created before registering protected items. Do not switch a vault
+already protecting items to Private; use **Existing** or supply a new vault name. Adopted vaults
+and policies are never modified. Hidden private-network choices are ignored when Public,
+Existing, No backup, or NetApp storage is selected.
+
+Azure Files snapshots stay in storage and do not require a vault private endpoint for backup
+or restore. This option controls the vault, not the storage data path. See the
+[Microsoft supported scenarios](https://learn.microsoft.com/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios).
+The DNS inputs follow FederalAVD's existing shared backup-endpoint module contract.
+
+Direct deployments use these optional inputs:
+
+| Parameter | Default | Private connectivity |
+| --- | --- | --- |
+| `backupConnectivity` | `Public` | `Private` |
+| `backupPrivateEndpointSubnetResourceId` | Empty | Existing nondelegated subnet ID |
+| `backupPrivateDnsZoneResourceId` | Empty | Azure Backup private DNS zone ID |
+| `blobPrivateDnsZoneResourceId` | Empty | Blob private DNS zone ID |
+| `queuePrivateDnsZoneResourceId` | Empty | Queue private DNS zone ID |
+
+Private mode rejects missing subnet or DNS inputs for newly created vaults; Existing mode ignores
+these inputs. The existing storage connectivity and backup creation defaults are unchanged.
+
+Redundancy dropdowns list only available SKUs, with an inline warning when the selected
+Profile or Office SKU is unavailable. The existing Profile quota field blocks unavailable
+SKUs, including inherited Office settings; dropdowns do not support custom validation rules.
+There is no separate read-only validation textbox.
+
+The service-endpoint subnet selector is a searchable multi-select dropdown, with no automatic
+selections. It lists only subnets already configured with `Microsoft.Storage` in the storage
+region, or `Microsoft.Storage.Global` for cross-region access. Key Vault-only, other-service,
+and unconfigured subnets are excluded.
 The subnet selector follows the IP/CIDR grid in the same section and remains
 visible while inventory loads, then lists eligible subnets from multiple VNets.
 Each multiline option uses `VNETName | SubnetName` as its label, with
@@ -91,8 +182,10 @@ For Azure Files, the portal form checks the Storage resource provider SKU invent
 subscription and region. For Legacy billing it checks `Standard_ZRS` with the `StorageV2` account
 kind or `Premium_ZRS` with `FileStorage`; for Provisioned v2 it checks `StandardV2_ZRS` or
 `PremiumV2_ZRS`, both with `FileStorage`. When the matching
-ZRS SKU is available and has no location restriction, the form offers both LRS and ZRS, defaults to
-ZRS, and warns only if LRS is selected. Otherwise, only LRS is offered. Direct Bicep, PowerShell, and
+ZRS SKU is available and has no location restriction, the form defaults to
+ZRS and warns if LRS is selected. LRS is offered for Legacy or an available v2 LRS SKU.
+If no SKU is available, an empty-value option requires a new selection after inventory loads
+or the tier/billing is changed. Direct Bicep, PowerShell, and
 CI/CD deployments retain the `LocallyRedundant` parameter default and must select
 `ZoneRedundant` explicitly.
 V2 LRS and ZRS availability checks use the selected role's effective tier and billing model;

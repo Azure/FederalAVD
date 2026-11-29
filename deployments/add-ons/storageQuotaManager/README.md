@@ -100,7 +100,7 @@ New-AzResourceGroupDeployment `
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `location` | Resource group location | Azure region for the Automation Account. |
-| `tags` | `{}` | Tags applied to all deployed resources. |
+| `tags` | `{}` | Flat tags, or Portal tags under `Microsoft.Automation/automationAccounts`. Applied to the Automation Account and its runbook; existing storage accounts are not retagged. |
 | `automationAccountNameOverride` | _(derived)_ | Explicit name for the Automation Account. If empty, derived from the storage resource group using the pattern `aa-sqm-{unique}-{region}`. |
 | `scheduleFrequencyMinutes` | `15` | How often the runbook checks quotas, in minutes. Minimum 15. |
 | `runbookContentUri` | GitHub raw URL | URI of the runbook PS1 file fetched by Azure at deployment. Leave empty for air-gapped environments — see [Air-Gapped Deployment](#air-gapped-deployment). |

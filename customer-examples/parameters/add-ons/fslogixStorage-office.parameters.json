@@ -20,6 +20,7 @@
     "fslogixOfficeStorageTier": { "value": "Standard" },
     "fslogixOfficeStorageRedundancy": { "value": "Inherit" },
     "fslogixOfficeShareSizeInGB": { "value": 100 },
+    "backupConnectivity": { "value": "Public" },
     "storagePrivateEndpoint": { "value": true },
     "storagePrivateEndpointSubnetResourceId": {
       "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/private-endpoints"

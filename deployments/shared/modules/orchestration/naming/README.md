@@ -177,8 +177,8 @@ After editing the native policy or abbreviation catalog:
 1. Update affected literal Bicep parameter defaults, Portal defaults and publisher
    catalog values deliberately. Pester reports drift; it does not rewrite files.
 2. Rebuild affected entry-point ARM JSON, including embedded-template dependencies.
-3. Run `tests\Naming.Tests.ps1`, `tests\NamingBundles.Tests.ps1`,
-   `tests\IdentifierNaming.Tests.ps1`, `tests\TemplateSpecs.Tests.ps1` and the
+3. Run `tests\Naming.Tests.ps1`, `tests\Naming.Bundles.Tests.ps1`,
+   `tests\Naming.Identifier.Tests.ps1`, `tests\TemplateSpecs.Tests.ps1` and the
    applicable Bicep/ARM synchronization checks.
 4. Render affected Portal steps in a live Portal session. JSON/schema checks do
    not validate Portal expression evaluation or `CustomHtmlField` behavior.
@@ -525,7 +525,7 @@ generation, verifies imports, and checks module, parameter, and output metadata.
 It requires Azure CLI and its Bicep compiler already installed; it does not
 deploy resources or require Azure sign-in.
 
-[IdentifierNaming.Tests.ps1](../../../../../tests/IdentifierNaming.Tests.ps1)
+[Naming.Identifier.Tests.ps1](../../../../../tests/Naming.Identifier.Tests.ps1)
 executes the actual identifier-based functions through Bicep's local ARM runtime
 across 504 vectors (36 types, 14 profiles), endpoint
 boundaries and adapter recipes, and compiles their wiring into the shared
@@ -536,7 +536,7 @@ It enables experimental local deployment only in an isolated temporary copy,
 evaluates output-only fixtures, and removes that copy afterwards. It makes no
 Azure resource changes and requires no Azure sign-in.
 
-[NamingBundles.Tests.ps1](../../../../../tests/NamingBundles.Tests.ps1) uses the
+[Naming.Bundles.Tests.ps1](../../../../../tests/Naming.Bundles.Tests.ps1) uses the
 same isolated local runtime to exercise all four deployment bundles, compare
 Shared Services with host-pool names and check Image Management role/storage
 recipes. It covers explicit overrides, consolidated-group seeds, all four clouds,
@@ -550,7 +550,7 @@ The suite also exercises changed policy propagation and rejects cross-subscripti
 workspace adoption.
 
 ```powershell
-Invoke-Pester -Script tests\Naming.Tests.ps1,tests\IdentifierNaming.Tests.ps1,tests\NamingBundles.Tests.ps1
+Invoke-Pester -Script tests\Naming.Tests.ps1,tests\Naming.Identifier.Tests.ps1,tests\Naming.Bundles.Tests.ps1
 ```
 
 After changing shared naming, rebuild affected entry-point ARM templates and run

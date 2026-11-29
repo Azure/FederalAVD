@@ -1,6 +1,6 @@
 targetScope = 'subscription'
 
-import { automatedHostPoolPaasNetworkingType, privateEndpointSubnetResourceIdsType, privateDnsZoneResourceIdsType, resolvePaasNetworking, requirePrivateEndpointSubnet } from '../shared/modules/orchestration/networking/scenarios.bicep'
+import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
 import { artifactCustomizationType } from '../shared/modules/orchestration/customizations/types.bicep'
 import { vmApplicationAssignmentType } from '../shared/modules/orchestration/sessionHostPolicy/vmApplicationTypes.bicep'
 import { entraGroupType } from '../shared/modules/resourceModules/types/identityTypes.bicep'
@@ -8,14 +8,53 @@ import { scalingDayType } from '../shared/modules/resourceModules/desktopVirtual
 import { hostPoolNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
 import { fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
-@description('Optional. Connectivity for newly created Storage, Key Vault and Backup resources. Omitted fields use private endpoints and disabled public access; existing resources remain owner-managed.')
-param paasNetworking automatedHostPoolPaasNetworkingType = {}
+// Advanced networking is configured by the Shared Services and FSLogix Storage owners.
+// Existing resources are adopted without changing their firewall or endpoint configuration.
+@allowed(['Disabled', 'Enabled'])
+@description('Optional. Public access for newly created PaaS resources. Disabled by default. Restricted access requires predeployed Shared Services or FSLogix Storage.')
+param paasPublicNetworkAccess string = 'Disabled'
 
-@description('Conditional. Explicit private endpoint subnet IDs by shared-resource and host-pool ownership, including selected AVD routes. No VM subnet fallback.')
-param privateEndpointSubnetResourceIds privateEndpointSubnetResourceIdsType = {}
+@description('Optional. Deploy private endpoints for newly created Key Vault and Backup resources. Independent of AVD Private Link.')
+param deployPrivateEndpoints bool = true
 
-@description('Optional. Private DNS zone IDs by service namespace. Newly created Backup private endpoints require the backup zone; Blob and Queue integration is optional.')
-param privateDnsZoneResourceIds privateDnsZoneResourceIdsType = {}
+@description('Optional. Deploy private endpoints for newly created Azure Files resources. The Portal Private scenario enables this and disables public access.')
+param fslogixPrivateEndpoint bool = true
+
+@description('Conditional. Subnet for newly created Key Vault and Backup private endpoints. The Portal uses the common PaaS subnet.')
+param operationsPrivateEndpointSubnetResourceId string = ''
+
+@description('Conditional. Subnet for newly created Azure Files private endpoints. The Portal uses the common PaaS subnet; no session-host subnet fallback.')
+param fslogixPrivateEndpointSubnetResourceId string = ''
+
+@description('Conditional. Existing Backup private DNS zone ID; required for newly created Backup private endpoints.')
+param azureBackupPrivateDnsZoneResourceId string = ''
+
+@description('Optional. Existing Blob private DNS zone ID for Backup private endpoint integration.')
+param azureBlobPrivateDnsZoneResourceId string = ''
+
+@description('Optional. Existing File private DNS zone ID for newly created Azure Files private endpoints.')
+param azureFilePrivateDnsZoneResourceId string = ''
+
+@description('Optional. Existing Vault private DNS zone ID for newly created Key Vault private endpoints.')
+param azureKeyVaultPrivateDnsZoneResourceId string = ''
+
+@description('Optional. Existing Queue private DNS zone ID for Backup private endpoint integration.')
+param azureQueuePrivateDnsZoneResourceId string = ''
+
+@description('Conditional. Independent subnet for the AVD host-pool connection private endpoint.')
+param hostPoolPrivateEndpointSubnetResourceId string = ''
+
+@description('Conditional. Independent subnet for the AVD workspace feed private endpoint.')
+param workspaceFeedPrivateEndpointSubnetResourceId string = ''
+
+@description('Conditional. Independent subnet for a newly created AVD global-feed private endpoint.')
+param globalFeedPrivateEndpointSubnetResourceId string = ''
+
+@description('Optional. Existing AVD feed private DNS zone ID.')
+param avdPrivateDnsZoneResourceId string = ''
+
+@description('Optional. Existing AVD global-feed private DNS zone ID.')
+param globalFeedPrivateDnsZoneResourceId string = ''
 
 type scalingTimeType = {
   hour: int
@@ -578,37 +617,25 @@ var deploySharedFilesBackup = fslogixBackupIsRequested && deployFSLogixStorage &
   'AzureFiles'
 ) && empty(existingFilesBackupVaultResourceId)
 var deployAzureFilesStorage = deployFSLogixStorage && fslogixStorageService == 'AzureFiles'
-var networking = resolvePaasNetworking(paasNetworking, deployAzureFilesStorage, deploySharedKeyVaults, deploySharedFilesBackup)
-var storagePublicNetworkAccess = networking.storage.publicNetworkAccess
-var storagePrivateEndpoint = deployAzureFilesStorage && networking.storage.privateEndpoint
-var storagePermittedIPs = networking.storage.permittedIPs
-var storageServiceEndpointSubnetResourceIds = networking.storage.serviceEndpointSubnetResourceIds
-var keyVaultPublicNetworkAccess = networking.keyVault.publicNetworkAccess
-var keyVaultPrivateEndpoint = deploySharedKeyVaults && networking.keyVault.privateEndpoint
-var keyVaultPermittedIPs = networking.keyVault.permittedIPs
-var keyVaultServiceEndpointSubnetResourceIds = networking.keyVault.serviceEndpointSubnetResourceIds
-var backupPrivateEndpoint = deploySharedFilesBackup && networking.backup.privateEndpoint
-var sharedResourcesPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(
-  privateEndpointSubnetResourceIds.?sharedResources ?? '',
-  keyVaultPrivateEndpoint || backupPrivateEndpoint || contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes),
-  'sharedResources'
-)
-var hostPoolResourcesPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(
-  privateEndpointSubnetResourceIds.?hostPoolResources ?? '',
-  storagePrivateEndpoint || avdPrivateLinkPrivateRoutes != 'None',
-  'hostPoolResources'
-)
-var filePrivateDnsZoneResourceId = storagePrivateEndpoint ? privateDnsZoneResourceIds.?file ?? '' : ''
-var vaultPrivateDnsZoneResourceId = keyVaultPrivateEndpoint ? privateDnsZoneResourceIds.?vault ?? '' : ''
+var storagePublicNetworkAccess = paasPublicNetworkAccess
+var storagePrivateEndpoint = deployAzureFilesStorage && fslogixPrivateEndpoint
+var keyVaultPublicNetworkAccess = paasPublicNetworkAccess
+var keyVaultPrivateEndpoint = deploySharedKeyVaults && deployPrivateEndpoints
+var backupPrivateEndpoint = deploySharedFilesBackup && deployPrivateEndpoints
+var operationsPrivateEndpointSubnet = requireSubnetResourceId(operationsPrivateEndpointSubnetResourceId, keyVaultPrivateEndpoint || backupPrivateEndpoint, 'operationsPrivateEndpointSubnetResourceId')
+var fslogixPrivateEndpointSubnet = requireSubnetResourceId(fslogixPrivateEndpointSubnetResourceId, storagePrivateEndpoint, 'fslogixPrivateEndpointSubnetResourceId')
+var avdPrivateEndpointSubnets = {
+  avdHostPool: requireSubnetResourceId(hostPoolPrivateEndpointSubnetResourceId, avdPrivateLinkPrivateRoutes != 'None', 'hostPoolPrivateEndpointSubnetResourceId')
+  avdFeed: requireSubnetResourceId(workspaceFeedPrivateEndpointSubnetResourceId, contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes), 'workspaceFeedPrivateEndpointSubnetResourceId')
+  avdGlobalFeed: requireSubnetResourceId(globalFeedPrivateEndpointSubnetResourceId, avdPrivateLinkPrivateRoutes == 'All' && empty(existingGlobalFeedResourceId), 'globalFeedPrivateEndpointSubnetResourceId')
+}
+var filePrivateDnsZoneResourceId = storagePrivateEndpoint ? azureFilePrivateDnsZoneResourceId : ''
+var vaultPrivateDnsZoneResourceId = keyVaultPrivateEndpoint ? azureKeyVaultPrivateDnsZoneResourceId : ''
 var backupPrivateDnsZoneResourceId = backupPrivateEndpoint
-  ? (!empty(privateDnsZoneResourceIds.?backup ?? '') ? privateDnsZoneResourceIds.backup! : fail('privateDnsZoneResourceIds.backup is required for newly created Backup private endpoints.'))
+  ? (!empty(trim(azureBackupPrivateDnsZoneResourceId)) ? azureBackupPrivateDnsZoneResourceId : fail('azureBackupPrivateDnsZoneResourceId is required for newly created Backup private endpoints.'))
   : ''
-var blobPrivateDnsZoneResourceId = backupPrivateEndpoint ? privateDnsZoneResourceIds.?blob ?? '' : ''
-var queuePrivateDnsZoneResourceId = backupPrivateEndpoint ? privateDnsZoneResourceIds.?queue ?? '' : ''
-var avdPrivateDnsZoneResourceId = avdPrivateLinkPrivateRoutes != 'None' ? privateDnsZoneResourceIds.?avdFeed ?? '' : ''
-var globalFeedPrivateDnsZoneResourceId = avdPrivateLinkPrivateRoutes == 'All' && empty(existingGlobalFeedResourceId)
-  ? privateDnsZoneResourceIds.?avdGlobalFeed ?? ''
-  : ''
+var blobPrivateDnsZoneResourceId = backupPrivateEndpoint ? azureBlobPrivateDnsZoneResourceId : ''
+var queuePrivateDnsZoneResourceId = backupPrivateEndpoint ? azureQueuePrivateDnsZoneResourceId : ''
 var createFeedWorkspace = empty(existingFeedWorkspaceResourceId)
 var manageFeedWorkspace = createFeedWorkspace || contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes)
 var effectiveNamingConvention = union(
@@ -669,12 +696,10 @@ module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bice
     encryptionKeyVaultName: naming.sharedKeyVaultNameEncryption
     encryptionKeyVaultRetentionInDays: encryptionKeyVaultRetentionInDays
     keyVaultPrivateEndpoint: keyVaultPrivateEndpoint
-    keyVaultPrivateEndpointSubnetResourceId: sharedResourcesPrivateEndpointSubnetResourceId
+    keyVaultPrivateEndpointSubnetResourceId: operationsPrivateEndpointSubnet
     vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
-    keyVaultPermittedIPs: keyVaultPermittedIPs
-    keyVaultServiceEndpointSubnetResourceIds: keyVaultServiceEndpointSubnetResourceIds
     keyVaultPublicNetworkAccess: keyVaultPublicNetworkAccess
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     tags: tags
@@ -706,9 +731,7 @@ module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorks
     workspaceLocation: controlPlaneLocation
     workspaceFriendlyName: workspaceFriendlyName
     workspacePublicNetworkAccess: workspaceFeedPublicNetworkAccess
-    workspaceFeedPrivateEndpointSubnetResourceId: contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes)
-      ? sharedResourcesPrivateEndpointSubnetResourceId
-      : ''
+    workspaceFeedPrivateEndpointSubnetResourceId: avdPrivateEndpointSubnets.avdFeed
     avdPrivateDnsZoneResourceId: avdPrivateDnsZoneResourceId
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     manageGlobalWorkspace: avdPrivateLinkPrivateRoutes == 'All' && empty(existingGlobalFeedResourceId)
@@ -716,7 +739,7 @@ module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorks
     globalWorkspaceName: naming.globalFeedWorkspaceName
     globalWorkspaceResourceId: existingGlobalFeedResourceId
     globalWorkspaceResourceGroupName: naming.globalFeedResourceGroupName
-    globalFeedPrivateEndpointSubnetResourceId: sharedResourcesPrivateEndpointSubnetResourceId
+    globalFeedPrivateEndpointSubnetResourceId: avdPrivateEndpointSubnets.avdGlobalFeed
     globalFeedPrivateDnsZoneResourceId: globalFeedPrivateDnsZoneResourceId
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
@@ -738,9 +761,9 @@ module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslog
     resourceGroupOperations: naming.sharedResourceGroupOperations
     location: location
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
-    publicNetworkAccess: networking.backup.publicNetworkAccess
+    publicNetworkAccess: paasPublicNetworkAccess
     privateEndpoint: backupPrivateEndpoint
-    privateEndpointSubnetResourceId: sharedResourcesPrivateEndpointSubnetResourceId
+    privateEndpointSubnetResourceId: operationsPrivateEndpointSubnet
     backupPrivateDnsZoneResourceId: backupPrivateDnsZoneResourceId
     blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
     queuePrivateDnsZoneResourceId: queuePrivateDnsZoneResourceId
@@ -861,13 +884,13 @@ var dynamicScalingSchedulesAreValid = !deployDynamicScalingPlan || !empty(effect
 var availabilityConfigurationIsValid = availability == 'AvailabilityZones'
   ? (!empty(availabilityZones) ? true : fail('Select at least one availability zone when availability is AvailabilityZones.'))
   : (empty(availabilityZones) ? true : fail('Availability Zones and an Availability Set are mutually exclusive. Supply availabilityZones only when availability is AvailabilityZones.'))
-var hostPoolPrivateEndpointConfigurationIsValid = hostPoolPrivateLinkPrivateRoutes == 'None' || !empty(hostPoolResourcesPrivateEndpointSubnetResourceId)
+var hostPoolPrivateEndpointConfigurationIsValid = hostPoolPrivateLinkPrivateRoutes == 'None' || !empty(avdPrivateEndpointSubnets.avdHostPool)
 var workspaceConfigurationIsValid = !empty(effectiveFeedWorkspaceResourceId)
   ? true
   : fail('effectiveFeedWorkspaceResourceId is required. Create or adopt the workspace through the host-pool orchestrator or AVD Shared Services.')
 var avdPrivateLinkConfigurationIsValid = workspaceConfigurationIsValid && hostPoolPrivateEndpointConfigurationIsValid
   ? true
-  : fail('AVD Private Link requires the host-pool resource subnet for connections and the shared-resource subnet for feed endpoints.')
+  : fail('AVD Private Link requires independent avdHostPool, avdFeed and avdGlobalFeed subnet IDs for the selected routes.')
 var fslogixStorageSolution 'AzureFiles' | 'AzureNetAppFiles' = fslogixStorageService
 var fslogixDomainCredentialsRequired = contains(identitySolution, 'DomainServices') || fslogixStorageSolution == 'AzureNetAppFiles' || (identitySolution == 'EntraKerberos-Hybrid' && !empty(fslogixUserGroups))
 var fslogixFileShareNames = fslogixShareNames(fslogixContainerType)
@@ -1196,7 +1219,7 @@ module controlPlane 'modules/controlPlane.bicep' = {
     dynamicScalingSchedules: effectiveDynamicScalingSchedules
     hostPoolCustomTags: hostPoolCustomTags
     avdPrivateLinkPrivateRoutes: avdPrivateLinkConfigurationIsValid ? hostPoolPrivateLinkPrivateRoutes : hostPoolPrivateLinkPrivateRoutes
-    hostPoolPrivateEndpointSubnetResourceId: hostPoolResourcesPrivateEndpointSubnetResourceId
+    hostPoolPrivateEndpointSubnetResourceId: avdPrivateEndpointSubnets.avdHostPool
     avdPrivateDnsZoneResourceId: avdPrivateDnsZoneResourceId
     hostPoolPublicNetworkAccess: hostPoolPublicNetworkAccess
     privateEndpointNameConv: naming.privateEndpointNameConv
@@ -1271,13 +1294,11 @@ module fslogixStorage '../shared/modules/orchestration/fslogix/fslogix.bicep' = 
     netAppCapacityPoolName: naming.netAppCapacityPoolName
     netAppVolumesSubnetResourceId: netAppVolumesSubnetResourceId
     ouPath: empty(fslogixOUPath) ? organizationalUnitPath : fslogixOUPath
-    storagePermittedIPs: storagePermittedIPs
-    storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
     storagePublicNetworkAccess: storagePublicNetworkAccess
     storagePrivateEndpoint: storagePrivateEndpoint
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
-    storagePrivateEndpointSubnetResourceId: hostPoolResourcesPrivateEndpointSubnetResourceId
+    storagePrivateEndpointSubnetResourceId: fslogixPrivateEndpointSubnet
     resourceGroupDeployment: naming.resourceGroupDeployment
     resourceGroupStorage: naming.resourceGroupStorage
     profileShareSizeInGB: fslogixProfileShareSizeInGB

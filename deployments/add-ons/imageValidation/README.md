@@ -302,7 +302,7 @@ consuming entry templates after changes to shared modules. Do not hand-edit ARM.
 From the repository root:
 
 ```powershell
-Invoke-Pester -Script tests\ImageValidation.Tests.ps1,tests\ImageValidationUi.Tests.ps1,tests\ImageValidationTags.Tests.ps1
+Invoke-Pester -Script tests\ImageValidation.Tests.ps1,tests\ImageValidation.UI.Tests.ps1,tests\ImageValidation.Tags.Tests.ps1
 ```
 
 These tests compile the entry Bicep, check current module contracts and Portal

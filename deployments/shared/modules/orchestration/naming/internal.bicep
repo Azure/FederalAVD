@@ -154,6 +154,7 @@ var namingPolicy object = {
     runCommandsOnVms: 'run-commands-on-vms'
     updateStorageAccountKeyOnSessionHosts: 'update-storage-account-key-on-session-hosts'
     fslogixStorage: 'fslogix-storage'
+    fslogixProfileManagement: 'fslogix-profile-management'
     storageQuotaManager: 'storage-quota-manager'
     sessionHostReplacer: 'session-host-replacer'
     sessionHosts: 'session-hosts'

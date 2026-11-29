@@ -153,12 +153,18 @@ Describe 'Backup orchestration callers and relocation' {
             $parameters.privateEndpoint.value | Should -Be "[variables('sharedPrivateEndpoint')]"
         }
         elseif ($Path -eq 'deployments\automatedHostPools\automatedHostPool.json') {
-            $parameters.publicNetworkAccess.value | Should -Be "[variables('networking').backup.publicNetworkAccess]"
+            $parameters.publicNetworkAccess.value | Should -Be "[parameters('paasPublicNetworkAccess')]"
             $parameters.privateEndpoint.value | Should -Be "[variables('backupPrivateEndpoint')]"
         }
         elseif ($Path -eq 'deployments\sharedServices\sharedServices.json') {
-            $parameters.publicNetworkAccess.value | Should -Be "[variables('backupPublicNetworkAccess')]"
-            $parameters.privateEndpoint.value | Should -Be "[variables('deployBackupPrivateEndpoints')]"
+            $parameters.publicNetworkAccess.value | Should -Be "[parameters('backupPublicNetworkAccess')]"
+            $parameters.privateEndpoint.value | Should -Be "[parameters('backupPrivateEndpoint')]"
+        }
+        elseif ($Path -eq 'deployments\add-ons\fslogixStorage\main.json') {
+            $parameters.publicNetworkAccess |
+                Should -Be "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]"
+            $parameters.privateEndpoint.value |
+                Should -Be "[and(variables('backupPrivateNetworkingIsValid'), equals(parameters('backupConnectivity'), 'Private'))]"
         }
         elseif ($parameters.privateEndpoint.value -is [bool]) {
             $parameters.privateEndpoint.value | Should -Be $false

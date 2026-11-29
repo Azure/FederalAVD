@@ -116,12 +116,20 @@ Import-Module Pester -RequiredVersion 5.7.1
 Invoke-Pester -Path tests\HostPool.Tests.ps1
 
 # For changes affecting generated templates and publication size:
-Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\HostPoolOrchestratorSize.Tests.ps1
+Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\HostPool.OrchestratorSize.Tests.ps1
 
 git diff --check
 ```
 
 ### Pester tests in VS Code
+
+Name focused suites `Component.Area.Tests.ps1` (for example,
+`HostPool.Networking.Tests.ps1` or `FSLogix.Backup.Tests.ps1`) and broad component
+suites `Component.Tests.ps1`. Reuse the existing component prefix; cross-solution
+contracts use `Deployments` or `SharedModules`, and artifact suites use `Artifacts`.
+Keep acronyms uppercase (`VM`, `UI`, `UWP`, `URL`) and preserve product spelling
+such as `FSLogix`. Shared helper scripts retain their `TestHelpers.ps1` suffix,
+without `.Tests.ps1`, so Pester does not discover them as suites.
 
 The repository test suite uses Pester 5.7.1. The validated local environment is
 Windows with PowerShell 7.6. Tests that compile templates require Azure CLI and

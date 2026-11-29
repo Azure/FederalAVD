@@ -55,7 +55,7 @@ BeforeAll {
             value = @($Accounts | ForEach-Object {
                 $accountId = "/subscriptions/$SubscriptionId/resourceGroups/test/providers/Microsoft.Storage/storageAccounts/$_"
                 $script:armPages["https://management.azure.com$accountId/fileServices/default/shares?api-version=2023-05-01"] = @{
-                    value = @(@{ name = 'profilecontainers' })
+                    value = @(@{ name = 'profile-containers' })
                 }
                 @{ id = $accountId; name = $_; properties = @{ primaryEndpoints = @{ file = "https://$_.file.core.windows.net/" } } }
             })
@@ -76,7 +76,7 @@ BeforeAll {
 
 Describe 'FSLogix profile cleanup regression coverage' {
     BeforeEach {
-        $script:testShare = 'https://profiles.file.core.windows.net/profilecontainers'
+        $script:testShare = 'https://profiles.file.core.windows.net/profile-containers'
         $script:firstSubscription = '11111111-1111-1111-1111-111111111111'
         $script:secondSubscription = '22222222-2222-2222-2222-222222222222'
         $script:filePages = @{}
@@ -257,6 +257,57 @@ Describe 'FSLogix profile cleanup regression coverage' {
         Should -Invoke Invoke-RestMethod -Times 0 -ParameterFilter { $Uri -like 'https://example.invalid/*' }
     }
 
+    It 'cleans only profile-containers across accounts and subscriptions while skipping Office, legacy, and nonmatching shares' {
+        $env:SubscriptionIds = "$script:firstSubscription,$script:secondSubscription"
+        Set-TestDiscovery -Accounts @('profiles', 'secondary', 'office', 'legacy', 'nonmatching')
+        Set-TestDiscovery -SubscriptionId $script:secondSubscription -Accounts @('other', 'excluded')
+        $excludedShares = @('office-containers', 'profilecontainers', 'profile-containers-old', 'prefix-profile-containers', 'Profile-Containers', 'unrelated')
+        foreach ($subscriptionId in @($script:firstSubscription, $script:secondSubscription)) {
+            $accounts = if ($subscriptionId -eq $script:firstSubscription) {
+                @('profiles', 'secondary', 'office', 'legacy', 'nonmatching')
+            } else { @('other', 'excluded') }
+            foreach ($account in $accounts) {
+                $sharesUri = "https://management.azure.com/subscriptions/$subscriptionId/resourceGroups/test/providers/Microsoft.Storage/storageAccounts/$account/fileServices/default/shares?api-version=2023-05-01"
+                $names = switch ($account) {
+                    'office' { @('office-containers') }
+                    'legacy' { @('profilecontainers') }
+                    'nonmatching' { $excludedShares }
+                    'excluded' { $excludedShares }
+                    default { @('profile-containers') + $excludedShares }
+                }
+                $script:armPages[$sharesUri] = @{ value = @($names | ForEach-Object { @{ name = $_ } }) }
+            }
+        }
+        $expectedRequests = foreach ($account in @('profiles', 'secondary', 'other')) {
+            $share = "https://$account.file.core.windows.net/profile-containers"
+            Set-TestListing -Share $share -Entries @(
+                (New-TestFile -Name expired.vhdx)
+                (New-TestFile -Name recent.vhdx -Access '2099-01-01T00:00:00Z')
+                (New-TestFile -Name notes.txt)
+            )
+            "Get $share`?restype=directory&comp=list&include=Timestamps"
+            "Delete $share/expired.vhdx"
+        }
+
+        Invoke-TestCleanupRun
+
+        @($script:requests) | Should -Be @($expectedRequests)
+        $completed = @($script:records | Where-Object EventType -eq ShareCleanupCompleted)
+        $completed.StorageAccount | Should -Be @('profiles', 'secondary', 'other')
+        $completed.SubscriptionId | Should -Be @($script:firstSubscription, $script:firstSubscription, $script:secondSubscription)
+        @($completed | Where-Object ShareName -cne 'profile-containers').Count | Should -Be 0
+        $completed.ShareUri | Should -Be @(
+            'https://profiles.file.core.windows.net/profile-containers'
+            'https://secondary.file.core.windows.net/profile-containers'
+            'https://other.file.core.windows.net/profile-containers'
+        )
+        $skipped = @($script:records | Where-Object EventType -eq AccountSkipped)
+        $skipped.StorageAccount | Should -Be @('office', 'legacy', 'nonmatching', 'excluded')
+        @($skipped | Where-Object Message -ne 'No profile-containers share').Count | Should -Be 0
+        @($script:records | Where-Object EventType -eq SubscriptionCompleted).Count | Should -Be 2
+        @($script:records | Where-Object EventType -eq RunCompleted).Count | Should -Be 1
+    }
+
     It 'continues across accounts and subscriptions after a FileREST 403 during <Operation>' -TestCases @(
         @{ Operation = 'listing'; Method = 'Get'; Preview = $false }
         @{ Operation = 'deletion'; Method = 'Delete'; Preview = $false }
@@ -267,9 +318,9 @@ Describe 'FSLogix profile cleanup regression coverage' {
         Set-TestDiscovery -Accounts @('denied', 'profiles')
         Set-TestDiscovery -SubscriptionId $script:secondSubscription -Accounts @('other')
         foreach ($account in @('denied', 'profiles', 'other')) {
-            Set-TestListing -Share "https://$account.file.core.windows.net/profilecontainers" -Entries (New-TestFile)
+            Set-TestListing -Share "https://$account.file.core.windows.net/profile-containers" -Entries (New-TestFile)
         }
-        $failedUri = 'https://denied.file.core.windows.net/profilecontainers'
+        $failedUri = 'https://denied.file.core.windows.net/profile-containers'
         $failedUri += if ($Method -eq 'Get') { '?restype=directory&comp=list&include=Timestamps' } else { '/Profile.vhdx' }
         $script:httpFailures["$Method $failedUri"] = New-TestHttpFailure 403
         Invoke-TestCleanupRun -WhatIf:$Preview

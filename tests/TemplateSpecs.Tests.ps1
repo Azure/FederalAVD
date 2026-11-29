@@ -52,6 +52,22 @@ BeforeAll {
 }
 
 Describe 'Generated ARM and Template Spec size budgets' {
+    It 'publishes simplified <Directory> inline within the full form and envelope budget' -TestCases @(
+        @{ Directory = 'hostpools'; Entry = 'hostpool' }
+        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool' }
+    ) {
+        param($Directory, $Entry)
+        $package = New-DeduplicatedTemplateSpecPackage `
+            -TemplateFile (Join-Path $repoRoot "deployments\$Directory\$Entry.json") `
+            -FormFile (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") `
+            -Location 'usgovvirginia'
+        ($package.OriginalPayloadBytes + 16384) | Should -BeLessOrEqual 2000000
+        $plan = Get-TemplateSpecPublicationPlan -Package $package -Location 'usgovvirginia'
+        $plan.Packaging | Should -Be 'Inline'
+        $plan.PayloadBytes | Should -Be $package.OriginalPayloadBytes
+        Write-Host "$Directory inline Template Spec headroom including 16 KiB envelope: $(2000000 - $package.OriginalPayloadBytes - 16384) bytes."
+    }
+
     It 'discovers published template and form pairs' {
         ($sizeCases.Count -gt 0) | Should -Be $true
     }

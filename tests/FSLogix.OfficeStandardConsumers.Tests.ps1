@@ -60,7 +60,7 @@ Describe 'Standard FSLogix Office consumer contracts' {
 
         It 'uses supported controls with display-label dropdown defaults' {
             foreach ($element in $officeElements) {
-                $element.type | Should -BeIn @('Microsoft.Common.DropDown', 'Microsoft.Common.TextBox', 'Microsoft.Common.TextBlock', 'Microsoft.Common.Slider')
+                $element.type | Should -BeIn @('Microsoft.Common.DropDown', 'Microsoft.Common.TextBox', 'Microsoft.Common.TextBlock', 'Microsoft.Common.Slider', 'Microsoft.Common.CheckBox')
                 if ($element.type -eq 'Microsoft.Common.DropDown' -and $element.constraints.allowedValues -is [array]) {
                     $element.defaultValue | Should -BeIn $element.constraints.allowedValues.label
                 }
@@ -69,7 +69,8 @@ Describe 'Standard FSLogix Office consumer contracts' {
                 }
             }
             $guidance = $officeElements | Where-Object name -EQ 'officeStorageGuidance'
-            $guidance.options.text | Should -Match 'fslpc and fsloc'
+            $guidance.options.text | Should -Match 'paired in Profile shard order'
+            $guidance.options.text | Should -Match 'Only Profile shares are backed up'
         }
 
         It 'blocks mismatched or overlapping existing remote role arrays in the form and deployment' {

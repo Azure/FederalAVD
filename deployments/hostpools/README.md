@@ -56,6 +56,23 @@ deployment with the complete form and production parameters.
 > to the same workspace serially. Registration is a read-modify-write update of the workspace
 > application-group reference list, so concurrent deployments can overwrite one another.
 
+## FSLogix SKU availability in the Portal
+
+The standard and [automated host-pool forms](../automatedHostPools/README.md#fslogix-sku-availability-in-the-portal)
+use matching Azure Files SKU checks. For newly deployed storage, the form queries the session-host
+subscription's Storage inventory and checks the session-host region, account kind, tier, billing,
+redundancy, and location restrictions. Office checks resolve inherited Profile settings first.
+
+Redundancy selectors show only available choices. Zonal hosts default to ZRS when available;
+otherwise an available SKU is selected. Invalid Office inheritance requires an explicit choice.
+Missing inventory cannot silently switch billing to Legacy; required selectors and existing
+quota-field validation block submission. Existing storage, NetApp, and personal host pools
+bypass these checks. ARM/PowerShell defaults and deployment parameter contracts are unchanged.
+
+This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
+deployments must verify availability separately. Publish the updated Template Spec and smoke-test
+User Profiles, subscription/region/tier/billing changes, and Office inheritance in the live Portal.
+
 ## Desktop and application-group friendly names
 
 When `desktopFriendlyName` is supplied, the standard deployment uses it for both
@@ -617,52 +634,35 @@ co-located Office share cannot be reused by passing its Profile account ID.
 
 ### Networking
 
-The standard and automated host-pool forms use separate **Enable PaaS Private DNS Zone
-Integration** and **Enable AVD Private DNS Zone Integration** checkboxes. PaaS controls appear
-only for resources this deployment creates. Azure Files DNS requires new pooled FSLogix Azure
-Files storage. Key Vault DNS appears for a new credentials or encryption vault; adopting an
-encryption vault does not hide DNS for a new credentials vault.
+The standard and automated forms use separate PaaS and AVD Private DNS integration controls.
+PaaS controls appear only for new private endpoints: File for new pooled Azure Files, Vault for
+new credentials/encryption vaults, Backup/Queue for new backup vaults, and Blob for Backup or
+Personal Disk Access. Disk Access remains applicable with an adopted Backup vault.
 
-Backup and Queue DNS selectors require a new backup vault: either a Personal VM backup vault
-or a pooled FSLogix backup vault for new Azure Files storage. Personal VM backup also creates
-Disk Access, so its private-endpoint subnet and Blob DNS selector remain available even when
-adopting an existing backup vault. Existing backup-vault endpoints are not reconfigured.
+#### Simplified PaaS networking
 
-AVD DNS remains independent of PaaS DNS. **AVD Connection and Feed Private DNS Zone** serves remote
-session connections and workspace feed downloads when selected. The global-feed DNS selector
-appears only for `All` routes when no existing global-feed workspace is detected. Disabling DNS
-integration emits no zone IDs for that endpoint group. Hidden inactive PaaS selections do not
-submit endpoint flags, subnets, or DNS zone IDs.
+The Portal offers **Private connectivity** (default) and **Unrestricted public connectivity**.
+Private uses one PaaS subnet and DNS subscription. Public uses enabled public access without
+private endpoints or allowlists; authentication is still required. Hidden PaaS subnet/DNS values
+export empty strings. Existing resource networking is never overwritten.
 
-#### Scenario-based typed networking
+The entry retains flat `paasPublicNetworkAccess`, `deployPrivateEndpoints`,
+`operationsPrivateEndpointSubnetResourceId`, `hostPoolResourcesPrivateEndpointSubnetResourceId`,
+and namespace-specific `azure*PrivateDnsZoneResourceId` inputs. Public access defaults to Disabled,
+endpoints default on, and required placement never falls back to the session-host subnet.
+New Backup endpoints always require their Backup zone, even with optional DNS integration off.
+Backup and Disk Access share the Blob zone selection.
 
-The standard Host Pool uses three sealed object parameters:
+IP/service-endpoint allowlists, Restricted mode, and Custom per-resource networking are not
+supported at this entry. Configure these through [Shared Services](../sharedServices/README.md)
+and/or [FSLogix Storage](../add-ons/fslogixStorage/README.md), then adopt their resources.
+Only advanced resources need predeployment; ordinary inline and CMK paths remain available.
 
-- `paasNetworking`: common private-endpoint/public-access defaults, independent Storage and
-  Key Vault subnet/IP allowlists, and optional Storage, Key Vault, Backup, and disk overrides.
-- `privateEndpointSubnetResourceIds`: `sharedResources` for shared Key Vaults, FSLogix Backup
-  and AVD feeds; `hostPoolResources` for FSLogix Storage, VM Backup, managed disks and AVD connections.
-- `privateDnsZoneResourceIds`: `file`, `vault`, `backup`, `blob`, `queue`, `avdFeed`, `avdGlobalFeed`.
-
-Omitted settings mean private endpoints and disabled public access for newly created PaaS.
-Missing required placement IDs fail explicitly; no endpoint is automatically placed in the
-session-host subnet. Existing/adopted resource networking is not changed.
-
-The form defaults to **Private connectivity**. **Restricted public connectivity** exposes separate
-service-endpoint subnet selectors and IP/CIDR grids for each applicable Storage/Key Vault family.
-The source subnets must already have the correct service endpoints. **Custom configuration**
-exposes independent family public/endpoint settings, including mixed connectivity and explicitly
-unrestricted public access. Authentication and existing service exceptions still apply.
-
-Backup does not support IP/subnet firewall rules. When restricted connectivity creates a new
-vault, the form requires an explicit private-versus-public Backup choice and explains the public
-network exception. Adopted vaults do not trigger that choice. DNS controls remain namespace-based;
-AVD routing/public access and AMPLS remain independent of the PaaS scenario.
-
-**Breaking contract/default change:** migrate the former eighteen flat inputs before deployment.
-Other solutions, including Automated Host Pool, keep their current interfaces in this first rollout.
-See the [typed contract and migration table](../../docs/parameters.md#standard-host-pool-typed-networking)
-and [ownership-based subnet placement](../../docs/parameters.md#host-pool-subnet-placement-by-ownership).
+AVD Private Link retains independent route/public-access settings and three explicit subnet
+selections. Its DNS subscription defaults to active PaaS DNS, otherwise Basics, and is overridable.
+Global-feed DNS/subnet selection is required only when creating the selected global endpoint.
+See [networking and migration](../../docs/parameters.md#standard-host-pool-networking) and
+[host-pool placement](../../docs/parameters.md#host-pool-subnet-placement).
 
 ### Security & Encryption
 
@@ -768,11 +768,10 @@ New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
   -TemplateFile ".\hostpool.json" `
   -TemplateParameterFile "..\..\customer\parameters\hostpools\secure.parameters.json" `
-  -paasNetworking @{ privateEndpoint = $true; publicNetworkAccess = 'Disabled' } `
-  -privateEndpointSubnetResourceIds @{
-    hostPoolResources = "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-endpoints"
-    sharedResources = "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-endpoints"
-  } `
+-paasPublicNetworkAccess 'Disabled' `
+  -deployPrivateEndpoints $true `
+  -operationsPrivateEndpointSubnetResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-endpoints" `
+  -hostPoolResourcesPrivateEndpointSubnetResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-endpoints" `
   -Name "avd-hostpool-secure-$(Get-Date -Format 'yyyyMMddHHmm')"
 ```
 
@@ -823,22 +822,27 @@ are references and a fallback when the Template Spec UI is unavailable.
         "virtualMachineSubnetResourceId": {
             "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
         },
-        "paasNetworking": {
-            "value": { "privateEndpoint": true, "publicNetworkAccess": "Disabled" }
+"paasPublicNetworkAccess": { "value": "Disabled" },
+        "deployPrivateEndpoints": { "value": true },
+        "operationsPrivateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
         },
-        "privateEndpointSubnetResourceIds": {
-            "value": {
-                "hostPoolResources": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints",
-                "sharedResources": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
-            }
+        "hostPoolResourcesPrivateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
         },
-        "privateDnsZoneResourceIds": {
-            "value": {
-                "blob": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net",
-                "file": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.windows.net",
-                "vault": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
-            }
+        "azureBlobPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
         },
+        "azureFilesPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.windows.net"
+        },
+        "azureKeyVaultPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+        },
+        "azureBackupPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.<geo>.backup.windowsazure.com"
+        },
+
         "deployFSLogixStorage": { "value": true },
         "enableMonitoring": { "value": true }
     }

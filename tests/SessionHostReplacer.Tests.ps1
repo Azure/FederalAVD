@@ -130,14 +130,16 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         $selector.constraints.required | Should -Be $true
     }
 
-    It 'places the replacer RG first on Infrastructure with its hidden API dependency before it' {
-        $infrastructure.elements[0].name | Should -Be 'resourceGroupsApi'
+    It 'places VNet integration before the replacer RG with its hidden API dependency before the selector' {
+        $infrastructure.elements[0].name | Should -Be 'enableVnetIntegration'
+        $infrastructure.elements[1].name | Should -Be 'resourceGroupsApi'
         $visibleControls = @($infrastructure.elements | Where-Object {
             $_.type -ne 'Microsoft.Solutions.ArmApiControl' -and $_.visible -ne $false
         })
-        $visibleControls[0].name | Should -Be 'functionAppResourceGroup'
-        $visibleControls[1].name | Should -Be 'functionAppResourceGroupInfo'
-        $visibleControls[2].name | Should -Be 'powerShellVersion'
+        $visibleControls[0].name | Should -Be 'enableVnetIntegration'
+        $visibleControls[1].name | Should -Be 'functionAppResourceGroup'
+        $visibleControls[2].name | Should -Be 'functionAppResourceGroupInfo'
+        $visibleControls[3].name | Should -Be 'powerShellVersion'
     }
 
     It 'offers existing deployment-subscription groups without constraining their metadata location' {

@@ -123,19 +123,15 @@ module apps '../../deployments/shared/modules/orchestration/functionApp/function
   }
 }]
 
-module images '../../deployments/imageManagement/imageManagement.bicep' = [for (item, i) in cases: if (explicitMode(item.mode, item.privateEndpoint, item.ipRules || item.vnetRules) != 'EnabledWithRestrictions' || item.privateEndpoint || item.ipRules || item.vnetRules) {
+module images '../../deployments/imageManagement/imageManagement.bicep' = [for (item, i) in cases: {
   params: {
     location: 'eastus'
     deployImageBuildResourceGroup: false
-    paasNetworking: {
-      storage: {
-        publicNetworkAccess: explicitMode(item.mode, item.privateEndpoint, item.ipRules || item.vnetRules)
-        privateEndpoint: item.privateEndpoint
-        permittedIPs: item.ipRules ? ['203.0.113.10'] : []
-        serviceEndpointSubnetResourceIds: item.vnetRules ? allowedSubnets : []
-      }
-    }
-    privateEndpointSubnetResourceIds: { sharedResources: subnetId }
+    paasPublicNetworkAccess: item.mode
+    storageNetworkAccess: item.privateEndpoint ? 'PrivateEndpoint' : 'PublicEndpoint'
+    storagePermittedIPs: item.ipRules ? ['203.0.113.10'] : []
+    storageServiceEndpointSubnetResourceIds: item.vnetRules ? allowedSubnets : []
+    privateEndpointSubnetResourceId: subnetId
     namingConvention: { workload: 'images${i}' }
     tags: {
       'Microsoft.Storage/storageAccounts': { networkCase: 'images${i}' }

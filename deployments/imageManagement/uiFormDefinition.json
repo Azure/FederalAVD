@@ -14,7 +14,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "This template deploys AVD image management infrastructure in the selected region. An Azure Compute Gallery is always deployed to store and version custom OS images. Optionally deploy an artifacts storage account (for image build scripts and software installers) and a build logs storage account (for customization logs, auto-purged after 7 days). Zero Trust storage hardening is applied by default: shared key access is disabled, Entra ID authentication is enforced, and network access can be restricted to private endpoints, service endpoints, or permitted IP ranges. Encryption at rest can use platform-managed keys or customer-managed keys (including HSM-backed keys) stored in a Premium Key Vault — the same key vault and rotation policy apply to both storage accounts and gallery image versions."
+                "text": "Choose an image-management pattern. A Compute Gallery is always created. Storage uses managed identity authentication and private connectivity by default; customer-managed keys are optional."
               }
             },
             {
@@ -35,6 +35,38 @@
                   "Microsoft.Compute/galleries"
                 ]
               }
+            },
+            {
+              "name": "deploymentPattern",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Deployment Pattern",
+              "defaultValue": "Custom image builds",
+              "multiLine": true,
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  {
+                    "label": "Custom image builds",
+                    "value": "ImageBuild",
+                    "description": "Gallery, artifacts, build logs, and a persistent image-build resource group."
+                  },
+                  {
+                    "label": "Artifacts / VM Applications",
+                    "value": "Artifacts",
+                    "description": "Gallery and artifacts storage, without build logs or an image-build resource group."
+                  },
+                  {
+                    "label": "Gallery only",
+                    "value": "GalleryOnly",
+                    "description": "Gallery without artifacts storage, build logs, or an image-build resource group."
+                  },
+                  {
+                    "label": "Custom components (advanced)",
+                    "value": "Custom",
+                    "description": "Select artifacts storage, build logs, and the image-build resource group independently."
+                  }
+                ]
+              }
             }
           ]
         },
@@ -47,7 +79,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Optionally deploy an artifacts storage account (for image build scripts and installers) and/or a build logs storage account (for image customization logs, auto-purged after 7 days). A shared managed identity is deployed when either account is enabled. Shared key access is disabled on all accounts — Entra ID authentication is enforced."
+                "text": "The selected pattern determines storage creation. Custom components allows independent choices. Build logs expire after 7 days; storage accounts do not allow shared-key authentication."
               }
             },
             {
@@ -55,14 +87,16 @@
               "type": "Microsoft.Common.CheckBox",
               "label": "Deploy Artifacts Storage Account",
               "defaultValue": true,
-              "toolTip": "Deploy the artifacts storage account and managed identity. The identity is granted Storage Blob Data Contributor and attached to the Compute Gallery for managed-identity-backed VM Application publishing. Disable only when all image customizations use fully-qualified public URIs or external storage."
+              "toolTip": "Deploy the artifacts storage account and managed identity. The identity is granted Storage Blob Data Contributor and attached to the Compute Gallery for managed-identity-backed VM Application publishing. Disable only when all image customizations use fully-qualified public URIs or external storage.",
+              "visible": "[equals(steps('basics').deploymentPattern, 'Custom')]"
             },
             {
               "name": "deployBuildLogsStorageAccount",
               "type": "Microsoft.Common.CheckBox",
               "label": "Deploy Build Logs Storage Account",
               "defaultValue": true,
-              "toolTip": "Deploy a dedicated storage account for image build logs. Blobs are automatically purged after 7 days. The managed identity is granted Storage Blob Data Contributor. Pass the buildLogsStorageAccountResourceId output to imageBuild deployments as existingLogStorageAccountResourceId."
+              "toolTip": "Deploy a dedicated storage account for image build logs. Blobs are automatically purged after 7 days. The managed identity is granted Storage Blob Data Contributor. Pass the buildLogsStorageAccountResourceId output to imageBuild deployments as existingLogStorageAccountResourceId.",
+              "visible": "[equals(steps('basics').deploymentPattern, 'Custom')]"
             },
             {
               "name": "serviceEndpointVirtualNetworksApi",
@@ -83,26 +117,30 @@
               "name": "paasConnectivity",
               "type": "Microsoft.Common.Section",
               "label": "Deployment-owned PaaS connectivity",
-              "visible": "[or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount)]",
+              "visible": "[or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild')))]",
               "elements": [
                 {
                   "name": "scenario",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Connectivity scenario",
+                  "multiLine": true,
                   "defaultValue": "Private connectivity",
                   "constraints": {
                     "required": true,
                     "allowedValues": [
                       {
                         "label": "Private connectivity",
+                        "description": "Use private endpoints with public access disabled for newly created artifacts and build-logs Storage accounts.",
                         "value": "Private"
                       },
                       {
                         "label": "Restricted public connectivity",
+                        "description": "Use restricted public access with IP/CIDR or service-endpoint subnet allowlists for newly created Storage accounts, without private endpoints.",
                         "value": "Restricted"
                       },
                       {
                         "label": "Custom configuration (advanced)",
+                        "description": "Configure private endpoints and public access independently using one policy for both newly created Storage accounts.",
                         "value": "Custom"
                       }
                     ]
@@ -137,7 +175,7 @@
               "name": "storagePrivateNetworking",
               "type": "Microsoft.Common.Section",
               "label": "Storage networking: Private endpoints",
-              "visible": "[or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount)]",
+              "visible": "[or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild')))]",
               "elements": [
                 {
                   "name": "privateEndpointInfo",
@@ -182,7 +220,7 @@
                 {
                   "name": "privateEndpointSubnetsApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), not(empty(steps('storageAccounts').storagePrivateNetworking.privateEndpointVirtualNetwork.id)))]",
+                  "condition": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), not(empty(steps('storageAccounts').storagePrivateNetworking.privateEndpointVirtualNetwork.id)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('storageAccounts').storagePrivateNetworking.privateEndpointVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
@@ -240,7 +278,7 @@
                 {
                   "name": "privateDnsZonesApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), steps('storageAccounts').storagePrivateNetworking.enablePrivateDNSIntegration, not(empty(steps('storageAccounts').storagePrivateNetworking.privateDnsSubscription.subscriptionId)))]",
+                  "condition": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), steps('storageAccounts').storagePrivateNetworking.enablePrivateDNSIntegration, not(empty(steps('storageAccounts').storagePrivateNetworking.privateDnsSubscription.subscriptionId)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat('/subscriptions/', steps('storageAccounts').storagePrivateNetworking.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
@@ -265,7 +303,7 @@
                   "label": "Shared endpoint placement prerequisite",
                   "defaultValue": "Select a nondelegated subnet for the created Storage private endpoints.",
                   "readOnly": true,
-                  "visible": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')))]",
+                  "visible": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')))]",
                   "constraints": {
                     "required": true,
                     "validations": [
@@ -282,7 +320,7 @@
               "name": "storagePublicNetworking",
               "type": "Microsoft.Common.Section",
               "label": "Storage networking: Public endpoint access",
-              "visible": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'))]",
+              "visible": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'))]",
               "elements": [
                 {
                   "name": "storagePublicNetworkAccess",
@@ -348,7 +386,7 @@
               "name": "storageServiceEndpointAccess",
               "type": "Microsoft.Common.Section",
               "label": "Storage networking: Allowed public-endpoint sources",
-              "visible": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
+              "visible": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
               "elements": [
                 {
                   "name": "requirements",
@@ -418,7 +456,7 @@
                   "multiLine": true,
                   "defaultValue": "[parse('[]')]",
                   "toolTip": "Requires existing Microsoft.Storage in the storage region, or Microsoft.Storage.Global for cross-region access where supported. Applies only to storage accounts created by this deployment; existing topology ACLs remain additive.",
-                  "visible": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
+                  "visible": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
                   "constraints": {
                     "required": false,
                     "allowedValues": "[if(not(equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), parse('[{\"label\":\"Loading subnet inventory\",\"value\":\"\"}]'), if(or(empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets), empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets)), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), if(empty(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/')))))))), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), '\",\"value\":\"', snet.id, '\"}'))))))]"
@@ -439,12 +477,12 @@
                   "label": "Restricted connectivity prerequisite",
                   "defaultValue": "Restricted public connectivity without a private endpoint requires an IP/CIDR or eligible service-endpoint subnet.",
                   "readOnly": true,
-                  "visible": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), not(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))))]",
+                  "visible": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), not(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))))]",
                   "constraints": {
                     "required": true,
                     "validations": [
                       {
-                        "isValid": "[or(not(empty(if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]')))), not(empty(if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]')))))]",
+                        "isValid": "[or(not(empty(if(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]')))), not(empty(if(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]')))))]",
                         "message": "Restricted public connectivity without a private endpoint requires an IP/CIDR or eligible service-endpoint subnet."
                       }
                     ]
@@ -462,7 +500,7 @@
               "name": "storage",
               "type": "Microsoft.Common.Section",
               "label": "Storage Account Encryption",
-              "visible": "[or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount)]",
+              "visible": "[or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild')))]",
               "elements": [
                 {
                   "name": "storageEncryptionInfo",
@@ -476,7 +514,7 @@
                   "name": "keyManagement",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Key Management",
-                  "defaultValue": "PlatformManaged",
+                  "defaultValue": "Platform-Managed Keys",
                   "toolTip": "Encryption key management for the deployed storage accounts. Gallery encryption is selected independently. Platform-managed keys require no customer key configuration. CMK uses the selected Premium Key Vault; HSM-backed creates RSA-HSM keys in that vault, not an Azure Managed HSM resource.",
                   "constraints": {
                     "required": true,
@@ -515,7 +553,7 @@
                   "name": "keyManagement",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Key Management",
-                  "defaultValue": "PlatformManaged",
+                  "defaultValue": "Platform-Managed Keys",
                   "toolTip": "Gallery encryption is independent of storage account encryption. Select CMK or double encryption according to applicable requirements. HSM-backed modes create RSA-HSM keys in the selected Premium Key Vault; Azure Managed HSM resources are not supported.",
                   "constraints": {
                     "required": true,
@@ -549,7 +587,7 @@
               "name": "keyVaultSection",
               "type": "Microsoft.Common.Section",
               "label": "Key Vault & Rotation",
-              "visible": "[or(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), not(equals(steps('encryption').storage.keyManagement, 'PlatformManaged'))), not(equals(steps('encryption').gallery.keyManagement, 'PlatformManaged')))]",
+              "visible": "[or(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), not(equals(steps('encryption').storage.keyManagement, 'PlatformManaged'))), not(equals(steps('encryption').gallery.keyManagement, 'PlatformManaged')))]",
               "elements": [
                 {
                   "name": "cmkInfo",
@@ -645,7 +683,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Pre-creates a stable, persistent resource group dedicated to image builds and grants the imageManagement managed identity Contributor on it. The primary purpose is delegation: image build operators who do not have subscription-level permissions to create resource groups can run image builds by pointing imageBuild to this pre-created resource group. Pass the imageBuildResourceGroupResourceId output from this deployment directly to imageBuild as imageBuildResourceGroupId."
+                "text": "Custom image builds create a persistent build resource group and grant the managed identity Contributor. Custom components lets you opt out when operators can create their own build resource groups."
               }
             },
             {
@@ -653,13 +691,14 @@
               "type": "Microsoft.Common.CheckBox",
               "label": "Pre-create Image Build Resource Group",
               "defaultValue": true,
-              "toolTip": "Creates a persistent resource group for image builds and grants the managed identity Contributor on it. Enables image build operators who lack subscription-level resource group creation rights to run image builds. Disable only if all image build operators have sufficient permissions to create resource groups at the subscription level."
+              "toolTip": "Create a persistent build resource group for operators without subscription-level resource-group creation rights.",
+              "visible": "[equals(steps('basics').deploymentPattern, 'Custom')]"
             }
           ]
         },
         {
           "name": "tagsAndNaming",
-          "label": "Tags & Naming",
+          "label": "Tags and Naming",
           "elements": [
             {
               "name": "naming",
@@ -670,7 +709,7 @@
                   "name": "namingDescription",
                   "type": "Microsoft.Common.TextBlock",
                   "options": {
-                    "text": "Define your naming convention using the components below. The defaults follow the Cloud Adoption Framework (CAF) naming convention: {resource-type}-avd-{identifier}-{region}. Adjust the component order, separator, workload value, or abbreviations to match your organization's standard.",
+                    "text": "Customize the naming convention only when your organization requires different components or abbreviations.",
                     "link": {
                       "label": "Resource Naming | Microsoft Learn",
                       "uri": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/resource-naming"
@@ -681,7 +720,7 @@
                   "name": "builderInfo",
                   "type": "Microsoft.Common.TextBlock",
                   "options": {
-                    "text": "Select the components that make up your naming convention and arrange them in order using Component 1 through Component 6. Select 'None (stop here)' to end the sequence. Auto-resolved components — Resource Type, Purpose, Location — are substituted per resource at deployment time. Value components — Workload, Environment, Free-form Text 1, Free-form Text 2 — require you to supply a value in the fields that appear below."
+                    "text": "Order up to six components; None ends the sequence. Resource Type, Purpose, and Location resolve automatically. Enter values for Workload, Environment, and free-form text."
                   }
                 },
                 {
@@ -689,7 +728,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Success",
-                    "text": "Recommended components for conflict-free, identifiable names: Required - Resource Type (identifies the resource category: rg, gal, sa, uai, pe, nic, des), Purpose (distinguishes resources of the same type from one another), Workload (scopes names to your application or project). Highly Recommended - Location (prevents name collisions when deploying across regions)."
+                    "text": "Include Resource Type, Purpose, and Workload to distinguish resources and deployments. Location prevents regional naming collisions."
                   }
                 },
                 {
@@ -1094,7 +1133,7 @@
                   "label": "Custom Image Management Storage Prefix",
                   "placeholder": "e.g. cont, corp",
                   "defaultValue": "",
-                  "visible": "[or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount)]",
+                  "visible": "[or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild')))]",
                   "toolTip": "Optional shared prefix for the artifacts and build-logs storage accounts. Use up to 5 lowercase letters or numbers. The names append imgassets or imglogs, a 6-character deterministic uniqueness token, and the location abbreviation. When this prefix is used, a custom location abbreviation cannot exceed 4 characters. Leave empty to derive storage account names from the naming convention.",
                   "constraints": {
                     "required": false,
@@ -1105,7 +1144,7 @@
                 {
                   "name": "imageManagementStorageLocationError",
                   "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), and(not(empty(steps('tagsAndNaming').naming.imageManagementStoragePrefix)), greater(length(steps('tagsAndNaming').naming.locationAbbreviationOverride), 4)))]",
+                  "visible": "[and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), and(not(empty(steps('tagsAndNaming').naming.imageManagementStoragePrefix)), greater(length(steps('tagsAndNaming').naming.locationAbbreviationOverride), 4)))]",
                   "options": {
                     "style": "Error",
                     "text": "When a custom Image Management storage prefix is used, the custom location abbreviation must contain no more than 4 characters so the storage account name remains within Azure's 24-character limit."
@@ -1275,20 +1314,23 @@
       "subscriptionId": "[steps('basics').scope.subscription.id]",
       "parameters": {
         "location": "[steps('basics').scope.location.name]",
-        "deployArtifactsStorageAccount": "[steps('storageAccounts').deployArtifactsStorageAccount]",
-        "deployBuildLogsStorageAccount": "[steps('storageAccounts').deployBuildLogsStorageAccount]",
-        "keyManagementStorageAccounts": "[if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), steps('encryption').storage.keyManagement, 'PlatformManaged')]",
+        "deployArtifactsStorageAccount": "[if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly')))]",
+        "deployBuildLogsStorageAccount": "[if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))]",
+        "keyManagementStorageAccounts": "[if(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), steps('encryption').storage.keyManagement, 'PlatformManaged')]",
         "keyManagementGalleryImageVersions": "[steps('encryption').gallery.keyManagement]",
-        "encryptionKeyVaultResourceId": "[if(or(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), not(equals(steps('encryption').storage.keyManagement, 'PlatformManaged'))), not(equals(steps('encryption').gallery.keyManagement, 'PlatformManaged'))), steps('encryption').keyVaultSection.encryptionKeyVault, '')]",
-        "keyExpirationInDays": "[if(or(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), not(equals(steps('encryption').storage.keyManagement, 'PlatformManaged'))), not(equals(steps('encryption').gallery.keyManagement, 'PlatformManaged'))), steps('encryption').keyVaultSection.keyExpirationInDays, 180)]",
+        "encryptionKeyVaultResourceId": "[if(or(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), not(equals(steps('encryption').storage.keyManagement, 'PlatformManaged'))), not(equals(steps('encryption').gallery.keyManagement, 'PlatformManaged'))), steps('encryption').keyVaultSection.encryptionKeyVault, '')]",
+        "keyExpirationInDays": "[if(or(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), not(equals(steps('encryption').storage.keyManagement, 'PlatformManaged'))), not(equals(steps('encryption').gallery.keyManagement, 'PlatformManaged'))), steps('encryption').keyVaultSection.keyExpirationInDays, 180)]",
         "createConfidentialVmGalleryDes": "[steps('encryption').cvmDesSection.createConfidentialVmGalleryDes]",
         "confidentialVMOrchestratorObjectId": "[if(steps('encryption').cvmDesSection.createConfidentialVmGalleryDes, steps('encryption').cvmDesSection.confidentialVMOrchestratorObjectId, '')]",
-        "deployImageBuildResourceGroup": "[steps('imageBuildRg').deployImageBuildResourceGroup]",
+        "deployImageBuildResourceGroup": "[if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('imageBuildRg').deployImageBuildResourceGroup, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))]",
         "namingConvention": "[parse(concat('{\"components\":[\"', steps('tagsAndNaming').naming.component1, '\",\"', if(empty(steps('tagsAndNaming').naming.component2),'none',steps('tagsAndNaming').naming.component2), '\",\"', if(empty(steps('tagsAndNaming').naming.component3),'none',steps('tagsAndNaming').naming.component3), '\",\"', if(empty(steps('tagsAndNaming').naming.component4),'none',steps('tagsAndNaming').naming.component4), '\",\"', if(empty(steps('tagsAndNaming').naming.component5),'none',steps('tagsAndNaming').naming.component5), '\",\"', if(empty(steps('tagsAndNaming').naming.component6),'none',steps('tagsAndNaming').naming.component6), '\"],\"delimiter\":\"', steps('tagsAndNaming').naming.delimiter, '\",\"freeform1\":\"', if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value), '\",\"environment\":\"', if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue), '\",\"freeform2\":\"', if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value), '\",\"workload\":\"', if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue), '\",\"locationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride),'',steps('tagsAndNaming').naming.locationAbbreviationOverride), '\",\"imageManagementStoragePrefix\":\"', if(empty(steps('tagsAndNaming').naming.imageManagementStoragePrefix),'',steps('tagsAndNaming').naming.imageManagementStoragePrefix), '\",\"resourceTypeCodes\":{\"resourceGroups\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeRg),'rg',steps('tagsAndNaming').naming.rtCodeRg), '\",\"computeGalleries\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeGal),'gal',steps('tagsAndNaming').naming.rtCodeGal), '\",\"userAssignedIdentities\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeUai),'uai',steps('tagsAndNaming').naming.rtCodeUai), '\",\"storageAccounts\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeSa),'sa',steps('tagsAndNaming').naming.rtCodeSa), '\",\"privateEndpoints\":\"', if(empty(steps('tagsAndNaming').naming.rtCodePe),'pe',steps('tagsAndNaming').naming.rtCodePe), '\",\"networkInterfaces\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeNic),'nic',steps('tagsAndNaming').naming.rtCodeNic), '\",\"diskEncryptionSets\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeDes),'des',steps('tagsAndNaming').naming.rtCodeDes), '\"}}'))]",
         "tags": "[steps('tagsAndNaming').tags.resourceTags]",
-        "paasNetworking": "[first(map(parse('[0]'), (_) => {\"publicNetworkAccess\": if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled'), \"privateEndpoint\": not(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted')), \"storage\": if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), first(map(parse('[0]'), (_) => {\"publicNetworkAccess\": if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), \"privateEndpoint\": if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), \"permittedIPs\": if(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]')), parse('[]')), \"serviceEndpointSubnetResourceIds\": if(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]')), parse('[]'))})), parse('{}'))}))]",
-        "privateEndpointSubnetResourceIds": "[first(map(parse('[0]'), (_) => {\"sharedResources\": if(empty(if(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))), steps('storageAccounts').storagePrivateNetworking.privateEndpointSubnet.id, '')), '', if(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))), steps('storageAccounts').storagePrivateNetworking.privateEndpointSubnet.id, ''))}))]",
-        "privateDnsZoneResourceIds": "[first(map(parse('[0]'), (_) => {\"blob\": if(empty(if(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), and(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), steps('storageAccounts').storagePrivateNetworking.enablePrivateDNSIntegration)), steps('storageAccounts').storagePrivateNetworking.blobPrivateDnsZone, '')), '', if(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), and(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), steps('storageAccounts').storagePrivateNetworking.enablePrivateDNSIntegration)), steps('storageAccounts').storagePrivateNetworking.blobPrivateDnsZone, ''))}))]"
+        "storageNetworkAccess": "[if(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))), 'PrivateEndpoint', if(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')), 'ServiceEndpoint', 'PublicEndpoint'))]",
+        "paasPublicNetworkAccess": "[if(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Disabled')]",
+        "storagePermittedIPs": "[if(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]'))]",
+        "storageServiceEndpointSubnetResourceIds": "[if(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')), if(empty(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('storageAccounts').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
+        "privateEndpointSubnetResourceId": "[if(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))), if(empty(steps('storageAccounts').storagePrivateNetworking.privateEndpointSubnet.id), '', steps('storageAccounts').storagePrivateNetworking.privateEndpointSubnet.id), '')]",
+        "azureBlobPrivateDnsZoneResourceId": "[if(and(or(if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployArtifactsStorageAccount, true), not(equals(steps('basics').deploymentPattern, 'GalleryOnly'))), if(equals(steps('basics').deploymentPattern, 'Custom'), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true), equals(steps('basics').deploymentPattern, 'ImageBuild'))), and(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').storagePrivateNetworking.storagePrivateEndpoint, equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), steps('storageAccounts').storagePrivateNetworking.enablePrivateDNSIntegration)), if(empty(steps('storageAccounts').storagePrivateNetworking.blobPrivateDnsZone), '', steps('storageAccounts').storagePrivateNetworking.blobPrivateDnsZone), '')]"
       }
     }
   }

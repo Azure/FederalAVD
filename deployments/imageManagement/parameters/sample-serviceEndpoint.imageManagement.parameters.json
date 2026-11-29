@@ -8,16 +8,16 @@
     "deployBuildLogsStorageAccount": {
       "value": true
     },
-    "paasNetworking": {
-      "value": {
-        "privateEndpoint": false,
-        "publicNetworkAccess": "EnabledWithRestrictions",
-        "storage": {
-          "serviceEndpointSubnetResourceIds": [
-            "/subscriptions/<subscriptionId>/resourceGroups/<networkResourceGroup>/providers/Microsoft.Network/virtualNetworks/<vnetName>/subnets/<subnetName>"
-          ]
-        }
-      }
+    "storageNetworkAccess": {
+      "value": "ServiceEndpoint"
+    },
+    "paasPublicNetworkAccess": {
+      "value": "EnabledWithRestrictions"
+    },
+    "storageServiceEndpointSubnetResourceIds": {
+      "value": [
+        "/subscriptions/<subscriptionId>/resourceGroups/<networkResourceGroup>/providers/Microsoft.Network/virtualNetworks/<vnetName>/subnets/<subnetName>"
+      ]
     },
     "storageAllowSharedKeyAccess": {
       "value": false

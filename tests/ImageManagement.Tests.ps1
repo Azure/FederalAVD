@@ -7,6 +7,86 @@ BeforeAll {
     $locationsPath = Join-Path $repoRoot 'deployments\shared\data\locations.json'
 }
 
+Describe 'Image Management Portal deployment patterns' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+        $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json -AsHashtable
+        $parameters = $form.view.outputs.parameters
+        $pattern = (($form.view.properties.steps | Where-Object name -eq 'basics').elements |
+            Where-Object name -eq 'deploymentPattern')
+        $arm = Get-Content -LiteralPath $armPath -Raw | ConvertFrom-Json -AsHashtable
+    }
+
+    It 'keeps custom image builds as the default without changing ARM defaults or parameter names' {
+        $pattern.defaultValue | Should -Be 'Custom image builds'
+        $pattern.defaultValue | Should -BeIn $pattern.constraints.allowedValues.label
+        ($pattern.constraints.allowedValues.value -join ',') | Should -Be 'ImageBuild,Artifacts,GalleryOnly,Custom'
+        $parameters.Count | Should -Be 18
+        foreach ($name in $parameters.Keys) {
+            $arm.parameters.ContainsKey($name) | Should -BeTrue
+        }
+        foreach ($name in @('deployArtifactsStorageAccount', 'deployBuildLogsStorageAccount', 'deployImageBuildResourceGroup')) {
+            $arm.parameters[$name].defaultValue | Should -BeTrue
+        }
+    }
+
+    It 'ignores stale Custom component choices for the <Pattern> preset' -TestCases @(
+        @{ Pattern = 'ImageBuild'; Artifacts = $true; Logs = $true; Build = $true }
+        @{ Pattern = 'Artifacts'; Artifacts = $true; Logs = $false; Build = $false }
+        @{ Pattern = 'GalleryOnly'; Artifacts = $false; Logs = $false; Build = $false }
+    ) {
+        param($Pattern, $Artifacts, $Logs, $Build)
+        foreach ($stale in @($null, $false, $true)) {
+            $steps = @{
+                basics = @{ deploymentPattern = $Pattern }
+                storageAccounts = @{ deployArtifactsStorageAccount = $stale; deployBuildLogsStorageAccount = $stale }
+                imageBuildRg = @{ deployImageBuildResourceGroup = $stale }
+            }
+            foreach ($expected in @(
+                @{ Name = 'deployArtifactsStorageAccount'; Value = $Artifacts }
+                @{ Name = 'deployBuildLogsStorageAccount'; Value = $Logs }
+                @{ Name = 'deployImageBuildResourceGroup'; Value = $Build }
+            )) {
+                $actual = Invoke-CuiExpression $parameters[$expected.Name] $steps
+                $actual | Should -BeOfType ([bool])
+                $actual | Should -Be $expected.Value
+            }
+            foreach ($step in $form.view.properties.steps) {
+                foreach ($control in $step.elements | Where-Object name -in 'deployArtifactsStorageAccount', 'deployBuildLogsStorageAccount', 'deployImageBuildResourceGroup') {
+                    Invoke-CuiExpression $control.visible $steps | Should -BeFalse
+                }
+            }
+        }
+    }
+
+    It 'selects Custom components independently and treats uninitialized optional checkboxes as unchecked' {
+        $steps = @{ basics = @{ deploymentPattern = 'Custom' } }
+        foreach ($name in @('deployArtifactsStorageAccount', 'deployBuildLogsStorageAccount', 'deployImageBuildResourceGroup')) {
+            Invoke-CuiExpression $parameters[$name] $steps | Should -BeFalse
+        }
+        foreach ($artifacts in @($false, $true)) {
+            foreach ($logs in @($false, $true)) {
+                foreach ($build in @($false, $true)) {
+                    $steps.storageAccounts = @{ deployArtifactsStorageAccount = $artifacts; deployBuildLogsStorageAccount = $logs }
+                    $steps.imageBuildRg = @{ deployImageBuildResourceGroup = $build }
+                    Invoke-CuiExpression $parameters.deployArtifactsStorageAccount $steps | Should -Be $artifacts
+                    Invoke-CuiExpression $parameters.deployBuildLogsStorageAccount $steps | Should -Be $logs
+                    Invoke-CuiExpression $parameters.deployImageBuildResourceGroup $steps | Should -Be $build
+                }
+            }
+        }
+    }
+
+    It 'uses display labels for both encryption defaults' {
+        $encryption = $form.view.properties.steps | Where-Object name -eq 'encryption'
+        foreach ($section in $encryption.elements | Where-Object name -in 'storage', 'gallery') {
+            $control = $section.elements | Where-Object name -eq 'keyManagement'
+            $control.defaultValue | Should -Be 'Platform-Managed Keys'
+            $control.defaultValue | Should -BeIn $control.constraints.allowedValues.label
+        }
+    }
+}
+
 Describe 'Image Management storage account prefix' {
     BeforeAll {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json

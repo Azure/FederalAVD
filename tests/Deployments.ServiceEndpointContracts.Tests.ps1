@@ -1,12 +1,12 @@
 BeforeDiscovery {
     $dnsCases = @(
         @{ Directory = 'networking'; Entry = 'networking'; Count = 43; Zones = @('backup', 'blob', 'file', 'queue', 'table', 'vault', 'websites') }
-        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Count = 48; Zones = @('vault', 'backup', 'blob', 'queue') }
-        @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Count = 17; Zones = @('blob') }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 134; Zones = @('file', 'vault', 'backup', 'blob', 'queue') }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 129; Zones = @('file', 'vault', 'backup', 'blob', 'queue') }
+        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Count = 59; Zones = @('KeyVault', 'Backup', 'Blob', 'Queue') }
+        @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Count = 20; Zones = @('Blob') }
+        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 145; Zones = @('Files', 'KeyVault', 'Backup', 'Blob', 'Queue') }
+        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 141; Zones = @('File', 'KeyVault', 'Backup', 'Blob', 'Queue') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Count = 17; Zones = @() }
-        @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 78; Zones = @('file') }
+        @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 83; Zones = @('file', 'backup', 'blob', 'queue') }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Count = 108; Zones = @('blob', 'table', 'websites') }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Count = 57; Zones = @('blob', 'vault', 'websites') }
         @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 36; Zones = @('blob', 'vault', 'websites') }
@@ -14,8 +14,6 @@ BeforeDiscovery {
     $entryCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Modules = @{ keyVaultServiceEndpointSubnetResourceIds = 'keyVaults' } }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Modules = @{ storageServiceEndpointSubnetResourceIds = '' } }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix'; keyVaultServiceEndpointSubnetResourceIds = 'sharedKeyVaults' } }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogixStorage'; keyVaultServiceEndpointSubnetResourceIds = 'sharedKeyVaults' } }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'functionApp'; functionAppServiceEndpointSubnetResourceIds = 'functionApp' } }
@@ -25,10 +23,8 @@ BeforeDiscovery {
     $familyCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Families = @('keyVault'); PrivateDefaults = @{ keyVault = $false } }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Families = @('storage'); PrivateDefaults = @{ storage = $false } }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Families = @('storage', 'keyVault'); PrivateDefaults = @{ storage = $false; keyVault = $false } }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Families = @('storage', 'keyVault'); PrivateDefaults = @{ storage = $true; keyVault = $false } }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Families = @('storage'); PrivateDefaults = @{} }
-        @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Families = @('storage'); PrivateDefaults = @{ storage = $true } }
+        @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Families = @('storage'); PrivateDefaults = @{ storage = "[equals(parameters('storagePublicNetworkAccess'), 'Disabled')]" } }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Families = @('storage', 'functionApp'); PrivateDefaults = @{ storage = $false; functionApp = $false } }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Families = @('storage', 'keyVault', 'functionApp'); PrivateDefaults = @{ storage = $true; keyVault = $true; functionApp = $true } }
         @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Families = @('storage', 'keyVault', 'functionApp'); PrivateDefaults = @{ storage = $true; keyVault = $true; functionApp = $true } }
@@ -42,6 +38,23 @@ Describe 'Private DNS namespace contracts' {
         $form = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw | ConvertFrom-Json
         $names = @($template.parameters.PSObject.Properties.Name)
         $names.Count | Should -Be $Count
+        if ($Directory -in @('hostpools', 'automatedHostPools', 'sharedServices', 'imageManagement')) {
+            foreach ($zone in $Zones) {
+                $name = "azure${zone}PrivateDnsZoneResourceId"
+                $template.parameters.$name.type | Should -Be 'string'
+                $template.parameters.$name.defaultValue | Should -Be ''
+                $form.view.outputs.parameters.PSObject.Properties.Name | Should -Contain $name
+            }
+            $names | Should -Not -Contain 'privateDnsZoneResourceIds'
+            $names | Should -Not -Contain 'blobDiskPrivateDnsZoneResourceId'
+            if ($Directory -eq 'imageManagement') {
+                $names | Should -Contain 'storageNetworkAccess'
+                $names | Should -Not -Contain 'storagePrivateEndpoint'
+            }
+            elseif ($Directory -eq 'sharedServices') { $names | Should -Contain 'privateEndpoint' }
+            else { $names | Should -Contain 'deployPrivateEndpoints' }
+            return
+        }
         @($names | Where-Object { $_ -match '^azure(?:Files?|Blob|Queue|Table|KeyVault|FunctionApp|Backup)PrivateDnsZoneResourceId$' }).Count | Should -Be 0
         $names | Should -Not -Contain 'deployPrivateEndpoints'
         @($names | Where-Object { $_ -match '^(storage(?:File|Blob|Queue|Table)|keyVault|functionApp)PrivateDnsZoneResourceId$' }).Count | Should -Be 0
@@ -52,6 +65,7 @@ Describe 'Private DNS namespace contracts' {
                 imageManagement { @('blob') }
                 sharedServices { @('avdFeed', 'avdGlobalFeed', 'backup', 'blob', 'queue', 'vault') }
                 'add-ons\sessionHostReplacer' { @('blob', 'table', 'websites') }
+                hostpools { @('avdFeed', 'avdGlobalFeed', 'backup', 'blob', 'blobDisk', 'file', 'queue', 'vault') }
                 default { @('avdFeed', 'avdGlobalFeed', 'backup', 'blob', 'file', 'queue', 'vault') }
             }
             @($schema.properties.PSObject.Properties.Name | Sort-Object) | Should -Be $expectedNamespaces
@@ -81,29 +95,36 @@ Describe 'Private DNS namespace contracts' {
         }
     }
 
-    It 'passes the same explicit Blob zone ID to Backup and managed-disk consumers' {
+    It 'shares the explicit Blob zone between Backup and managed-disk consumers' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\hostpool.json') -Raw | ConvertFrom-Json
         $consumers = @($template.resources.PSObject.Properties | Where-Object {
             $_.Value.properties.parameters.PSObject.Properties.Name -contains 'blobPrivateDnsZoneResourceId'
         })
         $consumers.Count | Should -BeGreaterOrEqual 3
         foreach ($consumer in $consumers) {
+            $binding = "[variables('blobPrivateDnsZoneResourceId')]"
             $consumer.Value.properties.parameters.blobPrivateDnsZoneResourceId.value |
-                Should -Be "[variables('blobPrivateDnsZoneResourceId')]"
+                Should -Be $binding
         }
+        $template.variables.blobPrivateDnsZoneResourceId | Should -Be "[parameters('azureBlobPrivateDnsZoneResourceId')]"
     }
 
-    It 'exposes typed Backup endpoint switches without obsolete root flags' {
+    It 'exposes independent Backup endpoint controls without obsolete root flags' {
         foreach ($case in @(
             @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Flag = 'deployBackupPrivateEndpoints' }
             @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Flag = 'deployBackupPrivateEndpoints' }
         )) {
             $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$($case.Directory)\$($case.Entry).json") -Raw | ConvertFrom-Json
             $template.parameters.PSObject.Properties.Name | Should -Not -Contain $case.Flag
-            $paas = Get-ContractSchema $template $template.parameters.paasNetworking
-            $backup = Get-ContractSchema $template $paas.properties.backup
-            $backup.properties.privateEndpoint.type | Should -Be 'bool'
-            @($template.parameters.paasNetworking.defaultValue.PSObject.Properties).Count | Should -Be 0
+            if ($case.Directory -eq 'automatedHostPools') {
+                $template.parameters.deployPrivateEndpoints.type | Should -Be 'bool'
+                $template.parameters.deployPrivateEndpoints.defaultValue | Should -BeTrue
+                $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasNetworking'
+                continue
+            }
+            $template.parameters.backupPrivateEndpoint.type | Should -Be 'bool'
+            $template.parameters.backupPrivateEndpoint.defaultValue | Should -Be "[parameters('privateEndpoint')]"
+            $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasNetworking'
         }
     }
 }
@@ -130,49 +151,31 @@ output encodedResults string = base64(string({ results: $Expression }))
     }
 }
 
-Describe 'Shared-resource private endpoint subnet contracts' {
-    It 'routes all endpoint types through exactly two ownership slots in <Directory>' -TestCases @(
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 134; Storage = 'fslogix' }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 129; Storage = 'fslogixStorage' }
+Describe 'Host-pool family private endpoint subnet contracts' {
+    It 'wires independent family placements and AVD overrides in <Directory>' -TestCases @(
+        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 145; Storage = 'fslogix' }
+        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 141; Storage = 'fslogixStorage' }
     ) {
         param($Directory, $Entry, $Count, $Storage)
-        $directoryPath = Join-Path $repoRoot "deployments\$Directory"
-        $template = Get-Content -LiteralPath (Join-Path $directoryPath "$Entry.json") -Raw | ConvertFrom-Json
-        $form = Get-Content -LiteralPath (Join-Path $directoryPath 'uiFormDefinition.json') -Raw | ConvertFrom-Json
-        $names = @($template.parameters.PSObject.Properties.Name)
-        $names.Count | Should -Be $Count
-        $bindingFunction = 'variables'
-            $schema = Get-ContractSchema $template $template.parameters.privateEndpointSubnetResourceIds
-            @($schema.properties.PSObject.Properties.Name | Sort-Object) |
-                Should -Be @('hostPoolResources', 'sharedResources')
-            @($names | Where-Object { $_ -match 'PrivateEndpointSubnetResourceId$' }).Count | Should -Be 0
+        $template = Get-Content (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
+        $form = Get-Content (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw | ConvertFrom-Json
+        @($template.parameters.PSObject.Properties).Count | Should -Be $Count
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'privateEndpointSubnetResourceIds'
         $template.resources.sharedKeyVaults.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value |
-            Should -Be "[$bindingFunction('sharedResourcesPrivateEndpointSubnetResourceId')]"
+            Should -Be "[variables('operationsPrivateEndpointSubnet')]"
         $template.resources.sharedFilesBackup.properties.parameters.privateEndpointSubnetResourceId.value |
-            Should -Be "[$bindingFunction('sharedResourcesPrivateEndpointSubnetResourceId')]"
-        $template.resources.sharedAvdWorkspace.properties.parameters.workspaceFeedPrivateEndpointSubnetResourceId |
-            Should -Match "$bindingFunction\('sharedResourcesPrivateEndpointSubnetResourceId'\)"
-        $template.resources.sharedAvdWorkspace.properties.parameters.globalFeedPrivateEndpointSubnetResourceId.value |
-            Should -Be "[$bindingFunction('sharedResourcesPrivateEndpointSubnetResourceId')]"
+            Should -Be "[variables('operationsPrivateEndpointSubnet')]"
+        $storageSubnet = if ($Directory -eq 'hostpools') { 'hostPoolResourcesPrivateEndpointSubnet' } else { 'fslogixPrivateEndpointSubnet' }
         $template.resources.$Storage.properties.parameters.storagePrivateEndpointSubnetResourceId.value |
-            Should -Be "[$bindingFunction('hostPoolResourcesPrivateEndpointSubnetResourceId')]"
+            Should -Be "[variables('$storageSubnet')]"
         $template.resources.controlPlane.properties.parameters.hostPoolPrivateEndpointSubnetResourceId.value |
-            Should -Be "[$bindingFunction('hostPoolResourcesPrivateEndpointSubnetResourceId')]"
-        foreach ($name in $form.view.outputs.parameters.PSObject.Properties.Name) { $names | Should -Contain $name }
-        $section = ($form.view.properties.steps | Where-Object name -eq 'zeroTrust').elements |
-            Where-Object name -eq 'privateEndpointSubnets'
-        foreach ($pair in @(
-            @{ Name = 'sharedSubnet'; Parameter = 'sharedResourcesPrivateEndpointSubnetResourceId' }
-            @{ Name = 'hostPoolSubnet'; Parameter = 'hostPoolResourcesPrivateEndpointSubnetResourceId' }
-        )) {
-            $selector = $section.elements | Where-Object name -eq $pair.Name
-            $condition = $selector.visible.Substring(1, $selector.visible.Length - 2)
-            $form.view.outputs.parameters.privateEndpointSubnetResourceIds |
-                Should -Match ([regex]::Escape("steps('zeroTrust').privateEndpointSubnets.$($pair.Name).id"))
-            $selector.visible | Should -Match 'avdPrivateLink'
-        }
-        ($section.elements | Where-Object name -eq 'sharedSubnet').visible | Should -Match 'keyVaultPrivateEndpoint'
-        ($section.elements | Where-Object name -eq 'hostPoolSubnet').visible | Should -Match 'storagePrivateEndpoint'
+            Should -Be "[variables('avdPrivateEndpointSubnets').avdHostPool]"
+        $template.resources.sharedAvdWorkspace.properties.parameters.workspaceFeedPrivateEndpointSubnetResourceId.value |
+            Should -Be "[variables('avdPrivateEndpointSubnets').avdFeed]"
+        $template.resources.sharedAvdWorkspace.properties.parameters.globalFeedPrivateEndpointSubnetResourceId.value |
+            Should -Be "[variables('avdPrivateEndpointSubnets').avdGlobalFeed]"
+        $template.variables.operationsPrivateEndpointSubnet | Should -Not -Match 'avdPrivateLinkPrivateRoutes'
+        foreach ($name in $form.view.outputs.parameters.PSObject.Properties.Name) { $template.parameters.PSObject.Properties.Name | Should -Contain $name }
     }
 }
 
@@ -181,6 +184,34 @@ Describe 'Service endpoint deployment contracts' {
         param($Directory, $Entry, $Families, $PrivateDefaults)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
         $names = $template.parameters.PSObject.Properties.Name
+        if ($Directory -eq 'sharedServices') {
+            $template.parameters.privateEndpoint.defaultValue | Should -BeTrue
+            $template.parameters.paasPublicNetworkAccess.defaultValue | Should -Be 'Disabled'
+            $template.parameters.permittedIPs.type | Should -Be 'array'
+            $template.parameters.keyVaultServiceEndpointSubnetResourceIds.type | Should -Be 'array'
+            $names | Should -Not -Contain 'paasNetworking'
+            return
+        }
+        if ($Directory -eq 'imageManagement') {
+            $mode = Get-ContractSchema $template $template.parameters.paasPublicNetworkAccess
+            $mode.type | Should -Be 'string'
+            @($mode.allowedValues | Sort-Object) | Should -Be @('Auto', 'Disabled', 'Enabled', 'EnabledWithRestrictions')
+            $template.parameters.paasPublicNetworkAccess.defaultValue | Should -Be 'Auto'
+            $template.parameters.storageNetworkAccess.defaultValue | Should -Be 'PublicEndpoint'
+            @($template.parameters.storageNetworkAccess.allowedValues | Sort-Object) | Should -Be @('PrivateEndpoint', 'PublicEndpoint', 'ServiceEndpoint')
+            foreach ($name in @('storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
+                $schema = Get-ContractSchema $template $template.parameters.$name
+                $schema.type | Should -Be 'array'
+                $schema.items.type | Should -Be 'string'
+                @($template.parameters.$name.defaultValue).Count | Should -Be 0
+            }
+            $template.parameters.privateEndpointSubnetResourceId.type | Should -Be 'string'
+            $template.parameters.privateEndpointSubnetResourceId.defaultValue | Should -Be ''
+            foreach ($name in @('paasNetworking', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds', 'storagePrivateEndpoint', 'storagePublicNetworkAccess')) {
+                $names | Should -Not -Contain $name
+            }
+            return
+        }
         $names | Should -Not -Contain 'paasPublicNetworkAccess'
         $names | Should -Not -Contain 'permittedIPs'
         $names | Should -Not -Contain 'fslogixPermittedIPs'
@@ -235,17 +266,28 @@ Describe 'Service endpoint deployment contracts' {
 
     It 'forwards explicit resolved family policies, IPs and PEs in <Directory>' -TestCases @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Symbol = 'keyVaults'; Family = 'keyVault' }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Symbol = 'sharedKeyVaults'; Family = 'keyVault' }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Symbol = 'fslogix'; Family = 'storage' }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Symbol = 'sharedKeyVaults'; Family = 'keyVault' }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Symbol = 'fslogixStorage'; Family = 'storage' }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Symbol = 'fslogix'; Family = 'storage' }
     ) {
         param($Directory, $Entry, $Symbol, $Family)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
         $bindings = $template.resources.$Symbol.properties.parameters
+        if ($Directory -eq 'sharedServices') {
+            $bindings.keyVaultPublicNetworkAccess.value | Should -Be "[variables('keyVaultPublicNetworkAccess')]"
+            $bindings.keyVaultPermittedIPs.value | Should -Be "[parameters('permittedIPs')]"
+            $bindings.keyVaultPrivateEndpoint.value | Should -Be "[parameters('privateEndpoint')]"
+            $bindings.keyVaultPrivateEndpointSubnetResourceId.value | Should -Be "[variables('operationsPrivateEndpointSubnetResourceId')]"
+            return
+        }
         foreach ($suffix in @('PublicNetworkAccess', 'PermittedIPs', 'PrivateEndpoint', 'PrivateEndpointSubnetResourceId')) {
             $name = "$Family$suffix"
+            if ($suffix -eq 'PrivateEndpointSubnetResourceId' -and $Directory -in @('hostpools', 'automatedHostPools')) {
+                $bindings.$name.value | Should -Be "[variables('paasPrivateEndpointSubnets').$Family]"
+                continue
+            }
+            if ($suffix -eq 'PrivateEndpointSubnetResourceId' -and $Directory -eq 'add-ons\fslogixStorage') {
+                $bindings.$name.value | Should -Be "[variables('effectiveStoragePrivateEndpointSubnetResourceId')]"
+                continue
+            }
             $inputName = if ($suffix -eq 'PrivateEndpointSubnetResourceId' -and $Directory -in @('hostpools', 'automatedHostPools', 'sharedServices')) {
                 if ($Family -eq 'storage') { 'hostPoolResourcesPrivateEndpointSubnetResourceId' } else { 'sharedResourcesPrivateEndpointSubnetResourceId' }
             } else { $name }
@@ -278,6 +320,15 @@ Describe 'Service endpoint deployment contracts' {
         $vaults.parameters.keyVaultPrivateEndpointSubnetResourceId.type | Should -Be 'string'
         $vaults.parameters.keyVaultPrivateEndpointSubnetResourceId.defaultValue | Should -Be ''
         foreach ($name in @('keyVaultServiceEndpointSubnetResourceIds', 'vaultPrivateDnsZoneResourceId')) {
+            if ($Directory -in @('hostpools', 'automatedHostPools') -and $name -eq 'keyVaultServiceEndpointSubnetResourceIds') {
+                $template.resources.$Symbol.properties.parameters.PSObject.Properties.Name | Should -Not -Contain $name
+                continue
+            }
+            if ($Directory -eq 'sharedServices') {
+                $inputName = if ($name -eq 'vaultPrivateDnsZoneResourceId') { 'azureKeyVaultPrivateDnsZoneResourceId' } else { $name }
+                $template.resources.$Symbol.properties.parameters.$name.value | Should -Be "[parameters('$inputName')]"
+                continue
+            }
             $bindingFunction = 'variables'
             $template.resources.$Symbol.properties.parameters.$name.value | Should -Be "[$bindingFunction('$name')]"
         }
@@ -374,7 +425,7 @@ Describe 'Service endpoint deployment contracts' {
         param($Directory, $Entry, $Modules)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
         foreach ($name in $Modules.Keys) {
-            if ($Directory -in @('hostpools', 'automatedHostPools', 'imageManagement', 'sharedServices', 'add-ons\sessionHostReplacer')) {
+            if ($Directory -in @('hostpools', 'automatedHostPools', 'add-ons\sessionHostReplacer')) {
                 $family = $name -replace 'ServiceEndpointSubnetResourceIds$', ''
                 $paas = Get-ContractSchema $template $template.parameters.paasNetworking
                 $schema = Get-ContractSchema $template $paas.properties.$family
@@ -487,6 +538,11 @@ Describe 'Service endpoint deployment contracts' {
     It 'uses one explicit Storage policy for both image-management accounts' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\imageManagement\imageManagement.json') -Raw | ConvertFrom-Json
         $template.variables.networkAccess | Should -Match "variables\('storagePublicNetworkAccess'\)"
+        $template.variables.networkAccess | Should -Match "variables\('storagePrivateEndpoint'\)"
+        $template.variables.storagePublicNetworkAccess | Should -Be "[parameters('paasPublicNetworkAccess')]"
+        $template.variables.storagePrivateEndpoint | Should -Be "[equals(parameters('storageNetworkAccess'), 'PrivateEndpoint')]"
+        $template.variables.storagePrivateEndpointSubnetResourceId | Should -Match "\.requireSubnetResourceId\(parameters\('privateEndpointSubnetResourceId'\), and\(variables\('storageCreated'\), variables\('storagePrivateEndpoint'\)\), 'privateEndpointSubnetResourceId'\)"
+        $template.variables.blobPrivateDnsZoneResourceId | Should -Be "[parameters('azureBlobPrivateDnsZoneResourceId')]"
         foreach ($symbol in @('assetsStorageAccount', 'logsStorageAccount')) {
             $template.resources.$symbol.properties.parameters.publicNetworkAccess.value | Should -Be "[variables('networkAccess').publicNetworkAccess]"
             $template.resources.$symbol.properties.parameters.networkAcls.value | Should -Be "[variables('storageNetworkAcls')]"
@@ -495,6 +551,7 @@ Describe 'Service endpoint deployment contracts' {
         foreach ($symbol in @('assetsStoragePrivateEndpoint', 'logsStoragePrivateEndpoint')) {
             $template.resources.$symbol.condition | Should -Match "variables\('storagePrivateEndpoint'\)"
             $template.resources.$symbol.properties.parameters.subnetResourceId.value | Should -Be "[variables('storagePrivateEndpointSubnetResourceId')]"
+            $template.resources.$symbol.properties.parameters.privateDNSZoneIds | Should -Match "variables\('blobPrivateDnsZoneResourceId'\)"
         }
     }
 

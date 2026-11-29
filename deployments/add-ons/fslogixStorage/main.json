@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "13354483283313525151"
+      "templateHash": "13903627294950988854"
     }
   },
   "definitions": {
@@ -2200,6 +2200,45 @@
         "description": "Optional. Shared uses the regional operations resource group; Dedicated uses the storage resource group."
       }
     },
+    "backupConnectivity": {
+      "type": "string",
+      "defaultValue": "Public",
+      "allowedValues": [
+        "Public",
+        "Private"
+      ],
+      "metadata": {
+        "description": "Optional. Connectivity for a newly created backup vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged."
+      }
+    },
+    "backupPrivateEndpointSubnetResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Conditional. Existing nondelegated subnet for a new private backup vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region."
+      }
+    },
+    "backupPrivateDnsZoneResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Conditional. Existing Azure Backup private DNS zone ID for a new private backup vault."
+      }
+    },
+    "blobPrivateDnsZoneResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration."
+      }
+    },
+    "queuePrivateDnsZoneResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration."
+      }
+    },
     "backupVaultName": {
       "type": "string",
       "defaultValue": "",
@@ -2333,9 +2372,9 @@
     },
     "storagePrivateEndpoint": {
       "type": "bool",
-      "defaultValue": true,
+      "defaultValue": "[equals(parameters('storagePublicNetworkAccess'), 'Disabled')]",
       "metadata": {
-        "description": "Optional. Deploy private endpoints for newly created storage resources. Does not set the public endpoint policy."
+        "description": "Optional. Deploy private endpoints for newly created storage resources. Defaults to true with Disabled public access and false otherwise; explicit overrides remain independent."
       }
     },
     "storagePrivateEndpointSubnetResourceId": {
@@ -2348,6 +2387,7 @@
   },
   "variables": {
     "storageSolution": "[parameters('fslogixStorageService')]",
+    "effectiveStoragePrivateEndpointSubnetResourceId": "[if(or(or(not(equals(variables('storageSolution'), 'AzureFiles')), not(parameters('storagePrivateEndpoint'))), not(empty(parameters('storagePrivateEndpointSubnetResourceId')))), parameters('storagePrivateEndpointSubnetResourceId'), fail('storagePrivateEndpointSubnetResourceId is required when storagePrivateEndpoint is true for Azure Files.'))]",
     "effectiveProfileStorageTier": "[if(or(not(equals(variables('storageSolution'), 'AzureNetAppFiles')), and(and(and(and(and(and(and(and(and(and(equals(parameters('fslogixProfileStorageRedundancy'), 'LocallyRedundant'), empty(parameters('fslogixProfileStorageAccountNamePrefix'))), equals(parameters('fslogixProfileStorageBillingModel'), 'Legacy')), equals(parameters('fslogixOfficeStorageBillingModel'), 'Inherit')), equals(parameters('fslogixProfileProvisionedIops'), 0)), equals(parameters('fslogixProfileProvisionedThroughputMiBps'), 0)), equals(parameters('fslogixOfficeProvisionedIops'), 0)), equals(parameters('fslogixOfficeProvisionedThroughputMiBps'), 0)), equals(parameters('fslogixOfficeStorageTier'), 'Inherit')), equals(parameters('fslogixOfficeStorageRedundancy'), 'Inherit')), equals(parameters('fslogixOfficeShareSizeInGB'), 0))), parameters('fslogixProfileStorageTier'), fail('Azure Files billing, redundancy and performance tuning cannot be used with Azure NetApp Files.'))]",
     "effectiveOfficeStorageBillingModel": "[if(equals(parameters('fslogixOfficeStorageBillingModel'), 'Inherit'), parameters('fslogixProfileStorageBillingModel'), if(equals(parameters('fslogixOfficeStorageBillingModel'), 'ProvisionedV2'), 'ProvisionedV2', 'Legacy'))]",
     "officeEnabled": "[contains(parameters('fslogixContainerType'), 'OfficeContainer')]",
@@ -2355,6 +2395,7 @@
     "effectiveOfficeStorageRedundancy": "[if(equals(parameters('fslogixOfficeStorageRedundancy'), 'Inherit'), parameters('fslogixProfileStorageRedundancy'), parameters('fslogixOfficeStorageRedundancy'))]",
     "effectiveOfficeShareSizeInGB": "[if(equals(parameters('fslogixOfficeShareSizeInGB'), 0), parameters('fslogixProfileShareSizeInGB'), parameters('fslogixOfficeShareSizeInGB'))]",
     "createFSLogixBackupVault": "[and(and(equals(variables('storageSolution'), 'AzureFiles'), parameters('deployFSLogixBackupVault')), empty(parameters('recoveryServicesVaultResourceId')))]",
+    "backupPrivateNetworkingIsValid": "[if(or(or(not(variables('createFSLogixBackupVault')), not(equals(parameters('backupConnectivity'), 'Private'))), and(and(and(not(empty(parameters('backupPrivateEndpointSubnetResourceId'))), not(empty(parameters('backupPrivateDnsZoneResourceId')))), not(empty(parameters('blobPrivateDnsZoneResourceId')))), not(empty(parameters('queuePrivateDnsZoneResourceId'))))), true(), fail('Private backup connectivity requires a subnet and Azure Backup, Blob, and Queue private DNS zone resource IDs.'))]",
     "effectiveBackupResourceGroupName": "[if(equals(parameters('backupVaultScope'), 'Dedicated'), variables('effectiveStorageResourceGroupName'), if(not(empty(parameters('backupResourceGroupName'))), parameters('backupResourceGroupName'), variables('backupNaming').operationsResourceGroupName))]",
     "effectiveBackupVaultName": "[if(not(empty(parameters('backupVaultName'))), parameters('backupVaultName'), if(equals(parameters('backupVaultScope'), 'Shared'), variables('backupNaming').fslogixBackupVaultName, __bicep.resourceNameForType(parameters('namingConvention'), 'Microsoft.RecoveryServices/vaults', format('{0}-backup', parameters('identifier')), createObject('subscriptionId', subscription().subscriptionId, 'resourceGroupName', variables('effectiveStorageResourceGroupName'), 'cloud', environment().name, 'location', parameters('location')))))]",
     "backupConfigurationIsValid": "[if(or(equals(variables('storageSolution'), 'AzureFiles'), and(not(parameters('deployFSLogixBackupVault')), empty(parameters('recoveryServicesVaultResourceId')))), true(), fail('Recovery Services snapshot backup is supported only for Azure Files.'))]",
@@ -3243,6 +3284,7 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
         "sessionHosts": "session-hosts",
@@ -5317,12 +5359,14 @@
           "logAnalyticsWorkspaceResourceId": {
             "value": "[parameters('logAnalyticsWorkspaceResourceId')]"
           },
-          "publicNetworkAccess": {
-            "value": "Enabled"
-          },
+          "publicNetworkAccess": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]",
           "privateEndpoint": {
-            "value": false
+            "value": "[and(variables('backupPrivateNetworkingIsValid'), equals(parameters('backupConnectivity'), 'Private'))]"
           },
+          "privateEndpointSubnetResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('backupPrivateEndpointSubnetResourceId')), createObject('value', ''))]",
+          "backupPrivateDnsZoneResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('backupPrivateDnsZoneResourceId')), createObject('value', ''))]",
+          "blobPrivateDnsZoneResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('blobPrivateDnsZoneResourceId')), createObject('value', ''))]",
+          "queuePrivateDnsZoneResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('queuePrivateDnsZoneResourceId')), createObject('value', ''))]",
           "privateEndpointNameConv": {
             "value": "[variables('effectivePrivateEndpointNameConvention')]"
           },
@@ -6246,7 +6290,7 @@
             "value": "[variables('effectivePrivateEndpointNicNameConvention')]"
           },
           "storagePrivateEndpointSubnetResourceId": {
-            "value": "[parameters('storagePrivateEndpointSubnetResourceId')]"
+            "value": "[variables('effectiveStoragePrivateEndpointSubnetResourceId')]"
           },
           "recoveryServicesVaultResourceId": "[if(variables('createFSLogixBackupVault'), createObject('value', reference('fslogixBackupVault').outputs.recoveryServicesVaultResourceId.value), createObject('value', parameters('recoveryServicesVaultResourceId')))]",
           "resourceGroupDeployment": {

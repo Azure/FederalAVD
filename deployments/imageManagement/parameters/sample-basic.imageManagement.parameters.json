@@ -8,8 +8,11 @@
     "deployBuildLogsStorageAccount": {
       "value": false
     },
-    "paasNetworking": {
-      "value": { "privateEndpoint": false, "publicNetworkAccess": "Enabled" }
+    "storageNetworkAccess": {
+      "value": "PublicEndpoint"
+    },
+    "paasPublicNetworkAccess": {
+      "value": "Enabled"
     },
     "storageAllowSharedKeyAccess": {
       "value": false

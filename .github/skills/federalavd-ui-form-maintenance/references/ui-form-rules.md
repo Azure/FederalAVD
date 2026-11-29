@@ -4,7 +4,29 @@
 - The schema is `https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json`.
 - The top-level key is `view`; deployment parameters are under `view.outputs.parameters`.
 - A dropdown `defaultValue` matches its label, not its submitted value.
+- Form View InfoBoxes require `options.style` (`Info`, `Warning`, `Error`, or `None`).
+  The Managed Applications `options.icon` example is not valid for this form schema.
 - Keep dependent publisher, offer, SKU API, transform, and default expressions gated together.
+- Check `empty(<API control>)` before using `contains(<API control>, 'value')`.
+  The control itself can be null on cold load. Compare `string(<API control>.value)` with `'null'`
+  to distinguish an uninitialized response from a loaded empty array; do not export null as an ID.
+  Subnet API conditions must check the selected VNet's ID, not just its containing object.
+- Keep `ArmApiControl.request.path` nonempty even when its condition is false. Gate requests with
+  `condition` and construct the relative path with `concat(...)`, as in the working main forms.
+  Returning `''` for an inactive path caused live element-creation failures.
+- API conditions must tolerate uninitialized optional controls. Guard prerequisite selection
+  with `if(...)` and use `equals(<optional Boolean control>, true)` in logical functions,
+  which require Boolean arguments rather than null. Test missing controls as well as defaults.
+- Lambda bodies must be function calls or symbol references, not object literals (`=> {...}`).
+  Construct grouped output objects with `parse(concat(...))`; serialize Boolean, array, and
+  object values with `string(...)`, and quote raw string values in the constructed JSON,
+  escaping backslashes before double quotes.
+  Portal `string('alpha')` returns `'"alpha"'`: do not serialize known strings again before
+  adding JSON quotes. Normalize intentionally empty string selections with `if(empty(...), '', ...)`.
+  Use `decodeUriComponent('%5C')`, `decodeUriComponent('%5C%5C')`, and
+  `decodeUriComponent('%5C%22')` for escape characters; bare backslash literals
+  can escape their closing quotes in the Portal expression parser.
+  Offline evaluators accepting object literals do not prove Portal compatibility.
 - In an `EditableGrid`, use `$rowIndex` only in expression locations where the portal supports it.
 - In an `EditableGrid`, do not rely on column `defaultValue` to populate new rows. Use placeholders
   for guidance and handle conditionally omitted values in the deployment contract.

@@ -144,6 +144,12 @@ The deployment uses the `sharedServices` path and parameter-file name.
   dedicated Standard PoC entry instead composes only the shared modules needed for its constrained,
   host-pool-specific, NAT-backed evaluation environment; full production forms use shared naming
   by default.
+- For Standard or Automated Host Pools that need PaaS IP/CIDR or service-endpoint allowlists,
+  predeploy the affected Key Vaults through Shared Services and Azure Files through the
+  [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md), then adopt their output
+  IDs in the host pool. Host-pool forms create only simple Private or unrestricted Public PaaS
+  networking and do not modify adopted resource ACLs. Prepare service endpoints, DNS and an
+  authorized deployment/session-host access path before consuming those resources.
 - Shared Services owns the FSLogix vault and policy settings. Each host pool or FSLogix Storage
   add-on owns registration of its storage accounts and shares as protected items.
 - The AVD Insights DCR and DCE are region/workspace-scoped, not host-pool-specific — deploying them once here lets every host pool that reuses this workspace share the same DCR/DCE instead of the first host pool deployment creating its own.

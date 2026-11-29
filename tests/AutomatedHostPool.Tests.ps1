@@ -1,4 +1,5 @@
 BeforeAll {
+    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $formPath = Join-Path $repoRoot 'deployments\automatedHostPools\uiFormDefinition.json'
     $standardFormPath = Join-Path $repoRoot 'deployments\hostpools\uiFormDefinition.json'
@@ -165,38 +166,30 @@ Describe 'Automated host-pool Private DNS visibility' {
     BeforeAll {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
         $zeroTrustStep = $form.view.properties.steps | Where-Object { $_.name -eq 'zeroTrust' }
-        $paas = $zeroTrustStep.elements | Where-Object { $_.name -eq 'privateEndpoints' }
+        $paas = $zeroTrustStep.elements | Where-Object { $_.name -eq 'paasPlacement' }
         $avd = $zeroTrustStep.elements | Where-Object { $_.name -eq 'avdPrivateLink' }
     }
 
-    It 'requires an explicit Restricted Backup choice only for a newly created vault' {
-        $consumerCondition = $paas.visible.Substring(1, $paas.visible.Length - 2)
-        $choice = $paas.elements | Where-Object name -eq 'backupConnectivity'
-        $choice.visible | Should -Be "[and($consumerCondition, equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'))]"
-        $choice.defaultValue | Should -Be 'Select Backup connectivity'
-        $choice.constraints.allowedValues[0].value | Should -Be ''
-        @($paas.elements | Where-Object name -eq 'backupChoicePrerequisite').Count | Should -Be 1
-        $form.view.outputs.parameters.paasNetworking | Should -Match '"backup":'
-        $paas.visible | Should -Not -Match 'keyManagementStorage'
+    It 'removes Restricted Backup choices and derives endpoint creation from Private connectivity' {
+        $zeroTrustStep.elements.name | Should -Not -Contain 'backupNetworking'
+        $paas.elements.name | Should -Not -Contain 'backupConnectivity'
+        $form.view.outputs.parameters.deployPrivateEndpoints | Should -Match "scenario, 'Private'"
+        $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasNetworking'
     }
 
-    It 'gates PaaS DNS subscription discovery by the same active consumers' {
-        $consumerCondition = $paas.visible.Substring(1, $paas.visible.Length - 2)
-        $subscription = $paas.elements | Where-Object name -eq 'privateDNSZonesSubscription'
-        $api = $paas.elements | Where-Object name -eq 'privateDNSZonesApi'
-        $subscription.visible | Should -Match ([regex]::Escape($consumerCondition))
-        $subscription.visible | Should -Match 'backupPrivateEndpoint'
-        $subscription.visible | Should -Match 'backupConnectivity'
-        $api.condition | Should -Be "[and($($subscription.visible.Substring(5, $subscription.visible.Length - 7)), not(empty(steps('zeroTrust').privateEndpoints.privateDNSZonesSubscription.id)))]"
-    }
+    It 'gates PaaS DNS discovery by active PaaS consumers independently of AVD' {
+    $shared = $zeroTrustStep.elements | Where-Object name -eq paasPlacement
+    $shared.visible | Should -Not -Match 'avdPrivateLink'
+    ($shared.elements | Where-Object name -eq privateDNSZonesApi).condition | Should -Match 'paasPlacement\.privateDNSZonesSubscription\.id'
+    ($shared.elements | Where-Object name -eq privateDNSZonesApi).condition | Should -Not -Match 'avdPrivateLink'
+}
 
     It 'owns Key Vault DNS independently and ignores storage CMK when Azure Files is not created' {
-        $networking = $zeroTrustStep.elements | Where-Object name -eq 'keyVaultPrivateNetworking'
+        $networking = $zeroTrustStep.elements | Where-Object name -eq 'paasPlacement'
         $keyVault = $networking.elements | Where-Object name -eq 'vaultPrivateDnsZone'
         $keyVault.visible | Should -Match 'paasConnectivity\.scenario'
-        $keyVault.visible | Should -Match 'keyVaultPrivateNetworking\.keyVaultPrivateEndpoint'
-        $keyVault.visible | Should -Match 'keyVaultPrivateNetworking\.enablePrivateDNSIntegration'
-        $networking.visible | Should -Match ([regex]::Escape("if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))"))
+        $keyVault.visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
+        $keyVault.visible | Should -Match ([regex]::Escape("if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))"))
         $keyVault.visible | Should -Not -Match 'deployBackupPrivateEndpoints'
     }
 
@@ -213,18 +206,22 @@ Describe 'Automated host-pool Private DNS visibility' {
     }
 
     It 'keeps PaaS zone outputs aligned with the corresponding selector visibility' {
-        foreach ($name in @('backupPrivateDnsZone', 'blobPrivateDnsZone', 'queuePrivateDnsZone')) {
-            $selector = $paas.elements | Where-Object name -eq $name
-            $condition = $selector.visible.Substring(1, $selector.visible.Length - 2)
-            $form.view.outputs.parameters.privateDnsZoneResourceIds | Should -Match ([regex]::Escape("if($condition, steps('zeroTrust').privateEndpoints.$name, '')"))
-            $selector.constraints.required | Should -Be ($name -eq 'backupPrivateDnsZone')
+    foreach ($name in @('backupPrivateDnsZone', 'blobPrivateDnsZone', 'queuePrivateDnsZone')) {
+        $selector = $paas.elements | Where-Object name -eq $name
+        $selector | Should -Not -BeNullOrEmpty
+        $outputName = switch ($name) {
+            backupPrivateDnsZone { 'azureBackupPrivateDnsZoneResourceId' }
+            blobPrivateDnsZone { 'azureBlobPrivateDnsZoneResourceId' }
+            queuePrivateDnsZone { 'azureQueuePrivateDnsZoneResourceId' }
         }
-        $ownership = ($form.view.properties.steps | Where-Object name -eq 'zeroTrust').elements | Where-Object name -eq 'privateEndpointSubnets'
-        $operations = $ownership.elements | Where-Object name -eq 'sharedSubnet'
-        $condition = $operations.visible.Substring(1, $operations.visible.Length - 2)
-        $form.view.outputs.parameters.privateEndpointSubnetResourceIds | Should -Match ([regex]::Escape("if($condition, steps('zeroTrust').privateEndpointSubnets.sharedSubnet.id, '')"))
-        $form.view.outputs.parameters.privateDnsZoneResourceIds | Should -Match '"vault": if\(.+keyVaultPrivateNetworking\.vaultPrivateDnsZone'
+        $form.view.outputs.parameters.$outputName | Should -Match ([regex]::Escape("steps('zeroTrust').paasPlacement.$name"))
+        $selector.constraints.required | Should -Be ($name -ne 'queuePrivateDnsZone')
     }
+    foreach ($name in @('fslogixPrivateEndpointSubnetResourceId', 'operationsPrivateEndpointSubnetResourceId')) {
+        $form.view.outputs.parameters.$name |
+            Should -Match 'paasPlacement\.subnet\.id'
+    }
+}
 
     It 'shows connection DNS for every enabled AVD route but global DNS only for a new global endpoint' {
         $checkbox = $avd.elements | Where-Object name -eq 'enablePrivateDNSIntegration'
@@ -234,43 +231,39 @@ Describe 'Automated host-pool Private DNS visibility' {
         $checkbox.label | Should -Be 'Enable AVD Private DNS Zone Integration'
         $connection.label | Should -Be 'AVD Connection and Feed Private DNS Zone'
         $connection.visible | Should -Be "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration)]"
-        $globalFeed.visible | Should -Be "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]"
+        $globalFeed.visible | Should -Match "equals\(steps\('zeroTrust'\)\.avdPrivateLink\.privateRoutes, 'All'\)"
+        $globalFeed.visible | Should -Match 'enablePrivateDNSIntegration'
+        $globalFeed.visible | Should -Match "contains\(steps\('controlPlane'\)\.workspacesApi, 'value'\)"
+        $globalFeed.visible | Should -Match "equals\(string\(steps\('controlPlane'\)\.workspacesApi\.value\), 'null'\)"
         $condition = $globalFeed.visible.Substring(1, $globalFeed.visible.Length - 2)
-        $form.view.outputs.parameters.privateDnsZoneResourceIds | Should -Match ([regex]::Escape("if($condition, steps('zeroTrust').avdPrivateLink.globalFeedPrivateDnsZone, '')"))
+        $form.view.outputs.parameters.globalFeedPrivateDnsZoneResourceId | Should -Be "[if($condition, if(empty(steps('zeroTrust').avdPrivateLink.globalFeedPrivateDnsZone), '', steps('zeroTrust').avdPrivateLink.globalFeedPrivateDnsZone), '')]"
     }
 
-    It 'allows an independent AVD DNS subscription with a deployment-subscription label default' {
-        $subscription = $avd.elements | Where-Object name -eq 'privateDNSZonesSubscription'
-        @($subscription).Count | Should -Be 1
-        $subscription.type | Should -Be 'Microsoft.Common.DropDown'
-        $subscription.defaultValue | Should -Be "[steps('basics').subscription.displayName]"
-        $subscription.constraints.required | Should -Be $true
-        $subscription.constraints.allowedValues | Should -Match "steps\('basics'\)\.subscriptionsApi\.value"
-        $subscription.constraints.allowedValues | Should -Match 'sub\.subscriptionId'
-        $subscription.visible | Should -Be "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration)]"
-        ($avd.elements | Where-Object name -eq 'privateDNSZonesApi').request.path |
-            Should -Be "[concat(steps('zeroTrust').avdPrivateLink.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-    }
+    It 'uses a PaaS DNS subscription and an independently overridable inherited AVD subscription' {
+    $shared = $zeroTrustStep.elements | Where-Object name -eq paasPlacement
+    $subscription = $shared.elements | Where-Object name -eq privateDNSZonesSubscription
+    $subscription.defaultValue | Should -Be "[steps('basics').subscription.displayName]"
+    $subscription.constraints.required | Should -BeTrue
+    ($avd.elements | Where-Object name -eq privateDNSZonesSubscription).defaultValue |
+        Should -Match 'paasPlacement\.privateDNSZonesSubscription\.displayName'
+    ($avd.elements | Where-Object name -eq privateDNSZonesSubscription).defaultValue |
+        Should -Match ([regex]::Escape("steps('basics').subscription.displayName"))
+    ($avd.elements | Where-Object name -eq privateDNSZonesApi).request.path |
+        Should -Be "[concat(steps('zeroTrust').avdPrivateLink.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+}
 
-    It 'gates subnet discovery together with each endpoint control' {
-        foreach ($pair in @(
-            @{ Api = 'sharedSubnetsApi'; Selector = 'sharedVirtualNetwork' }
-            @{ Api = 'hostPoolSubnetsApi'; Selector = 'hostPoolVirtualNetwork' }
-        )) {
-            $ownership = ($form.view.properties.steps | Where-Object name -eq 'zeroTrust').elements | Where-Object name -eq 'privateEndpointSubnets'
-            $api = $ownership.elements | Where-Object name -eq $pair.Api
-            $selector = $ownership.elements | Where-Object name -eq $pair.Selector
-            $condition = $selector.visible.Substring(1, $selector.visible.Length - 2)
-            $idSuffix = '.id'
-            $networkCheck = "not(empty(steps('zeroTrust').privateEndpointSubnets.$($pair.Selector)$idSuffix))"
-            if ($condition.StartsWith('and(')) {
-                $expectedCondition = $condition.Substring(0, $condition.Length - 1) + ", $networkCheck)"
-            } else {
-                $expectedCondition = "and($condition, $networkCheck)"
-            }
-            $api.condition | Should -Be "[$expectedCondition]"
-        }
+    It 'gates subnet discovery together with each placement selector' {
+    $formToCheck = if ($standardForm) { $standardForm } else { $form }
+    $zero = $formToCheck.view.properties.steps | Where-Object name -eq zeroTrust
+    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+        $api = $section.elements | Where-Object name -eq subnetsApi
+        $selector = $section.elements | Where-Object name -eq virtualNetwork
+        $api | Should -Not -BeNullOrEmpty
+        $api.condition | Should -Match ([regex]::Escape("not(empty(steps('zeroTrust').$($section.name).virtualNetwork.id))"))
+        $api.request.path | Should -Match '^\[concat\('
+        $selector.constraints.required | Should -BeTrue
     }
+}
 }
 
 Describe 'Automated host-pool Shared Services create-or-adopt controls' {
@@ -281,7 +274,7 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
         $storage = $profilesStep.elements | Where-Object { $_.name -eq 'storage' }
         $zeroTrustStep = $form.view.properties.steps | Where-Object { $_.name -eq 'zeroTrust' }
         $keyManagement = $zeroTrustStep.elements | Where-Object { $_.name -eq 'keyManagement' }
-        $privateEndpoints = $zeroTrustStep.elements | Where-Object { $_.name -eq 'privateEndpoints' }
+        $privateEndpoints = $zeroTrustStep.elements | Where-Object { $_.name -eq 'paasPlacement' }
     }
 
     It 'creates or adopts the shared FSLogix backup vault and policy' {
@@ -325,23 +318,23 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
         $orchestrator | Should -Not -Match "\}\.\$\{environment\(\)\.suffixes\.keyvaultDns\}"
     }
 
-    It 'configures Backup, Key Vault, and FSLogix private endpoints independently' {
+    It 'places new Backup, Key Vault, and FSLogix private endpoints on one shared PaaS subnet' {
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'operationsVirtualNetwork' }).Count | Should -Be 0
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'operationsSubnet' }).Count | Should -Be 0
-        @($privateEndpoints.elements | Where-Object { $_.name -eq 'virtualNetwork' }).Count | Should -Be 0
-        @($privateEndpoints.elements | Where-Object { $_.name -eq 'vaultPrivateDnsZone' }).Count | Should -Be 0
+        @($privateEndpoints.elements | Where-Object { $_.name -eq 'virtualNetwork' }).Count | Should -Be 1
+        @($privateEndpoints.elements | Where-Object { $_.name -eq 'vaultPrivateDnsZone' }).Count | Should -Be 1
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'backupPrivateDnsZone' }).Count | Should -Be 1
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'blobPrivateDnsZone' }).Count | Should -Be 1
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'queuePrivateDnsZone' }).Count | Should -Be 1
-        $form.view.outputs.parameters.paasNetworking | Should -Match 'backupPrivateEndpoint'
-        $form.view.outputs.parameters.privateEndpointSubnetResourceIds | Should -Match 'privateEndpointSubnets.sharedSubnet'
-        $form.view.outputs.parameters.privateDnsZoneResourceIds | Should -Match 'vaultPrivateDnsZone'
-        $form.view.outputs.parameters.privateEndpointSubnetResourceIds | Should -Match 'privateEndpointSubnets\.hostPoolSubnet\.id'
+        $form.view.outputs.parameters.deployPrivateEndpoints | Should -Match "scenario, 'Private'"
+        $form.view.outputs.parameters.operationsPrivateEndpointSubnetResourceId | Should -Match 'paasPlacement\.subnet'
+        $form.view.outputs.parameters.azureKeyVaultPrivateDnsZoneResourceId | Should -Match 'vaultPrivateDnsZone'
+        $form.view.outputs.parameters.fslogixPrivateEndpointSubnetResourceId | Should -Match 'paasPlacement\.subnet\.id'
         $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'keyVaultPrivateEndpointSubnetResourceId'
-        $form.view.outputs.parameters.privateDnsZoneResourceIds | Should -Match 'backupPrivateDnsZone'
-        $orchestrator | Should -Match 'param paasNetworking automatedHostPoolPaasNetworkingType = \{\}'
-        $orchestrator | Should -Match 'param privateEndpointSubnetResourceIds privateEndpointSubnetResourceIdsType = \{\}'
-        $orchestrator | Should -Match 'privateEndpointSubnetResourceId: sharedResourcesPrivateEndpointSubnetResourceId'
+        $form.view.outputs.parameters.azureBackupPrivateDnsZoneResourceId | Should -Match 'backupPrivateDnsZone'
+        $orchestrator | Should -Match 'param deployPrivateEndpoints bool = true'
+        $orchestrator | Should -Match "param operationsPrivateEndpointSubnetResourceId string = ''"
+        $orchestrator | Should -Match 'privateEndpointSubnetResourceId: operationsPrivateEndpointSubnet'
         $orchestrator | Should -Match 'vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId'
         $orchestrator | Should -Match 'backupPrivateDnsZoneResourceId: backupPrivateDnsZoneResourceId'
     }

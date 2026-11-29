@@ -147,30 +147,20 @@
         // ── Zero Trust / Private Endpoints ─────────────────────────────────────
         //    All management and storage resources communicate over private endpoints.
         //    DNS zones must be linked to your hub VNet and pre-created.
-        "paasNetworking": {
-            "value": {
-                "publicNetworkAccess": "Disabled",
-                "privateEndpoint": true
-            }
-        },
-        "privateEndpointSubnetResourceIds": {
-            "value": {
-                "sharedResources": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints",
-                "hostPoolResources": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints"
-            }
-        },
-        "privateDnsZoneResourceIds": {
-            "value": {
-                // Replace <geo> with the region code of your existing Azure Backup private DNS zone.
-                "backup": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.<geo>.backup.windowsazure.us",
-                "file": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.usgovcloudapi.net",
-                "vault": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.usgovcloudapi.net",
-                "blob": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.usgovcloudapi.net",
-                "queue": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.queue.core.usgovcloudapi.net",
-                "avdFeed": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.wvd.microsoft.us"
-            }
-        },
+        "paasPublicNetworkAccess": { "value": "Disabled" },
+        "deployPrivateEndpoints": { "value": true },
+        "operationsPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints" },
+        "hostPoolResourcesPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints" },
+        // Replace <geo> with the region code of your existing Azure Backup private DNS zone.
+        "azureBackupPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.<geo>.backup.windowsazure.us" },
+        "azureFilesPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.usgovcloudapi.net" },
+        "azureKeyVaultPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.usgovcloudapi.net" },
+        "azureBlobPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.usgovcloudapi.net" },
+        "azureQueuePrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.queue.core.usgovcloudapi.net" },
+        "avdPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/privateDnsZones/privatelink.wvd.microsoft.us" },
         // ── AVD Private Link ───────────────────────────────────────────────────
+        "hostpoolPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints" },
+        "workspaceFeedPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints" },
         "avdPrivateLinkPrivateRoutes": {
             "value": "FeedAndHostPool"
         },

@@ -309,7 +309,8 @@ Describe 'Interactive favorites recovery' {
             $hero | Should -Not -BeNullOrEmpty
             $hero.Bottom | Should -BeLessThan $picker.Top
             $tree.Bottom | Should -BeLessOrEqual $status.Top
-            $instructions.Bottom | Should -BeLessOrEqual $this.ClientSize.Height
+            $instructions.Bottom | Should -BeLessOrEqual ($this.ClientSize.Height - 15)
+            $instructions.Right | Should -BeLessOrEqual ($this.ClientSize.Width - 15)
             if (-not [Windows.Forms.SystemInformation]::HighContrast) {
                 $hero.Controls['FavoritesBannerImage'].Image.Width | Should -Be 1200
             }

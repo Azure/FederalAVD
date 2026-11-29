@@ -8,12 +8,14 @@
     "deployBuildLogsStorageAccount": {
       "value": true
     },
-    "paasNetworking": {
-      "value": {
-        "privateEndpoint": false,
-        "publicNetworkAccess": "EnabledWithRestrictions",
-        "storage": { "permittedIPs": ["<ipAddressOrCidr>"] }
-      }
+    "storageNetworkAccess": {
+      "value": "PublicEndpoint"
+    },
+    "paasPublicNetworkAccess": {
+      "value": "EnabledWithRestrictions"
+    },
+    "storagePermittedIPs": {
+      "value": ["<ipAddressOrCidr>"]
     },
     "storageAllowSharedKeyAccess": {
       "value": false

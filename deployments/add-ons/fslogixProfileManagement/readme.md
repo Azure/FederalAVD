@@ -8,6 +8,11 @@ The [template](main.bicep) accepts a `subscriptionIds` array and serializes it i
 
 ## Configuration and Permissions
 
+The Portal Tags control and `tags` parameter use objects keyed by Azure resource
+type. Each managed resource receives only its corresponding tag bag; resource
+group tags use `Microsoft.Resources/resourceGroups`. These tags do not retag the
+existing profile storage accounts discovered by the cleanup function.
+
 | Function App setting | Purpose |
 | --- | --- |
 | `SubscriptionIds` | Required comma-separated subscription GUIDs, for example `11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222`. |
@@ -61,7 +66,7 @@ Grant the Function App's system-assigned identity the Microsoft Graph **`User.Re
 
 - Set the six-field Functions NCRONTAB expression through the Portal's **Cron schedule** field or the template's `schedule` parameter. The schedule is deployed into the timer binding, not a `CronTimerSchedule` app setting. Azure Functions validates the timer expression.
 - Lists all storage accounts in each configured subscription, then each account's shares. Both management-plane listings are paginated.
-- Processes only the share named **`profilecontainers`**, using the account's advertised file endpoint. Accounts without an Azure Files endpoint or the target share are logged and skipped.
+- Processes only the exact, case-sensitive share name **`profile-containers`**, using the account's advertised file endpoint. Office (`office-containers`), legacy (`profilecontainers`), and all other share names are excluded. Accounts without an Azure Files endpoint or the target share are logged and skipped.
 - By default, runs **daily at 21:00 UTC** (`0 0 21 * * *`). Select `timeZone` through the Portal or template to use UTC, Eastern, Central, Mountain, or Pacific Windows time zones. There is no first-week or first-Tuesday guard in the script; a manual invocation runs cleanup regardless of the date.
 - Uses the newer of each disk's `LastAccessTime` and `LastWriteTime`. Expiration must be strictly earlier than execution time minus `DeleteOlderThanDays`. Missing or invalid timestamps stop execution.
 - Treats each top-level directory as one profile. It deletes that directory and **all contents** only when at least one qualifying `.vhd`/`.vhdx` exists recursively and every qualifying disk is expired. Directories without qualifying disks are retained.
@@ -130,17 +135,18 @@ Sizes are **logical file lengths**, not physical allocated storage, provisioned 
 
 ## Validation
 
-Run the [mocked regression tests](../../../tests/FSLogixProfileManagement.Tests.ps1) from the repository root using Pester 5.7.1:
+Run the [mocked regression tests](../../../tests/FSLogix.ProfileManagement.Tests.ps1) from the repository root using Pester 5.7.1:
 
 ```powershell
 Import-Module Pester -RequiredVersion 5.7.1
-Invoke-Pester -Path .\tests\FSLogixProfileManagement.Tests.ps1 -Output Detailed
+Invoke-Pester -Path .\tests\FSLogix.ProfileManagement.Tests.ps1 -Output Detailed
 ```
 
-Tests exercise the real script functions and entry-point orchestration with mocked HTTP requests. They cover expiration boundaries and invalid timestamps, recursive eligibility and deletion ordering, ARM and FileREST pagination, malformed listings, previews, inventory totals, FileREST 403 account/subscription continuation, recognized 409 profile conflicts and partial deletion, fatal failures, input validation, and best-effort Graph enrichment. They do not access Azure, Microsoft Graph, or real profiles.
+Tests exercise the real script functions and entry-point orchestration with mocked HTTP requests. They cover exact canonical-share targeting across accounts and subscriptions while excluding Office, legacy, and nonmatching shares, expiration boundaries and invalid timestamps, recursive eligibility and deletion ordering, ARM and FileREST pagination, malformed listings, previews, inventory totals, FileREST 403 account/subscription continuation, recognized 409 profile conflicts and partial deletion, fatal failures, input validation, and best-effort Graph enrichment. They do not access Azure, Microsoft Graph, or real profiles.
 
 Before enabling scheduled deletion, maintain verified profile backups and validate against disposable shares:
 
+- Confirm only `profile-containers` is inventoried and cleaned across the configured accounts and subscriptions; Office, legacy, and nonmatching shares must remain untouched.
 - Preview recent and expired profiles, mixed-age disks, excluded-only folders, and root-level disks; confirm that no data is deleted.
 - Verify timestamp behavior after representative FSLogix sign-in/sign-out activity, then compare a controlled cleanup with its deletion and inventory records.
 - Exercise locked profiles and access-denied accounts; confirm continuation and distinguish partial cleanup from completed profile removal.

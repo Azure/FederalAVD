@@ -201,8 +201,8 @@ module app '../../shared/modules/orchestration/functionApp/functionApp.bicep' = 
     functionAppDelegatedSubnetResourceId: functionAppDelegatedSubnetResourceId
     storagePrivateEndpoint: true
     functionAppPrivateEndpoint: true
-    storagePrivateEndpointSubnetResourceId: storagePrivateEndpointSubnetResourceId
-    functionAppPrivateEndpointSubnetResourceId: functionAppPrivateEndpointSubnetResourceId
+    storagePrivateEndpointSubnetResourceId: privateEndpointSubnetResourceId
+    functionAppPrivateEndpointSubnetResourceId: privateEndpointSubnetResourceId
     blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
     queuePrivateDnsZoneResourceId: queuePrivateDnsZoneResourceId
     tablePrivateDnsZoneResourceId: tablePrivateDnsZoneResourceId
@@ -971,7 +971,7 @@ There is no synchronization script or hidden Portal policy snapshot. After chang
 the native policy, update any corresponding literals and run the drift checks:
 
 ```powershell
-Invoke-Pester -Path tests\Naming.Tests.ps1,tests\NamingBundles.Tests.ps1,tests\IdentifierNaming.Tests.ps1
+Invoke-Pester -Path tests\Naming.Tests.ps1,tests\Naming.Bundles.Tests.ps1,tests\Naming.Identifier.Tests.ps1
 ```
 
 Tests evaluate the exported policy with Bicep, then check component order,

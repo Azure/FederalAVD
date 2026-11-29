@@ -62,7 +62,7 @@ Describe 'Standalone storage external OSS controls' {
         $note = $storageControls | Where-Object name -eq 'hybridOssHostRequirements'
         $note.options.text | Should -Match 'Citrix'
         $note.options.text | Should -Match 'hybrid-Entra joined'
-        $note.options.text | Should -Match 'Entra-only joined hosts remain unsupported'
+        $note.options.text | Should -Match 'Entra-only hosts remain unsupported'
         $note.options.text | Should -Not -Match '^\['
     }
 

@@ -387,37 +387,50 @@ any remaining DCR validation error rather than masking it with a fixed delay.
 
 ### Service-family PaaS networking
 
-Standard and Automated Host Pools, Image Management, Shared Services, and Session Host Replacer place networking intent in three sealed typed objects:
-`paasNetworking`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`.
-Their forms default to Private connectivity, offer Restricted public connectivity with separate
-family subnet/IP lists, and puts independent family overrides in Custom configuration.
-Common omitted defaults are private endpoints plus disabled public access. Required private
-placement inputs fail explicitly; no missing configuration silently enables public access.
-Restricted-public Backup connectivity requires an explicit supported vault choice.
-The [typed contracts and migration](parameters.md#typed-networking-solution-rollout)
-document the supported family, ownership and DNS subsets. The shared
-[scenario library](../deployments/shared/modules/orchestration/networking/scenarios.bicep)
-owns normalization; native resource-module interfaces remain unchanged.
-Replacer uses the shared Function App intent resolver, with independent runtime Storage and
-operator app/SCM policies. Private runtime Storage requires a separate outbound integration
-subnet; one shared nondelegated subnet places selected private endpoints. Restricted public
-app/SCM access preserves operator code/file access through explicit sources. Main app and SCM
-rules are shared; private access requires operator routing and both DNS records.
-Other add-ons and Host Pool PoC retain their flat contracts below.
+Standard and Automated Host Pools deliberately offer simple PaaS networking: Private (default)
+or unrestricted Public, using established flat parameter names. Private selects one PaaS subnet
+and one DNS subscription with namespace-specific zones. AVD routing, public access, subnet
+placement and DNS remain independent. Existing/adopted resource networking stays owner-managed.
 
-Other add-ons and Host Pool PoC use independent networking policies for Storage, Key Vault, and Function
-App inbound access. Each family has its own public mode, IP/subnet allowlists,
-and private endpoint switch. Host Pools group private endpoint subnet placement
-by ownership; other entries retain service-specific subnet inputs. Public modes default to
-Disabled without deriving a choice from private endpoint deployment. There is no
-global-policy inheritance or cross-service allowlist merging.
+**Architectural decision:** advanced PaaS firewall allowlists, restricted public access and
+separate resource placement belong to Shared Services and FSLogix Storage, not duplicated host-pool
+configuration. Predeploy only the resources requiring that ownership and adopt their outputs.
+Simple host pools can still create Shared Services/FSLogix/CMK resources inline. This reduces
+form/API/expression complexity without removing advanced capabilities from their resource owners.
+Conditional adoption alone does not reduce embedded ARM module size; publication budgets must
+still be measured.
 
-One policy applies to all newly created resources of a family: for example, both
-Profile and Office accounts, both artifacts and logs accounts, or credentials and
-encryption vaults. Existing/adopted resources remain owner-managed. Backup,
-monitoring, and AVD control-plane networking retain their separate contracts.
-Function outbound VNet integration is independent of inbound access and does not
-implicitly authorize its integration subnet in runtime Storage.
+Host-pool Portal forms keep purpose and selection guidance concise. Detailed explanations belong
+in the linked deployment guides; permissions, prerequisites, unsupported combinations, and
+operational consequences remain visible beside the affected settings.
+
+Focused infrastructure-owner forms use progressive disclosure without removing advanced
+contracts. Shared Services keeps capability choices beside their settings in Operations,
+Monitoring, and AVD Control Plane (both Key Vaults remain the default).
+Image Management derives component flags from its deployment pattern rather than relying on
+hidden checkbox defaults to refresh. FSLogix Storage starts with Private/Restricted/Custom
+connectivity and opt-in Office/performance overrides. Hidden overrides must not affect emitted
+values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
+Detail settings stay within the existing tabs; the Form View schema does not support step visibility.
+
+Image Management restores the flat networking names and CLI defaults from `main`, while its
+Portal form keeps Private as the default and emits explicit public-access policy.
+Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,
+and one optional Blob DNS zone. The [contract and migration](parameters.md#image-management-networking)
+document the restored PublicEndpoint/Auto CLI defaults and migration from experimental nested inputs.
+Shared network-access and subnet-validation helpers remain reused; resource modules are unchanged.
+
+Session Host Replacer retains sealed `paasNetworking`,
+`privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` contracts with Private,
+Restricted and Custom forms. Its common defaults, independent family allowlists, and required
+subnet checks are unchanged. The
+[contract and migration](parameters.md#typed-networking-solution-rollout) describe its subset.
+The [scenario library](../deployments/shared/modules/orchestration/networking/scenarios.bicep)
+owns normalization; native resource modules retain Azure-shaped interfaces.
+
+Replacer keeps runtime Storage and app/SCM access independent. Private Storage requires separate
+outbound integration; it does not implicitly authorize the subnet in runtime Storage. Other
+add-ons and Host Pool PoC retain their service-specific flat networking capabilities.
 
 #### Deployment intent and Azure-shaped inputs
 
@@ -472,34 +485,33 @@ such as managed HSM or Storage DFS, require their own inputs rather than overloa
 Vault or Blob.
 See Microsoft's [Private Endpoint DNS zone values](https://learn.microsoft.com/azure/private-link/private-endpoint-dns).
 
-The standard host pool resolves separate `paasNetworking.backup.privateEndpoint` and
-`paasNetworking.disk.privateEndpoint` choices; Automated Host
-Pools and Shared Services use `paasNetworking.backup.privateEndpoint`. Automated Host Pools have no
-DiskAccess private-endpoint workflow; their managed-disk deny-export policy remains separate.
-These switches do not control Storage,
-Key Vault, Function App, AVD, or monitoring private endpoints. Managed-disk access
-still requires a Personal host pool with `recoveryServices` enabled, including
-when the Backup vault is adopted rather than created.
+The standard host pool uses `deployPrivateEndpoints` for new PaaS endpoints, including eligible
+Backup and Disk Access. Automated uses it for Key Vault/Backup and `fslogixPrivateEndpoint` for
+new Azure Files. Shared Services uses independent flat Backup controls. Automated has no
+Disk Access endpoint workflow; its managed-disk deny-export policy remains separate.
+Disk Access still requires a Personal pool with backup enabled, including adopted Backup vaults.
 
-Host Pool subnet placement follows ownership, not service type. Both Host Pool entries use
-`privateEndpointSubnetResourceIds.sharedResources` and `.hostPoolResources`, with no implicit subnet.
-The shared slot serves new Key Vaults, FSLogix Backup, workspace feed, and global feed; the host-pool
-slot serves FSLogix Storage and AVD connections. Standard also uses it for Personal VM Backup and
-managed-disk access.
-Sharing a subnet does not couple endpoint flags, public policies, firewall rules,
-or DNS namespaces. Resource-module subnet interfaces remain unchanged.
-See [host-pool subnet placement by ownership](parameters.md#host-pool-subnet-placement-by-ownership).
+Host-pool forms populate their established operations and Storage/Disk subnet inputs from one
+common PaaS selection. Backup and Disk Access reuse the Blob zone input. Advanced independent
+PaaS placement is handled by predeploying and adopting owner-managed resources. AVD retains
+independent connection, feed and global-feed subnet inputs, and a separately overridable DNS
+subscription defaulting to the active PaaS selection. Global-feed placement is not region-filtered.
+See [host-pool placement](parameters.md#host-pool-subnet-placement).
 
-Shared Services similarly exposes only `privateEndpointSubnetResourceIds.sharedResources`,
-because every endpoint it manages belongs to the shared-resource bucket. Selected Key Vault,
-FSLogix Backup, workspace-feed, and global-feed endpoints all use that subnet. The explicit
-`deployWorkspaceFeedPrivateEndpoint` flag preserves feed opt-in independently of other
-endpoints; `manageGlobalAvdWorkspace` still controls global-feed management. Monitoring's
-existing AMPLS endpoint remains owned by the networking platform, outside this contract.
-Image Management also uses one `sharedResources` slot for both created Storage accounts.
+Shared Services retains main's flat, resource-oriented contract. Operations shares
+`privateEndpointSubnetResourceId` between selected Key Vault and Backup endpoints; AVD keeps
+independent workspace-feed and global-feed subnet inputs beside its workspace settings.
+Key Vault IP and service-endpoint subnet allowlists do not authorize private endpoint placement.
+Backup public access and endpoint enablement are independent; omitted controls preserve main's
+inheritance but now default private: Key Vault endpoints are enabled and public access is Disabled,
+with Backup inheriting private endpoints and Disabled public access. The Portal uses the same
+defaults; explicit public deployments must opt in. Existing/adopted resources are unchanged.
+See [migration guidance](parameters.md#shared-services-subnet-placement-by-ownership).
+Monitoring's existing AMPLS endpoint remains owned by the networking platform.
+Image Management uses one flat `privateEndpointSubnetResourceId` for both created Storage accounts.
 See [Shared Services subnet placement](parameters.md#shared-services-subnet-placement-by-ownership).
 
-Portal forms use flat sibling private/public/allowlist sections per family.
+Advanced service-family Portal forms use flat sibling private/public/allowlist sections.
 Subnet inventory is shared within a step, uses named transformed completion,
 and filters the correct preconfigured service endpoint. Multiline service-endpoint
 options use `VNETName | SubnetName` labels and `Resource Group: ResourceGroupName`
@@ -682,7 +694,7 @@ contracts when changing a module. Prefer detailed explanations, examples, and
 sequencing guidance in Bicep source comments, which are not transpiled into ARM.
 Keep emitted module metadata and parameter/output descriptions concise while
 retaining the information needed to use the interface correctly. Run
-`Invoke-Pester -Script tests\ModuleMetadata.Tests.ps1` to compile all shared modules
+`Invoke-Pester -Script tests\SharedModules.Metadata.Tests.ps1` to compile all shared modules
 and check their emitted metadata; Azure CLI and Bicep must already be installed.
 No Azure sign-in or deployment is required. Rebuild affected tracked ARM templates
 after changing descriptions, including nested templates embedded by policy modules.
@@ -728,7 +740,7 @@ remaining after the safety reserve. If inline content exceeds the budget, the
 publisher selects the deduplicated candidate; if that also exceeds the budget,
 publication stops before any Azure writes. Publication packaging is performed in memory.
 
-Run `Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\DeduplicatedTemplateSpecs.Tests.ps1,tests\HostPoolOrchestratorSize.Tests.ps1`
+Run `Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\TemplateSpecs.Deduplication.Tests.ps1,tests\HostPool.OrchestratorSize.Tests.ps1`
 after changes affecting publication. These offline checks require Az.Resources,
 cover all current template/form pairs, enforce the publication budget and a
 4,000,000-byte tracked ARM file budget, and verify annotation filtering preserves
@@ -855,7 +867,7 @@ $test = @{
 .\tools\New-TemplateSpecs.ps1 @test
 ```
 
-Run `Invoke-Pester -Script tests\DeduplicatedTemplateSpecs.Tests.ps1` for offline
+Run `Invoke-Pester -Script tests\TemplateSpecs.Deduplication.Tests.ps1` for offline
 artifact-resolution (including link-origin boundaries), restoration-equivalence
 and request-budget tests. These do
 not prove Azure service acceptance. Test publication, Portal rendering and actual

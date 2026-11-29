@@ -533,6 +533,12 @@ function Resolve-CertificateInputPath {
     if ($managed) { $selected = $ManagedInputPath }
     if ([string]::IsNullOrWhiteSpace($selected)) { throw 'A default certificate backup folder is required.' }
     if ($PreserveEnvironmentReferences -and -not $managed) { return $selected.Trim() }
+    foreach ($reference in [regex]::Matches($selected, '%([^%]+)%')) {
+        $value = [Environment]::GetEnvironmentVariable($reference.Groups[1].Value)
+        if ($null -ne $value -and [string]::IsNullOrWhiteSpace($value)) {
+            throw "The certificate folder contains an empty environment variable: $($reference.Value). Make sure the variable has a folder value in this user's application session, then relaunch the tool. No alternate folder was selected."
+        }
+    }
     $expanded = [Environment]::ExpandEnvironmentVariables($selected.Trim())
     if ($expanded -match '^\{Documents\}(?=\\|$)') {
         $documents = Get-CertificateDocumentsFolder

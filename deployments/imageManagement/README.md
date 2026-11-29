@@ -16,11 +16,27 @@ Provide foundational resources for AVD image management:
 
 - **Azure Compute Gallery** - Store and distribute custom AVD images (always deployed)
 - **Storage Account** - Host build artifacts (scripts, installers, packages) (optional, default on)
-- **Build Logs Storage Account** - Persist image customization logs from image builds (optional, default off)
+- **Build Logs Storage Account** - Persist image customization logs from image builds (optional, default on)
 - **Managed Identity** - Authenticate to storage without credentials (deployed when either storage account is enabled)
 - **Image Build Resource Group** - Pre-created persistent RG for image build operators who lack subscription-level RG creation rights (optional, default on)
 - **Remote Gallery (Optional)** - Disaster recovery in secondary region
 - **Private Endpoint (Optional)** - Zero Trust network isolation
+
+### Portal deployment patterns
+
+Choose a pattern on **Basics**; the gallery is always deployed:
+
+| Pattern | Artifacts storage | Build logs | Image-build resource group |
+| --- | --- | --- | --- |
+| Custom image builds (default) | Yes | Yes | Yes |
+| Artifacts / VM Applications | Yes | No | No |
+| Gallery only | No | No | No |
+| Custom components (advanced) | Select independently | Select independently | Select independently |
+
+Preset choices determine emitted deployment flags directly; hidden Custom component selections
+do not override them. Storage, encryption, network, and naming settings appear only when relevant.
+Private connectivity and platform-managed encryption remain the Portal defaults. The pattern is
+form-only: direct ARM/PowerShell deployment flags and their defaults are unchanged.
 
 ## Architecture
 
@@ -138,28 +154,40 @@ The Azure identity running this deployment needs:
 
 ### Networking & Security
 
-Image Management uses three sealed typed objects, each defaulting to `{}`:
+Image Management uses the flat networking parameter names from `main`:
 
-| Parameter | Members |
-| --- | --- |
-| `paasNetworking` | Common `publicNetworkAccess` and `privateEndpoint`, plus optional `storage` overrides with independent `permittedIPs` and `serviceEndpointSubnetResourceIds` arrays |
-| `privateEndpointSubnetResourceIds` | `sharedResources`: one existing subnet for both created Storage accounts |
-| `privateDnsZoneResourceIds` | `blob`: existing zone for optional DNS integration |
+| Parameter | Default | Purpose |
+| --- | --- | --- |
+| `storageNetworkAccess` | `PublicEndpoint` | `PublicEndpoint`, `PrivateEndpoint`, or `ServiceEndpoint`; only `PrivateEndpoint` creates private endpoints |
+| `paasPublicNetworkAccess` | `Auto` | `Auto`, `Disabled`, `EnabledWithRestrictions`, or `Enabled`; controls public access independently of private endpoints |
+| `storagePermittedIPs` | `[]` | IP/CIDR allowlist for both created accounts |
+| `storageServiceEndpointSubnetResourceIds` | `[]` | Existing service-endpoint subnet allowlist for both created accounts |
+| `privateEndpointSubnetResourceId` | `''` | One existing subnet for both private endpoints; required when either account is created with `PrivateEndpoint` |
+| `azureBlobPrivateDnsZoneResourceId` | `''` | Existing Blob private DNS zone; empty omits DNS integration |
 
-Omitted networking fields use **private endpoints and disabled public access**. The form offers
+Omitted CLI networking restores `main`'s **PublicEndpoint / Auto** behavior: no private endpoints,
+and public access is unrestricted without IP/subnet rules. With rules, Auto restricts access;
+with a private endpoint and no rules, Auto disables public access. Prefer explicit policy for production.
+`ServiceEndpoint` never enables endpoints on existing subnets; supply an allowlist and explicit
+`EnabledWithRestrictions` for that pattern.
+
+The form still offers
 **Private connectivity** (default), **Restricted public connectivity**, and **Custom configuration**.
+It always emits an explicit public-access mode, never Auto.
 Restricted public access requires an IP/CIDR, an eligible source subnet, or a private endpoint.
 Custom configuration independently controls public mode and private endpoints. Existing
 `AzureServices` bypass is retained for Compute Gallery integration; authentication is still required.
 The gallery and existing encryption Key Vault are not reconfigured.
 
-**Breaking change:** move the former `storagePublicNetworkAccess`, `storagePrivateEndpoint`,
-`storagePermittedIPs`, and `storageServiceEndpointSubnetResourceIds` into `paasNetworking.storage`.
-Move `storagePrivateEndpointSubnetResourceId` into `privateEndpointSubnetResourceIds.sharedResources`,
-and `blobPrivateDnsZoneResourceId` into `privateDnsZoneResourceIds.blob`. There are no legacy aliases.
-Omitted CLI configuration is not a public-connectivity compatibility mode. The basic example explicitly
-opts into unrestricted public access; the Private form scenario and omitted policy remain secure.
-See the [typed contract and migration](../../docs/parameters.md#typed-networking-solution-rollout).
+**Migration from the experimental nested contract:** remove `paasNetworking`,
+`privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Move effective Storage public
+mode, IPs, and subnet allowlists to the flat parameters above. Map effective `privateEndpoint: true`
+to `storageNetworkAccess: PrivateEndpoint`; otherwise use `ServiceEndpoint` for restricted sources
+or `PublicEndpoint`. Move `.sharedResources` placement to `privateEndpointSubnetResourceId`, and
+`.blob` DNS to `azureBlobPrivateDnsZoneResourceId`. Preserve effective values explicitly before
+redeploying; nested defaults were private/disabled, unlike the restored CLI defaults. There are
+no nested aliases. Parameter files already using `main`'s names do not need renaming.
+See [Image Management networking](../../docs/parameters.md#image-management-networking).
 
 ### Disaster Recovery
 
@@ -421,8 +449,8 @@ New-AzSubscriptionDeployment `
 }
 ```
 
-With Storage creation enabled, omitted policy requests private endpoints and disabled public access.
-The empty example above therefore requires adding `privateEndpointSubnetResourceIds.sharedResources`.
+With Storage creation enabled, omitted CLI policy restores `main`'s PublicEndpoint/Auto defaults:
+public access is enabled without firewall rules. Use explicit restricted or private settings for production.
 For a gallery-only deployment, disable both Storage accounts; no endpoint subnet is required.
 
 ### Private Endpoint (Zero Trust)
@@ -432,12 +460,13 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
     "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
     "contentVersion": "1.0.0.0",
     "parameters": {
-        "paasNetworking": { "value": { "privateEndpoint": true, "publicNetworkAccess": "Disabled" } },
-        "privateEndpointSubnetResourceIds": {
-            "value": { "sharedResources": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints" }
+        "storageNetworkAccess": { "value": "PrivateEndpoint" },
+        "paasPublicNetworkAccess": { "value": "Disabled" },
+        "privateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
         },
-        "privateDnsZoneResourceIds": {
-            "value": { "blob": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net" }
+        "azureBlobPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
         },
         "deployBuildLogsStorageAccount": { "value": true }
     }
@@ -451,18 +480,14 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
     "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
     "contentVersion": "1.0.0.0",
     "parameters": {
-        "paasNetworking": {
-            "value": {
-                "privateEndpoint": false,
-                "publicNetworkAccess": "EnabledWithRestrictions",
-                "storage": {
-                    "serviceEndpointSubnetResourceIds": [
-                        "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
-                    ],
-                    "permittedIPs": ["203.0.113.0/24"]
-                }
-            }
-        }
+        "storageNetworkAccess": { "value": "ServiceEndpoint" },
+        "paasPublicNetworkAccess": { "value": "EnabledWithRestrictions" },
+        "storageServiceEndpointSubnetResourceIds": {
+            "value": [
+                "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            ]
+        },
+        "storagePermittedIPs": { "value": ["203.0.113.0/24"] }
     }
 }
 ```
@@ -474,12 +499,13 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
     "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
     "contentVersion": "1.0.0.0",
     "parameters": {
-        "paasNetworking": { "value": { "privateEndpoint": true, "publicNetworkAccess": "Disabled" } },
-        "privateEndpointSubnetResourceIds": {
-            "value": { "sharedResources": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints" }
+        "storageNetworkAccess": { "value": "PrivateEndpoint" },
+        "paasPublicNetworkAccess": { "value": "Disabled" },
+        "privateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
         },
-        "privateDnsZoneResourceIds": {
-            "value": { "blob": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net" }
+        "azureBlobPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
         },
         "deployBuildLogsStorageAccount": { "value": true },
         "keyManagementStorageAccounts": { "value": "CustomerManaged" },
@@ -503,19 +529,20 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 
 **Restricted Public Access (Explicit Choice)**
 
-- Set `paasNetworking.storage.publicNetworkAccess = EnabledWithRestrictions` and use `.permittedIPs` to permit approved public IPs
-- In restricted mode, use `paasNetworking.storage.serviceEndpointSubnetResourceIds` to permit specific subnets with service endpoints enabled
+- Set `paasPublicNetworkAccess = EnabledWithRestrictions` and use `storagePermittedIPs` to permit approved public IPs
+- In restricted mode, use `storageServiceEndpointSubnetResourceIds` to permit specific subnets with service endpoints already enabled
 - Shared key access is disabled by default (`storageAllowSharedKeyAccess = false`)
 
-**Private Endpoint (Default)**
+**Private Endpoint (Portal Default)**
 
-- Omitted policy uses private endpoints and disabled public access; entered IP/subnet rules do not enable public access
-- Supply `privateEndpointSubnetResourceIds.sharedResources`
-- Link the private DNS zone with `privateDnsZoneResourceIds.blob`
+- Set `storageNetworkAccess = PrivateEndpoint` and `paasPublicNetworkAccess = Disabled`; entered IP/subnet rules do not enable public access with this explicit policy
+- Supply `privateEndpointSubnetResourceId`
+- Link the private DNS zone with `azureBlobPrivateDnsZoneResourceId`
+- The Portal defaults to this private policy; omitted CLI parameters restore PublicEndpoint/Auto compatibility instead
 
 **Private Endpoint + Public IP Allow-list**
 
-- Set `paasNetworking.storage.privateEndpoint = true`, `.publicNetworkAccess = EnabledWithRestrictions`, and populate `.permittedIPs`
+- Set `storageNetworkAccess = PrivateEndpoint`, `paasPublicNetworkAccess = EnabledWithRestrictions`, and populate `storagePermittedIPs`
 - Internal traffic uses the private endpoint; configured public rules and existing trusted-service exceptions remain allowed
 
 ### Identity-Based Access

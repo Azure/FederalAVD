@@ -22,6 +22,46 @@ BeforeAll {
     }
 }
 
+Describe 'FSLogix Storage application update identity selector' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+        $form = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\uiFormDefinition.json') -Raw |
+            ConvertFrom-Json -AsHashtable
+        $identityStep = $form.view.properties.steps | Where-Object name -eq 'identity'
+        $identityApi = $identityStep.elements | Where-Object name -eq 'userAssignedIdentitiesApi'
+        $selector = $identityStep.elements | Where-Object name -eq 'appUpdateIdentity'
+    }
+
+    It 'scopes inventory to the selected subscription without restricting its region' {
+        $steps = @{ scope = @{ resourceScope = @{ subscription = @{ id = '/subscriptions/selected' } } } }
+        Invoke-CuiExpression $identityApi.request.path $steps |
+            Should -Be '/subscriptions/selected/providers/Microsoft.ManagedIdentity/userAssignedIdentities?api-version=2023-01-31'
+        $selector.toolTip | Should -Match 'any region'
+        $selector.constraints.allowedValues | Should -Not -Match 'resourceScope\.location'
+    }
+
+    It 'offers identities from different regions and preserves resource IDs and descriptions' {
+        $identities = @(
+            @{ name = 'east-identity'; location = 'eastus'; id = '/subscriptions/selected/resourceGroups/east-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/east-identity' }
+            @{ name = 'west-identity'; location = 'westus'; id = '/subscriptions/selected/resourceGroups/west-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/west-identity' }
+        )
+        $steps = @{ identity = @{ userAssignedIdentitiesApi = @{ value = $identities } } }
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $steps -PortalLambdaScope
+        $choices.Count | Should -Be 2
+        foreach ($index in 0..1) {
+            $choices[$index].label | Should -Be $identities[$index].name
+            $choices[$index].value | Should -Be $identities[$index].id
+            $choices[$index].description | Should -Match ([regex]::Escape($identities[$index].location))
+        }
+        $steps.identity.machineIdentity = 'EntraID'
+        $steps.identity.identitySolution = 'EntraKerberos-Hybrid'
+        $steps.identity.automateEntraKerberosTasks = $true
+        $steps.identity.appUpdateIdentity = $identities[1].id
+        Invoke-CuiExpression $form.view.outputs.parameters.appUpdateUserAssignedIdentityResourceId $steps |
+            Should -Be $identities[1].id
+    }
+}
+
 Describe 'Storage application shard coverage' {
     BeforeEach {
         $script:apps = @{}

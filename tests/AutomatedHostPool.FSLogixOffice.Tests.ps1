@@ -94,7 +94,14 @@ Describe 'Automated FSLogix Office contract' {
     It 'uses label defaults and Azure Files Office visibility for each new form setting' {
         foreach ($name in @('officeStorageTier', 'officeStorageRedundancy')) {
             $control = $storageControls | Where-Object name -eq $name
-            $control.constraints.allowedValues.label | Should -Contain $control.defaultValue
+            if ($name -eq 'officeStorageTier') {
+                $control.constraints.allowedValues.label | Should -Contain $control.defaultValue
+            }
+            else {
+                $control.defaultValue | Should -Match "'Inherit Profile redundancy'"
+                $control.constraints.allowedValues | Should -Match 'Inherit Profile redundancy'
+                $control.constraints.PSObject.Properties.Name | Should -Not -Contain 'validations'
+            }
             $control.visible | Should -Match 'AzureFiles'
             $control.visible | Should -Match 'Office'
         }

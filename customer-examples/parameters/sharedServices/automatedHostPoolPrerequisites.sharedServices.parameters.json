@@ -22,23 +22,24 @@
         "deployEncryptionKeyVault": {
             "value": false
         },
-        "paasNetworking": {
-            "value": {
-                "privateEndpoint": true,
-                "publicNetworkAccess": "Disabled",
-                // Existing source subnets need Microsoft.KeyVault; select EnabledWithRestrictions to enforce them.
-                "keyVault": { "permittedIPs": [], "serviceEndpointSubnetResourceIds": [] }
-            }
+        "privateEndpoint": {
+            "value": true
         },
-        "privateEndpointSubnetResourceIds": {
-            "value": {
-                "sharedResources": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/private-endpoints"
-            }
+        "paasPublicNetworkAccess": {
+            "value": "Disabled"
         },
-        "privateDnsZoneResourceIds": {
-            "value": {
-                "vault": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
-            }
+        "permittedIPs": {
+            "value": []
+        },
+        // Existing source subnets need Microsoft.KeyVault; select EnabledWithRestrictions to enforce them.
+        "keyVaultServiceEndpointSubnetResourceIds": {
+            "value": []
+        },
+        "privateEndpointSubnetResourceId": {
+            "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/private-endpoints"
+        },
+        "azureKeyVaultPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
         },
         "deployMonitoring": {
             "value": false

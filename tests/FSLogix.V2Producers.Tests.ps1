@@ -6,6 +6,148 @@ BeforeDiscovery {
     )
 }
 
+Describe 'FSLogix Storage Portal progressive disclosure' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+        $form = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\uiFormDefinition.json') -Raw |
+            ConvertFrom-Json -AsHashtable
+        $storageStep = $form.view.properties.steps | Where-Object name -eq 'storage'
+        $parameters = $form.view.outputs.parameters
+    }
+
+    BeforeEach {
+        $steps = @{
+            storage = @{
+                storageService = 'AzureFiles'
+                containerType = 'ProfileOfficeContainer'
+                profileStorageBillingModel = 'ProvisionedV2'
+                profileStorageTier = 'Premium'
+                storageRedundancy = 'LocallyRedundant'
+                shareSizeInGB = '1024'
+                profileProvisionedIops = '10000'
+                profileProvisionedThroughputMiBps = '500'
+                officeStorageBillingModel = 'ProvisionedV2'
+                officeStorageTier = 'Standard'
+                officeStorageRedundancy = 'ZoneRedundant'
+                officeShareSizeInGB = '2048'
+                officeProvisionedIops = '1000'
+                officeProvisionedThroughputMiBps = '100'
+            }
+        }
+    }
+
+    It 'preserves the flat parameter contract and defaults advanced controls to unchecked' {
+        $arm = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\main.json') -Raw |
+            ConvertFrom-Json -AsHashtable
+        $parameters.Count | Should -Be 80
+        foreach ($name in $parameters.Keys) {
+            $arm.parameters.ContainsKey($name) | Should -BeTrue
+        }
+        foreach ($name in @('customizePerformance', 'customizeOfficeStorage')) {
+            ($storageStep.elements | Where-Object name -eq $name).ContainsKey('defaultValue') | Should -BeFalse
+        }
+    }
+
+    It 'ignores hidden Office and performance values, including uninitialized advanced checkboxes' {
+        foreach ($selected in @($null, $false, $true, $false)) {
+            $steps.storage.customizePerformance = $selected
+            $steps.storage.customizeOfficeStorage = $selected
+            foreach ($case in @(
+                @{ Name = 'fslogixProfileProvisionedIops'; Value = 10000 }
+                @{ Name = 'fslogixProfileProvisionedThroughputMiBps'; Value = 500 }
+                @{ Name = 'fslogixOfficeProvisionedIops'; Value = 1000 }
+                @{ Name = 'fslogixOfficeProvisionedThroughputMiBps'; Value = 100 }
+                @{ Name = 'fslogixOfficeShareSizeInGB'; Value = 2048 }
+            )) {
+                Invoke-CuiExpression $parameters[$case.Name] $steps |
+                    Should -Be $(if ($selected) { $case.Value } else { 0 })
+            }
+            foreach ($case in @(
+                @{ Name = 'fslogixOfficeStorageBillingModel'; Value = 'ProvisionedV2' }
+                @{ Name = 'fslogixOfficeStorageTier'; Value = 'Standard' }
+                @{ Name = 'fslogixOfficeStorageRedundancy'; Value = 'ZoneRedundant' }
+            )) {
+                Invoke-CuiExpression $parameters[$case.Name] $steps |
+                    Should -Be $(if ($selected) { $case.Value } else { 'Inherit' })
+            }
+            foreach ($control in $storageStep.elements | Where-Object name -in 'officeStorageBillingModel', 'officeStorageTier', 'officeStorageRedundancy', 'officeShareSizeInGB', 'profileProvisionedIops', 'officeProvisionedIops') {
+                Invoke-CuiExpression $control.visible $steps | Should -Be ([bool]$selected)
+            }
+        }
+    }
+
+    It 'uses inherited Office settings for SKU validation when customization is disabled' {
+        $steps.scope = @{
+            resourceScope = @{ location = @{ name = 'eastus' } }
+            storageSkusApi = @{ transformed = @{
+                premiumV2Lrs = @(@{ locations = @('eastus') })
+                premiumV2Zrs = @(@{ locations = @('eastus') })
+                standardV2Lrs = @()
+                standardV2Zrs = @()
+            } }
+        }
+        $rules = @(
+            ($storageStep.elements | Where-Object name -eq 'shareSizeInGB').constraints.validations[-2]
+            ($storageStep.elements | Where-Object name -eq 'shareSizeInGB').constraints.validations[-1]
+        )
+        foreach ($customize in @($false, $true, $false)) {
+            $steps.storage.customizeOfficeStorage = $customize
+            $results = @($rules | ForEach-Object {
+                Invoke-CuiExpression $_.isValid $steps
+            })
+            $results[0] | Should -BeTrue
+            $results[1] | Should -Be (-not $customize)
+        }
+    }
+
+    It 'blocks unavailable or unloaded v2 SKUs using a supported quota validation without requiring v2 inventory for Legacy' {
+        $rule = ($storageStep.elements | Where-Object name -eq 'shareSizeInGB').constraints.validations[-2]
+        $steps.scope = @{
+            resourceScope = @{ location = @{ name = 'eastus' } }
+            storageSkusApi = @{ transformed = @{ premiumV2Lrs = @(@{ locations = @('westus') }) } }
+        }
+        Invoke-CuiExpression $rule.isValid $steps | Should -BeFalse
+        $steps.scope.storageSkusApi.transformed.premiumV2Lrs = @(@{ locations = @('eastus') })
+        Invoke-CuiExpression $rule.isValid $steps | Should -BeTrue
+        $steps.scope.Remove('storageSkusApi')
+        Invoke-CuiExpression $rule.isValid $steps | Should -BeFalse
+        $steps.storage.profileStorageBillingModel = 'Legacy'
+        Invoke-CuiExpression $rule.isValid $steps | Should -BeTrue
+        $storageStep.elements.name | Should -Not -Contain 'provisionedV2SkuValidation'
+    }
+
+    It 'offers only available v2 redundancy and valid Office inheritance, with matching label defaults' {
+        $profile = $storageStep.elements | Where-Object name -eq 'storageRedundancy'
+        $office = $storageStep.elements | Where-Object name -eq 'officeStorageRedundancy'
+        foreach ($lrs in @($false, $true)) {
+            foreach ($zrs in @($false, $true)) {
+                $steps.scope = @{
+                    resourceScope = @{ location = @{ name = 'eastus' } }
+                    storageSkusApi = @{ transformed = @{
+                        premiumV2Lrs = $(if ($lrs) { @(@{ locations = @('eastus') }) } else { @() })
+                        premiumV2Zrs = $(if ($zrs) { @(@{ locations = @('eastus') }) } else { @() })
+                    } }
+                }
+                $choices = Invoke-CuiExpression $profile.constraints.allowedValues $steps -PortalLambdaScope
+                @($choices | Where-Object value -eq 'LocallyRedundant').Count | Should -Be ([int]$lrs)
+                @($choices | Where-Object value -eq 'ZoneRedundant').Count | Should -Be ([int]$zrs)
+                $default = Invoke-CuiExpression $profile.defaultValue $steps
+                $default | Should -BeIn $choices.label
+                $default | Should -Be $(if ($zrs) { 'Zone Redundant' } elseif ($lrs) { 'Locally Redundant' } else { 'Select an available SKU' })
+                $steps.storage.storageRedundancy = ($choices | Where-Object label -eq $default).value
+                $steps.storage.customizeOfficeStorage = $false
+                $choices = Invoke-CuiExpression $office.constraints.allowedValues $steps -PortalLambdaScope
+                @($choices | Where-Object value -eq 'Inherit').Count | Should -Be ([int]($lrs -or $zrs))
+                Invoke-CuiExpression $office.defaultValue $steps | Should -BeIn $choices.label
+                $steps.storage.customizeOfficeStorage = $true
+                $choices = Invoke-CuiExpression $office.constraints.allowedValues $steps -PortalLambdaScope
+                @($choices | Where-Object value -ne '').Count | Should -Be 0
+                Invoke-CuiExpression $office.defaultValue $steps | Should -Be 'Select an available SKU'
+            }
+        }
+    }
+}
+
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
@@ -357,6 +499,8 @@ Describe 'FSLogix producer v2 inputs' {
             }
             $bindings = $evaluatedBindings
             $controls = @{
+                customizePerformance = $true
+                customizeOfficeStorage = $true
                 profileStorageBillingModel = 'ProvisionedV2'
                 officeStorageBillingModel = 'Inherit'
                 profileProvisionedIops = '10000'
@@ -567,12 +711,15 @@ Describe 'FSLogix producer v2 inputs' {
         $redundancy = $storage.elements | Where-Object name -EQ 'storageRedundancy'
         $redundancy.defaultValue | Should -Match "profileStorageBillingModel, 'ProvisionedV2'"
         $redundancy.constraints.allowedValues | Should -Match 'premiumV2Zrs'
-        $validation = $storage.elements | Where-Object name -EQ 'provisionedV2SkuValidation'
-        $validation.constraints.validations.Count | Should -Be 2
-        foreach ($rule in $validation.constraints.validations) {
+        $storage.elements.name | Should -Not -Contain 'provisionedV2SkuValidation'
+        foreach ($rule in @(($storage.elements | Where-Object name -EQ 'shareSizeInGB').constraints.validations | Select-Object -Last 2)) {
             $rule.isValid | Should -Match 'V2Lrs'
             $rule.isValid | Should -Match 'V2Zrs'
-            $rule.isValid | Should -Not -Match 'transformed\.(premium|standard)Zrs'
+            $rule.isValid | Should -Not -Match 'empty\(steps\(''scope''\)\.storageSkusApi\.transformed\)'
+        }
+        foreach ($name in @('storageRedundancy', 'officeStorageRedundancy')) {
+            ($storage.elements | Where-Object name -EQ $name).constraints.PSObject.Properties.Name |
+                Should -Not -Contain 'validations'
         }
         ($storage.elements | Where-Object name -EQ 'storageService').defaultValue | Should -Be 'Azure Files'
         $media = $storage.elements | Where-Object name -EQ 'profileStorageTier'

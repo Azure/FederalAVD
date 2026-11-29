@@ -49,16 +49,6 @@ type imageManagementPaasNetworkingType = {
 
 @export()
 @sealed()
-type automatedHostPoolPaasNetworkingType = {
-  publicNetworkAccess: servicePublicNetworkAccessMode?
-  privateEndpoint: bool?
-  storage: serviceNetworkingType?
-  keyVault: serviceNetworkingType?
-  backup: backupNetworkingType?
-}
-
-@export()
-@sealed()
 type sharedServicesPaasNetworkingType = {
   publicNetworkAccess: servicePublicNetworkAccessMode?
   privateEndpoint: bool?
@@ -101,25 +91,6 @@ type sharedServicesPrivateDnsZoneResourceIdsType = {
   vault: string?
   backup: string?
   blob: string?
-  queue: string?
-  avdFeed: string?
-  avdGlobalFeed: string?
-}
-
-@export()
-@sealed()
-type privateEndpointSubnetResourceIdsType = {
-  sharedResources: string?
-  hostPoolResources: string?
-}
-
-@export()
-@sealed()
-type privateDnsZoneResourceIdsType = {
-  backup: string?
-  blob: string?
-  file: string?
-  vault: string?
   queue: string?
   avdFeed: string?
   avdGlobalFeed: string?
@@ -196,3 +167,13 @@ func requirePrivateEndpointSubnet(id string, required bool, ownership string) st
       ? trim(id)
       : fail('privateEndpointSubnetResourceIds.${ownership} requires a complete subnet resource ID.')
   : id
+
+@export()
+@description('Requires and validates a flat subnet resource ID only for an applicable new private endpoint. Does not infer placement or modify subnets.')
+func requireSubnetResourceId(id string, required bool, parameterName string) string => required
+  ? empty(trim(id))
+    ? fail('${parameterName} is required for the selected private endpoints.')
+    : length(serviceEndpointSubnetIds([id])) == 1
+      ? trim(id)
+      : fail('${parameterName} requires a complete subnet resource ID.')
+  : ''

@@ -322,6 +322,9 @@ the current host's expanded path when you select **Remember folder**. File
 discovery and backup/restore expand them only when accessing files. Browsing
 selects an ordinary concrete path and saves that path as selected; the tool
 does not guess which prefix should become `%USERPROFILE%`.
+Missing, empty, or whitespace-only environment values block file access before
+discovery or backup can create a directory. They never select an alternate folder;
+the original template remains available for display and saving.
 
 Keep this unexpanded value as the editable source of truth. Do not expand it for
 editing and then try to reconstruct a token from the edited absolute path:
@@ -817,7 +820,7 @@ Run it from the repository root in an approved Windows PowerShell 5.1 session
 and in PowerShell 7 when available:
 
 ```powershell
-Invoke-Pester -Path '.\tests\UserCertificateFolderSettings.Tests.ps1' -Output Detailed
+Invoke-Pester -Path '.\tests\Artifacts.UserCertificateFolderSettings.Tests.ps1' -Output Detailed
 ```
 
 The suite covers shared HKCU storage, registry types, environment references

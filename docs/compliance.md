@@ -7,9 +7,7 @@ This page maps Federal AVD solution capabilities to security control requirement
 > **Scope:** This mapping covers workload-layer capabilities available in this solution's Bicep templates. Platform-level controls may be inherited from the applicable Azure cloud and service authorization package; verify the service's audit scope and shared responsibilities rather than assuming every deployment inherits the same Azure Government baseline. See [Azure compliance documentation](https://learn.microsoft.com/en-us/azure/compliance/).
 
 See [Secure Endpoint Architecture](secure-endpoint-architecture.md) for the control-layer,
-shared-responsibility, lifecycle, and evidence model behind these mappings. Neither that architecture
-nor this mapping establishes compliance without organization-specific configuration, validation,
-evidence, assessment, and authorization.
+shared-responsibility, lifecycle, and evidence model behind these mappings. Neither that architecture nor this mapping establishes compliance without organization-specific configuration, validation, evidence, assessment, and authorization.
 
 ---
 
@@ -138,8 +136,8 @@ recommendation is implementation guidance, not an authorization or certification
 
 | Control | Title | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- | --- |
-| SC-7 | Boundary Protection | Deploy private endpoints and independently disable ordinary public endpoint access for each created service family. Storage/Key Vault retain documented trusted-service exceptions; verify client DNS and connectivity rather than treating private endpoint creation as a public-access restriction. | Configurable | `paasNetworking.privateEndpoint: true`, `paasNetworking.publicNetworkAccess: Disabled`, with explicit family overrides where needed; see [networking inputs](parameters.md#paas-public-network-access). |
-| SC-7(5) | Boundary Protection — Deny by Default | An explicit family public mode of `Disabled` resolves to `publicNetworkAccess: Disabled` and firewall `defaultAction: Deny`, independently of private endpoint flags and stored IP/subnet rules. Trusted-service exceptions remain applicable. | Configurable | `paasNetworking.storage.publicNetworkAccess: Disabled`, `paasNetworking.keyVault.publicNetworkAccess: Disabled`, as applicable. |
+| SC-7 | Boundary Protection | Deploy private endpoints and independently disable ordinary public endpoint access. Storage/Key Vault retain documented trusted-service exceptions; verify client DNS and connectivity rather than treating endpoint creation as a public-access restriction. | Configurable | Host Pools: `deployPrivateEndpoints: true`, `paasPublicNetworkAccess: Disabled`; Automated also uses `fslogixPrivateEndpoint`. Advanced policies belong to predeployed Shared Services/FSLogix Storage; see [networking inputs](parameters.md#paas-public-network-access). |
+| SC-7(5) | Boundary Protection — Deny by Default | An explicit public mode of `Disabled` resolves to `publicNetworkAccess: Disabled` and firewall `defaultAction: Deny`, independently of endpoint flags. Trusted-service exceptions remain applicable. | Configurable | Host Pools: `paasPublicNetworkAccess: Disabled`. Other entries retain their independent service-family policies. |
 | SC-8 | Transmission Confidentiality | All AVD session traffic uses TLS 1.2+. AVD workspace and host pool can be configured with private link to prevent feed URL traversal over public internet. | Configurable | `hostPoolPublicNetworkAccess`, `workspaceFeedPublicNetworkAccess` |
 | SC-8(1) | Cryptographic Protection | All Azure PaaS endpoints enforce HTTPS-only. Storage accounts reject HTTP. Key Vaults enforce TLS. | Automatic | Built-in |
 | SC-12 | Cryptographic Key Establishment and Management | Ordinary CMK paths configure Key Vault rotation and expiry policies (`keyExpirationInDays`, default 180 days). Confidential VM secure-release keys have a separate lifecycle and do not receive that automatic rotation policy. Platform-managed key lifecycle evidence is inherited from Azure. | Inherited + Configurable | Key management selection, `keyExpirationInDays`, confidential disk encryption configuration |
@@ -182,7 +180,7 @@ SRG requirements, service scope, contract, and authorization conditions.
 | Data must reside in US Government regions | Deploy to `usgovvirginia`, `usgovarizona`, or `usgovtexas` (or US DoD regions). The solution supports all Azure Government regions. | Configurable | `location` parameter |
 | Encryption in transit for all data flows | TLS enforced on all PaaS endpoints. AVD session traffic encrypted. Storage accounts reject HTTP. | Automatic | Built-in |
 | Encryption and customer key control | CMK can provide owner key control for disks, FSLogix storage, and personal VM backup. Select it according to the workload's authorization requirements, organizational policies, or security design. IL4 and NIST/FedRAMP labels alone do not establish a blanket CMK or disk double-encryption mandate. Assess snapshot data and vault metadata separately. | Inherited + Configurable | Applicable `keyManagementDisks`, `keyManagementStorage`, and `keyManagementRecoveryServicesVault` selections |
-| Restricted network exposure | Configure private endpoints and public access restrictions for the relevant services; endpoint creation alone does not disable public access. | Configurable | `paasNetworking`, `privateEndpointSubnetResourceIds`, and separate AVD Private Link inputs |
+| Restricted network exposure | Configure private endpoints and public access restrictions; endpoint creation alone does not disable public access. Advanced firewall requirements use predeployed owner-managed resources. | Configurable | Host Pool `paasPublicNetworkAccess`, `deployPrivateEndpoints`, explicit PaaS subnet inputs, and separate AVD Private Link inputs |
 | Audit logging | Log Analytics workspace + AVD Insights DCR active. Key Vault and RSV diagnostic logs enabled. | Automatic | `enableMonitoring: true` (default) |
 | MFA for all administrative access | Enforced via Entra ID Conditional Access Policy — outside this solution's scope but applies to the same identity plane. | External | Entra ID CA Policy |
 
@@ -207,7 +205,7 @@ universal requirement for every government workload.
 | HSM-backed CMK for cryptographic separation | Use owner-managed, HSM-protected keys for resources within the documented cryptographic-separation scope. This solution creates RSA-HSM keys in Premium Key Vaults when an HSM mode is selected. Verify current FIPS validation evidence for the target cloud and service. Disk double encryption is a separate policy/design choice, and snapshot vault metadata needs its own applicability assessment. | Configurable | Applicable `CustomerManagedHSM` or supported `PlatformManagedAndCustomerManagedHSM` selections |
 | HSM keys for image pipeline resources in scope | Select HSM-backed CMK for storage accounts and gallery image versions where required by the authorized image pipeline design. Do not infer a requirement for every logging or metadata resource solely from the IL5 label. | Configurable | `keyManagementStorageAccounts: CustomerManagedHSM`, `keyManagementGalleryImageVersions: CustomerManagedHSM` |
 | Disk encryption and owner key control | This solution offers managed-disk SSE with a CMK-backed Disk Encryption Set. Microsoft documents other encryption paths too; validate the selected mechanism against the current authorization requirements. Encryption at host complements disk encryption but does not provide customer key control by itself. Require double encryption only where the applicable policy or design calls for it. | Configurable | `keyManagementDisks: CustomerManagedHSM` or supported `PlatformManagedAndCustomerManagedHSM`; `encryptionAtHost` |
-| VM private disk export/import access (optional) | A Disk Access private endpoint provides private disk export/import connectivity. Verify the disk's network access policy and public access settings separately; an endpoint alone does not block every public path. | Configurable | `paasNetworking.disk.privateEndpoint: true`, private endpoint placement, and personal host pool disk configuration |
+| VM private disk export/import access (optional) | A Disk Access private endpoint provides private disk export/import connectivity. Verify the disk's network access policy and public access settings separately; an endpoint alone does not block every public path. | Configurable | `deployPrivateEndpoints: true`, `hostPoolResourcesPrivateEndpointSubnetResourceId`, and Personal host pool disk/backup configuration |
 
 ### Example IL5-Oriented Settings — Not a Complete Authorization Baseline
 
@@ -223,13 +221,10 @@ supported CMK mode rather than the double-encryption example.
   "keyManagementDisks": { "value": "PlatformManagedAndCustomerManagedHSM" },
   "keyManagementStorage": { "value": "CustomerManagedHSM" },
   "keyManagementRecoveryServicesVault": { "value": "CustomerManagedHSM" },
-  "paasNetworking": { "value": { "publicNetworkAccess": "Disabled", "privateEndpoint": true } },
-  "privateEndpointSubnetResourceIds": {
-    "value": {
-      "sharedResources": "/subscriptions/.../virtualNetworks/vnet-avd/subnets/pe-shared",
-      "hostPoolResources": "/subscriptions/.../virtualNetworks/vnet-avd/subnets/pe-hostpool"
-    }
-  },
+  "paasPublicNetworkAccess": { "value": "Disabled" },
+  "deployPrivateEndpoints": { "value": true },
+  "operationsPrivateEndpointSubnetResourceId": { "value": "/subscriptions/.../virtualNetworks/vnet-avd/subnets/pe-paas" },
+  "hostPoolResourcesPrivateEndpointSubnetResourceId": { "value": "/subscriptions/.../virtualNetworks/vnet-avd/subnets/pe-paas" },
   "recoveryServicesVaultStorageRedundancy": { "value": "GeoRedundant" },
   "fslogixProfileStorageRedundancy": { "value": "ZoneRedundant" },
   "recoveryServices": { "value": true }
@@ -271,9 +266,9 @@ different subsets.
 | `keyManagementDisks` | Platform-managed, CMK, or supported double-encryption mode | Customer key control, authorization conditions, and enabled disk policies; Confidential VM restrictions apply |
 | `keyManagementStorage` | Platform-managed or CMK, with optional HSM protection | Storage key-control requirements and applicable policies |
 | `keyManagementRecoveryServicesVault` | Platform-managed or CMK, with optional HSM protection | Personal VM backup vault; assess snapshot-tier data and metadata separately |
-| `paasNetworking` | Secure default: public access `Disabled`, private endpoints enabled; explicit family overrides supported | Connectivity and boundary-protection design, not a framework-wide private-endpoint mandate |
-| `privateEndpointSubnetResourceIds` | `sharedResources` and `hostPoolResources` placement IDs | Required for the selected private endpoint deployment paths |
-| `privateDnsZoneResourceIds` | Applicable service namespace IDs, where reusing zones | Client resolution, zone links, and resolver configuration |
+| `paasPublicNetworkAccess`, `deployPrivateEndpoints` | Secure default: public access Disabled and new PaaS private endpoints enabled | Advanced restrictions are configured by Shared Services/FSLogix Storage owners and then adopted |
+| `operationsPrivateEndpointSubnetResourceId`, `hostPoolResourcesPrivateEndpointSubnetResourceId` | Explicit PaaS placement; the Portal supplies one common selection | Required for applicable newly created endpoints; AVD uses separate subnet inputs |
+| Applicable `azure*PrivateDnsZoneResourceId` inputs | Existing namespace-specific zone IDs | Client resolution, zone links, and resolver configuration; Backup zone required for new Backup endpoints |
 | `fslogixProfileStorageRedundancy` | Locally redundant, zone redundant, or other supported option | Availability and recovery design; zone redundancy is not a universal framework mandate |
 | `recoveryServicesVaultStorageRedundancy` | Supported local, zone, or geo-redundancy option | Backup availability, permitted data locations, and restore requirements |
 | `recoveryServices` | Enable when this deployment supplies the required backup capability | Alternative approved backup arrangements require their own evidence |
@@ -459,7 +454,8 @@ universal HIPAA requirements.
 {
   "keyManagementDisks": { "value": "CustomerManaged" },
   "keyManagementStorage": { "value": "CustomerManaged" },
-  "paasNetworking": { "value": { "publicNetworkAccess": "Disabled", "privateEndpoint": true } },
+  "paasPublicNetworkAccess": { "value": "Disabled" },
+  "deployPrivateEndpoints": { "value": true },
   "recoveryServices": { "value": true },
   "enableMonitoring": { "value": true }
 }

@@ -90,7 +90,7 @@ param storageAccountName string
 @minLength(1)
 param subscriptionIds array
 
-@description('Optional. Metadata stored as key / value pairs on the resource group and resources.')
+@description('Optional. Tags keyed by Azure resource type, as returned by the Portal TagsByResource control.')
 param tags object = {}
 
 @description('Optional. Time zone for the timer schedule in the Function App.')
@@ -167,7 +167,7 @@ var vaultDnsZoneId = keyVaultPrivateEndpoint && empty(trim(vaultPrivateDnsZoneRe
 resource rg 'Microsoft.Resources/resourceGroups@2019-10-01'  = {
   name: resourceGroupName
   location: location
-  tags: tags
+  tags: tags[?'Microsoft.Resources/resourceGroups'] ?? {}
 }
 
 module keyVault '../../shared/modules/resourceModules/keyVault/vaults/deploy.bicep' = {

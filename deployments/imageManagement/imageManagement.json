@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "9125822435907280853"
+      "templateHash": "4439807634314367325"
     }
   },
   "definitions": {
@@ -218,7 +218,16 @@
         }
       }
     },
-    "_4.publicNetworkAccessMode": {
+    "namingConventionConfig": {
+      "$ref": "#/definitions/_1.namingConventionConfig",
+      "metadata": {
+        "description": "Optional shared convention properties, including customToken1/customToken2 and their legacy freeform aliases. Partial overrides are supported; unknown properties and wrong value types are rejected.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../shared/modules/orchestration/naming/naming.bicep"
+        }
+      }
+    },
+    "publicNetworkAccessMode": {
       "type": "string",
       "allowedValues": [
         "Auto",
@@ -230,263 +239,6 @@
         "description": "Public endpoint mode. Auto preserves legacy private-endpoint/firewall inference and is not offered in Portal forms.",
         "__bicep_imported_from!": {
           "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
-        }
-      }
-    },
-    "_4.servicePublicNetworkAccessMode": {
-      "type": "string",
-      "allowedValues": [
-        "Disabled",
-        "Enabled",
-        "EnabledWithRestrictions"
-      ],
-      "metadata": {
-        "description": "Explicit service-family public endpoint policy. Independent of private endpoints and allowlists.",
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
-        }
-      }
-    },
-    "_5.backupNetworkingType": {
-      "type": "object",
-      "properties": {
-        "publicNetworkAccess": {
-          "type": "string",
-          "allowedValues": [
-            "Disabled",
-            "Enabled"
-          ],
-          "nullable": true
-        },
-        "privateEndpoint": {
-          "type": "bool",
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "_5.diskNetworkingType": {
-      "type": "object",
-      "properties": {
-        "privateEndpoint": {
-          "type": "bool",
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "_5.paasNetworkingType": {
-      "type": "object",
-      "properties": {
-        "publicNetworkAccess": {
-          "$ref": "#/definitions/_4.servicePublicNetworkAccessMode",
-          "nullable": true
-        },
-        "privateEndpoint": {
-          "type": "bool",
-          "nullable": true
-        },
-        "storage": {
-          "$ref": "#/definitions/_5.serviceNetworkingType",
-          "nullable": true
-        },
-        "keyVault": {
-          "$ref": "#/definitions/_5.serviceNetworkingType",
-          "nullable": true
-        },
-        "backup": {
-          "$ref": "#/definitions/_5.backupNetworkingType",
-          "nullable": true
-        },
-        "disk": {
-          "$ref": "#/definitions/_5.diskNetworkingType",
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "_5.resolvedBackupNetworkingType": {
-      "type": "object",
-      "properties": {
-        "publicNetworkAccess": {
-          "type": "string",
-          "allowedValues": [
-            "Disabled",
-            "Enabled"
-          ]
-        },
-        "privateEndpoint": {
-          "type": "bool"
-        }
-      },
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "_5.resolvedPaasNetworkingType": {
-      "type": "object",
-      "properties": {
-        "storage": {
-          "$ref": "#/definitions/_5.resolvedServiceNetworkingType"
-        },
-        "keyVault": {
-          "$ref": "#/definitions/_5.resolvedServiceNetworkingType"
-        },
-        "backup": {
-          "$ref": "#/definitions/_5.resolvedBackupNetworkingType"
-        },
-        "disk": {
-          "type": "object",
-          "properties": {
-            "privateEndpoint": {
-              "type": "bool"
-            }
-          }
-        }
-      },
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "_5.resolvedServiceNetworkingType": {
-      "type": "object",
-      "properties": {
-        "publicNetworkAccess": {
-          "$ref": "#/definitions/_4.servicePublicNetworkAccessMode"
-        },
-        "privateEndpoint": {
-          "type": "bool"
-        },
-        "permittedIPs": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "serviceEndpointSubnetResourceIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "_5.serviceNetworkingType": {
-      "type": "object",
-      "properties": {
-        "publicNetworkAccess": {
-          "$ref": "#/definitions/_4.servicePublicNetworkAccessMode",
-          "nullable": true
-        },
-        "privateEndpoint": {
-          "type": "bool",
-          "nullable": true
-        },
-        "permittedIPs": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "nullable": true
-        },
-        "serviceEndpointSubnetResourceIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "imageManagementPaasNetworkingType": {
-      "type": "object",
-      "properties": {
-        "publicNetworkAccess": {
-          "$ref": "#/definitions/_4.servicePublicNetworkAccessMode",
-          "nullable": true
-        },
-        "privateEndpoint": {
-          "type": "bool",
-          "nullable": true
-        },
-        "storage": {
-          "$ref": "#/definitions/_5.serviceNetworkingType",
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "imageManagementPrivateDnsZoneResourceIdsType": {
-      "type": "object",
-      "properties": {
-        "blob": {
-          "type": "string",
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "namingConventionConfig": {
-      "$ref": "#/definitions/_1.namingConventionConfig",
-      "metadata": {
-        "description": "Optional shared convention properties, including customToken1/customToken2 and their legacy freeform aliases. Partial overrides are supported; unknown properties and wrong value types are rejected.",
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/naming/naming.bicep"
-        }
-      }
-    },
-    "sharedPrivateEndpointSubnetResourceIdsType": {
-      "type": "object",
-      "properties": {
-        "sharedResources": {
-          "type": "string",
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
         }
       }
     }
@@ -1433,7 +1185,7 @@
             }
           }
         },
-        "requirePrivateEndpointSubnet": {
+        "requireSubnetResourceId": {
           "parameters": [
             {
               "type": "string",
@@ -1445,15 +1197,15 @@
             },
             {
               "type": "string",
-              "name": "ownership"
+              "name": "parameterName"
             }
           ],
           "output": {
             "type": "string",
-            "value": "[if(parameters('required'), if(empty(trim(parameters('id'))), fail(format('privateEndpointSubnetResourceIds.{0} is required for the selected private endpoints.', parameters('ownership'))), if(equals(length(__bicep.serviceEndpointSubnetIds(createArray(parameters('id')))), 1), trim(parameters('id')), fail(format('privateEndpointSubnetResourceIds.{0} requires a complete subnet resource ID.', parameters('ownership'))))), parameters('id'))]"
+            "value": "[if(parameters('required'), if(empty(trim(parameters('id'))), fail(format('{0} is required for the selected private endpoints.', parameters('parameterName'))), if(equals(length(__bicep.serviceEndpointSubnetIds(createArray(parameters('id')))), 1), trim(parameters('id')), fail(format('{0} requires a complete subnet resource ID.', parameters('parameterName'))))), '')]"
           },
           "metadata": {
-            "description": "Requires an explicit subnet for applicable private endpoint consumers. Never falls back to public access or to the session-host subnet.",
+            "description": "Requires and validates a flat subnet resource ID only for an applicable new private endpoint. Does not infer placement or modify subnets.",
             "__bicep_imported_from!": {
               "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
             }
@@ -1462,7 +1214,7 @@
         "resolveNetworkAccess": {
           "parameters": [
             {
-              "$ref": "#/definitions/_4.publicNetworkAccessMode",
+              "$ref": "#/definitions/publicNetworkAccessMode",
               "name": "mode"
             },
             {
@@ -1485,43 +1237,6 @@
             "description": "Resolves publicNetworkAccess and firewall defaultAction without modifying configured rules or service exceptions.",
             "__bicep_imported_from!": {
               "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
-            }
-          }
-        },
-        "resolvePaasNetworking": {
-          "parameters": [
-            {
-              "$ref": "#/definitions/_5.paasNetworkingType",
-              "name": "config"
-            },
-            {
-              "type": "bool",
-              "name": "storageCreated"
-            },
-            {
-              "type": "bool",
-              "name": "keyVaultCreated"
-            },
-            {
-              "type": "bool",
-              "name": "backupCreated"
-            }
-          ],
-          "output": {
-            "$ref": "#/definitions/_5.resolvedPaasNetworkingType",
-            "value": {
-              "storage": "[_5.resolveServiceNetworking(coalesce(tryGet(parameters('config'), 'storage'), createObject()), coalesce(tryGet(parameters('config'), 'publicNetworkAccess'), 'Disabled'), coalesce(tryGet(parameters('config'), 'privateEndpoint'), true()), parameters('storageCreated'), 'Storage')]",
-              "keyVault": "[_5.resolveServiceNetworking(coalesce(tryGet(parameters('config'), 'keyVault'), createObject()), coalesce(tryGet(parameters('config'), 'publicNetworkAccess'), 'Disabled'), coalesce(tryGet(parameters('config'), 'privateEndpoint'), true()), parameters('keyVaultCreated'), 'Key Vault')]",
-              "backup": "[_5.resolveBackupNetworking(coalesce(tryGet(parameters('config'), 'backup'), createObject()), coalesce(tryGet(parameters('config'), 'publicNetworkAccess'), 'Disabled'), coalesce(tryGet(parameters('config'), 'privateEndpoint'), true()), parameters('backupCreated'))]",
-              "disk": {
-                "privateEndpoint": "[coalesce(coalesce(tryGet(tryGet(parameters('config'), 'disk'), 'privateEndpoint'), tryGet(parameters('config'), 'privateEndpoint')), true())]"
-              }
-            }
-          },
-          "metadata": {
-            "description": "Resolves omitted networking fields to private endpoints and disabled public access. Overrides preserve explicit false and independent service allowlists; only newly created resources require usable restricted-access inputs.",
-            "__bicep_imported_from!": {
-              "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
             }
           }
         },
@@ -1550,81 +1265,6 @@
           }
         }
       }
-    },
-    {
-      "namespace": "_5",
-      "members": {
-        "resolveBackupNetworking": {
-          "parameters": [
-            {
-              "$ref": "#/definitions/_5.backupNetworkingType",
-              "name": "config"
-            },
-            {
-              "$ref": "#/definitions/_4.servicePublicNetworkAccessMode",
-              "name": "publicAccess"
-            },
-            {
-              "type": "bool",
-              "name": "privateEndpoint"
-            },
-            {
-              "type": "bool",
-              "name": "created"
-            }
-          ],
-          "output": {
-            "$ref": "#/definitions/_5.resolvedBackupNetworkingType",
-            "value": {
-              "publicNetworkAccess": "[if(not(equals(tryGet(parameters('config'), 'publicNetworkAccess'), null())), parameters('config').publicNetworkAccess, if(and(parameters('created'), equals(parameters('publicAccess'), 'EnabledWithRestrictions')), fail('Restricted public connectivity requires an explicit paasNetworking.backup.publicNetworkAccess choice: Enabled or Disabled. Recovery Services vaults cannot enforce IP or service-endpoint subnet allowlists.'), if(equals(parameters('publicAccess'), 'Enabled'), 'Enabled', 'Disabled')))]",
-              "privateEndpoint": "[coalesce(tryGet(parameters('config'), 'privateEndpoint'), parameters('privateEndpoint'))]"
-            }
-          },
-          "metadata": {
-            "__bicep_imported_from!": {
-              "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-            }
-          }
-        },
-        "resolveServiceNetworking": {
-          "parameters": [
-            {
-              "$ref": "#/definitions/_5.serviceNetworkingType",
-              "name": "config"
-            },
-            {
-              "$ref": "#/definitions/_4.servicePublicNetworkAccessMode",
-              "name": "publicAccess"
-            },
-            {
-              "type": "bool",
-              "name": "privateEndpoint"
-            },
-            {
-              "type": "bool",
-              "name": "created"
-            },
-            {
-              "type": "string",
-              "name": "family"
-            }
-          ],
-          "output": {
-            "$ref": "#/definitions/_5.resolvedServiceNetworkingType",
-            "value": {
-              "publicNetworkAccess": "[if(and(and(and(and(parameters('created'), equals(coalesce(tryGet(parameters('config'), 'publicNetworkAccess'), parameters('publicAccess')), 'EnabledWithRestrictions')), not(coalesce(tryGet(parameters('config'), 'privateEndpoint'), parameters('privateEndpoint')))), empty(filter(coalesce(tryGet(parameters('config'), 'permittedIPs'), createArray()), lambda('ip', not(empty(trim(lambdaVariables('ip')))))))), empty(coalesce(tryGet(parameters('config'), 'serviceEndpointSubnetResourceIds'), createArray()))), fail(format('{0} restricted public connectivity requires permittedIPs, serviceEndpointSubnetResourceIds, or a private endpoint.', parameters('family'))), coalesce(tryGet(parameters('config'), 'publicNetworkAccess'), parameters('publicAccess')))]",
-              "privateEndpoint": "[coalesce(tryGet(parameters('config'), 'privateEndpoint'), parameters('privateEndpoint'))]",
-              "permittedIPs": "[coalesce(tryGet(parameters('config'), 'permittedIPs'), createArray())]",
-              "serviceEndpointSubnetResourceIds": "[coalesce(tryGet(parameters('config'), 'serviceEndpointSubnetResourceIds'), createArray())]"
-            }
-          },
-          "metadata": {
-            "__bicep_imported_from!": {
-              "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
-            }
-          }
-        }
-      }
     }
   ],
   "parameters": {
@@ -1639,25 +1279,57 @@
         "description": "Optional. Indicates whether the storage account permits requests to be authorized with the account access key via Shared Key. If false, then all requests, including shared access signatures, must be authorized with Azure Active Directory (Azure AD). The default value is null, which is equivalent to true."
       }
     },
-    "paasNetworking": {
-      "$ref": "#/definitions/imageManagementPaasNetworkingType",
-      "defaultValue": {},
+    "azureBlobPrivateDnsZoneResourceId": {
+      "type": "string",
+      "defaultValue": "",
       "metadata": {
-        "description": "Optional. Common networking defaults and Storage overrides for artifacts and build logs. Omitted fields use private endpoints and disabled public access; IP and service-endpoint subnet allowlists remain independent."
+        "description": "Optional. Existing Blob private DNS zone for both storage private endpoints. Empty omits DNS integration."
       }
     },
-    "privateEndpointSubnetResourceIds": {
-      "$ref": "#/definitions/sharedPrivateEndpointSubnetResourceIdsType",
-      "defaultValue": {},
+    "storageNetworkAccess": {
+      "type": "string",
+      "defaultValue": "PublicEndpoint",
+      "allowedValues": [
+        "PublicEndpoint",
+        "PrivateEndpoint",
+        "ServiceEndpoint"
+      ],
       "metadata": {
-        "description": "Conditional. Shared-resource private endpoint subnet. Required when private endpoints are selected for either created storage account; never falls back to public access."
+        "description": "Optional. Storage endpoint topology for artifacts and build logs. PrivateEndpoint creates endpoints; public-access policy and allowlists are independent."
       }
     },
-    "privateDnsZoneResourceIds": {
-      "$ref": "#/definitions/imageManagementPrivateDnsZoneResourceIdsType",
-      "defaultValue": {},
+    "privateEndpointSubnetResourceId": {
+      "type": "string",
+      "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing Blob private DNS zone resource ID. Empty omits the private endpoint DNS zone group."
+        "description": "Conditional. Existing subnet for both storage private endpoints. Required when PrivateEndpoint is selected for either created account."
+      }
+    },
+    "storagePermittedIPs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Optional. IP addresses or CIDR ranges permitted through the storage public endpoint. Does not control private endpoint placement."
+      }
+    },
+    "paasPublicNetworkAccess": {
+      "$ref": "#/definitions/publicNetworkAccessMode",
+      "defaultValue": "Auto",
+      "metadata": {
+        "description": "Optional. Public-access mode for artifacts and build logs. Auto preserves main-branch private-endpoint/firewall inference; explicit modes retain independent allowlists."
+      }
+    },
+    "storageServiceEndpointSubnetResourceIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Optional. Existing service-endpoint subnet resource IDs allowed through the storage public endpoint. This deployment never enables endpoints or modifies subnets."
       }
     },
     "tags": {
@@ -1787,13 +1459,10 @@
       }
     ],
     "storageCreated": "[or(parameters('deployArtifactsStorageAccount'), parameters('deployBuildLogsStorageAccount'))]",
-    "resolvedNetworking": "[__bicep.resolvePaasNetworking(parameters('paasNetworking'), variables('storageCreated'), false(), false())]",
-    "storagePublicNetworkAccess": "[variables('resolvedNetworking').storage.publicNetworkAccess]",
-    "storagePrivateEndpoint": "[variables('resolvedNetworking').storage.privateEndpoint]",
-    "storagePermittedIPs": "[variables('resolvedNetworking').storage.permittedIPs]",
-    "storageServiceEndpointSubnetResourceIds": "[variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds]",
-    "storagePrivateEndpointSubnetResourceId": "[__bicep.requirePrivateEndpointSubnet(coalesce(tryGet(parameters('privateEndpointSubnetResourceIds'), 'sharedResources'), ''), and(variables('storageCreated'), variables('storagePrivateEndpoint')), 'sharedResources')]",
-    "blobPrivateDnsZoneResourceId": "[coalesce(tryGet(parameters('privateDnsZoneResourceIds'), 'blob'), '')]",
+    "storagePublicNetworkAccess": "[parameters('paasPublicNetworkAccess')]",
+    "storagePrivateEndpoint": "[equals(parameters('storageNetworkAccess'), 'PrivateEndpoint')]",
+    "storagePrivateEndpointSubnetResourceId": "[__bicep.requireSubnetResourceId(parameters('privateEndpointSubnetResourceId'), and(variables('storageCreated'), variables('storagePrivateEndpoint')), 'privateEndpointSubnetResourceId')]",
+    "blobPrivateDnsZoneResourceId": "[parameters('azureBlobPrivateDnsZoneResourceId')]",
     "naming": "[__bicep.imageManagementNames(parameters('namingConvention'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'location', parameters('location')), parameters('keyManagementGalleryImageVersions'))]",
     "resourceGroupName": "[variables('naming').resourceGroupName]",
     "imageBuildRgName": "[variables('naming').imageBuildResourceGroupName]",
@@ -1821,8 +1490,8 @@
     "logsContainerName": "image-customization-logs",
     "logsPrivateEndpointName": "[replace(replace(variables('privateEndpointNameConv'), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('logsStorageName'))]",
     "logsCustomNetworkInterfaceName": "[replace(replace(replace(variables('naming').privateEndpointNICNameConv, 'VNETID', variables('vnetName')), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('logsStorageName'))]",
-    "effectiveStoragePermittedIPs": "[filter(variables('storagePermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
-    "storageSubnetIds": "[__bicep.serviceEndpointSubnetIds(variables('storageServiceEndpointSubnetResourceIds'))]",
+    "effectiveStoragePermittedIPs": "[filter(parameters('storagePermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
+    "storageSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('storageServiceEndpointSubnetResourceIds'))]",
     "networkAccess": "[__bicep.resolveNetworkAccess(variables('storagePublicNetworkAccess'), variables('storagePrivateEndpoint'), or(not(empty(variables('effectiveStoragePermittedIPs'))), not(empty(variables('storageSubnetIds')))))]",
     "storageNetworkAcls": {
       "bypass": "AzureServices",
@@ -2676,6 +2345,7 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
         "sessionHosts": "session-hosts",

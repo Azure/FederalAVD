@@ -251,6 +251,22 @@ param deployFSLogixBackupVault bool = false
 ])
 param backupVaultScope string = 'Shared'
 
+@description('Optional. Connectivity for a newly created backup vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged.')
+@allowed(['Public', 'Private'])
+param backupConnectivity string = 'Public'
+
+@description('Conditional. Existing nondelegated subnet for a new private backup vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
+param backupPrivateEndpointSubnetResourceId string = ''
+
+@description('Conditional. Existing Azure Backup private DNS zone ID for a new private backup vault.')
+param backupPrivateDnsZoneResourceId string = ''
+
+@description('Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration.')
+param blobPrivateDnsZoneResourceId string = ''
+
+@description('Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration.')
+param queuePrivateDnsZoneResourceId string = ''
+
 @description('Optional. Name override for a newly deployed backup vault.')
 param backupVaultName string = ''
 
@@ -306,13 +322,16 @@ param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 @description('Optional. Public IP addresses/CIDRs allowed for newly created storage resources. Retained in all access modes; does not grant authorization.')
 param storagePermittedIPs string[] = []
 
-@description('Optional. Deploy private endpoints for newly created storage resources. Does not set the public endpoint policy.')
-param storagePrivateEndpoint bool = true
+@description('Optional. Deploy private endpoints for newly created storage resources. Defaults to true with Disabled public access and false otherwise; explicit overrides remain independent.')
+param storagePrivateEndpoint bool = storagePublicNetworkAccess == 'Disabled'
 
 @description('Conditional. Existing private endpoint subnet resource ID; required when storagePrivateEndpoint is true. Does not modify the subnet.')
 param storagePrivateEndpointSubnetResourceId string = ''
 
 var storageSolution = fslogixStorageService
+var effectiveStoragePrivateEndpointSubnetResourceId = storageSolution != 'AzureFiles' || !storagePrivateEndpoint || !empty(storagePrivateEndpointSubnetResourceId)
+  ? storagePrivateEndpointSubnetResourceId
+  : fail('storagePrivateEndpointSubnetResourceId is required when storagePrivateEndpoint is true for Azure Files.')
 var effectiveProfileStorageTier = storageSolution != 'AzureNetAppFiles' || (fslogixProfileStorageRedundancy == 'LocallyRedundant' && empty(fslogixProfileStorageAccountNamePrefix) && fslogixProfileStorageBillingModel == 'Legacy' && fslogixOfficeStorageBillingModel == 'Inherit' && fslogixProfileProvisionedIops == 0 && fslogixProfileProvisionedThroughputMiBps == 0 && fslogixOfficeProvisionedIops == 0 && fslogixOfficeProvisionedThroughputMiBps == 0 && fslogixOfficeStorageTier == 'Inherit' && fslogixOfficeStorageRedundancy == 'Inherit' && fslogixOfficeShareSizeInGB == 0)
   ? fslogixProfileStorageTier
   : fail('Azure Files billing, redundancy and performance tuning cannot be used with Azure NetApp Files.')
@@ -322,6 +341,9 @@ var effectiveOfficeStorageTier = fslogixOfficeStorageTier == 'Inherit' ? effecti
 var effectiveOfficeStorageRedundancy = fslogixOfficeStorageRedundancy == 'Inherit' ? fslogixProfileStorageRedundancy : fslogixOfficeStorageRedundancy
 var effectiveOfficeShareSizeInGB = fslogixOfficeShareSizeInGB == 0 ? fslogixProfileShareSizeInGB : fslogixOfficeShareSizeInGB
 var createFSLogixBackupVault = storageSolution == 'AzureFiles' && deployFSLogixBackupVault && empty(recoveryServicesVaultResourceId)
+var backupPrivateNetworkingIsValid = !createFSLogixBackupVault || backupConnectivity != 'Private' || (!empty(backupPrivateEndpointSubnetResourceId) && !empty(backupPrivateDnsZoneResourceId) && !empty(blobPrivateDnsZoneResourceId) && !empty(queuePrivateDnsZoneResourceId))
+  ? true
+  : fail('Private backup connectivity requires a subnet and Azure Backup, Blob, and Queue private DNS zone resource IDs.')
 var effectiveBackupResourceGroupName = backupVaultScope == 'Dedicated'
   ? effectiveStorageResourceGroupName
   : !empty(backupResourceGroupName) ? backupResourceGroupName : backupNaming.operationsResourceGroupName
@@ -535,7 +557,7 @@ module backupResourceGroup '../../shared/modules/resourceModules/resources/resou
   }
 }
 
-// Snapshot data remains in Azure Files; this metadata vault does not require a backup private endpoint.
+// Snapshot data remains in Azure Files; backup connectivity is a separate vault-owner choice.
 // Existing vaults and policies are never modified by this add-on.
 module fslogixBackupVault '../../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault) {
   params: {
@@ -545,8 +567,12 @@ module fslogixBackupVault '../../shared/modules/orchestration/recoveryServices/f
     resourceGroupOperations: effectiveBackupResourceGroupName
     location: location
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
-    publicNetworkAccess: 'Enabled'
-    privateEndpoint: false
+    publicNetworkAccess: backupConnectivity == 'Private' ? 'Disabled' : 'Enabled'
+    privateEndpoint: backupPrivateNetworkingIsValid && backupConnectivity == 'Private'
+    privateEndpointSubnetResourceId: backupConnectivity == 'Private' ? backupPrivateEndpointSubnetResourceId : ''
+    backupPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? backupPrivateDnsZoneResourceId : ''
+    blobPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? blobPrivateDnsZoneResourceId : ''
+    queuePrivateDnsZoneResourceId: backupConnectivity == 'Private' ? queuePrivateDnsZoneResourceId : ''
     privateEndpointNameConv: effectivePrivateEndpointNameConvention
     privateEndpointNICNameConv: effectivePrivateEndpointNicNameConvention
     tags: union(tags, {
@@ -625,7 +651,7 @@ module fslogix '../../shared/modules/orchestration/fslogix/fslogix.bicep' = {
     storagePrivateEndpoint: storagePrivateEndpoint
     privateEndpointNameConv: effectivePrivateEndpointNameConvention
     privateEndpointNICNameConv: effectivePrivateEndpointNicNameConvention
-    storagePrivateEndpointSubnetResourceId: storagePrivateEndpointSubnetResourceId
+    storagePrivateEndpointSubnetResourceId: effectiveStoragePrivateEndpointSubnetResourceId
     recoveryServicesVaultResourceId: effectiveRecoveryServicesVaultResourceId
     resourceGroupDeployment: effectiveDeploymentResourceGroupName
     resourceGroupStorage: effectiveStorageResourceGroupName
