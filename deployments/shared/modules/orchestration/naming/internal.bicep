@@ -414,15 +414,77 @@ func resourceNameForType(convention object, resourceType string, identifier stri
   scopedTypeName(validateConvention(resolveConvention(convention), true), azureResourceTypeKey(resourceType, context.?namingVariant ?? ''), identifier, validateNamingContext(context, resourceType))
 
 @export()
-@description('Names per-application Function App infrastructure with common explicit overrides. App and storage share a hash; Insights and the storage-CMK identity retain the purpose and region without a hash. Hosting plans have separate ownership.')
-func functionAppNames(convention object, identifier string, context namingContext, overrides functionAppNameOverrides) functionAppNamingResult => {
-  functionAppName: !empty(overrides.?functionAppName ?? '') ? overrides.?functionAppName ?? '' : resourceNameForType(convention, 'Microsoft.Web/sites', identifier, union(context, { namingVariant: 'functionapp' }))
-  storageAccountName: !empty(overrides.?storageAccountName ?? '') ? toLower(overrides.?storageAccountName ?? '') : resourceNameForType(convention, 'Microsoft.Storage/storageAccounts', identifier, context)
-  applicationInsightsName: resourceNameForType(convention, 'Microsoft.Insights/components', identifier, context)
-  storageEncryptionIdentityName: !empty(overrides.?storageEncryptionIdentityName ?? '') ? overrides.?storageEncryptionIdentityName ?? '' : resourceNameForType(convention, 'Microsoft.ManagedIdentity/userAssignedIdentities', '${identifier}-storage-cmk', context)
-  privateEndpointNameConv: privateEndpointPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'))
-  privateEndpointNICNameConv: privateEndpointNicPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'), requireNamingToken(resolveConvention(convention).resourceTypeCodes.networkInterfaces, 'Network interface abbreviation'))
+@description('Names per-application infrastructure with explicit overrides. Valid names retain the scope hash. Overlength generated Storage identifiers are compacted; app and Storage then share a full-identifier-aware hash. Other names remain unchanged.')
+func functionAppNames(convention object, identifier string, context namingContext, overrides functionAppNameOverrides) functionAppNamingResult => union(
+  functionAppGlobalNames(validateConvention(resolveConvention(convention), true), requireNamingToken(identifier, 'Add-on identifier'), validateNamingContext(context, 'Microsoft.Web/sites'), overrides),
+  {
+    applicationInsightsName: resourceNameForType(convention, 'Microsoft.Insights/components', identifier, context)
+    storageEncryptionIdentityName: !empty(overrides.?storageEncryptionIdentityName ?? '') ? overrides.?storageEncryptionIdentityName ?? '' : resourceNameForType(convention, 'Microsoft.ManagedIdentity/userAssignedIdentities', '${identifier}-storage-cmk', context)
+    privateEndpointNameConv: privateEndpointPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'))
+    privateEndpointNICNameConv: privateEndpointNicPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'), requireNamingToken(resolveConvention(convention).resourceTypeCodes.networkInterfaces, 'Network interface abbreviation'))
+  }
+)
+
+func functionAppGlobalNames(convention object, identifier string, context namingContext, overrides functionAppNameOverrides) {
+  functionAppName: string
+  storageAccountName: string
+} => !empty(overrides.?storageAccountName ?? '')
+  ? {
+      functionAppName: !empty(overrides.?functionAppName ?? '') ? overrides.functionAppName! : scopedTypeName(convention, 'functionApps', identifier, context)
+      storageAccountName: toLower(overrides.storageAccountName!)
+    }
+  : functionAppNamesFromCandidate(convention, identifier, context, overrides.?functionAppName ?? '', composeTypeName(
+      convention,
+      namingPolicy.resourceTypes.storageAccounts,
+      requireNamingToken(convention.resourceTypeCodes.storageAccounts, 'Resource type abbreviation'),
+      typeLocationAbbreviation(convention, context),
+      identifier,
+      take(scopeUnique(context), namingPolicy.limits.defaultUniqueLength)
+    ))
+
+func functionAppNamesFromCandidate(convention object, identifier string, context namingContext, appOverride string, storageCandidate string) {
+  functionAppName: string
+  storageAccountName: string
+} => {
+  functionAppName: !empty(appOverride) ? appOverride : resolvedTypeName(
+    convention,
+    namingPolicy.resourceTypes.functionApps,
+    requireNamingToken(convention.resourceTypeCodes.functionApps, 'Resource type abbreviation'),
+    typeLocationAbbreviation(convention, context),
+    identifier,
+    functionAppPairHash(identifier, context, length(storageCandidate) > namingPolicy.resourceTypes.storageAccounts.lengthLimit)
+  )
+  storageAccountName: length(storageCandidate) <= namingPolicy.resourceTypes.storageAccounts.lengthLimit
+    ? validateTypeName(storageCandidate, namingPolicy.resourceTypes.storageAccounts)
+    : compactFunctionAppStorageName(convention, identifier, context, functionAppPairHash(identifier, context, true))
 }
+
+func functionAppPairHash(identifier string, context namingContext, compact bool) string => take(
+  compact
+    ? uniqueString(toLower(context.subscriptionId), toLower(context.resourceGroupName), toLower(context.location), toLower(identifier))
+    : scopeUnique(context),
+  namingPolicy.limits.defaultUniqueLength
+)
+
+func compactFunctionAppStorageName(convention object, identifier string, context namingContext, unique string) string => resolvedTypeName(
+  convention,
+  namingPolicy.resourceTypes.storageAccounts,
+  convention.resourceTypeCodes.storageAccounts,
+  typeLocationAbbreviation(convention, context),
+  compactFunctionAppIdentifier(identifier, namingPolicy.resourceTypes.storageAccounts.lengthLimit - length(composeTypeName(
+    convention, namingPolicy.resourceTypes.storageAccounts, convention.resourceTypeCodes.storageAccounts,
+    typeLocationAbbreviation(convention, context), '', unique
+  ))),
+  unique
+)
+
+// Keep a trailing application-purpose token (such as shr) when the readable budget permits it.
+func compactFunctionAppIdentifier(identifier string, budget int) string => budget < 1
+  ? fail('Function App Storage naming leaves no room for an identifier and the shared hash. Shorten naming-convention values or supply storageAccountNameOverride.')
+  : compactFunctionAppIdentifierParts(stripSeps(identifier), stripSeps(last(split(identifier, '-'))), length(split(identifier, '-')) > 1, budget)
+
+func compactFunctionAppIdentifierParts(identifier string, suffix string, preserveSuffix bool, budget int) string =>
+  preserveSuffix && length(suffix) < budget ? '${take(identifier, budget - length(suffix))}${suffix}' : take(identifier, budget)
 
 func temporaryVmName(raw string) string =>
   take('${raw}${uniqueString(raw)}', namingPolicy.limits.deploymentVm)

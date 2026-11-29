@@ -263,6 +263,61 @@ Describe 'Identifier-based shared resource naming' {
         $values.overrides.applicationInsightsName | Should -Be 'appi-avd-finance-shr-use'
     }
 
+    It 'compacts only overlength bundle Storage names while matching the full-identifier hash' {
+        $values.compactCases.Count | Should -Be 12
+        foreach ($case in $values.compactCases) {
+            $case.names.storageAccountName.Length | Should -Be 24
+            $case.names.storageAccountName | Should -Match '^[a-z0-9]{24}$'
+            $case.hash.Length | Should -Be 6
+            $case.names.storageAccountName.Contains($case.hash) | Should -BeTrue
+            $case.names.functionAppName.Contains($case.hash) | Should -BeTrue
+            $case.names.functionAppName | Should -Not -Be $case.legacyApp
+            $case.names.functionAppName.Length | Should -BeLessOrEqual 60
+        }
+        $reported = $values.compactCases | Where-Object label -eq 'reported-identifier'
+        $reported.names.storageAccountName | Should -Be "saavdentkershr$($reported.hash)usw2"
+        $reported.names.functionAppName | Should -Be "fa-avd-entkerbhyb-22-shr-$($reported.hash)-usw2"
+        $caseOnly = $values.compactCases | Where-Object label -eq 'case-only'
+        ($caseOnly.names | ConvertTo-Json -Compress) | Should -Be ($reported.names | ConvertTo-Json -Compress)
+        $neighbor = $values.compactCases | Where-Object label -eq 'same-prefix'
+        $neighbor.names.storageAccountName | Should -Not -Be $reported.names.storageAccountName
+        $neighbor.hash | Should -Not -Be $reported.hash
+        $values.compactScopes.Count | Should -Be 4
+        @($values.compactScopes.storageAccountName | Select-Object -Unique).Count | Should -Be 4
+        @($values.compactScopes.functionAppName | Select-Object -Unique).Count | Should -Be 4
+    }
+
+    It 'retains exact-limit names and authoritative app or Storage overrides' {
+        $values.exactStorageLimit.names.storageAccountName.Length | Should -Be 24
+        $values.exactStorageLimit.names.storageAccountName | Should -Be $values.exactStorageLimit.storage
+        $values.exactStorageLimit.names.functionAppName | Should -Be $values.exactStorageLimit.app
+        $values.compactOverrides.appOnly.functionAppName | Should -Be 'existing-function'
+        $values.compactOverrides.appOnly.storageAccountName.Length | Should -Be 24
+        $values.compactOverrides.storageOnly.storageAccountName | Should -Be 'existingstorage'
+        $values.compactOverrides.storageOnly.functionAppName | Should -Be $values.compactOverrides.legacyApp
+    }
+
+    It 'rejects unbudgetable paired names explicitly: <Name>' -TestCases @(
+        @{ Name = 'fixed components fill Storage budget'; Workload = 'abcdefghijklm'; Identifier = 'entkerbhyb-22-shr'; ExpectedError = 'Function App Storage naming leaves no room for an identifier and the shared hash' }
+        @{ Name = 'full Function App exceeds its own limit'; Workload = 'avd'; Identifier = ('a' * 60); ExpectedError = 'Generated name exceeds the 60-character limit' }
+    ) {
+        param($Name, $Workload, $Identifier, $ExpectedError)
+        $fixture = Join-Path $testDirectory 'tests\fixtures\rejected-pair.bicep'
+        [IO.File]::WriteAllLines($fixture, @(
+            "targetScope = 'local'"
+            "import { functionAppNames } from '../../deployments/shared/modules/orchestration/naming/naming.bicep'"
+            "var context = { subscriptionId: '00000000-1111-2222-3333-444444444444', resourceGroupName: 'rg-addons', location: 'eastus', cloud: 'AzureCloud' }"
+            "var names = functionAppNames({ workload: '$Workload' }, '$Identifier', context, {})"
+            "output rejected string = string(names)"
+        ))
+        $parameters = Join-Path $testDirectory 'tests\fixtures\rejected-pair.bicepparam'
+        [IO.File]::WriteAllText($parameters, "using './rejected-pair.bicep'")
+        $raw = @(& $bicep local-deploy $parameters --format Json 2>&1)
+        $LASTEXITCODE | Should -Not -Be 0
+        $failure = ($raw -join [Environment]::NewLine) | ConvertFrom-Json
+        ($failure.error -replace '\s+', ' ') | Should -Match ([regex]::Escape($ExpectedError))
+    }
+
     It 'retains host-pool region tags while allowing an explicit location abbreviation' {
         foreach ($name in @('functionAppName', 'storageAccountName', 'applicationInsightsName', 'storageEncryptionIdentityName')) {
             $values.locationTag.$name.EndsWith('e1') | Should -Be $true

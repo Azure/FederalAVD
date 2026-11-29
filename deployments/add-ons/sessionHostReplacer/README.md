@@ -725,16 +725,32 @@ actual host-pool resource name, not a generic placeholder. With identifier
 | Shared hosting plan | `asp-avd-shr-use` |
 
 Only the app and storage carry the shared six-character hash, seeded by the
-Function App subscription, owning resource group, full region, cloud and full
-application identifier. The VM resource group does not seed infrastructure names.
+Function App subscription, owning resource group and full region. When generated
+Storage needs compaction, the full application identifier also seeds that hash
+for both resources. Cloud selects the region map, not the hash. The VM resource
+group does not seed infrastructure names.
 The CMK identity retains the application purpose and region independently of
 any explicit storage-name override. Each app still has its own Insights component;
 the Log Analytics workspace can be shared.
 
-Names are not silently shortened. Under default CAF naming with a three-character
-region, storage leaves seven alphanumeric characters for the host-pool identifier
-before `shr`; separators are removed. A longer identifier or convention may need
-`storageAccountNameOverride` to remain within 24 characters. The **Advanced >
+Already-valid generated names retain their existing scope hash. If generated
+Storage exceeds 24 characters, the bundle shortens only its readable identifier
+to the remaining budget, retaining a trailing `shr` token when space permits.
+The app keeps its full identifier, but both generated names use the same
+six-character hash of scope plus full application identifier. For example,
+`entkerbhyb-22` in `usw2` produces `fa-avd-entkerbhyb-22-shr-<hash>-usw2`
+and `saavdentkershr<hash>usw2` (24 characters). Similar compacted prefixes have
+different identifier-aware hashes; deterministic hashes do not guarantee global
+availability. Fixed convention components that leave no readable identifier room
+still fail with an explicit override/shortening instruction.
+
+**Existing infrastructure:** compaction changes the generated app name as well
+as Storage's hash. If an older deployment already created that pair, supply its
+existing names as overrides before redeploying to avoid creating another pair.
+An explicit Storage override bypasses compaction and keeps the app's legacy scope
+hash; an app override is never changed to force a matching suffix.
+
+The **Advanced >
 Infrastructure Naming > Override resource names** controls are available for
 tagged and untagged host pools. Explicit app, storage and CMK identity names take
 precedence; changing the app name does not rename its purpose-based Insights.

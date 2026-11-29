@@ -36,7 +36,7 @@ func fslogixNames(convention namingConventionConfig, identifier string, context 
   internalFslogixNames(convention, identifier, context)
 
 @export()
-@description('Names per-application Function App infrastructure, applying explicit overrides before generated defaults.')
+@description('Names Function App infrastructure with explicit overrides. Valid names are unchanged; overlength generated Storage identifiers are compacted and app/Storage share a full-identifier-aware hash.')
 func functionAppNames(convention namingConventionConfig, identifier string, context namingContext, overrides functionAppNameOverrides) functionAppNamingResult =>
   internalFunctionAppNames(convention, identifier, context, overrides)
 

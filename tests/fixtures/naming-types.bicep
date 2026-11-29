@@ -82,6 +82,33 @@ var clouds = [
   functionAppNames({}, 'inventory', union(context, { location: 'usseceast', cloud: 'USSec' }), {})
   functionAppNames({}, 'inventory', union(context, { location: 'usnatnorth', cloud: 'USNat' }), {})
 ]
+var compactContext = union(context, { location: 'westus2' })
+var compactConvention = {
+  components: ['resourceType', 'workload', 'purpose', 'location', 'none', 'none']
+  delimiter: '-'
+  workload: 'avd'
+  vmsLocationAbbreviation: 'usw2'
+}
+var compactCases = map([
+  { label: 'reported-identifier', identifier: 'entkerbhyb-22-shr', convention: compactConvention }
+  { label: 'same-prefix', identifier: 'entkerbhyb-23-shr', convention: compactConvention }
+  { label: 'case-only', identifier: 'ENTKERBHYB-22-SHR', convention: compactConvention }
+  { label: 'one-over-limit', identifier: 'abcdefg-shr', convention: compactConvention }
+  { label: 'type-last', identifier: 'entkerbhyb-22-shr', convention: union(compactConvention, { components: ['workload', 'purpose', 'location', 'resourceType'] }) }
+  { label: 'empty-delimiter', identifier: 'entkerbhyb-22-shr', convention: union(compactConvention, { delimiter: '' }) }
+  { label: 'underscore', identifier: 'entkerbhyb-22-shr', convention: union(compactConvention, { delimiter: '_' }) }
+  { label: 'custom-code', identifier: 'entkerbhyb-22-shr', convention: union(compactConvention, { resourceTypeCodes: { functionApps: 'func', storageAccounts: 'store' } }) }
+  { label: 'small-budget', identifier: 'entkerbhyb-22-shr', convention: union(compactConvention, { workload: 'abcdefghi' }) }
+  { label: 'no-suffix', identifier: 'abcdefghijklmnop', convention: compactConvention }
+  { label: 'purpose-only', identifier: 'abcdefghijklmnopqrstuvwx-shr', convention: { components: ['purpose'] } }
+  { label: 'custom-components', identifier: 'entkerbhyb-22-shr', convention: { components: ['freeform1', 'purpose', 'resourceType', 'location'], freeform1: 'company', locationAbbreviation: 'usw2' } }
+], item => {
+  label: item.label
+  identifier: item.identifier
+  names: functionAppNames(item.convention, item.identifier, compactContext, {})
+  hash: take(uniqueString(toLower(compactContext.subscriptionId), toLower(compactContext.resourceGroupName), toLower(compactContext.location), toLower(item.identifier)), policy.limits.defaultUniqueLength)
+  legacyApp: resourceNameForType(item.convention, 'Microsoft.Web/sites', item.identifier, union(compactContext, { namingVariant: 'functionapp' }))
+})
 var vnetNames = map([0, 4, 36, 37, 80], count => join(map(range(0, count), index => 'v'), ''))
 
 output encodedResults string = base64(string({
@@ -114,6 +141,23 @@ output encodedResults string = base64(string({
   locationPrecedence: functionAppNames({ locationAbbreviation: 'e2', vmsLocationAbbreviation: 'e1' }, 'finance-shr', context, {})
   noLocation: noLocation
   clouds: clouds
+  compactCases: compactCases
+  exactStorageLimit: {
+    names: functionAppNames(compactConvention, 'abcdef-shr', compactContext, {})
+    app: resourceNameForType(compactConvention, 'Microsoft.Web/sites', 'abcdef-shr', union(compactContext, { namingVariant: 'functionapp' }))
+    storage: resourceNameForType(compactConvention, 'Microsoft.Storage/storageAccounts', 'abcdef-shr', compactContext)
+  }
+  compactOverrides: {
+    appOnly: functionAppNames(compactConvention, 'entkerbhyb-22-shr', compactContext, { functionAppName: 'existing-function' })
+    storageOnly: functionAppNames(compactConvention, 'entkerbhyb-22-shr', compactContext, { storageAccountName: 'EXISTINGSTORAGE' })
+    legacyApp: resourceNameForType(compactConvention, 'Microsoft.Web/sites', 'entkerbhyb-22-shr', union(compactContext, { namingVariant: 'functionapp' }))
+  }
+  compactScopes: map([
+    compactContext
+    union(compactContext, { subscriptionId: '00000000-1111-2222-3333-555555555555' })
+    union(compactContext, { resourceGroupName: 'rg-other' })
+    union(compactContext, { location: 'eastus' })
+  ], target => functionAppNames(compactConvention, 'entkerbhyb-22-shr', target, {}))
   resourceGroups: [
     resourceNameForType({}, 'Microsoft.Resources/resourceGroups', 'inventory', union(context, { resourceGroupName: '' }))
     resourceNameForType({}, 'Microsoft.Resources/resourceGroups', 'inventory', union(context, { resourceGroupName: 'rg-orchestrator' }))

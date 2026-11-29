@@ -51,7 +51,7 @@ param namingConvention namingConventionConfig = {
   workload: 'avd'
 }
 
-@description('Optional. Host-pool identifier from hpIdentifier; empty uses the host-pool resource name. The shr purpose is appended. Overlength generated names require explicit overrides.')
+@description('Optional. Host-pool identifier from hpIdentifier; empty uses the host-pool resource name. Appends shr. Overlength Storage identifiers compact with a matching app hash; other overlength names require overrides.')
 param identifier string = ''
 
 // Optional. Overrides for resource type abbreviations used when computing infrastructure resource

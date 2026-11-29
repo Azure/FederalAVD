@@ -1065,10 +1065,23 @@ an existing hosting-plan resource ID still bypasses plan creation.
 For example, identifier `finance`, region `use` and illustrative hash `abc123`
 produce `fa-avd-finance-shr-abc123-use`, `saavdfinanceshrabc123use`,
 `appi-avd-finance-shr-use`, and `uai-avd-finance-shr-storage-cmk-use`.
-The shared plan is `asp-avd-shr-use`. Generated storage must fit 24 characters;
-provide `storageAccountNameOverride` if the complete name is too long. Bundle
-overrides are applied before default generation, so this escape path does not
-evaluate an invalid default. Image Management and generated FSLogix prefixes
+The shared plan is `asp-avd-shr-use`. The Function App bundle preserves valid
+generated names. If generated Storage exceeds 24 characters, it compacts only
+the readable identifier to fit, retaining a trailing application-purpose token
+when space permits. Both app and Storage then use the same six-character hash
+seeded by the scope plus the full application identifier; the app retains its
+complete readable identifier. With identifier `entkerbhyb-22-shr` and region
+`usw2`, the pair becomes `fa-avd-entkerbhyb-22-shr-<hash>-usw2` and
+`saavdentkershr<hash>usw2` (24 characters).
+The direct `resourceNameForType` API remains strict: it never compacts names.
+Fixed components leaving no identifier budget still require shorter convention
+values or a Storage override.
+
+Compaction changes both generated names' hashes. Existing infrastructure that
+previously used an overlength naming recipe must retain its names via explicit
+overrides to avoid creating a new pair. Storage overrides bypass compaction and
+keep the generated app's legacy scope hash; app overrides are authoritative.
+Image Management and generated FSLogix prefixes
 use the common scope hash too, while retaining their specialized readable
 patterns. Per-build IDs and private-endpoint VNet shortening have separate
 lifecycles and are not stable service-scope hashes.

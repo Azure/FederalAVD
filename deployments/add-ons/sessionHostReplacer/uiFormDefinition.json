@@ -3760,7 +3760,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
-                    "text": "Per-app names use the host-pool identifier plus shr. Function App and storage names share a six-character hash. Names are not shortened automatically. With default CAF naming in a three-character region, storage leaves seven alphanumeric characters for the host-pool identifier before shr. Use a storage name override when the full generated name would exceed 24 characters. Hosting plans use the shared shr purpose; select an existing plan to reuse it."
+                    "text": "Per-app names use the host-pool identifier plus shr. App and Storage share a six-character hash. If generated Storage exceeds 24 characters, only its readable identifier is compacted and both names use a full-identifier-aware hash. Already-valid names and explicit overrides are unchanged. For existing infrastructure, retain its names with overrides if compaction changes the generated pair. Hosting plans use the shared shr purpose."
                   }
                 },
                 {

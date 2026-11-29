@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "16271322557933950011"
+      "templateHash": "6608374731258671244"
     }
   },
   "definitions": {
@@ -455,7 +455,7 @@
             "value": "[_1.functionAppNames(parameters('convention'), parameters('identifier'), parameters('context'), parameters('overrides'))]"
           },
           "metadata": {
-            "description": "Names per-application Function App infrastructure, applying explicit overrides before generated defaults.",
+            "description": "Names Function App infrastructure with explicit overrides. Valid names are unchanged; overlength generated Storage identifiers are compacted and app/Storage share a full-identifier-aware hash.",
             "__bicep_imported_from!": {
               "sourceTemplate": "../../shared/modules/orchestration/naming/naming.bicep"
             }
@@ -841,6 +841,85 @@
             }
           }
         },
+        "compactFunctionAppIdentifier": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "type": "int",
+              "name": "budget"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(less(parameters('budget'), 1), fail('Function App Storage naming leaves no room for an identifier and the shared hash. Shorten naming-convention values or supply storageAccountNameOverride.'), _1.compactFunctionAppIdentifierParts(_1.stripSeps(parameters('identifier')), _1.stripSeps(last(split(parameters('identifier'), '-'))), greater(length(split(parameters('identifier'), '-')), 1), parameters('budget')))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "compactFunctionAppIdentifierParts": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "type": "string",
+              "name": "suffix"
+            },
+            {
+              "type": "bool",
+              "name": "preserveSuffix"
+            },
+            {
+              "type": "int",
+              "name": "budget"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(and(parameters('preserveSuffix'), less(length(parameters('suffix')), parameters('budget'))), format('{0}{1}', take(parameters('identifier'), sub(parameters('budget'), length(parameters('suffix')))), parameters('suffix')), take(parameters('identifier'), parameters('budget')))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "compactFunctionAppStorageName": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            },
+            {
+              "type": "string",
+              "name": "unique"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[_1.resolvedTypeName(parameters('convention'), variables('namingPolicy').resourceTypes.storageAccounts, parameters('convention').resourceTypeCodes.storageAccounts, _1.typeLocationAbbreviation(parameters('convention'), parameters('context')), _1.compactFunctionAppIdentifier(parameters('identifier'), sub(variables('namingPolicy').resourceTypes.storageAccounts.lengthLimit, length(_1.composeTypeName(parameters('convention'), variables('namingPolicy').resourceTypes.storageAccounts, parameters('convention').resourceTypeCodes.storageAccounts, _1.typeLocationAbbreviation(parameters('convention'), parameters('context')), '', parameters('unique'))))), parameters('unique'))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
         "composeTypeName": {
           "parameters": [
             {
@@ -899,6 +978,43 @@
             }
           }
         },
+        "functionAppGlobalNames": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            },
+            {
+              "$ref": "#/definitions/_1.functionAppNameOverrides",
+              "name": "overrides"
+            }
+          ],
+          "output": {
+            "type": "object",
+            "properties": {
+              "functionAppName": {
+                "type": "string"
+              },
+              "storageAccountName": {
+                "type": "string"
+              }
+            },
+            "value": "[if(not(empty(coalesce(tryGet(parameters('overrides'), 'storageAccountName'), ''))), createObject('functionAppName', if(not(empty(coalesce(tryGet(parameters('overrides'), 'functionAppName'), ''))), parameters('overrides').functionAppName, _1.scopedTypeName(parameters('convention'), 'functionApps', parameters('identifier'), parameters('context'))), 'storageAccountName', toLower(parameters('overrides').storageAccountName)), _1.functionAppNamesFromCandidate(parameters('convention'), parameters('identifier'), parameters('context'), coalesce(tryGet(parameters('overrides'), 'functionAppName'), ''), _1.composeTypeName(parameters('convention'), variables('namingPolicy').resourceTypes.storageAccounts, _1.requireNamingToken(parameters('convention').resourceTypeCodes.storageAccounts, 'Resource type abbreviation'), _1.typeLocationAbbreviation(parameters('convention'), parameters('context')), parameters('identifier'), take(_1.scopeUnique(parameters('context')), variables('namingPolicy').limits.defaultUniqueLength))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
         "functionAppNames": {
           "parameters": [
             {
@@ -920,17 +1036,79 @@
           ],
           "output": {
             "$ref": "#/definitions/_1.functionAppNamingResult",
+            "value": "[union(_1.functionAppGlobalNames(_1.validateConvention(_1.resolveConvention(parameters('convention')), true()), _1.requireNamingToken(parameters('identifier'), 'Add-on identifier'), _1.validateNamingContext(parameters('context'), 'Microsoft.Web/sites'), parameters('overrides')), createObject('applicationInsightsName', _1.resourceNameForType(parameters('convention'), 'Microsoft.Insights/components', parameters('identifier'), parameters('context')), 'storageEncryptionIdentityName', if(not(empty(coalesce(tryGet(parameters('overrides'), 'storageEncryptionIdentityName'), ''))), coalesce(tryGet(parameters('overrides'), 'storageEncryptionIdentityName'), ''), _1.resourceNameForType(parameters('convention'), 'Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-storage-cmk', parameters('identifier')), parameters('context'))), 'privateEndpointNameConv', _1.privateEndpointPattern(_1.resourceTypeFirst(parameters('convention')), _1.requireNamingToken(_1.resolveConvention(parameters('convention')).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation')), 'privateEndpointNICNameConv', _1.privateEndpointNicPattern(_1.resourceTypeFirst(parameters('convention')), _1.requireNamingToken(_1.resolveConvention(parameters('convention')).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'), _1.requireNamingToken(_1.resolveConvention(parameters('convention')).resourceTypeCodes.networkInterfaces, 'Network interface abbreviation'))))]"
+          },
+          "metadata": {
+            "description": "Names per-application infrastructure with explicit overrides. Valid names retain the scope hash. Overlength generated Storage identifiers are compacted; app and Storage then share a full-identifier-aware hash. Other names remain unchanged.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "functionAppNamesFromCandidate": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            },
+            {
+              "type": "string",
+              "name": "appOverride"
+            },
+            {
+              "type": "string",
+              "name": "storageCandidate"
+            }
+          ],
+          "output": {
+            "type": "object",
+            "properties": {
+              "functionAppName": {
+                "type": "string"
+              },
+              "storageAccountName": {
+                "type": "string"
+              }
+            },
             "value": {
-              "functionAppName": "[if(not(empty(coalesce(tryGet(parameters('overrides'), 'functionAppName'), ''))), coalesce(tryGet(parameters('overrides'), 'functionAppName'), ''), _1.resourceNameForType(parameters('convention'), 'Microsoft.Web/sites', parameters('identifier'), union(parameters('context'), createObject('namingVariant', 'functionapp'))))]",
-              "storageAccountName": "[if(not(empty(coalesce(tryGet(parameters('overrides'), 'storageAccountName'), ''))), toLower(coalesce(tryGet(parameters('overrides'), 'storageAccountName'), '')), _1.resourceNameForType(parameters('convention'), 'Microsoft.Storage/storageAccounts', parameters('identifier'), parameters('context')))]",
-              "applicationInsightsName": "[_1.resourceNameForType(parameters('convention'), 'Microsoft.Insights/components', parameters('identifier'), parameters('context'))]",
-              "storageEncryptionIdentityName": "[if(not(empty(coalesce(tryGet(parameters('overrides'), 'storageEncryptionIdentityName'), ''))), coalesce(tryGet(parameters('overrides'), 'storageEncryptionIdentityName'), ''), _1.resourceNameForType(parameters('convention'), 'Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-storage-cmk', parameters('identifier')), parameters('context')))]",
-              "privateEndpointNameConv": "[_1.privateEndpointPattern(_1.resourceTypeFirst(parameters('convention')), _1.requireNamingToken(_1.resolveConvention(parameters('convention')).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'))]",
-              "privateEndpointNICNameConv": "[_1.privateEndpointNicPattern(_1.resourceTypeFirst(parameters('convention')), _1.requireNamingToken(_1.resolveConvention(parameters('convention')).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'), _1.requireNamingToken(_1.resolveConvention(parameters('convention')).resourceTypeCodes.networkInterfaces, 'Network interface abbreviation'))]"
+              "functionAppName": "[if(not(empty(parameters('appOverride'))), parameters('appOverride'), _1.resolvedTypeName(parameters('convention'), variables('namingPolicy').resourceTypes.functionApps, _1.requireNamingToken(parameters('convention').resourceTypeCodes.functionApps, 'Resource type abbreviation'), _1.typeLocationAbbreviation(parameters('convention'), parameters('context')), parameters('identifier'), _1.functionAppPairHash(parameters('identifier'), parameters('context'), greater(length(parameters('storageCandidate')), variables('namingPolicy').resourceTypes.storageAccounts.lengthLimit))))]",
+              "storageAccountName": "[if(lessOrEquals(length(parameters('storageCandidate')), variables('namingPolicy').resourceTypes.storageAccounts.lengthLimit), _1.validateTypeName(parameters('storageCandidate'), variables('namingPolicy').resourceTypes.storageAccounts), _1.compactFunctionAppStorageName(parameters('convention'), parameters('identifier'), parameters('context'), _1.functionAppPairHash(parameters('identifier'), parameters('context'), true())))]"
             }
           },
           "metadata": {
-            "description": "Names per-application Function App infrastructure with common explicit overrides. App and storage share a hash; Insights and the storage-CMK identity retain the purpose and region without a hash. Hosting plans have separate ownership.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "functionAppPairHash": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            },
+            {
+              "type": "bool",
+              "name": "compact"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(if(parameters('compact'), uniqueString(toLower(parameters('context').subscriptionId), toLower(parameters('context').resourceGroupName), toLower(parameters('context').location), toLower(parameters('identifier'))), _1.scopeUnique(parameters('context'))), variables('namingPolicy').limits.defaultUniqueLength)]"
+          },
+          "metadata": {
             "__bicep_imported_from!": {
               "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
             }
@@ -1522,7 +1700,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Host-pool identifier from hpIdentifier; empty uses the host-pool resource name. The shr purpose is appended. Overlength generated names require explicit overrides."
+        "description": "Optional. Host-pool identifier from hpIdentifier; empty uses the host-pool resource name. Appends shr. Overlength Storage identifiers compact with a matching app hash; other overlength names require overrides."
       }
     },
     "namingResourceTypeCodes": {

@@ -295,6 +295,20 @@ and `storageEncryptionIdentityName`. Empty values generate defaults. Overrides
 are applied inside the bundle, before evaluating generated names; an explicit
 storage name therefore bypasses an overlength generated storage name.
 
+The bundle preserves already-valid app/Storage names. Only when generated
+Storage exceeds 24 characters does it compact the readable identifier to the
+available budget, retaining a trailing application-purpose token when possible.
+Both generated names then share a six-character hash seeded by subscription,
+owning group, full region and the full application identifier. The app keeps
+its complete readable identifier. The direct `resourceNameForType` API and
+other bundles keep their strict overlength behavior.
+If fixed convention components leave no identifier room, generation still fails
+explicitly. Hashes reduce collision risk but do not guarantee name availability.
+For existing infrastructure with an overlength recipe, retain both names via
+overrides to avoid creating another pair. A Storage override bypasses compaction
+and preserves the generated app's legacy scope hash; app overrides are not changed
+to enforce a matching suffix.
+
 The shared plan purpose is independent of the application identifier. SHR uses
 `shr`, producing `asp-avd-shr-use`; a broader add-on plan can use `functions`.
 If the plan targets another resource group, supply that group's context to
