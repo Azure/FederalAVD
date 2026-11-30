@@ -35,6 +35,8 @@
         'Set-ShrLogContext'
         'Clear-ShrLogContext'
         'Write-ShrEvent'
+        'Write-ShrInventorySnapshot'
+        'Write-ShrSettingsSnapshot'
         'Invoke-ShrTimer'
         'Invoke-AzureRestMethod'
         'Invoke-AzureRestMethodWithRetry'
@@ -85,6 +87,7 @@
         'Send-DrainNotification'
         'Remove-SessionHostUserSessions'
         'Test-NewSessionHostsAvailable'
+        'Get-ShrReplacementHostNames'
         'Test-ShrRetirementImagesAvailable'
         'Test-SessionHostScalingRelease'
         

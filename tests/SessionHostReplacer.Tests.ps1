@@ -762,9 +762,12 @@ Describe 'Session Host Replacer scaling-aware readiness' {
             param (
                 [array] $SessionHosts,
                 $ScalingPlanTarget,
-                [switch] $ReadOnly
+                [switch] $ReadOnly,
+                [string[]] $RequiredHostNames
             )
 
+            $scope = @{}
+            if ($PSBoundParameters.ContainsKey('RequiredHostNames')) { $scope.RequiredHostNames = $RequiredHostNames }
             Test-NewSessionHostsAvailable `
                 -ARMToken 'test-token' `
                 -SessionHosts $SessionHosts `
@@ -773,7 +776,7 @@ Describe 'Session Host Replacer scaling-aware readiness' {
                 -TagScalingPlanExclusionTag 'ScalingPlanExclusion' `
                 -TagValidatedImage 'AutoReplaceValidatedImage' `
                 -ReadOnly:$ReadOnly `
-                -ResourceManagerUri 'https://management.azure.com'
+                -ResourceManagerUri 'https://management.azure.com' @scope
         }
     }
 
@@ -796,6 +799,49 @@ Describe 'Session Host Replacer scaling-aware readiness' {
         $result.TotalNewHosts | Should -Be 0
         $result.AvailablePercentage | Should -Be 0
         $result.Message | Should -Be 'No latest-image hosts are available to verify'
+    }
+
+    It 'validates the actual replacement cohort without requiring same-image original hosts online' {
+        $original = New-ReadinessHost -Index 1 -Status Shutdown
+        $replacement = New-ReadinessHost -Index 2
+        $result = Invoke-ReadinessCheck -SessionHosts @($original, $replacement) -RequiredHostNames @('avd-2') `
+            -ScalingPlanTarget ([PSCustomObject]@{ Source = 'ScalingPlan'; CapacityPercentage = 100 })
+        $result.SafeToProceed | Should -BeTrue
+        $result.TotalNewHosts | Should -Be 1
+        $result.RequiredOnlineCount | Should -Be 1
+        $original.Tags.Count | Should -Be 0
+        $replacement.Tags.AutoReplaceValidatedImage | Should -Be $validatedImageToken
+    }
+
+    It 'blocks a <Mismatch> replacement even when an original host is healthy' -TestCases @(
+        @{ Mismatch = 'missing' }
+        @{ Mismatch = 'wrong-image' }
+        @{ Mismatch = 'duplicate' }
+    ) {
+        param($Mismatch)
+        $hosts = @(New-ReadinessHost -Index 1)
+        if ($Mismatch -ne 'missing') {
+            $replacement = New-ReadinessHost -Index 2
+            if ($Mismatch -eq 'wrong-image') { $replacement.ImageVersion = '0.0.1' }
+            $hosts += $replacement
+            if ($Mismatch -eq 'duplicate') { $hosts += $replacement }
+        }
+        $result = Invoke-ReadinessCheck -SessionHosts $hosts -RequiredHostNames @('avd-2')
+        $result.SafeToProceed | Should -BeFalse
+        $result.TotalNewHosts | Should -Be 1
+        $result.AvailablePercentage | Should -BeLessOrEqual 100
+        Assert-MockCalled Invoke-AzureRestMethod -ModuleName SessionHostReplacer.Lifecycle -Times 0 -Exactly -Scope It
+    }
+
+    It 'reports partial replacement registration without treating missing hosts as ready' {
+        $result = Invoke-ReadinessCheck -SessionHosts @(
+            (New-ReadinessHost -Index 1), (New-ReadinessHost -Index 2)
+        ) -RequiredHostNames @('avd-2', 'avd-3')
+        $result.TotalNewHosts | Should -Be 2
+        $result.AvailableCount | Should -Be 1
+        $result.AvailablePercentage | Should -Be 50
+        $result.SafeToProceed | Should -BeFalse
+        $result.UnavailableHosts[0].SessionHostName | Should -Be 'avd-3'
     }
 
     It 'reports missing validation evidence without writing tags during read-only assessment' {
@@ -2138,9 +2184,11 @@ Describe 'Session Host Replacer configuration management experience' {
     }
 
     It 'logs the Function App resource ID used by the workbook link' {
-        $runScript | Should -Match 'WEBSITE_OWNER_NAME'
-        $runScript | Should -Match 'WEBSITE_RESOURCE_GROUP'
-        $runScript | Should -Match 'FunctionAppResourceId: \{15\}'
+        $runScript | Should -Match 'Write-ShrSettingsSnapshot'
+        $coreScript = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\functions\Modules\SessionHostReplacer\SessionHostReplacer.Core.psm1') -Raw
+        $coreScript | Should -Match 'WEBSITE_OWNER_NAME'
+        $coreScript | Should -Match 'WEBSITE_RESOURCE_GROUP'
+        $coreScript | Should -Match 'FunctionAppResourceId: \{15\}'
     }
 
     It 'provides a syntactically valid guarded configuration script' {

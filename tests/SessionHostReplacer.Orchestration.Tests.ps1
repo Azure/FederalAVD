@@ -140,6 +140,7 @@ Describe 'Session Host Replacer deterministic orchestration failures' {
             VerificationCalls = @()
             SaveCalls = @()
             Logs = @()
+            Snapshots = @()
         }
 
         $global:shrSettings = @{
@@ -190,6 +191,15 @@ Describe 'Session Host Replacer deterministic orchestration failures' {
             if ($AsBoolean) { return [bool]$value }
             return $value
         }
+        Mock Write-ShrInventorySnapshot {
+            param($Metrics, $Image, $State)
+            $global:shrSimulation.Snapshots += @{
+                Metrics = @{} + $Metrics
+                Image = $Image
+                State = $State
+            }
+        }
+        Mock Write-ShrSettingsSnapshot {}
         Mock Get-ResourceManagerUri { 'https://management.azure.com' }
         Mock Get-GraphEndpoint { 'https://graph.microsoft.com' }
         Mock Get-AccessToken { 'test-token' }
@@ -430,6 +440,133 @@ Describe 'Session Host Replacer deterministic orchestration failures' {
             }
         }
         Mock Update-HostPoolStatus {}
+    }
+
+    It 'finishes an existing same-image no-work cycle without waking or validating scaled-down hosts' {
+        $global:shrSimulation.Hosts = @(
+            New-OrchestrationTestHost -Name 'old-01' -ImageVersion '2.0.0'
+            New-OrchestrationTestHost -Name 'old-02' -ImageVersion '2.0.0' -Status 'Shutdown'
+            New-OrchestrationTestHost -Name 'old-03' -ImageVersion '2.0.0' -Status 'Shutdown' -AllowNewSession $false
+        )
+        $global:shrSettings.TargetSessionHostCount = 0
+        $global:shrSimulation.DeploymentState.TargetSessionHostCount = 3
+        $global:shrSimulation.DeploymentState.LastTotalToReplace = 0
+        $global:shrSimulation.Plan.TargetSessionHostCount = 3
+        $global:shrSimulation.ScalingPlanTarget = [PSCustomObject]@{
+            Source = 'ScalingPlan'; CapacityPercentage = 10; Phase = 'OffPeak'
+        }
+        Invoke-OrchestrationCycle -RunNumber 1
+        $global:shrSimulation.CycleResult.Completed | Should -BeTrue
+        $global:shrSimulation.DeploymentState.TargetSessionHostCount | Should -Be 0
+        $global:shrSimulation.DeploymentCalls.Count | Should -Be 0
+        $global:shrSimulation.DeletionCalls.Count | Should -Be 0
+        Assert-MockCalled Test-NewSessionHostsAvailable -Times 0 -Exactly -Scope It
+        Assert-MockCalled Invoke-AzureRestMethod -Times 0 -Exactly -Scope It -ParameterFilter { $Method -eq 'PATCH' }
+        $global:shrSimulation.Snapshots.Count | Should -Be 1
+        $snapshot = $global:shrSimulation.Snapshots[0]
+        $snapshot.Metrics.TotalSessionHosts | Should -Be 3
+        $snapshot.Metrics.TargetCount | Should -Be 3
+        $snapshot.Metrics.NewHostsTotal | Should -Be 0
+        $snapshot.Metrics.Status | Should -Be 'NoReplacementWork'
+
+        $global:shrSimulation.LatestImage.Version = '3.0.0'
+        $global:shrSimulation.Context = $null
+        $global:shrSimulation.Plan = [PSCustomObject]@{
+            PossibleDeploymentsCount = 2; PossibleSessionHostDeleteCount = 0
+            SessionHostsPendingDelete = @(); ReplacementCandidates = $global:shrSimulation.Hosts
+            ExistingSessionHostNames = @($global:shrSimulation.Hosts.SessionHostName)
+            TargetSessionHostCount = 3; TotalSessionHostsToReplace = 3; TotalFleetSessionHostsToReplace = 3
+        }
+        Invoke-OrchestrationCycle -RunNumber 2
+        $global:shrSimulation.DeploymentCalls.Count | Should -Be 1
+        $global:shrSimulation.DeploymentCalls[0].Count | Should -Be 2
+        $global:shrSimulation.DeploymentCalls[0].ImageReference.id | Should -Match '/versions/3\.0\.0$'
+        $global:shrSimulation.DeletionCalls.Count | Should -Be 0
+    }
+
+    It 'keeps an empty replacement cohort open with <Guard> outstanding' -TestCases @(
+        @{ Guard = 'recovery-mapping' }
+        @{ Guard = 'deployment-tracking' }
+        @{ Guard = 'old-host-scope' }
+        @{ Guard = 'retirement-images' }
+        @{ Guard = 'missing-vm' }
+        @{ Guard = 'pending-drain' }
+        @{ Guard = 'shutdown-retention' }
+        @{ Guard = 'scaling-protection' }
+    ) {
+        param($Guard)
+        $global:shrSimulation.Hosts | ForEach-Object { $_.ImageVersion = '2.0.0' }
+        $global:shrSettings.TargetSessionHostCount = 0
+        $global:shrSimulation.Context = @{
+            Image = @{ Definition = $global:shrSimulation.LatestImage.Definition; Version = '2.0.0'; Date = '2026-09-01T00:00:00Z' }
+            BatchHostNames = @()
+        }
+        switch ($Guard) {
+            'recovery-mapping' { $global:shrSimulation.DeploymentState.PendingHostMappings = '{"missing":{"VMName":"missing"}}' }
+            'deployment-tracking' { $global:shrSimulation.DeploymentState.LastDeploymentName = 'prior-deployment' }
+            'old-host-scope' { $global:shrSimulation.Context.BatchHostNames = @('old-host') }
+            'retirement-images' { $global:shrSimulation.Context.RetirementImages = @(@{ Definition = $global:shrSimulation.LatestImage.Definition; Version = '1.0.0' }) }
+            'missing-vm' { $global:shrSimulation.Hosts[0].IsUnavailable = $true }
+            'pending-drain' { $global:shrSimulation.Hosts[0].PendingDrainTimeStamp = [datetime]::UtcNow }
+            'shutdown-retention' { $global:shrSimulation.Hosts[0].ShutdownTimestamp = [datetime]::UtcNow }
+            'scaling-protection' { $global:shrSimulation.Hosts[0].Tags.ScalingPlanExclusion = 'SessionHostReplacer' }
+        }
+        Invoke-OrchestrationCycle -RunNumber 1
+        $global:shrSimulation.CycleResult.Completed | Should -BeFalse
+        $global:shrSimulation.DeploymentCalls.Count | Should -Be 0
+        $global:shrSimulation.DeletionCalls.Count | Should -Be 0
+        $global:shrSimulation.Snapshots[-1].Metrics.Status | Should -Be 'WaitingForHealth'
+        $global:shrSimulation.DeploymentState.TargetSessionHostCount | Should -Be 10
+    }
+
+    It 'publishes inventory and the pinned image while an ARM deployment is running' {
+        $global:shrSimulation.Context = @{
+            Image = @{ Definition = $global:shrSimulation.LatestImage.Definition; Version = '2.0.0' }
+            BatchHostNames = @('avd-01')
+        }
+        $global:shrSimulation.RunningDeployments[1] = @([PSCustomObject]@{ DeploymentName = 'in-flight' })
+        Invoke-OrchestrationCycle -RunNumber 1
+        $global:shrSimulation.Snapshots.Count | Should -Be 1
+        $snapshot = $global:shrSimulation.Snapshots[0]
+        $snapshot.Image.Version | Should -Be '2.0.0'
+        $snapshot.Metrics.TotalSessionHosts | Should -Be 2
+        $snapshot.Metrics.ToReplace | Should -Be 2
+        $snapshot.Metrics.RunningDeployments | Should -Be 1
+        $snapshot.Metrics.Status | Should -Be 'WaitingForDeployment'
+        $global:shrSimulation.CycleResult.Completed | Should -BeFalse
+    }
+
+    It 'publishes blocked-readiness snapshots without releasing protected hosts' {
+        $global:shrSimulation.Hosts | ForEach-Object {
+            $_.ImageVersion = '2.0.0'
+            $_.Status = 'Unavailable'
+            $_.Tags.ScalingPlanExclusion = 'SessionHostReplacer'
+        }
+        $global:shrSimulation.Context = @{
+            Image = @{ Definition = $global:shrSimulation.LatestImage.Definition; Version = '2.0.0'; Date = '2026-09-01T00:00:00Z' }
+            BatchHostNames = @('old'); DeploymentHostNames = @('avd-01', 'avd-02')
+            DeploymentIntent = @{ Name = 'deployment'; HostNames = @('avd-01', 'avd-02') }
+        }
+        $global:shrSimulation.Readiness.TotalNewHosts = 2
+        Invoke-OrchestrationCycle -RunNumber 1
+        $global:shrSimulation.CycleResult.Completed | Should -BeFalse
+        $global:shrSimulation.Snapshots.Count | Should -Be 1
+        $snapshot = $global:shrSimulation.Snapshots[0]
+        $snapshot.Metrics.Status | Should -Be 'WaitingForHealth'
+        $snapshot.Metrics.NewHostsTotal | Should -Be 2
+        $snapshot.Metrics.NewHostsSafeToProceed | Should -BeFalse
+        Assert-MockCalled Test-NewSessionHostsAvailable -Times 1 -Exactly -Scope It -ParameterFilter {
+            @($RequiredHostNames).Count -eq 2 -and 'avd-01' -in $RequiredHostNames -and 'avd-02' -in $RequiredHostNames
+        }
+        Assert-MockCalled Invoke-AzureRestMethod -Times 0 -Exactly -Scope It -ParameterFilter { $Method -eq 'PATCH' }
+    }
+
+    It 'retains the original exception and publishes only an observation when planning fails' {
+        Mock Get-Deployments { throw 'simulated deployment inventory failure' }
+        { Invoke-OrchestrationCycle -RunNumber 1 } | Should -Throw '*simulated deployment inventory failure*'
+        $global:shrSimulation.Snapshots.Count | Should -Be 1
+        $global:shrSimulation.Snapshots[0].Metrics.Status | Should -Be 'Observing'
+        $global:shrSimulation.CycleResult.Completed | Should -BeFalse
     }
 
     It 'blocks <Mode> before inventory or mutation when scaling protection reports <Source>' -TestCases @(

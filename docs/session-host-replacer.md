@@ -134,6 +134,12 @@ Successful idle reconciliation omits routine SHR application logs; native Functi
 telemetry supplies timer health, including idle ticks. The workbook shows last-reported telemetry, not live Table state;
 ingestion delay, sampling, filtering and the selected time range can hide evidence.
 
+Scheduled idle assessments report the existing inventory without requiring SHR validation tags
+from original scaled-down hosts. Active passes report inventory/image snapshots after inventory
+is available, even when deployment or replacement readiness blocks progress. `NoReplacementWork`
+is a planning observation, not a health certificate. Replacement gates evaluate checkpointed
+replacement names; independent full-fleet capacity safeguards still protect old-host retirement.
+
 Use the **Cycle ID** to follow an operation across both timers and the native **Invocation ID**
 to investigate a particular failure. Information-level logs contain initiation/non-idle timer outcomes, key actions
 and final active-pass cycle snapshots. Internal checkpoints and repeated diagnostics use Trace,

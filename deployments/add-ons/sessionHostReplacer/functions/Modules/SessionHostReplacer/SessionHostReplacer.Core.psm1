@@ -367,6 +367,68 @@ function Set-ShrLogContext {
     }
 }
 
+function Write-ShrSettingsSnapshot {
+    param([string] $EffectiveReplacementMode = (Read-FunctionAppSetting ReplacementMode))
+
+    $progressive = Read-FunctionAppSetting EnableProgressiveScaleUp -AsBoolean
+    $retention = $EffectiveReplacementMode -eq 'SideBySide' -and
+        (Read-FunctionAppSetting EnableShutdownRetention -AsBoolean)
+    $target = Read-FunctionAppSetting TargetSessionHostCount
+    $subscription = if ($env:WEBSITE_OWNER_NAME) { ($env:WEBSITE_OWNER_NAME -split '\+')[0] } else { $null }
+    $appId = if ($subscription -and $env:WEBSITE_RESOURCE_GROUP -and $env:WEBSITE_SITE_NAME) {
+        "/subscriptions/$subscription/resourceGroups/$($env:WEBSITE_RESOURCE_GROUP)/providers/Microsoft.Web/sites/$($env:WEBSITE_SITE_NAME)"
+    } else { 'Unavailable' }
+    $settings = @{
+        Mode = Read-FunctionAppSetting ReplacementMode
+        Drain = Read-FunctionAppSetting MinimumDrainMinutes
+        Grace = Read-FunctionAppSetting DrainGracePeriodHours
+        MinimumCapacity = if ($EffectiveReplacementMode -eq 'DeleteFirst') { "$(Read-FunctionAppSetting MinimumCapacityPercentage) (static)" } else { 'N/A' }
+        MaxDeletions = if ($EffectiveReplacementMode -eq 'DeleteFirst') { Read-FunctionAppSetting MaxDeletionsPerCycle } else { 'N/A' }
+        Progressive = $progressive
+        Initial = if ($progressive) { Read-FunctionAppSetting InitialDeploymentPercentage } else { 'N/A' }
+        Increment = if ($progressive) { Read-FunctionAppSetting ScaleUpIncrementPercentage } else { 'N/A' }
+        SuccessfulRuns = if ($progressive) { Read-FunctionAppSetting SuccessfulRunsBeforeScaleUp } else { 'N/A' }
+        MaxBatch = if ($EffectiveReplacementMode -eq 'SideBySide') { Read-FunctionAppSetting MaxDeploymentBatchSize } else { 'N/A' }
+        Index = Read-FunctionAppSetting MinimumHostIndex
+        Retention = if ($EffectiveReplacementMode -eq 'SideBySide') { $retention } else { 'N/A' }
+        RetentionDays = if ($retention) { Read-FunctionAppSetting ShutdownRetentionDays } else { 'N/A' }
+        Target = if ($target -eq 0) { 'Auto' } else { $target }
+        Dynamic = if ($EffectiveReplacementMode -eq 'DeleteFirst') { 'Yes' } else { 'N/A' }
+        ExcludedImages = Read-FunctionAppSetting IncludeExcludedImageVersions -AsBoolean
+    }
+    Write-LogEntry -Message 'SETTINGS | ReplacementMode: {0} | MinimumDrainMinutes: {1} | DrainGracePeriodHours: {2} | MinimumCapacityPercent: {3} | MaxDeletionsPerCycle: {4} | EnableProgressiveScaleUp: {5} | InitialDeploymentPercent: {6} | ScaleUpIncrementPercent: {7} | SuccessfulRunsBeforeScaleUp: {8} | MaxDeploymentBatchSize: {9} | MinimumHostIndex: {10} | EnableShutdownRetention: {11} | ShutdownRetentionDays: {12} | TargetSessionHostCount: {13} | DynamicCapacity: {14} | IncludeExcludedImageVersions: {16} | FunctionAppResourceId: {15}' `
+        -StringValues $settings.Mode, $settings.Drain, $settings.Grace, $settings.MinimumCapacity,
+            $settings.MaxDeletions, $settings.Progressive, $settings.Initial, $settings.Increment,
+            $settings.SuccessfulRuns, $settings.MaxBatch, $settings.Index, $settings.Retention,
+            $settings.RetentionDays, $settings.Target, $settings.Dynamic, $appId, $settings.ExcludedImages
+}
+
+function Write-ShrInventorySnapshot {
+    param(
+        [Parameter(Mandatory)][System.Collections.IDictionary] $Metrics,
+        $Image,
+        [System.Collections.IDictionary] $State
+    )
+
+    if ($Image.Definition -like 'marketplace:*') {
+        $parts = $Image.Definition -replace '^marketplace:', '' -split '/'
+        Write-LogEntry -Message 'IMAGE_INFO | Type: Marketplace | Publisher: {0} | Offer: {1} | Sku: {2} | Version: {3}' `
+            -StringValues $parts[0], $parts[1], $parts[2], $Image.Version
+    }
+    elseif ($Image.Definition) {
+        $gallery = [regex]::Match($Image.Definition, '/galleries/([^/]+)/images/([^/]+)')
+        Write-LogEntry -Message 'IMAGE_INFO | Type: Gallery | Gallery: {0} | ImageDefinition: {1} | Version: {2}' `
+            -StringValues $gallery.Groups[1].Value, $gallery.Groups[2].Value, $Image.Version
+    }
+    Write-LogEntry -Message 'METRICS | Total: {0} | Enabled: {1} | Target: {2} | ToReplace: {3} ({4}%) | InDrain: {5} | PendingDelete: {6} | ShutdownRetention: {7} | ToDeployNow: {8} | RunningDeployments: {9} | NewHosts: {10}/{11} ({12}%) Available | LatestImage: {13} | Status: {14}' `
+        -StringValues $Metrics.TotalSessionHosts, $Metrics.EnabledForAutomation, $Metrics.TargetCount,
+            $Metrics.ToReplace, $Metrics.ToReplacePercentage, $Metrics.InDrain, $Metrics.PendingDelete,
+            $Metrics.ShutdownRetention, $Metrics.ToDeployNow, $Metrics.RunningDeployments,
+            $Metrics.NewHostsAvailable, $Metrics.NewHostsTotal, $Metrics.NewHostsAvailablePct,
+            $Image.Version, $Metrics.Status
+    if ($State) { Write-ShrEvent -Event Progress -State $State -Metrics $Metrics }
+}
+
 function Clear-ShrLogContext {
     $script:ShrLogContext = $null
 }
@@ -1229,4 +1291,4 @@ function Get-VMPowerStates {
 #EndRegion VM Helper Functions
 
 # Export functions
-Export-ModuleMember -Function ConvertTo-CaseInsensitiveHashtable, Get-ResourceManagerUri, Get-GraphEndpoint, Get-AccessToken, Read-FunctionAppSetting, Assert-DeviceCleanupConfiguration, Write-LogEntry, Set-ShrLogContext, Clear-ShrLogContext, Write-ShrEvent, Test-ShrTransientFailure, Get-ShrHttpStatusCode, Invoke-AzureRestMethod, Invoke-AzureRestMethodWithRetry, Invoke-GraphRestMethod, Invoke-GraphApiWithRetry, Get-VMPowerStates
+Export-ModuleMember -Function ConvertTo-CaseInsensitiveHashtable, Get-ResourceManagerUri, Get-GraphEndpoint, Get-AccessToken, Read-FunctionAppSetting, Assert-DeviceCleanupConfiguration, Write-LogEntry, Set-ShrLogContext, Clear-ShrLogContext, Write-ShrEvent, Write-ShrSettingsSnapshot, Write-ShrInventorySnapshot, Test-ShrTransientFailure, Get-ShrHttpStatusCode, Invoke-AzureRestMethod, Invoke-AzureRestMethodWithRetry, Invoke-GraphRestMethod, Invoke-GraphApiWithRetry, Get-VMPowerStates

@@ -77,6 +77,14 @@ log-level or sampling policy. Verify effective host settings and app-setting ove
 Information collection for Function logs and `Host.Results`; raising thresholds can remove
 dashboard records and successful invocation telemetry.
 
+Scheduled no-work assessments emit `SETTINGS`, `IMAGE_INFO` and `METRICS` for the observed existing fleet
+without requiring replacement-validation tags or waking scaled-down original hosts.
+`NoReplacementWork` is not a health certificate. An active engine pass emits one inventory/image
+snapshot during finalization after inventory becomes available, including deployment waits,
+readiness waits and early returns. When replacement readiness blocks progress, its counts
+populate the structured `WaitingForHealth` phase rather than only a generic progress wait.
+Snapshots do not suppress exceptions, certify a rollout, or change idle reconciliation logging.
+
 ## Cycle Correlation
 
 `DeploymentFailed` is an Information-level structured event emitted before failed-deployment

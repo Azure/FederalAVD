@@ -372,6 +372,8 @@ Describe 'Session Host Replacer pilot setting deployment contract' {
         $policy.content.query | Should -Match 'arg_max\(timestamp'
         $policy.content.query | Should -Match 'Unknown: requires upgraded runtime and a fresh execution'
         Get-Content -LiteralPath (Join-Path $shrRoot 'functions\run.ps1') -Raw |
+            Should -Match 'Write-ShrSettingsSnapshot'
+        Get-Content -LiteralPath (Join-Path $shrRoot 'functions\Modules\SessionHostReplacer\SessionHostReplacer.Core.psm1') -Raw |
             Should -Match 'IncludeExcludedImageVersions: \{16\} \| FunctionAppResourceId: \{15\}'
     }
 }

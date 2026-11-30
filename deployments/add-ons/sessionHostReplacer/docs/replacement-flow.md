@@ -54,20 +54,37 @@ if no batch checkpoint has been established.
 This prevents a delayed initiation from starting a replacement hours later. Once a batch has
 started, its progress is independent of the initiation schedule.
 
-With no active operation, the timer uses the shared replacement planner and readiness checks in
-read-only mode before persisting authorization. An idle, healthy pool creates no operation.
+With no active operation, the timer uses the shared replacement planner in read-only mode before
+persisting authorization. Existing same-image hosts do not need SHR validation tags or an online
+state merely to establish that no replacement work is due. The idle assessment publishes
+inventory/image observations; it does not certify health or release scaling exclusions.
 The reconciliation timer still fires, but returns after its operation lookup without running the engine.
 The initiation preflight still requires Azure
-inventory, deployment, image and readiness reads; it is not an image-version-only cache.
+inventory, deployment and image reads; it is not an image-version-only cache.
 Active operations always bypass this idle check and retain their existing progress/recovery path.
 
-Capacity differences, image-policy work, unhealthy or draining hosts, recovery mappings, deployment
-tracking, missing validation evidence and SHR-owned scaling exclusions require worker processing.
+Capacity differences, image-policy work, draining hosts, recovery mappings, deployment
+tracking and SHR-owned scaling exclusions require worker processing. Validation evidence and
+readiness remain mandatory for actual checkpointed replacement hosts, not untouched original
+same-image hosts.
 Maintenance requests and any shutdown-retention tags conservatively use the worker, including
 unregistered retained VMs, so cleanup and tag/power-state repair cannot be skipped.
 Configured host-tag repairs also require the worker. Read failures surface as errors, not an idle
 result. The worker refreshes inventory and rechecks every lifecycle guard; the preflight does not
 authorize mutations or relax readiness, including the active-scaling-plan requirement for standby.
+
+A worker can close a legacy no-work cycle only when no deployment/replacement scope, cleanup,
+recovery mappings, maintenance, retention or SHR-owned host protection remains. This does not
+force recreation of original hosts or mark them validated. Closing the no-work cycle lets the
+next scheduled initiation select a newer eligible image; real in-flight rollouts remain pinned.
+Current deployment-readiness checks require every checkpointed replacement name to register
+uniquely on the exact image and evaluate that cohort's health, scaling evidence and online floor.
+The independent fresh full-fleet deletion-capacity check is unchanged.
+
+Once an active engine pass has read inventory, its finalization emits one inventory/image
+snapshot even if it returns while waiting for deployment or readiness. These records do not
+turn a blocked pass into success. Failures still propagate, and idle reconciliation still does
+only the operation lookup. Native invocation telemetry remains the timer-health source.
 
 The first worker step checkpoints the selected old-host names, deployment ceiling and pool target.
 Subsequent planning uses the full inventory for capacity safety but restricts retirement to the

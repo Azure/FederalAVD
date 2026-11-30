@@ -321,9 +321,16 @@ function Test-ShrPoolIdle {
         -ScalingPlanTarget $scalingTarget -ReadOnly
     if ($plan.TotalSessionHostsToReplace -gt 0 -or $plan.PossibleDeploymentsCount -gt 0 -or
         $plan.PossibleSessionHostDeleteCount -gt 0) { return $false }
-    $readiness = Test-NewSessionHostsAvailable -ARMToken $armToken -SessionHosts $hosts `
-        -LatestImageVersion ([PSCustomObject]$LatestImageVersion) -ScalingPlanTarget $scalingTarget -ReadOnly
-    return $readiness.SafeToProceed -and -not $readiness.ValidationUpdatesRequired
+    # No replacement work is not a health certificate for the existing scaled-down fleet.
+    Write-ShrSettingsSnapshot
+    Write-ShrInventorySnapshot -Image ([PSCustomObject]$LatestImageVersion) -Metrics @{
+        TotalSessionHosts = $hosts.Count; EnabledForAutomation = $managedHosts.Count
+        TargetCount = $plan.TargetSessionHostCount; ToReplace = 0; ToReplacePercentage = 0
+        InDrain = 0; PendingDelete = 0; ShutdownRetention = 0; ToDeployNow = 0
+        RunningDeployments = 0; NewHostsAvailable = 0; NewHostsTotal = 0
+        NewHostsAvailablePct = 0; Status = 'NoReplacementWork'
+    }
+    return $true
 }
 
 function Test-ShrTemplateReferenceCorrection {
@@ -613,7 +620,8 @@ function Test-ShrImageChangeBoundary {
     $poolId = "/subscriptions/$(Read-FunctionAppSetting HostPoolSubscriptionId)/resourceGroups/$(Read-FunctionAppSetting HostPoolResourceGroupName)/providers/Microsoft.DesktopVirtualization/hostPools/$(Read-FunctionAppSetting HostPoolName)"
     $scaling = Get-ScalingPlanCurrentTarget -ARMToken $token -HostPoolResourceId $poolId
     $readiness = Test-NewSessionHostsAvailable -ARMToken $token -SessionHosts $hosts `
-        -LatestImageVersion ([PSCustomObject]$image) -ScalingPlanTarget $scaling -ReadOnly
+        -LatestImageVersion ([PSCustomObject]$image) -ScalingPlanTarget $scaling -ReadOnly `
+        -RequiredHostNames $names
     return $readiness.SafeToProceed -and -not $readiness.ValidationUpdatesRequired
 }
 

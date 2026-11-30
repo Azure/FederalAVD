@@ -69,8 +69,10 @@ configuration and detailed operator procedures.
 ### Performance & Efficiency Features
 
 An idle reconciler returns after an operation lookup. With no active operation, initiation uses
-read-only inventory, image, deployment and readiness checks to avoid creating an unnecessary
-operation. Active work reuses inventory where safe but refreshes evidence at safety gates.
+read-only inventory, image and deployment checks to avoid creating an unnecessary operation.
+An existing same-image fleet does not need SHR replacement-validation tags or all VMs online
+to have no replacement work. Scheduled idle assessments publish settings and inventory/image observations;
+active work refreshes evidence at safety gates.
 These reduce redundant work; this guide makes no benchmarked latency, API-reduction or cost-saving
 guarantee.
 
@@ -1322,9 +1324,10 @@ initiation tick. It uses the same Function App, identity, storage account and li
 batch still requires the initiation schedule. This is not a new image-validation add-on.
 
 When no operation is active, the timer first performs a read-only work assessment using the shared
-planner and readiness gates. An idle, healthy pool creates no operation.
+planner. An existing same-image pool with no replacement or SHR-owned recovery work creates no
+operation, even when autoscale has stopped hosts that lack SHR validation evidence.
 The reconciler performs only the operation lookup when no active work exists; it does not
-inventory the pool, select images or run the lifecycle engine. Pending capacity, validation,
+inventory the pool, select images or run the lifecycle engine. Pending capacity, replacement validation,
 handoff, deployment or recovery work still reaches the worker.
 Successful idle reconciliation emits no routine SHR application logs. State-read failures,
 active work and stopped-operation observations remain visible. Native Functions invocation
@@ -1332,9 +1335,22 @@ telemetry remains enabled and supplies the workbook's timer-health/frequency vie
 of an SHR timer message is not evidence that an idle worker failed to run.
 Maintenance requests and shutdown-retention inventory conservatively retain worker processing.
 Existing authorized operations resume on reconciliation ticks, independently of the initiation schedule.
-After deploying this behavior, verify a scheduled tick against an idle, validated pool logs
-`Host pool is idle` without a new operation. Then verify due capacity/image work
+After deploying this behavior, verify a scheduled tick against an existing scaled-down same-image
+pool logs `Host pool is idle` and inventory/image snapshots without a new operation. Then verify due capacity/image work
 starts a durable operation and active deployment/drain work continues between initiation ticks.
+
+An older no-work operation can finish on its next worker tick only when it has no checkpointed
+old-host scope, deployment intent/replacement names, recovery mappings, cleanup, maintenance,
+retention, or SHR-owned host protection. It does not wake, validate, or recreate original hosts.
+The next initiation tick can then select a newer eligible image. Installing SHR alone does not
+force same-image replacement; explicit capacity and image-policy changes still drive planning.
+Replacement registration/readiness checks use the checkpointed replacement names, not every
+original host sharing the image. Fresh full-fleet capacity checks still gate retirement.
+
+Republish the updated Template Spec and redeploy SHR with the same effective settings to apply
+the code fix to an existing app; a repository commit does not update deployed code. Preserve
+continuation/recovery state. Do not delete it or fabricate validation tags to bypass safety.
+Already stopped `NeedsAttention` operations still require the documented checked recovery.
 
 In **SideBySide**, that next scheduled batch does not have to wait for the previous old hosts to
 finish draining. Once the previous replacements are healthy, registered and handed back to
@@ -2388,7 +2404,10 @@ not bypassing safety checks. Holding initiation prevents new batch authority but
 already authorized deployment monitoring or retirement. See [two-timer operations](#two-timer-operations).
 
 **Last Reported Inventory** has its own freshness panel: idle reconciliation ticks are heartbeats, not
-fresh host inventories. Missing data, an old inventory, or an `UpToDate` action observation must
+fresh host inventories. Scheduled idle assessments publish observations, and active engine passes
+publish one inventory/image snapshot after inventory is available, including deployment/readiness
+waits and early returns. `NoReplacementWork` describes planning, not host health;
+`WaitingForHealth` remains incomplete. Missing data, an old inventory, or an `UpToDate` action observation must
 not be read as proof that the current pool is healthy or that a cycle is complete. Sampling and
 ingestion delays can leave gaps; expand the time range and consult correlated logs before
 recovery. New cycle views require the updated function code and workbook; historical untyped

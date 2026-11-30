@@ -61,6 +61,7 @@ Describe 'SHR read-only timer idle assessment' {
             Deployments = @{ RunningDeployments = @(); FailedDeployments = @() }
             ScalingTarget = [PSCustomObject]@{ Source = 'Disabled'; CapacityPercentage = $null }
             PowerStates = @{}
+            Snapshots = @()
         }
         foreach ($moduleName in @('SessionHostReplacer.Continuation', 'SessionHostReplacer.Planning', 'SessionHostReplacer.Lifecycle')) {
             Mock Read-FunctionAppSetting -ModuleName $moduleName {
@@ -100,6 +101,11 @@ Describe 'SHR read-only timer idle assessment' {
         Mock Get-VMPowerStates -ModuleName SessionHostReplacer.Planning { $global:shrIdleTest.PowerStates }
         Mock Get-VMPowerStates -ModuleName SessionHostReplacer.Lifecycle { $global:shrIdleTest.PowerStates }
         Mock Get-ShrWorkerState -ModuleName SessionHostReplacer.Planning { $null }
+        Mock Write-ShrInventorySnapshot -ModuleName SessionHostReplacer.Continuation {
+            param($Metrics, $Image)
+            $global:shrIdleTest.Snapshots += @{ Metrics = $Metrics; Image = $Image }
+        }
+        Mock Write-ShrSettingsSnapshot -ModuleName SessionHostReplacer.Continuation {}
     }
 
     AfterAll {
@@ -186,9 +192,10 @@ Describe 'SHR read-only timer idle assessment' {
         Invoke-IdleAssessment | Should -Be $false
     }
 
-    It 'hands off missing registrations or failed health checks' {
+    It 'does not confuse existing health failures with replacement work' {
         $global:shrIdleTest.Registrations[0].properties.sessionHostHealthCheckResults[0].healthCheckResult = 'HealthCheckFailed'
-        Invoke-IdleAssessment | Should -Be $false
+        Invoke-IdleAssessment | Should -Be $true
+        $global:shrIdleTest.Snapshots[0].Metrics.Status | Should -Be 'NoReplacementWork'
     }
 
     It 'hands off draining hosts' {
@@ -196,9 +203,10 @@ Describe 'SHR read-only timer idle assessment' {
         Invoke-IdleAssessment | Should -Be $false
     }
 
-    It 'hands off missing validation evidence without writing it in the timer' {
+    It 'does not require replacement validation evidence from existing same-image hosts' {
         $global:shrIdleTest.VMs[0].tags.AutoReplaceValidatedImage = ''
-        Invoke-IdleAssessment | Should -Be $false
+        Invoke-IdleAssessment | Should -Be $true
+        Assert-MockCalled Invoke-AzureRestMethod -ModuleName SessionHostReplacer.Lifecycle -Times 0 -Exactly -Scope It
     }
 
     It 'hands off SHR-owned scaling exclusions' {
@@ -235,13 +243,13 @@ Describe 'SHR read-only timer idle assessment' {
         Invoke-IdleAssessment | Should -Be $false
     }
 
-    It 'does not count a stopped host as ready when its scaling plan is disabled' {
+    It 'does not require a pre-existing stopped host online when no replacement work is due' {
         $global:shrIdleTest.Registrations[0].properties.status = 'Shutdown'
         $global:shrIdleTest.PowerStates[$global:shrIdleTest.VMs[0].id] = $true
-        Invoke-IdleAssessment | Should -Be $false
+        Invoke-IdleAssessment | Should -Be $true
     }
 
-    It 'accepts validated scalable standby only while the shared online floor is met' {
+    It 'assesses existing same-image inventory without imposing replacement-cohort readiness' {
         $standbyVM = $global:shrIdleTest.VMs[0] | ConvertTo-Json -Depth 20 | ConvertFrom-Json
         $standbyVM.name = 'avd-02'
         $standbyVM.id = $standbyVM.id.Replace('avd-01', 'avd-02')
@@ -256,7 +264,21 @@ Describe 'SHR read-only timer idle assessment' {
         $global:shrIdleTest.PowerStates[$standbyVM.id] = $true
         Invoke-IdleAssessment | Should -Be $true
         $global:shrIdleTest.ScalingTarget.CapacityPercentage = 100
+        Invoke-IdleAssessment | Should -Be $true
+    }
+
+    It 'publishes inventory for an unvalidated scaled-down existing pool and hands off a new image' {
+        $global:shrIdleTest.VMs[0].tags.AutoReplaceValidatedImage = ''
+        $global:shrIdleTest.Registrations[0].properties.status = 'Shutdown'
+        $global:shrIdleTest.ScalingTarget = [PSCustomObject]@{ Source = 'ScalingPlan'; CapacityPercentage = 10 }
+        Invoke-IdleAssessment | Should -Be $true
+        $global:shrIdleTest.Snapshots.Count | Should -Be 1
+        $global:shrIdleTest.Snapshots[0].Metrics.TotalSessionHosts | Should -Be 1
+        $global:shrIdleTest.Snapshots[0].Metrics.NewHostsTotal | Should -Be 0
+        Assert-MockCalled Write-ShrSettingsSnapshot -ModuleName SessionHostReplacer.Continuation -Times 1 -Exactly -Scope It
+        $global:shrIdleTest.Image.Version = '3.0.0'
         Invoke-IdleAssessment | Should -Be $false
+        Assert-MockCalled Save-DeploymentState -ModuleName SessionHostReplacer.Planning -Times 0 -Exactly -Scope It
     }
 }
 

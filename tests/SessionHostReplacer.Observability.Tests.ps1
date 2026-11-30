@@ -39,6 +39,49 @@ Describe 'SHR correlated cycle telemetry' {
         Remove-Module SessionHostReplacer -Force
     }
 
+    It 'emits workbook-compatible inventory and image records for a blocked active pass' {
+        Set-ShrLogContext -Trigger Reconciliation -Operation $global:shrTelemetryState
+        Write-ShrInventorySnapshot -State $global:shrTelemetryState `
+            -Image @{ Definition = '/galleries/gallery/images/avd'; Version = '2.0.0' } `
+            -Metrics @{
+                TotalSessionHosts = 3; EnabledForAutomation = 3; TargetCount = 3
+                ToReplace = 1; ToReplacePercentage = 33.3; InDrain = 0; PendingDelete = 0
+                ShutdownRetention = 0; ToDeployNow = 0; RunningDeployments = 0
+                NewHostsAvailable = 1; NewHostsTotal = 2; NewHostsAvailablePct = 50
+                NewHostsSafeToProceed = $false; Status = 'WaitingForHealth'
+            }
+        Write-ShrEvent -Event Waiting -State $global:shrTelemetryState
+        $metrics = @($global:shrTelemetryMessages | Where-Object { $_ -match 'METRICS \|' })
+        $metrics.Count | Should -Be 1
+        $metrics[0] | Should -Match 'Total: 3 \| Enabled: 3 \| Target: 3 \| ToReplace: 1'
+        $metrics[0] | Should -Match 'NewHosts: 1/2 \(50%\) Available \| LatestImage: 2\.0\.0 \| Status: WaitingForHealth'
+        @($global:shrTelemetryMessages | Where-Object { $_ -match 'IMAGE_INFO \| Type: Gallery.*Version: 2\.0\.0' }).Count | Should -Be 1
+        $waiting = @($global:shrTelemetryMessages | Where-Object { $_ -match 'SHR_EVENT \|' })[-1]
+        $waiting | Should -Match '"Phase":"WaitingForHealth"'
+        ($global:shrTelemetryMessages -join "`n") | Should -Not -Match 'SECRET-SHOULD-NOT-APPEAR'
+    }
+
+    It 'emits configuration even when a scheduled assessment needs no replacement operation' {
+        Mock Read-FunctionAppSetting -ModuleName SessionHostReplacer.Core {
+            param($SettingKey, [switch]$AsBoolean)
+            switch ($SettingKey) {
+                'HostPoolName' { 'pool' }
+                'ReplacementMode' { 'SideBySide' }
+                'TargetSessionHostCount' { 0 }
+                'EnableProgressiveScaleUp' { $false }
+                'EnableShutdownRetention' { $false }
+                'IncludeExcludedImageVersions' { $false }
+                default { 10 }
+            }
+        }
+        Write-ShrSettingsSnapshot
+        $settings = @($global:shrTelemetryMessages | Where-Object { $_ -match 'SETTINGS \|' })
+        $settings.Count | Should -Be 1
+        $settings[0] | Should -Match 'ReplacementMode: SideBySide'
+        $settings[0] | Should -Match 'TargetSessionHostCount: Auto'
+        $settings[0] | Should -Match 'IncludeExcludedImageVersions: False'
+    }
+
     It 'keeps ordinary messages readable without repeating structured correlation' {
         Set-ShrLogContext -Trigger Reconciliation -Operation $global:shrTelemetryState
         Write-LogEntry -Message 'Deploying {0} replacement hosts.' -StringValues 2
@@ -786,12 +829,14 @@ Describe 'SHR workbook cycle tracing contract' {
     It 'retains the legacy dashboard snapshots at Information despite quieter diagnostics' {
         $tokens = $null
         $errors = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $shrRoot 'functions\run.ps1'), [ref]$tokens, [ref]$errors)
-        $commands = @($ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -eq 'Write-LogEntry'
-        }, $true))
+        $commands = @(foreach ($path in @('functions\run.ps1', 'functions\Modules\SessionHostReplacer\SessionHostReplacer.Core.psm1')) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $shrRoot $path), [ref]$tokens, [ref]$errors)
+            $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -eq 'Write-LogEntry'
+            }, $true)
+        })
         foreach ($prefix in @('SETTINGS \|', 'IMAGE_INFO \|', 'METRICS \|', 'ACTION \|')) {
             $snapshots = @($commands | Where-Object { $_.Extent.Text -match $prefix })
             $snapshots.Count | Should -BeGreaterThan 0
