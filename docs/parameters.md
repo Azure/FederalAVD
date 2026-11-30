@@ -16,7 +16,7 @@ Image Validation builds its own runtime settings; it does not expose naming
 conventions or an additional app-settings parameter.
 
 The [FSLogix Profile Management configuration reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
-covers `fileShareName` (default `profile-containers`; use `profilecontainers` explicitly for legacy shares). Set it through the Portal's
+covers `fileShareName` (compatibility default `profilecontainers`; set `profile-containers` explicitly for current host-pool shares). Set it through the Portal's
 **Script > Settings** or a deployment parameter to select one existing Azure Files
 share name across all configured subscriptions and storage accounts.
 
@@ -212,10 +212,18 @@ Session Host Replacer retains its [typed networking contract](#typed-networking-
 Shared Services retains [flat networking parameters with private defaults](#shared-services-subnet-placement-by-ownership).
 Other add-ons and Host Pool PoC retain their existing flat contracts.
 
-FSLogix Storage, Host Pool PoC, Image Validation, and FSLogix Profile Management
+FSLogix Storage, Host Pool PoC, and Image Validation
 use independent networking policies per service family. Each policy applies only
 to resources created by the deployment, not adopted resources, AVD connection/feed
 access, Recovery Services vaults, NetApp Files, or monitoring.
+
+FSLogix Profile Management retains its original `endpointType` (`private`, `service`,
+`public`), `subnetResourceId`, `functionAppDelegatedSubnetResourceId`, and
+`azureBlobPrivateDnsZoneResourceId` / `azureFunctionAppPrivateDnsZoneResourceId` /
+`azureKeyVaultPrivateDnsZoneResourceId` inputs. Its parent translates those inputs
+to the current shared modules. See its
+[networking and compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
+for mode-specific requirements and parameter-file migration.
 
 | Setting | Storage | Key Vault | Function App inbound |
 | --- | --- | --- | --- |
@@ -595,12 +603,15 @@ traffic; there is no topology-based fallback to unrestricted access.
 
 Function **inbound** subnet rules are independent of outbound VNet integration.
 To let an integrated Function reach storage, include its outbound integration subnet
-in the storage allowlist. FSLogix Profile Management's runtime-storage selector does
-not authorize access to existing profile shares: their owner must allow that same
-outbound subnet on every target profile account separately. Select outbound VNet
+in the storage allowlist. Select outbound VNet
 integration independently of the Function's inbound public mode and private
 endpoints. Selecting integration does not implicitly authorize its subnet in the
 runtime Storage allowlist.
+
+FSLogix Profile Management is the legacy-interface exception: its `service` mode
+explicitly passes both selected subnets to the shared runtime Storage and inbound
+Function App allowlists. This does not authorize access to existing profile shares;
+their owner must allow the outbound integration subnet on each target account.
 
 The disposable Host Pool PoC owns its new host subnet. When restricted storage is
 selected, it enables `Microsoft.Storage` on that new subnet, includes it in the

@@ -5,7 +5,6 @@ BeforeDiscovery {
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Step = 'zeroTrust'; Services = @('storage') }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'infrastructure'; Services = @('storage', 'functionApp') }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
-        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
     $matrixCases = @(0..31 | ForEach-Object {
@@ -28,7 +27,6 @@ BeforeAll {
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Step = 'zeroTrust'; Services = @('storage') }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'infrastructure'; Services = @('storage', 'functionApp') }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
-        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
     $matrixCases = @(0..31 | ForEach-Object {
