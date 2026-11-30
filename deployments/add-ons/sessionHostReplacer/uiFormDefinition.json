@@ -2862,6 +2862,146 @@
               ]
             },
             {
+              "name": "enableVnetIntegration",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Enable Function App outbound VNet integration",
+              "defaultValue": true,
+              "visible": "[not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]"
+            },
+            {
+              "name": "virtualNetworksApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[not(empty(steps('basics').subscription.id))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]"
+              }
+            },
+            {
+              "name": "virtualNetwork",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Virtual Network",
+              "visible": "[or(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true)))]",
+              "multiLine": true,
+              "toolTip": "Select the virtual network to which the function app will be integrated. The list is filtered based on the subscription and location selected on the 'Deployment Basics' page.",
+              "constraints": {
+                "allowedValues": "[if(empty(steps('infrastructure').virtualNetworksApi.value), parse('[]'), map(filter(steps('infrastructure').virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
+                "required": true
+              }
+            },
+            {
+              "name": "subnetsApi",
+              "condition": "[and(or(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true))), not(empty(steps('infrastructure').virtualNetwork.id)))]",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "GET",
+                "path": "[concat(if(empty(steps('infrastructure').virtualNetwork.id), steps('basics').subscription.id, steps('infrastructure').virtualNetwork.id), '/subnets?api-version=2022-05-01')]"
+              }
+            },
+            {
+              "name": "functionAppOutboundSubnet",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Function App Outbound subnet",
+              "toolTip": "Select an existing subnet for function App Outbound access. This subnet must have a delegation for Microsoft.Web/serverFarms.",
+              "constraints": {
+                "required": true,
+                "allowedValues": "[if(empty(steps('infrastructure').subnetsApi.value), parse('[]'), map(filter(steps('infrastructure').subnetsApi.value, (snet) => if(empty(snet.properties.delegations), false, not(empty(filter(snet.properties.delegations, (del) => equals(del.properties.serviceName, 'Microsoft.Web/serverFarms')))))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}'))))]"
+              },
+              "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true))]"
+            },
+            {
+              "name": "privateEndpointSubnets",
+              "type": "Microsoft.Common.Section",
+              "label": "Shared Private Endpoint Placement",
+              "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]",
+              "elements": [
+                {
+                  "name": "privateEndpointSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Private endpoint subnet",
+                  "defaultValue": "",
+                  "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]",
+                  "toolTip": "Choose an existing nondelegated subnet. Function outbound integration requires a separate delegated subnet.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').subnetsApi.value), parse('[]'), map(filter(steps('infrastructure').subnetsApi.value, (snet) => and(empty(snet.properties.delegations), not(equals(snet.id, steps('infrastructure').functionAppOutboundSubnet)))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}'))))]"
+                  }
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate with Azure Private DNS",
+                  "defaultValue": true,
+                  "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]"
+                },
+                {
+                  "name": "externalDnsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "If Azure Private DNS integration is disabled, provide DNS records through your approved DNS or policy process. Private endpoints alone do not configure client name resolution."
+                  },
+                  "visible": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, false))]"
+                },
+                {
+                  "name": "privateDnsSubscription",
+                  "type": "Microsoft.Common.SubscriptionSelector",
+                  "resourceProviders": [
+                    "Microsoft.Network"
+                  ],
+                  "visible": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]"
+                },
+                {
+                  "name": "privateDnsZonesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true), not(empty(steps('infrastructure').privateEndpointSubnets.privateDnsSubscription.subscriptionId)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('infrastructure').privateEndpointSubnets.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                  }
+                },
+                {
+                  "name": "blobPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Blob private DNS zone",
+                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                },
+                {
+                  "name": "tablePrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Table private DNS zone",
+                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                },
+                {
+                  "name": "websitesPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Function App private DNS zone",
+                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                }
+              ]
+            },
+            {
               "name": "serviceEndpointVirtualNetworksApi",
               "type": "Microsoft.Solutions.ArmApiControl",
               "condition": "[not(empty(steps('basics').subscription.id))]",
@@ -3285,146 +3425,6 @@
                     "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
                   },
                   "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(empty(if(empty(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs)), parse('[]'), filter(map(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs), (item) => item.ipAddress), (ip) => not(empty(ip))))), empty(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), parse('[]'), if(empty(steps('infrastructure').functionAppServiceEndpointAccess.functionAppServiceEndpointSubnets), parse('[]'), filter(steps('infrastructure').functionAppServiceEndpointAccess.functionAppServiceEndpointSubnets, (id) => not(empty(id))))))), false)]"
-                }
-              ]
-            },
-            {
-              "name": "enableVnetIntegration",
-              "type": "Microsoft.Common.CheckBox",
-              "label": "Enable Function App outbound VNet integration",
-              "defaultValue": true,
-              "visible": "[not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]"
-            },
-            {
-              "name": "virtualNetworksApi",
-              "type": "Microsoft.Solutions.ArmApiControl",
-              "condition": "[not(empty(steps('basics').subscription.id))]",
-              "request": {
-                "method": "GET",
-                "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]"
-              }
-            },
-            {
-              "name": "virtualNetwork",
-              "type": "Microsoft.Common.DropDown",
-              "label": "Virtual Network",
-              "visible": "[or(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true)))]",
-              "multiLine": true,
-              "toolTip": "Select the virtual network to which the function app will be integrated. The list is filtered based on the subscription and location selected on the 'Deployment Basics' page.",
-              "constraints": {
-                "allowedValues": "[if(empty(steps('infrastructure').virtualNetworksApi.value), parse('[]'), map(filter(steps('infrastructure').virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
-                "required": true
-              }
-            },
-            {
-              "name": "subnetsApi",
-              "condition": "[and(or(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true))), not(empty(steps('infrastructure').virtualNetwork.id)))]",
-              "type": "Microsoft.Solutions.ArmApiControl",
-              "request": {
-                "method": "GET",
-                "path": "[concat(if(empty(steps('infrastructure').virtualNetwork.id), steps('basics').subscription.id, steps('infrastructure').virtualNetwork.id), '/subnets?api-version=2022-05-01')]"
-              }
-            },
-            {
-              "name": "functionAppOutboundSubnet",
-              "type": "Microsoft.Common.DropDown",
-              "label": "Function App Outbound subnet",
-              "toolTip": "Select an existing subnet for function App Outbound access. This subnet must have a delegation for Microsoft.Web/serverFarms.",
-              "constraints": {
-                "required": true,
-                "allowedValues": "[if(empty(steps('infrastructure').subnetsApi.value), parse('[]'), map(filter(steps('infrastructure').subnetsApi.value, (snet) => if(empty(snet.properties.delegations), false, not(empty(filter(snet.properties.delegations, (del) => equals(del.properties.serviceName, 'Microsoft.Web/serverFarms')))))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}'))))]"
-              },
-              "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true))]"
-            },
-            {
-              "name": "privateEndpointSubnets",
-              "type": "Microsoft.Common.Section",
-              "label": "Shared Private Endpoint Placement",
-              "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]",
-              "elements": [
-                {
-                  "name": "privateEndpointSubnet",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Private endpoint subnet",
-                  "defaultValue": "",
-                  "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]",
-                  "toolTip": "Choose an existing nondelegated subnet. Function outbound integration requires a separate delegated subnet.",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(steps('infrastructure').subnetsApi.value), parse('[]'), map(filter(steps('infrastructure').subnetsApi.value, (snet) => and(empty(snet.properties.delegations), not(equals(snet.id, steps('infrastructure').functionAppOutboundSubnet)))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}'))))]"
-                  }
-                },
-                {
-                  "name": "enablePrivateDNSIntegration",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Integrate with Azure Private DNS",
-                  "defaultValue": true,
-                  "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]"
-                },
-                {
-                  "name": "externalDnsInfo",
-                  "type": "Microsoft.Common.InfoBox",
-                  "options": {
-                    "style": "Warning",
-                    "text": "If Azure Private DNS integration is disabled, provide DNS records through your approved DNS or policy process. Private endpoints alone do not configure client name resolution."
-                  },
-                  "visible": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, false))]"
-                },
-                {
-                  "name": "privateDnsSubscription",
-                  "type": "Microsoft.Common.SubscriptionSelector",
-                  "resourceProviders": [
-                    "Microsoft.Network"
-                  ],
-                  "visible": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]"
-                },
-                {
-                  "name": "privateDnsZonesApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true), not(empty(steps('infrastructure').privateEndpointSubnets.privateDnsSubscription.subscriptionId)))]",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat('/subscriptions/', steps('infrastructure').privateEndpointSubnets.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-                  }
-                },
-                {
-                  "name": "blobPrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "filter": true,
-                  "label": "Blob private DNS zone",
-                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
-                  "multiLine": true,
-                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
-                  }
-                },
-                {
-                  "name": "tablePrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "filter": true,
-                  "label": "Table private DNS zone",
-                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => zone.name))))]",
-                  "multiLine": true,
-                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
-                  }
-                },
-                {
-                  "name": "websitesPrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "filter": true,
-                  "label": "Function App private DNS zone",
-                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => zone.name))))]",
-                  "multiLine": true,
-                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
-                  }
                 }
               ]
             }

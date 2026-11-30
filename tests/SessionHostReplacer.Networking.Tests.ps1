@@ -81,10 +81,13 @@ Describe 'Session Host Replacer typed networking' {
         $sections.privateEndpointSubnets.elements.name | Should -Contain 'enablePrivateDNSIntegration'
         $step = $form.view.properties.steps | Where-Object name -eq infrastructure
         $order = @($step.elements.name)
-        [array]::IndexOf($order, 'paasConnectivity') | Should -BeLessThan ([array]::IndexOf($order, 'storageServiceEndpointAccess'))
-        [array]::IndexOf($order, 'storageServiceEndpointAccess') | Should -BeLessThan ([array]::IndexOf($order, 'functionAppServiceEndpointAccess'))
-        [array]::IndexOf($order, 'functionAppServiceEndpointAccess') | Should -BeLessThan ([array]::IndexOf($order, 'functionAppOutboundSubnet'))
+        [array]::IndexOf($order, 'paasConnectivity') | Should -BeLessThan ([array]::IndexOf($order, 'enableVnetIntegration'))
+        [array]::IndexOf($order, 'enableVnetIntegration') | Should -BeLessThan ([array]::IndexOf($order, 'virtualNetwork'))
+        [array]::IndexOf($order, 'virtualNetwork') | Should -BeLessThan ([array]::IndexOf($order, 'subnetsApi'))
+        [array]::IndexOf($order, 'subnetsApi') | Should -BeLessThan ([array]::IndexOf($order, 'functionAppOutboundSubnet'))
         [array]::IndexOf($order, 'functionAppOutboundSubnet') | Should -BeLessThan ([array]::IndexOf($order, 'privateEndpointSubnets'))
+        [array]::IndexOf($order, 'privateEndpointSubnets') | Should -BeLessThan ([array]::IndexOf($order, 'storageServiceEndpointAccess'))
+        [array]::IndexOf($order, 'storageServiceEndpointAccess') | Should -BeLessThan ([array]::IndexOf($order, 'functionAppServiceEndpointAccess'))
         Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Custom'
         Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs" @(@{ ipAddress = '198.51.100.10' })
         foreach ($storagePrivate in @($false, $true)) {
@@ -123,6 +126,26 @@ Describe 'Session Host Replacer typed networking' {
                     }
                 }
             }
+        }
+    }
+
+    It 'retains private integration requirements and optional restricted integration before service access' {
+        $sections.enableVnetIntegration.defaultValue | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $null
+        (Invoke-CuiExpression $sections.enableVnetIntegration.visible $fixture) | Should -BeFalse
+        (Invoke-CuiExpression $sections.virtualNetwork.visible $fixture) | Should -BeTrue
+        (Invoke-CuiExpression $sections.functionAppOutboundSubnet.visible $fixture) | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').virtualNetwork.id" ''
+        (Invoke-CuiExpression $sections.subnetsApi.condition $fixture) | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').virtualNetwork.id" '/placement/vnet'
+        (Invoke-CuiExpression $sections.subnetsApi.condition $fixture) | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
+        (Invoke-CuiExpression $sections.enableVnetIntegration.visible $fixture) | Should -BeTrue
+        foreach ($enabled in @($false, $true)) {
+            Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $enabled
+            (Invoke-CuiExpression $sections.virtualNetwork.visible $fixture) | Should -Be $enabled
+            (Invoke-CuiExpression $sections.functionAppOutboundSubnet.visible $fixture) | Should -Be $enabled
+            (Invoke-CuiExpression $sections.subnetsApi.condition $fixture) | Should -Be $enabled
         }
     }
 

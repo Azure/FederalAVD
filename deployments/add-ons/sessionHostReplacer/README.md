@@ -594,7 +594,11 @@ and the exported parameter objects in the live sandbox.
 | Advanced configuration | Initially private endpoints plus restricted public access; independent settings | Initially private endpoint plus restricted public IP/CIDR access; independent settings |
 
 Omitted backend defaults are public access `Disabled` and private endpoints `true`.
-The shared connectivity selector appears first. **Runtime Storage Network Access** and
+The shared connectivity selector appears first, followed by outbound integration, the VNet,
+and applicable outbound/private-endpoint subnet and DNS selections. Private connectivity
+requires outbound integration; public scenarios retain the default-enabled optional integration
+choice. Network placement is selected before configuring service access.
+**Runtime Storage Network Access** and
 **Function App Network Access** each combine the conditional private-endpoint choice,
 public-access mode, and allowed IP/subnet sources without separate Private/Public/Source headings.
 Outbound integration remains separate. **Shared Private Endpoint Placement** combines the
