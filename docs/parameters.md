@@ -212,7 +212,7 @@ Session Host Replacer retains its [typed networking contract](#typed-networking-
 Shared Services retains [flat networking parameters with private defaults](#shared-services-subnet-placement-by-ownership).
 Other add-ons and Host Pool PoC retain their existing flat contracts.
 
-FSLogix Storage, Host Pool PoC, and Image Validation
+FSLogix Storage and Host Pool PoC
 use independent networking policies per service family. Each policy applies only
 to resources created by the deployment, not adopted resources, AVD connection/feed
 access, Recovery Services vaults, NetApp Files, or monitoring.
@@ -224,6 +224,13 @@ FSLogix Profile Management retains its original `endpointType` (`private`, `serv
 to the current shared modules. See its
 [networking and compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
 for mode-specific requirements and parameter-file migration.
+
+Image Validation likewise retains its original 43-parameter interface:
+`endpointType` (`private`, `service`, `public`), `subnetResourceId`,
+`functionAppDelegatedSubnetResourceId`, and the same three `azure*` DNS names.
+Its required VM subnet is also the private endpoint subnet in private mode.
+The parent translates these inputs without changing shared modules or the timer.
+See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
 
 | Setting | Storage | Key Vault | Function App inbound |
 | --- | --- | --- | --- |
@@ -608,9 +615,10 @@ integration independently of the Function's inbound public mode and private
 endpoints. Selecting integration does not implicitly authorize its subnet in the
 runtime Storage allowlist.
 
-FSLogix Profile Management is the legacy-interface exception: its `service` mode
+FSLogix Profile Management and Image Validation are legacy-interface exceptions: their `service` mode
 explicitly passes both selected subnets to the shared runtime Storage and inbound
-Function App allowlists. This does not authorize access to existing profile shares;
+Function App allowlists. Image Validation retains only its VM subnet in the
+encryption-vault allowlist. This does not authorize access to existing profile shares;
 their owner must allow the outbound integration subnet on each target account.
 
 The disposable Host Pool PoC owns its new host subnet. When restricted storage is
