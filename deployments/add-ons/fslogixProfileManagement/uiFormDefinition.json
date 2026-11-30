@@ -1207,6 +1207,22 @@
                                     }
                                 },
                                 {
+                                    "name": "fileShareName",
+                                    "type": "Microsoft.Common.TextBox",
+                                    "label": "FSLogix profile file share name",
+                                    "defaultValue": "profile-containers",
+                                    "toolTip": "Existing Azure Files share to manage in each storage account in the selected subscriptions. Accounts without this exact share name are skipped.",
+                                    "constraints": {
+                                        "required": true,
+                                        "validations": [
+                                            {
+                                                "regex": "^(?=.{3,63}$)[a-z0-9]+(?:-[a-z0-9]+)*$",
+                                                "message": "Use 3-63 lowercase letters, numbers, or single hyphens; start and end with a letter or number."
+                                            }
+                                        ]
+                                    }
+                                },
+                                {
                                     "name": "days",
                                     "type": "Microsoft.Common.Slider",
                                     "label": "Delete Older Than Days",
@@ -1469,6 +1485,7 @@
                 "websitesPrivateDnsZoneResourceId": "[if(and(true, and(steps('functionApp').functionAppPrivateNetworking.functionAppPrivateEndpoint, steps('functionApp').functionAppPrivateNetworking.enablePrivateDNSIntegration)), steps('functionApp').functionAppPrivateNetworking.websitesPrivateDnsZone, '')]",
                 "vaultPrivateDnsZoneResourceId": "[if(and(true, and(steps('functionApp').keyVaultPrivateNetworking.keyVaultPrivateEndpoint, steps('functionApp').keyVaultPrivateNetworking.enablePrivateDNSIntegration)), steps('functionApp').keyVaultPrivateNetworking.vaultPrivateDnsZone, '')]",
                 "deleteOlderThanDays": "[steps('script').settings.days]",
+                "fileShareName": "[steps('script').settings.fileShareName]",
                 "functionAppDelegatedSubnetResourceId": "[if(steps('functionApp').networkSettings.enableVnetIntegration, steps('functionApp').networkSettings.delegatedSubnet, '')]",
                 "functionAppName": "[steps('namingAndTags').naming.functionApp]",
                 "keyVaultName": "[steps('namingAndTags').naming.keyVault]",

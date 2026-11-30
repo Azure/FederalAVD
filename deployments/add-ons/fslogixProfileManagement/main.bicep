@@ -49,6 +49,11 @@ param vaultPrivateDnsZoneResourceId string = ''
 param deleteOlderThanDays int = 60
 
 
+@description('Optional. Existing Azure Files share name to manage in each target storage account.')
+@minLength(3)
+@maxLength(63)
+param fileShareName string = 'profile-containers'
+
 @description('Optional. Resource ID for the delegated subnet used for outbound connectivity from the function app.')
 param functionAppDelegatedSubnetResourceId string = ''
 
@@ -248,6 +253,10 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
       {
         name: 'DeleteOlderThanDays'
         value: string(deleteOlderThanDays)
+      }
+      {
+        name: 'FileShareName'
+        value: fileShareName
       }
       {
         name: 'ResourceManagerUrl'
