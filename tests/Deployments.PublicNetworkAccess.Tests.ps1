@@ -21,6 +21,7 @@ BeforeDiscovery {
 
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
+    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     $formCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Step = 'operations'; Services = @('keyVault') }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Step = 'storageAccounts'; Services = @('storage') }
@@ -51,13 +52,13 @@ Describe 'Service-family public-access Portal contracts' {
         $stepControl = $form.view.properties.steps | Where-Object name -eq $Step
         if ($Directory -eq 'sharedServices') {
             $section = $stepControl.elements | Where-Object name -eq permittedIPsSection
-            $endpoint = $section.elements | Where-Object name -eq networkAccess
+            $endpoint = $section.elements | Where-Object name -eq keyVaultPrivateEndpoint
             $control = $section.elements | Where-Object name -eq paasPublicNetworkAccess
-            $endpoint.defaultValue | Should -Be 'Private Endpoint'
+            $endpoint.defaultValue | Should -Be 'Yes'
             $control.type | Should -Be 'Microsoft.Common.DropDown'
             @($control.constraints.allowedValues.value) | Should -Be @('Disabled', 'EnabledWithRestrictions', 'Enabled')
             @($control.constraints.allowedValues.label) | Should -Be @('Disabled', 'Enabled with restrictions', 'Enabled')
-            $control.defaultValue | Should -Be "[if(equals(steps('operations').permittedIPsSection.networkAccess, 'PrivateEndpoint'), 'Disabled', 'Enabled')]"
+            $control.defaultValue | Should -Be 'Enabled with restrictions'
             $template.parameters.privateEndpoint.defaultValue | Should -BeTrue
             $template.parameters.paasPublicNetworkAccess.defaultValue | Should -Be 'Disabled'
             $template.parameters.permittedIPs.type | Should -Be 'array'
@@ -66,7 +67,7 @@ Describe 'Service-family public-access Portal contracts' {
             $form.view.outputs.parameters.keyVaultServiceEndpointSubnetResourceIds | Should -Match 'EnabledWithRestrictions'
             foreach ($mode in @('Disabled', 'Restricted', 'Enabled')) {
                 $text = $section.elements | Where-Object name -eq "permittedIPs${mode}Info"
-                $text.type | Should -Be 'Microsoft.Common.TextBlock'
+                $text.type | Should -Be $(if ($mode -eq 'Enabled') { 'Microsoft.Common.InfoBox' } else { 'Microsoft.Common.TextBlock' })
                 $text.options.text | Should -Not -Match '^\['
             }
             $form.view.outputs.parameters.ContainsKey('paasNetworking') | Should -BeFalse
@@ -75,9 +76,30 @@ Describe 'Service-family public-access Portal contracts' {
             }
             return
         }
+        if ($Directory -eq 'imageManagement') {
+            $section = $stepControl.elements | Where-Object name -eq paasConnectivity
+            $topology = $section.elements | Where-Object name -eq storagePrivateEndpoint
+            $control = $section.elements | Where-Object name -eq paasPublicNetworkAccess
+            $topology.defaultValue | Should -Be 'Yes'
+            ($topology.constraints.allowedValues.value -join ',') | Should -Be 'True,False'
+            ($control.constraints.allowedValues.value -join ',') | Should -Be 'Disabled,EnabledWithRestrictions,Enabled'
+            ($control.constraints.allowedValues.label -join ',') | Should -Be 'Disabled,Enabled with restrictions,Enabled'
+            $mode = $template.definitions[$template.parameters.paasPublicNetworkAccess.'$ref'.Replace('#/definitions/', '')]
+            $mode.allowedValues | Should -Contain 'Auto'
+            $template.parameters.paasPublicNetworkAccess.defaultValue | Should -Be 'Auto'
+            foreach ($name in @('storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
+                $template.parameters[$name].type | Should -Be 'array'
+                $form.view.outputs.parameters[$name] | Should -Match 'EnabledWithRestrictions'
+            }
+            foreach ($name in $form.view.outputs.parameters.Keys) {
+                $template.parameters.ContainsKey($name) | Should -BeTrue
+            }
+            return
+        }
         $hostPoolForm = $Directory -in @('hostpools', 'automatedHostPools')
         foreach ($service in $Services) {
-            $publicSection = if ($hostPoolForm) { "${service}Networking" } else { "${service}PublicNetworking" }
+            $consolidated = $Directory -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer')
+            $publicSection = if ($consolidated) { "${service}ServiceEndpointAccess" } elseif ($hostPoolForm) { "${service}Networking" } else { "${service}PublicNetworking" }
             $sourcesSection = if ($hostPoolForm) { "${service}Networking" } else { "${service}ServiceEndpointAccess" }
             $public = $stepControl.elements | Where-Object name -eq $publicSection
             $allowed = $stepControl.elements | Where-Object name -eq $sourcesSection
@@ -85,7 +107,7 @@ Describe 'Service-family public-access Portal contracts' {
             $control.type | Should -Be 'Microsoft.Common.DropDown'
             ($control.constraints.allowedValues.value -join ',') | Should -Be 'Disabled,EnabledWithRestrictions,Enabled'
             ($control.constraints.allowedValues.label -join ',') | Should -Be 'Disabled,Enabled with restrictions,Enabled'
-            $control.defaultValue | Should -Be 'Disabled'
+            $control.defaultValue | Should -Be $(if ($Directory -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer')) { 'Enabled with restrictions' } else { 'Disabled' })
             $control.constraints.required | Should -BeTrue
             if ($Directory -eq 'imageManagement') {
                 $mode = $template.definitions[$template.parameters.paasPublicNetworkAccess.'$ref'.Replace('#/definitions/', '')]
@@ -117,13 +139,18 @@ Describe 'Service-family public-access Portal contracts' {
             if ($Directory -eq 'imageManagement') {
                 $form.view.outputs.parameters.storagePermittedIPs | Should -Match 'EnabledWithRestrictions'
                 $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds | Should -Match 'EnabledWithRestrictions'
+            } elseif ($Directory -eq 'add-ons\fslogixStorage') {
+                $form.view.outputs.parameters.storagePermittedIPs | Should -Match 'EnabledWithRestrictions'
+                $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds | Should -Match 'EnabledWithRestrictions'
             } else {
                 $form.view.outputs.parameters["${service}PermittedIPs"] | Should -Not -Match 'PublicNetworkAccess|PrivateEndpoint'
                 $form.view.outputs.parameters["${service}ServiceEndpointSubnetResourceIds"] | Should -Not -Match 'PublicNetworkAccess|PrivateEndpoint'
             }
             $modeRef = "steps('$Step').${service}PublicNetworking.${service}PublicNetworkAccess"
+            if ($consolidated) { $modeRef = "steps('$Step').${service}ServiceEndpointAccess.${service}PublicNetworkAccess" }
+            $scenarioRef = if ($Directory -eq 'add-ons\fslogixStorage') { "steps('$Step').storageServiceEndpointAccess.scenario" } else { "steps('$Step').paasConnectivity.scenario" }
             if ($Directory -in @('hostpools', 'automatedHostPools', 'imageManagement', 'sharedServices', 'add-ons\sessionHostReplacer', 'add-ons\fslogixStorage')) {
-                $modeRef = "if(equals(steps('$Step').paasConnectivity.scenario, 'Custom'), $modeRef, if(equals(steps('$Step').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled'))"
+                $modeRef = "if(equals($scenarioRef, 'Custom'), $modeRef, if(equals($scenarioRef, 'Restricted'), 'EnabledWithRestrictions', if(equals($scenarioRef, 'Public'), 'Enabled', 'Disabled')))"
             }
             foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
                 $text = $public.elements | Where-Object name -eq "publicAccess${mode}Info"
@@ -137,6 +164,14 @@ Describe 'Service-family public-access Portal contracts' {
                     $text.visible | Should -Match ([regex]::Escape("steps('$Step').${service}Networking.${service}PublicNetworkAccess"))
                     $text.visible | Should -Match "scenario, 'Custom'"
                     $text.visible | Should -Match "'$mode'\)\)\]"
+                } elseif ($consolidated) {
+                    $text.visible | Should -Match ([regex]::Escape("equals($modeRef, '$mode')"))
+                    foreach ($selected in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
+                        $state = @{ storage = @{ storageService = 'AzureFiles' } }
+                        Set-CuiValue $state $scenarioRef 'Custom'
+                        Set-CuiValue $state "steps('$Step').${service}ServiceEndpointAccess.${service}PublicNetworkAccess" $selected
+                        (Invoke-CuiExpression $text.visible $state) | Should -Be ($selected -eq $mode)
+                    }
                 } else {
                     $text.visible | Should -Be "[equals($modeRef, '$mode')]"
                 }

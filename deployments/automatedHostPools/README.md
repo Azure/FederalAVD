@@ -615,8 +615,13 @@ even when optional PaaS DNS integration is disabled; other namespaces then requi
 Hidden/inactive PaaS subnet and zone values export empty strings.
 
 Restricted mode, IP/service-endpoint allowlists and Custom per-resource networking are not
-supported here. Configure them through [Shared Services](../sharedServices/README.md) and/or
-[FSLogix Storage](../add-ons/fslogixStorage/README.md), then adopt their outputs. Simple resources,
+supported here. Configure advanced Key Vault access through
+[Shared Services](../sharedServices/README.md). For advanced FSLogix Azure Files storage access,
+deploy the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md) first, even for one pool,
+then select existing storage instead of deploying FSLogix storage inline. Pass its Profile and
+applicable Office account outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds`
+inputs; preserve shard order and supply remote arrays separately when using Cloud Cache.
+Adopting storage does not modify its networking or add host subnets to its allowlists. Simple resources,
 including eligible CMK resources, can still be created inline. Automated has no Disk Access
 endpoint workflow; `disableManagedDiskPublicNetworkAccess` remains an independent policy setting.
 

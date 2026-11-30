@@ -654,8 +654,13 @@ New Backup endpoints always require their Backup zone, even with optional DNS in
 Backup and Disk Access share the Blob zone selection.
 
 IP/service-endpoint allowlists, Restricted mode, and Custom per-resource networking are not
-supported at this entry. Configure these through [Shared Services](../sharedServices/README.md)
-and/or [FSLogix Storage](../add-ons/fslogixStorage/README.md), then adopt their resources.
+supported at this entry. Configure advanced Key Vault access through
+[Shared Services](../sharedServices/README.md). For advanced FSLogix Azure Files storage access,
+deploy the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md) first, even for one pool,
+then select existing storage instead of deploying FSLogix storage inline. Pass its Profile and
+applicable Office account outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds`
+inputs; preserve shard order and supply remote arrays separately when using Cloud Cache.
+Adopting storage does not modify its networking or add host subnets to its allowlists.
 Only advanced resources need predeployment; ordinary inline and CMK paths remain available.
 
 AVD Private Link retains independent route/public-access settings and three explicit subnet

@@ -7,84 +7,143 @@ BeforeAll {
     $locationsPath = Join-Path $repoRoot 'deployments\shared\data\locations.json'
 }
 
-Describe 'Image Management Portal deployment patterns' {
+Describe 'Image Management main-style Portal resource selection' {
     BeforeAll {
         . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json -AsHashtable
         $parameters = $form.view.outputs.parameters
-        $pattern = (($form.view.properties.steps | Where-Object name -eq 'basics').elements |
-            Where-Object name -eq 'deploymentPattern')
+        $basics = $form.view.properties.steps | Where-Object name -eq 'basics'
+        $storage = $form.view.properties.steps | Where-Object name -eq 'storageAccounts'
+        $build = $form.view.properties.steps | Where-Object name -eq 'imageBuildRg'
         $arm = Get-Content -LiteralPath $armPath -Raw | ConvertFrom-Json -AsHashtable
     }
 
-    It 'keeps custom image builds as the default without changing ARM defaults or parameter names' {
-        $pattern.defaultValue | Should -Be 'Custom image builds'
-        $pattern.defaultValue | Should -BeIn $pattern.constraints.allowedValues.label
-        ($pattern.constraints.allowedValues.value -join ',') | Should -Be 'ImageBuild,Artifacts,GalleryOnly,Custom'
+    It 'restores main steps and independent component defaults without changing ARM parameters' {
+        ($form.view.properties.steps.name -join ',') | Should -Be 'basics,storageAccounts,encryption,imageBuildRg,tagsAndNaming'
+        ($basics.elements.name -join ',') | Should -Be 'infoBox,subscriptionsApi,scope'
+        ($storage.elements.name -join ',') | Should -Be 'infoBox,deployArtifactsStorageAccount,deployBuildLogsStorageAccount,paasConnectivity,serviceEndpointVirtualNetworksApi'
         $parameters.Count | Should -Be 18
         foreach ($name in $parameters.Keys) {
             $arm.parameters.ContainsKey($name) | Should -BeTrue
         }
         foreach ($name in @('deployArtifactsStorageAccount', 'deployBuildLogsStorageAccount', 'deployImageBuildResourceGroup')) {
             $arm.parameters[$name].defaultValue | Should -BeTrue
+            $control = @($storage.elements + $build.elements) | Where-Object name -eq $name
+            $control.type | Should -Be 'Microsoft.Common.CheckBox'
+            $control.defaultValue | Should -BeTrue
+            $control.ContainsKey('visible') | Should -BeFalse
         }
     }
 
-    It 'ignores stale Custom component choices for the <Pattern> preset' -TestCases @(
-        @{ Pattern = 'ImageBuild'; Artifacts = $true; Logs = $true; Build = $true }
-        @{ Pattern = 'Artifacts'; Artifacts = $true; Logs = $false; Build = $false }
-        @{ Pattern = 'GalleryOnly'; Artifacts = $false; Logs = $false; Build = $false }
-    ) {
-        param($Pattern, $Artifacts, $Logs, $Build)
-        foreach ($stale in @($null, $false, $true)) {
-            $steps = @{
-                basics = @{ deploymentPattern = $Pattern }
-                storageAccounts = @{ deployArtifactsStorageAccount = $stale; deployBuildLogsStorageAccount = $stale }
-                imageBuildRg = @{ deployImageBuildResourceGroup = $stale }
+    It 'groups public access sources without a separate subnet section and hides inactive inventory controls' {
+        $settings = $storage.elements | Where-Object name -eq paasConnectivity
+        $settings.label | Should -Be 'Storage Network Access'
+        @($storage.elements | Where-Object type -eq Microsoft.Common.Section).Count | Should -Be 1
+        $settings.elements[0].name | Should -Be 'scenario'
+        @($settings.elements | Where-Object type -eq Microsoft.Common.Section).Count | Should -Be 0
+        $names = @($settings.elements.name)
+        $names | Should -Contain 'storagePermittedIPs'
+        $names | Should -Contain 'serviceEndpointSubnets'
+        [array]::IndexOf($names, 'serviceEndpointSubnets') | Should -BeGreaterThan ([array]::IndexOf($names, 'storagePermittedIPs'))
+        $storage.elements.name | Should -Not -Contain 'serviceEndpointSection'
+        foreach ($scenario in @('Private', 'Restricted', 'Public', 'Custom')) {
+            foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
+                $state = @{
+                    basics = @{ scope = @{ location = @{ name = 'eastus' } } }
+                    storageAccounts = @{
+                        deployArtifactsStorageAccount = $true
+                        deployBuildLogsStorageAccount = $true
+                        paasConnectivity = @{ scenario = $scenario; paasPublicNetworkAccess = $mode }
+                        serviceEndpointVirtualNetworksApi = @{
+                            transformed = @{ loaded = $true; subnets = @(); vnets = @(); nextLink = 'next-page' }
+                        }
+                    }
+                }
+                $restricted = $scenario -eq 'Restricted' -or ($scenario -eq 'Custom' -and $mode -eq 'EnabledWithRestrictions')
+                foreach ($name in @('storagePermittedIPs', 'serviceEndpointSubnets', 'inventoryPageWarning', 'noEligibleSubnetsInfo', 'emptyAllowlistWarning')) {
+                    $control = $settings.elements | Where-Object name -eq $name
+                    (Invoke-CuiExpression $control.visible $state) | Should -Be $restricted
+                }
+                $state.storageAccounts.serviceEndpointVirtualNetworksApi.transformed.loaded = $false
+                $status = $settings.elements | Where-Object name -eq inventoryStatus
+                (Invoke-CuiExpression $status.visible $state) | Should -Be $restricted
             }
-            foreach ($expected in @(
-                @{ Name = 'deployArtifactsStorageAccount'; Value = $Artifacts }
-                @{ Name = 'deployBuildLogsStorageAccount'; Value = $Logs }
-                @{ Name = 'deployImageBuildResourceGroup'; Value = $Build }
-            )) {
-                $actual = Invoke-CuiExpression $parameters[$expected.Name] $steps
-                $actual | Should -BeOfType ([bool])
-                $actual | Should -Be $expected.Value
-            }
-            foreach ($step in $form.view.properties.steps) {
-                foreach ($control in $step.elements | Where-Object name -in 'deployArtifactsStorageAccount', 'deployBuildLogsStorageAccount', 'deployImageBuildResourceGroup') {
-                    Invoke-CuiExpression $control.visible $steps | Should -BeFalse
+        }
+    }
+
+    It 'preserves private placement and DNS visibility and outputs after consolidating sections' {
+        $network = $storage.elements | Where-Object name -eq paasConnectivity
+        foreach ($scenario in @('Private', 'Restricted', 'Public', 'Custom')) {
+            foreach ($private in @($false, $true)) {
+                foreach ($dns in @($false, $true)) {
+                    $state = @{
+                        basics = @{ scope = @{ subscription = @{ id = '/subscriptions/test' } } }
+                        storageAccounts = @{
+                            deployArtifactsStorageAccount = $true
+                            deployBuildLogsStorageAccount = $false
+                            paasConnectivity = @{
+                                scenario = $scenario
+                                storagePrivateEndpoint = $private
+                                enablePrivateDNSIntegration = $dns
+                                virtualNetwork = @{ id = '/vnets/private' }
+                                privateEndpointSubnet = '/vnets/private/subnets/endpoint'
+                                privateDNSZonesSubscription = @{ id = '/subscriptions/dns' }
+                                blobPrivateDnsZone = '/zones/blob'
+                            }
+                        }
+                    }
+                    $effectivePrivate = $scenario -eq 'Private' -or ($scenario -eq 'Custom' -and $private)
+                    foreach ($name in @('virtualNetwork', 'privateEndpointSubnet', 'enablePrivateDNSIntegration')) {
+                        $control = $network.elements | Where-Object name -eq $name
+                        (Invoke-CuiExpression $control.visible $state) | Should -Be $effectivePrivate
+                    }
+                    foreach ($name in @('privateDNSZonesSubscription', 'blobPrivateDnsZone')) {
+                        $control = $network.elements | Where-Object name -eq $name
+                        (Invoke-CuiExpression $control.visible $state) | Should -Be ($effectivePrivate -and $dns)
+                    }
+                    foreach ($name in @('virtualNetworksApi', 'subnetsApi', 'privateDNSZonesApi')) {
+                        $control = $network.elements | Where-Object name -eq $name
+                        $expected = $effectivePrivate -and ($name -ne 'privateDNSZonesApi' -or $dns)
+                        (Invoke-CuiExpression $control.condition $state) | Should -Be $expected
+                    }
+                    (Invoke-CuiExpression $parameters.privateEndpointSubnetResourceId $state) |
+                        Should -Be $(if ($effectivePrivate) { '/vnets/private/subnets/endpoint' } else { '' })
+                    (Invoke-CuiExpression $parameters.azureBlobPrivateDnsZoneResourceId $state) |
+                        Should -Be $(if ($effectivePrivate -and $dns) { '/zones/blob' } else { '' })
+                    $state.storageAccounts.deployArtifactsStorageAccount = $false
+                    foreach ($name in @('virtualNetwork', 'privateEndpointSubnet', 'enablePrivateDNSIntegration', 'privateDNSZonesSubscription', 'blobPrivateDnsZone')) {
+                        $control = $network.elements | Where-Object name -eq $name
+                        (Invoke-CuiExpression $control.visible $state) | Should -BeFalse
+                    }
                 }
             }
         }
     }
 
-    It 'selects Custom components independently and treats uninitialized optional checkboxes as unchecked' {
-        $steps = @{ basics = @{ deploymentPattern = 'Custom' } }
-        foreach ($name in @('deployArtifactsStorageAccount', 'deployBuildLogsStorageAccount', 'deployImageBuildResourceGroup')) {
-            Invoke-CuiExpression $parameters[$name] $steps | Should -BeFalse
-        }
+    It 'selects all three components independently without a form-only deployment pattern' {
         foreach ($artifacts in @($false, $true)) {
             foreach ($logs in @($false, $true)) {
-                foreach ($build in @($false, $true)) {
-                    $steps.storageAccounts = @{ deployArtifactsStorageAccount = $artifacts; deployBuildLogsStorageAccount = $logs }
-                    $steps.imageBuildRg = @{ deployImageBuildResourceGroup = $build }
-                    Invoke-CuiExpression $parameters.deployArtifactsStorageAccount $steps | Should -Be $artifacts
-                    Invoke-CuiExpression $parameters.deployBuildLogsStorageAccount $steps | Should -Be $logs
-                    Invoke-CuiExpression $parameters.deployImageBuildResourceGroup $steps | Should -Be $build
+                foreach ($buildRg in @($false, $true)) {
+                    $steps = @{
+                        storageAccounts = @{ deployArtifactsStorageAccount = $artifacts; deployBuildLogsStorageAccount = $logs }
+                        imageBuildRg = @{ deployImageBuildResourceGroup = $buildRg }
+                    }
+                    foreach ($expected in @(
+                        @{ Name = 'deployArtifactsStorageAccount'; Value = $artifacts }
+                        @{ Name = 'deployBuildLogsStorageAccount'; Value = $logs }
+                        @{ Name = 'deployImageBuildResourceGroup'; Value = $buildRg }
+                    )) {
+                        $actual = Invoke-CuiExpression $parameters[$expected.Name] $steps
+                        $actual | Should -BeOfType ([bool])
+                        $actual | Should -Be $expected.Value
+                    }
+                    $settings = $storage.elements | Where-Object name -eq paasConnectivity
+                    (Invoke-CuiExpression $settings.visible $steps) | Should -Be ($artifacts -or $logs)
                 }
             }
         }
     }
 
-    It 'uses display labels for both encryption defaults' {
-        $encryption = $form.view.properties.steps | Where-Object name -eq 'encryption'
-        foreach ($section in $encryption.elements | Where-Object name -in 'storage', 'gallery') {
-            $control = $section.elements | Where-Object name -eq 'keyManagement'
-            $control.defaultValue | Should -Be 'Platform-Managed Keys'
-            $control.defaultValue | Should -BeIn $control.constraints.allowedValues.label
-        }
-    }
 }
 
 Describe 'Image Management storage account prefix' {

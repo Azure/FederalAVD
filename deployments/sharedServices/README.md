@@ -23,7 +23,8 @@ required; they do not embed this standalone entry template:
 - Optional private endpoints for the deployed Key Vaults and Recovery Services vault
 
 Shared Services is not a separate prerequisite for every host pool. The standard and automated
-entry orchestrators call the same Shared Services template. The Standard PoC uses host-pool-specific
+entry orchestrators reuse the same lower-level capability modules, not this standalone entry
+template. The Standard PoC uses host-pool-specific
 naming overrides; the full production forms use shared naming by default. Deploy the standalone
 Shared Services Template Spec first when
 enterprise resources must exist independently and be reused by one or more consumers, including:
@@ -33,6 +34,13 @@ enterprise resources must exist independently and be reused by one or more consu
 - Shared FSLogix storage that needs a pre-existing backup vault and policy
 - Multiple deployments that should reuse an AVD workspace, regional security, monitoring, or
   backup resources
+
+Shared Services configures advanced Key Vault networking, not FSLogix storage access.
+For restricted public Azure Files access, IP/CIDR or service-endpoint allowlists, or independent
+storage endpoint placement, deploy the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md)
+before the host pool, then select the existing storage in the standard or automated host-pool
+deployment. Inline host-pool FSLogix provisioning exposes only simple Private or unrestricted
+Public networking and does not change adopted storage ACLs.
 
 When Shared Services manages an AVD workspace, pass its `avdWorkspaceResourceId` output to
 `existingFeedWorkspaceResourceId` on every standard or automated host-pool deployment that shares
@@ -240,15 +248,18 @@ Do not commit secret values to parameter files.
 
 Select public access independently of private endpoints. Disabled retains supplied IP rules;
 restricted mode denies unmatched traffic even with an empty list; Enabled allows all networks.
-In the Portal form, **Operations Resources > Key Vault Network Access** groups the **Public Endpoint / Private
-Endpoint** selector with **Key Vault public network access** and the restricted-mode IP and subnet lists.
-Private Endpoint is the default in both the Portal and omitted ARM/CLI parameters, with Key Vault
-public access Disabled. The subnet and private DNS settings are shown immediately; inventories
-use empty-value availability choices until matching resources load. Public access remains
-independently selectable. The selector maps to the existing `privateEndpoint` boolean.
+The Portal defaults to **Private connectivity**, followed by **Public endpoint - restricted access**,
+**Public endpoint - unrestricted access**, and **Advanced configuration** for new Key Vaults.
+Advanced starts with private endpoints and restricted public access and exposes independent
+controls. Restricted public access requires at least one IP/CIDR or eligible subnet.
+**Key Vault Network Access** starts with that connectivity selector and keeps the conditional
+endpoint, public-access, allowed-source, and optional Key Vault DNS integration controls together.
+The form maps these choices to the existing `privateEndpoint` and public-access parameters;
+omitted ARM/CLI parameters remain private with public access Disabled.
 Service-endpoint access uses a searchable multi-select dropdown populated
 from existing subnets in the workload subscription with `Microsoft.KeyVault` endpoints, in any region.
-Options show `VNet | Subnet` and the resource group; no subnets are selected automatically.
+Options are sorted by VNet name and show `VNet | Subnet`, with the resource group and parent VNet
+region in the description; no subnets are selected automatically.
 Loading and partial inventories are reported explicitly. Use parameter files for subnets in other
 subscriptions or later inventory pages. The form never enables endpoints or modifies subnets;
 private endpoint placement does not implicitly authorize its subnet in the Key Vault firewall.
@@ -256,12 +267,19 @@ The existing trusted-service bypass remains configured and can still apply when 
 Disabled. With explicitly selected `Auto`, private endpoints without IPs disable public access; IPs enable restricted
 access; subnet rules also enable restricted access; without endpoints or rules, all networks are allowed. See the
 [shared access-mode contract](../../docs/parameters.md#paas-public-network-access).
-**Backup Network Access** provides independent private-endpoint and public-access choices, defaulting
-to Private Endpoint and Disabled in the Portal. ARM/CLI Backup endpoint defaults inherit `privateEndpoint`.
+**Backup Vault Network Access** starts with **Private connectivity** (private endpoint and public
+access Disabled), **Public connectivity** (no private endpoint and public access Enabled), or
+**Advanced configuration** (independent endpoint and public-access controls, initially private
+with public access Disabled). Presets ignore hidden Advanced values. ARM/CLI Backup endpoint
+defaults still inherit `privateEndpoint`.
 Recovery Services supports only Enabled/Disabled public access, not IP/subnet allowlists.
+**Shared Private Endpoint Placement** contains one VNet/subnet selection and one DNS subscription
+selector, followed by the applicable Key Vault and Backup DNS zones. It appears when either
+selected service needs private endpoints, including Backup-only deployments.
 Backup DNS selectors remain mandatory when its endpoint is enabled, even if Key Vault DNS
 integration is off.
 AVD feed/global-feed subnets remain independent of the Operations subnet.
+See the [common Portal connectivity model](../../docs/parameters.md#secure-first-portal-connectivity).
 
 **Default change from `main`:** parameter files that omit networking now require
 `privateEndpointSubnetResourceId` whenever new Key Vault or Backup endpoints are created. For a new

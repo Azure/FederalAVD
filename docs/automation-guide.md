@@ -140,7 +140,8 @@ The deployment uses the `sharedServices` path and parameter-file name.
   backup vault and policy are owned by Shared Services so they can be shared across multiple host
   pools and storage deployments.
 - A separate Step 1 deployment is unnecessary when no resource must preexist and no independent
-  ownership boundary is required. The full Step 4 entry orchestrators compose Shared Services. The
+  ownership boundary is required. The full Step 4 entry orchestrators directly reuse Shared Services
+  capability modules, not the standalone Shared Services entry template. The
   dedicated Standard PoC entry instead composes only the shared modules needed for its constrained,
   host-pool-specific, NAT-backed evaluation environment; full production forms use shared naming
   by default.
@@ -150,6 +151,11 @@ The deployment uses the `sharedServices` path and parameter-file name.
   IDs in the host pool. Host-pool forms create only simple Private or unrestricted Public PaaS
   networking and do not modify adopted resource ACLs. Prepare service endpoints, DNS and an
   authorized deployment/session-host access path before consuming those resources.
+- Advanced FSLogix Azure Files networking requires the Storage add-on before Step 4 even for a
+  single pool. Do not create FSLogix storage inline in the host pool when restricted public access,
+  IP/CIDR or service-endpoint allowlists, or independent storage endpoint placement are needed.
+  Select existing storage and map the add-on's Profile and applicable Office account outputs to
+  the host pool's corresponding local/remote role arrays, preserving shard order.
 - Shared Services owns the FSLogix vault and policy settings. Each host pool or FSLogix Storage
   add-on owns registration of its storage accounts and shares as protected items.
 - The AVD Insights DCR and DCE are region/workspace-scoped, not host-pool-specific — deploying them once here lets every host pool that reuses this workspace share the same DCR/DCE instead of the first host pool deployment creating its own.

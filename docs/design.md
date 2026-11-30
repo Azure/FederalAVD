@@ -397,6 +397,11 @@ separate resource placement belong to Shared Services and FSLogix Storage, not d
 configuration. Predeploy only the resources requiring that ownership and adopt their outputs.
 Simple host pools can still create Shared Services/FSLogix/CMK resources inline. This reduces
 form/API/expression complexity without removing advanced capabilities from their resource owners.
+For advanced FSLogix Azure Files networking, deploy the standalone
+[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) first, even for a single
+pool, then select existing storage in either host-pool form. Inline host-pool FSLogix provisioning
+does not expose restricted public access, IP/subnet allowlists, or independent storage placement;
+adoption preserves those owner-managed settings.
 Conditional adoption alone does not reduce embedded ARM module size; publication budgets must
 still be measured.
 
@@ -408,7 +413,7 @@ Focused infrastructure-owner forms use progressive disclosure without removing a
 contracts. Shared Services keeps capability choices beside their settings in Operations,
 Monitoring, and AVD Control Plane (both Key Vaults remain the default).
 Image Management derives component flags from its deployment pattern rather than relying on
-hidden checkbox defaults to refresh. FSLogix Storage starts with Private/Restricted/Custom
+hidden checkbox defaults to refresh. FSLogix Storage offers Private/Restricted/Public/Custom
 connectivity and opt-in Office/performance overrides. Hidden overrides must not affect emitted
 values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
 Detail settings stay within the existing tabs; the Form View schema does not support step visibility.
@@ -422,7 +427,7 @@ Shared network-access and subnet-validation helpers remain reused; resource modu
 
 Session Host Replacer retains sealed `paasNetworking`,
 `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` contracts with Private,
-Restricted and Custom forms. Its common defaults, independent family allowlists, and required
+Restricted, Public and Custom forms. Its common defaults, independent family allowlists, and required
 subnet checks are unchanged. The
 [contract and migration](parameters.md#typed-networking-solution-rollout) describe its subset.
 The [scenario library](../deployments/shared/modules/orchestration/networking/scenarios.bicep)
@@ -511,11 +516,16 @@ Monitoring's existing AMPLS endpoint remains owned by the networking platform.
 Image Management uses one flat `privateEndpointSubnetResourceId` for both created Storage accounts.
 See [Shared Services subnet placement](parameters.md#shared-services-subnet-placement-by-ownership).
 
-Advanced service-family Portal forms use flat sibling private/public/allowlist sections.
+Image Management and FSLogix Storage use one Storage Network Access section with connectivity
+first and conditional private placement, DNS, public access and allowlists below it. Shared
+Services uses separate Key Vault and Backup network-access sections with shared private-endpoint
+placement/DNS. Replacer keeps a common connectivity selector, independent Storage and Function
+network-access sections, and shared private-endpoint placement/DNS; outbound integration stays
+separate. These forms avoid redundant private/public/allowlist section headers.
 Subnet inventory is shared within a step, uses named transformed completion,
 and filters the correct preconfigured service endpoint. Multiline service-endpoint
-options use `VNETName | SubnetName` labels and `Resource Group: ResourceGroupName`
-descriptions. Private DNS dropdowns support search and label-based first-match defaults,
+options use `VNETName | SubnetName` labels and descriptions identifying resource group and parent
+VNet region. Private DNS dropdowns support search and label-based first-match defaults,
 with empty-inventory guards and namespace filtering. Submitted resource IDs and
 endpoint/public-access choices remain independent. Offline schema
 and expression checks are not a Portal emulator; each adapted form needs a live

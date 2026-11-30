@@ -1379,23 +1379,24 @@
             {
               "name": "serviceEndpointVirtualNetworksApi",
               "type": "Microsoft.Solutions.ArmApiControl",
-              "condition": "[not(empty(steps('scope').resourceScope.subscription.id))]",
+              "condition": "[and(not(empty(steps('scope').resourceScope.subscription.id)), startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), false), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')))]",
               "request": {
                 "method": "GET",
                 "path": "[concat(steps('scope').resourceScope.subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]",
                 "transforms": {
                   "loaded": "`true`",
-                  "vnets": "value",
-                  "subnets": "value[].properties.subnets[]",
+                  "vnets": "sort_by(value, &name)",
+                  "subnets": "sort_by(value, &name)[].properties.subnets[]",
+                  "vnetRegions": "join('|', value[].join('=', [id, location]))",
                   "nextLink": "nextLink"
                 }
               }
             },
             {
-              "name": "paasConnectivity",
+              "name": "storageServiceEndpointAccess",
               "type": "Microsoft.Common.Section",
-              "label": "Deployment-owned PaaS connectivity",
-              "visible": "[startsWith(steps('storage').storageService, 'AzureFiles')]",
+              "label": "Storage Network Access",
+              "visible": "[startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles')]",
               "elements": [
                 {
                   "name": "scenario",
@@ -1409,36 +1410,34 @@
                       {
                         "label": "Private connectivity",
                         "value": "Private",
-                        "description": "Private endpoints with public access disabled for new Profile and Office accounts."
+                        "description": "Private endpoints with public access disabled. Requires private connectivity and DNS."
                       },
                       {
-                        "label": "Restricted public connectivity",
+                        "label": "Public endpoint - restricted access",
                         "value": "Restricted",
-                        "description": "IP/CIDR or service-endpoint subnet allowlists, without private endpoints."
+                        "description": "No private endpoints. Allow at least one IP/CIDR or eligible service-endpoint subnet."
                       },
                       {
-                        "label": "Custom configuration (advanced)",
+                        "label": "Public endpoint - unrestricted access",
+                        "value": "Public",
+                        "description": "No private endpoints. Public access from all networks; authentication still applies."
+                      },
+                      {
+                        "label": "Advanced configuration",
                         "value": "Custom",
-                        "description": "Configure private endpoints and public access independently for new Profile and Office accounts."
+                        "description": "Configure each service independently. Starts with private endpoints and restricted public access."
                       }
                     ]
                   }
-                }
-              ]
-            },
-            {
-              "name": "storagePrivateNetworking",
-              "type": "Microsoft.Common.Section",
-              "label": "Storage networking: Private endpoints",
-              "visible": "[startsWith(steps('storage').storageService, 'AzureFiles')]",
-              "elements": [
+                },
                 {
                   "name": "privateEndpointInfo",
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
                     "text": "Applies to all newly created Profile and Office Azure Files accounts. NetApp Files and existing backup/encryption resources are unchanged. Private endpoints and public endpoint access are independent. Configure DNS for the intended client path; public firewall rules do not restrict Private Link traffic."
-                  }
+                  },
+                  "visible": "[and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom')))]"
                 },
                 {
                   "name": "storagePrivateEndpoint",
@@ -1458,7 +1457,7 @@
                       }
                     ]
                   },
-                  "visible": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom')]"
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), false)]"
                 },
                 {
                   "name": "privateEndpointVirtualNetwork",
@@ -1466,7 +1465,7 @@
                   "label": "Private endpoint virtual network",
                   "defaultValue": "",
                   "multiLine": true,
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), false)]",
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), parse('[{\"label\":\"Loading VNet inventory\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name))), parse('[{\"label\":\"No regional VNets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Resource group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"id\":\"', vnet.id, '\"}}')))))]"
@@ -1475,10 +1474,10 @@
                 {
                   "name": "privateEndpointSubnetsApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), not(empty(steps('zeroTrust').storagePrivateNetworking.privateEndpointVirtualNetwork.id)))]",
+                  "condition": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), not(empty(steps('zeroTrust').storageServiceEndpointAccess.privateEndpointVirtualNetwork.id))), false)]",
                   "request": {
                     "method": "GET",
-                    "path": "[concat(steps('zeroTrust').storagePrivateNetworking.privateEndpointVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
+                    "path": "[concat(steps('zeroTrust').storageServiceEndpointAccess.privateEndpointVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
                   }
                 },
                 {
@@ -1486,11 +1485,11 @@
                   "type": "Microsoft.Common.DropDown",
                   "label": "Private endpoint subnet",
                   "defaultValue": "",
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), false)]",
                   "toolTip": "Choose an existing nondelegated subnet. Function outbound integration requires a separate delegated subnet.",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnetsApi.value), parse('[{\"label\":\"Select a VNet or check subnet read permissions\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No nondelegated subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}')))))]"
+                    "allowedValues": "[if(empty(steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnetsApi.value), parse('[{\"label\":\"Select a VNet or check subnet read permissions\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No nondelegated subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}')))))]"
                   }
                 },
                 {
@@ -1511,7 +1510,7 @@
                       }
                     ]
                   },
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]"
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), false)]"
                 },
                 {
                   "name": "externalDnsInfo",
@@ -1520,7 +1519,7 @@
                     "style": "Warning",
                     "text": "If Azure Private DNS integration is disabled, provide DNS records through your approved DNS or policy process. Private endpoints alone do not configure client name resolution."
                   },
-                  "visible": "[and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), not(steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration))]"
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), and(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), not(steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration)), false)]"
                 },
                 {
                   "name": "privateDnsSubscription",
@@ -1528,15 +1527,15 @@
                   "resourceProviders": [
                     "Microsoft.Network"
                   ],
-                  "visible": "[and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)]"
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), and(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration), false)]"
                 },
                 {
                   "name": "privateDnsZonesApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration, not(empty(steps('zeroTrust').storagePrivateNetworking.privateDnsSubscription.subscriptionId)))]",
+                  "condition": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration, not(empty(steps('zeroTrust').storageServiceEndpointAccess.privateDnsSubscription.subscriptionId))), false)]",
                   "request": {
                     "method": "GET",
-                    "path": "[concat('/subscriptions/', steps('zeroTrust').storagePrivateNetworking.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                    "path": "[concat('/subscriptions/', steps('zeroTrust').storageServiceEndpointAccess.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
                   }
                 },
                 {
@@ -1544,27 +1543,19 @@
                   "type": "Microsoft.Common.DropDown",
                   "filter": true,
                   "label": "Azure Files private DNS zone",
-                  "defaultValue": "[if(empty(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
+                  "defaultValue": "[if(empty(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
                   "multiLine": true,
-                  "visible": "[and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))), and(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration), false)]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').storagePrivateNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                    "allowedValues": "[if(empty(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
                   }
-                }
-              ]
-            },
-            {
-              "name": "storagePublicNetworking",
-              "type": "Microsoft.Common.Section",
-              "label": "Storage networking: Public endpoint access",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'))]",
-              "elements": [
+                },
                 {
                   "name": "storagePublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Public network access",
-                  "defaultValue": "Disabled",
+                  "defaultValue": "Enabled with restrictions",
                   "toolTip": "Applies to all newly created Profile and Office Azure Files accounts. NetApp Files and existing backup/encryption resources are unchanged.",
                   "constraints": {
                     "required": true,
@@ -1582,12 +1573,13 @@
                         "value": "Enabled"
                       }
                     ]
-                  }
+                  },
+                  "visible": "[and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'))]"
                 },
                 {
                   "name": "publicAccessDisabledInfo",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Disabled')]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom')), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled'), false)]",
                   "options": {
                     "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
                   }
@@ -1595,7 +1587,7 @@
                 {
                   "name": "publicAccessEnabledWithRestrictionsInfo",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom')), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), false)]",
                   "options": {
                     "text": "Allow IP addresses, service-endpoint subnets, or both. Other public traffic is denied, subject to existing service exceptions."
                   }
@@ -1603,7 +1595,7 @@
                 {
                   "name": "publicAccessEnabledInfo",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Enabled')]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom')), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled'), false)]",
                   "options": {
                     "text": "Public network access is unrestricted. Stored IP and subnet rules do not limit traffic. Authentication is still required."
                   }
@@ -1615,28 +1607,30 @@
                     "style": "Warning",
                     "text": "Public access is disabled and this deployment is not creating private endpoints for this service. Provide an existing approved connectivity path before deploying."
                   },
-                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Disabled'), not(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))))]"
-                }
-              ]
-            },
-            {
-              "name": "storageServiceEndpointAccess",
-              "type": "Microsoft.Common.Section",
-              "label": "Storage networking: Allowed public-endpoint sources",
-              "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
-              "elements": [
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom')), and(equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled'), not(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')))), false)]"
+                },
+                {
+                  "name": "storageUnrestrictedPublicWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled'))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Public access is allowed from all networks. Authentication and authorization still apply."
+                  }
+                },
                 {
                   "name": "requirements",
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
-                    "text": "Applies to all newly created Profile and Office Azure Files accounts. NetApp Files and existing backup/encryption resources are unchanged. Allow IP addresses, service-endpoint subnets, or both. This deployment never enables endpoints on existing subnets. Service endpoints use the public service endpoint, not a private IP."
-                  }
+                    "text": "Allow IP/CIDR rules or existing service-endpoint subnets for new Profile and Office accounts. Existing resources and subnets are unchanged; service endpoints use the public Storage endpoint."
+                  },
+                  "visible": "[and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'))]"
                 },
                 {
                   "name": "storagePermittedIPs",
                   "type": "Microsoft.Common.EditableGrid",
-                  "visible": "[equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), false)]",
                   "label": "Permitted IP Addresses and CIDR Blocks",
                   "ariaLabel": "Permitted IP Addresses and CIDR Blocks",
                   "constraints": {
@@ -1669,7 +1663,7 @@
                     "style": "Info",
                     "text": "The subnet inventory has not loaded. If this persists, check the subscription and Microsoft.Network read permissions."
                   },
-                  "visible": "[not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true))]"
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), false)]"
                 },
                 {
                   "name": "inventoryPageWarning",
@@ -1678,7 +1672,16 @@
                     "style": "Warning",
                     "text": "The VNet API returned a partial inventory. Use a parameter-file deployment for subnets on later pages."
                   },
-                  "visible": "[not(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.nextLink))]"
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), not(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.nextLink)), false)]"
+                },
+                {
+                  "name": "noEligibleSubnetsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true), empty(if(or(not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))))), false)]",
+                  "options": {
+                    "style": "Info",
+                    "text": "No eligible service-endpoint subnets were returned. Check the endpoint configuration and region, or use approved IP/CIDR rules."
+                  }
                 },
                 {
                   "name": "storageServiceEndpointSubnets",
@@ -1690,20 +1693,20 @@
                   "multiLine": true,
                   "defaultValue": "[parse('[]')]",
                   "toolTip": "Requires existing Microsoft.Storage in the storage region, or Microsoft.Storage.Global for cross-region access where supported. Applies only to storage accounts created by this deployment. Does not change private endpoints or DNS.",
-                  "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'))]",
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), false)]",
                   "constraints": {
-                    "required": false,
-                    "allowedValues": "[if(not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), parse('[{\"label\":\"Loading subnet inventory\",\"value\":\"\"}]'), if(or(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets), empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets)), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/')))))))), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), '\",\"value\":\"', snet.id, '\"}'))))))]"
+                    "required": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip))))))]",
+                    "allowedValues": "[if(or(not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('scope').resourceScope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
                   }
                 },
                 {
                   "name": "emptyAllowlistWarning",
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
-                    "style": "Warning",
-                    "text": "No ordinary public sources are allowed. Private endpoints still work if reachable; existing service exceptions may apply. Add IP or subnet rules if clients need the public path."
+                    "style": "Error",
+                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
                   },
-                  "visible": "[and(empty(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs), empty(if(empty(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id))))))]"
+                  "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(empty(if(empty(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip))))), empty(if(empty(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))))), false)]"
                 }
               ]
             },
@@ -2331,7 +2334,7 @@
                   "label": "Private Endpoint Naming Convention",
                   "placeholder": "pe-RESOURCE-SUBRESOURCE-VNETID",
                   "toolTip": "Optional. Naming convention for private endpoints. RESOURCE, SUBRESOURCE, and VNETID are replaced at deployment time and must remain in the convention.",
-                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')))]",
+                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')))]",
                   "constraints": {
                     "required": false,
                     "regex": "^$|^(?=.*RESOURCE)(?=.*SUBRESOURCE)(?=.*VNETID).+$",
@@ -2344,7 +2347,7 @@
                   "label": "Private Endpoint NIC Naming Convention",
                   "placeholder": "nic-pe-RESOURCE-SUBRESOURCE-VNETID",
                   "toolTip": "Optional. Naming convention for private endpoint network interfaces. RESOURCE, SUBRESOURCE, and VNETID are replaced at deployment time and must remain in the convention.",
-                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')))]",
+                  "visible": "[and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')))]",
                   "constraints": {
                     "required": false,
                     "regex": "^$|^(?=.*RESOURCE)(?=.*SUBRESOURCE)(?=.*VNETID).+$",
@@ -2471,9 +2474,9 @@
         "officeStorageAccountNamePrefix": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), coalesce(steps('tagsAndNaming').naming.officeStorageAccountNamePrefixOverride, ''), '')]",
         "storageIndex": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), int(steps('storage').storageIndex), 1)]",
         "parentResourceId": "[if(equals(steps('scope').storagePurpose.storageAssociation, 'ExistingHostPool'), steps('scope').storagePurpose.hostPool.id, '')]",
-        "filePrivateDnsZoneResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration)), if(empty(steps('zeroTrust').storagePrivateNetworking.filePrivateDnsZone), '', steps('zeroTrust').storagePrivateNetworking.filePrivateDnsZone), '')]",
-        "privateEndpointNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), coalesce(steps('tagsAndNaming').naming.privateEndpointNameConventionOverride, ''), '')]",
-        "privateEndpointNicNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), coalesce(steps('tagsAndNaming').naming.privateEndpointNicNameConventionOverride, ''), '')]",
+        "filePrivateDnsZoneResourceId": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), and(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration)), if(empty(steps('zeroTrust').storageServiceEndpointAccess.filePrivateDnsZone), '', steps('zeroTrust').storageServiceEndpointAccess.filePrivateDnsZone), '')]",
+        "privateEndpointNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'))), coalesce(steps('tagsAndNaming').naming.privateEndpointNameConventionOverride, ''), '')]",
+        "privateEndpointNicNameConvention": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'))), coalesce(steps('tagsAndNaming').naming.privateEndpointNicNameConventionOverride, ''), '')]",
         "logAnalyticsWorkspaceResourceId": "[if(empty(steps('zeroTrust').operations.logAnalyticsWorkspace), '', steps('zeroTrust').operations.logAnalyticsWorkspace.id)]",
         "keyManagementStorage": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged')]",
         "existingEncryptionKeyVaultResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')]",
@@ -2497,11 +2500,11 @@
         "remoteOfficeStorageAccountResourceIds": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'CloudCache'), contains(steps('storage').containerType, 'OfficeContainer')), steps('storage').remoteOfficeStorageAccounts, parse('[]'))]",
         "remoteNetAppVolumeResourceIds": "[if(and(startsWith(steps('storage').storageService, 'AzureNetAppFiles'), contains(steps('storage').containerType, 'CloudCache')), steps('storage').remoteNetAppVolumes, parse('[]'))]",
         "tags": "[steps('tagsAndNaming').tagsSection.tags]",
-        "storageServiceEndpointSubnetResourceIds": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(empty(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
-        "storagePrivateEndpoint": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), false)]",
-        "storagePrivateEndpointSubnetResourceId": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), if(empty(steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id), '', steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id), '')]",
-        "storagePermittedIPs": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(empty(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))]",
-        "storagePublicNetworkAccess": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Disabled')]",
+        "storageServiceEndpointSubnetResourceIds": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
+        "storagePrivateEndpoint": "[if(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), false)]",
+        "storagePrivateEndpointSubnetResourceId": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'))), if(empty(steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id), '', steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id), '')]",
+        "storagePermittedIPs": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))]",
+        "storagePublicNetworkAccess": "[if(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
         "backupConnectivity": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), 'Private', 'Public')]",
         "backupPrivateEndpointSubnetResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.subnet.id), '', steps('zeroTrust').backupNetworking.subnet.id), '')]",
         "backupPrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '', steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '')]",

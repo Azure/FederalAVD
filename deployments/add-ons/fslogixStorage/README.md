@@ -1,8 +1,16 @@
 # FSLogix Storage Add-On
 
 This add-on provisions FSLogix storage independently of a FederalAVD host pool deployment. It uses
-the same `deployments/shared/modules/orchestration/fslogix/fslogix.bicep` module as the host pool and is
-also composed by the automated host-pool deployment before policy and session-host provisioning.
+the same `deployments/shared/modules/orchestration/fslogix/fslogix.bicep` module as the standard
+and automated host-pool deployments; neither host-pool entry embeds this standalone add-on template.
+
+**Advanced Azure Files networking requires this add-on, even for a single host pool.** Deploy it
+first for restricted public access, IP/CIDR or service-endpoint allowlists, or private-endpoint
+placement independent of other host-pool PaaS resources. Then select **existing storage** in the
+[standard](../../hostpools/README.md#simplified-paas-networking) or
+[automated](../../automatedHostPools/README.md) host-pool deployment instead of creating FSLogix
+storage inline. Inline host-pool provisioning offers only simple Private or unrestricted Public
+networking. Adoption preserves the storage owner's networking; it does not add or replace ACLs.
 
 The Portal emits empty strings for unselected private endpoint subnet and DNS IDs, never placeholder
 labels or null strings. Required private-network inputs still block submission or fail deployment validation.
@@ -44,8 +52,9 @@ parameter file for subsequent PowerShell or CI/CD deployments.
 Use `uiFormDefinition.json` with the subscription-scoped `main.bicep` template. The form uses the
 standard deployment scope control for subscription and region selection, then lets you select an
 existing storage resource group or create a new one. It follows the same identity, storage,
-permissions, networking, encryption, monitoring, backup, and Azure NetApp Files choices as the
-host-pool FSLogix experience. Encryption key management, private networking, monitoring, and
+permissions, encryption, monitoring, backup, and Azure NetApp Files capabilities as the shared
+FSLogix module, with advanced storage networking exposed only by this add-on rather than the
+host-pool forms. Encryption key management, private networking, monitoring, and
 recovery are grouped on the Zero Trust Configuration page. Resource tags and optional naming
 overrides are grouped on the final Tags and Naming page.
 
@@ -68,18 +77,22 @@ If account tags are missing, first inspect this parameter in the submitted
 deployment and verify that its Template Spec version contains the current form
 and template. Local source changes do not update an already published version.
 
-Azure Files starts with a **Deployment-owned PaaS connectivity** scenario before **Monitoring and Recovery**:
+Azure Files uses one **Storage Network Access** section before **Monitoring and Recovery**,
+with the connectivity selector first:
 
 - **Private connectivity** (default): private endpoints, public access disabled.
-- **Restricted public connectivity**: public access with IP/subnet restrictions, no private endpoints.
-- **Custom configuration (advanced)**: independent private-endpoint and public-access controls.
+- **Public endpoint - restricted access**: public access with at least one IP/CIDR or eligible subnet, no private endpoints.
+- **Public endpoint - unrestricted access**: public access from all networks, no private endpoints.
+- **Advanced configuration**: independent private-endpoint and public-access controls.
 
-The existing detailed networking sections remain adjacent:
-**Storage networking: Private endpoints**, **Storage networking: Public endpoint access**,
-and, for restricted public access, **Storage networking: Allowed public-endpoint sources**.
-The independent switches appear in **Custom configuration (advanced)**. Custom defaults public
-access to **Disabled**, even when private endpoint deployment is unchecked; changing the private
-endpoint radio choice does not change that setting. The form warns when public access is disabled
+The conditional private-endpoint placement, Azure Files DNS, public-access mode, and IP/subnet
+rules appear below that selector without separate networking headers. Backup, NetApp Files,
+and temporary deployment VM networking remain independent. The section is hidden for NetApp Files.
+The VNet inventory loads for private-endpoint placement as well as restricted public access.
+Inactive or uninitialized Azure Files selections do not export retained storage networking values.
+The independent switches appear in **Advanced configuration**, initially with private endpoints
+and **Enabled with restrictions** public access. Changing the private endpoint choice does not
+change public access. The form warns when public access is disabled
 without deploying private endpoints. Direct parameter-file deployments
 also default to `Disabled`; there is no legacy `Auto` compatibility mode.
 When omitted, `storagePrivateEndpoint` defaults to `true` with `Disabled` public
@@ -89,14 +102,16 @@ a nonempty subnet resource ID; missing it produces a parameter-specific error.
 Rebuild and republish the template to use these defaults. Resubmitting a historical
 deployment uses its old template, so retain an explicit `false` for service-endpoint-only retries.
 
-For service-endpoint-only access, choose **Restricted public connectivity** and select
+For service-endpoint-only access, choose **Public endpoint - restricted access** and select
 **Storage access subnets**; IP rules are
-optional. Restricted access accepts IP rules, subnet rules, or both. Empty allowlists
-deny ordinary public traffic without disabling private connectivity. Trusted Azure
+optional. Restricted access accepts IP rules, subnet rules, or both. The Portal requires at least
+one rule, including in Advanced; explicit CLI empty allowlists retain their deny-unmatched
+behavior. Trusted Azure
 service exceptions remain configured. Service endpoints reach the public Storage
 endpoint over the Azure backbone, not a private IP. Private endpoint traffic is not
 controlled by these public-path allowlists; DNS determines the path clients use.
-Both allowlists retain selections across public-mode changes.
+Both allowlists retain selections in the form across public-mode changes, but only restricted
+public access exports those selections.
 Preset scenarios ignore hidden Custom connectivity switches. Private-endpoint subnet and DNS
 outputs are cleared when the effective scenario does not deploy private endpoints.
 
@@ -154,8 +169,8 @@ region, or `Microsoft.Storage.Global` for cross-region access. Key Vault-only, o
 and unconfigured subnets are excluded.
 The subnet selector follows the IP/CIDR grid in the same section and remains
 visible while inventory loads, then lists eligible subnets from multiple VNets.
-Each multiline option uses `VNETName | SubnetName` as its label, with
-`Resource Group: ResourceGroupName` in its description. Different subnets in the same VNet remain
+Options are sorted by VNet name. Each multiline option uses `VNETName | SubnetName` as its label,
+with `Resource Group: ResourceGroupName | Region: VNetRegion` in its description. Different subnets in the same VNet remain
 separate choices identified by their full subnet resource IDs.
 Inventory, regional filtering, and pagination use explicit API transforms rather
 than depending on raw response fields also being exposed. Publish the updated
@@ -172,6 +187,7 @@ ID list. Keep subnet variables outside nested VNet lambdas: the Portal runtime
 does not resolve the outer `snet` variable there, causing a `startsWith` argument
 type error and preventing input controls from rendering. Offline expression
 tests include this observed lambda-scope limitation; live rendering is still required.
+See the [common Portal connectivity model](../../../docs/parameters.md#secure-first-portal-connectivity).
 
 Read named API transform outputs such as `.transformed.subnets`, not the bare
 `.transformed` container. The Portal API-control resolver treats that bare name
@@ -638,7 +654,7 @@ omit both when remote storage is not selected. Local outputs `profileStorageAcco
 The configuration object uses `localOfficeStorageAccountResourceIds` and
 `remoteOfficeStorageAccountResourceIds` alongside the existing Profile fields.
 
-Pass both role arrays to consumers and host-pool expansion. Standard host pools use
+Pass both role arrays to consumers and host-pool expansion. Standard and automated host pools use
 `fslogixExistingLocalProfileStorageAccountResourceIds` / `fslogixExistingLocalOfficeStorageAccountResourceIds`
 and `fslogixExistingRemoteProfileStorageAccountResourceIds` / `fslogixExistingRemoteOfficeStorageAccountResourceIds`.
 There is no fallback to Profile IDs.
@@ -676,7 +692,8 @@ FQDNs for monitoring, backup, RBAC, and operational integration.
 1. Automated session hosts use identity-based SMB authentication for AD DS, Entra Domain Services,
    and Entra Kerberos. Entra ID key mode retrieves keys at deployment time; the add-on never outputs
    storage keys, SAS tokens, or credentials.
-2. Public network access is disabled when private endpoints are selected.
+2. Private connectivity disables public network access. Advanced configuration can enable private
+   endpoints alongside restricted public access; explicitly authorize and validate each access path.
 3. For customer-managed encryption, the selected Key Vault must exist and the deployment principal
    must be authorized to create keys and key-scoped role assignments. The add-on creates the keys,
    encryption identity, and role assignments before storage accounts consume them.

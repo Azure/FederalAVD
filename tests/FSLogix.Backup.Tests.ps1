@@ -29,7 +29,7 @@ Describe 'FSLogix Storage independent backup networking form' {
             storage = @{ storageService = 'AzureFiles' }
             zeroTrust = @{
                 operations = @{ backupMode = 'Shared'; backupConnectivity = 'Private' }
-                paasConnectivity = @{ scenario = 'Restricted' }
+                storageServiceEndpointAccess = @{ scenario = 'Restricted' }
                 backupNetworking = @{
                     subnet = @{ id = '/backup/subnet' }
                     backupPrivateDnsZone = '/dns/backup'

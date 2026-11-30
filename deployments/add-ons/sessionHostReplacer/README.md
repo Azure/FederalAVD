@@ -581,21 +581,35 @@ not a schema-validation pass. Recheck defaults and toggles after Portal changes.
 Grouped networking, subnet, and DNS outputs use `parse(concat(...))` with serialized
 JSON values. Object-literal lambda bodies (`=> {...}`) are rejected by the Portal
 sandbox even when an offline expression evaluator accepts them. Reload the current
-form or republish the Template Spec after updating it; verify all three scenarios
+form or republish the Template Spec after updating it; verify all four scenarios
 and the exported parameter objects in the live sandbox.
 
 | Scenario | Runtime Storage | Function App and SCM |
 | --- | --- | --- |
 | Private connectivity (default) | Public disabled, private endpoints | Public disabled, private endpoint |
-| Restricted public connectivity | Public restricted, no private endpoints; explicit runtime sources | Public restricted, no private endpoint; explicit operator sources |
-| Custom configuration | Independent public mode, PE switch, and source lists | Independent public mode, PE switch, and source lists |
+| Public endpoint - restricted access | Public restricted, no private endpoints; explicit runtime sources | Public restricted, no private endpoint; explicit operator sources |
+| Public endpoint - unrestricted access | Public enabled, no private endpoints | Public enabled, no private endpoint |
+| Advanced configuration | Initially private endpoints plus restricted public access; independent settings | Initially private endpoint plus restricted public IP/CIDR access; independent settings |
 
 Omitted backend defaults are public access `Disabled` and private endpoints `true`.
-Restricted access without a private endpoint requires at least one usable IP/CIDR or
-service-endpoint subnet per family. Storage retains `AzureServices` bypass, and app/SCM
+The shared connectivity selector appears first. **Runtime Storage Network Access** and
+**Function App Network Access** each combine the conditional private-endpoint choice,
+public-access mode, and allowed IP/subnet sources without separate Private/Public/Source headings.
+Outbound integration remains separate. **Shared Private Endpoint Placement** combines the
+single private-endpoint subnet and DNS controls; the same VNet also supplies the distinct
+outbound integration subnet.
+Portal restricted access requires at least one usable IP/CIDR or service-endpoint subnet per
+family, including in Advanced. Function App private endpoints cannot be combined with
+`Microsoft.Web` service-endpoint access restrictions; with a private endpoint, its restricted
+public-access grid requires at least one IP/CIDR and exports no subnet rules.
+Storage private endpoints can coexist with restricted public IP/subnet rules.
+Storage retains `AzureServices` bypass, and app/SCM
 retains the existing `AzureCloud` allowance; these service exceptions mean the explicit
 operator list is not the sole possible network source. Authentication remains required.
 Consumed credentials/encryption Key Vaults and monitoring are not reconfigured.
+Subnet options are sorted by VNet name and show the resource group and parent VNet region.
+See the [common Portal connectivity model](../../../docs/parameters.md#secure-first-portal-connectivity)
+and [Microsoft's App Service restriction limitation](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
 
 Outbound integration remains the separate `functionAppDelegatedSubnetResourceId` input.
 It is required when runtime Storage has private endpoints, with a subnet delegated to

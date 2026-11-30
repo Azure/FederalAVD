@@ -55,10 +55,13 @@ Use these four questions to route the deployment:
     Image Build (Step 3) only when FederalAVD must bake and publish the custom image.
 3. **Where will FSLogix profiles be stored?** Step 4 can deploy storage dedicated to the host pool or
     use existing storage. Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md)
-    first when the profile storage itself must be provisioned independently or shared by multiple
-    host pools, then select that existing storage in each Step 4 deployment. The add-on can only use
-    existing Key Vault, monitoring, and FSLogix backup resources, so deploy Step 1 first or supply
-    approved existing resources when those options are required.
+    first when the profile storage itself must be provisioned independently, shared by multiple
+    host pools, or needs advanced Azure Files networking, even for a single pool. Restricted public
+    access, IP/CIDR or service-endpoint allowlists, and independent storage endpoint placement are
+    not available in inline host-pool FSLogix provisioning. Select existing storage in each Step 4
+    deployment; adoption preserves its networking. Supply existing Key Vault and monitoring
+    resources when those capabilities are enabled, deploying Step 1 first only when needed. Backup
+    can use an existing vault/policy or an add-on-created Shared or Dedicated vault.
 4. **Must Shared Services exist before the host pool?** Both full Step 4 orchestrators can create or
     reuse the workspace, Key Vaults, monitoring, and shared FSLogix backup resources selected in
     their forms. Deploy standalone Step 1 first only when Image Management needs its encryption Key

@@ -22,21 +22,12 @@ Provide foundational resources for AVD image management:
 - **Remote Gallery (Optional)** - Disaster recovery in secondary region
 - **Private Endpoint (Optional)** - Zero Trust network isolation
 
-### Portal deployment patterns
+### Portal resource selection
 
-Choose a pattern on **Basics**; the gallery is always deployed:
-
-| Pattern | Artifacts storage | Build logs | Image-build resource group |
-| --- | --- | --- | --- |
-| Custom image builds (default) | Yes | Yes | Yes |
-| Artifacts / VM Applications | Yes | No | No |
-| Gallery only | No | No | No |
-| Custom components (advanced) | Select independently | Select independently | Select independently |
-
-Preset choices determine emitted deployment flags directly; hidden Custom component selections
-do not override them. Storage, encryption, network, and naming settings appear only when relevant.
-Private connectivity and platform-managed encryption remain the Portal defaults. The pattern is
-form-only: direct ARM/PowerShell deployment flags and their defaults are unchanged.
+The Portal uses the main-branch layout: select artifacts storage and build-log storage independently
+on **Storage Accounts**, and the image-build resource group on **Image Build Resource Group**.
+All three default on; the gallery is always deployed. There is no deployment-pattern selector.
+Networking and storage encryption appear only when either storage account is selected.
 
 ## Architecture
 
@@ -171,13 +162,20 @@ with a private endpoint and no rules, Auto disables public access. Prefer explic
 `ServiceEndpoint` never enables endpoints on existing subnets; supply an allowlist and explicit
 `EnabledWithRestrictions` for that pattern.
 
-The form still offers
-**Private connectivity** (default), **Restricted public connectivity**, and **Custom configuration**.
-It always emits an explicit public-access mode, never Auto.
-Restricted public access requires an IP/CIDR, an eligible source subnet, or a private endpoint.
-Custom configuration independently controls public mode and private endpoints. Existing
-`AzureServices` bypass is retained for Compute Gallery integration; authentication is still required.
-The gallery and existing encryption Key Vault are not reconfigured.
+The form defaults to **Private connectivity**. Its next choices are **Public endpoint - restricted
+access**, **Public endpoint - unrestricted access**, and **Advanced configuration**. Advanced
+starts with private endpoints and restricted public access, then exposes independent settings.
+Restricted access requires at least one IP/CIDR or eligible subnet, including in Advanced.
+All storage networking controls share one **Storage Network Access** section. The connectivity
+selector appears first and controls the visibility of public access, IP/CIDR rules, allowed
+subnets, private-endpoint placement, and DNS integration below it.
+The subscription-wide searchable subnet list is sorted by VNet name and shows the resource group
+and parent VNet region. It lists existing `Microsoft.Storage` endpoints in the storage region and
+`Microsoft.Storage.Global` endpoints across regions. No subnet is changed or automatically added.
+Inactive allowlists emit empty arrays, and no storage selection suppresses both allowlists.
+Existing `AzureServices` bypass is retained for Compute Gallery integration; authentication is
+still required. The gallery and existing encryption Key Vault are not reconfigured.
+See the [common Portal connectivity model](../../docs/parameters.md#secure-first-portal-connectivity).
 
 **Migration from the experimental nested contract:** remove `paasNetworking`,
 `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Move effective Storage public
@@ -538,7 +536,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 - Set `storageNetworkAccess = PrivateEndpoint` and `paasPublicNetworkAccess = Disabled`; entered IP/subnet rules do not enable public access with this explicit policy
 - Supply `privateEndpointSubnetResourceId`
 - Link the private DNS zone with `azureBlobPrivateDnsZoneResourceId`
-- The Portal defaults to this private policy; omitted CLI parameters restore PublicEndpoint/Auto compatibility instead
+- The Portal defaults to this private policy; omitted CLI parameters retain PublicEndpoint/Auto compatibility
 
 **Private Endpoint + Public IP Allow-list**
 

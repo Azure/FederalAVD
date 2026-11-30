@@ -18,10 +18,19 @@ solution supports both pooled and personal host pools with enterprise-grade feat
 security controls. FederalAVD or your own tooling creates and registers the VMs; for pooled custom
 image fleets, the optional Session Host Replacer can automate recurring drain-and-replace updates.
 
-The published `deployments/hostpools/hostpool.json` entry template is an orchestrator. It composes
-Shared Services directly with the pool-specific control-plane, FSLogix, session-host, security,
-backup, and monitoring modules. Shared Services owns the workspace, feed/global Private Link,
+The published `deployments/hostpools/hostpool.json` entry template is an orchestrator. It reuses
+Shared Services capability modules directly with the pool-specific control-plane, FSLogix,
+session-host, security, backup, and monitoring modules; it does not embed the standalone Shared
+Services entry template. Shared Services owns the workspace, feed/global Private Link,
 monitoring, Key Vaults, and shared FSLogix backup resources.
+
+**Advanced FSLogix Azure Files networking:** deploy the
+[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) before the host pool,
+even for one pool, then select existing storage. Inline host-pool FSLogix provisioning offers only
+Private or unrestricted Public access; restricted public access, IP/CIDR or service-endpoint
+allowlists, and independent storage endpoint placement belong to the add-on. Pass its Profile and
+applicable Office account outputs in role/shard order and validate DNS and session-host access.
+The host-pool deployment preserves adopted storage networking rather than rewriting its ACLs.
 
 ### Explicit deployment locations
 

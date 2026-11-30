@@ -40,10 +40,10 @@ Describe 'Session Host Replacer Portal initialization' {
         $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasPublicNetworkAccess'
         $form.view.outputs.parameters.paasNetworking | Should -Match 'paasConnectivity\.scenario'
         foreach ($family in @('storage', 'functionApp')) {
-            $mode = ($infrastructure.elements | Where-Object name -eq "${family}PublicNetworking").elements |
+            $mode = ($infrastructure.elements | Where-Object name -eq "${family}ServiceEndpointAccess").elements |
                 Where-Object name -eq "${family}PublicNetworkAccess"
             $mode.constraints.required | Should -BeTrue
-            $form.view.outputs.parameters.paasNetworking | Should -Match "${family}PublicNetworking\.${family}PublicNetworkAccess"
+            $form.view.outputs.parameters.paasNetworking | Should -Match "${family}ServiceEndpointAccess\.${family}PublicNetworkAccess"
         }
     }
 }

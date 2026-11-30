@@ -252,6 +252,16 @@ only the resources that need those capabilities and select their existing IDs in
 Shared Services is not a universal prerequisite; simple host pools can still create resources
 inline, including CMK resources. Adoption does not overwrite the owner's networking.
 
+For advanced **FSLogix Azure Files storage networking**, deploy the
+[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) before either host-pool
+solution, even when only one pool will use the storage. Do not use inline host-pool FSLogix
+provisioning for restricted public access, IP/CIDR or service-endpoint allowlists, or independent
+storage private-endpoint placement. Select existing storage and pass the add-on's Profile and
+applicable Office outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds` inputs.
+Keep remote Cloud Cache arrays separate and preserve role/shard ordering. Prepare DNS, authorized
+initialization access, and session-host connectivity before consumption; adoption does not
+silently authorize a host subnet.
+
 | Input | Standard | Automated |
 | --- | --- | --- |
 | Public access for new PaaS | `paasPublicNetworkAccess`: `Disabled` (default) or `Enabled` | Same |
@@ -605,15 +615,64 @@ The multi-VNet inventory uses schema-supported `ArmApiControl.request.transforms
 with a JMESPath flatten projection and named `loaded`, `vnets`, `subnets`, and
 `nextLink` results. Readiness uses `.transformed.loaded`, not the bare transformed
 container. Service-endpoint subnet labels use `VNETName | SubnetName`, with
-`Resource Group: ResourceGroupName` on the description line. Region checks do not capture an outer subnet
+`Resource Group: ResourceGroupName` on the description line. The four forms described below also
+display the parent VNet region and sort the inventory by VNet name before flattening.
+Region checks do not capture an outer subnet
 variable inside a nested VNet lambda. The Microsoft Learn ArmApiControl page does
 not document the `.transformed` runtime binding; explicitly confirm inventory
 population and cold-load reactivity during that Portal smoke test.
 
+#### Secure-first Portal connectivity
+
+Image Management, Shared Services (new Key Vaults), FSLogix Storage (new Azure Files accounts),
+and Session Host Replacer use the same ordered choices:
+
+| Choice | Private endpoints | Public access |
+| --- | --- | --- |
+| Private connectivity (default) | Enabled | Disabled |
+| Public endpoint - restricted access | Disabled | Enabled with restrictions |
+| Public endpoint - unrestricted access | Disabled | Enabled |
+| Advanced configuration | Independently configurable; initially enabled | Independently configurable; initially restricted |
+
+Restricted public access requires at least one IP/CIDR or eligible subnet per service, even
+when a private endpoint is also enabled. An IP-only configuration does not require a subnet.
+The restriction checks ignore blank rows and empty selections. Unrestricted public access
+shows a warning. Hidden Advanced selections do not override a preset, and inactive allowlists
+export empty arrays. These are Portal choices; existing backend contracts and CLI defaults
+remain unchanged, including explicit deny-unmatched configurations with empty CLI allowlists.
+Backup, AVD connectivity, and adopted resources retain their independent settings.
+
+Image Management and FSLogix Storage put the connectivity selector first in one **Storage Network
+Access** section, with conditional private placement, DNS, public mode, and IP/subnet rules beneath
+it. Shared Services separates **Key Vault Network Access**, **Backup Vault Network Access**, and
+**Shared Private Endpoint Placement**. Its Recovery Services vault offers Private, Public, and
+Advanced choices, not Storage-style IP/subnet allowlists. Replacer keeps one common connectivity
+selector, separate **Runtime Storage Network Access** and **Function App Network Access** sections,
+and shared private-endpoint placement/DNS; outbound integration remains independent.
+
+The searchable subnet list covers the selected workload subscription and only lists already
+enabled, service-compatible endpoints. Storage accepts `Microsoft.Storage` in the storage region
+or `Microsoft.Storage.Global` across regions; Key Vault accepts `Microsoft.KeyVault` across
+regions. Function App inbound access accepts `Microsoft.Web` only when its private endpoint
+is disabled. With a Function App private endpoint, restricted public access requires an IP/CIDR
+row and exports no service-endpoint subnet rules. See
+[App Service limitations](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
+Outbound VNet integration and runtime Storage access remain separate from inbound app/SCM rules.
+Selected integration subnets are never silently added to an allowlist.
+
+The ARM API transform sorts VNets before flattening their subnets. A named `vnetRegions`
+transform also supplies `VNetId=Region` pairs separated by `|`; these delimiters cannot occur
+in the VNet resource ID components or Azure region names. An exact, delimiter-anchored lookup
+adds region descriptions without capturing an outer subnet variable in a nested lambda.
+Missing metadata is displayed as `Region unavailable`, not a guessed region.
+Loading, empty eligible inventories, and pagination are explicit; the selector never represents
+only the first API page as a complete subscription inventory. Validate cold loads, ordering,
+descriptions, mandatory restrictions, and exported parameters in the target-cloud Portal.
+
 Run the offline networking/form checks from the repository root:
 
 ```powershell
-Invoke-Pester -Path tests\Deployments.ServiceEndpointContracts.Tests.ps1,tests\Deployments.ServiceEndpointForms.Tests.ps1,tests\Deployments.PublicNetworkAccess.Tests.ps1,tests\TemplateSpecs.Tests.ps1
+Invoke-Pester -Path tests\Deployments.Connectivity.Tests.ps1,tests\Deployments.ServiceEndpointForms.Tests.ps1,tests\Deployments.PublicNetworkAccess.Tests.ps1,tests\Deployments.Networking.Tests.ps1,tests\ImageManagement.Tests.ps1,tests\Deployments.ServiceEndpointContracts.Tests.ps1,tests\TemplateSpecs.Tests.ps1
 ```
 
 For example, deploy private endpoints while permitting approved public addresses:

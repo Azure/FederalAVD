@@ -5,7 +5,6 @@ BeforeDiscovery {
         @{ Folder = 'add-ons\imageValidation'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
         @{ Folder = 'add-ons\fslogixProfileManagement'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
         @{ Folder = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
-        @{ Folder = 'imageManagement'; Step = 'storageAccounts'; Services = @('storage') }
     )
     $sharedEndpointCases = @(
         foreach ($mask in 0..31) {
@@ -61,7 +60,7 @@ BeforeDiscovery {
         Get-ChildItem -LiteralPath (Join-Path $root 'deployments') -Filter 'uiFormDefinition.json' -Recurse -File |
             ForEach-Object {
                 $folder = $_.DirectoryName.Substring($root.Length + 1)
-                if ($folder -eq 'deployments\sharedServices') { return }
+                if ($folder -in @('deployments\sharedServices', 'deployments\imageManagement')) { return }
                 $form = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json -AsHashtable
                 foreach ($step in $form.view.properties.steps) {
                     Get-DnsPresentationCases $step.elements "steps('$($step.name)')" $folder
@@ -182,11 +181,12 @@ BeforeAll {
             "steps('infrastructure').paasPublicNetworkAccess",
             "steps('functionApp').serviceEndpointAccess.paasPublicNetworkAccess",
             "steps('options').serviceEndpointAccess.paasPublicNetworkAccess",
-            "steps('storageAccounts').storageSettings.paasPublicNetworkAccess"
+            "steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess"
         )) { Set-CuiValue $state $reference 'EnabledWithRestrictions' }
         Set-CuiValue $state "steps('controlPlane').hostPool.type" 'Pooled'
         Set-CuiValue $state "steps('zeroTrust').paasConnectivity.scenario" 'Custom'
-        Set-CuiValue $state "steps('operations').paasConnectivity.scenario" 'Custom'
+        Set-CuiValue $state "steps('zeroTrust').storageServiceEndpointAccess.scenario" 'Custom'
+        Set-CuiValue $state "steps('operations').permittedIPsSection.scenario" 'Custom'
         Set-CuiValue $state "steps('storageAccounts').paasConnectivity.scenario" 'Custom'
         Set-CuiValue $state "steps('infrastructure').paasConnectivity.scenario" 'Custom'
         Set-CuiValue $state "steps('zeroTrust').backupNetworking.backupPrivateEndpoint" $false
@@ -222,13 +222,17 @@ BeforeAll {
             Set-CuiValue $state "steps('$Step').${service}PrivateNetworking.${service}PrivateEndpoint" $true
             Set-CuiValue $state "steps('$Step').${service}Networking.${service}PublicNetworkAccess" 'EnabledWithRestrictions'
             Set-CuiValue $state "steps('$Step').${service}Networking.${service}PrivateEndpoint" $true
+            if ($Step -in @('infrastructure', 'zeroTrust')) {
+                Set-CuiValue $state "steps('$Step').${service}ServiceEndpointAccess.${service}PublicNetworkAccess" 'EnabledWithRestrictions'
+                Set-CuiValue $state "steps('$Step').${service}ServiceEndpointAccess.${service}PrivateEndpoint" $true
+            }
         }
         $state.zeroTrust.avdPrivateLink = @{
             enablePrivateLink = $false
             avdPrivateLinkConfig = 'HostPool'
         }
         Set-CuiValue $state "steps('$Step').serviceEndpointVirtualNetworksApi" @{
-            transformed = @{ loaded = $true; vnets = $vnets; subnets = $subnets; nextLink = $null }
+            transformed = @{ loaded = $true; vnets = $vnets; subnets = $subnets; vnetRegions = ($vnets | ForEach-Object { "$($_.id)=$($_.location)" }) -join '|'; nextLink = $null }
         }
         return $state
     }
@@ -252,7 +256,7 @@ Describe 'Session Host Replacer grouped networking outputs' {
             ConvertFrom-Json -AsHashtable
         $outputs = $replacerForm.view.outputs.parameters
         $infrastructure = $replacerForm.view.properties.steps | Where-Object name -eq infrastructure
-        $dnsSection = $infrastructure.elements | Where-Object name -eq privateDns
+        $dnsSection = $infrastructure.elements | Where-Object name -eq privateEndpointSubnets
     }
 
     It 'uses one VNet, one DNS block, and Boolean checkboxes without prerequisite fields' {
@@ -280,26 +284,29 @@ Describe 'Session Host Replacer grouped networking outputs' {
         $warning = $dnsSection.elements | Where-Object name -eq externalDnsInfo
         Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
         foreach ($enabled in @($true, $false)) {
-            Set-CuiValue $fixture "steps('infrastructure').privateDns.enablePrivateDNSIntegration" $enabled
+            Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration" $enabled
             Invoke-CuiExpression $warning.visible $fixture | Should -Be (-not $enabled)
         }
     }
 
-    It 'places each public allowlist immediately after its owning Custom controls' {
+    It 'groups each service allowlist below its owning Custom controls without duplicate section headings' {
         $names = @($infrastructure.elements.name)
         foreach ($family in @('storage', 'functionApp')) {
-            [array]::IndexOf($names, "${family}ServiceEndpointAccess") |
-                Should -Be ([array]::IndexOf($names, "${family}PublicNetworking") + 1)
+            $names | Should -Not -Contain "${family}PublicNetworking"
+            $names | Should -Not -Contain "${family}PrivateNetworking"
             $section = $infrastructure.elements | Where-Object name -eq "${family}ServiceEndpointAccess"
+            $controlNames = @($section.elements.name)
+            [array]::IndexOf($controlNames, "${family}PermittedIPs") |
+                Should -BeGreaterThan ([array]::IndexOf($controlNames, "${family}PublicNetworkAccess"))
             foreach ($mode in @('Disabled', 'Enabled', 'EnabledWithRestrictions')) {
                 $fixture = New-FormFixture 'infrastructure'
                 Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Custom'
-                Set-CuiValue $fixture "steps('infrastructure').${family}PublicNetworking.${family}PublicNetworkAccess" $mode
+                Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PublicNetworkAccess" $mode
                 $expected = $mode -eq 'EnabledWithRestrictions'
-                Invoke-CuiExpression $section.visible $fixture | Should -Be $expected
+                Invoke-CuiExpression $section.visible $fixture | Should -BeTrue
                 foreach ($name in @("${family}PermittedIPs", "${family}ServiceEndpointSubnets")) {
                     $control = $section.elements | Where-Object name -eq $name
-                    Invoke-CuiExpression $control.visible $fixture | Should -Be $expected
+                    Invoke-CuiExpression $control.visible $fixture | Should -Be $(if ($family -eq 'functionApp') { $false } else { $expected })
                 }
             }
         }
@@ -324,9 +331,9 @@ Describe 'Session Host Replacer grouped networking outputs' {
         Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
         Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $true
         Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Custom'
-        Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.storagePrivateEndpoint" $true
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint" $true
         Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
-        Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.storagePrivateEndpoint" $false
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint" $false
         Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
     }
 
@@ -363,15 +370,16 @@ Describe 'Session Host Replacer grouped networking outputs' {
     It 'preserves complete typed objects for <Scenario>' -TestCases @(
         @{ Scenario = 'Private'; Mode = 'Disabled'; StoragePrivate = $true; AppPrivate = $true }
         @{ Scenario = 'Restricted'; Mode = 'EnabledWithRestrictions'; StoragePrivate = $false; AppPrivate = $false }
+        @{ Scenario = 'Public'; Mode = 'Enabled'; StoragePrivate = $false; AppPrivate = $false }
         @{ Scenario = 'Custom'; Mode = 'EnabledWithRestrictions'; StoragePrivate = $false; AppPrivate = $true }
     ) {
         param($Scenario, $Mode, $StoragePrivate, $AppPrivate)
         $fixture = New-FormFixture 'infrastructure'
         Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" $Scenario
-        Set-CuiValue $fixture "steps('infrastructure').storagePrivateNetworking.storagePrivateEndpoint" $false
-        Set-CuiValue $fixture "steps('infrastructure').functionAppPrivateNetworking.functionAppPrivateEndpoint" $true
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint" $false
+        Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint" $true
         Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.privateEndpointSubnet.id" '/selected-subnet'
-        Set-CuiValue $fixture "steps('infrastructure').privateDns.enablePrivateDNSIntegration" $true
+        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration" $true
         foreach ($family in @('storage', 'functionApp')) {
             Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PermittedIPs" @(
                 @{ ipAddress = '203.0.113.1' }, @{ ipAddress = '' }
@@ -379,19 +387,25 @@ Describe 'Session Host Replacer grouped networking outputs' {
             Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}ServiceEndpointSubnets" @('/allowed-subnet', '')
         }
         $zone = '/zone\with"quotes'
-        Set-CuiValue $fixture "steps('infrastructure').privateDns.blobPrivateDnsZone" $zone
-        Set-CuiValue $fixture "steps('infrastructure').privateDns.tablePrivateDnsZone" '/table-zone'
-        Set-CuiValue $fixture "steps('infrastructure').privateDns.websitesPrivateDnsZone" '/websites-zone'
+        Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs" @(@{ ipAddress = '203.0.113.1' })
+        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.blobPrivateDnsZone" $zone
+        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.tablePrivateDnsZone" '/table-zone'
+        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.websitesPrivateDnsZone" '/websites-zone'
 
         $network = Invoke-CuiExpression $outputs.paasNetworking $fixture -PortalLambdaScope
         @($network.Keys | Sort-Object) | Should -Be @('functionApp', 'privateEndpoint', 'publicNetworkAccess', 'storage')
+        $network.privateEndpoint | Should -Be ($Scenario -in @('Private', 'Custom'))
         foreach ($family in @('storage', 'functionApp')) {
             @($network[$family].Keys | Sort-Object) | Should -Be @('permittedIPs', 'privateEndpoint', 'publicNetworkAccess', 'serviceEndpointSubnetResourceIds')
             $network[$family].publicNetworkAccess | Should -BeExactly $Mode
             $network[$family].privateEndpoint | Should -BeOfType ([bool])
             if ($Mode -eq 'EnabledWithRestrictions') {
                 $network[$family].permittedIPs | Should -Be @('203.0.113.1')
-                $network[$family].serviceEndpointSubnetResourceIds | Should -Be @('/allowed-subnet')
+                if ($family -eq 'functionApp' -and $AppPrivate) {
+                    $network[$family].serviceEndpointSubnetResourceIds.Count | Should -Be 0
+                } else {
+                    $network[$family].serviceEndpointSubnetResourceIds | Should -Be @('/allowed-subnet')
+                }
             } else {
                 $network[$family].permittedIPs.Count | Should -Be 0
                 $network[$family].serviceEndpointSubnetResourceIds.Count | Should -Be 0
@@ -431,7 +445,8 @@ Describe 'PaaS connectivity scenario presentation: <Folder>' -ForEach $paasScena
     BeforeAll {
         $form = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Folder\uiFormDefinition.json") -Raw | ConvertFrom-Json
         $stepControl = $form.view.properties.steps | Where-Object name -eq $Step
-        $section = $stepControl.elements | Where-Object name -eq 'paasConnectivity'
+        $scenarioSection = if ($Folder -eq 'add-ons\fslogixStorage') { 'storageServiceEndpointAccess' } else { 'paasConnectivity' }
+        $section = $stepControl.elements | Where-Object name -eq $scenarioSection
         $scenario = $section.elements | Where-Object name -eq 'scenario'
     }
 
@@ -439,11 +454,11 @@ Describe 'PaaS connectivity scenario presentation: <Folder>' -ForEach $paasScena
         $scenario.multiLine | Should -BeTrue
         $scenario.defaultValue | Should -Be 'Private connectivity'
         $scenario.constraints.required | Should -BeTrue
-        $expectedValues = if ($Folder -in @('hostpools', 'automatedHostPools')) { 'Private,Restricted,Public,Custom' } else { 'Private,Restricted,Custom' }
+        $expectedValues = 'Private,Restricted,Public,Custom'
         $expectedLabels = if ($Folder -in @('hostpools', 'automatedHostPools')) {
             'Private connectivity,Restricted public connectivity,Unrestricted public connectivity,Custom configuration (advanced)'
         } else {
-            'Private connectivity,Restricted public connectivity,Custom configuration (advanced)'
+            'Private connectivity,Public endpoint - restricted access,Public endpoint - unrestricted access,Advanced configuration'
         }
         ($scenario.constraints.allowedValues.value -join ',') | Should -Be $expectedValues
         ($scenario.constraints.allowedValues.label -join ',') | Should -Be $expectedLabels
@@ -522,8 +537,8 @@ Describe 'Private DNS zone dropdown presentation and defaults' {
 Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
     BeforeAll {
         $hostPoolForm = $Folder -in @('hostpools', 'automatedHostPools')
-        $privateSectionSuffix = if ($hostPoolForm) { 'Networking' } else { 'PrivateNetworking' }
-        $publicSectionSuffix = if ($hostPoolForm) { 'Networking' } else { 'PublicNetworking' }
+        $privateSectionSuffix = if ($Folder -in @('add-ons\sessionHostReplacer', 'add-ons\fslogixStorage')) { 'ServiceEndpointAccess' } elseif ($hostPoolForm) { 'Networking' } else { 'PrivateNetworking' }
+        $publicSectionSuffix = if ($Folder -in @('add-ons\sessionHostReplacer', 'add-ons\fslogixStorage')) { 'ServiceEndpointAccess' } elseif ($hostPoolForm) { 'Networking' } else { 'PublicNetworking' }
         $sourcesSectionSuffix = if ($hostPoolForm) { 'Networking' } else { 'ServiceEndpointAccess' }
         $formPath = Join-Path $repoRoot "deployments\$Folder\uiFormDefinition.json"
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json -AsHashtable
@@ -549,7 +564,10 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
             ForEach-Object { $_.Groups[1].Value })
     }
 
-    BeforeEach { $fixture = New-FormFixture $Step }
+    BeforeEach {
+        $fixture = New-FormFixture $Step
+        if ($Folder -eq 'add-ons\sessionHostReplacer') { Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint" $false }
+    }
 
     It 'maps only applicable service-family contracts and has no shared-policy outputs' {
         $submittedParameters.ContainsKey('paasPublicNetworkAccess') | Should -Be ($Folder -eq 'imageManagement')
@@ -651,7 +669,7 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
     It 'keeps family private endpoints independent from public modes and other endpoint families' {
         foreach ($service in $Services) {
             $publicMode = $sections["${service}${publicSectionSuffix}"].elements | Where-Object name -eq "${service}PublicNetworkAccess"
-            $publicMode.defaultValue | Should -Be 'Disabled'
+            $publicMode.defaultValue | Should -Be $(if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer')) { 'Enabled with restrictions' } else { 'Disabled' })
             ($publicMode.constraints.allowedValues.value -join ',') | Should -Be 'Disabled,EnabledWithRestrictions,Enabled'
             if ($Folder -eq 'hostpoolPoc') {
                 $form.view.outputs.parameters.ContainsKey("${service}PrivateEndpoint") | Should -BeFalse
@@ -704,9 +722,9 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
                 $dnsPrefix = $prefix
             }
             if ($Folder -eq 'add-ons\sessionHostReplacer') {
-                $privateSection = $sections.privateDns
+                $privateSection = $sections.privateEndpointSubnets
                 $dnsApi = $privateSection.elements | Where-Object name -eq privateDnsZonesApi
-                $dnsPrefix = "steps('$Step').privateDns"
+                $dnsPrefix = "steps('$Step').privateEndpointSubnets"
             }
             Set-CuiValue $fixture "$prefix.${service}PrivateEndpoint" $true
             Set-CuiValue $fixture "$dnsPrefix.enablePrivateDNSIntegration" $true
@@ -741,8 +759,8 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
         $api.request.path | Should -Not -Match 'https?://|ResourceGraph'
         (Invoke-CuiExpression $api.request.path $fixture) | Should -Be '/subscriptions/test/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01'
         $api.request.transforms.loaded | Should -Be '`true`'
-        $api.request.transforms.vnets | Should -Be 'value'
-        $api.request.transforms.subnets | Should -Be 'value[].properties.subnets[]'
+        $api.request.transforms.vnets | Should -Be $(if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer') -or $null -eq $Folder) { 'sort_by(value, &name)' } else { 'value' })
+        $api.request.transforms.subnets | Should -Be $(if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer') -or $null -eq $Folder) { 'sort_by(value, &name)[].properties.subnets[]' } else { 'value[].properties.subnets[]' })
         $api.request.transforms.nextLink | Should -Be 'nextLink'
         (Invoke-CuiExpression $api.condition $fixture) | Should -BeTrue
         foreach ($service in $Services) {
@@ -751,10 +769,16 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
             $control = $section.elements | Where-Object name -eq "${service}ServiceEndpointSubnets"
             $fixture[$Step].serviceEndpointVirtualNetworksApi = @{}
             (Invoke-CuiExpression $control.visible $fixture) | Should -BeTrue
-            (Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope)[0].label | Should -Be 'Loading subnet inventory'
+            $coldOptions = Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope
+            if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer')) {
+                $coldOptions.Count | Should -Be 0
+            } else { $coldOptions[0].label | Should -Be 'Loading subnet inventory' }
             $fixture[$Step].serviceEndpointVirtualNetworksApi = (New-FormFixture $Step)[$Step].serviceEndpointVirtualNetworksApi
             $fixture[$Step].serviceEndpointVirtualNetworksApi.transformed.subnets = @()
-            (Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope)[0].label | Should -Be 'No eligible subnets found'
+            $emptyOptions = Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope
+            if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer')) {
+                $emptyOptions.Count | Should -Be 0
+            } else { $emptyOptions[0].label | Should -Be 'No eligible subnets found' }
             $fixture[$Step].serviceEndpointVirtualNetworksApi = (New-FormFixture $Step)[$Step].serviceEndpointVirtualNetworksApi
         }
     }
@@ -770,7 +794,9 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
             $options = Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope
             foreach ($option in $options) {
                 $option.label | Should -Be "$($option.value.Split('/')[8]) | $($option.value.Split('/')[10])"
-                $option.description | Should -Be "Resource Group: $($option.value.Split('/')[4])"
+                $expectedDescription = "Resource Group: $($option.value.Split('/')[4])"
+                if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer')) { $expectedDescription += " | Region: $(if ($option.value -match '/west-one/') { 'westus' } else { 'eastus' })" }
+                $option.description | Should -Be $expectedDescription
             }
             $options.Count | Should -Be $(if ($service -eq 'storage') { 3 } else { 1 })
             if ($service -eq 'storage') {
@@ -795,7 +821,7 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
                 Set-CuiValue $fixture "steps('$Step').${service}${publicSectionSuffix}.${service}PublicNetworkAccess" $mode
                 (Invoke-CuiExpression $selector.visible $fixture) | Should -Be ($mode -eq 'EnabledWithRestrictions')
                 (Invoke-CuiExpression $form.view.outputs.parameters["${service}PublicNetworkAccess"] $fixture) | Should -Be $mode
-                $active = $Folder -notin @('hostpools', 'automatedHostPools', 'imageManagement', 'sharedServices', 'add-ons\sessionHostReplacer') -or $mode -eq 'EnabledWithRestrictions'
+                $active = $Folder -notin @('hostpools', 'automatedHostPools', 'imageManagement', 'sharedServices', 'add-ons\sessionHostReplacer', 'add-ons\fslogixStorage') -or $mode -eq 'EnabledWithRestrictions'
                 (Invoke-CuiExpression $form.view.outputs.parameters["${service}PermittedIPs"] $fixture) -join ',' | Should -Be $(if ($active) { '203.0.113.10' } else { '' })
                 (Invoke-CuiExpression $form.view.outputs.parameters["${service}ServiceEndpointSubnetResourceIds"] $fixture) -join ',' | Should -Be $(if ($active) { '/selected/subnet' } else { '' })
                 foreach ($other in ($Services | Where-Object { $_ -ne $service })) {
@@ -919,9 +945,9 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
         if ('functionApp' -notin $Services) { return }
         $control = $sections.functionAppServiceEndpointAccess.elements | Where-Object name -eq functionAppServiceEndpointSubnets
         $control.toolTip | Should -Match 'inbound.*not outbound'
-        $form.view.outputs.parameters.functionAppDelegatedSubnetResourceId | Should -Not -Match 'PublicNetworking|functionAppPrivateNetworking|ServiceEndpointAccess'
+        $form.view.outputs.parameters.functionAppDelegatedSubnetResourceId | Should -Not -Match 'PublicNetworkAccess|PermittedIPs|ServiceEndpointSubnets|functionAppPrivateEndpoint'
         if ($Folder -eq 'add-ons\sessionHostReplacer') {
-            Set-CuiValue $fixture "steps('$Step').storagePrivateNetworking.storagePrivateEndpoint" $false
+            Set-CuiValue $fixture "steps('$Step').storageServiceEndpointAccess.storagePrivateEndpoint" $false
         }
         $integration = if ($Folder -eq 'add-ons\sessionHostReplacer') {
             "steps('$Step').enableVnetIntegration"
@@ -967,7 +993,7 @@ Describe 'Shared Services Key Vault service-endpoint subnet selector' {
         $sharedControl.selectAll | Should -BeFalse
         $sharedControl.filter | Should -BeTrue
         $sharedControl.multiLine | Should -BeTrue
-        $sharedControl.constraints.required | Should -BeFalse
+        Invoke-CuiExpression $sharedControl.constraints.required $fixture | Should -BeTrue
         (Invoke-CuiExpression $sharedControl.defaultValue $fixture).Count | Should -Be 0
         $sharedControl.ContainsKey('ariaLabel') | Should -BeFalse
     }
@@ -983,7 +1009,7 @@ Describe 'Shared Services Key Vault service-endpoint subnet selector' {
         ($options.value -join ',') | Should -Not -Match 'regional-storage|wrong-region|global-storage|unconfigured'
         $east = @($options | Where-Object label -like 'east-one | *')
         $east.Count | Should -Be 2
-        $east[0].description | Should -Be 'Resource Group: rg-one'
+        $east[0].description | Should -Be 'Resource Group: rg-one | Region: eastus'
         $east[0].value | Should -Not -Be $east[1].value
     }
 
@@ -1028,19 +1054,19 @@ Describe 'Shared Services Key Vault service-endpoint subnet selector' {
         foreach ($response in @($null, @{}, @{ loaded = $true; subnets = @() })) {
             $sharedInventory.transformed = $response
             $options = Invoke-CuiExpression $sharedControl.constraints.allowedValues $fixture -PortalLambdaScope
-            $options.Count | Should -Be 1
-            $options[0].value | Should -Be ''
+            $options.Count | Should -Be 0
             $loading = $null -eq $response -or -not $response.ContainsKey('loaded')
-            $options[0].label | Should -Be $(if ($loading) { 'Loading subnet inventory' } else { 'No eligible subnets found' })
             Invoke-CuiExpression $sharedStatus.visible $fixture | Should -Be $loading
         }
         $sharedInventory.transformed = @{ loaded = $true; subnets = @(New-SubnetFixture 'east' 'rg' 'storage-only' @('Microsoft.Storage')) }
-        (Invoke-CuiExpression $sharedControl.constraints.allowedValues $fixture)[0].label | Should -Be 'No eligible subnets found'
+        (Invoke-CuiExpression $sharedControl.constraints.allowedValues $fixture).Count | Should -Be 0
+        $emptyStatus = $sharedSection.elements | Where-Object name -eq noEligibleSubnetsInfo
+        Invoke-CuiExpression $emptyStatus.visible $fixture | Should -BeTrue
         $sharedInventory.transformed = $ready
         $sharedInventory.transformed.nextLink = '/next-page'
         Invoke-CuiExpression $sharedPageWarning.visible $fixture | Should -BeTrue
         $sharedApi.request.transforms.loaded | Should -Be '`true`'
-        $sharedApi.request.transforms.subnets | Should -Be 'value[].properties.subnets[]'
+        $sharedApi.request.transforms.subnets | Should -Be 'sort_by(value, &name)[].properties.subnets[]'
         $sharedApi.request.transforms.nextLink | Should -Be 'nextLink'
     }
 }
@@ -1064,11 +1090,11 @@ Describe 'FSLogix Storage subnet inventory regression' {
 
     It 'emits empty strings for missing active Storage private endpoint and DNS selections' {
         Set-CuiValue $fixture "steps('storage').storageService" 'AzureFiles'
-        Set-CuiValue $fixture "steps('zeroTrust').paasConnectivity.scenario" 'Private'
-        Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration" $true
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.scenario" 'Private'
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration" $true
         foreach ($value in @($null, '')) {
-            Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id" $value
-            Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.filePrivateDnsZone" $value
+            Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id" $value
+            Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.filePrivateDnsZone" $value
             foreach ($name in @('storagePrivateEndpointSubnetResourceId', 'filePrivateDnsZoneResourceId')) {
                 $output = Invoke-CuiExpression $form.view.outputs.parameters[$name] $fixture -PortalLambdaScope
                 $output | Should -BeOfType [string]
@@ -1077,54 +1103,97 @@ Describe 'FSLogix Storage subnet inventory regression' {
         }
     }
 
-    It 'separates private and public connectivity and groups public allowlists before monitoring' {
+    It 'groups storage connectivity and all conditional controls in one section before monitoring' {
         $names = @($step.elements.name)
-        [array]::IndexOf($names, 'storagePublicNetworking') | Should -BeGreaterThan ([array]::IndexOf($names, 'storagePrivateNetworking'))
-        [array]::IndexOf($names, 'storageServiceEndpointAccess') | Should -BeGreaterThan ([array]::IndexOf($names, 'storagePublicNetworking'))
+        foreach ($old in @('paasConnectivity', 'storagePrivateNetworking', 'storagePublicNetworking')) {
+            $names | Should -Not -Contain $old
+        }
+        $section.label | Should -Be 'Storage Network Access'
+        $section.elements[0].name | Should -Be 'scenario'
         [array]::IndexOf($names, 'storageServiceEndpointAccess') | Should -BeLessThan ([array]::IndexOf($names, 'operations'))
         $section.elements.name | Should -Contain 'storagePermittedIPs'
         [array]::IndexOf(@($section.elements.name), 'storagePermittedIPs') | Should -BeLessThan ([array]::IndexOf(@($section.elements.name), 'storageServiceEndpointSubnets'))
-        ($step.elements | Where-Object name -eq storagePrivateNetworking).elements.name | Should -Not -Contain 'storagePublicNetworkAccess'
+        $section.elements.name | Should -Contain 'storagePrivateEndpoint'
+        $section.elements.name | Should -Contain 'storagePublicNetworkAccess'
+        $section.elements.name | Should -Contain 'privateEndpointSubnet'
+        $section.elements.name | Should -Contain 'filePrivateDnsZone'
         foreach ($rootSection in ($form.view.properties.steps.elements | Where-Object type -eq 'Microsoft.Common.Section')) {
             $rootSection.elements.type | Should -Not -Contain 'Microsoft.Common.Section'
         }
     }
 
     It 'keeps public access explicit and independent for all six connectivity combinations' {
-        $publicSection = $step.elements | Where-Object name -eq storagePublicNetworking
+        $publicSection = $section
         $modeControl = $publicSection.elements | Where-Object name -eq storagePublicNetworkAccess
         $warningControl = $publicSection.elements | Where-Object name -eq noPrivateConnectivityWarning
-        $modeControl.defaultValue | Should -Be 'Disabled'
+        $modeControl.defaultValue | Should -Be 'Enabled with restrictions'
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs" @(@{ value = '203.0.113.10' })
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('/selected/subnet')
-        Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id" '/private/subnet'
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id" '/private/subnet'
         foreach ($privateEndpoint in @($true, $false)) {
-            Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint" $privateEndpoint
+            Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint" $privateEndpoint
             foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-                Set-CuiValue $fixture "steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess" $mode
+                Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess" $mode
                 (Invoke-CuiExpression $form.view.outputs.parameters.storagePublicNetworkAccess $fixture) | Should -Be $mode
                 (Invoke-CuiExpression $form.view.outputs.parameters.storagePrivateEndpoint $fixture) | Should -Be $privateEndpoint
-                (Invoke-CuiExpression $section.visible $fixture) | Should -Be ($mode -eq 'EnabledWithRestrictions')
+                (Invoke-CuiExpression $section.visible $fixture) | Should -BeTrue
                 (Invoke-CuiExpression $warningControl.visible $fixture) | Should -Be ($mode -eq 'Disabled' -and -not $privateEndpoint)
-                (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture) -join ',' | Should -Be '203.0.113.10'
-                (Invoke-CuiExpression $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds $fixture) -join ',' | Should -Be '/selected/subnet'
+                (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture) -join ',' | Should -Be $(if ($mode -eq 'EnabledWithRestrictions') { '203.0.113.10' } else { '' })
+                (Invoke-CuiExpression $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds $fixture) -join ',' | Should -Be $(if ($mode -eq 'EnabledWithRestrictions') { '/selected/subnet' } else { '' })
+            }
+        }
+    }
+
+    It 'shows only applicable Azure Files controls and loads inventory for private placement as well as public restrictions' {
+        foreach ($service in @('AzureFilesPremium', 'AzureFilesStandard', 'AzureNetAppFiles', $null)) {
+            Set-CuiValue $fixture "steps('storage').storageService" $service
+            $files = $service -like 'AzureFiles*'
+            (Invoke-CuiExpression $section.visible $fixture) | Should -Be $files
+            foreach ($scenario in @('Private', 'Restricted', 'Public', 'Custom')) {
+                Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.scenario" $scenario
+                foreach ($private in @($false, $true)) {
+                    Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint" $private
+                    foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
+                        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess" $mode
+                        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration" $true
+                        $effectivePrivate = $files -and ($scenario -eq 'Private' -or ($scenario -eq 'Custom' -and $private))
+                        $restricted = $files -and ($scenario -eq 'Restricted' -or ($scenario -eq 'Custom' -and $mode -eq 'EnabledWithRestrictions'))
+                        foreach ($name in @('privateEndpointVirtualNetwork', 'privateEndpointSubnet', 'enablePrivateDNSIntegration', 'privateDnsSubscription', 'filePrivateDnsZone')) {
+                            (Invoke-CuiExpression ($section.elements | Where-Object name -eq $name).visible $fixture) | Should -Be $effectivePrivate
+                        }
+                        foreach ($name in @('storagePermittedIPs', 'storageServiceEndpointSubnets')) {
+                            (Invoke-CuiExpression ($section.elements | Where-Object name -eq $name).visible $fixture) | Should -Be $restricted
+                        }
+                        (Invoke-CuiExpression $api.condition $fixture) | Should -Be ($effectivePrivate -or $restricted)
+                        (Invoke-CuiExpression $form.view.outputs.parameters.storagePrivateEndpoint $fixture) | Should -Be $effectivePrivate
+                        if (-not $files) {
+                            (Invoke-CuiExpression $form.view.outputs.parameters.storagePublicNetworkAccess $fixture) | Should -Be 'Disabled'
+                            foreach ($name in @('storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
+                                (Invoke-CuiExpression $form.view.outputs.parameters[$name] $fixture).Count | Should -Be 0
+                            }
+                            foreach ($name in @('storagePrivateEndpointSubnetResourceId', 'filePrivateDnsZoneResourceId')) {
+                                (Invoke-CuiExpression $form.view.outputs.parameters[$name] $fixture) | Should -Be ''
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     It 'derives Private and Restricted presets without leaking stale Custom networking choices' {
-        $privateSection = $step.elements | Where-Object name -eq storagePrivateNetworking
-        $publicSection = $step.elements | Where-Object name -eq storagePublicNetworking
+        $privateSection = $section
+        $publicSection = $section
         $endpointChoice = $privateSection.elements | Where-Object name -eq storagePrivateEndpoint
-        Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.privateEndpointSubnet.id" '/private/subnet'
-        Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.enablePrivateDNSIntegration" $true
-        Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.filePrivateDnsZone" '/dns/file'
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id" '/private/subnet'
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration" $true
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.filePrivateDnsZone" '/dns/file'
         foreach ($scenario in @('Private', 'Restricted')) {
-            Set-CuiValue $fixture "steps('zeroTrust').paasConnectivity.scenario" $scenario
+            Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.scenario" $scenario
             foreach ($staleEndpoint in @($false, $true)) {
-                Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint" $staleEndpoint
+                Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint" $staleEndpoint
                 foreach ($stalePublic in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-                    Set-CuiValue $fixture "steps('zeroTrust').storagePublicNetworking.storagePublicNetworkAccess" $stalePublic
+                    Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess" $stalePublic
                     Invoke-CuiExpression $form.view.outputs.parameters.storagePrivateEndpoint $fixture |
                         Should -Be ($scenario -eq 'Private')
                     Invoke-CuiExpression $form.view.outputs.parameters.storagePublicNetworkAccess $fixture |
@@ -1133,15 +1202,15 @@ Describe 'FSLogix Storage subnet inventory regression' {
                         Should -Be $(if ($scenario -eq 'Private') { '/private/subnet' } else { '' })
                     Invoke-CuiExpression $form.view.outputs.parameters.filePrivateDnsZoneResourceId $fixture |
                         Should -Be $(if ($scenario -eq 'Private') { '/dns/file' } else { '' })
-                    Invoke-CuiExpression $publicSection.visible $fixture | Should -BeFalse
+                    Invoke-CuiExpression ($publicSection.elements | Where-Object name -eq storagePublicNetworkAccess).visible $fixture | Should -BeFalse
                     Invoke-CuiExpression $endpointChoice.visible $fixture | Should -BeFalse
-                    Invoke-CuiExpression $section.visible $fixture | Should -Be ($scenario -eq 'Restricted')
+                    Invoke-CuiExpression $section.visible $fixture | Should -BeTrue
                 }
             }
         }
-        $fixture.zeroTrust.storagePrivateNetworking.Remove('storagePrivateEndpoint')
-        $fixture.zeroTrust.storagePublicNetworking.Remove('storagePublicNetworkAccess')
-        Set-CuiValue $fixture "steps('zeroTrust').paasConnectivity.scenario" 'Private'
+        $fixture.zeroTrust.storageServiceEndpointAccess.Remove('storagePrivateEndpoint')
+        $fixture.zeroTrust.storageServiceEndpointAccess.Remove('storagePublicNetworkAccess')
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.scenario" 'Private'
         Invoke-CuiExpression $form.view.outputs.parameters.storagePrivateEndpoint $fixture | Should -BeTrue
         Invoke-CuiExpression $form.view.outputs.parameters.storagePublicNetworkAccess $fixture | Should -Be 'Disabled'
     }
@@ -1162,7 +1231,7 @@ Describe 'FSLogix Storage subnet inventory regression' {
 
     It 'supports IP-only, subnet-only, combined and empty restricted allowlists without requiring both rule types' {
         $emptyWarning = $section.elements | Where-Object name -eq emptyAllowlistWarning
-        Set-CuiValue $fixture "steps('zeroTrust').storagePrivateNetworking.storagePrivateEndpoint" $false
+        Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint" $false
         foreach ($hasIPs in @($false, $true)) {
             foreach ($hasSubnets in @($false, $true)) {
                 $ips = @()
@@ -1178,8 +1247,6 @@ Describe 'FSLogix Storage subnet inventory regression' {
             }
         }
         Set-CuiValue $fixture "steps('storage').storageService" 'AzureNetAppFiles'
-        (Invoke-CuiExpression ($step.elements | Where-Object name -eq storagePrivateNetworking).visible $fixture) | Should -BeFalse
-        (Invoke-CuiExpression ($step.elements | Where-Object name -eq storagePublicNetworking).visible $fixture) | Should -BeFalse
         (Invoke-CuiExpression $section.visible $fixture) | Should -BeFalse
         (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture).Count | Should -Be 0
         (Invoke-CuiExpression $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds $fixture).Count | Should -Be 0
@@ -1187,8 +1254,8 @@ Describe 'FSLogix Storage subnet inventory regression' {
     }
 
     It 'uses only explicit transformed inventory, including pagination' {
-        $api.request.transforms.vnets | Should -Be 'value'
-        $api.request.transforms.subnets | Should -Be 'value[].properties.subnets[]'
+        $api.request.transforms.vnets | Should -Be $(if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer') -or $null -eq $Folder) { 'sort_by(value, &name)' } else { 'value' })
+        $api.request.transforms.subnets | Should -Be $(if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer') -or $null -eq $Folder) { 'sort_by(value, &name)[].properties.subnets[]' } else { 'value[].properties.subnets[]' })
         $api.request.transforms.nextLink | Should -Be 'nextLink'
         $api.request.transforms.loaded | Should -Be '`true`'
         ($section | ConvertTo-Json -Depth 40) | Should -Not -Match 'serviceEndpointVirtualNetworksApi\.(value|nextLink)\b'
@@ -1211,7 +1278,7 @@ Describe 'FSLogix Storage subnet inventory regression' {
         $control.multiselect | Should -BeTrue
         $control.selectAll | Should -BeFalse
         $control.filter | Should -BeTrue
-        $control.constraints.required | Should -BeFalse
+        Invoke-CuiExpression $control.constraints.required $fixture | Should -BeTrue
         (Invoke-CuiExpression $control.defaultValue $fixture).Count | Should -Be 0
         $options = Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope
         $options.Count | Should -Be 3
@@ -1242,8 +1309,8 @@ Describe 'FSLogix Storage subnet inventory regression' {
         $sameVnet.Count | Should -Be 2
         $sameVnet[0].label | Should -Be 'east-one | all-services'
         $sameVnet[1].label | Should -Be 'east-one | another-storage-subnet'
-        $sameVnet[0].description | Should -Be 'Resource Group: rg-one'
-        $sameVnet[1].description | Should -Be 'Resource Group: rg-one'
+        $sameVnet[0].description | Should -Be 'Resource Group: rg-one | Region: eastus'
+        $sameVnet[1].description | Should -Be 'Resource Group: rg-one | Region: eastus'
         $sameVnet[0].value | Should -Not -Be $sameVnet[1].value
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets" @($sameVnet.value)
         $submitted = Invoke-CuiExpression $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds $fixture
@@ -1256,9 +1323,7 @@ Describe 'FSLogix Storage subnet inventory regression' {
         (Invoke-CuiExpression $control.visible $fixture) | Should -BeTrue
         (Invoke-CuiExpression $status.visible $fixture) | Should -BeTrue
         $options = Invoke-CuiExpression $control.constraints.allowedValues $fixture
-        $options.Count | Should -Be 1
-        $options[0].label | Should -Be 'Loading subnet inventory'
-        $options[0].value | Should -Be ''
+        $options.Count | Should -Be 0
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('')
         (Invoke-CuiExpression $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds $fixture).Count | Should -Be 0
         $inventory.transformed = $ready
@@ -1270,13 +1335,15 @@ Describe 'FSLogix Storage subnet inventory regression' {
         $inventory.transformed = @{ loaded = $true; vnets = @(); subnets = @(); nextLink = $null }
         (Invoke-CuiExpression $control.visible $fixture) | Should -BeTrue
         (Invoke-CuiExpression $status.visible $fixture) | Should -BeFalse
-        (Invoke-CuiExpression $control.constraints.allowedValues $fixture)[0].label | Should -Be 'No eligible subnets found'
+        (Invoke-CuiExpression $control.constraints.allowedValues $fixture).Count | Should -Be 0
+        $emptyStatus = $section.elements | Where-Object name -eq noEligibleSubnetsInfo
+        (Invoke-CuiExpression $emptyStatus.visible $fixture) | Should -BeTrue
     }
 
     It 'waits for the explicit completion marker rather than treating the transformed container as an output property' {
         $inventory.transformed.Remove('loaded')
         (Invoke-CuiExpression $status.visible $fixture) | Should -BeTrue
-        (Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope)[0].label | Should -Be 'Loading subnet inventory'
+        (Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope).Count | Should -Be 0
         $inventory.transformed.loaded = $true
         (Invoke-CuiExpression $status.visible $fixture) | Should -BeFalse
         (Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope).Count | Should -Be 3
