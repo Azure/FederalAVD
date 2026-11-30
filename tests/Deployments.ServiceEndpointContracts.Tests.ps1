@@ -8,7 +8,7 @@ BeforeDiscovery {
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Count = 17; Zones = @() }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 83; Zones = @('file', 'backup', 'blob', 'queue') }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Count = 108; Zones = @('blob', 'table', 'websites') }
-        @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Count = 57; Zones = @('blob', 'vault', 'websites') }
+        @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Count = 43; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
         @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 24; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
     )
     $entryCases = @(
@@ -17,7 +17,6 @@ BeforeDiscovery {
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'functionApp'; functionAppServiceEndpointSubnetResourceIds = 'functionApp' } }
-        @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'functionApp'; functionAppServiceEndpointSubnetResourceIds = 'functionApp'; keyVaultServiceEndpointSubnetResourceIds = '' } }
     )
     $familyCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Families = @('keyVault'); PrivateDefaults = @{ keyVault = $false } }
@@ -25,7 +24,6 @@ BeforeDiscovery {
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Families = @('storage'); PrivateDefaults = @{} }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Families = @('storage'); PrivateDefaults = @{ storage = "[equals(parameters('storagePublicNetworkAccess'), 'Disabled')]" } }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Families = @('storage', 'functionApp'); PrivateDefaults = @{ storage = $false; functionApp = $false } }
-        @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Families = @('storage', 'keyVault', 'functionApp'); PrivateDefaults = @{ storage = $true; keyVault = $true; functionApp = $true } }
     )
 }
 
@@ -36,7 +34,7 @@ Describe 'Private DNS namespace contracts' {
         $form = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw | ConvertFrom-Json
         $names = @($template.parameters.PSObject.Properties.Name)
         $names.Count | Should -Be $Count
-        if ($Directory -in @('hostpools', 'automatedHostPools', 'sharedServices', 'imageManagement', 'add-ons\fslogixProfileManagement')) {
+        if ($Directory -in @('hostpools', 'automatedHostPools', 'sharedServices', 'imageManagement', 'add-ons\fslogixProfileManagement', 'add-ons\imageValidation')) {
             foreach ($zone in $Zones) {
                 $name = "azure${zone}PrivateDnsZoneResourceId"
                 $template.parameters.$name.type | Should -Be 'string'
@@ -45,9 +43,14 @@ Describe 'Private DNS namespace contracts' {
             }
             $names | Should -Not -Contain 'privateDnsZoneResourceIds'
             $names | Should -Not -Contain 'blobDiskPrivateDnsZoneResourceId'
-            if ($Directory -eq 'add-ons\fslogixProfileManagement') {
+            if ($Directory -in @('add-ons\fslogixProfileManagement', 'add-ons\imageValidation')) {
                 $template.parameters.endpointType.defaultValue | Should -Be 'private'
-                $template.parameters.subnetResourceId.defaultValue | Should -Be ''
+                if ($Directory -eq 'add-ons\fslogixProfileManagement') {
+                    $template.parameters.subnetResourceId.defaultValue | Should -Be ''
+                }
+                else {
+                    $template.parameters.subnetResourceId.minLength | Should -Be 1
+                }
             }
             elseif ($Directory -eq 'imageManagement') {
                 $names | Should -Contain 'storageNetworkAccess'
@@ -495,7 +498,6 @@ Describe 'Service endpoint deployment contracts' {
 
     It 'keeps runtime storage and app policies, IPs, PE subnets and DNS independent in <Directory>' -TestCases @(
         @{ Directory = 'add-ons\sessionHostReplacer' }
-        @{ Directory = 'add-ons\imageValidation' }
     ) {
         param($Directory)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\main.json") -Raw | ConvertFrom-Json
@@ -524,23 +526,6 @@ Describe 'Service endpoint deployment contracts' {
         $app.variables.storageSubnetIds | Should -Not -Match 'DelegatedSubnet|PrivateEndpointSubnet'
         $app.variables.functionAppSubnetIds | Should -Not -Match 'DelegatedSubnet|PrivateEndpointSubnet'
         $app.resources.functionApp.properties.virtualNetworkSubnetId | Should -Match "parameters\('functionAppDelegatedSubnetResourceId'\)"
-    }
-
-    It 'keeps the directly owned encryption vault independent of runtime Storage and app access in <Directory>' -TestCases @(
-        @{ Directory = 'add-ons\imageValidation' }
-    ) {
-        param($Directory)
-        $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\main.json") -Raw | ConvertFrom-Json
-        $template.variables.keyVaultNetworkAccess | Should -Match "parameters\('keyVaultPublicNetworkAccess'\)"
-        $template.variables.keyVaultNetworkAccess | Should -Not -Match "parameters\('(storage|functionApp)"
-        $template.variables.effectiveKeyVaultPermittedIPs | Should -Match "parameters\('keyVaultPermittedIPs'\)"
-        $template.variables.keyVaultSubnetIds | Should -Not -Match 'DelegatedSubnet|PrivateEndpointSubnet|virtualMachineSubnet'
-        $template.resources.keyVaultPrivateEndpointDeployment.condition | Should -Be "[parameters('keyVaultPrivateEndpoint')]"
-        $template.resources.keyVaultPrivateEndpointDeployment.properties.parameters.subnetResourceId.value | Should -Be "[parameters('keyVaultPrivateEndpointSubnetResourceId')]"
-        $template.variables.blobDnsZoneId | Should -Match "parameters\('storagePrivateEndpoint'\)"
-        $template.variables.appDnsZoneId | Should -Match "parameters\('functionAppPrivateEndpoint'\)"
-        $template.variables.vaultDnsZoneId | Should -Match "parameters\('keyVaultPrivateEndpoint'\)"
-        $template.variables.integrationSubnetId | Should -Be "[parameters('functionAppDelegatedSubnetResourceId')]"
     }
 
     It 'uses one explicit Storage policy for both image-management accounts' {

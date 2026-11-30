@@ -2,7 +2,6 @@ BeforeDiscovery {
     $formCases = @(
         @{ Folder = 'add-ons\fslogixStorage'; Step = 'zeroTrust'; Services = @('storage') }
         @{ Folder = 'add-ons\sessionHostReplacer'; Step = 'infrastructure'; Services = @('storage', 'functionApp') }
-        @{ Folder = 'add-ons\imageValidation'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
         @{ Folder = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
     $sharedEndpointCases = @(
@@ -632,12 +631,6 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
         }
         foreach ($removed in @('storageNetworkAccess', 'endpointType', 'fslogixPrivateEndpoint', 'fslogixPrivateEndpointSubnetResourceId')) {
             $form.view.outputs.parameters.ContainsKey($removed) | Should -Be ($Folder -eq 'imageManagement' -and $removed -eq 'storageNetworkAccess')
-        }
-        if ($Folder -eq 'add-ons\imageValidation') {
-            $form.view.outputs.parameters.ContainsKey('subnetResourceId') | Should -BeFalse
-        }
-        if ($Folder -eq 'add-ons\imageValidation') {
-            $form.view.outputs.parameters.virtualMachineSubnetResourceId | Should -Be "[steps('virtualMachine').network.subnet]"
         }
     }
 
@@ -1354,44 +1347,6 @@ Describe 'FSLogix Storage subnet inventory regression' {
 }
 
 Describe 'New public-mode Portal controls' {
-    It 'uses an explicit public default independent of outbound integration and outputs filtered IP arrays' -ForEach @(
-        @{ Folder = 'add-ons\imageValidation' }
-    ) {
-        $form = Get-Content (Join-Path $repoRoot "deployments\$Folder\uiFormDefinition.json") -Raw | ConvertFrom-Json -AsHashtable
-        $section = ($form.view.properties.steps | Where-Object name -eq functionApp).elements | Where-Object name -eq storageServiceEndpointAccess
-        $publicSection = ($form.view.properties.steps | Where-Object name -eq functionApp).elements | Where-Object name -eq storagePublicNetworking
-        $mode = $publicSection.elements | Where-Object name -eq storagePublicNetworkAccess
-        $grid = $section.elements | Where-Object name -eq storagePermittedIPs
-        $fixture = New-FormFixture functionApp
-        foreach ($enabled in @($true, $false)) {
-            Set-CuiValue $fixture "steps('functionApp').networkSettings.enableVnetIntegration" $enabled
-            $mode.defaultValue | Should -Be 'Disabled'
-        }
-
-        ($mode.constraints.allowedValues.value -join ',') | Should -Be 'Disabled,EnabledWithRestrictions,Enabled'
-        $grid.constraints.columns.id | Should -Be 'ipAddress'
-        $grid.ariaLabel | Should -Not -BeNullOrEmpty
-        $grid.constraints.rows.count.min | Should -Be 0
-        $validation = $grid.constraints.columns[0].element.constraints.regex
-        '203.0.113.10' | Should -Match $validation
-        '203.0.113.0/24' | Should -Match $validation
-        '999.0.0.1' | Should -Not -Match $validation
-        '203.0.113.0/33' | Should -Not -Match $validation
-        (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture).Count | Should -Be 0
-        Set-CuiValue $fixture "steps('functionApp').storageServiceEndpointAccess.storagePermittedIPs" @(
-            @{ ipAddress = '203.0.113.10' }, @{ ipAddress = '' }, @{ ipAddress = '203.0.113.0/24' }
-        )
-        (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture) -join ',' |
-            Should -Be '203.0.113.10,203.0.113.0/24'
-        (Invoke-CuiExpression $form.view.outputs.parameters.storagePublicNetworkAccess $fixture) | Should -Be 'EnabledWithRestrictions'
-        foreach ($publicMode in @('Disabled', 'Enabled')) {
-            Set-CuiValue $fixture "steps('functionApp').storagePublicNetworking.storagePublicNetworkAccess" $publicMode
-            (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture) -join ',' |
-                Should -Be '203.0.113.10,203.0.113.0/24'
-            (Invoke-CuiExpression $grid.visible $fixture) | Should -BeFalse
-        }
-    }
-
     It 'uses an explicit PoC public mode and gates controls and outputs on newly created storage' {
         $form = Get-Content (Join-Path $repoRoot 'deployments\hostpoolPoc\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
         $section = ($form.view.properties.steps | Where-Object name -eq options).elements | Where-Object name -eq storageServiceEndpointAccess

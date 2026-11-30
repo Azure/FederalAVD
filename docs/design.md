@@ -426,6 +426,14 @@ explicitly preserves the original two-subnet runtime Storage/app allowlists at
 this compatibility boundary, rather than adding topology inference back to shared
 modules. See the [add-on compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
 
+Image Validation follows the same compatibility boundary: its original Portal form
+and 43 parent parameters are restored, including `endpointType`, `subnetResourceId`
+and the three `azure*` DNS inputs. The VM subnet also hosts private endpoints in
+private mode. Service mode explicitly passes the VM and integration subnets to
+runtime Storage/app rules, while the encryption vault retains only the VM subnet.
+Only the entry point adapts these inputs; shared modules and timer behavior remain
+unchanged. See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+
 Image Management restores the flat networking names and CLI defaults from `main`, while its
 Portal form keeps Private as the default and emits explicit public-access policy.
 Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,

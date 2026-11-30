@@ -36,11 +36,11 @@ it does not migrate an existing deployment.
 | `imageLicenseType` | `Windows_Client`; also accepts `Windows_Server` |
 | `virtualMachineSize` | Required VM size compatible with the image, security settings, and region |
 | `keyVaultResourceId` | Required existing credentials vault ID containing `LocalAdminUsername` and `LocalAdminPassword`; enable template deployment and authorize deployment principals |
-| `virtualMachineSubnetResourceId` | Required existing validation-VM subnet; separate from all PaaS PE and service-endpoint inputs |
+| `subnetResourceId` | Required existing validation-VM subnet; also used for private endpoints in private mode and vault access in service mode |
 | `privateIPAddress` | Required available static IPv4 address in the VM subnet |
-| `${service}PublicNetworkAccess` | `Disabled`; independently accepts `EnabledWithRestrictions` and `Enabled` for Storage, Key Vault, and Function App |
-| `functionAppDelegatedSubnetResourceId` | Empty; optionally supply a separate same-region `Microsoft.Web/serverFarms`-delegated subnet for outbound VNet integration |
-| `blobPrivateDnsZoneResourceId`, `websitesPrivateDnsZoneResourceId`, `vaultPrivateDnsZoneResourceId` | Empty; required only for the corresponding enabled family PE, with existing target-cloud zones linked to its client/integration VNet |
+| `endpointType` | `private`; also accepts `service` and `public`; selects the original combined PaaS networking topology |
+| `functionAppDelegatedSubnetResourceId` | Empty; required for private/service mode; separate same-region `Microsoft.Web/serverFarms`-delegated subnet for outbound VNet integration |
+| `azureBlobPrivateDnsZoneResourceId`, `azureFunctionAppPrivateDnsZoneResourceId`, `azureKeyVaultPrivateDnsZoneResourceId` | Empty; required in private mode, with existing target-cloud zones linked to the integration/client VNet |
 | `diskEncryptionSetName` | Empty disables the disk encryption set; otherwise creates a set and its encryption key |
 | `diskEncryptionType` | `EncryptionAtRestWithPlatformAndCustomerKeys`; also accepts `EncryptionAtRestWithCustomerKey` and `ConfidentialVmEncryptedWithCustomerKey`; used only when a disk encryption set is created |
 | `diskAccessName` | Empty; supply a name when selecting `diskNetworkAccess: AllowPrivate` |
@@ -122,22 +122,41 @@ access on the artifact store.
 
 The validation VM uses required `virtualMachineSubnetResourceId` (formerly
 `subnetResourceId`). It is independent of all PaaS PE and service-endpoint inputs.
-Function outbound integration uses only `functionAppDelegatedSubnetResourceId`,
-optionally supplied for a VNet runtime-storage path.
+The original Portal form and 43-parameter interface are preserved. As with
+[FSLogix Profile Management](../fslogixProfileManagement/readme.md#configuration-and-permissions),
+the entry template adapts the legacy topology to the current shared modules;
+shared modules and timer behavior are unchanged.
 
-Storage, Key Vault, and Function App each have their own `${service}PublicNetworkAccess`
-policy, default `Disabled`, and `${service}PermittedIPs` list. Each independently accepts
-`Disabled`, `EnabledWithRestrictions`, or `Enabled`. Supplied rules remain configured
-in Disabled mode; restricted mode denies unmatched traffic even with empty allowlists;
-Enabled permits all networks.
+| `endpointType` | Public access and subnet requirements |
+| --- | --- |
+| `private` (default) | Disables public Storage, Key Vault and Function App access; creates their private endpoints on `subnetResourceId`. Requires separate outbound integration and all three `azure*` DNS IDs. |
+| `service` | Uses restricted public endpoints without private endpoints. Runtime Storage and Function inbound rules allow both `subnetResourceId` and `functionAppDelegatedSubnetResourceId`; the encryption vault allows only `subnetResourceId`, preserving the original contract. |
+| `public` | Enables unrestricted public endpoints without private endpoints. The Portal clears integration and private DNS inputs; the VM still requires `subnetResourceId`. |
 
-Each `${service}PrivateEndpoint` flag defaults true, with its own required-when-enabled
-`${service}PrivateEndpointSubnetResourceId`. Existing blob, app, and vault DNS IDs are
-required only for the corresponding enabled endpoint. The former combined `endpointType`
-is removed; neither a PE choice nor a service allowlist sets public mode or outbound
-integration. Explicit `${service}ServiceEndpointSubnetResourceIds` authorize only their
-own service family; no VM/PE/integration subnet is implicitly allowed. Subnets and service
-endpoints remain customer-managed.
+Subnets and service endpoints remain customer-managed. In service mode, configure
+the required `Microsoft.Storage`, `Microsoft.Web` and `Microsoft.KeyVault` service
+endpoints on the corresponding allowed subnets before deployment.
+The vault's service-mode allowlist does not include the integration subnet;
+validate the required key access rather than assuming runtime connectivity.
+
+### Parameter-file compatibility
+
+The form is restored exactly from Jason's last image-validation form revision
+(`bf6ad0e8`, also present at `3be7c9c0`). Parameter files using that original
+interface continue to use the same names, types and defaults. Files created with
+the intervening independent-networking interface must be updated explicitly:
+
+- Rename `virtualMachineSubnetResourceId` to `subnetResourceId`.
+- Rename `blobPrivateDnsZoneResourceId`, `websitesPrivateDnsZoneResourceId` and
+  `vaultPrivateDnsZoneResourceId` to `azureBlobPrivateDnsZoneResourceId`,
+  `azureFunctionAppPrivateDnsZoneResourceId` and `azureKeyVaultPrivateDnsZoneResourceId`.
+- Replace all service-family `PublicNetworkAccess`, `PermittedIPs`,
+  `PrivateEndpoint`, `PrivateEndpointSubnetResourceId` and
+  `ServiceEndpointSubnetResourceIds` inputs with the appropriate `endpointType`.
+  Independent service policies, arbitrary IP/subnet allowlists and separate
+  endpoint placements cannot be represented by this original interface.
+
+There are no compatibility aliases or automatic customer-file changes.
 
 Storage and Key Vault retain `AzureServices` bypass; app/SCM retains `AzureCloud`.
 Network access does not replace managed-identity authorization. Pre-create selected
@@ -220,19 +239,14 @@ resource IDs, and DNS zones for your cloud before using this private-mode exampl
   "networkInterfaceName": "nic-test-imgv",
   "imageVersionResourceId": "/subscriptions/<subscription>/resourceGroups/<image-group>/providers/Microsoft.Compute/galleries/<gallery>/images/<definition>/versions/1.0.0",
   "keyVaultResourceId": "/subscriptions/<subscription>/resourceGroups/<credentials-group>/providers/Microsoft.KeyVault/vaults/<credentials-vault>",
-  "virtualMachineSubnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<vm-and-endpoint-subnet>",
+  "subnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<vm-and-endpoint-subnet>",
   "privateIPAddress": "10.0.0.4",
   "virtualMachineSize": "Standard_D4s_v5",
-  "storagePrivateEndpoint": true,
-  "storagePrivateEndpointSubnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<storage-pe-subnet>",
-  "keyVaultPrivateEndpoint": true,
-  "keyVaultPrivateEndpointSubnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<vault-pe-subnet>",
-  "functionAppPrivateEndpoint": true,
-  "functionAppPrivateEndpointSubnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<app-pe-subnet>",
+  "endpointType": "private",
   "functionAppDelegatedSubnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<integration-subnet>",
-  "blobPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-blob-zone>",
-  "websitesPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-app-zone>",
-  "vaultPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-vault-zone>"
+  "azureBlobPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-blob-zone>",
+  "azureFunctionAppPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-app-zone>",
+  "azureKeyVaultPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-vault-zone>"
 }
 ```
 
@@ -254,9 +268,8 @@ The [form](./uiFormDefinition.json) contains four steps:
 2. **Virtual Machine:** size, gallery/image, credentials, VM subnet/IP, security,
    disks, and optional artifact customizations.
 3. **Function App:** new/existing plan, schedule/time zone, networking, DNS zones,
-   and monitoring. Outbound integration is explicitly selected independently of
-   public mode and family PE radio choices; DNS controls follow the corresponding
-   family PE choice. Monitoring defaults to enabled in the form,
+   and monitoring. The original Private / Service / Public selector controls
+   outbound integration and private DNS visibility. Monitoring defaults to enabled in the form,
    whereas parameter-file deployments omit monitoring by default.
 4. **Naming and Tags:** complete resource names and resource-type tags. Replace
    naming placeholders; they are not automatically resolved conventions.
