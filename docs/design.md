@@ -418,6 +418,14 @@ connectivity and opt-in Office/performance overrides. Hidden overrides must not 
 values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
 Detail settings stay within the existing tabs; the Form View schema does not support step visibility.
 
+FSLogix Profile Management preserves its pre-networking-refactor Portal layout and
+24-parameter interface for existing operators. Its entry template translates the
+single `endpointType`, common subnet and `azure*` DNS inputs into the current shared
+Function App modules; shared/backend contracts remain unchanged. Service mode
+explicitly preserves the original two-subnet runtime Storage/app allowlists at
+this compatibility boundary, rather than adding topology inference back to shared
+modules. See the [add-on compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
+
 Image Management restores the flat networking names and CLI defaults from `main`, while its
 Portal form keeps Private as the default and emits explicit public-access policy.
 Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,

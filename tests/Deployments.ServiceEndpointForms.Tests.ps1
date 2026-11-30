@@ -3,7 +3,6 @@ BeforeDiscovery {
         @{ Folder = 'add-ons\fslogixStorage'; Step = 'zeroTrust'; Services = @('storage') }
         @{ Folder = 'add-ons\sessionHostReplacer'; Step = 'infrastructure'; Services = @('storage', 'functionApp') }
         @{ Folder = 'add-ons\imageValidation'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
-        @{ Folder = 'add-ons\fslogixProfileManagement'; Step = 'functionApp'; Services = @('storage', 'keyVault', 'functionApp') }
         @{ Folder = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
     $sharedEndpointCases = @(
@@ -634,7 +633,7 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
         foreach ($removed in @('storageNetworkAccess', 'endpointType', 'fslogixPrivateEndpoint', 'fslogixPrivateEndpointSubnetResourceId')) {
             $form.view.outputs.parameters.ContainsKey($removed) | Should -Be ($Folder -eq 'imageManagement' -and $removed -eq 'storageNetworkAccess')
         }
-        if ($Folder -in @('add-ons\imageValidation', 'add-ons\fslogixProfileManagement')) {
+        if ($Folder -eq 'add-ons\imageValidation') {
             $form.view.outputs.parameters.ContainsKey('subnetResourceId') | Should -BeFalse
         }
         if ($Folder -eq 'add-ons\imageValidation') {
@@ -1357,7 +1356,6 @@ Describe 'FSLogix Storage subnet inventory regression' {
 Describe 'New public-mode Portal controls' {
     It 'uses an explicit public default independent of outbound integration and outputs filtered IP arrays' -ForEach @(
         @{ Folder = 'add-ons\imageValidation' }
-        @{ Folder = 'add-ons\fslogixProfileManagement' }
     ) {
         $form = Get-Content (Join-Path $repoRoot "deployments\$Folder\uiFormDefinition.json") -Raw | ConvertFrom-Json -AsHashtable
         $section = ($form.view.properties.steps | Where-Object name -eq functionApp).elements | Where-Object name -eq storageServiceEndpointAccess

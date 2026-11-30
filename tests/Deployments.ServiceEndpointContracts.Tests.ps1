@@ -9,7 +9,7 @@ BeforeDiscovery {
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 83; Zones = @('file', 'backup', 'blob', 'queue') }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Count = 108; Zones = @('blob', 'table', 'websites') }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Count = 57; Zones = @('blob', 'vault', 'websites') }
-        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 37; Zones = @('blob', 'vault', 'websites') }
+        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 24; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
     )
     $entryCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Modules = @{ keyVaultServiceEndpointSubnetResourceIds = 'keyVaults' } }
@@ -18,7 +18,6 @@ BeforeDiscovery {
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'functionApp'; functionAppServiceEndpointSubnetResourceIds = 'functionApp' } }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'functionApp'; functionAppServiceEndpointSubnetResourceIds = 'functionApp'; keyVaultServiceEndpointSubnetResourceIds = '' } }
-        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'functionApp'; functionAppServiceEndpointSubnetResourceIds = 'functionApp'; keyVaultServiceEndpointSubnetResourceIds = '' } }
     )
     $familyCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Families = @('keyVault'); PrivateDefaults = @{ keyVault = $false } }
@@ -27,7 +26,6 @@ BeforeDiscovery {
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Families = @('storage'); PrivateDefaults = @{ storage = "[equals(parameters('storagePublicNetworkAccess'), 'Disabled')]" } }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Families = @('storage', 'functionApp'); PrivateDefaults = @{ storage = $false; functionApp = $false } }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Families = @('storage', 'keyVault', 'functionApp'); PrivateDefaults = @{ storage = $true; keyVault = $true; functionApp = $true } }
-        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Families = @('storage', 'keyVault', 'functionApp'); PrivateDefaults = @{ storage = $true; keyVault = $true; functionApp = $true } }
     )
 }
 
@@ -38,7 +36,7 @@ Describe 'Private DNS namespace contracts' {
         $form = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw | ConvertFrom-Json
         $names = @($template.parameters.PSObject.Properties.Name)
         $names.Count | Should -Be $Count
-        if ($Directory -in @('hostpools', 'automatedHostPools', 'sharedServices', 'imageManagement')) {
+        if ($Directory -in @('hostpools', 'automatedHostPools', 'sharedServices', 'imageManagement', 'add-ons\fslogixProfileManagement')) {
             foreach ($zone in $Zones) {
                 $name = "azure${zone}PrivateDnsZoneResourceId"
                 $template.parameters.$name.type | Should -Be 'string'
@@ -47,7 +45,11 @@ Describe 'Private DNS namespace contracts' {
             }
             $names | Should -Not -Contain 'privateDnsZoneResourceIds'
             $names | Should -Not -Contain 'blobDiskPrivateDnsZoneResourceId'
-            if ($Directory -eq 'imageManagement') {
+            if ($Directory -eq 'add-ons\fslogixProfileManagement') {
+                $template.parameters.endpointType.defaultValue | Should -Be 'private'
+                $template.parameters.subnetResourceId.defaultValue | Should -Be ''
+            }
+            elseif ($Directory -eq 'imageManagement') {
                 $names | Should -Contain 'storageNetworkAccess'
                 $names | Should -Not -Contain 'storagePrivateEndpoint'
             }
@@ -494,7 +496,6 @@ Describe 'Service endpoint deployment contracts' {
     It 'keeps runtime storage and app policies, IPs, PE subnets and DNS independent in <Directory>' -TestCases @(
         @{ Directory = 'add-ons\sessionHostReplacer' }
         @{ Directory = 'add-ons\imageValidation' }
-        @{ Directory = 'add-ons\fslogixProfileManagement' }
     ) {
         param($Directory)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\main.json") -Raw | ConvertFrom-Json
@@ -527,7 +528,6 @@ Describe 'Service endpoint deployment contracts' {
 
     It 'keeps the directly owned encryption vault independent of runtime Storage and app access in <Directory>' -TestCases @(
         @{ Directory = 'add-ons\imageValidation' }
-        @{ Directory = 'add-ons\fslogixProfileManagement' }
     ) {
         param($Directory)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\main.json") -Raw | ConvertFrom-Json

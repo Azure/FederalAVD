@@ -16,7 +16,7 @@ existing profile storage accounts discovered by the cleanup function.
 | Function App setting | Purpose |
 | --- | --- |
 | `SubscriptionIds` | Required comma-separated subscription GUIDs, for example `11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222`. |
-| `FileShareName` | Required existing Azure Files share name, supplied by the `fileShareName` deployment parameter; default `profile-containers`. Set `profilecontainers` explicitly for a legacy share. Must use 3-63 lowercase letters, numbers, or single hyphens, starting and ending with a letter or number. Invalid or missing values fail before discovery or deletion. |
+| `FileShareName` | Required existing Azure Files share name, supplied by the `fileShareName` deployment parameter; default `profilecontainers` for compatibility with the original add-on. Set `profile-containers` explicitly for the current host-pool share name. Must use 3-63 lowercase letters, numbers, or single hyphens, starting and ending with a letter or number. Invalid or missing values fail before discovery or deletion. |
 | `DeleteOlderThanDays` | The current script requires an integer from 1 through 2555; default `60`. The Portal slider and Bicep parameter currently permit 1-2555, but values above 2555 cause the script to fail before discovery or deletion. |
 | `Cloud` | Deployment supplies `environment().name`. The script maps `AzureCloud`, `AzureUSGovernment`, and `USSEC` to Resource Manager and Graph endpoints. Other clouds have no configured script endpoint. |
 | `ResourceManagerUrl` | Supplied by the template, but the current script derives its endpoint from `Cloud` rather than reading this setting. |
@@ -31,24 +31,21 @@ The host needs HTTPS connectivity to Resource Manager, Azure Files, and, for dis
 
 For private Function App networking, the portal's outbound subnet dropdown includes only subnets delegated to `Microsoft.Web/serverFarms`. It checks every delegation, ignores service-name casing, and excludes subnets with no delegations.
 
-Supply `functionAppDelegatedSubnetResourceId` when outbound VNet routing is needed to reach private or restricted runtime/profile storage. Each enabled family PE requires its own subnet and cloud-specific DNS zone, with links to the client/integration VNet. Public access and PE choices do not enable outbound integration. Resource naming placeholders in the Portal form include the `fpm` purpose suffix; replace the placeholders with valid names before deployment.
+The Portal retains its original **Network Settings** section and single `endpointType` choice. Resource naming placeholders include the `fpm` purpose suffix; replace the placeholders with valid names before deployment.
+
+| `endpointType` | Owned runtime Storage, Key Vault, and Function App networking |
+| --- | --- |
+| `private` (default) | Public access disabled; private endpoints share `subnetResourceId`. Requires `functionAppDelegatedSubnetResourceId` for outbound integration and the three existing, cloud-specific DNS zones below. |
+| `service` | Restricted public access; no private endpoints. Requires both subnet inputs. Runtime Storage and Function App inbound rules include both subnets, preserving the original behavior; the Key Vault allows `subnetResourceId`. |
+| `public` | Public access enabled without subnet restrictions; no private endpoints or required DNS zones. The Portal omits both subnet inputs. Direct template deployments can still supply an outbound integration subnet. |
+
+Private mode uses `azureBlobPrivateDnsZoneResourceId`, `azureFunctionAppPrivateDnsZoneResourceId`, and `azureKeyVaultPrivateDnsZoneResourceId`. Link these zones to the integration/client VNet. Service mode requires preconfigured `Microsoft.Storage` and `Microsoft.Web` service endpoints on both allowed subnets, and `Microsoft.KeyVault` on `subnetResourceId`. The delegated subnet must already be delegated to `Microsoft.Web/serverFarms`. This deployment does not modify existing subnets.
 
 **When using service endpoints, every target FSLogix storage account must trust the Function App's outbound VNet integration subnet** (`functionAppDelegatedSubnetResourceId`) in its networking configuration. Enable the appropriate Azure Storage service endpoint on that subnet and add it to the storage account's allowed virtual networks under **Networking**. Allowing only the session-host subnet or enabling the trusted Azure services exception is not a substitute for this subnet rule; managed-identity permissions alone do not bypass the storage firewall.
 
-The Portal also exposes separate subnet selectors for this add-on's runtime storage,
-encryption vault, and inbound Function App access. These configure only newly
-managed resources, not the existing profile accounts discovered by cleanup.
-Each new service family has its own `storagePublicNetworkAccess`,
-`keyVaultPublicNetworkAccess`, or `functionAppPublicNetworkAccess` policy, default
-`Disabled`, and its own `${service}PermittedIPs` list. Each independently accepts
-`Disabled`, `EnabledWithRestrictions`, or `Enabled`. The corresponding
-`${service}PrivateEndpoint` flag defaults true and uses its own
-`${service}PrivateEndpointSubnetResourceId`. The former `endpointType` and
-`subnetResourceId` inputs are removed; outbound integration uses only
-`functionAppDelegatedSubnetResourceId`, independently of inbound access. No integration
-or PE subnet is implicitly added to an allowlist. Existing cloud-specific DNS IDs are
-required only for the corresponding enabled PE. See the
-[service endpoint reference](../../../docs/parameters.md#service-endpoint-subnet-allowlists).
+These settings configure only resources owned by this add-on, not the existing profile accounts discovered by cleanup. The parent template adapts the original inputs to the current shared modules; it does not change their contracts.
+
+**Compatibility:** the original 24-parameter interface and Portal layout are restored. Parameter files using the intervening per-service public-access, private-endpoint, IP/subnet-array, or renamed DNS inputs must return to the inputs above. The default cleanup share is again `profilecontainers`; deployments managing `profile-containers` must specify that name explicitly. Review the exact target share before redeploying scheduled cleanup.
 
 Monitoring is optional through `logAnalyticsWorkspaceResourceId`. The Portal form also requires an Azure Monitor Private Link Scope when monitoring is enabled in private mode; direct template deployments permit omitting it, which leaves Application Insights ingestion and query endpoints public. The [workbook](workbook/fslogix-profile-management.workbook) remains a separate import, not a deployed resource.
 
@@ -67,9 +64,9 @@ Grant the Function App's system-assigned identity the Microsoft Graph **`User.Re
 
 - Set the six-field Functions NCRONTAB expression through the Portal's **Cron schedule** field or the template's `schedule` parameter. The schedule is deployed into the timer binding, not a `CronTimerSchedule` app setting. Azure Functions validates the timer expression.
 - Lists all storage accounts in each configured subscription, then each account's shares. Both management-plane listings are paginated.
-- Set **FSLogix profile file share name** under the Portal's **Script > Settings**, or pass the `fileShareName` deployment parameter. The default is the canonical **`profile-containers`** share. Set `profilecontainers` explicitly to manage a legacy share. For an ARM parameter file, add `"fileShareName": { "value": "my-profiles" }` under `parameters`; for Azure CLI, append `fileShareName=my-profiles` to `--parameters`.
+- Set **FSLogix profile file share name** under the Portal's **Script > Settings**, or pass the `fileShareName` deployment parameter. The compatibility default is **`profilecontainers`**. For the current host-pool share name, add `"fileShareName": { "value": "profile-containers" }` under `parameters`; for Azure CLI, append `fileShareName=profile-containers` to `--parameters`.
 - Processes only the share whose name exactly matches `FileShareName`, using the account's advertised file endpoint. The same name applies across all selected subscriptions and storage accounts; this add-on does not create or rename shares. Accounts without an Azure Files endpoint or the target share are logged and skipped. Deploy the updated template and script together so the app setting is present.
-- With the default, Office (`office-containers`), legacy (`profilecontainers`), and other share names remain excluded. Selecting a different share explicitly changes the cleanup target; it does not add fallback targets.
+- With the compatibility default, Office (`office-containers`), current host-pool (`profile-containers`), and other share names remain excluded. Selecting a different share explicitly changes the cleanup target; it does not add fallback targets.
 - By default, runs **daily at 21:00 UTC** (`0 0 21 * * *`). Select `timeZone` through the Portal or template to use UTC, Eastern, Central, Mountain, or Pacific Windows time zones. There is no first-week or first-Tuesday guard in the script; a manual invocation runs cleanup regardless of the date.
 - Uses the newer of each disk's `LastAccessTime` and `LastWriteTime`. Expiration must be strictly earlier than execution time minus `DeleteOlderThanDays`. Missing or invalid timestamps stop execution.
 - Treats each top-level directory as one profile. It deletes that directory and **all contents** only when at least one qualifying `.vhd`/`.vhdx` exists recursively and every qualifying disk is expired. Directories without qualifying disks are retained.

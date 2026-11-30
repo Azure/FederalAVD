@@ -492,7 +492,7 @@ Describe 'FSLogix profile cleanup regression coverage' {
                 Where-Object name -eq settings
             $control = $settings.elements | Where-Object name -eq fileShareName
             $control.defaultValue | Should -Be $template.parameters.fileShareName.defaultValue
-            $template.parameters.fileShareName.defaultValue | Should -Be 'profile-containers'
+            $template.parameters.fileShareName.defaultValue | Should -Be 'profilecontainers'
             $form.view.outputs.parameters.fileShareName | Should -Be "[steps('script').settings.fileShareName]"
             $module = $template.resources.functionApp
             ($module.properties.parameters.functionAppAppSettings.value | Where-Object name -eq FileShareName).value |
