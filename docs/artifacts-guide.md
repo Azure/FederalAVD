@@ -382,7 +382,7 @@ $packages = @(
     'customer-examples\artifacts\PuTTY'
 )
 & .\tools\Sync-ArtifactFramework.ps1 -ArtifactPath $packages
-Invoke-Pester -Path tests\ArtifactFramework.Tests.ps1,tests\ArtifactHelpers.Tests.ps1
+Invoke-Pester -Path tests\Artifacts.Framework.Tests.ps1,tests\Artifacts.Helpers.Tests.ps1
 ```
 
 Repeat synchronization for every installer embedding the changed helper. The AST-based tool
@@ -390,7 +390,7 @@ replaces framework definitions and legacy helper calls without replacing product
 it preserves UTF-8 BOM presence and validates syntax/ASCII before writing. Review any necessary
 main-call parameter changes explicitly. Use it on customized customer scripts rather than
 overwriting them with examples. Keep customized READMEs and staged payloads unchanged.
-[`ArtifactFramework.Tests.ps1`](../tests/ArtifactFramework.Tests.ps1) enforces canonical helper
+[`Artifacts.Framework.Tests.ps1`](../tests/Artifacts.Framework.Tests.ps1) enforces canonical helper
 parity across all 23 examples, standalone execution, and synchronization idempotence.
 Run the affected lifecycle tests and package validator as well; offline checks do not prove
 successful installation under image-build SYSTEM or VM Application execution.

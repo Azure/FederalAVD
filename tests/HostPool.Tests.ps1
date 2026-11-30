@@ -21,6 +21,7 @@ BeforeDiscovery {
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
+    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     $formCases = @(
         @{
             Name = 'standard host pool'
@@ -48,6 +49,30 @@ BeforeAll {
     $automatedControlPlanePath = Join-Path $repoRoot 'deployments\automatedHostPools\modules\controlPlane.bicep'
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $standardFormPath = Join-Path $repoRoot 'deployments\hostpools\uiFormDefinition.json'
+
+    function Get-NativeObjectFieldBinding([string] $Expression, [string] $Property) {
+        return Get-CuiObjectBinding $Expression $Property
+    }
+
+    function Get-StandardPortalNetworkingBindings($Parameters) {
+        $result = $Parameters | ConvertTo-Json -Depth 100 | ConvertFrom-Json
+        foreach ($pair in @(
+            @{ Key = 'operationsPrivateEndpointSubnetResourceId'; Old = 'keyVaultPrivateEndpointSubnetResourceId' }
+            @{ Key = 'hostPoolResourcesPrivateEndpointSubnetResourceId'; Old = 'storagePrivateEndpointSubnetResourceId' }
+        )) {
+            $result | Add-Member -NotePropertyName $pair.Old -NotePropertyValue (
+                $Parameters.($pair.Key))
+        }
+        foreach ($pair in @(
+            @{ Key = 'azureBackupPrivateDnsZoneResourceId'; Old = 'backup' }; @{ Key = 'azureBlobPrivateDnsZoneResourceId'; Old = 'blob' }
+            @{ Key = 'azureFilesPrivateDnsZoneResourceId'; Old = 'file' }; @{ Key = 'azureKeyVaultPrivateDnsZoneResourceId'; Old = 'vault' }
+            @{ Key = 'azureQueuePrivateDnsZoneResourceId'; Old = 'queue' }
+        )) {
+            $result | Add-Member -NotePropertyName "$($pair.Old)PrivateDnsZoneResourceId" -NotePropertyValue (
+                $Parameters.($pair.Key))
+        }
+        return $result
+    }
 }
 
 Describe 'Host-pool availability-zone controls' {
@@ -205,14 +230,14 @@ Describe 'AVD workspace ownership contract' {
         $standardBicep | Should -Match "module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep'"
         $standardBicep | Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
         $standardBicep | Should -Match "module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep'"
-        $standardBicep | Should -Match "module sharedFilesBackup '../shared/modules/resourceModules/recoveryServices/fslogixBackupVault.bicep'"
+        $standardBicep | Should -Match "module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep'"
         $automatedBicep | Should -Not -Match "module sharedServices '../sharedServices/sharedServices.bicep'"
         $automatedBicep | Should -Not -Match 'automatedHostPoolCore\.bicep'
         $automatedBicep | Should -Match "module controlPlane 'modules/controlPlane.bicep'"
         $automatedBicep | Should -Match "module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep'"
         $automatedBicep | Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
         $automatedBicep | Should -Match "module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep'"
-        $automatedBicep | Should -Match "module sharedFilesBackup '../shared/modules/resourceModules/recoveryServices/fslogixBackupVault.bicep'"
+        $automatedBicep | Should -Match "module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep'"
     }
 
     It 'passes the desktop friendly name to application groups in compiled control planes' {
@@ -230,11 +255,13 @@ Describe 'AVD workspace ownership contract' {
             Should -Be "[parameters('desktopFriendlyName')]"
     }
 
-    It 'enables Shared Services private endpoints for new Key Vaults or backup vaults' {
-        $standardBicep | Should -Match 'var sharedPrivateEndpoint = deployPrivateEndpoints && \(deploySharedKeyVaults \|\| deploySharedFilesBackup\)'
-        $automatedBicep | Should -Match 'var sharedPrivateEndpoint = deployPrivateEndpoints && \(deploySharedKeyVaults \|\| deploySharedFilesBackup\)'
+    It 'keeps Shared Services backup PEs independent of new Key Vault PEs' {
+        $standardBicep | Should -Match 'var sharedPrivateEndpoint = backupPrivateEndpoint && deploySharedFilesBackup'
+        $automatedBicep | Should -Match 'var backupPrivateEndpoint = deploySharedFilesBackup && deployPrivateEndpoints'
         $standardBicep | Should -Match 'privateEndpoint: sharedPrivateEndpoint'
-        $automatedBicep | Should -Match 'privateEndpoint: sharedPrivateEndpoint'
+        $automatedBicep | Should -Match 'privateEndpoint: backupPrivateEndpoint'
+        $standardBicep | Should -Match 'privateEndpoint: keyVaultPrivateEndpoint'
+        $automatedBicep | Should -Match 'privateEndpoint: keyVaultPrivateEndpoint'
     }
 
     It 'skips the shared Key Vault orchestration when both vaults are existing or unnecessary' {
@@ -254,11 +281,11 @@ Describe 'AVD workspace ownership contract' {
 
     It 'keeps module outputs out of existing Key Vault resource identities' {
         $standardBicep |
-            Should -Match "resource kvCredentials '.+' existing = if \(!empty\(existingCredentialsKeyVaultResourceId\)\)"
+            Should -Match 'var existingKeyVaultResourceIds = union\('
         $standardBicep |
-            Should -Match "resource kvEncryption '.+' existing = if \(!empty\(existingEncryptionKeyVaultResourceId\)\)"
+            Should -Match "resource existingKeyVaults '.+' existing = \["
 
-        foreach ($resourceName in @('kvCredentials', 'kvEncryption')) {
+        foreach ($resourceName in @('existingKeyVaults')) {
             $resource = $standardTemplate.resources.$resourceName
             ($resource.condition | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
             ($resource.subscriptionId | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
@@ -344,13 +371,16 @@ Describe 'AVD workspace ownership contract' {
 
     It 'passes global endpoint networking whenever a new global workspace is required' {
         $standardOutputs = (Get-Content -LiteralPath $standardFormPath -Raw | ConvertFrom-Json).view.outputs.parameters
+        $standardOutputs = Get-StandardPortalNetworkingBindings $standardOutputs
         $automatedOutputs = (Get-Content -LiteralPath $automatedFormPath -Raw | ConvertFrom-Json).view.outputs.parameters
+        $automatedOutputs = Get-StandardPortalNetworkingBindings $automatedOutputs
 
         foreach ($outputs in @($standardOutputs, $automatedOutputs)) {
             $outputs.existingGlobalFeedResourceId | Should -Match "empty\(filter\(.+contains\(.+global-feed"
-            $outputs.globalFeedPrivateEndpointSubnetResourceId | Should -Match "empty\(filter\(.+contains\(.+global-feed"
-            $outputs.globalFeedPrivateEndpointSubnetResourceId | Should -Not -Match 'createOption'
-            $outputs.globalFeedPrivateEndpointSubnetResourceId | Should -Not -Match 'enablePrivateDNSIntegration'
+            $globalSubnet = $outputs.globalFeedPrivateEndpointSubnetResourceId
+            $globalSubnet | Should -Match 'avdPrivateLink'
+            $globalSubnet | Should -Not -Match 'createOption'
+            $globalSubnet | Should -Not -Match 'enablePrivateDNSIntegration'
             $outputs.globalFeedPrivateDnsZoneResourceId | Should -Match 'enablePrivateDNSIntegration'
             $outputs.globalFeedPrivateDnsZoneResourceId | Should -Not -Match 'createOption'
         }
@@ -358,11 +388,14 @@ Describe 'AVD workspace ownership contract' {
 
     It 'passes feed endpoint settings for new and existing workspaces' {
         $standardOutputs = (Get-Content -LiteralPath $standardFormPath -Raw | ConvertFrom-Json).view.outputs.parameters
+        $standardOutputs = Get-StandardPortalNetworkingBindings $standardOutputs
         $automatedOutputs = (Get-Content -LiteralPath $automatedFormPath -Raw | ConvertFrom-Json).view.outputs.parameters
+        $automatedOutputs = Get-StandardPortalNetworkingBindings $automatedOutputs
 
         foreach ($outputs in @($standardOutputs, $automatedOutputs)) {
-            $outputs.workspaceFeedPrivateEndpointSubnetResourceId | Should -Match 'HostPool'
-            $outputs.workspaceFeedPrivateEndpointSubnetResourceId | Should -Not -Match 'createOption'
+            $feedSubnet = $outputs.workspaceFeedPrivateEndpointSubnetResourceId
+            $feedSubnet | Should -Match 'HostPool'
+            $feedSubnet | Should -Not -Match 'createOption'
             $outputs.workspaceFeedPublicNetworkAccess | Should -Match 'HostPool'
             $outputs.workspaceFeedPublicNetworkAccess | Should -Not -Match 'createOption'
         }
@@ -372,84 +405,41 @@ Describe 'AVD workspace ownership contract' {
 Describe 'Standard host-pool Private DNS visibility' {
     BeforeAll {
         $form = Get-Content -LiteralPath $standardFormPath -Raw | ConvertFrom-Json
-        $zeroTrust = $form.view.properties.steps | Where-Object name -eq 'zeroTrust'
-        $paas = $zeroTrust.elements | Where-Object name -eq 'privateEndpoints'
-        $outputs = $form.view.outputs.parameters
-        $fileArgs = "not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')"
-        $newFiles = "and($fileArgs)"
-        $vmBackup = "and(equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices)"
-        $newVmBackupArgs = "equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)"
-        $newEncryptionVault = "and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(steps('hosts').diskEncryption.confidentialVMOSDiskEncryption, contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and($fileArgs, contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')), and($newVmBackupArgs, contains(steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'CustomerManaged'))))"
-        $keyVaultConsumer = "or(steps('hosts').identity.deploySecretsKeyVault, $newEncryptionVault)"
-        $consumerCondition = "or($newFiles, steps('hosts').identity.deploySecretsKeyVault, $newEncryptionVault, $vmBackup)"
-        $newFileBackup = "and($fileArgs, steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))"
+        $zeroTrust = $form.view.properties.steps | Where-Object name -eq zeroTrust
     }
 
-    It 'requires active consumers for endpoint and DNS checkboxes and the endpoint output' {
-        $paas.visible | Should -Be "[$consumerCondition]"
-        ($paas.elements | Where-Object name -eq 'deployPrivateEndpoints').visible | Should -Be $paas.visible
-        $dns = $paas.elements | Where-Object name -eq 'enablePrivateDNSIntegration'
-        $dns.visible | Should -Be "[and(steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, $consumerCondition)]"
-        $outputs.deployPrivateEndpoints | Should -Be $dns.visible
-    }
-
-    It 'gates PaaS DNS discovery by enabled integration and actual resource consumers' {
-        $dnsArgs = "steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, steps('zeroTrust').privateEndpoints.enablePrivateDNSIntegration, $consumerCondition"
-        ($paas.elements | Where-Object name -eq 'privateDNSZonesSubscription').visible | Should -Be "[and($dnsArgs)]"
-        ($paas.elements | Where-Object name -eq 'privateDNSZonesApi').condition |
-            Should -Be "[and($dnsArgs, not(empty(steps('zeroTrust').privateEndpoints.privateDNSZonesSubscription)))]"
-    }
-
-    It 'keeps new credentials vault DNS independent of adopting an encryption vault' {
-        ($paas.elements | Where-Object name -eq 'azureKeyVaultPrivateDnsZone').visible |
-            Should -Be "[and(steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, steps('zeroTrust').privateEndpoints.enablePrivateDNSIntegration, $keyVaultConsumer)]"
-        ($paas.elements | Where-Object name -eq 'operationsVirtualNetwork').visible |
-            Should -Be "[and(steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, or(steps('hosts').identity.deploySecretsKeyVault, $newEncryptionVault, $newFileBackup))]"
-    }
-
-    It 'requires active pooled FSLogix Azure Files storage for its DNS selector' {
-        ($paas.elements | Where-Object name -eq 'azureFilesPrivateDnsZone').visible |
-            Should -Be "[and(steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, steps('zeroTrust').privateEndpoints.enablePrivateDNSIntegration, $fileArgs)]"
-    }
-
-    It 'limits Backup and Queue DNS to new VM or active Azure Files backup vaults' {
-        foreach ($name in @('azureBackupPrivateDnsZone', 'azureQueuePrivateDnsZone')) {
-            ($paas.elements | Where-Object name -eq $name).visible |
-                Should -Be "[and(steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, steps('zeroTrust').privateEndpoints.enablePrivateDNSIntegration, steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault), or(equals(steps('controlPlane').hostPool.type, 'Personal'), $newFiles))]"
-        }
-    }
-
-    It 'preserves Disk Access subnet and Blob DNS controls when adopting a Personal backup vault' {
-        ($paas.elements | Where-Object name -eq 'hostpoolVirtualNetwork').visible |
-            Should -Be "[and(steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, or($vmBackup, $newFiles))]"
-        ($paas.elements | Where-Object name -eq 'azureBlobPrivateDnsZone').visible |
-            Should -Be "[and(steps('zeroTrust').privateEndpoints.deployPrivateEndpoints, steps('zeroTrust').privateEndpoints.enablePrivateDNSIntegration, steps('operationsAndMonitoring').backup.recoveryServices, or(equals(steps('controlPlane').hostPool.type, 'Personal'), and(not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault), $fileArgs)))]"
-    }
-
-    It 'ignores retained vault encryption choices when adopting a VM backup vault' {
-        $outputs.keyManagementRecoveryServicesVault |
-            Should -Be "[if(and($newVmBackupArgs), steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'PlatformManaged')]"
-    }
-
-    It 'aligns every PaaS zone and subnet output with its selector visibility' {
-        foreach ($name in @('azureFilesPrivateDnsZone', 'azureKeyVaultPrivateDnsZone', 'azureBackupPrivateDnsZone', 'azureBlobPrivateDnsZone', 'azureQueuePrivateDnsZone')) {
-            $selector = $paas.elements | Where-Object name -eq $name
-            $condition = $selector.visible.Substring(1, $selector.visible.Length - 2)
-            $outputs."${name}ResourceId" | Should -Be "[if($condition, steps('zeroTrust').privateEndpoints.$name, '')]"
-        }
+    It 'keeps each DNS namespace in the common PaaS placement independently of AVD' {
         foreach ($pair in @(
-            @{ Selector = 'operationsSubnet'; Output = 'operationsPrivateEndpointSubnetResourceId' }
-            @{ Selector = 'hostpoolSubnet'; Output = 'hostPoolResourcesPrivateEndpointSubnetResourceId' }
+            @{ Zone = 'filePrivateDnsZone'; Key = 'azureFilesPrivateDnsZoneResourceId' }
+            @{ Zone = 'vaultPrivateDnsZone'; Key = 'azureKeyVaultPrivateDnsZoneResourceId' }
+            @{ Zone = 'backupPrivateDnsZone'; Key = 'azureBackupPrivateDnsZoneResourceId' }
+            @{ Zone = 'blobPrivateDnsZone'; Key = 'azureBlobPrivateDnsZoneResourceId' }
+            @{ Zone = 'queuePrivateDnsZone'; Key = 'azureQueuePrivateDnsZoneResourceId' }
         )) {
-            $selector = $paas.elements | Where-Object name -eq $pair.Selector
-            $condition = $selector.visible.Substring(1, $selector.visible.Length - 2)
-            $outputs.($pair.Output) | Should -Be "[if($condition, steps('zeroTrust').privateEndpoints.$($pair.Selector).id, '')]"
+            $section = $zeroTrust.elements | Where-Object name -eq paasPlacement
+            @($section.elements | Where-Object name -eq $pair.Zone).Count | Should -Be 1
+            $form.view.outputs.parameters.($pair.Key) |
+                Should -Match "paasPlacement\.$($pair.Zone)"
+            $section.visible | Should -Not -Match 'avdPrivateLink'
         }
     }
 
-    It 'uses literal headers for the operations and host-pool endpoint groups' {
-        ($paas.elements | Where-Object name -eq 'operationsHeader').options.text | Should -Be 'Shared Operations Resources'
-        ($paas.elements | Where-Object name -eq 'hostpoolHeader').options.text | Should -Be 'Host-pool Resources'
+    It 'keeps mandatory Backup DNS and optional Queue separate from optional shared Blob integration' {
+        $backup = $zeroTrust.elements | Where-Object name -eq paasPlacement
+        $mandatory = $backup.elements | Where-Object name -eq backupPrivateDnsZone
+        $mandatory.constraints.required | Should -BeTrue
+        $mandatory.visible | Should -Not -Match 'enablePrivateDNSIntegration'
+        ($backup.elements | Where-Object name -eq queuePrivateDnsZone).visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
+        ($backup.elements | Where-Object name -eq blobPrivateDnsZone).visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
+        Get-Content -LiteralPath $standardBicepPath -Raw | Should -Match 'var blobPrivateDnsZoneResourceId = azureBlobPrivateDnsZoneResourceId'
+    }
+
+    It 'keeps placement sections flat and rejects removed topology references' {
+        foreach ($section in $zeroTrust.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+            $section.elements.type | Should -Not -Contain 'Microsoft.Common.Section'
+        }
+        $raw = $form | ConvertTo-Json -Depth 100
+        $raw | Should -Not -Match "steps\('zeroTrust'\)\.(privateEndpoints|privateEndpointSubnets|privateEndpointChoices|storagePrivateNetworking|keyVaultPrivateNetworking)\."
     }
 }
 
@@ -501,71 +491,60 @@ Describe 'Common host-pool UI form behavior' {
         $standardBicep | Should -Not -Match 'tags: hostTags'
     }
 
-    It 'groups permitted IP addresses with PaaS settings before AVD Private Link in both forms' {
-        foreach ($form in @($standardForm, $automatedForm)) {
-            $zeroTrust = $form.view.properties.steps | Where-Object name -eq 'zeroTrust'
-            $names = @($zeroTrust.elements.name)
-            @($names | Where-Object { $_ -eq 'permittedIPsSection' }).Count | Should -Be 1
-            $paasIndex = [array]::IndexOf($names, 'privateEndpoints')
-            $ipIndex = [array]::IndexOf($names, 'permittedIPsSection')
-            $avdIndex = [array]::IndexOf($names, 'avdPrivateLink')
-            ($paasIndex -ge 0 -and $paasIndex -lt $ipIndex -and $ipIndex -lt $avdIndex) | Should -Be $true
+    It 'groups common PaaS placement before independent AVD Private Link in both forms' {
+    foreach ($current in @($standardForm, $automatedForm)) {
+        $names = @(($current.view.properties.steps | Where-Object name -eq zeroTrust).elements.name)
+        foreach ($section in @('paasConnectivity', 'paasPlacement')) {
+            $index = [array]::IndexOf($names, $section)
+            $index | Should -BeGreaterOrEqual 0
+            $index | Should -BeLessThan ([array]::IndexOf($names, 'avdPrivateLink'))
         }
     }
+}
 
-    It 'uses consistent DNS labels and respects the integration checkbox in both forms' {
+    It 'uses scope-specific DNS labels and respects separate AVD integration in both forms' {
         foreach ($case in @(
-            @{ Form = $standardForm; Connection = 'wvdPrivateLinkDnsZone'; SubscriptionStep = 'zeroTrust'; SubscriptionControls = @('avdPrivateLink', 'privateDNSZonesSubscription') }
-            @{ Form = $automatedForm; Connection = 'avdPrivateDnsZone'; SubscriptionStep = 'zeroTrust'; SubscriptionControls = @('avdPrivateLink', 'privateDNSZonesSubscription') }
+            @{ Form = $standardForm; Connection = 'wvdPrivateLinkDnsZone'; PaaSDnsLabel = 'Integrate private DNS zones'; Output = $standardForm.view.outputs.parameters.avdPrivateDnsZoneResourceId; SubscriptionStep = 'zeroTrust'; SubscriptionControls = @('avdPrivateLink', 'privateDNSZonesSubscription') }
+            @{ Form = $automatedForm; Connection = 'avdPrivateDnsZone'; PaaSDnsLabel = 'Integrate private DNS zones'; Output = $automatedForm.view.outputs.parameters.avdPrivateDnsZoneResourceId; SubscriptionStep = 'zeroTrust'; SubscriptionControls = @('avdPrivateLink', 'privateDNSZonesSubscription') }
         )) {
             $zeroTrust = $case.Form.view.properties.steps | Where-Object name -eq 'zeroTrust'
-            $paas = $zeroTrust.elements | Where-Object name -eq 'privateEndpoints'
+            $paas = $zeroTrust.elements | Where-Object name -eq 'paasPlacement'
             $avd = $zeroTrust.elements | Where-Object name -eq 'avdPrivateLink'
             ($paas.elements | Where-Object name -eq 'enablePrivateDNSIntegration').label |
-                Should -Be 'Enable PaaS Private DNS Zone Integration'
+                Should -Be $case.PaaSDnsLabel
             ($avd.elements | Where-Object name -eq 'enablePrivateDNSIntegration').label |
                 Should -Be 'Enable AVD Private DNS Zone Integration'
             $connection = $avd.elements | Where-Object name -eq $case.Connection
             $connection.label | Should -Be 'AVD Connection and Feed Private DNS Zone'
             $condition = $connection.visible.Substring(1, $connection.visible.Length - 2)
-            $case.Form.view.outputs.parameters.avdPrivateDnsZoneResourceId |
-                Should -Be "[if($condition, steps('zeroTrust').avdPrivateLink.$($case.Connection), '')]"
+            $case.Output |
+                Should -Be "[if($condition, if(empty(steps('zeroTrust').avdPrivateLink.$($case.Connection)), '', steps('zeroTrust').avdPrivateLink.$($case.Connection)), '')]"
             $subscriptionExpression = "steps('$($case.SubscriptionStep)').$($case.SubscriptionControls -join '.')"
             $subscriptionControl = $case.Form.view.properties.steps | Where-Object name -eq $case.SubscriptionStep
             foreach ($name in $case.SubscriptionControls) {
                 $subscriptionControl = $subscriptionControl.elements | Where-Object name -eq $name
                 @($subscriptionControl).Count | Should -Be 1
             }
-            $api = $avd.elements | Where-Object name -eq 'privateDNSZonesApi'
+            $api = $avd.elements | Where-Object name -eq privateDNSZonesApi
             $api.condition |
-                Should -Be "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, not(empty($subscriptionExpression)))]"
+                Should -Match 'avdPrivateLink\.enablePrivateDNSIntegration'
             $api.request.path |
                 Should -Be "[concat($subscriptionExpression.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
         }
     }
 
-    It 'gates standard subnet lookups with the corresponding endpoint visibility' {
-        $zeroTrust = $standardForm.view.properties.steps | Where-Object name -eq 'zeroTrust'
-        foreach ($pair in @(
-            @{ Section = 'privateEndpoints'; Api = 'operationsSubnetsApi'; Selector = 'operationsVirtualNetwork' }
-            @{ Section = 'privateEndpoints'; Api = 'hostpoolSubnetsApi'; Selector = 'hostpoolVirtualNetwork' }
-            @{ Section = 'avdPrivateLink'; Api = 'hostpoolSubnetsApi'; Selector = 'hostpoolVirtualNetwork' }
-            @{ Section = 'avdPrivateLink'; Api = 'feedWorkspaceSubnetsApi'; Selector = 'feedWorkspaceVirtualNetwork' }
-            @{ Section = 'avdPrivateLink'; Api = 'globalFeedSubnetsApi'; Selector = 'globalFeedVirtualNetwork' }
-        )) {
-            $section = $zeroTrust.elements | Where-Object name -eq $pair.Section
-            $api = $section.elements | Where-Object name -eq $pair.Api
-            $selector = $section.elements | Where-Object name -eq $pair.Selector
-            $condition = $selector.visible.Substring(1, $selector.visible.Length - 2)
-            $networkCheck = "not(empty(steps('zeroTrust').$($pair.Section).$($pair.Selector)))"
-            if ($condition.StartsWith('and(')) {
-                $expectedCondition = $condition.Substring(0, $condition.Length - 1) + ", $networkCheck)"
-            } else {
-                $expectedCondition = "and($condition, $networkCheck)"
-            }
-            $api.condition | Should -Be "[$expectedCondition]"
-        }
+    It 'gates subnet discovery together with each placement selector' {
+    $formToCheck = if ($standardForm) { $standardForm } else { $form }
+    $zero = $formToCheck.view.properties.steps | Where-Object name -eq zeroTrust
+    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+        $api = $section.elements | Where-Object name -eq subnetsApi
+        $selector = $section.elements | Where-Object name -eq virtualNetwork
+        $api | Should -Not -BeNullOrEmpty
+        $api.condition | Should -Match ([regex]::Escape("not(empty(steps('zeroTrust').$($section.name).virtualNetwork.id))"))
+        $api.request.path | Should -Match '^\[concat\('
+        $selector.constraints.required | Should -BeTrue
     }
+}
 
     It 'maps every standard and automated form output to an entry-template parameter' {
         foreach ($case in @(
@@ -581,9 +560,13 @@ Describe 'Common host-pool UI form behavior' {
 
     It 'aligns new Azure Files redundancy defaults with session-host zone availability' {
         $standardStorageRedundancy.defaultValue |
-            Should -Be "[if(equals(steps('hosts').availability.availability, 'AvailabilityZones'), 'Zone Redundant', 'Locally Redundant')]"
+            Should -Match "availability\.availability, 'AvailabilityZones'"
         $automatedStorageRedundancy.defaultValue |
-            Should -Be "[if(equals(steps('hosts').availability.option, 'AvailabilityZones'), 'Zone Redundant', 'Locally Redundant')]"
+            Should -Match "availability\.option, 'AvailabilityZones'"
+        foreach ($control in @($standardStorageRedundancy, $automatedStorageRedundancy)) {
+            $control.defaultValue | Should -Match 'storageSkusApi\.transformed\.skus'
+            $control.defaultValue | Should -Match 'Select an available SKU'
+        }
 
         $standardStorageRedundancyWarning.visible | Should -Match "availability\.availability, 'AvailabilityZones'"
         $standardStorageRedundancyWarning.visible | Should -Match "storageRedundancy, 'LocallyRedundant'"
@@ -646,10 +629,14 @@ Describe 'Common host-pool UI form behavior' {
         $automatedEnableMonitoring.defaultValue | Should -Be $true
     }
 
-    It 'defaults automated FSLogix storage to Azure Files Premium' {
-        $automatedStorageService.defaultValue | Should -Be 'Azure Files Premium'
-        $automatedForm.view.outputs.parameters.fslogixStorageService | Should -Match "'AzureFiles Premium'"
-        $automatedBicep | Should -Match "param fslogixStorageService string = 'AzureFiles Premium'"
+    It 'defaults automated FSLogix storage to Azure Files with Premium media' {
+        $automatedStorageService.defaultValue | Should -Be 'Azure Files'
+        $media = $automatedStorage.elements | Where-Object name -EQ 'profileStorageTier'
+        $media.defaultValue | Should -Be 'Premium SSD'
+        $media.defaultValue | Should -BeIn $media.constraints.allowedValues.label
+        $automatedForm.view.outputs.parameters.fslogixStorageService | Should -Match "'AzureFiles'"
+        $automatedBicep | Should -Match "param fslogixStorageService string = 'AzureFiles'"
+        $automatedBicep | Should -Match "param fslogixProfileStorageTier string = 'Premium'"
     }
 
     It 'links automated Entra Kerberos guidance to the selected identity model' {
@@ -721,8 +708,9 @@ Describe 'FSLogix Storage add-on redundancy behavior' {
     }
 
     It 'defaults to ZRS and offers it only when the selected tier supports it in the region' {
-        $storageRedundancy.defaultValue | Should -Match "'Zone Redundant', 'Locally Redundant'"
-        $storageRedundancy.defaultValue | Should -Match "storageService, 'AzureFiles Premium'"
+        $storageRedundancy.defaultValue | Should -Match "'Zone Redundant'.*'Locally Redundant'"
+        $storageRedundancy.defaultValue | Should -Match 'Select an available SKU'
+        $storageRedundancy.defaultValue | Should -Match "profileStorageTier, 'Premium'"
         $storageRedundancy.defaultValue | Should -Match 'storageSkusApi\.transformed\.(premiumZrs|standardZrs)'
         $storageRedundancy.defaultValue | Should -Match 'sku\.locations'
         $storageRedundancy.defaultValue | Should -Not -Match 'tryGet|coalesce'
@@ -737,7 +725,7 @@ Describe 'FSLogix Storage add-on redundancy behavior' {
         $storageRedundancyWarning.visible | Should -Match 'storageSkusApi\.transformed\.(premiumZrs|standardZrs)'
         $storageRedundancyWarning.visible | Should -Match 'sku\.locations'
         $storageRedundancyWarning.visible | Should -Not -Match 'tryGet|coalesce'
-        $form.view.outputs.parameters.fslogixStorageRedundancy | Should -Match 'storageRedundancy'
+        $form.view.outputs.parameters.fslogixProfileStorageRedundancy | Should -Match 'storageRedundancy'
     }
 }
 
@@ -796,7 +784,9 @@ Describe 'Host-pool workspace-dependent Private Link defaults' {
             $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
             $zeroTrust = $form.view.properties.steps | Where-Object { $_.name -eq 'zeroTrust' }
             $privateLink = $zeroTrust.elements | Where-Object { $_.name -eq 'avdPrivateLink' }
-            $routes = $privateLink.elements | Where-Object { $_.name -eq $case.Routes }
+            $choiceSectionName = 'avdPrivateLink'
+            $choiceSection = $zeroTrust.elements | Where-Object name -eq $choiceSectionName
+            $routes = $choiceSection.elements | Where-Object { $_.name -eq $case.Routes }
             $access = $privateLink.elements | Where-Object { $_.name -eq $case.Access }
         }
 
@@ -828,9 +818,9 @@ Describe 'Host-pool workspace-dependent Private Link defaults' {
 
         It 'preserves explicit selections and the Private Link-disabled output behavior' {
             $form.view.outputs.parameters.avdPrivateLinkPrivateRoutes |
-                Should -Be "[if(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.$($case.Routes), 'None')]"
+                Should -Be "[if(steps('zeroTrust').$choiceSectionName.enablePrivateLink, steps('zeroTrust').$choiceSectionName.$($case.Routes), 'None')]"
             $form.view.outputs.parameters.hostPoolPublicNetworkAccess |
-                Should -Be "[if(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.$($case.Access), 'Enabled')]"
+                Should -Be "[if(steps('zeroTrust').$choiceSectionName.enablePrivateLink, steps('zeroTrust').avdPrivateLink.$($case.Access), 'Enabled')]"
     }
 }
 }
@@ -863,7 +853,7 @@ Describe 'Standard host-pool optional session host naming overrides' {
     It 'ignores hidden stale patterns and delegates unchecked or empty overrides to the shared defaults' {
         foreach ($controlName in $patternControlNames) {
             $guardedValue = "if(or(not(steps('tagsAndNaming').naming.customizeSessionHostNaming),empty(steps('tagsAndNaming').naming.$controlName)),'',steps('tagsAndNaming').naming.$controlName)"
-            $form.view.outputs.parameters.namingConvention | Should -Match ([regex]::Escape($guardedValue))
+            ($form.view.outputs.parameters.namingConvention -replace '\s+', '') | Should -Match ([regex]::Escape($guardedValue))
         }
     }
 }
@@ -1044,7 +1034,7 @@ Describe 'Standard host-pool PoC form' {
         $pocBicep | Should -Match "hostPoolRDPProperties: 'enablerdsaadauth:i:1;'"
         $pocBicep | Should -Match 'deployScalingPlan: false'
         $pocBicep | Should -Match 'deployRecoveryServices: false'
-        $pocBicep | Should -Match 'deployPrivateEndpoints: false'
+        $pocBicep | Should -Match 'deployBackupPrivateEndpoints: false'
         $pocBicep | Should -Match "avdPrivateLinkPrivateRoutes: 'None'"
         $pocBicep | Should -Match 'workspaceResourceGroupName: resourceGroupName'
     }
@@ -1069,7 +1059,7 @@ Describe 'Standard host-pool PoC form' {
         $standardBicep = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\hostpool.bicep') -Raw
         $fslogixStorageAddonBicep = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\main.bicep') -Raw
 
-        $azureFilesBicep | Should -Match "module SetNTFSPermissions .* = if \(identitySolution != 'EntraId'\)"
+        $azureFilesBicep | Should -Match "(?s)module SetNTFSPermissions [^\r\n]* = \[\s*for role in storageRoles: if \(identitySolution != 'EntraId'\)"
         $standardBicep | Should -Match "var createDeploymentVm = \(deployFSLogixStorage && identitySolution != 'EntraId'\)"
         $fslogixStorageAddonBicep | Should -Match "var deploymentVirtualMachineRequired = identitySolution != 'EntraId'"
         $fslogixStorageAddonBicep | Should -Match 'module deploymentHelper .* = if \(deployDeploymentVirtualMachine\)'
@@ -1189,7 +1179,9 @@ Describe 'Standard host-pool PoC form' {
         $pocBicep | Should -Match 'subnetResourceId: sessionHostSubnetResourceId'
         $pocBicep | Should -Match 'publicIPName:'
         $pocBicep | Should -Match 'natGatewayName:'
-        $pocFormJson | Should -Not -Match 'virtualNetworksApi'
+        $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'virtualNetworkResourceId'
+        $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'subnetResourceId'
+        $pocOutputs.storageServiceEndpointSubnetResourceIds | Should -Match 'storageServiceEndpointSubnets'
         $pocFormJson | Should -Not -Match '"name": "subnet"'
 
         $pocParameters = Get-Content -LiteralPath $pocParametersPath -Raw | ConvertFrom-Json

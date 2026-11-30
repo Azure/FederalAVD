@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 # Features
 
@@ -54,7 +54,7 @@ This solution is designed to align with Microsoft's Zero Trust security principl
 
 When deploying with Zero Trust principles:
 
-1. **Disable Public Access**: Set `deployPrivateEndpoints = true` for storage accounts and Key Vaults, and ensure session hosts have no public IP addresses
+1. **Disable Public Access**: Set `storagePublicNetworkAccess` and `keyVaultPublicNetworkAccess` to `Disabled`; independently enable `storagePrivateEndpoint` and `keyVaultPrivateEndpoint` with reachable subnets and DNS. Session hosts have no public IP addresses.
 2. **Use Managed Identities**: Configure `artifactsUserAssignedIdentityResourceId` for artifact downloads instead of storage account keys
 3. **Implement Network Segmentation**: Deploy session hosts to dedicated subnets with restrictive NSG rules
 4. **Enable Monitoring**: Configure Log Analytics workspace for all diagnostic logs and performance data
@@ -198,7 +198,7 @@ This is the traditional hybrid identity model where both user accounts and sessi
 - Azure Files storage accounts are registered in Active Directory by creating storage computer
   objects; the temporary deployment VM remains in a workgroup
 - Azure NetApp Files domain integration still requires the temporary deployment VM to join the domain
-- Kerberos authentication with AES256 or RC4 encryption
+- Kerberos authentication with AES256 for Azure Files; created Azure NetApp Files AD connections separately enable AES encryption
 - See [FSLogix Profile Storage](#fslogix-profile-storage) section below for complete configuration details
 
 **Parameter Configuration:**
@@ -372,7 +372,7 @@ FSLogix storage authentication and configuration depends on your identity soluti
 | --- | --- | --- | --- | --- | --- |
 | Active Directory Domain Services | ✅ | ✅ | Kerberos (domain-joined storage) | All options | AD groups |
 | Entra Domain Services | ✅ | ❌ | Kerberos (domain-joined storage) | All options | Entra DS groups |
-| Entra Kerberos - Hybrid | ✅ | ❌ | Entra Kerberos | All options | AD groups (synced) |
+| Entra Kerberos - Hybrid | ✅ | ❌ | Entra Kerberos | None, ShardPerms | AD groups (synced) |
 | Entra Kerberos - Cloud Only | ✅ | ❌ | Entra Kerberos | None, ShardPerms | Entra groups |
 | Entra Id (Storage Keys) | ✅ | ❌ | Storage account key | None | Not supported |
 
@@ -387,6 +387,42 @@ FSLogix storage authentication and configuration depends on your identity soluti
 - **Azure NetApp Files**: The temporary deployment VM is domain-joined because the NTFS workflow
   mounts SMB volumes and applies permissions through Windows file-system APIs.
 - **Entra Id**: Storage account keys securely stored on session hosts using credential manager; no domain integration
+
+### Object Specific Settings and Session-Host Identity
+
+User identity, session-host join, and Azure Files authentication are separate choices.
+Synchronized groups can have traditional AD SIDs without the session host being AD-domain joined.
+Microsoft [explicitly excludes OSS on Entra-only joined VMs with hybrid identities](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities).
+Hybrid synchronized identities support OSS when the VM is **hybrid-Entra joined**, not merely when
+the users or storage authentication are described as hybrid.
+
+FederalAVD's current `EntraKerberos-Hybrid` mode means **hybrid users on Entra-only joined hosts**.
+It does not create hybrid-Entra joined hosts. Therefore:
+
+| Current FederalAVD host identity | OSS (`ShardOSS`) | Alternative |
+| --- | --- | --- |
+| `ActiveDirectoryDomainServices` / `EntraDomainServices` | Supported with traditional AD user/group SIDs | OSS or permission-based sharding |
+| `EntraKerberos-Hybrid` / `EntraKerberos-CloudOnly` | Rejected | `ShardPerms` or no sharding |
+| `EntraId` (storage keys) | Rejected | No sharding |
+
+Successful AD SID lookup, a Kerberos server object, partial/full Kerberos tickets, or working
+Azure Files access does not establish supported OSS identity context. Entra-only clients can
+[access on-premises resources](https://learn.microsoft.com/en-us/entra/identity/devices/device-sso-to-on-premises-resources);
+this restriction is not a claim that Windows cannot query AD or resolve SIDs.
+
+Microsoft's standard Azure Files Entra Kerberos flow supports Entra joined **or hybrid-Entra joined**
+clients, not AD-only joined clients. Hybrid join with Entra Kerberos can avoid registering each storage
+account in AD and can serve migration goals. AD DS storage authentication remains a straightforward
+choice for an AD-centric deployment. The current combined FederalAVD host-pool identity parameter
+does not expose a separate hybrid-device-join plus Entra-Kerberos configuration.
+
+Host-pool, additional-session-host, replacement, and policy-remediation configuration enforce this
+boundary even when parameter files bypass the Portal. Requested OSS fails explicitly; it is not
+silently converted to permission-based sharding. Disabled session-host FSLogix configuration ignores
+OSS groups. Standalone storage provisioning is separate: it does not configure session hosts and
+does not itself establish OSS eligibility. It can provision Entra Kerberos hybrid storage with
+`ShardOSS` for independently managed, supported hybrid-Entra joined Citrix/VDI hosts; see the
+[external-host storage workflow](../deployments/add-ons/fslogixStorage/README.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss).
 
 ### Container Types
 
@@ -409,7 +445,7 @@ Sharding distributes user profiles across multiple storage accounts to overcome 
 | --- | --- | --- | --- |
 | None | `None` | Single storage account for all users | All identity solutions |
 | Sharding with Permissions | `ShardPerms` | Multiple storage accounts with group-based NTFS permissions | All except EntraId |
-| Sharding with Object Specific Settings | `ShardOSS` | Multiple storage accounts using FSLogix's Object Specific Settings registry configuration | ADDS, Entra DS, Entra Kerberos Hybrid only |
+| Sharding with Object Specific Settings | `ShardOSS` | Multiple storage accounts using FSLogix's Object Specific Settings registry configuration | ADDS, Entra DS in current FederalAVD host deployments |
 
 **Parameter:** `fslogixShardOptions`
 
@@ -417,7 +453,10 @@ Sharding distributes user profiles across multiple storage accounts to overcome 
 
 - `fslogixUserGroups` parameter must define security groups that map users to specific storage accounts
 - For domain-based identity solutions: Groups must exist in Active Directory or Entra Domain Services
-- For Entra Kerberos solutions: Additional configuration via User Assigned Managed Identity (see [Entra Kerberos documentation](entra-kerberos-hybrid.md))
+- For Entra Kerberos permission-based sharding: Configure share-level RBAC and NTFS access for the
+  corresponding groups; hybrid group SID lookup needs AD connectivity and read credentials.
+  The optional Graph identity automates storage authentication setup, not OSS eligibility
+  (see [Entra Kerberos documentation](entra-kerberos-hybrid.md)).
 
 ### Security Group Configuration
 
@@ -464,17 +503,20 @@ fslogixAdminGroups = [
 
 | Service Tier | Parameter Value | Performance | Features |
 | --- | --- | --- | --- |
-| Premium | `AzureFiles Premium` | Up to 100,000 IOPS per share, sub-millisecond latency | SMB Multichannel automatically enabled, Zone-Redundant Storage (ZRS) support |
-| Standard | `AzureFiles Standard` | Standard performance tier | Large file share option enabled |
+| Premium | `Premium` | Up to 100,000 IOPS per share, sub-millisecond latency | SMB Multichannel automatically enabled, Zone-Redundant Storage (ZRS) support |
+| Standard | `Standard` | Standard performance tier | Large file share option enabled |
+
+Select backend `fslogixStorageService = 'AzureFiles'` and media with `fslogixProfileStorageTier`.
 
 **Azure NetApp Files:**
 
 | Service Tier | Parameter Value | Performance | Compatibility |
 | --- | --- | --- | --- |
-| Premium | `AzureNetAppFiles Premium` | Up to 450,000 IOPS | ADDS only |
-| Standard | `AzureNetAppFiles Standard` | Up to 320,000 IOPS | ADDS only |
+| Premium | `Premium` | Up to 450,000 IOPS | ADDS only |
+| Standard | `Standard` | Up to 320,000 IOPS | ADDS only |
 
-**Parameter:** `fslogixStorageService`
+Select backend `fslogixStorageService = 'AzureNetAppFiles'` and service level with
+`fslogixNetAppServiceLevel`. Backend values no longer contain media/service level.
 
 **Azure NetApp Files Requirements:**
 
@@ -502,14 +544,14 @@ The `fslogixStorageIndex` parameter (0-99) allows you to:
 
 For business continuity, you can configure Cloud Cache with remote storage accounts:
 
-- `fslogixExistingRemoteStorageAccountResourceIds` - Storage accounts in different regions
+- `fslogixExistingRemoteProfileStorageAccountResourceIds` - Storage accounts in different regions
 - `fslogixExistingRemoteNetAppVolumeResourceIds` - NetApp volumes in different regions
 
 This supports active/active disaster recovery configurations as documented in the FSLogix Cloud Cache guidance.
 
 ### Azure NetApp Files Integration
 
-When using Azure NetApp Files (`fslogixStorageService = 'AzureNetAppFiles Standard'` or `'AzureNetAppFiles Premium'`):
+When using Azure NetApp Files (`fslogixStorageService = 'AzureNetAppFiles'`):
 
 **Requirements:**
 
@@ -765,9 +807,9 @@ availability = 'None'                      // No infrastructure redundancy
 
 ### Zone Redundant Storage
 
-Azure Files storage accounts for FSLogix can be configured with Zone-Redundant Storage (ZRS) using the `fslogixStorageRedundancy` parameter. ZRS replicates data synchronously across three availability zones within a region, protecting user profile data against a datacenter-level failure without any operator action or failover.
+Azure Files storage accounts for FSLogix can be configured with Zone-Redundant Storage (ZRS) using the `fslogixProfileStorageRedundancy` parameter. ZRS replicates data synchronously across three availability zones within a region, protecting user profile data against a datacenter-level failure without any operator action or failover.
 
-**`fslogixStorageRedundancy` remains an independently configurable parameter.** In the standard and
+**`fslogixProfileStorageRedundancy` remains an independently configurable parameter.** In the standard and
 automated host-pool Portal forms, it defaults to `ZoneRedundant` when session hosts use Availability
 Zones and warns if `LocallyRedundant` is selected instead. Direct Bicep and parameter-file
 deployments retain the `LocallyRedundant` parameter default; set it to `ZoneRedundant` to align
@@ -781,18 +823,19 @@ storage resilience with zonal compute resilience.
 
 **Storage Service Options:**
 
-- **'AzureFiles Premium'**: Recommended for production. ZRS or LRS. Does not support GRS.
-- **'AzureFiles Standard'**: Supports LRS and ZRS. GRS available but IOPS typically insufficient for production AVD scale.
-- **'AzureNetAppFiles Premium'**: Highest IOPS tier (450,000 IOPS). Redundancy managed through ANF capacity pool SKU and Cross-Region Replication.
-- **'AzureNetAppFiles Standard'**: Standard IOPS tier (320,000 IOPS).
+- **Azure Files / Premium media**: Recommended for production. ZRS or LRS. Does not support GRS.
+- **Azure Files / Standard media**: This solution offers LRS and ZRS.
+- **Azure NetApp Files / Premium service level**: Highest IOPS tier (450,000 IOPS). Redundancy managed through ANF capacity pool SKU and Cross-Region Replication.
+- **Azure NetApp Files / Standard service level**: Standard IOPS tier (320,000 IOPS).
 
 **Reference:** [Azure Storage redundancy](https://learn.microsoft.com/en-us/azure/storage/common/storage-redundancy)
 
 **Parameter Configuration:**
 
 ```bicep
-fslogixStorageRedundancy = 'ZoneRedundant'      // Recommended for zone-deployed hosts
-fslogixStorageService = 'AzureFiles Premium'    // Production-grade storage
+fslogixProfileStorageRedundancy = 'ZoneRedundant'      // Recommended for zone-deployed hosts
+fslogixStorageService = 'AzureFiles'
+fslogixProfileStorageTier = 'Premium'          // Production-grade storage
 ```
 
 **Benefits:**
@@ -875,8 +918,9 @@ identifier = 'finance'
 availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
-fslogixStorageService = 'AzureFiles Premium'
-fslogixExistingRemoteStorageAccountResourceIds = [           // Reference primary region storage
+fslogixStorageService = 'AzureFiles'
+fslogixProfileStorageTier = 'Premium'
+fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference primary region storage
   '/subscriptions/.../resourceGroups/rg-finance-01-storage-usgovaz/providers/Microsoft.Storage/storageAccounts/stfinance01usgovaz'
 ]
 deployFSLogixStorage = true                                   // Deploy storage in primary region
@@ -890,16 +934,17 @@ identifier = 'finance'
 availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
-fslogixStorageService = 'AzureFiles Premium'
+fslogixStorageService = 'AzureFiles'
+fslogixProfileStorageTier = 'Premium'
 deployFSLogixStorage = true                                   // Deploy storage in secondary region
-fslogixExistingRemoteStorageAccountResourceIds = [           // Reference primary region storage
+fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference primary region storage
   '/subscriptions/.../resourceGroups/rg-finance-01-storage-use/providers/Microsoft.Storage/storageAccounts/stfinance01use'
 ]
 controlPlaneLocation = 'usgovvirginia'
 ```
 
 **Session Host Configuration:**
-FSLogix session hosts in each region are configured via registry to use both local and remote storage locations. The Cloud Cache type automatically handles synchronization and failover between the locations. The `fslogixExistingRemoteStorageAccountResourceIds` parameter adds the remote region's storage account to the FSLogix configuration.
+FSLogix session hosts in each region are configured via registry to use both local and remote storage locations. The Cloud Cache type automatically handles synchronization and failover between the locations. The `fslogixExistingRemoteProfileStorageAccountResourceIds` parameter adds the remote region's storage account to the FSLogix configuration.
 
 **Deployment Considerations:**
 
@@ -1006,7 +1051,7 @@ For IL5 environments, CMK with HSM protection is required. See [IL5 Isolation](#
 - System-Assigned Managed Identity (for Recovery Services Vault CMK — SAI is always used; Azure also requires it when the vault has a private endpoint)
 - Disk Encryption Set (for disk and gallery image version CMK)
 
-> **Recovery Services Vault CMK with private endpoints:** CMK on the personal host pool VM backup vault is fully compatible with `deployPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the Key Vault firewall bypass even when `publicNetworkAccess` is `Disabled`. SC-28 (CMK on RSV) and SC-7 (private-only KV) are satisfied simultaneously — no trade-off is required. See [Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) in the BCDR guide for full details.
+> **Recovery Services Vault CMK with private endpoints:** CMK on the personal host pool VM backup vault is fully compatible with `deployBackupAndDiskPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the Key Vault firewall bypass even when `publicNetworkAccess` is `Disabled`. SC-28 (CMK on RSV) and SC-7 (private-only KV) are satisfied simultaneously — no trade-off is required. See [Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) in the BCDR guide for full details.
 
 ## SMB Multichannel
 
@@ -1014,7 +1059,7 @@ This feature is automatically enabled when Azure Files Premium is selected for F
 
 **Automatic Enablement:**
 
-- Only supported with Azure Files Premium (`fslogixStorageService = 'AzureFiles Premium'`)
+- Only supported with Azure Files Premium (`fslogixStorageService = 'AzureFiles'`, `fslogixProfileStorageTier = 'Premium'`)
 - No additional configuration required
 - Multiple connections established automatically between session hosts and storage
 

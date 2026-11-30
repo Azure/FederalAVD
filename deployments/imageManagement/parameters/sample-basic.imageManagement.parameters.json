@@ -11,6 +11,9 @@
     "storageNetworkAccess": {
       "value": "PublicEndpoint"
     },
+    "paasPublicNetworkAccess": {
+      "value": "Enabled"
+    },
     "storageAllowSharedKeyAccess": {
       "value": false
     },

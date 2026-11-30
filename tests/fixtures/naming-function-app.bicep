@@ -22,7 +22,7 @@ var names = functionAppNames(namingConvention, identifier, {
   storageAccountName: storageAccountNameOverride
 })
 
-module app '../../deployments/shared/modules/resourceModules/functionApp/functionApp.bicep' = {
+module app '../../deployments/shared/modules/orchestration/functionApp/functionApp.bicep' = {
   name: 'function-app'
   scope: resourceGroup(targetSubscriptionId, targetResourceGroupName)
   params: {
@@ -34,16 +34,18 @@ module app '../../deployments/shared/modules/resourceModules/functionApp/functio
     serverFarmId: serverFarmId
     hostPoolResourceId: hostPoolResourceId
     location: location
-    azureBlobPrivateDnsZoneResourceId: ''
-    azureFunctionAppPrivateDnsZoneResourceId: ''
-    azureTablePrivateDnsZoneResourceId: ''
+    blobPrivateDnsZoneResourceId: ''
+    websitesPrivateDnsZoneResourceId: ''
+    tablePrivateDnsZoneResourceId: ''
     encryptionKeyName: ''
     encryptionKeyVaultResourceId: ''
     functionAppDelegatedSubnetResourceId: ''
     functionAppAppSettings: []
     keyManagementStorageAccounts: 'PlatformManaged'
-    privateEndpoint: false
-    privateEndpointSubnetResourceId: ''
+    storagePrivateEndpoint: false
+    storagePrivateEndpointSubnetResourceId: ''
+    functionAppPrivateEndpoint: false
+    functionAppPrivateEndpointSubnetResourceId: ''
     tags: {
       functionApps: {}
       storageAccounts: {}

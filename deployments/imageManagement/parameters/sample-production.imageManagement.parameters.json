@@ -11,13 +11,14 @@
     "storageNetworkAccess": {
       "value": "PublicEndpoint"
     },
-    "storageAllowSharedKeyAccess": {
-      "value": false
+    "paasPublicNetworkAccess": {
+      "value": "EnabledWithRestrictions"
     },
     "storagePermittedIPs": {
-      "value": [
-        "<ipAddressOrCidr>"
-      ]
+      "value": ["<ipAddressOrCidr>"]
+    },
+    "storageAllowSharedKeyAccess": {
+      "value": false
     },
     "keyManagementStorageAccounts": {
       "value": "CustomerManaged"

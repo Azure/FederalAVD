@@ -142,9 +142,9 @@ function Show-FavoritesRestoreForm {
     $state = @{ Snapshot = $null; UpdatingChecks = $false }
     $form = New-Object Windows.Forms.Form
     $form.Text = 'Restore Edge Favorites - prepare an HTML import'
-    $form.Size = New-Object Drawing.Size(850, 680)
-    $form.MinimumSize = $form.Size
     $form.FormBorderStyle = 'FixedDialog'
+    $form.ClientSize = New-Object Drawing.Size(830, 640)
+    $form.MinimumSize = $form.Size
     $form.MaximizeBox = $false
     $form.StartPosition = 'CenterScreen'
     $picker = New-Object Windows.Forms.ComboBox

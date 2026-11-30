@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "8427809336462286840"
+      "templateHash": "7357014377225208445"
     }
   },
   "functions": [
@@ -614,7 +614,7 @@
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Optional. Tags for all resources."
+        "description": "Optional. Flat tags for the Automation Account and runbook, or the Portal Automation Account tag bag."
       }
     },
     "automationAccountNameOverride": {
@@ -684,6 +684,7 @@
   },
   "variables": {
     "routeTableResourceGroupName": "[split(parameters('routeTableResourceId'), '/')[4]]",
+    "automationTags": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Automation/automationAccounts'), parameters('tags'))]",
     "regionAbbr": "[__bicep.regionAbbreviation(parameters('location'), environment().name)]",
     "uniqueStringUrt": "[__bicep.scopeIdUnique(resourceGroup().id, parameters('routeTableResourceId'))]",
     "automationAccountName": "[if(not(empty(parameters('automationAccountNameOverride'))), parameters('automationAccountNameOverride'), __bicep.resourceName(variables('namingPolicy').defaults, 'routesAutomation', variables('regionAbbr'), '', variables('uniqueStringUrt')))]",
@@ -998,7 +999,7 @@
       },
       "limits": {
         "deploymentVm": 15,
-        "fslogixStoragePrefix": 13,
+        "fslogixProfileStoragePrefix": 13,
         "uniqueSuffix": 6,
         "defaultUniqueLength": 6,
         "imageManagementStoragePrefix": 5,
@@ -1501,7 +1502,8 @@
         "confidentialDiskPurpose": "confvm{delimiter}customer{delimiter}keys",
         "customerDiskPurpose": "customer{delimiter}keys",
         "doubleEncryptionDiskPurpose": "platform{delimiter}and{delimiter}customer{delimiter}keys",
-        "fslogixStoragePrefix": "fslogix{unique}",
+        "fslogixProfileStoragePrefix": "fslpc{unique}",
+        "fslogixOfficeStoragePrefix": "fsloc{unique}",
         "fslogixKey": "{identifier}-{storagePrefix}##-cmk",
         "vmKey": "{identifier}-vm-cmk",
         "confidentialVmKey": "{identifier}-cvm-cmk",
@@ -1534,9 +1536,9 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
-        "sessionHostMaintenance": "session-host-maintenance",
         "sessionHosts": "session-hosts",
         "sessionHostPolicy": "session-host-policy"
       }
@@ -1584,7 +1586,7 @@
             "value": "[parameters('scheduleFrequencyHours')]"
           },
           "tags": {
-            "value": "[parameters('tags')]"
+            "value": "[variables('automationTags')]"
           }
         },
         "template": {

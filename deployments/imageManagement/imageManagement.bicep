@@ -1,7 +1,8 @@
 targetScope = 'subscription'
 
 import { imageManagementNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
-import { publicNetworkAccessMode, resolveNetworkAccess } from '../shared/modules/orchestration/networking/functions.bicep'
+import { publicNetworkAccessMode, resolveNetworkAccess, serviceEndpointSubnetIds } from '../shared/modules/orchestration/networking/functions.bicep'
+import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
 
 // Deploys the Azure Virtual Desktop image management infrastructure: storage account for build artifacts,
 // Azure Compute Gallery, and image definitions. Required before running any custom image build.
@@ -11,10 +12,10 @@ param location string = deployment().location
 @description('Optional. Indicates whether the storage account permits requests to be authorized with the account access key via Shared Key. If false, then all requests, including shared access signatures, must be authorized with Azure Active Directory (Azure AD). The default value is null, which is equivalent to true.')
 param storageAllowSharedKeyAccess bool = false
 
-@description('Optional. The Resource Id of the Private DNS Zone where the Private Endpoint (if configured) A record will be registered.')
+@description('Optional. Existing Blob private DNS zone for both storage private endpoints. Empty omits DNS integration.')
 param azureBlobPrivateDnsZoneResourceId string = ''
 
-@description('Optional. Network access configuration for the artifacts storage account.')
+@description('Optional. Storage endpoint topology for artifacts and build logs. PrivateEndpoint creates endpoints; public-access policy and allowlists are independent.')
 @allowed([
   'PublicEndpoint'
   'PrivateEndpoint'
@@ -22,17 +23,17 @@ param azureBlobPrivateDnsZoneResourceId string = ''
 ])
 param storageNetworkAccess string = 'PublicEndpoint'
 
-@description('Optional. The ResourceId of the private endpoint subnet.')
+@description('Conditional. Existing subnet for both storage private endpoints. Required when PrivateEndpoint is selected for either created account.')
 param privateEndpointSubnetResourceId string = ''
 
-@description('Optional. Array of permitted IPs or IP CIDR blocks that can access the storage account using the Public Endpoint.')
-param storagePermittedIPs array = []
+@description('Optional. IP addresses or CIDR ranges permitted through the storage public endpoint. Does not control private endpoint placement.')
+param storagePermittedIPs string[] = []
 
-@description('Optional. Public-access mode for artifacts and logs storage. Auto preserves legacy network/IP/subnet inference; firewall rules and AzureServices bypass remain configured.')
+@description('Optional. Public-access mode for artifacts and build logs. Auto preserves main-branch private-endpoint/firewall inference; explicit modes retain independent allowlists.')
 param paasPublicNetworkAccess publicNetworkAccessMode = 'Auto'
 
-@description('Optional. An array of subnet resource IDs where Service Endpoints will be created to allow access to the storage account through the public endpoint.')
-param storageServiceEndpointSubnetResourceIds array = []
+@description('Optional. Existing service-endpoint subnet resource IDs allowed through the storage public endpoint. This deployment never enables endpoints or modifies subnets.')
+param storageServiceEndpointSubnetResourceIds string[] = []
 
 @description('Optional. The tags by resource type to apply to the resources created by this template.')
 param tags object = {}
@@ -140,6 +141,12 @@ param namingConvention namingConventionConfig = {
   workload: 'avd'
 }
 
+var storageCreated = deployArtifactsStorageAccount || deployBuildLogsStorageAccount
+var storagePublicNetworkAccess = paasPublicNetworkAccess
+var storagePrivateEndpoint = storageNetworkAccess == 'PrivateEndpoint'
+var storagePrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, storageCreated && storagePrivateEndpoint, 'privateEndpointSubnetResourceId')
+var blobPrivateDnsZoneResourceId = azureBlobPrivateDnsZoneResourceId
+
 var naming = imageManagementNames(namingConvention, {
   subscriptionId: subscription().subscriptionId
   cloud: environment().name
@@ -152,7 +159,7 @@ var imageBuildRgName = naming.imageBuildResourceGroupName
 var artifactsBlobContainerName = 'artifacts'
 var galleryName = naming.galleryName
 var identityName = naming.identityName
-var vnetName = !empty(privateEndpointSubnetResourceId) ? split(privateEndpointSubnetResourceId, '/')[8] : ''
+var vnetName = !empty(storagePrivateEndpointSubnetResourceId) ? split(storagePrivateEndpointSubnetResourceId, '/')[8] : ''
 var privateEndpointNameConv = replace(naming.privateEndpointNameConv, 'VNETID', vnetName)
 
 var privateEndpointName = replace(
@@ -331,13 +338,14 @@ module confidentialVmCmk '../shared/modules/orchestration/customerManagedKeys/cu
 // Network ACLs applied to all storage accounts in this deployment.
 // Azure Compute Gallery requires trusted-service access to ingest private VM Application packages.
 var effectiveStoragePermittedIPs = filter(storagePermittedIPs, ip => !empty(trim(ip)))
+var storageSubnetIds = serviceEndpointSubnetIds(storageServiceEndpointSubnetResourceIds)
 var networkAccess = resolveNetworkAccess(
-  paasPublicNetworkAccess,
-  storageNetworkAccess == 'PrivateEndpoint',
-  !empty(effectiveStoragePermittedIPs) || !empty(storageServiceEndpointSubnetResourceIds)
+  storagePublicNetworkAccess,
+  storagePrivateEndpoint,
+  !empty(effectiveStoragePermittedIPs) || !empty(storageSubnetIds)
 )
 var storageIpRules = [for ip in effectiveStoragePermittedIPs: { value: ip, action: 'Allow' }]
-var storageVnetRules = [for id in storageServiceEndpointSubnetResourceIds: { id: id, action: 'Allow' }]
+var storageVnetRules = [for id in storageSubnetIds: { id: id, action: 'Allow' }]
 var storageNetworkAcls = {
   bypass: 'AzureServices'
   defaultAction: networkAccess.defaultAction
@@ -396,16 +404,16 @@ module assetsBlobContainer '../shared/modules/resourceModules/storage/storageAcc
   dependsOn: [assetsBlobService]
 }
 
-module assetsStoragePrivateEndpoint '../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (deployArtifactsStorageAccount && storageNetworkAccess == 'PrivateEndpoint') {
+module assetsStoragePrivateEndpoint '../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (deployArtifactsStorageAccount && storagePrivateEndpoint) {
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: privateEndpointName
     customNetworkInterfaceName: customNetworkInterfaceName
     location: location
-    subnetResourceId: privateEndpointSubnetResourceId
+    subnetResourceId: storagePrivateEndpointSubnetResourceId
     privateLinkServiceId: assetsStorageAccount!.outputs.resourceId
     groupId: 'blob'
-    privateDNSZoneIds: !empty(azureBlobPrivateDnsZoneResourceId) ? [azureBlobPrivateDnsZoneResourceId] : []
+    privateDNSZoneIds: !empty(blobPrivateDnsZoneResourceId) ? [blobPrivateDnsZoneResourceId] : []
     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
 }
@@ -501,16 +509,16 @@ module logsStorageLifecyclePolicy '../shared/modules/resourceModules/storage/sto
   dependsOn: [logsStorageAccount]
 }
 
-module logsStoragePrivateEndpoint '../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (deployBuildLogsStorageAccount && storageNetworkAccess == 'PrivateEndpoint') {
+module logsStoragePrivateEndpoint '../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (deployBuildLogsStorageAccount && storagePrivateEndpoint) {
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: logsPrivateEndpointName
     customNetworkInterfaceName: logsCustomNetworkInterfaceName
     location: location
-    subnetResourceId: privateEndpointSubnetResourceId
+    subnetResourceId: storagePrivateEndpointSubnetResourceId
     privateLinkServiceId: logsStorageAccount!.outputs.resourceId
     groupId: 'blob'
-    privateDNSZoneIds: !empty(azureBlobPrivateDnsZoneResourceId) ? [azureBlobPrivateDnsZoneResourceId] : []
+    privateDNSZoneIds: !empty(blobPrivateDnsZoneResourceId) ? [blobPrivateDnsZoneResourceId] : []
     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
 }

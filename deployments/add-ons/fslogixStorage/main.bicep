@@ -1,8 +1,9 @@
 targetScope = 'subscription'
 
-import { publicNetworkAccessMode } from '../../shared/modules/orchestration/networking/functions.bicep'
+import { servicePublicNetworkAccessMode } from '../../shared/modules/orchestration/networking/functions.bicep'
 import { entraGroupType } from '../../shared/modules/resourceModules/types/identityTypes.bicep'
 import { fslogixNames, sharedServicesNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
+import { fslogixShareNames } from '../../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 @description('Required. Azure region for FSLogix storage resources and deployment VM Run Commands.')
 param location string
@@ -86,21 +87,64 @@ param deploymentVirtualMachineOrganizationalUnitPath string = ''
 @description('Optional. Existing user-assigned identity resource ID with permissions to update and consent to storage account enterprise applications for Entra Kerberos.')
 param appUpdateUserAssignedIdentityResourceId string = ''
 
-@description('Required. FSLogix storage service and SKU.')
+@description('Optional. FSLogix storage backend. Azure Files media and NetApp service level are selected separately.')
 @allowed([
-  'AzureFiles Premium'
-  'AzureFiles Standard'
-  'AzureNetAppFiles Premium'
-  'AzureNetAppFiles Standard'
+  'AzureFiles'
+  'AzureNetAppFiles'
 ])
-param fslogixStorageService string = 'AzureFiles Standard'
+param fslogixStorageService string = 'AzureFiles'
 
-@description('Optional. Storage redundancy for Azure Files.')
+@description('Optional. Profile Azure Files redundancy.')
 @allowed([
   'LocallyRedundant'
   'ZoneRedundant'
 ])
-param fslogixStorageRedundancy string = 'LocallyRedundant'
+param fslogixProfileStorageRedundancy string = 'LocallyRedundant'
+
+@allowed(['Standard', 'Premium'])
+@description('Optional. Profile Azure Files media: Standard (HDD) or Premium (SSD). Unused with NetApp.')
+param fslogixProfileStorageTier string = 'Standard'
+
+@allowed(['Standard', 'Premium'])
+@description('Optional. NetApp capacity-pool and volume service level. Unused with Azure Files.')
+param fslogixNetAppServiceLevel string = 'Premium'
+
+@allowed(['Legacy', 'ProvisionedV2'])
+@description('Optional. Profile Azure Files billing model. Existing accounts are not converted.')
+param fslogixProfileStorageBillingModel string = 'Legacy'
+
+@allowed(['Inherit', 'Legacy', 'ProvisionedV2'])
+@description('Optional. Office Azure Files billing model. Inherit uses the Profile billing model.')
+param fslogixOfficeStorageBillingModel string = 'Inherit'
+
+@minValue(0)
+@description('Optional. Profile provisioned v2 IOPS. Zero calculates recommended sizing from the Profile quota.')
+param fslogixProfileProvisionedIops int = 0
+
+@minValue(0)
+@description('Optional. Profile provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Profile quota.')
+param fslogixProfileProvisionedThroughputMiBps int = 0
+
+@minValue(0)
+@description('Optional. Office provisioned v2 IOPS. Zero calculates recommended sizing from the Office quota.')
+param fslogixOfficeProvisionedIops int = 0
+
+@minValue(0)
+@description('Optional. Office provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Office quota.')
+param fslogixOfficeProvisionedThroughputMiBps int = 0
+
+@allowed(['Inherit', 'Standard', 'Premium'])
+@description('Optional. Office Azure Files tier; Inherit uses Profile tier. Ignored for Azure NetApp Files.')
+param fslogixOfficeStorageTier string = 'Inherit'
+
+@allowed(['Inherit', 'LocallyRedundant', 'ZoneRedundant'])
+@description('Optional. Office Azure Files redundancy; Inherit uses Profile redundancy.')
+param fslogixOfficeStorageRedundancy string = 'Inherit'
+
+@minValue(0)
+@maxValue(262144)
+@description('Optional. Office Azure Files share quota in GB; 0 inherits shareSizeInGB. Ignored for Azure NetApp Files.')
+param fslogixOfficeShareSizeInGB int = 0
 
 @description('Optional. FSLogix container layout.')
 @allowed([
@@ -115,9 +159,9 @@ param fslogixContainerType string = 'ProfileContainer'
 @minValue(1)
 param profileSizeInMBs int = 30000
 
-@description('Optional. File share or Azure NetApp Files volume size, in GB.')
 @minValue(1)
-param shareSizeInGB int = 100
+@description('Optional. Profile share or NetApp volume quota in GiB. Office inherits this quota unless overridden for Azure Files.')
+param fslogixProfileShareSizeInGB int = 100
 
 @description('Optional. Azure Files storage sharding and permission model.')
 @allowed([
@@ -133,9 +177,13 @@ param fslogixAdminGroups entraGroupType[] = []
 @description('Optional. Groups granted user access to FSLogix storage and used for sharding.')
 param fslogixUserGroups entraGroupType[] = []
 
-@description('Optional. Lowercase alphanumeric Azure Files storage account name prefix override. The module appends a two-digit index.')
 @maxLength(13)
-param storageAccountNamePrefix string = ''
+@description('Optional. Profile Azure Files account prefix. Blank uses generated naming; the module appends a two-digit index.')
+param fslogixProfileStorageAccountNamePrefix string = ''
+
+@description('Optional. Separate Office Azure Files prefix override, 3-13 lowercase alphanumeric characters. Blank uses the generated fsloc prefix with the paired two-digit index.')
+@maxLength(13)
+param officeStorageAccountNamePrefix string = ''
 
 @description('Optional. Starting index appended to Azure Files storage account names.')
 @minValue(0)
@@ -145,14 +193,10 @@ param storageIndex int = 1
 @description('Optional. Resource ID recorded as the Cost Management parent tag on deployed resources.')
 param parentResourceId string = ''
 
-@description('Optional. Deploy private endpoints for Azure Files storage accounts.')
-param privateEndpoint bool = true
 
-@description('Optional. Resource ID of the subnet used by Azure Files private endpoints.')
-param privateEndpointSubnetResourceId string = ''
 
 @description('Optional. Resource ID of the Azure Files private DNS zone.')
-param azureFilePrivateDnsZoneResourceId string = ''
+param filePrivateDnsZoneResourceId string = ''
 
 @description('Required when privateEndpoint is true. Naming convention for private endpoints. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
 param privateEndpointNameConvention string = ''
@@ -160,11 +204,10 @@ param privateEndpointNameConvention string = ''
 @description('Required when privateEndpoint is true. Naming convention for private endpoint NICs. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
 param privateEndpointNicNameConvention string = ''
 
-@description('Optional. IP addresses or CIDR blocks permitted through the Azure Files firewall.')
-param permittedIPs string[] = []
 
-@description('Optional. Azure Files public-access mode. Auto preserves legacy private-endpoint/IP inference; does not alter existing resources, NetApp Files or backup vault access.')
-param paasPublicNetworkAccess publicNetworkAccessMode = 'Auto'
+@description('Optional. Allowed subnet IDs for new Azure Files accounts with existing Storage service endpoints. Does not modify existing storage or subnets.')
+param storageServiceEndpointSubnetResourceIds string[] = []
+
 
 @description('Optional. Resource ID of an existing Log Analytics workspace for storage diagnostics.')
 param logAnalyticsWorkspaceResourceId string = ''
@@ -208,6 +251,22 @@ param deployFSLogixBackupVault bool = false
 ])
 param backupVaultScope string = 'Shared'
 
+@description('Optional. Connectivity for a newly created backup vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged.')
+@allowed(['Public', 'Private'])
+param backupConnectivity string = 'Public'
+
+@description('Conditional. Existing nondelegated subnet for a new private backup vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
+param backupPrivateEndpointSubnetResourceId string = ''
+
+@description('Conditional. Existing Azure Backup private DNS zone ID for a new private backup vault.')
+param backupPrivateDnsZoneResourceId string = ''
+
+@description('Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration.')
+param blobPrivateDnsZoneResourceId string = ''
+
+@description('Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration.')
+param queuePrivateDnsZoneResourceId string = ''
+
 @description('Optional. Name override for a newly deployed backup vault.')
 param backupVaultName string = ''
 
@@ -246,7 +305,10 @@ param netAppVolumesSubnetResourceId string = ''
 param smbServerLocation string = ''
 
 @description('Optional. Existing remote Azure Files storage account resource IDs included in the session-host configuration output.')
-param remoteStorageAccountResourceIds string[] = []
+param remoteProfileStorageAccountResourceIds string[] = []
+
+@description('Conditional. Remote Office Azure Files account IDs paired with remoteProfileStorageAccountResourceIds in the same shard order. Required with remote Profile accounts and Office containers; cannot overlap Profile accounts.')
+param remoteOfficeStorageAccountResourceIds string[] = []
 
 @description('Optional. Existing remote Azure NetApp Files volume resource IDs included in the session-host configuration output.')
 param remoteNetAppVolumeResourceIds string[] = []
@@ -254,26 +316,34 @@ param remoteNetAppVolumeResourceIds string[] = []
 @description('Optional. Tags keyed by Azure resource type, matching the host pool deployment tag contract.')
 param tags object = {}
 
-var fslogixShareNamesLookup = {
-  CloudCacheProfileContainer: [
-    'profile-containers'
-  ]
-  CloudCacheProfileOfficeContainer: [
-    'profile-containers'
-    'office-containers'
-  ]
-  ProfileContainer: [
-    'profile-containers'
-  ]
-  ProfileOfficeContainer: [
-    'profile-containers'
-    'office-containers'
-  ]
-}
+@description('Optional. Public endpoint policy for newly created storage resources. Independent of private endpoints and other service families.')
+param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 
-var storageSolution = split(fslogixStorageService, ' ')[0]
-var storageSku = split(fslogixStorageService, ' ')[1]
+@description('Optional. Public IP addresses/CIDRs allowed for newly created storage resources. Retained in all access modes; does not grant authorization.')
+param storagePermittedIPs string[] = []
+
+@description('Optional. Deploy private endpoints for newly created storage resources. Defaults to true with Disabled public access and false otherwise; explicit overrides remain independent.')
+param storagePrivateEndpoint bool = storagePublicNetworkAccess == 'Disabled'
+
+@description('Conditional. Existing private endpoint subnet resource ID; required when storagePrivateEndpoint is true. Does not modify the subnet.')
+param storagePrivateEndpointSubnetResourceId string = ''
+
+var storageSolution = fslogixStorageService
+var effectiveStoragePrivateEndpointSubnetResourceId = storageSolution != 'AzureFiles' || !storagePrivateEndpoint || !empty(storagePrivateEndpointSubnetResourceId)
+  ? storagePrivateEndpointSubnetResourceId
+  : fail('storagePrivateEndpointSubnetResourceId is required when storagePrivateEndpoint is true for Azure Files.')
+var effectiveProfileStorageTier = storageSolution != 'AzureNetAppFiles' || (fslogixProfileStorageRedundancy == 'LocallyRedundant' && empty(fslogixProfileStorageAccountNamePrefix) && fslogixProfileStorageBillingModel == 'Legacy' && fslogixOfficeStorageBillingModel == 'Inherit' && fslogixProfileProvisionedIops == 0 && fslogixProfileProvisionedThroughputMiBps == 0 && fslogixOfficeProvisionedIops == 0 && fslogixOfficeProvisionedThroughputMiBps == 0 && fslogixOfficeStorageTier == 'Inherit' && fslogixOfficeStorageRedundancy == 'Inherit' && fslogixOfficeShareSizeInGB == 0)
+  ? fslogixProfileStorageTier
+  : fail('Azure Files billing, redundancy and performance tuning cannot be used with Azure NetApp Files.')
+var effectiveOfficeStorageBillingModel = fslogixOfficeStorageBillingModel == 'Inherit' ? fslogixProfileStorageBillingModel : fslogixOfficeStorageBillingModel == 'ProvisionedV2' ? 'ProvisionedV2' : 'Legacy'
+var officeEnabled = contains(fslogixContainerType, 'OfficeContainer')
+var effectiveOfficeStorageTier = fslogixOfficeStorageTier == 'Inherit' ? effectiveProfileStorageTier : fslogixOfficeStorageTier
+var effectiveOfficeStorageRedundancy = fslogixOfficeStorageRedundancy == 'Inherit' ? fslogixProfileStorageRedundancy : fslogixOfficeStorageRedundancy
+var effectiveOfficeShareSizeInGB = fslogixOfficeShareSizeInGB == 0 ? fslogixProfileShareSizeInGB : fslogixOfficeShareSizeInGB
 var createFSLogixBackupVault = storageSolution == 'AzureFiles' && deployFSLogixBackupVault && empty(recoveryServicesVaultResourceId)
+var backupPrivateNetworkingIsValid = !createFSLogixBackupVault || backupConnectivity != 'Private' || (!empty(backupPrivateEndpointSubnetResourceId) && !empty(backupPrivateDnsZoneResourceId) && !empty(blobPrivateDnsZoneResourceId) && !empty(queuePrivateDnsZoneResourceId))
+  ? true
+  : fail('Private backup connectivity requires a subnet and Azure Backup, Blob, and Queue private DNS zone resource IDs.')
 var effectiveBackupResourceGroupName = backupVaultScope == 'Dedicated'
   ? effectiveStorageResourceGroupName
   : !empty(backupResourceGroupName) ? backupResourceGroupName : backupNaming.operationsResourceGroupName
@@ -304,7 +374,14 @@ var effectiveDeploymentVirtualMachineNicName = !empty(deploymentVirtualMachineNi
 var effectiveDeploymentUserAssignedIdentityName = !empty(deploymentUserAssignedIdentityName)
   ? deploymentUserAssignedIdentityName
   : replace(naming.userAssignedIdentityNameConv, 'TOKEN', 'deployment')
-var effectiveStorageAccountNamePrefix = !empty(storageAccountNamePrefix) ? storageAccountNamePrefix : naming.fslogixStorageAccountNamePrefix
+var effectiveProfileStorageAccountNamePrefix = !empty(fslogixProfileStorageAccountNamePrefix) ? fslogixProfileStorageAccountNamePrefix : naming.fslogixProfileStorageAccountNamePrefix
+var effectiveOfficeStorageAccountNamePrefix = !empty(officeStorageAccountNamePrefix) ? officeStorageAccountNamePrefix : naming.fslogixOfficeStorageAccountNamePrefix
+var officeStorageAccountPrefixIsValid = storageSolution != 'AzureFiles' || !officeEnabled || (length(effectiveOfficeStorageAccountNamePrefix) >= 3 && length(effectiveOfficeStorageAccountNamePrefix) <= 13 && empty(filter(range(0, length(effectiveOfficeStorageAccountNamePrefix)), i => !contains('abcdefghijklmnopqrstuvwxyz0123456789', substring(effectiveOfficeStorageAccountNamePrefix, i, 1)))))
+  ? true
+  : fail('Office storage account prefixes must contain 3-13 lowercase alphanumeric characters.')
+var officeStorageAccountPrefixesAreDistinct = storageSolution != 'AzureFiles' || !officeEnabled || toLower(effectiveProfileStorageAccountNamePrefix) != toLower(effectiveOfficeStorageAccountNamePrefix)
+  ? true
+  : fail('Profile and Office Azure Files storage account prefixes must differ. Existing data is not moved, renamed, or deleted.')
 var effectivePrivateEndpointNameConvention = !empty(privateEndpointNameConvention) ? privateEndpointNameConvention : naming.privateEndpointNameConv
 var effectivePrivateEndpointNicNameConvention = !empty(privateEndpointNicNameConvention) ? privateEndpointNicNameConvention : naming.privateEndpointNICNameConv
 var effectiveEncryptionUserAssignedIdentityName = !empty(encryptionUserAssignedIdentityName)
@@ -313,11 +390,22 @@ var effectiveEncryptionUserAssignedIdentityName = !empty(encryptionUserAssignedI
 var effectiveNetAppAccountName = !empty(netAppAccountName) ? netAppAccountName : naming.netAppAccountName
 var effectiveNetAppCapacityPoolName = !empty(netAppCapacityPoolName) ? netAppCapacityPoolName : naming.netAppCapacityPoolName
 var effectiveSmbServerLocation = !empty(smbServerLocation) ? smbServerLocation : naming.vmsLocAbbr
-var fileShareNames = fslogixShareNamesLookup[fslogixContainerType]
+var fileShareNames = fslogixShareNames(fslogixContainerType)
 var storageCount = identitySolution == 'EntraId' || fslogixShardOptions == 'None' ? 1 : length(fslogixUserGroups)
-var remoteStorageAccountConfigurationIsValid = empty(remoteStorageAccountResourceIds) || length(remoteStorageAccountResourceIds) == storageCount
+var remoteStorageAccountConfigurationIsValid = empty(remoteProfileStorageAccountResourceIds) || length(remoteProfileStorageAccountResourceIds) == storageCount
   ? true
-  : fail('remoteStorageAccountResourceIds must contain one storage account per local FSLogix storage account.')
+  : fail('remoteProfileStorageAccountResourceIds must contain one storage account per local FSLogix storage account.')
+var remoteProfileAccountIds = map(concat(
+  map(range(0, storageCount), i => resourceId(subscription().subscriptionId, effectiveStorageResourceGroupName, 'Microsoft.Storage/storageAccounts', '${effectiveProfileStorageAccountNamePrefix}${padLeft(i + storageIndex, 2, '0')}')),
+  remoteProfileStorageAccountResourceIds
+), id => toLower(id))
+var remoteOfficeAccountIds = map(concat(
+  officeEnabled ? map(range(0, storageCount), i => resourceId(subscription().subscriptionId, effectiveStorageResourceGroupName, 'Microsoft.Storage/storageAccounts', '${effectiveOfficeStorageAccountNamePrefix}${padLeft(i + storageIndex, 2, '0')}')) : [],
+  remoteOfficeStorageAccountResourceIds
+), id => toLower(id))
+var remoteOfficeStorageAccountConfigurationIsValid = storageSolution != 'AzureFiles' || !officeEnabled || (length(remoteOfficeStorageAccountResourceIds) == length(remoteProfileStorageAccountResourceIds) && empty(intersection(remoteProfileAccountIds, remoteOfficeAccountIds)) && length(remoteProfileAccountIds) == length(union(remoteProfileAccountIds, remoteProfileAccountIds)) && length(remoteOfficeAccountIds) == length(union(remoteOfficeAccountIds, remoteOfficeAccountIds)))
+  ? true
+  : fail('Remote Office accounts must be separate from Profile accounts and paired one-for-one in the same shard order. No Profile-account fallback is permitted.')
 var remoteNetAppConfigurationIsValid = empty(remoteNetAppVolumeResourceIds) || length(remoteNetAppVolumeResourceIds) == length(fileShareNames)
   ? true
   : fail('remoteNetAppVolumeResourceIds must contain one volume per FSLogix share, in profile-then-Office order.')
@@ -358,15 +446,18 @@ var backupNaming = sharedServicesNames(namingConvention, {
   location: location
 }, {})
 
-resource credentialsKeyVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = if (!empty(credentialsKeyVaultResourceId)) {
-  name: last(split(credentialsKeyVaultResourceId, '/'))
-  scope: resourceGroup(split(credentialsKeyVaultResourceId, '/')[2], split(credentialsKeyVaultResourceId, '/')[4])
-}
+// Credentials stay first and encryption last; a shared vault has one ARM resource identity.
+var existingKeyVaultResourceIds = union(
+  empty(credentialsKeyVaultResourceId) ? [] : [toLower(credentialsKeyVaultResourceId)],
+  deployStorageCmk && !empty(existingEncryptionKeyVaultResourceId) ? [toLower(existingEncryptionKeyVaultResourceId)] : []
+)
 
-resource encryptionKeyVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = if (deployStorageCmk && !empty(existingEncryptionKeyVaultResourceId)) {
-  name: last(split(existingEncryptionKeyVaultResourceId, '/'))
-  scope: resourceGroup(split(existingEncryptionKeyVaultResourceId, '/')[2], split(existingEncryptionKeyVaultResourceId, '/')[4])
-}
+resource existingKeyVaults 'Microsoft.KeyVault/vaults@2023-07-01' existing = [
+  for id in existingKeyVaultResourceIds: {
+    name: last(split(id, '/'))
+    scope: resourceGroup(split(id, '/')[2], split(id, '/')[4])
+  }
+]
 
 module storageResourceGroup '../../shared/modules/resourceModules/resources/resourceGroups/deploy.bicep' = if (createStorageResourceGroup) {
   params: {
@@ -405,12 +496,12 @@ module deploymentHelper '../../shared/modules/orchestration/deploymentHelper/dep
     domainJoinUserPassword: domainCredentialsRequired
       ? !empty(domainJoinUserPassword)
         ? domainJoinUserPassword
-        : !empty(credentialsKeyVaultResourceId) ? credentialsKeyVault!.getSecret('DomainJoinUserPassword') : ''
+        : !empty(credentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPassword') : ''
       : ''
     domainJoinUserPrincipalName: domainCredentialsRequired
       ? !empty(domainJoinUserPrincipalName)
         ? domainJoinUserPrincipalName
-        : !empty(credentialsKeyVaultResourceId) ? credentialsKeyVault!.getSecret('DomainJoinUserPrincipalName') : ''
+        : !empty(credentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPrincipalName') : ''
       : ''
     domainName: domainName
     domainJoinDeploymentVirtualMachine: domainJoinDeploymentVirtualMachine || storageSolution == 'AzureNetAppFiles'
@@ -449,9 +540,10 @@ module storageCmk '../../shared/modules/orchestration/customerManagedKeys/storag
     location: location
     tags: tags
     parentResourceId: parentResourceId
-    storageKeyNames: [
-      for i in range(0, storageCount): replace(naming.encryptionKeyNameFSLogix, '##', padLeft(i + storageIndex, 2, '0'))
-    ]
+    storageKeyNames: concat(
+      map(range(0, storageCount), i => replace(naming.encryptionKeyNameFSLogixProfile, '##', padLeft(i + storageIndex, 2, '0'))),
+      officeEnabled ? map(range(0, storageCount), i => replace(naming.encryptionKeyNameFSLogixOffice, '##', padLeft(i + storageIndex, 2, '0'))) : []
+    )
     identityName: effectiveEncryptionUserAssignedIdentityName
   }
   dependsOn: [storageResourceGroup]
@@ -465,9 +557,9 @@ module backupResourceGroup '../../shared/modules/resourceModules/resources/resou
   }
 }
 
-// Snapshot data remains in Azure Files; this metadata vault does not require a backup private endpoint.
+// Snapshot data remains in Azure Files; backup connectivity is a separate vault-owner choice.
 // Existing vaults and policies are never modified by this add-on.
-module fslogixBackupVault '../../shared/modules/resourceModules/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault) {
+module fslogixBackupVault '../../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault) {
   params: {
     createVault: true
     manageBackupPolicy: true
@@ -475,7 +567,12 @@ module fslogixBackupVault '../../shared/modules/resourceModules/recoveryServices
     resourceGroupOperations: effectiveBackupResourceGroupName
     location: location
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
-    privateEndpoint: false
+    publicNetworkAccess: backupConnectivity == 'Private' ? 'Disabled' : 'Enabled'
+    privateEndpoint: backupPrivateNetworkingIsValid && backupConnectivity == 'Private'
+    privateEndpointSubnetResourceId: backupConnectivity == 'Private' ? backupPrivateEndpointSubnetResourceId : ''
+    backupPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? backupPrivateDnsZoneResourceId : ''
+    blobPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? blobPrivateDnsZoneResourceId : ''
+    queuePrivateDnsZoneResourceId: backupConnectivity == 'Private' ? queuePrivateDnsZoneResourceId : ''
     privateEndpointNameConv: effectivePrivateEndpointNameConvention
     privateEndpointNICNameConv: effectivePrivateEndpointNicNameConvention
     tags: union(tags, {
@@ -499,7 +596,7 @@ module fslogix '../../shared/modules/orchestration/fslogix/fslogix.bicep' = {
     createNetAppAccount: netAppDeploymentMode == 'CreateAll'
     createNetAppCapacityPool: netAppDeploymentMode != 'ExistingAccountAndPool'
     appUpdateUserAssignedIdentityResourceId: appUpdateUserAssignedIdentityResourceId
-    azureFilePrivateDnsZoneResourceId: azureFilePrivateDnsZoneResourceId
+    filePrivateDnsZoneResourceId: filePrivateDnsZoneResourceId
     deploymentUserAssignedIdentityClientId: !deploymentVirtualMachineRequired
       ? ''
       : externalDeploymentConfigurationIsValid
@@ -516,25 +613,28 @@ module fslogix '../../shared/modules/orchestration/fslogix/fslogix.bicep' = {
     domainJoinUserPassword: domainCredentialsRequired
       ? !empty(domainJoinUserPassword)
         ? domainJoinUserPassword
-        : !empty(credentialsKeyVaultResourceId) ? credentialsKeyVault!.getSecret('DomainJoinUserPassword') : ''
+        : !empty(credentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPassword') : ''
       : ''
     #disable-next-line BCP422
     domainJoinUserPrincipalName: domainCredentialsRequired
       ? !empty(domainJoinUserPrincipalName)
         ? domainJoinUserPrincipalName
-        : !empty(credentialsKeyVaultResourceId) ? credentialsKeyVault!.getSecret('DomainJoinUserPrincipalName') : ''
+        : !empty(credentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPrincipalName') : ''
       : ''
     domainName: domainName
     #disable-next-line BCP318
-    encryptionKeyVaultUri: deployStorageCmk ? encryptionKeyVault!.properties.vaultUri : ''
+    encryptionKeyVaultUri: deployStorageCmk
+      ? existingKeyVaults[length(existingKeyVaultResourceIds) - 1].properties.vaultUri
+      : ''
     encryptionUserAssignedIdentityResourceId: deployStorageCmk ? storageCmk!.outputs.storageEncryptionIdentityResourceId : ''
     fileSharePolicyName: backupConfigurationIsValid && backupResourceGroupNamesAreDistinct ? fileSharePolicyName : fileSharePolicyName
     fslogixAdminGroups: fslogixAdminGroups
-    fslogixEncryptionKeyNameConv: naming.encryptionKeyNameFSLogix
-    fslogixFileShares: fileShareNames
+    fslogixProfileEncryptionKeyNameConv: naming.encryptionKeyNameFSLogixProfile
+    officeEncryptionKeyNameConv: naming.encryptionKeyNameFSLogixOffice
+    fslogixContainerType: fslogixContainerType
     fslogixShardOptions: shardingConfigurationIsValid ? fslogixShardOptions : fslogixShardOptions
     fslogixSoftDeleteRetentionDays: softDeleteRetentionDays
-    fslogixStorageRedundancy: fslogixStorageRedundancy
+    profileStorageRedundancy: fslogixProfileStorageRedundancy
     fslogixUserGroups: fslogixUserGroups
     hostPoolResourceId: parentResourceId
     identitySolution: identitySolution
@@ -545,21 +645,33 @@ module fslogix '../../shared/modules/orchestration/fslogix/fslogix.bicep' = {
     netAppCapacityPoolName: effectiveNetAppCapacityPoolName
     netAppVolumesSubnetResourceId: netAppVolumesSubnetResourceId
     ouPath: organizationalUnitPath
-    permittedIPs: permittedIPs
-    paasPublicNetworkAccess: paasPublicNetworkAccess
-    privateEndpoint: privateEndpoint
+    storagePermittedIPs: storagePermittedIPs
+    storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
+    storagePublicNetworkAccess: storagePublicNetworkAccess
+    storagePrivateEndpoint: storagePrivateEndpoint
     privateEndpointNameConv: effectivePrivateEndpointNameConvention
     privateEndpointNICNameConv: effectivePrivateEndpointNicNameConvention
-    privateEndpointSubnetResourceId: privateEndpointSubnetResourceId
+    storagePrivateEndpointSubnetResourceId: effectiveStoragePrivateEndpointSubnetResourceId
     recoveryServicesVaultResourceId: effectiveRecoveryServicesVaultResourceId
     resourceGroupDeployment: effectiveDeploymentResourceGroupName
     resourceGroupStorage: effectiveStorageResourceGroupName
-    shareSizeInGB: shareSizeInGB
+    profileShareSizeInGB: fslogixProfileShareSizeInGB
+    profileStorageBillingModel: fslogixProfileStorageBillingModel
+    officeStorageBillingModel: effectiveOfficeStorageBillingModel
+    profileProvisionedIops: fslogixProfileProvisionedIops
+    profileProvisionedThroughputMiBps: fslogixProfileProvisionedThroughputMiBps
+    officeProvisionedIops: fslogixOfficeProvisionedIops
+    officeProvisionedThroughputMiBps: fslogixOfficeProvisionedThroughputMiBps
     smbServerLocation: effectiveSmbServerLocation
-    storageAccountNamePrefix: effectiveStorageAccountNamePrefix
-    storageCount: storageCount
+    profileStorageAccountNamePrefix: effectiveProfileStorageAccountNamePrefix
+    officeStorageAccountNamePrefix: officeStorageAccountPrefixIsValid && officeStorageAccountPrefixesAreDistinct ? effectiveOfficeStorageAccountNamePrefix : effectiveOfficeStorageAccountNamePrefix
+    officeStorageTier: effectiveOfficeStorageTier
+    officeStorageRedundancy: effectiveOfficeStorageRedundancy
+    officeShareSizeInGB: effectiveOfficeShareSizeInGB
+    storageCount: remoteStorageAccountConfigurationIsValid && remoteOfficeStorageAccountConfigurationIsValid ? storageCount : storageCount
     storageIndex: storageIndex
-    storageSku: storageSku
+    profileStorageTier: effectiveProfileStorageTier
+    netAppServiceLevel: fslogixNetAppServiceLevel
     storageSolution: storageSolution
     tags: tags
   }
@@ -570,7 +682,7 @@ module remoteNetAppVolumeFqdns '../../shared/modules/orchestration/fslogix/modul
   params: {
     localNetAppVolumeResourceIds: []
     remoteNetAppVolumeResourceIds: remoteNetAppConfigurationIsValid ? remoteNetAppVolumeResourceIds : []
-    shareNames: fileShareNames
+    fslogixContainerType: fslogixContainerType
   }
 }
 
@@ -592,9 +704,10 @@ output fslogixConfiguration object = {
   identitySolution: identitySolution
   storageService: storageSolution
   containerType: fslogixContainerType
-  fileShareNames: fileShareNames
-  localStorageAccountResourceIds: fslogix.outputs.storageAccountResourceIds
-  remoteStorageAccountResourceIds: remoteStorageAccountConfigurationIsValid ? remoteStorageAccountResourceIds : []
+  localProfileStorageAccountResourceIds: fslogix.outputs.profileStorageAccountResourceIds
+  remoteProfileStorageAccountResourceIds: remoteStorageAccountConfigurationIsValid ? remoteProfileStorageAccountResourceIds : []
+  localOfficeStorageAccountResourceIds: fslogix.outputs.officeStorageAccountResourceIds
+  remoteOfficeStorageAccountResourceIds: remoteOfficeStorageAccountConfigurationIsValid ? remoteOfficeStorageAccountResourceIds : []
   localNetAppServerFqdns: fslogix.outputs.netAppServerFqdns
   remoteNetAppServerFqdns: empty(remoteNetAppVolumeResourceIds) ? [] : remoteNetAppVolumeFqdns!.outputs.remoteNetAppVolumeSmbServerFqdns
   objectSpecificSettingsGroups: fslogixShardOptions == 'ShardOSS' ? map(fslogixUserGroups, group => group.name) : []
@@ -602,7 +715,8 @@ output fslogixConfiguration object = {
 }
 output netAppServerFqdns array = fslogix.outputs.netAppServerFqdns
 output netAppVolumeResourceIds array = fslogix.outputs.netAppVolumeResourceIds
-output storageAccountResourceIds array = fslogix.outputs.storageAccountResourceIds
+output profileStorageAccountResourceIds array = fslogix.outputs.profileStorageAccountResourceIds
+output officeStorageAccountResourceIds array = fslogix.outputs.officeStorageAccountResourceIds
 
 @description('Selected snapshot backup vault ID; empty when backup is disabled.')
 output fslogixBackupVaultResourceId string = effectiveRecoveryServicesVaultResourceId

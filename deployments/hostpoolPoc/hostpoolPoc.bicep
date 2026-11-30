@@ -3,6 +3,12 @@ targetScope = 'subscription'
 import { entraGroupType } from '../shared/modules/resourceModules/types/identityTypes.bicep'
 import { hostPoolNames } from '../shared/modules/orchestration/naming/naming.bicep'
 import { namingPolicy, resourceName } from '../shared/modules/orchestration/naming/internal.bicep'
+import { servicePublicNetworkAccessMode } from '../shared/modules/orchestration/networking/functions.bicep'
+
+
+
+@description('Optional. Additional allowed subnet IDs with existing Storage service endpoints. Restricted storage also enables the endpoint on the new PoC host subnet and allows it; existing subnets are not modified.')
+param storageServiceEndpointSubnetResourceIds string[] = []
 
 @maxLength(16)
 @description('Required. Short name identifying the disposable PoC deployment.')
@@ -33,6 +39,14 @@ param virtualMachineSize string = 'Standard_D4ads_v5'
 @description('Optional. Deploys Azure Files storage and configures FSLogix profile containers. Two session hosts are deployed when enabled; otherwise one is deployed.')
 param deployFSLogixStorage bool = true
 
+@allowed(['Standard', 'Premium'])
+@description('Optional. Profile media tier; Standard preserves existing parameter-file behavior.')
+param fslogixProfileStorageTier string = 'Standard'
+
+@allowed(['Legacy', 'ProvisionedV2'])
+@description('Optional. Profile billing model; Legacy preserves existing parameter-file behavior.')
+param fslogixProfileStorageBillingModel string = 'Legacy'
+
 @description('Optional. Deploys Log Analytics, an AVD Insights data collection rule, and a data collection endpoint.')
 param enableMonitoring bool = false
 
@@ -45,12 +59,17 @@ param sessionHostSubnetAddressPrefix string = '10.250.0.0/24'
 @description('Optional. Key/value metadata applied to supported PoC resources.')
 param tags object = {}
 
+@description('Optional. Public endpoint policy for newly created storage resources. Independent of private endpoints and other service families.')
+param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
+
+@description('Optional. Public IP addresses/CIDRs allowed for newly created storage resources. Retained in all access modes; does not grant authorization.')
+param storagePermittedIPs string[] = []
+
 var location = deployment().location
 var hpBaseName = toLower(identifier)
 var sessionHostCount = deployFSLogixStorage ? 2 : 1
-var fslogixFileShareNames = [
-  'profile-containers'
-]
+var fslogixFileShareNames = ['profile-containers']
+var configureStorageServiceEndpoint = deployFSLogixStorage && storagePublicNetworkAccess == 'EnabledWithRestrictions'
 
 var naming = hostPoolNames(namingPolicy.defaults, hpBaseName, {
   subscriptionId: subscription().subscriptionId
@@ -117,8 +136,8 @@ var fslogixConfigurationTags = deployFSLogixStorage
       fslStorageService: 'AzureFiles'
       fslFileShareNames: string(fslogixFileShareNames)
       fslSharding: 'None'
-      fslLocalStorageAccountNames: string([
-        '${naming.fslogixStorageAccountNamePrefix}01'
+      fslLocalProfileStorageAccountNames: string([
+        '${naming.fslogixProfileStorageAccountNamePrefix}01'
       ])
     }
   : {}
@@ -147,11 +166,11 @@ module network '../networking/modules/vnet-sub-module.bicep' = {
       virtualNetworkAddressPrefix
     ]
     subnets: [
-      {
+      union({
         name: sessionHostSubnetName
         addressPrefix: sessionHostSubnetAddressPrefix
         purpose: 'hosts'
-      }
+      }, configureStorageServiceEndpoint ? { serviceEndpoints: [{ service: 'Microsoft.Storage' }] } : {})
     ]
     defaultRouting: 'nat'
     includeAvdBypassRoutes: false
@@ -318,7 +337,7 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
   params: {
     activeDirectoryConnection: false
     appUpdateUserAssignedIdentityResourceId: ''
-    azureFilePrivateDnsZoneResourceId: ''
+    filePrivateDnsZoneResourceId: ''
     deploymentUserAssignedIdentityClientId: ''
     deploymentVirtualMachineName: ''
     domainJoinUserPassword: ''
@@ -326,13 +345,13 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
     domainName: ''
     encryptionKeyVaultUri: ''
     fslogixAdminGroups: []
-    fslogixEncryptionKeyNameConv: naming.encryptionKeyNameFSLogix
-    fslogixFileShares: fslogixFileShareNames
+    fslogixProfileEncryptionKeyNameConv: naming.encryptionKeyNameFSLogixProfile
+    officeEncryptionKeyNameConv: naming.encryptionKeyNameFSLogixOffice
+    fslogixContainerType: 'ProfileContainer'
     fslogixShardOptions: 'None'
     fslogixUserGroups: []
     hostPoolResourceId: controlPlane.outputs.hostPoolResourceId
     identitySolution: 'EntraId'
-    kerberosEncryptionType: 'AES256'
     keyManagementStorageAccounts: 'PlatformManaged'
     location: location
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
@@ -340,21 +359,25 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
     netAppAccountName: naming.netAppAccountName
     netAppCapacityPoolName: naming.netAppCapacityPoolName
     ouPath: ''
-    privateEndpoint: false
+    storagePrivateEndpoint: false
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
-    privateEndpointSubnetResourceId: ''
+    storagePrivateEndpointSubnetResourceId: ''
     resourceGroupDeployment: ''
     resourceGroupStorage: resourceGroupName
-    shareSizeInGB: 100
+    profileShareSizeInGB: 100
     smbServerLocation: naming.vmsLocAbbr
-    storageAccountNamePrefix: naming.fslogixStorageAccountNamePrefix
+    profileStorageAccountNamePrefix: naming.fslogixProfileStorageAccountNamePrefix
+    officeStorageAccountNamePrefix: naming.fslogixOfficeStorageAccountNamePrefix
     storageCount: 1
     storageIndex: 1
-    storageSku: 'Standard'
-    fslogixStorageRedundancy: 'LocallyRedundant'
+    profileStorageTier: fslogixProfileStorageTier
+    profileStorageBillingModel: fslogixProfileStorageBillingModel
+    profileStorageRedundancy: 'LocallyRedundant'
     storageSolution: 'AzureFiles'
-    permittedIPs: []
+    storagePermittedIPs: storagePermittedIPs
+    storagePublicNetworkAccess: storagePublicNetworkAccess
+    storageServiceEndpointSubnetResourceIds: union(storageServiceEndpointSubnetResourceIds, configureStorageServiceEndpoint ? [sessionHostSubnetResourceId] : [])
     tags: tags
     encryptionUserAssignedIdentityResourceId: ''
     fslogixSoftDeleteRetentionDays: 14
@@ -363,6 +386,7 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
   }
   dependsOn: [
     resourceGroup
+    network
   ]
 }
 
@@ -398,14 +422,15 @@ module sessionHosts '../hostpools/modules/hosts/hosts.bicep' = {
     diskEncryptionSetResourceId: ''
     fslogixConfigureSessionHosts: deployFSLogixStorage
     fslogixContainerType: 'ProfileContainer'
-    fslogixFileShareNames: fslogixFileShareNames
-    fslogixLocalStorageAccountResourceIds: deployFSLogixStorage
-      ? fslogix!.outputs.storageAccountResourceIds
+    fslogixLocalProfileStorageAccountResourceIds: deployFSLogixStorage
+      ? fslogix!.outputs.profileStorageAccountResourceIds
       : []
     fslogixLocalNetAppVolumeResourceIds: []
+    fslogixLocalOfficeStorageAccountResourceIds: []
     fslogixOSSGroups: []
     fslogixRemoteNetAppVolumeResourceIds: []
-    fslogixRemoteStorageAccountResourceIds: []
+    fslogixRemoteProfileStorageAccountResourceIds: []
+    fslogixRemoteOfficeStorageAccountResourceIds: []
     fslogixSizeInMBs: 30000
     fslogixStorageService: 'AzureFiles'
     hibernationEnabled: false
@@ -445,11 +470,11 @@ module sessionHosts '../hostpools/modules/hosts/hosts.bicep' = {
     encryptionKeyVaultResourceId: ''
     encryptionKeyVaultUri: ''
     encryptionKeyName: ''
-    deployPrivateEndpoints: false
+    deployBackupPrivateEndpoints: false
     vaultPrivateEndpointSubnetResourceId: ''
-    azureBackupPrivateDnsZoneResourceId: ''
-    azureBlobPrivateDnsZoneResourceId: ''
-    azureQueuePrivateDnsZoneResourceId: ''
+    backupPrivateDnsZoneResourceId: ''
+    blobPrivateDnsZoneResourceId: ''
+    queuePrivateDnsZoneResourceId: ''
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
@@ -466,9 +491,10 @@ output workspaceResourceId string = workspace.outputs.workspaceResourceId
 output logAnalyticsWorkspaceResourceId string = logAnalyticsWorkspaceResourceId
 output avdInsightsDataCollectionRuleResourceId string = avdInsightsDataCollectionRuleResourceId
 output dataCollectionEndpointResourceId string = dataCollectionEndpointResourceId
-output fslogixLocalStorageAccountResourceIds array = deployFSLogixStorage
-  ? fslogix!.outputs.storageAccountResourceIds
+output fslogixLocalProfileStorageAccountResourceIds array = deployFSLogixStorage
+  ? fslogix!.outputs.profileStorageAccountResourceIds
   : []
+output fslogixLocalOfficeStorageAccountResourceIds array = []
 output hostResourceGroupId string = subscriptionResourceId('Microsoft.Resources/resourceGroups', resourceGroupName)
 output virtualMachineNames array = sessionHosts.outputs.virtualMachineNames
 output virtualNetworkResourceId string = virtualNetworkResourceId

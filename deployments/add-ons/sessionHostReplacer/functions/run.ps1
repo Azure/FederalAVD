@@ -98,13 +98,6 @@ Assert-DeviceCleanupConfiguration `
     -RemoveIntuneDevice $removeIntuneDevice `
     -IntuneEnrollment ([bool]$sessionHostParameters.IntuneEnrollment)
 
-$functionAppSubscriptionId = if ($env:WEBSITE_OWNER_NAME) { ($env:WEBSITE_OWNER_NAME -split '\+')[0] } else { $null }
-$functionAppResourceId = if ($functionAppSubscriptionId -and $env:WEBSITE_RESOURCE_GROUP -and $env:WEBSITE_SITE_NAME) {
-    "/subscriptions/$functionAppSubscriptionId/resourceGroups/$($env:WEBSITE_RESOURCE_GROUP)/providers/Microsoft.Web/sites/$($env:WEBSITE_SITE_NAME)"
-}
-else {
-    'Unavailable'
-}
 $requiredGraphPermissions = @()
 if ($removeEntraDevice) {
     $requiredGraphPermissions += 'Device.ReadWrite.All'
@@ -114,26 +107,7 @@ if ($removeIntuneDevice) {
 }
 $requiredGraphPermissionsText = $requiredGraphPermissions -join ', '
 
-# Build settings log with N/A for non-applicable values based on replacement mode
-$settingsLog = @{
-    ReplacementMode             = $configuredReplacementMode
-    MinimumDrainMinutes         = $minimumDrainMinutes
-    DrainGracePeriodHours       = $drainGracePeriodHours
-    MinimumCapacityPercent      = if ($replacementMode -eq 'DeleteFirst') { "$minimumCapacityPercentage (static)" } else { 'N/A' }
-    MaxDeletionsPerCycle        = if ($replacementMode -eq 'DeleteFirst') { $maxDeletionsPerCycle } else { 'N/A' }
-    EnableProgressiveScaleUp    = $enableProgressiveScaleUp
-    InitialDeploymentPercent    = if ($enableProgressiveScaleUp) { $initialDeploymentPercentage } else { 'N/A' }
-    ScaleUpIncrementPercent     = if ($enableProgressiveScaleUp) { $scaleUpIncrementPercentage } else { 'N/A' }
-    SuccessfulRunsBeforeScaleUp = if ($enableProgressiveScaleUp) { $successfulRunsBeforeScaleUp } else { 'N/A' }
-    MaxDeploymentBatchSize      = if ($replacementMode -eq 'SideBySide') { $maxDeploymentBatchSize } else { 'N/A' }
-    MinimumHostIndex            = $minimumHostIndex
-    EnableShutdownRetention     = if ($replacementMode -eq 'SideBySide') { $enableShutdownRetention } else { 'N/A' }
-    ShutdownRetentionDays       = if ($replacementMode -eq 'SideBySide' -and $enableShutdownRetention -eq 'True') { $shutdownRetentionDays } else { 'N/A' }
-    TargetSessionHostCount      = if ($targetSessionHostCount -eq 0) { 'Auto' } else { $targetSessionHostCount }
-    DynamicCapacityEnabled      = if ($replacementMode -eq 'DeleteFirst') { 'Yes' } else { 'N/A' }
-}
-
-Write-LogEntry -Message "SETTINGS | ReplacementMode: {0} | MinimumDrainMinutes: {1} | DrainGracePeriodHours: {2} | MinimumCapacityPercent: {3} | MaxDeletionsPerCycle: {4} | EnableProgressiveScaleUp: {5} | InitialDeploymentPercent: {6} | ScaleUpIncrementPercent: {7} | SuccessfulRunsBeforeScaleUp: {8} | MaxDeploymentBatchSize: {9} | MinimumHostIndex: {10} | EnableShutdownRetention: {11} | ShutdownRetentionDays: {12} | TargetSessionHostCount: {13} | DynamicCapacity: {14} | IncludeExcludedImageVersions: {16} | FunctionAppResourceId: {15}" -StringValues $settingsLog.ReplacementMode, $settingsLog.MinimumDrainMinutes, $settingsLog.DrainGracePeriodHours, $settingsLog.MinimumCapacityPercent, $settingsLog.MaxDeletionsPerCycle, $settingsLog.EnableProgressiveScaleUp, $settingsLog.InitialDeploymentPercent, $settingsLog.ScaleUpIncrementPercent, $settingsLog.SuccessfulRunsBeforeScaleUp, $settingsLog.MaxDeploymentBatchSize, $settingsLog.MinimumHostIndex, $settingsLog.EnableShutdownRetention, $settingsLog.ShutdownRetentionDays, $settingsLog.TargetSessionHostCount, $settingsLog.DynamicCapacityEnabled, $functionAppResourceId, $includeExcludedImageVersions
+Write-ShrSettingsSnapshot -EffectiveReplacementMode $replacementMode
 if ($replacementMode -eq 'MaintenanceWindow') {
     Write-LogEntry -Message "Effective replacement behavior: MaintenanceWindow override (configured mode: $configuredReplacementMode)." -Level Trace
 }
@@ -151,6 +125,14 @@ catch {
     throw
 }
 
+$sessionHosts = $null
+$metricsLog = $null
+$snapshotReadiness = $null
+$snapshotStatus = 'Observing'
+$latestImageVersion = [PSCustomObject]$ContinuationContext.Image
+$hostPoolReplacementPlan = $null
+$runningDeployments = @()
+try {
 # Validate autoscale protection before any cleanup, tag repair, deployment or retirement.
 $hostPoolSubscriptionId = Read-FunctionAppSetting HostPoolSubscriptionId
 $hostPoolResourceGroupName = Read-FunctionAppSetting HostPoolResourceGroupName
@@ -429,6 +411,8 @@ if ($replacementMode -in @('SideBySide', 'DeleteFirst', 'MaintenanceWindow')) {
             Save-DeploymentState -DeploymentState $deploymentState
 
             if ($previousDeploymentStatus.Running) {
+                $snapshotStatus = 'WaitingForDeployment'
+                $runningDeployments = @($previousDeploymentStatus)
                 Write-ShrEvent -Event Progress -State $ContinuationContext -Metrics @{ RunningDeployments = 1 }
                 Write-LogEntry -Message "Skipping this cycle while deployment {0} remains in progress" -StringValues $deploymentState.LastDeploymentName -Level Trace
                 return
@@ -533,6 +517,7 @@ $failedDeployments = $deploymentsInfo.FailedDeployments
 Write-LogEntry -Message "Found {0} running deployments and {1} failed deployments" -StringValues $runningDeployments.Count, $failedDeployments.Count -Level Trace
 
 if ($runningDeployments.Count -gt 0) {
+    $snapshotStatus = 'WaitingForDeployment'
     Write-ShrEvent -Event Progress -State $ContinuationContext -Metrics @{ RunningDeployments = $runningDeployments.Count }
     Write-LogEntry -Message "Skipping this cycle while {0} session host deployment(s) remain in progress: {1}" -StringValues $runningDeployments.Count, ($runningDeployments.DeploymentName -join ', ') -Level Trace
     return
@@ -812,6 +797,27 @@ if ($destructiveOperationsFrozen) {
 }
 
 $tagScalingPlanExclusionTag = Read-FunctionAppSetting Tag_ScalingPlanExclusionTag
+$deploymentImage = if ($ContinuationContext.DeploymentImage) {
+    [PSCustomObject]$ContinuationContext.DeploymentImage
+} else { $latestImageVersion }
+if ($CycleResult) {
+    $CycleResult.Progress = @{
+        Registered = @($sessionHosts | Where-Object {
+            $_.SessionHostName -in @($ContinuationContext.DeploymentHostNames) -and -not $_.IsUnavailable -and
+            $_.ImageVersion -eq $deploymentImage.Version -and $_.ImageDefinition -eq $deploymentImage.Definition
+        }).Count
+        Ready = @($sessionHosts | Where-Object {
+            $_.SessionHostName -in @($ContinuationContext.DeploymentHostNames) -and $_.Status -eq 'Available' -and
+            $_.AllowNewSession -and -not $_.ShutdownTimestamp -and
+            $_.ImageVersion -eq $deploymentImage.Version -and $_.ImageDefinition -eq $deploymentImage.Definition -and
+            -not @($_.SessionHostHealthCheckResults | Where-Object { $_.healthCheckResult -eq 'HealthCheckFailed' }).Count
+        }).Count
+        Retired = @($ContinuationContext.BatchHostNames | Where-Object {
+            $_ -notin @($sessionHosts | Where-Object { -not $_.IsUnavailable -and -not $_.ShutdownTimestamp } |
+                ForEach-Object { $_.SessionHostName })
+        }).Count
+    }
+}
 $testSideBySideBatchReady = {
     param($Availability, [switch] $RequireHandoff)
     if (-not $ContinuationContext -or $replacementMode -ne 'SideBySide' -or
@@ -824,8 +830,8 @@ $testSideBySideBatchReady = {
     foreach ($name in $names) {
         $hosts = @($sessionHostsFiltered | Where-Object {
             $_.SessionHostName -eq $name -and -not $_.IsUnavailable -and
-            $_.ImageVersion -eq $latestImageVersion.Version -and
-            $_.ImageDefinition -eq $latestImageVersion.Definition
+            $_.ImageVersion -eq $deploymentImage.Version -and
+            $_.ImageDefinition -eq $deploymentImage.Definition
         })
         if ($hosts.Count -ne 1) { return $false }
         if ($RequireHandoff -and $tagScalingPlanExclusionTag -and
@@ -834,14 +840,19 @@ $testSideBySideBatchReady = {
     return $true
 }
 
-$ContinuationContextNextBatch = $ContinuationContext -and $replacementMode -eq 'SideBySide' -and
+$ContinuationContextNextBatch = $ContinuationContext -and ($replacementMode -eq 'SideBySide' -or $ContinuationContext.AwaitingImageBatch) -and
+    -not $ContinuationContext.ExpansionBlocked -and
     $ContinuationContext.DeploymentBatchReady -and $ContinuationContext.MoreDeploymentsAllowed -and
     $ContinuationContext.NextBatchAuthorization -and
     [DateTimeOffset]$ContinuationContext.NextBatchAuthorization.ExpiresUtc -gt [DateTimeOffset]::UtcNow
 if ($ContinuationContextNextBatch) {
     $readiness = Test-NewSessionHostsAvailable -ARMToken $ARMToken -SessionHosts $sessionHosts `
-        -LatestImageVersion $latestImageVersion -ScalingPlanTarget $scalingPlanTarget
-    $ContinuationContext.NextBatchAuthorized = & $testSideBySideBatchReady $readiness -RequireHandoff
+        -LatestImageVersion $deploymentImage -ScalingPlanTarget $scalingPlanTarget `
+        -RequiredHostNames @(Get-ShrReplacementHostNames -State $ContinuationContext)
+    $snapshotReadiness = $readiness
+    $ContinuationContext.NextBatchAuthorized = if ($replacementMode -eq 'SideBySide') {
+        & $testSideBySideBatchReady $readiness -RequireHandoff
+    } else { $ContinuationContext.AwaitingImageBatch -and $readiness.SafeToProceed }
 }
 
 $getReplacementPlan = {
@@ -892,6 +903,18 @@ if ($ContinuationContext) {
     }
     $extendingBatch = [bool]$ContinuationContext.NextBatchAuthorized
     if ($null -eq $ContinuationContext.BatchHostNames -or $extendingBatch) {
+        Assert-ShrWorkerLease
+        if ($ContinuationContext.ExpansionBlocked) {
+            $ContinuationContext.NextBatchAuthorized = $false
+            Write-LogEntry -Message 'CONTINUATION | No-progress window expired before the new batch checkpoint; expansion is deferred.' -Level Warning
+            return
+        }
+        if ($extendingBatch -and
+            [DateTimeOffset]$ContinuationContext.NextBatchAuthorization.ExpiresUtc -le [DateTimeOffset]::UtcNow) {
+            $ContinuationContext.NextBatchAuthorized = $false
+            Write-LogEntry -Message 'CONTINUATION | Batch authorization expired before the checkpoint; no new scope was saved.' -Level Warning
+            return
+        }
         if (-not $extendingBatch -and
             [DateTimeOffset]$ContinuationContext.InitiationExpiresUtc -le [DateTimeOffset]::UtcNow) {
             Write-LogEntry -Message 'CONTINUATION | Initiation authorization expired before the batch checkpoint; no new replacement is started.' -Level Warning
@@ -925,6 +948,10 @@ if ($ContinuationContext) {
                 [Math]::Max(1, [int]$ContinuationContext.BatchNumber) + 1
             } else { 1 }
             $ContinuationContext.DeploymentIntent = $null
+            $ContinuationContext.DeploymentImage = $ContinuationContext.Image
+            $deploymentImage = [PSCustomObject]$ContinuationContext.Image
+            $ContinuationContext.AwaitingImageBatch = $false
+            $ContinuationContext.ProgressHighWater = @{}
             $ContinuationContext.DeploymentHostNames = @()
             $ContinuationContext.DeploymentBatchReady = $false
             $ContinuationContext.MoreDeploymentsAllowed = $false
@@ -974,6 +1001,11 @@ if ($ContinuationContext) {
             $hostPoolReplacementPlan.PossibleDeploymentsCount, $unresolvedCount
         )
     }
+    if ($ContinuationContext.AwaitingImageBatch -and $replacementMode -eq 'DeleteFirst') {
+        $hostPoolReplacementPlan.SessionHostsPendingDelete = @()
+        $hostPoolReplacementPlan.PossibleSessionHostDeleteCount = 0
+        $hostPoolReplacementPlan.TotalSessionHostsToReplace = 0
+    }
 }
 
 if ($replacementMode -eq 'MaintenanceWindow' -and -not $maintenanceCanStartNewBatch) {
@@ -1016,6 +1048,24 @@ if ($hostPoolReplacementPlan.TotalSessionHostsToReplace -eq 0 -and
     $hostPoolReplacementPlan.PossibleSessionHostDeleteCount -eq 0 -and
     $runningDeployments.Count -eq 0 -and
     $failedDeployments.Count -eq 0) {
+    if ($ContinuationContext.AwaitingImageBatch) {
+        $availability = Test-NewSessionHostsAvailable -ARMToken $ARMToken -SessionHosts $sessionHosts `
+            -LatestImageVersion $deploymentImage -ScalingPlanTarget $scalingPlanTarget `
+            -RequiredHostNames @(Get-ShrReplacementHostNames -State $ContinuationContext)
+        $snapshotReadiness = $availability
+        $intentReady = $availability.SafeToProceed -and -not $availability.ValidationUpdatesRequired
+        foreach ($name in @($ContinuationContext.DeploymentIntent.HostNames)) {
+            $matchingHosts = @($sessionHosts | Where-Object {
+                $_.SessionHostName -eq $name -and -not $_.IsUnavailable -and
+                $_.ImageVersion -eq $deploymentImage.Version -and $_.ImageDefinition -eq $deploymentImage.Definition -and
+                (-not $tagScalingPlanExclusionTag -or $_.Tags[$tagScalingPlanExclusionTag] -ne 'SessionHostReplacer')
+            })
+            if ($matchingHosts.Count -ne 1) { $intentReady = $false }
+        }
+        $CycleResult.Completed = $intentReady
+        Write-LogEntry -Message 'CONTINUATION | Image target is queued for the next scheduled authorization; no new replacement is started.'
+        return
+    }
     
     Write-LogEntry -Message $(if ($ContinuationContext) {
         'The approved replacement batch has no remaining deployments or removals; checking readiness and scaling handoff.'
@@ -1023,21 +1073,53 @@ if ($hostPoolReplacementPlan.TotalSessionHostsToReplace -eq 0 -and
         'Host pool is UP TO DATE - all session hosts are on the latest image version and no work is needed.'
     }) -Level Trace
 
+    $noWorkState = Get-DeploymentState -ReadOnly
+    if ($noWorkState.LastStatus -eq 'Error') {
+        throw 'Deployment recovery state could not be read before completing a no-work cycle.'
+    }
+    $pendingMappings = $noWorkState.PendingHostMappings | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+    if ($pendingMappings -isnot [System.Collections.IDictionary]) {
+        throw 'PendingHostMappings must be a JSON object before completing a no-work cycle.'
+    }
+    $protectedHosts = @($sessionHosts | Where-Object {
+        $_.IsUnavailable -or $_.PendingDrainTimeStamp -or $_.ShutdownTimestamp -or
+        ($tagScalingPlanExclusionTag -and $_.Tags[$tagScalingPlanExclusionTag] -eq 'SessionHostReplacer')
+    })
+    $retentionTag = Read-FunctionAppSetting Tag_ShutdownTimestamp
+    $retainedVMs = @($cachedVMs | Where-Object {
+        $retentionTag -and $_.tags -and $_.tags.PSObject.Properties.Name -contains $retentionTag
+    })
+    if (-not $maintenanceRequest -and -not $ContinuationContext.CleanupIntent -and
+        -not $ContinuationContext.DeploymentIntent -and
+        @(Get-ShrReplacementHostNames -State $ContinuationContext).Count -eq 0 -and
+        @($ContinuationContext.BatchHostNames | Where-Object { $_ }).Count -eq 0 -and
+        -not $ContinuationContext.RetirementImages -and
+        -not $noWorkState.LastDeploymentName -and $pendingMappings.Count -eq 0 -and
+        $protectedHosts.Count -eq 0 -and $retainedVMs.Count -eq 0 -and @($sessionHostsFiltered).Count -gt 0) {
+        if ($targetSessionHostCount -eq 0) {
+            $noWorkState.TargetSessionHostCount = 0
+            $noWorkState.LastTotalToReplace = 0
+            Save-DeploymentState -DeploymentState $noWorkState -RequireSuccess
+        }
+        $snapshotStatus = 'NoReplacementWork'
+        $CycleResult.Completed = $true
+        Write-LogEntry -Message 'CONTINUATION | No replacement work was authorized or deployed; existing scaled-down hosts do not require replacement validation.'
+        return
+    }
+
     $upToDateHostReadiness = Test-NewSessionHostsAvailable `
         -ARMToken $ARMToken `
         -SessionHosts $sessionHosts `
-        -LatestImageVersion $latestImageVersion `
-        -ScalingPlanTarget $scalingPlanTarget
+        -LatestImageVersion $deploymentImage `
+        -ScalingPlanTarget $scalingPlanTarget `
+        -RequiredHostNames @(Get-ShrReplacementHostNames -State $ContinuationContext)
+    $snapshotReadiness = $upToDateHostReadiness
 
     Write-LogEntry -Message "Up-to-date host validation: {0}" -StringValues $upToDateHostReadiness.Message -Level Trace
     if (-not $upToDateHostReadiness.SafeToProceed) {
-        if ($ContinuationContext -and -not $ContinuationContext.DeploymentIntent -and
-            $upToDateHostReadiness.TotalNewHosts -eq 0) {
-            Write-LogEntry -Message 'CONTINUATION | No replacement work is due for the selected image.'
-            $CycleResult.Completed = $true
-            return
-        }
-        Write-LogEntry -Message 'Replacement is not complete: latest-image readiness has not been established. Scaling exclusions remain protected.' -Level Warning
+        $snapshotStatus = 'WaitingForHealth'
+        Write-LogEntry -Message 'Replacement is not complete: {0}. Scaling exclusions remain protected.' `
+            -StringValues $upToDateHostReadiness.Message -Level Warning
         return
     }
     
@@ -1180,25 +1262,7 @@ if ($hostPoolReplacementPlan.TotalSessionHostsToReplace -eq 0 -and
         } elseif ($cycleComplete) { "UpToDate" } else { "Draining" }
     }
     
-    # Log image metadata for workbook visibility
-    if ($latestImageVersion.Definition -like "marketplace:*") {
-        $marketplaceParts = $latestImageVersion.Definition -replace "^marketplace:", "" -split "/"
-        Write-LogEntry -Message "IMAGE_INFO | Type: Marketplace | Publisher: {0} | Offer: {1} | Sku: {2} | Version: {3}" `
-            -StringValues $marketplaceParts[0], $marketplaceParts[1], $marketplaceParts[2], $latestImageVersion.Version
-    }
-    else {
-        $galleryMatch = [regex]::Match($latestImageVersion.Definition, "/galleries/([^/]+)/images/([^/]+)")
-        $galleryName = $galleryMatch.Groups[1].Value
-        $imageDefinition = $galleryMatch.Groups[2].Value
-        Write-LogEntry -Message "IMAGE_INFO | Type: Gallery | Gallery: {0} | ImageDefinition: {1} | Version: {2}" `
-            -StringValues $galleryName, $imageDefinition, $latestImageVersion.Version
-    }
-    
-    Write-LogEntry -Message "METRICS | Total: {0} | Enabled: {1} | Target: {2} | ToReplace: {3} ({4}%) | InDrain: {5} | PendingDelete: {6} | ShutdownRetention: {7} | ToDeployNow: {8} | RunningDeployments: {9} | LatestImage: {10} | Status: {11}" `
-        -StringValues $metricsLog.TotalSessionHosts, $metricsLog.EnabledForAutomation, $metricsLog.TargetCount, $metricsLog.ToReplace, $metricsLog.ToReplacePercentage, $metricsLog.InDrain, $metricsLog.PendingDelete, $metricsLog.ShutdownRetention, $metricsLog.ToDeployNow, $metricsLog.RunningDeployments, $metricsLog.LatestImageVersion, $metricsLog.Status
-    
     # Update host pool status tag with current state
-    Write-ShrEvent -Event Progress -State $ContinuationContext -Metrics $metricsLog
     try {
         Update-HostPoolStatus `
             -ARMToken $ARMToken `
@@ -1230,7 +1294,9 @@ if ($hostPoolReplacementPlan.TotalSessionHostsToReplace -gt 0) {
         -ARMToken $ARMToken `
         -SessionHosts $sessionHosts `
         -LatestImageVersion $latestImageVersion `
-        -ScalingPlanTarget $scalingPlanTarget
+        -ScalingPlanTarget $scalingPlanTarget `
+        -RequiredHostNames @(Get-ShrReplacementHostNames -State $ContinuationContext)
+    $snapshotReadiness = $newHostAvailability
 }
 else {
     # No hosts need replacement - all hosts are on latest image
@@ -1252,6 +1318,18 @@ else {
 }
 
 # New cycle detection will now happen earlier in the flow, before replacement plan calculation
+
+$retirementAvailability = $newHostAvailability
+$deploymentAvailability = $newHostAvailability
+if ($ContinuationContext.RetirementImages -and $replacementMode -eq 'SideBySide') {
+    $retirementAvailability = Test-ShrRetirementImagesAvailable -ARMToken $ARMToken -SessionHosts $sessionHosts `
+        -State $ContinuationContext -ScalingPlanTarget $scalingPlanTarget
+    if ($deploymentImage.Version -ne $latestImageVersion.Version) {
+        $deploymentAvailability = Test-NewSessionHostsAvailable -ARMToken $ARMToken -SessionHosts $sessionHosts `
+            -LatestImageVersion $deploymentImage -ScalingPlanTarget $scalingPlanTarget `
+            -RequiredHostNames @(Get-ShrReplacementHostNames -State $ContinuationContext)
+    }
+}
 
 # Check replacement mode to determine execution order
 Write-LogEntry -Message "Effective Replacement Mode: {0}" -StringValues $replacementMode -Level Trace
@@ -1658,15 +1736,15 @@ else {
 
     # STEP 2: Verify new session hosts are available before removing old ones (safety check)
     # This prevents capacity loss if newly deployed hosts fail to register or pass health checks
-    if (-not $newHostAvailability.SafeToProceed -and $newHostAvailability.TotalNewHosts -gt 0) {
-        Write-LogEntry -Message "SideBySide retirement is waiting for replacement host availability: {0}. Old hosts are retained." -StringValues $newHostAvailability.Message -Level Warning
+    if (-not $retirementAvailability.SafeToProceed -and $retirementAvailability.TotalNewHosts -gt 0) {
+        Write-LogEntry -Message "SideBySide retirement is waiting for replacement host availability: {0}. Old hosts are retained." -StringValues $retirementAvailability.Message -Level Warning
         # Don't proceed with deletion - exit the SideBySide flow here
     }
-    elseif ($newHostAvailability.TotalNewHosts -gt 0) {
-        Write-LogEntry -Message "SAFETY CHECK PASSED: {0}" -StringValues $newHostAvailability.Message -Level Trace
+    elseif ($retirementAvailability.TotalNewHosts -gt 0) {
+        Write-LogEntry -Message "SAFETY CHECK PASSED: {0}" -StringValues $retirementAvailability.Message -Level Trace
     }
 
-    if ($newHostAvailability.SafeToProceed -and
+    if ($retirementAvailability.SafeToProceed -and
         $hostPoolReplacementPlan.PossibleSessionHostDeleteCount -gt 0 -and
         $hostPoolReplacementPlan.SessionHostsPendingDelete.Count -gt 0) {
         $freshSessionHosts = @(Get-SessionHosts -ARMToken $ARMToken -CachedVMs $cachedVMs)
@@ -1685,7 +1763,7 @@ else {
     }
 
     # STEP 3: Delete session hosts only when replacements and the final capacity check are ready.
-    if ($newHostAvailability.SafeToProceed -and $hostPoolReplacementPlan.PossibleSessionHostDeleteCount -gt 0 -and $hostPoolReplacementPlan.SessionHostsPendingDelete.Count -gt 0) {
+    if ($retirementAvailability.SafeToProceed -and $hostPoolReplacementPlan.PossibleSessionHostDeleteCount -gt 0 -and $hostPoolReplacementPlan.SessionHostsPendingDelete.Count -gt 0) {
         Write-LogEntry -Message "We will decommission {0} session hosts from this list: {1}" -StringValues $hostPoolReplacementPlan.SessionHostsPendingDelete.Count, ($hostPoolReplacementPlan.SessionHostsPendingDelete.SessionHostName -join ',') -Level Trace
                
         # Acquire Graph token if device cleanup is enabled
@@ -1795,22 +1873,6 @@ $metricsLog = @{
     LatestImageDate       = $latestImageVersion.Date
 }
 
-# Log image metadata for workbook visibility
-if ($latestImageVersion.Definition -like "marketplace:*") {
-    # Parse marketplace identifier: "marketplace:publisher/offer/sku"
-    $marketplaceParts = $latestImageVersion.Definition -replace "^marketplace:", "" -split "/"
-    Write-LogEntry -Message "IMAGE_INFO | Type: Marketplace | Publisher: {0} | Offer: {1} | Sku: {2} | Version: {3}" `
-        -StringValues $marketplaceParts[0], $marketplaceParts[1], $marketplaceParts[2], $latestImageVersion.Version
-}
-else {
-    # Parse gallery path: /subscriptions/.../resourceGroups/.../providers/Microsoft.Compute/galleries/{galleryName}/images/{imageName}
-    $galleryMatch = [regex]::Match($latestImageVersion.Definition, "/galleries/([^/]+)/images/([^/]+)")
-    $galleryName = $galleryMatch.Groups[1].Value
-    $imageDefinition = $galleryMatch.Groups[2].Value
-    Write-LogEntry -Message "IMAGE_INFO | Type: Gallery | Gallery: {0} | ImageDefinition: {1} | Version: {2}" `
-        -StringValues $galleryName, $imageDefinition, $latestImageVersion.Version
-}
-
 # Check if cycle is complete (no hosts to replace, no hosts in drain, no pending deletions, no running deployments)
 # If complete, remove scaling exclusion tags from all hosts (EXCEPT shutdown retention VMs)
 $cycleComplete = $metricsLog.ToReplace -eq 0 -and $metricsLog.InDrain -eq 0 -and $metricsLog.PendingDelete -eq 0 -and $metricsLog.RunningDeployments -eq 0
@@ -1819,7 +1881,7 @@ $cycleComplete = $metricsLog.ToReplace -eq 0 -and $metricsLog.InDrain -eq 0 -and
 # This allows scaling plan to manage new capacity while old hosts remain protected during retention period
 $sideBySideRetentionTransition = $replacementMode -eq 'SideBySide' -and $enableShutdownRetention -and $shutdownRetentionCount -gt 0 -and $metricsLog.ToReplace -eq 0 -and $metricsLog.RunningDeployments -eq 0
 $sideBySideDeploymentTransition = -not $deploymentResult -and
-    (& $testSideBySideBatchReady $newHostAvailability)
+    (& $testSideBySideBatchReady $deploymentAvailability)
 
 if ($cycleComplete -or $sideBySideRetentionTransition -or $sideBySideDeploymentTransition) {
     if ($cycleComplete) {
@@ -1919,7 +1981,7 @@ if ($cycleComplete -or $sideBySideRetentionTransition -or $sideBySideDeploymentT
 
 if ($ContinuationContext -and $replacementMode -eq 'SideBySide') {
     $ContinuationContext.DeploymentBatchReady = $sideBySideDeploymentTransition -and
-        (& $testSideBySideBatchReady $newHostAvailability -RequireHandoff)
+        (& $testSideBySideBatchReady $deploymentAvailability -RequireHandoff)
     $latestHostCount = @($sessionHostsFiltered | Where-Object {
         -not $_.IsUnavailable -and -not $_.ShutdownTimestamp -and
         $_.ImageVersion -eq $latestImageVersion.Version -and
@@ -1933,11 +1995,7 @@ if ($ContinuationContext -and $replacementMode -eq 'SideBySide') {
     )
 }
 
-Write-LogEntry -Message "METRICS | Total: {0} | Enabled: {1} | Target: {2} | ToReplace: {3} ({4}%) | InDrain: {5} | PendingDelete: {6} | ShutdownRetention: {7} | ToDeployNow: {8} | RunningDeployments: {9} | NewHosts: {10}/{11} ({12}%) Available | LatestImage: {13}" `
-    -StringValues $metricsLog.TotalSessionHosts, $metricsLog.EnabledForAutomation, $metricsLog.TargetCount, $metricsLog.ToReplace, $metricsLog.ToReplacePercentage, $metricsLog.InDrain, $metricsLog.PendingDelete, $metricsLog.ShutdownRetention, $metricsLog.ToDeployNow, $metricsLog.RunningDeployments, $metricsLog.NewHostsAvailable, $metricsLog.NewHostsTotal, $metricsLog.NewHostsAvailablePct, $metricsLog.LatestImageVersion
-
 # Log the action taken this run - used by the monitoring workbook for run history classification
-Write-ShrEvent -Event Progress -State $ContinuationContext -Metrics $metricsLog
 $actionTaken = if ($failedDeployments.Count -gt 0) { 'FailedRecovery' }
                elseif ($deploymentResult -and $deploymentResult.SessionHostCount -gt 0) { "Deployed:$($deploymentResult.SessionHostCount)" }
                elseif ($deletionResults -and $deletionResults.SuccessfulDeletions.Count -gt 0) { "Deleted:$($deletionResults.SuccessfulDeletions.Count)" }
@@ -1973,3 +2031,46 @@ if (Read-FunctionAppSetting EnableProgressiveScaleUp -AsBoolean) {
 
 # Log completion timestamp for workbook visibility
 Write-LogEntry -Message "SCHEDULE | Function execution completed at: {0}" -StringValues (Get-Date -AsUTC -Format 'o') -Level Trace
+}
+finally {
+    if ($null -ne $sessionHosts) {
+        if (-not $metricsLog) {
+            $managed = @($sessionHosts | Where-Object { $_.IncludeInAutomation -and -not $_.ShutdownTimestamp })
+            $toReplace = if ($null -ne $hostPoolReplacementPlan.TotalFleetSessionHostsToReplace) {
+                [int]$hostPoolReplacementPlan.TotalFleetSessionHostsToReplace
+            } elseif ($hostPoolReplacementPlan) { [int]$hostPoolReplacementPlan.TotalSessionHostsToReplace }
+            else {
+                @($managed | Where-Object {
+                    $_.ImageVersion -ne $latestImageVersion.Version -or
+                    $_.ImageDefinition -ne $latestImageVersion.Definition
+                }).Count
+            }
+            $target = if ($hostPoolReplacementPlan) { [int]$hostPoolReplacementPlan.TargetSessionHostCount }
+                elseif ($ContinuationContext.TargetCount -gt 0) { [int]$ContinuationContext.TargetCount }
+                elseif ($targetSessionHostCount -gt 0) { [int]$targetSessionHostCount }
+                else { $managed.Count }
+            $metricsLog = @{
+                TotalSessionHosts = $sessionHosts.Count; EnabledForAutomation = $managed.Count
+                TargetCount = $target; ToReplace = $toReplace
+                ToReplacePercentage = if ($target -gt 0) { [math]::Round(100 * $toReplace / $target, 1) } else { 0 }
+                InDrain = @($managed | Where-Object { -not $_.AllowNewSession }).Count
+                PendingDelete = @($hostPoolReplacementPlan.SessionHostsPendingDelete | Where-Object { $_ }).Count
+                ShutdownRetention = @($sessionHosts | Where-Object { $_.ShutdownTimestamp }).Count
+                ToDeployNow = [int]$hostPoolReplacementPlan.PossibleDeploymentsCount
+                RunningDeployments = @($runningDeployments | Where-Object { $_ }).Count
+                NewHostsTotal = [int]$snapshotReadiness.TotalNewHosts
+                NewHostsAvailable = [int]$snapshotReadiness.AvailableCount
+                NewHostsAvailablePct = [double]$snapshotReadiness.AvailablePercentage
+                Status = $snapshotStatus
+            }
+        }
+        if ($snapshotReadiness) {
+            $metricsLog.NewHostsTotal = [int]$snapshotReadiness.TotalNewHosts
+            $metricsLog.NewHostsAvailable = [int]$snapshotReadiness.AvailableCount
+            $metricsLog.NewHostsAvailablePct = [double]$snapshotReadiness.AvailablePercentage
+            $metricsLog.NewHostsSafeToProceed = [bool]$snapshotReadiness.SafeToProceed
+        }
+        if (-not $metricsLog.Status) { $metricsLog.Status = $snapshotStatus }
+        Write-ShrInventorySnapshot -Metrics $metricsLog -Image $latestImageVersion -State $ContinuationContext
+    }
+}

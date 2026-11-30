@@ -1,5 +1,11 @@
 # Automated AVD Host Pool Deployment
 
+FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
+`EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
+not OSS. Entry-template, policy-assignment, and remediation guards reject unsupported requests.
+These guards do not force a previously successful configuration Run Command to execute again.
+See [the OSS identity boundary](../../docs/features.md#object-specific-settings-and-session-host-identity).
+
 This subscription-scoped deployment creates a pooled Azure Virtual Desktop host pool that uses
 Session Host Configuration (`managementType: Automated`). Azure Virtual Desktop owns creation,
 update, and replacement of the session-host virtual machines.
@@ -32,6 +38,28 @@ distinction between automated and directly managed session-host initialization.
 > PowerShell or CI/CD deployments.
 
 ## Deploy
+
+### FSLogix SKU availability in the Portal
+
+For newly deployed Azure Files, the form queries the selected subscription's Storage SKU
+inventory and checks the session-host region, not the AVD control-plane region. Choices must
+match the account kind, tier, billing model, and redundancy, and have no location restriction
+covering the target region. Restrictions without location values are conservatively blocked.
+Office checks resolve inherited Profile tier, billing, and redundancy before selecting a SKU.
+
+Redundancy dropdowns list only supported choices. Zonal hosts still default to ZRS when it is
+available; otherwise an available SKU is selected. Invalid Office inheritance requires an
+explicit new choice. Loading, empty, or failed inventory cannot silently select Legacy billing:
+the required selectors and existing quota-field validation prevent submission.
+Existing storage and Azure NetApp Files bypass these Azure Files SKU checks.
+
+This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
+deployments must verify availability separately. Publish an updated Template Spec and smoke-test
+the User Profiles step, region/tier/billing changes, and Office inheritance in the live Portal.
+
+The shared Azure Files backup vault retains the flat host-pool networking contract:
+`paasPublicNetworkAccess` controls public access and `deployPrivateEndpoints` controls its
+endpoint when new backup resources are deployed. Existing vault networking remains unchanged.
 
 The recommended first-deployment workflow is:
 
@@ -91,6 +119,91 @@ Azure Files backup vault follow the FSLogix storage/session-host `location`, not
 use that same host region, matching Shared Services deployed there. Only AVD control-plane
 resources retain `controlPlaneLocation`. Existing selections do not relocate resources or
 re-register protected storage.
+
+### Paired Profile and Office Azure Files accounts
+
+The Portal naming step exposes independent **Custom Profile Storage Prefix** and **Custom Office
+Storage Prefix** controls, mapped to `fslogixProfileStorageAccountNamePrefix` and
+`fslogixOfficeStorageAccountNamePrefix`. Blank uses the corresponding naming-convention prefix.
+Office prefixes use 3-13 lowercase alphanumeric characters and must differ from Profile prefixes;
+both roles receive the same shard indices. Preserve existing prefixes when updating a deployment.
+
+`ProfileOfficeContainer` and `CloudCacheProfileOfficeContainer` create a distinct Office account
+for every Profile shard. New generated names use the `fslpc` (Profile) and `fsloc` (Office) role
+prefixes with the same index; explicit naming overrides remain available. Both roles use the same
+ordered user-group mapping, private endpoint and identity preparation, and independent CMK keys.
+`fslogixLocalProfileStorageAccountResourceIds` contains only local Profile accounts;
+`fslogixLocalOfficeStorageAccountResourceIds` contains only local Office accounts. Local outputs
+report created or adopted accounts; corresponding remote Profile and Office outputs report the
+supplied remote accounts.
+The policy stage records local and remote account names in host resource-group lifecycle tags
+`fslLocalProfileStorageAccountNames`, `fslRemoteProfileStorageAccountNames`,
+`fslLocalOfficeStorageAccountNames`, and `fslRemoteOfficeStorageAccountNames`. Each tag contains
+the role's ordered JSON array of names, preserving the configuration shard index for Portal defaults.
+
+| Office setting | Default | Meaning |
+| --- | --- | --- |
+| `fslogixOfficeStorageTier` | `Inherit` | Profile tier, or explicit `Standard`/`Premium` |
+| `fslogixOfficeStorageRedundancy` | `Inherit` | Profile redundancy, or explicit `LocallyRedundant`/`ZoneRedundant` |
+| `fslogixOfficeShareSizeInGB` | `0` | Profile quota, or a positive Office quota in GB |
+
+These settings affect newly deployed Azure Files Office storage only, not Azure NetApp Files or
+existing accounts. Backup enrollment is **Profile-only**; Office accounts and shares are never
+registered by this deployment.
+
+The Portal defaults new Azure Files storage to **Premium (SSD) + Provisioned v2**. Bicep omission
+retains backend `AzureFiles`, Profile media `Premium`, `LocallyRedundant`, 100 GiB and `Legacy` billing defaults.
+`fslogixProfileStorageBillingModel` accepts `Legacy` or `ProvisionedV2` (default `Legacy`);
+`fslogixOfficeStorageBillingModel` accepts those plus `Inherit` (default), which uses Profile billing.
+Legacy Standard is HDD pay-as-you-go `StorageV2`; legacy Premium is SSD provisioned-v1 `FileStorage`.
+V2 uses `FileStorage` with `StandardV2_LRS/ZRS` (HDD) or `PremiumV2_LRS/ZRS` (SSD).
+Only LRS/ZRS are offered; verify target subscription/region SKU availability. There is no separate
+Commercial-only gate for storage billing (the automated host-pool service itself still requires Commercial).
+
+The same nonnullable interface is used by standard host pools and the storage add-on:
+`fslogixStorageService` selects only `AzureFiles` or `AzureNetAppFiles`;
+`fslogixProfileStorageTier` selects Azure Files media, and `fslogixNetAppServiceLevel` independently
+selects NetApp `Standard`/`Premium` service level (default Premium). The sole Profile quota and
+redundancy inputs are `fslogixProfileShareSizeInGB` and `fslogixProfileStorageRedundancy`.
+`fslogixProfileStorageAccountNamePrefix` accepts blank for generated naming, including
+`namingConvention.fslogixProfileStoragePrefix`. Old tuning aliases and composite backend/tier values
+are removed. Existing account inputs use only the explicit
+`fslogixExistingLocalProfileStorageAccountResourceIds` and
+`fslogixExistingRemoteProfileStorageAccountResourceIds` arrays; generic account-ID aliases are removed.
+The Portal exports canonical spellings only. Shared authentication, groups, count and index are unchanged.
+Profile media is ignored with NetApp, NetApp service level is ignored with Azure Files, and nondefault
+Azure Files billing, performance, redundancy and Office tuning is rejected with NetApp. NetApp uses
+the Profile quota for both volumes. Explicit null tuning values are not accepted.
+
+The canonical account policy uses definition
+`avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and assignment
+`avd-sh-config-profile`. Existing deployments require retirement of the legacy assignment and
+renaming saved inputs/naming keys before redeployment; tags then refresh to the canonical names.
+See [contract and policy migration](../../docs/design.md#consumer-contract-migration-and-consistency).
+
+`fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,
+`fslogixOfficeProvisionedIops`, and `fslogixOfficeProvisionedThroughputMiBps` default to `0`:
+each role calculates recommended performance from its own quota, rather than copying Profile
+performance into Office. Explicit nonzero performance requires v2. V2 quota is 32–262144 GiB;
+legacy maximum is 102400 GiB (Premium minimum 100 GiB). V2 SSD permits 3000–102400 IOPS /
+100–10340 MiB/s and HDD permits 500–50000 IOPS / 60–5120 MiB/s. No account SKU conversion or
+data migration is performed. Microsoft
+[recommends SSD for virtual desktop workloads, including Cloud Cache](https://learn.microsoft.com/azure/storage/files/virtual-desktop-workloads);
+existing Standard selections remain supported without silently changing customer billing or tier.
+
+When `deployFSLogixStorage` is false, provide `fslogixExistingLocalOfficeStorageAccountResourceIds`
+alongside the existing local Profile IDs. For remote Cloud Cache storage, provide
+`fslogixExistingRemoteOfficeStorageAccountResourceIds` alongside the remote Profile IDs. Each Office
+array must have the same count and shard order as its corresponding Profile array, and all role
+accounts must be distinct. Profile-only layouts require empty Office arrays. Invalid pairs fail
+deployment or initialization rather than falling back to Profile accounts.
+
+This is not a data migration: selecting a new account does not move, copy or automatically replace
+existing containers. Plan migration and rollback separately, retaining existing resource IDs/names
+where appropriate. The policy still checks successful provisioning of the named
+`ConfigureSessionHost` Run Command; updating these inputs does not force already-compliant hosts
+to rerun initialization. Validate new/replaced hosts and user sign-in, SID-to-shard mapping, local
+and remote Cloud Cache failover, and Profile-only backup registration before production rollout.
 
 When creating a workspace, production control-plane resources share one resource group per
 control-plane region and naming convention, not one per persona. For example, the default convention places the `admin` and
@@ -484,22 +597,52 @@ production customer-managed encryption, create the shared encryption Key Vault t
 orchestrator or select an existing Shared Services vault. An existing Disk Encryption Set can
 still be supplied with `diskEncryptionSetResourceId` through Bicep or a parameter file.
 
-The **PaaS Public Network Access** section appears before **AVD Private Link** and offers Disabled,
-Enabled with restrictions, and Enabled independently of private endpoint creation. One choice
-applies to newly deployed Azure Files storage and Key Vaults. The initial Portal choice is Disabled
-with private endpoints, Enabled otherwise. Disabled retains entered IP rules; restricted mode
-denies unmatched traffic even with an empty list. Existing trusted-service exceptions remain
-configured and can still apply when public access is Disabled.
+The entry uses simplified flat networking inputs and offers **Private connectivity** (default)
+and **Unrestricted public connectivity**. Private creates new PaaS endpoints with public access
+Disabled, using one common subnet and DNS subscription. Public enables public access without
+private endpoints or allowlists; authentication is still required.
 
-Parameter files use `paasPublicNetworkAccess` (default `Auto`) and
-`permittedIPs` for the shared allowlist. `fslogixPermittedIPs` is
-combined with the shared list for Azure Files only. These settings do not alter adopted resources,
-AVD Private Link, backup vaults or monitoring. See the
-[shared access-mode contract](../../docs/parameters.md#paas-public-network-access).
+`paasPublicNetworkAccess` accepts Disabled (default) or Enabled. `deployPrivateEndpoints`
+defaults true for new Key Vault/Backup endpoints; `fslogixPrivateEndpoint` defaults true for
+new Azure Files. The common Portal subnet populates `operationsPrivateEndpointSubnetResourceId`
+and `fslogixPrivateEndpointSubnetResourceId` as applicable. Required placement never falls
+back to `virtualMachineSubnetResourceId`. Existing resource networking remains owner-managed.
 
-The same portal choice can also create private endpoints for newly created Shared Services Key
-Vaults and the shared FSLogix Recovery Services vault. Operations endpoints and FSLogix storage
-endpoints can use different subnets. Every endpoint is deployed in the Azure region of its selected
+The flat DNS inputs are `azureFilePrivateDnsZoneResourceId`, `azureKeyVaultPrivateDnsZoneResourceId`,
+`azureBackupPrivateDnsZoneResourceId`, `azureBlobPrivateDnsZoneResourceId`, and
+`azureQueuePrivateDnsZoneResourceId`. Backup DNS is always required for new Backup endpoints,
+even when optional PaaS DNS integration is disabled; other namespaces then require external DNS.
+Hidden/inactive PaaS subnet and zone values export empty strings.
+
+Restricted mode, IP/service-endpoint allowlists and Custom per-resource networking are not
+supported here. Configure advanced Key Vault access through
+[Shared Services](../sharedServices/README.md). For advanced FSLogix Azure Files storage access,
+deploy the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md) first, even for one pool,
+then select existing storage instead of deploying FSLogix storage inline. Pass its Profile and
+applicable Office account outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds`
+inputs; preserve shard order and supply remote arrays separately when using Cloud Cache.
+Adopting storage does not modify its networking or add host subnets to its allowlists. Simple resources,
+including eligible CMK resources, can still be created inline. Automated has no Disk Access
+endpoint workflow; `disableManagedDiskPublicNetworkAccess` remains an independent policy setting.
+
+AVD retains independent `hostPoolPrivateEndpointSubnetResourceId`,
+`workspaceFeedPrivateEndpointSubnetResourceId`, `globalFeedPrivateEndpointSubnetResourceId`,
+`avdPrivateDnsZoneResourceId`, and `globalFeedPrivateDnsZoneResourceId` inputs.
+The separately overridable AVD DNS subscription defaults to active PaaS DNS, otherwise Basics.
+Route choices, public-access controls and global-feed reuse are unchanged.
+
+### Networking parameter migration
+
+Remove experimental `paasNetworking`, `privateEndpointSubnetResourceIds`, and
+`privateDnsZoneResourceIds` objects; the established flat names above are restored.
+Remove IP/subnet allowlists and predeploy resources if those restrictions are required.
+The former Auto public mode is not supported, and private defaults do not preserve former
+implicit VM-subnet placement. Regenerate form exports or migrate a customer-owned copy.
+See [networking inputs](../../docs/parameters.md#standard-host-pool-networking) and copy the
+[starter parameters](../../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json)
+into `customer\parameters\automatedHostPools\` before customization.
+
+Every endpoint is deployed in the Azure region of its selected
 subnet's parent virtual network, including when that region differs from the resource group's
 location.
 
@@ -520,17 +663,17 @@ supports the same route choices as the standard host pool:
   initial feed discovery.
 
 The separate **Enable AVD Private DNS Zone Integration** checkbox appears only when AVD Private
-Link is enabled. Its **Private DNS Zone Subscription** selector defaults to the deployment
-subscription selected on Basics and can select another accessible subscription containing the
-AVD DNS zones, independently of the PaaS DNS subscription selector. Both AVD zone dropdowns
-query the selected subscription and pass full zone resource IDs to the deployment. The deploying
+Link is enabled. The AVD **Private DNS zone subscription** selector defaults to the PaaS DNS
+subscription (or the Basics subscription when PaaS DNS is inactive) and can select another accessible
+subscription. Both AVD zone dropdowns use the AVD inventory and pass full zone
+resource IDs to the deployment. Parameter-file zone IDs remain independently configurable. The deploying
 identity must have permission to associate those zones with the private endpoints.
 With integration enabled, **AVD Connection and Feed Private DNS Zone** is used for every route choice,
 including `HostPool` (remote session connections only); workspace feed downloads
 share that zone when selected. **Global Feed Private DNS Zone** appears only for `All` when no
 existing global-feed workspace is detected and this deployment will create the global endpoint.
-Disabling either PaaS or AVD DNS integration hides its zone selectors and emits no zone IDs
-for that endpoint group.
+Disabling AVD DNS integration emits no AVD zone IDs. Disabling optional PaaS DNS integration
+emits no File/Vault/Blob/Queue zone IDs, but new Backup endpoints still require their Backup zone.
 
 When `existingFeedWorkspaceResourceId` is empty, the orchestrator creates a workspace and
 control-plane resource group with shared, region-level production names. Before redeploying an

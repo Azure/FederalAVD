@@ -21,7 +21,7 @@
 @description('Required. The location for all resources.')
 param location string = resourceGroup().location
 
-@description('Optional. Tags for all resources.')
+@description('Optional. Flat tags for the Automation Account and runbook, or the Portal Automation Account tag bag.')
 param tags object = {}
 
 // ================================================================================================
@@ -82,6 +82,7 @@ param createJobSchedule bool = true
 // ========== //
 
 var routeTableResourceGroupName = split(routeTableResourceId, '/')[4]
+var automationTags = tags[?'Microsoft.Automation/automationAccounts'] ?? tags
 
 import { namingPolicy, regionAbbreviation, resourceName, scopeIdUnique } from '../../shared/modules/orchestration/naming/internal.bicep'
 var regionAbbr = regionAbbreviation(location, environment().name)
@@ -110,7 +111,7 @@ module automation 'modules/automationAccount.bicep' = {
     routeTableResourceId: routeTableResourceId
     runbookContentUri: runbookContentUri
     scheduleFrequencyHours: scheduleFrequencyHours
-    tags: tags
+    tags: automationTags
   }
 }
 

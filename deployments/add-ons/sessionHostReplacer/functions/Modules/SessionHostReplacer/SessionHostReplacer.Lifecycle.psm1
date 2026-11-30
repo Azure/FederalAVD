@@ -849,6 +849,13 @@ function Test-SessionHostScalingRelease {
     return $SessionHost.Tags[$TagValidatedImage] -eq $token
 }
 
+function Get-ShrReplacementHostNames {
+    param([System.Collections.IDictionary] $State)
+
+    @(@($State.DeploymentHostNames) + @($State.DeploymentIntent.HostNames) |
+        Where-Object { $_ } | Sort-Object -Unique)
+}
+
 function Test-NewSessionHostsAvailable {
     <#
     .SYNOPSIS
@@ -866,6 +873,10 @@ function Test-NewSessionHostsAvailable {
     
     .PARAMETER LatestImageVersion
     The latest image version info (Version and Definition) to identify new hosts
+
+    .PARAMETER RequiredHostNames
+    Checkpointed replacement names. When supplied, original same-image hosts are excluded and
+    every required name must be uniquely registered on the exact image. An empty cohort is not ready.
     
     .PARAMETER MinimumAvailableCount
     Minimum number of new hosts that must be Available before proceeding (default: 1)
@@ -897,6 +908,9 @@ function Test-NewSessionHostsAvailable {
         [Parameter()]
         $ScalingPlanTarget,
         [Parameter()]
+        [AllowEmptyCollection()]
+        [string[]] $RequiredHostNames,
+        [Parameter()]
         [string] $TagScalingPlanExclusionTag = (Read-FunctionAppSetting Tag_ScalingPlanExclusionTag),
         [Parameter()]
         [string] $TagValidatedImage = (Read-FunctionAppSetting Tag_ValidatedImage),
@@ -916,6 +930,36 @@ function Test-NewSessionHostsAvailable {
         $_.ImageDefinition -eq $LatestImageVersion.Definition -and
         -not $_.ShutdownTimestamp -and
         -not ($TagShutdownTimestamp -and $_.Tags.ContainsKey($TagShutdownTimestamp))
+    }
+
+    if ($PSBoundParameters.ContainsKey('RequiredHostNames')) {
+        $requiredNames = @($RequiredHostNames | Where-Object { $_ } | Sort-Object -Unique)
+        $newHosts = @($newHosts | Where-Object { $_.SessionHostName -in $requiredNames })
+        $missingNames = @($requiredNames | Where-Object {
+            $name = $_
+            @($newHosts | Where-Object { $_.SessionHostName -eq $name -and -not $_.IsUnavailable }).Count -ne 1
+        })
+        if ($missingNames.Count -gt 0) {
+            Write-LogEntry -Message 'Replacement hosts are not uniquely registered on the exact deployment image: {0}' `
+                -StringValues ($missingNames -join ', ') -Level Warning
+            $availableCount = @($newHosts | Where-Object {
+                $_.SessionHostName -notin $missingNames -and
+                $_.Status -eq 'Available' -and $_.AllowNewSession -and -not $_.IsUnavailable -and
+                @($_.SessionHostHealthCheckResults | Where-Object { $_.healthCheckResult -eq 'HealthCheckFailed' }).Count -eq 0
+            }).Count
+            return [PSCustomObject]@{
+                AllAvailable = $false
+                AvailableCount = $availableCount
+                AvailablePercentage = [math]::Round(100 * $availableCount / $requiredNames.Count, 1)
+                TotalNewHosts = $requiredNames.Count
+                UnavailableHosts = @($missingNames | ForEach-Object {
+                    [PSCustomObject]@{ SessionHostName = $_; Status = 'NotRegisteredOnDeploymentImage' }
+                })
+                SafeToProceed = $false
+                ValidationUpdatesRequired = $false
+                Message = 'Checkpointed replacement hosts must register on the exact deployment image'
+            }
+        }
     }
     
     if (-not $newHosts -or $newHosts.Count -eq 0) {
@@ -1176,4 +1220,33 @@ function Test-NewSessionHostsAvailable {
 #EndRegion Session Host Lifecycle
 
 # Export functions
-Export-ModuleMember -Function Remove-SessionHosts, Remove-VirtualMachine, Remove-ExpiredShutdownVMs, Send-DrainNotification, Remove-SessionHostUserSessions, Test-NewSessionHostsAvailable, Test-SessionHostScalingRelease
+function Test-ShrRetirementImagesAvailable {
+    param([string] $ARMToken, [array] $SessionHosts, [hashtable] $State, $ScalingPlanTarget)
+
+    $images = @(@($State.RetirementImages) + @($State.Image) | Where-Object { $_ } |
+        Sort-Object -Property Definition, Version -Unique)
+    $total = 0
+    $available = 0
+    $safe = $true
+    foreach ($image in $images) {
+        $hosts = @($SessionHosts | Where-Object {
+            $_.SessionHostName -notin @($State.BatchHostNames) -and
+            $_.ImageDefinition -eq $image.Definition -and $_.ImageVersion -eq $image.Version
+        })
+        if ($hosts.Count -eq 0) { continue }
+        $readiness = Test-NewSessionHostsAvailable -ARMToken $ARMToken -SessionHosts $hosts `
+            -LatestImageVersion ([PSCustomObject]$image) -ScalingPlanTarget $ScalingPlanTarget
+        $total += $readiness.TotalNewHosts
+        $available += $readiness.AvailableCount
+        $safe = $safe -and $readiness.SafeToProceed
+    }
+    return [PSCustomObject]@{
+        TotalNewHosts = $total
+        AvailableCount = $available
+        AvailablePercentage = if ($total -gt 0) { [Math]::Round(100 * $available / $total, 1) } else { 0 }
+        SafeToProceed = $safe -and $total -gt 0
+        Message = 'Exact-image readiness across saved replacement images; fresh deletion-capacity checks remain mandatory.'
+    }
+}
+
+Export-ModuleMember -Function Remove-SessionHosts, Remove-VirtualMachine, Remove-ExpiredShutdownVMs, Send-DrainNotification, Remove-SessionHostUserSessions, Test-NewSessionHostsAvailable, Get-ShrReplacementHostNames, Test-SessionHostScalingRelease, Test-ShrRetirementImagesAvailable

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "6985997534358623793"
+      "templateHash": "4439807634314367325"
     }
   },
   "definitions": {
@@ -177,7 +177,11 @@
           "type": "string",
           "nullable": true
         },
-        "fslogixStoragePrefix": {
+        "fslogixProfileStoragePrefix": {
+          "type": "string",
+          "nullable": true
+        },
+        "fslogixOfficeStoragePrefix": {
           "type": "string",
           "nullable": true
         },
@@ -1181,6 +1185,32 @@
             }
           }
         },
+        "requireSubnetResourceId": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "id"
+            },
+            {
+              "type": "bool",
+              "name": "required"
+            },
+            {
+              "type": "string",
+              "name": "parameterName"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(parameters('required'), if(empty(trim(parameters('id'))), fail(format('{0} is required for the selected private endpoints.', parameters('parameterName'))), if(equals(length(__bicep.serviceEndpointSubnetIds(createArray(parameters('id')))), 1), trim(parameters('id')), fail(format('{0} requires a complete subnet resource ID.', parameters('parameterName'))))), '')]"
+          },
+          "metadata": {
+            "description": "Requires and validates a flat subnet resource ID only for an applicable new private endpoint. Does not infer placement or modify subnets.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
+            }
+          }
+        },
         "resolveNetworkAccess": {
           "parameters": [
             {
@@ -1209,6 +1239,30 @@
               "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
             }
           }
+        },
+        "serviceEndpointSubnetIds": {
+          "parameters": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "name": "ids"
+            }
+          ],
+          "output": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "value": "[union(map(parameters('ids'), lambda('id', if(and(and(and(and(and(and(and(and(and(and(equals(length(split(trim(lambdaVariables('id')), '/')), 11), startsWith(toLower(trim(lambdaVariables('id'))), '/subscriptions/')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 3), '')), 'resourcegroups')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 5), '')), 'providers')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 6), '')), 'microsoft.network')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 7), '')), 'virtualnetworks')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 9), '')), 'subnets')), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 2), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 4), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 8), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 10), '')))), toLower(trim(lambdaVariables('id'))), fail('Service endpoint allowlists require complete Microsoft.Network/virtualNetworks/subnets resource IDs.')))), createArray())]"
+          },
+          "metadata": {
+            "description": "Validates subnet resource IDs and deduplicates them case-insensitively. Does not enable service endpoints or change subnets.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
+            }
+          }
         }
       }
     }
@@ -1229,7 +1283,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The Resource Id of the Private DNS Zone where the Private Endpoint (if configured) A record will be registered."
+        "description": "Optional. Existing Blob private DNS zone for both storage private endpoints. Empty omits DNS integration."
       }
     },
     "storageNetworkAccess": {
@@ -1241,35 +1295,41 @@
         "ServiceEndpoint"
       ],
       "metadata": {
-        "description": "Optional. Network access configuration for the artifacts storage account."
+        "description": "Optional. Storage endpoint topology for artifacts and build logs. PrivateEndpoint creates endpoints; public-access policy and allowlists are independent."
       }
     },
     "privateEndpointSubnetResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The ResourceId of the private endpoint subnet."
+        "description": "Conditional. Existing subnet for both storage private endpoints. Required when PrivateEndpoint is selected for either created account."
       }
     },
     "storagePermittedIPs": {
       "type": "array",
+      "items": {
+        "type": "string"
+      },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Array of permitted IPs or IP CIDR blocks that can access the storage account using the Public Endpoint."
+        "description": "Optional. IP addresses or CIDR ranges permitted through the storage public endpoint. Does not control private endpoint placement."
       }
     },
     "paasPublicNetworkAccess": {
       "$ref": "#/definitions/publicNetworkAccessMode",
       "defaultValue": "Auto",
       "metadata": {
-        "description": "Optional. Public-access mode for artifacts and logs storage. Auto preserves legacy network/IP/subnet inference; firewall rules and AzureServices bypass remain configured."
+        "description": "Optional. Public-access mode for artifacts and build logs. Auto preserves main-branch private-endpoint/firewall inference; explicit modes retain independent allowlists."
       }
     },
     "storageServiceEndpointSubnetResourceIds": {
       "type": "array",
+      "items": {
+        "type": "string"
+      },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. An array of subnet resource IDs where Service Endpoints will be created to allow access to the storage account through the public endpoint."
+        "description": "Optional. Existing service-endpoint subnet resource IDs allowed through the storage public endpoint. This deployment never enables endpoints or modifies subnets."
       }
     },
     "tags": {
@@ -1391,20 +1451,25 @@
       },
       {
         "name": "storageVnetRules",
-        "count": "[length(parameters('storageServiceEndpointSubnetResourceIds'))]",
+        "count": "[length(variables('storageSubnetIds'))]",
         "input": {
-          "id": "[parameters('storageServiceEndpointSubnetResourceIds')[copyIndex('storageVnetRules')]]",
+          "id": "[variables('storageSubnetIds')[copyIndex('storageVnetRules')]]",
           "action": "Allow"
         }
       }
     ],
+    "storageCreated": "[or(parameters('deployArtifactsStorageAccount'), parameters('deployBuildLogsStorageAccount'))]",
+    "storagePublicNetworkAccess": "[parameters('paasPublicNetworkAccess')]",
+    "storagePrivateEndpoint": "[equals(parameters('storageNetworkAccess'), 'PrivateEndpoint')]",
+    "storagePrivateEndpointSubnetResourceId": "[__bicep.requireSubnetResourceId(parameters('privateEndpointSubnetResourceId'), and(variables('storageCreated'), variables('storagePrivateEndpoint')), 'privateEndpointSubnetResourceId')]",
+    "blobPrivateDnsZoneResourceId": "[parameters('azureBlobPrivateDnsZoneResourceId')]",
     "naming": "[__bicep.imageManagementNames(parameters('namingConvention'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'location', parameters('location')), parameters('keyManagementGalleryImageVersions'))]",
     "resourceGroupName": "[variables('naming').resourceGroupName]",
     "imageBuildRgName": "[variables('naming').imageBuildResourceGroupName]",
     "artifactsBlobContainerName": "artifacts",
     "galleryName": "[variables('naming').galleryName]",
     "identityName": "[variables('naming').identityName]",
-    "vnetName": "[if(not(empty(parameters('privateEndpointSubnetResourceId'))), split(parameters('privateEndpointSubnetResourceId'), '/')[8], '')]",
+    "vnetName": "[if(not(empty(variables('storagePrivateEndpointSubnetResourceId'))), split(variables('storagePrivateEndpointSubnetResourceId'), '/')[8], '')]",
     "privateEndpointNameConv": "[replace(variables('naming').privateEndpointNameConv, 'VNETID', variables('vnetName'))]",
     "privateEndpointName": "[replace(replace(variables('privateEndpointNameConv'), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('artifactsStorageAccountName'))]",
     "customNetworkInterfaceName": "[replace(replace(replace(variables('naming').privateEndpointNICNameConv, 'VNETID', variables('vnetName')), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('artifactsStorageAccountName'))]",
@@ -1426,7 +1491,8 @@
     "logsPrivateEndpointName": "[replace(replace(variables('privateEndpointNameConv'), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('logsStorageName'))]",
     "logsCustomNetworkInterfaceName": "[replace(replace(replace(variables('naming').privateEndpointNICNameConv, 'VNETID', variables('vnetName')), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('logsStorageName'))]",
     "effectiveStoragePermittedIPs": "[filter(parameters('storagePermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
-    "networkAccess": "[__bicep.resolveNetworkAccess(parameters('paasPublicNetworkAccess'), equals(parameters('storageNetworkAccess'), 'PrivateEndpoint'), or(not(empty(variables('effectiveStoragePermittedIPs'))), not(empty(parameters('storageServiceEndpointSubnetResourceIds')))))]",
+    "storageSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('storageServiceEndpointSubnetResourceIds'))]",
+    "networkAccess": "[__bicep.resolveNetworkAccess(variables('storagePublicNetworkAccess'), variables('storagePrivateEndpoint'), or(not(empty(variables('effectiveStoragePermittedIPs'))), not(empty(variables('storageSubnetIds')))))]",
     "storageNetworkAcls": {
       "bypass": "AzureServices",
       "defaultAction": "[variables('networkAccess').defaultAction]",
@@ -1742,7 +1808,7 @@
       },
       "limits": {
         "deploymentVm": 15,
-        "fslogixStoragePrefix": 13,
+        "fslogixProfileStoragePrefix": 13,
         "uniqueSuffix": 6,
         "defaultUniqueLength": 6,
         "imageManagementStoragePrefix": 5,
@@ -2245,7 +2311,8 @@
         "confidentialDiskPurpose": "confvm{delimiter}customer{delimiter}keys",
         "customerDiskPurpose": "customer{delimiter}keys",
         "doubleEncryptionDiskPurpose": "platform{delimiter}and{delimiter}customer{delimiter}keys",
-        "fslogixStoragePrefix": "fslogix{unique}",
+        "fslogixProfileStoragePrefix": "fslpc{unique}",
+        "fslogixOfficeStoragePrefix": "fsloc{unique}",
         "fslogixKey": "{identifier}-{storagePrefix}##-cmk",
         "vmKey": "{identifier}-vm-cmk",
         "confidentialVmKey": "{identifier}-cvm-cmk",
@@ -2278,9 +2345,9 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
-        "sessionHostMaintenance": "session-host-maintenance",
         "sessionHosts": "session-hosts",
         "sessionHostPolicy": "session-host-policy"
       }
@@ -2745,7 +2812,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10139659775394482390"
+              "templateHash": "12461231352662221557"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -2839,7 +2906,7 @@
               "type": "object",
               "defaultValue": {},
               "metadata": {
-                "description": "Optional. Tags to apply to created resources. Uses standard Azure resource-type tag bag pattern."
+                "description": "Optional. Key-value pairs to apply as tags to the Azure resources."
               }
             },
             "parentResourceId": {
@@ -2949,7 +3016,7 @@
                     "value": "[variables('rotationPolicy')]"
                   },
                   "tags": {
-                    "value": "[variables('parentTag')]"
+                    "value": "[union(variables('parentTag'), coalesce(tryGet(parameters('tags'), 'Microsoft.KeyVault/vaults'), createObject()))]"
                   }
                 },
                 "template": {
@@ -3221,7 +3288,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -3268,7 +3335,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -3393,7 +3460,7 @@
                   "rotationPolicy": "[if(coalesce(tryGet(parameters('diskEncryptionConfigs')[copyIndex()], 'confidentialVMOSDiskEncryption'), false()), createObject('value', createObject()), createObject('value', variables('rotationPolicy')))]",
                   "keyReleasePolicy": "[if(coalesce(tryGet(parameters('diskEncryptionConfigs')[copyIndex()], 'confidentialVMOSDiskEncryption'), false()), createObject('value', createObject('data', variables('cvmKeyReleasePolicy'), 'contentType', 'application/json; charset=utf-8')), createObject('value', createObject()))]",
                   "tags": {
-                    "value": "[variables('parentTag')]"
+                    "value": "[union(variables('parentTag'), coalesce(tryGet(parameters('tags'), 'Microsoft.KeyVault/vaults/keys'), createObject()))]"
                   }
                 },
                 "template": {
@@ -3736,7 +3803,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -3783,7 +3850,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -3909,7 +3976,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -3956,7 +4023,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -4119,7 +4186,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10139659775394482390"
+              "templateHash": "12461231352662221557"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -4213,7 +4280,7 @@
               "type": "object",
               "defaultValue": {},
               "metadata": {
-                "description": "Optional. Tags to apply to created resources. Uses standard Azure resource-type tag bag pattern."
+                "description": "Optional. Key-value pairs to apply as tags to the Azure resources."
               }
             },
             "parentResourceId": {
@@ -4323,7 +4390,7 @@
                     "value": "[variables('rotationPolicy')]"
                   },
                   "tags": {
-                    "value": "[variables('parentTag')]"
+                    "value": "[union(variables('parentTag'), coalesce(tryGet(parameters('tags'), 'Microsoft.KeyVault/vaults'), createObject()))]"
                   }
                 },
                 "template": {
@@ -4595,7 +4662,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -4642,7 +4709,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -4767,7 +4834,7 @@
                   "rotationPolicy": "[if(coalesce(tryGet(parameters('diskEncryptionConfigs')[copyIndex()], 'confidentialVMOSDiskEncryption'), false()), createObject('value', createObject()), createObject('value', variables('rotationPolicy')))]",
                   "keyReleasePolicy": "[if(coalesce(tryGet(parameters('diskEncryptionConfigs')[copyIndex()], 'confidentialVMOSDiskEncryption'), false()), createObject('value', createObject('data', variables('cvmKeyReleasePolicy'), 'contentType', 'application/json; charset=utf-8')), createObject('value', createObject()))]",
                   "tags": {
-                    "value": "[variables('parentTag')]"
+                    "value": "[union(variables('parentTag'), coalesce(tryGet(parameters('tags'), 'Microsoft.KeyVault/vaults/keys'), createObject()))]"
                   }
                 },
                 "template": {
@@ -5110,7 +5177,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -5157,7 +5224,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -5283,7 +5350,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -5330,7 +5397,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -5493,7 +5560,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10139659775394482390"
+              "templateHash": "12461231352662221557"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -5587,7 +5654,7 @@
               "type": "object",
               "defaultValue": {},
               "metadata": {
-                "description": "Optional. Tags to apply to created resources. Uses standard Azure resource-type tag bag pattern."
+                "description": "Optional. Key-value pairs to apply as tags to the Azure resources."
               }
             },
             "parentResourceId": {
@@ -5697,7 +5764,7 @@
                     "value": "[variables('rotationPolicy')]"
                   },
                   "tags": {
-                    "value": "[variables('parentTag')]"
+                    "value": "[union(variables('parentTag'), coalesce(tryGet(parameters('tags'), 'Microsoft.KeyVault/vaults'), createObject()))]"
                   }
                 },
                 "template": {
@@ -5969,7 +6036,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -6016,7 +6083,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -6141,7 +6208,7 @@
                   "rotationPolicy": "[if(coalesce(tryGet(parameters('diskEncryptionConfigs')[copyIndex()], 'confidentialVMOSDiskEncryption'), false()), createObject('value', createObject()), createObject('value', variables('rotationPolicy')))]",
                   "keyReleasePolicy": "[if(coalesce(tryGet(parameters('diskEncryptionConfigs')[copyIndex()], 'confidentialVMOSDiskEncryption'), false()), createObject('value', createObject('data', variables('cvmKeyReleasePolicy'), 'contentType', 'application/json; charset=utf-8')), createObject('value', createObject()))]",
                   "tags": {
-                    "value": "[variables('parentTag')]"
+                    "value": "[union(variables('parentTag'), coalesce(tryGet(parameters('tags'), 'Microsoft.KeyVault/vaults/keys'), createObject()))]"
                   }
                 },
                 "template": {
@@ -6484,7 +6551,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -6531,7 +6598,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -6657,7 +6724,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12871399245494088431"
+                      "templateHash": "11386957120088039996"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
@@ -6704,7 +6771,7 @@
                       "metadata": {
                         "description": "A single role assignment to apply to a specific resource.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../types/roleAssignmentTypes.bicep"
+                          "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                         }
                       }
                     }
@@ -6881,12 +6948,103 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "3600459726864579106"
+              "templateHash": "13363292188005692168"
             },
             "name": "Storage account",
-            "description": "Deploys a storage account with caller-controlled network access, authentication, encryption and optional diagnostics."
+            "description": "Deploys a storage account with caller-controlled network access, authentication, encryption and optional diagnostics; exports Azure Files sizing and SKU resolution."
           },
           "definitions": {
+            "filesConfigurationType": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "skuName": {
+                  "type": "string"
+                },
+                "accessTier": {
+                  "type": "string"
+                },
+                "largeFileSharesState": {
+                  "type": "string"
+                },
+                "provisionedIops": {
+                  "type": "int"
+                },
+                "provisionedThroughputMiBps": {
+                  "type": "int"
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "Resolved Azure Files account and share provisioning settings; empty legacy fields are omitted by consuming modules."
+              }
+            },
+            "networkAclsType": {
+              "type": "object",
+              "properties": {
+                "bypass": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Services allowed to bypass network rules. Comma-separated: AzureServices, Logging, Metrics, None."
+                  }
+                },
+                "defaultAction": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Allow",
+                    "Deny"
+                  ],
+                  "metadata": {
+                    "description": "Default action when no rule matches."
+                  }
+                },
+                "virtualNetworkRules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string",
+                        "allowedValues": [
+                          "Allow"
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "nullable": true
+                },
+                "ipRules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string",
+                        "allowedValues": [
+                          "Allow"
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "nullable": true
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "Storage network access rules covering the default action, bypass services, virtual networks and IP addresses."
+              }
+            },
             "_1.logCategoryType": {
               "type": "object",
               "properties": {
@@ -6984,6 +7142,48 @@
               }
             }
           },
+          "functions": [
+            {
+              "namespace": "__bicep",
+              "members": {
+                "resolveFilesConfiguration": {
+                  "parameters": [
+                    {
+                      "type": "string",
+                      "name": "tier"
+                    },
+                    {
+                      "type": "string",
+                      "name": "redundancy"
+                    },
+                    {
+                      "type": "string",
+                      "name": "billingModel"
+                    },
+                    {
+                      "type": "int",
+                      "name": "capacityGiB"
+                    },
+                    {
+                      "type": "int",
+                      "name": "iops"
+                    },
+                    {
+                      "type": "int",
+                      "name": "throughputMiBps"
+                    }
+                  ],
+                  "output": {
+                    "$ref": "#/definitions/filesConfigurationType",
+                    "value": "[if(and(and(contains(createArray('Standard', 'Premium'), parameters('tier')), contains(createArray('LocallyRedundant', 'ZoneRedundant'), parameters('redundancy'))), contains(createArray('Legacy', 'ProvisionedV2'), parameters('billingModel'))), if(equals(parameters('billingModel'), 'ProvisionedV2'), if(and(and(and(greaterOrEquals(parameters('capacityGiB'), 32), lessOrEquals(parameters('capacityGiB'), 262144)), or(equals(parameters('iops'), 0), and(greaterOrEquals(parameters('iops'), if(equals(parameters('tier'), 'Premium'), 3000, 500)), lessOrEquals(parameters('iops'), if(equals(parameters('tier'), 'Premium'), 102400, 50000))))), or(equals(parameters('throughputMiBps'), 0), and(greaterOrEquals(parameters('throughputMiBps'), if(equals(parameters('tier'), 'Premium'), 100, 60)), lessOrEquals(parameters('throughputMiBps'), if(equals(parameters('tier'), 'Premium'), 10340, 5120))))), createObject('kind', 'FileStorage', 'skuName', format('{0}V2{1}', parameters('tier'), if(equals(parameters('redundancy'), 'ZoneRedundant'), '_ZRS', '_LRS')), 'accessTier', '', 'largeFileSharesState', '', 'provisionedIops', if(not(equals(parameters('iops'), 0)), parameters('iops'), min(if(equals(parameters('tier'), 'Premium'), add(3000, parameters('capacityGiB')), add(1000, div(add(parameters('capacityGiB'), 4), 5))), if(equals(parameters('tier'), 'Premium'), 102400, 50000))), 'provisionedThroughputMiBps', if(not(equals(parameters('throughputMiBps'), 0)), parameters('throughputMiBps'), min(if(equals(parameters('tier'), 'Premium'), add(100, div(add(parameters('capacityGiB'), 9), 10)), add(60, div(add(parameters('capacityGiB'), 49), 50))), if(equals(parameters('tier'), 'Premium'), 10340, 5120)))), fail('Invalid provisioned-v2 Azure Files sizing. Capacity must be 32-262144 GiB; SSD IOPS 3000-102400 and MiB/s 100-10340; HDD IOPS 500-50000 and MiB/s 60-5120. Zero performance values select recommendations.')), if(and(and(and(greaterOrEquals(parameters('capacityGiB'), if(equals(parameters('tier'), 'Premium'), 100, 1)), lessOrEquals(parameters('capacityGiB'), 102400)), equals(parameters('iops'), 0)), equals(parameters('throughputMiBps'), 0)), createObject('kind', if(equals(parameters('tier'), 'Standard'), 'StorageV2', 'FileStorage'), 'skuName', format('{0}{1}', parameters('tier'), if(equals(parameters('redundancy'), 'ZoneRedundant'), '_ZRS', '_LRS')), 'accessTier', if(equals(parameters('tier'), 'Premium'), 'Premium', 'TransactionOptimized'), 'largeFileSharesState', if(equals(parameters('tier'), 'Standard'), 'Enabled', ''), 'provisionedIops', 0, 'provisionedThroughputMiBps', 0), fail('Legacy Azure Files capacity must be 1-102400 GiB (SSD minimum 100 GiB). Explicit IOPS and throughput require ProvisionedV2 billing.'))), fail('Unsupported Azure Files tier, redundancy, or billing model.'))]"
+                  },
+                  "metadata": {
+                    "__bicep_export!": true
+                  }
+                }
+              }
+            }
+          ],
           "parameters": {
             "name": {
               "type": "string",
@@ -7190,7 +7390,7 @@
           "resources": {
             "storageAccount": {
               "type": "Microsoft.Storage/storageAccounts",
-              "apiVersion": "2023-05-01",
+              "apiVersion": "2024-01-01",
               "name": "[parameters('name')]",
               "location": "[parameters('location')]",
               "tags": "[parameters('tags')]",
@@ -7650,7 +7850,7 @@
       ]
     },
     "assetsStoragePrivateEndpoint": {
-      "condition": "[and(parameters('deployArtifactsStorageAccount'), equals(parameters('storageNetworkAccess'), 'PrivateEndpoint'))]",
+      "condition": "[and(parameters('deployArtifactsStorageAccount'), variables('storagePrivateEndpoint'))]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "[format('assetsStoragePrivateEndpoint-{0}', uniqueString('assetsStoragePrivateEndpoint', deployment().name))]",
@@ -7671,7 +7871,7 @@
             "value": "[parameters('location')]"
           },
           "subnetResourceId": {
-            "value": "[parameters('privateEndpointSubnetResourceId')]"
+            "value": "[variables('storagePrivateEndpointSubnetResourceId')]"
           },
           "privateLinkServiceId": {
             "value": "[reference('assetsStorageAccount').outputs.resourceId.value]"
@@ -7679,7 +7879,7 @@
           "groupId": {
             "value": "blob"
           },
-          "privateDNSZoneIds": "[if(not(empty(parameters('azureBlobPrivateDnsZoneResourceId'))), createObject('value', createArray(parameters('azureBlobPrivateDnsZoneResourceId'))), createObject('value', createArray()))]",
+          "privateDNSZoneIds": "[if(not(empty(variables('blobPrivateDnsZoneResourceId'))), createObject('value', createArray(variables('blobPrivateDnsZoneResourceId'))), createObject('value', createArray()))]",
           "tags": {
             "value": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Network/privateEndpoints'), createObject())]"
           }
@@ -7857,7 +8057,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15889666481930604460"
+              "templateHash": "15304571044385485353"
             },
             "name": "Storage account role assignments",
             "description": "Applies deterministic role assignments at an existing storage account in the deployment resource group."
@@ -7904,7 +8104,7 @@
               "metadata": {
                 "description": "A single role assignment to apply to a specific resource.",
                 "__bicep_imported_from!": {
-                  "sourceTemplate": "../../types/roleAssignmentTypes.bicep"
+                  "sourceTemplate": "../../authorization/roleAssignments/types.bicep"
                 }
               }
             }
@@ -8035,12 +8235,103 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "3600459726864579106"
+              "templateHash": "13363292188005692168"
             },
             "name": "Storage account",
-            "description": "Deploys a storage account with caller-controlled network access, authentication, encryption and optional diagnostics."
+            "description": "Deploys a storage account with caller-controlled network access, authentication, encryption and optional diagnostics; exports Azure Files sizing and SKU resolution."
           },
           "definitions": {
+            "filesConfigurationType": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "skuName": {
+                  "type": "string"
+                },
+                "accessTier": {
+                  "type": "string"
+                },
+                "largeFileSharesState": {
+                  "type": "string"
+                },
+                "provisionedIops": {
+                  "type": "int"
+                },
+                "provisionedThroughputMiBps": {
+                  "type": "int"
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "Resolved Azure Files account and share provisioning settings; empty legacy fields are omitted by consuming modules."
+              }
+            },
+            "networkAclsType": {
+              "type": "object",
+              "properties": {
+                "bypass": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Services allowed to bypass network rules. Comma-separated: AzureServices, Logging, Metrics, None."
+                  }
+                },
+                "defaultAction": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Allow",
+                    "Deny"
+                  ],
+                  "metadata": {
+                    "description": "Default action when no rule matches."
+                  }
+                },
+                "virtualNetworkRules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string",
+                        "allowedValues": [
+                          "Allow"
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "nullable": true
+                },
+                "ipRules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string",
+                        "allowedValues": [
+                          "Allow"
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "nullable": true
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "Storage network access rules covering the default action, bypass services, virtual networks and IP addresses."
+              }
+            },
             "_1.logCategoryType": {
               "type": "object",
               "properties": {
@@ -8138,6 +8429,48 @@
               }
             }
           },
+          "functions": [
+            {
+              "namespace": "__bicep",
+              "members": {
+                "resolveFilesConfiguration": {
+                  "parameters": [
+                    {
+                      "type": "string",
+                      "name": "tier"
+                    },
+                    {
+                      "type": "string",
+                      "name": "redundancy"
+                    },
+                    {
+                      "type": "string",
+                      "name": "billingModel"
+                    },
+                    {
+                      "type": "int",
+                      "name": "capacityGiB"
+                    },
+                    {
+                      "type": "int",
+                      "name": "iops"
+                    },
+                    {
+                      "type": "int",
+                      "name": "throughputMiBps"
+                    }
+                  ],
+                  "output": {
+                    "$ref": "#/definitions/filesConfigurationType",
+                    "value": "[if(and(and(contains(createArray('Standard', 'Premium'), parameters('tier')), contains(createArray('LocallyRedundant', 'ZoneRedundant'), parameters('redundancy'))), contains(createArray('Legacy', 'ProvisionedV2'), parameters('billingModel'))), if(equals(parameters('billingModel'), 'ProvisionedV2'), if(and(and(and(greaterOrEquals(parameters('capacityGiB'), 32), lessOrEquals(parameters('capacityGiB'), 262144)), or(equals(parameters('iops'), 0), and(greaterOrEquals(parameters('iops'), if(equals(parameters('tier'), 'Premium'), 3000, 500)), lessOrEquals(parameters('iops'), if(equals(parameters('tier'), 'Premium'), 102400, 50000))))), or(equals(parameters('throughputMiBps'), 0), and(greaterOrEquals(parameters('throughputMiBps'), if(equals(parameters('tier'), 'Premium'), 100, 60)), lessOrEquals(parameters('throughputMiBps'), if(equals(parameters('tier'), 'Premium'), 10340, 5120))))), createObject('kind', 'FileStorage', 'skuName', format('{0}V2{1}', parameters('tier'), if(equals(parameters('redundancy'), 'ZoneRedundant'), '_ZRS', '_LRS')), 'accessTier', '', 'largeFileSharesState', '', 'provisionedIops', if(not(equals(parameters('iops'), 0)), parameters('iops'), min(if(equals(parameters('tier'), 'Premium'), add(3000, parameters('capacityGiB')), add(1000, div(add(parameters('capacityGiB'), 4), 5))), if(equals(parameters('tier'), 'Premium'), 102400, 50000))), 'provisionedThroughputMiBps', if(not(equals(parameters('throughputMiBps'), 0)), parameters('throughputMiBps'), min(if(equals(parameters('tier'), 'Premium'), add(100, div(add(parameters('capacityGiB'), 9), 10)), add(60, div(add(parameters('capacityGiB'), 49), 50))), if(equals(parameters('tier'), 'Premium'), 10340, 5120)))), fail('Invalid provisioned-v2 Azure Files sizing. Capacity must be 32-262144 GiB; SSD IOPS 3000-102400 and MiB/s 100-10340; HDD IOPS 500-50000 and MiB/s 60-5120. Zero performance values select recommendations.')), if(and(and(and(greaterOrEquals(parameters('capacityGiB'), if(equals(parameters('tier'), 'Premium'), 100, 1)), lessOrEquals(parameters('capacityGiB'), 102400)), equals(parameters('iops'), 0)), equals(parameters('throughputMiBps'), 0)), createObject('kind', if(equals(parameters('tier'), 'Standard'), 'StorageV2', 'FileStorage'), 'skuName', format('{0}{1}', parameters('tier'), if(equals(parameters('redundancy'), 'ZoneRedundant'), '_ZRS', '_LRS')), 'accessTier', if(equals(parameters('tier'), 'Premium'), 'Premium', 'TransactionOptimized'), 'largeFileSharesState', if(equals(parameters('tier'), 'Standard'), 'Enabled', ''), 'provisionedIops', 0, 'provisionedThroughputMiBps', 0), fail('Legacy Azure Files capacity must be 1-102400 GiB (SSD minimum 100 GiB). Explicit IOPS and throughput require ProvisionedV2 billing.'))), fail('Unsupported Azure Files tier, redundancy, or billing model.'))]"
+                  },
+                  "metadata": {
+                    "__bicep_export!": true
+                  }
+                }
+              }
+            }
+          ],
           "parameters": {
             "name": {
               "type": "string",
@@ -8344,7 +8677,7 @@
           "resources": {
             "storageAccount": {
               "type": "Microsoft.Storage/storageAccounts",
-              "apiVersion": "2023-05-01",
+              "apiVersion": "2024-01-01",
               "name": "[parameters('name')]",
               "location": "[parameters('location')]",
               "tags": "[parameters('tags')]",
@@ -8886,7 +9219,7 @@
       ]
     },
     "logsStoragePrivateEndpoint": {
-      "condition": "[and(parameters('deployBuildLogsStorageAccount'), equals(parameters('storageNetworkAccess'), 'PrivateEndpoint'))]",
+      "condition": "[and(parameters('deployBuildLogsStorageAccount'), variables('storagePrivateEndpoint'))]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "[format('logsStoragePrivateEndpoint-{0}', uniqueString('logsStoragePrivateEndpoint', deployment().name))]",
@@ -8907,7 +9240,7 @@
             "value": "[parameters('location')]"
           },
           "subnetResourceId": {
-            "value": "[parameters('privateEndpointSubnetResourceId')]"
+            "value": "[variables('storagePrivateEndpointSubnetResourceId')]"
           },
           "privateLinkServiceId": {
             "value": "[reference('logsStorageAccount').outputs.resourceId.value]"
@@ -8915,7 +9248,7 @@
           "groupId": {
             "value": "blob"
           },
-          "privateDNSZoneIds": "[if(not(empty(parameters('azureBlobPrivateDnsZoneResourceId'))), createObject('value', createArray(parameters('azureBlobPrivateDnsZoneResourceId'))), createObject('value', createArray()))]",
+          "privateDNSZoneIds": "[if(not(empty(variables('blobPrivateDnsZoneResourceId'))), createObject('value', createArray(variables('blobPrivateDnsZoneResourceId'))), createObject('value', createArray()))]",
           "tags": {
             "value": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Network/privateEndpoints'), createObject())]"
           }
@@ -9093,7 +9426,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15889666481930604460"
+              "templateHash": "15304571044385485353"
             },
             "name": "Storage account role assignments",
             "description": "Applies deterministic role assignments at an existing storage account in the deployment resource group."
@@ -9140,7 +9473,7 @@
               "metadata": {
                 "description": "A single role assignment to apply to a specific resource.",
                 "__bicep_imported_from!": {
-                  "sourceTemplate": "../../types/roleAssignmentTypes.bicep"
+                  "sourceTemplate": "../../authorization/roleAssignments/types.bicep"
                 }
               }
             }

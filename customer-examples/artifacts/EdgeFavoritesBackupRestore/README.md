@@ -306,7 +306,8 @@ restore. The restoration form uses matching Edge-inspired blue/cyan/teal/green
 gradients and flowing shapes, with its own window
 icon. Banner text remains actual Windows labels rather than text embedded in the
 image; high-contrast mode uses system colors and omits the decorative banner.
-The form keeps its existing window dimensions, with a scrollable favorites tree.
+The form sizes its client area to keep the preparation instructions fully inside
+the window with a 15-pixel margin, alongside a scrollable favorites tree.
 
 Original artwork is bundled under `scripts\assets` and staged into the protected
 `%ProgramData%\EdgeFavoritesBackupRestore\assets` directory. Copy the complete package

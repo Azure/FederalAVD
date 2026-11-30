@@ -14,13 +14,13 @@
     "paasPublicNetworkAccess": {
       "value": "EnabledWithRestrictions"
     },
-    "storageAllowSharedKeyAccess": {
-      "value": false
-    },
     "storageServiceEndpointSubnetResourceIds": {
       "value": [
         "/subscriptions/<subscriptionId>/resourceGroups/<networkResourceGroup>/providers/Microsoft.Network/virtualNetworks/<vnetName>/subnets/<subnetName>"
       ]
+    },
+    "storageAllowSharedKeyAccess": {
+      "value": false
     },
     "tags": {
       "value": {}

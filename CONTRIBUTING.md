@@ -83,9 +83,17 @@ parameter, target context, optional name overrides and complete resource-module 
 2. Edit Bicep sources, not generated ARM JSON. Rebuild affected tracked ARM files,
    including generated-template dependencies in the order specified by the
    [Bicep skill](.github/skills/federalavd-bicep-maintenance/SKILL.md).
+   Keep existing file-level `metadata` declarations together at the top, before
+   `targetScope`, imports, and other declarations. This is a repository convention,
+   not a language requirement; [Bicep declaration order](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/file#bicep-format)
+   does not affect deployment behavior.
 3. Keep public contracts stable unless a breaking change is intentional and
    documented. Update affected Portal forms, reference parameters, tests, and
    deployment documentation together.
+   Keep each deployment solution's overview and entry links in its `README.md`;
+   place detailed guides in its local `docs/` folder. Module and script-folder
+   READMEs remain beside their code. Cross-solution guidance stays in the repository
+   `docs/` folder. Rebase inbound and outbound links whenever a guide moves.
 4. Keep PowerShell scripts ASCII-only. Follow the authoritative-source and live
    behavior verification requirements in the relevant Windows policy or KQL skill;
    an existing registry value or query is not proof of correctness.
@@ -108,12 +116,20 @@ Import-Module Pester -RequiredVersion 5.7.1
 Invoke-Pester -Path tests\HostPool.Tests.ps1
 
 # For changes affecting generated templates and publication size:
-Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\HostPoolOrchestratorSize.Tests.ps1
+Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\HostPool.OrchestratorSize.Tests.ps1
 
 git diff --check
 ```
 
 ### Pester tests in VS Code
+
+Name focused suites `Component.Area.Tests.ps1` (for example,
+`HostPool.Networking.Tests.ps1` or `FSLogix.Backup.Tests.ps1`) and broad component
+suites `Component.Tests.ps1`. Reuse the existing component prefix; cross-solution
+contracts use `Deployments` or `SharedModules`, and artifact suites use `Artifacts`.
+Keep acronyms uppercase (`VM`, `UI`, `UWP`, `URL`) and preserve product spelling
+such as `FSLogix`. Shared helper scripts retain their `TestHelpers.ps1` suffix,
+without `.Tests.ps1`, so Pester does not discover them as suites.
 
 The repository test suite uses Pester 5.7.1. The validated local environment is
 Windows with PowerShell 7.6. Tests that compile templates require Azure CLI and

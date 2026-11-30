@@ -136,7 +136,7 @@ new shared adapter or a separate naming engine.
 <details>
 <summary>Function App: a names bundle and optional overrides</summary>
 
-This example calls the existing [shared Function App module](../deployments/shared/modules/resourceModules/functionApp/functionApp.bicep).
+This example calls the existing [shared Function App orchestration](../deployments/shared/modules/orchestration/functionApp/functionApp.bicep).
 Before deployment, supply:
 
 - An existing compatible Windows App Service plan in the target region.
@@ -167,10 +167,10 @@ param logAnalyticsWorkspaceResourceId string
 param privateLinkScopeResourceId string
 param functionAppDelegatedSubnetResourceId string
 param privateEndpointSubnetResourceId string
-param azureBlobPrivateDnsZoneResourceId string
-param azureQueuePrivateDnsZoneResourceId string
-param azureTablePrivateDnsZoneResourceId string
-param azureFunctionAppPrivateDnsZoneResourceId string
+param blobPrivateDnsZoneResourceId string
+param queuePrivateDnsZoneResourceId string
+param tablePrivateDnsZoneResourceId string
+param websitesPrivateDnsZoneResourceId string
 
 @description('Optional. Complete Function App name. Leave empty to generate.')
 param functionAppNameOverride string = ''
@@ -185,7 +185,7 @@ var names = functionAppNames(namingConvention, '<purpose>', context, {
   functionAppName: functionAppNameOverride
 })
 
-module app '../../shared/modules/resourceModules/functionApp/functionApp.bicep' = {
+module app '../../shared/modules/orchestration/functionApp/functionApp.bicep' = {
   params: {
     functionAppName: names.functionAppName
     storageAccountName: names.storageAccountName
@@ -199,13 +199,16 @@ module app '../../shared/modules/resourceModules/functionApp/functionApp.bicep' 
     enableApplicationInsights: true
     privateLinkScopeResourceId: privateLinkScopeResourceId
     functionAppDelegatedSubnetResourceId: functionAppDelegatedSubnetResourceId
-    privateEndpoint: true
-    privateEndpointSubnetResourceId: privateEndpointSubnetResourceId
-    azureBlobPrivateDnsZoneResourceId: azureBlobPrivateDnsZoneResourceId
-    azureQueuePrivateDnsZoneResourceId: azureQueuePrivateDnsZoneResourceId
-    azureTablePrivateDnsZoneResourceId: azureTablePrivateDnsZoneResourceId
-    azureFunctionAppPrivateDnsZoneResourceId: azureFunctionAppPrivateDnsZoneResourceId
-    paasPublicNetworkAccess: 'Disabled'
+    storagePrivateEndpoint: true
+    functionAppPrivateEndpoint: true
+    storagePrivateEndpointSubnetResourceId: privateEndpointSubnetResourceId
+    functionAppPrivateEndpointSubnetResourceId: privateEndpointSubnetResourceId
+    blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
+    queuePrivateDnsZoneResourceId: queuePrivateDnsZoneResourceId
+    tablePrivateDnsZoneResourceId: tablePrivateDnsZoneResourceId
+    websitesPrivateDnsZoneResourceId: websitesPrivateDnsZoneResourceId
+    storagePublicNetworkAccess: 'Disabled'
+    functionAppPublicNetworkAccess: 'Disabled'
     keyManagementStorageAccounts: 'PlatformManaged'
     encryptionKeyName: ''
     encryptionKeyVaultResourceId: ''
@@ -413,7 +416,8 @@ Key abbreviations:
   "imageManagementStoragePrefix": "",
   "vmsLocationAbbreviation": "",
   "cpLocationAbbreviation":  "",
-  "fslogixStoragePrefix":    "",
+  "fslogixProfileStoragePrefix":    "",
+  "fslogixOfficeStoragePrefix": "",
   "resourceTypeCodes":       {}
 }
 ```
@@ -433,7 +437,8 @@ Key abbreviations:
 | `imageManagementStoragePrefix` | `string` | No | Shared prefix for Image Management artifacts and build-logs storage accounts. Use 1-5 lowercase letters or numbers. The generated names append `imgassets` or `imglogs`, a deterministic 6-character uniqueness token, and the location abbreviation. When this prefix is used, a custom location abbreviation cannot exceed 4 characters. Leave blank to derive names from the standard Image Management storage naming pattern. |
 | `vmsLocationAbbreviation` | `string` | No | Override for the session hosts (VMs) region abbreviation. Leave blank to auto-derive from the deployment location. |
 | `cpLocationAbbreviation` | `string` | No | Override for the control plane region abbreviation. Leave blank to auto-derive. |
-| `fslogixStoragePrefix` | `string` | No | Custom prefix for FSLogix storage accounts (≤ 13 lowercase alphanumeric characters, no hyphens). Leave blank to use the auto-derived prefix `fslogix{unique}`. |
+| `fslogixProfileStoragePrefix` | `string` | No | Custom prefix for Profile storage accounts (≤ 13 lowercase alphanumeric characters, no hyphens). Leave blank to use `fslpc{unique}`. Preserve the original prefix when redeploying existing accounts. |
+| `fslogixOfficeStoragePrefix` | `string` | No | Custom prefix for separate Office storage accounts (≤ 13 lowercase alphanumeric characters, no hyphens). Leave blank to use `fsloc{unique}` with the same scope seed as Profile accounts. It must differ from the Profile prefix. |
 | `resourceTypeCodes` | `object` | No | Per-resource-type abbreviation overrides. Keys must match the abbreviation file (e.g., `keyVaults`, `virtualMachines`). Values replace the default abbreviation for that type only. |
 
 Deployment parameters and the public API use the shared `namingConventionConfig`
@@ -966,7 +971,7 @@ There is no synchronization script or hidden Portal policy snapshot. After chang
 the native policy, update any corresponding literals and run the drift checks:
 
 ```powershell
-Invoke-Pester -Path tests\Naming.Tests.ps1,tests\NamingBundles.Tests.ps1,tests\IdentifierNaming.Tests.ps1
+Invoke-Pester -Path tests\Naming.Tests.ps1,tests\Naming.Bundles.Tests.ps1,tests\Naming.Identifier.Tests.ps1
 ```
 
 Tests evaluate the exported policy with Bicep, then check component order,
@@ -1060,10 +1065,23 @@ an existing hosting-plan resource ID still bypasses plan creation.
 For example, identifier `finance`, region `use` and illustrative hash `abc123`
 produce `fa-avd-finance-shr-abc123-use`, `saavdfinanceshrabc123use`,
 `appi-avd-finance-shr-use`, and `uai-avd-finance-shr-storage-cmk-use`.
-The shared plan is `asp-avd-shr-use`. Generated storage must fit 24 characters;
-provide `storageAccountNameOverride` if the complete name is too long. Bundle
-overrides are applied before default generation, so this escape path does not
-evaluate an invalid default. Image Management and generated FSLogix prefixes
+The shared plan is `asp-avd-shr-use`. The Function App bundle preserves valid
+generated names. If generated Storage exceeds 24 characters, it compacts only
+the readable identifier to fit, retaining a trailing application-purpose token
+when space permits. Both app and Storage then use the same six-character hash
+seeded by the scope plus the full application identifier; the app retains its
+complete readable identifier. With identifier `entkerbhyb-22-shr` and region
+`usw2`, the pair becomes `fa-avd-entkerbhyb-22-shr-<hash>-usw2` and
+`saavdentkershr<hash>usw2` (24 characters).
+The direct `resourceNameForType` API remains strict: it never compacts names.
+Fixed components leaving no identifier budget still require shorter convention
+values or a Storage override.
+
+Compaction changes both generated names' hashes. Existing infrastructure that
+previously used an overlength naming recipe must retain its names via explicit
+overrides to avoid creating a new pair. Storage overrides bypass compaction and
+keep the generated app's legacy scope hash; app overrides are authoritative.
+Image Management and generated FSLogix prefixes
 use the common scope hash too, while retaining their specialized readable
 patterns. Per-build IDs and private-endpoint VNet shortening have separate
 lifecycles and are not stable service-scope hashes.

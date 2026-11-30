@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "12745314995087139709"
+      "templateHash": "11207102879901733405"
     }
   },
   "definitions": {
@@ -124,7 +124,11 @@
           "type": "string",
           "nullable": true
         },
-        "fslogixStoragePrefix": {
+        "fslogixProfileStoragePrefix": {
+          "type": "string",
+          "nullable": true
+        },
+        "fslogixOfficeStoragePrefix": {
           "type": "string",
           "nullable": true
         },
@@ -1219,6 +1223,61 @@
     {
       "namespace": "__bicep",
       "members": {
+        "requireSubnetResourceId": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "id"
+            },
+            {
+              "type": "bool",
+              "name": "required"
+            },
+            {
+              "type": "string",
+              "name": "parameterName"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(parameters('required'), if(empty(trim(parameters('id'))), fail(format('{0} is required for the selected private endpoints.', parameters('parameterName'))), if(equals(length(_4.serviceEndpointSubnetIds(createArray(parameters('id')))), 1), trim(parameters('id')), fail(format('{0} requires a complete subnet resource ID.', parameters('parameterName'))))), '')]"
+          },
+          "metadata": {
+            "description": "Requires and validates a flat subnet resource ID only for an applicable new private endpoint. Does not infer placement or modify subnets.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../shared/modules/orchestration/networking/scenarios.bicep"
+            }
+          }
+        },
+        "resolveNetworkAccess": {
+          "parameters": [
+            {
+              "$ref": "#/definitions/publicNetworkAccessMode",
+              "name": "mode"
+            },
+            {
+              "type": "bool",
+              "name": "privateEndpoint"
+            },
+            {
+              "type": "bool",
+              "name": "hasRules"
+            }
+          ],
+          "output": {
+            "type": "object",
+            "value": {
+              "publicNetworkAccess": "[if(or(equals(parameters('mode'), 'Disabled'), and(and(equals(parameters('mode'), 'Auto'), parameters('privateEndpoint')), not(parameters('hasRules')))), 'Disabled', 'Enabled')]",
+              "defaultAction": "[if(or(equals(parameters('mode'), 'Enabled'), and(and(equals(parameters('mode'), 'Auto'), not(parameters('privateEndpoint'))), not(parameters('hasRules')))), 'Allow', 'Deny')]"
+            }
+          },
+          "metadata": {
+            "description": "Resolves publicNetworkAccess and firewall defaultAction without modifying configured rules or service exceptions.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
+            }
+          }
+        },
         "sharedServicesNames": {
           "parameters": [
             {
@@ -1242,6 +1301,35 @@
             "description": "Names Shared Services resources using the effective owning scope and explicit name overrides. Shared vaults never depend on a host-pool identifier.",
             "__bicep_imported_from!": {
               "sourceTemplate": "../shared/modules/orchestration/naming/naming.bicep"
+            }
+          }
+        }
+      }
+    },
+    {
+      "namespace": "_4",
+      "members": {
+        "serviceEndpointSubnetIds": {
+          "parameters": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "name": "ids"
+            }
+          ],
+          "output": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "value": "[union(map(parameters('ids'), lambda('id', if(and(and(and(and(and(and(and(and(and(and(equals(length(split(trim(lambdaVariables('id')), '/')), 11), startsWith(toLower(trim(lambdaVariables('id'))), '/subscriptions/')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 3), '')), 'resourcegroups')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 5), '')), 'providers')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 6), '')), 'microsoft.network')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 7), '')), 'virtualnetworks')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 9), '')), 'subnets')), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 2), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 4), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 8), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 10), '')))), toLower(trim(lambdaVariables('id'))), fail('Service endpoint allowlists require complete Microsoft.Network/virtualNetworks/subnets resource IDs.')))), createArray())]"
+          },
+          "metadata": {
+            "description": "Validates subnet resource IDs and deduplicates them case-insensitively. Does not enable service endpoints or change subnets.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
             }
           }
         }
@@ -1353,16 +1441,16 @@
     },
     "privateEndpoint": {
       "type": "bool",
-      "defaultValue": false,
+      "defaultValue": true,
       "metadata": {
-        "description": "Optional. Deploy private endpoints for the Key Vaults. Public access is controlled separately by paasPublicNetworkAccess."
+        "description": "Optional. Deploy private endpoints for the Key Vaults; enabled by default. Public access is controlled separately by paasPublicNetworkAccess."
       }
     },
     "privateEndpointSubnetResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. The resource ID of the subnet for Key Vault private endpoints. Required when privateEndpoint is true."
+        "description": "Conditional. Existing subnet for selected Key Vault and Backup private endpoints. Required when either endpoint family is enabled."
       }
     },
     "azureKeyVaultPrivateDnsZoneResourceId": {
@@ -1381,9 +1469,19 @@
     },
     "paasPublicNetworkAccess": {
       "$ref": "#/definitions/publicNetworkAccessMode",
-      "defaultValue": "Auto",
+      "defaultValue": "Disabled",
       "metadata": {
-        "description": "Optional. Public-access mode for newly deployed Key Vaults. Auto preserves legacy behavior; IP rules remain configured and AzureServices bypass still applies."
+        "description": "Optional. Public-access mode for newly deployed Key Vaults; Disabled by default. Explicit Auto preserves legacy inference. IP rules and AzureServices bypass remain configured."
+      }
+    },
+    "keyVaultServiceEndpointSubnetResourceIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Optional. Allowed subnet IDs for both new Key Vaults. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults."
       }
     },
     "deployMonitoring": {
@@ -1612,6 +1710,24 @@
         "description": "Optional. Time zone used by the shared Azure Files snapshot backup policy."
       }
     },
+    "backupPrivateEndpoint": {
+      "type": "bool",
+      "defaultValue": "[parameters('privateEndpoint')]",
+      "metadata": {
+        "description": "Optional. Deploy a private endpoint for a newly created Backup vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true)."
+      }
+    },
+    "backupPublicNetworkAccess": {
+      "type": "string",
+      "allowedValues": [
+        "Disabled",
+        "Enabled"
+      ],
+      "defaultValue": "[if(parameters('backupPrivateEndpoint'), 'Disabled', 'Enabled')]",
+      "metadata": {
+        "description": "Optional. Public access for a newly created Backup vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists."
+      }
+    },
     "azureBackupPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
@@ -1679,6 +1795,10 @@
     "createEncryptionKeyVault": "[and(parameters('deployEncryptionKeyVault'), empty(parameters('existingEncryptionKeyVaultResourceId')))]",
     "createFSLogixBackupVault": "[and(parameters('deployFSLogixBackupVault'), empty(parameters('existingFSLogixBackupVaultResourceId')))]",
     "deployOperationsResourceGroup": "[or(or(variables('createSecretsKeyVault'), variables('createEncryptionKeyVault')), variables('createFSLogixBackupVault'))]",
+    "keyVaultNetworkAccess": "[__bicep.resolveNetworkAccess(parameters('paasPublicNetworkAccess'), parameters('privateEndpoint'), or(not(empty(filter(parameters('permittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip')))))))), not(empty(parameters('keyVaultServiceEndpointSubnetResourceIds')))))]",
+    "keyVaultPublicNetworkAccess": "[if(equals(variables('keyVaultNetworkAccess').publicNetworkAccess, 'Disabled'), 'Disabled', if(equals(variables('keyVaultNetworkAccess').defaultAction, 'Deny'), 'EnabledWithRestrictions', 'Enabled'))]",
+    "operationsPrivateEndpointSubnetResourceId": "[__bicep.requireSubnetResourceId(parameters('privateEndpointSubnetResourceId'), or(and(or(variables('createSecretsKeyVault'), variables('createEncryptionKeyVault')), parameters('privateEndpoint')), and(variables('createFSLogixBackupVault'), parameters('backupPrivateEndpoint'))), 'privateEndpointSubnetResourceId')]",
+    "backupDnsConfigurationIsValid": "[if(or(or(not(variables('createFSLogixBackupVault')), not(parameters('backupPrivateEndpoint'))), and(and(not(empty(trim(parameters('azureBackupPrivateDnsZoneResourceId')))), not(empty(trim(parameters('azureBlobPrivateDnsZoneResourceId'))))), not(empty(trim(parameters('azureQueuePrivateDnsZoneResourceId')))))), true(), fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.'))]",
     "naming": "[__bicep.sharedServicesNames(parameters('namingConvention'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'location', parameters('location')), createObject('consolidatedResourceGroupName', parameters('consolidatedResourceGroupName'), 'secretsKeyVaultName', parameters('secretsKeyVaultNameOverride'), 'encryptionKeyVaultName', parameters('encryptionKeyVaultNameOverride'), 'controlPlaneResourceGroupName', parameters('avdControlPlaneResourceGroupNameOverride'), 'workspaceName', parameters('avdWorkspaceNameOverride'), 'globalFeedResourceGroupName', parameters('globalFeedResourceGroupNameOverride'), 'globalFeedWorkspaceName', parameters('globalFeedWorkspaceNameOverride')))]",
     "operationsResourceGroupName": "[variables('naming').operationsResourceGroupName]",
     "monitoringResourceGroupName": "[variables('naming').monitoringResourceGroupName]",
@@ -2006,7 +2126,7 @@
       },
       "limits": {
         "deploymentVm": 15,
-        "fslogixStoragePrefix": 13,
+        "fslogixProfileStoragePrefix": 13,
         "uniqueSuffix": 6,
         "defaultUniqueLength": 6,
         "imageManagementStoragePrefix": 5,
@@ -2509,7 +2629,8 @@
         "confidentialDiskPurpose": "confvm{delimiter}customer{delimiter}keys",
         "customerDiskPurpose": "customer{delimiter}keys",
         "doubleEncryptionDiskPurpose": "platform{delimiter}and{delimiter}customer{delimiter}keys",
-        "fslogixStoragePrefix": "fslogix{unique}",
+        "fslogixProfileStoragePrefix": "fslpc{unique}",
+        "fslogixOfficeStoragePrefix": "fsloc{unique}",
         "fslogixKey": "{identifier}-{storagePrefix}##-cmk",
         "vmKey": "{identifier}-vm-cmk",
         "confidentialVmKey": "{identifier}-cvm-cmk",
@@ -2542,9 +2663,9 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
-        "sessionHostMaintenance": "session-host-maintenance",
         "sessionHosts": "session-hosts",
         "sessionHostPolicy": "session-host-policy"
       }
@@ -5057,13 +5178,13 @@
           "encryptionKeyVaultRetentionInDays": {
             "value": "[parameters('encryptionKeyVaultRetentionInDays')]"
           },
-          "privateEndpoint": {
+          "keyVaultPrivateEndpoint": {
             "value": "[parameters('privateEndpoint')]"
           },
-          "privateEndpointSubnetResourceId": {
-            "value": "[parameters('privateEndpointSubnetResourceId')]"
+          "keyVaultPrivateEndpointSubnetResourceId": {
+            "value": "[variables('operationsPrivateEndpointSubnetResourceId')]"
           },
-          "azureKeyVaultPrivateDnsZoneResourceId": {
+          "vaultPrivateDnsZoneResourceId": {
             "value": "[parameters('azureKeyVaultPrivateDnsZoneResourceId')]"
           },
           "privateEndpointNameConv": {
@@ -5072,11 +5193,14 @@
           "privateEndpointNICNameConv": {
             "value": "[variables('privateEndpointNICNameConv')]"
           },
-          "permittedIPs": {
+          "keyVaultPermittedIPs": {
             "value": "[parameters('permittedIPs')]"
           },
-          "paasPublicNetworkAccess": {
-            "value": "[parameters('paasPublicNetworkAccess')]"
+          "keyVaultServiceEndpointSubnetResourceIds": {
+            "value": "[parameters('keyVaultServiceEndpointSubnetResourceIds')]"
+          },
+          "keyVaultPublicNetworkAccess": {
+            "value": "[variables('keyVaultPublicNetworkAccess')]"
           },
           "logAnalyticsWorkspaceResourceId": "[if(parameters('deployMonitoring'), createObject('value', reference('monitoring').outputs.logAnalyticsWorkspaceResourceId.value), createObject('value', parameters('existingLogAnalyticsWorkspaceResourceId')))]",
           "tags": {
@@ -5091,13 +5215,13 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "1727531124347487297"
+              "templateHash": "2965668138654334760"
             },
             "name": "Shared Key Vault orchestration",
             "description": "Deploys optional credential and encryption vaults in an existing resource group, with optional credential secrets, diagnostics, firewall allowances, and private endpoints."
           },
           "definitions": {
-            "publicNetworkAccessMode": {
+            "_2.publicNetworkAccessMode": {
               "type": "string",
               "allowedValues": [
                 "Auto",
@@ -5107,6 +5231,20 @@
               ],
               "metadata": {
                 "description": "Public endpoint mode. Auto preserves legacy private-endpoint/firewall inference and is not offered in Portal forms.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "../networking/functions.bicep"
+                }
+              }
+            },
+            "servicePublicNetworkAccessMode": {
+              "type": "string",
+              "allowedValues": [
+                "Disabled",
+                "Enabled",
+                "EnabledWithRestrictions"
+              ],
+              "metadata": {
+                "description": "Explicit service-family public endpoint policy. Independent of private endpoints and allowlists.",
                 "__bicep_imported_from!": {
                   "sourceTemplate": "../networking/functions.bicep"
                 }
@@ -5150,7 +5288,7 @@
                 "resolveNetworkAccess": {
                   "parameters": [
                     {
-                      "$ref": "#/definitions/publicNetworkAccessMode",
+                      "$ref": "#/definitions/_2.publicNetworkAccessMode",
                       "name": "mode"
                     },
                     {
@@ -5171,6 +5309,30 @@
                   },
                   "metadata": {
                     "description": "Resolves publicNetworkAccess and firewall defaultAction without modifying configured rules or service exceptions.",
+                    "__bicep_imported_from!": {
+                      "sourceTemplate": "../networking/functions.bicep"
+                    }
+                  }
+                },
+                "serviceEndpointSubnetIds": {
+                  "parameters": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "name": "ids"
+                    }
+                  ],
+                  "output": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "value": "[union(map(parameters('ids'), lambda('id', if(and(and(and(and(and(and(and(and(and(and(equals(length(split(trim(lambdaVariables('id')), '/')), 11), startsWith(toLower(trim(lambdaVariables('id'))), '/subscriptions/')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 3), '')), 'resourcegroups')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 5), '')), 'providers')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 6), '')), 'microsoft.network')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 7), '')), 'virtualnetworks')), equals(toLower(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 9), '')), 'subnets')), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 2), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 4), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 8), '')))), not(empty(coalesce(tryGet(split(trim(lambdaVariables('id')), '/'), 10), '')))), toLower(trim(lambdaVariables('id'))), fail('Service endpoint allowlists require complete Microsoft.Network/virtualNetworks/subnets resource IDs.')))), createArray())]"
+                  },
+                  "metadata": {
+                    "description": "Validates subnet resource IDs and deduplicates them case-insensitively. Does not enable service endpoints or change subnets.",
                     "__bicep_imported_from!": {
                       "sourceTemplate": "../networking/functions.bicep"
                     }
@@ -5215,7 +5377,7 @@
                 "description": "Required. Azure region for both vaults, independent of resource group metadata location. Private endpoints use their subnet virtual network region."
               }
             },
-            "azureKeyVaultPrivateDnsZoneResourceId": {
+            "vaultPrivateDnsZoneResourceId": {
               "type": "string",
               "defaultValue": "",
               "metadata": {
@@ -5277,14 +5439,14 @@
                 "description": "Optional. Resource ID of an existing Log Analytics workspace; empty omits optional diagnostic settings."
               }
             },
-            "privateEndpoint": {
+            "keyVaultPrivateEndpoint": {
               "type": "bool",
               "defaultValue": false,
               "metadata": {
-                "description": "Optional. Whether to create private endpoints. Public access is controlled separately by paasPublicNetworkAccess."
+                "description": "Optional. Whether to create Key Vault private endpoints. Public access is controlled separately by keyVaultPublicNetworkAccess."
               }
             },
-            "privateEndpointSubnetResourceId": {
+            "keyVaultPrivateEndpointSubnetResourceId": {
               "type": "string",
               "defaultValue": "",
               "metadata": {
@@ -5309,7 +5471,7 @@
               "type": "object",
               "defaultValue": {},
               "metadata": {
-                "description": "Optional. Tag bags keyed by Azure resource type; each bag is applied to resources of that type."
+                "description": "Optional. Key-value pairs to apply as tags to the Azure resources."
               }
             },
             "virtualMachineAdminPassword": {
@@ -5348,18 +5510,28 @@
                 "description": "Optional. Soft delete retention days specifically for the Encryption Key Vault. Defaults to keyVaultRetentionInDays."
               }
             },
-            "permittedIPs": {
+            "keyVaultPermittedIPs": {
               "type": "array",
               "defaultValue": [],
               "metadata": {
                 "description": "Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of all Key Vaults deployed by this module."
               }
             },
-            "paasPublicNetworkAccess": {
-              "$ref": "#/definitions/publicNetworkAccessMode",
-              "defaultValue": "Auto",
+            "keyVaultServiceEndpointSubnetResourceIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "defaultValue": [],
               "metadata": {
-                "description": "Optional. Public-access mode for both vaults. Auto preserves legacy behavior; configured IP rules and AzureServices bypass are retained in all modes."
+                "description": "Optional. Allowed subnet IDs for both new vaults with existing Microsoft.KeyVault service endpoints. Does not modify subnets."
+              }
+            },
+            "keyVaultPublicNetworkAccess": {
+              "$ref": "#/definitions/servicePublicNetworkAccessMode",
+              "defaultValue": "Disabled",
+              "metadata": {
+                "description": "Optional. One explicit public-access policy for both newly created vaults. IP/subnet rules and AzureServices bypass are retained in all modes."
               }
             }
           },
@@ -5372,27 +5544,38 @@
                   "value": "[variables('effectivePermittedIPs')[copyIndex('ipRules')]]",
                   "action": "Allow"
                 }
+              },
+              {
+                "name": "keyVaultVnetRules",
+                "count": "[length(variables('keyVaultSubnetIds'))]",
+                "input": {
+                  "id": "[variables('keyVaultSubnetIds')[copyIndex('keyVaultVnetRules')]]",
+                  "ignoreMissingVnetServiceEndpoint": false
+                }
               }
             ],
-            "privateEndpointVnetName": "[if(and(not(empty(parameters('privateEndpointSubnetResourceId'))), parameters('privateEndpoint')), split(parameters('privateEndpointSubnetResourceId'), '/')[8], '')]",
+            "privateEndpointVnetName": "[if(and(not(empty(parameters('keyVaultPrivateEndpointSubnetResourceId'))), parameters('keyVaultPrivateEndpoint')), split(parameters('keyVaultPrivateEndpointSubnetResourceId'), '/')[8], '')]",
             "secretList": "[union(if(not(empty(parameters('domainJoinUserPassword'))), createArray(createObject('name', 'DomainJoinUserPassword', 'value', parameters('domainJoinUserPassword'))), createArray()), if(not(empty(parameters('domainJoinUserPrincipalName'))), createArray(createObject('name', 'DomainJoinUserPrincipalName', 'value', parameters('domainJoinUserPrincipalName'))), createArray()), if(not(empty(parameters('virtualMachineAdminPassword'))), createArray(createObject('name', 'VirtualMachineAdminPassword', 'value', parameters('virtualMachineAdminPassword'))), createArray()), if(not(empty(parameters('virtualMachineAdminUserName'))), createArray(createObject('name', 'VirtualMachineAdminUserName', 'value', parameters('virtualMachineAdminUserName'))), createArray()))]",
             "deploySecretsKv": "[parameters('deploySecretsKeyVault')]",
-            "deploySecretsKvPe": "[and(and(variables('deploySecretsKv'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId'))))]",
-            "deployEncryptionKvPe": "[and(and(parameters('deployEncryptionKeyVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId'))))]",
+            "deploySecretsKvPe": "[and(and(variables('deploySecretsKv'), parameters('keyVaultPrivateEndpoint')), not(empty(parameters('keyVaultPrivateEndpointSubnetResourceId'))))]",
+            "deployEncryptionKvPe": "[and(and(parameters('deployEncryptionKeyVault'), parameters('keyVaultPrivateEndpoint')), not(empty(parameters('keyVaultPrivateEndpointSubnetResourceId'))))]",
             "deployKeyVaultPrivateEndpoint": "[or(variables('deploySecretsKvPe'), variables('deployEncryptionKvPe'))]",
-            "effectivePermittedIPs": "[filter(parameters('permittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
-            "networkAccess": "[__bicep.resolveNetworkAccess(parameters('paasPublicNetworkAccess'), parameters('privateEndpoint'), not(empty(variables('effectivePermittedIPs'))))]",
+            "effectivePermittedIPs": "[filter(parameters('keyVaultPermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
+            "keyVaultSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('keyVaultServiceEndpointSubnetResourceIds'))]",
+            "networkAccess": "[__bicep.resolveNetworkAccess(parameters('keyVaultPublicNetworkAccess'), parameters('keyVaultPrivateEndpoint'), or(not(empty(variables('effectivePermittedIPs'))), not(empty(variables('keyVaultSubnetIds')))))]",
             "secretsKvPublicNetworkAccess": "[variables('networkAccess').publicNetworkAccess]",
             "encryptionKvPublicNetworkAccess": "[variables('networkAccess').publicNetworkAccess]",
             "secretsKvNetworkAcls": {
               "bypass": "AzureServices",
               "defaultAction": "[variables('networkAccess').defaultAction]",
-              "ipRules": "[variables('ipRules')]"
+              "ipRules": "[variables('ipRules')]",
+              "virtualNetworkRules": "[variables('keyVaultVnetRules')]"
             },
             "encryptionKvNetworkAcls": {
               "bypass": "AzureServices",
               "defaultAction": "[variables('networkAccess').defaultAction]",
-              "ipRules": "[variables('ipRules')]"
+              "ipRules": "[variables('ipRules')]",
+              "virtualNetworkRules": "[variables('keyVaultVnetRules')]"
             }
           },
           "resources": {
@@ -5401,9 +5584,9 @@
               "existing": true,
               "type": "Microsoft.Network/virtualNetworks",
               "apiVersion": "2024-05-01",
-              "subscriptionId": "[split(parameters('privateEndpointSubnetResourceId'), '/')[2]]",
-              "resourceGroup": "[split(parameters('privateEndpointSubnetResourceId'), '/')[4]]",
-              "name": "[split(parameters('privateEndpointSubnetResourceId'), '/')[8]]"
+              "subscriptionId": "[split(parameters('keyVaultPrivateEndpointSubnetResourceId'), '/')[2]]",
+              "resourceGroup": "[split(parameters('keyVaultPrivateEndpointSubnetResourceId'), '/')[4]]",
+              "name": "[split(parameters('keyVaultPrivateEndpointSubnetResourceId'), '/')[8]]"
             },
             "secretsKeyVault": {
               "condition": "[variables('deploySecretsKv')]",
@@ -5774,7 +5957,7 @@
                     "value": "[reference('privateEndpointVirtualNetwork', '2024-05-01', 'full').location]"
                   },
                   "subnetResourceId": {
-                    "value": "[parameters('privateEndpointSubnetResourceId')]"
+                    "value": "[parameters('keyVaultPrivateEndpointSubnetResourceId')]"
                   },
                   "privateLinkServiceId": {
                     "value": "[reference('secretsKeyVault').outputs.resourceId.value]"
@@ -5782,7 +5965,7 @@
                   "groupId": {
                     "value": "vault"
                   },
-                  "privateDNSZoneIds": "[if(not(empty(parameters('azureKeyVaultPrivateDnsZoneResourceId'))), createObject('value', createArray(parameters('azureKeyVaultPrivateDnsZoneResourceId'))), createObject('value', createArray()))]"
+                  "privateDNSZoneIds": "[if(not(empty(parameters('vaultPrivateDnsZoneResourceId'))), createObject('value', createArray(parameters('vaultPrivateDnsZoneResourceId'))), createObject('value', createArray()))]"
                 },
                 "template": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
@@ -6400,7 +6583,7 @@
                     "value": "[reference('privateEndpointVirtualNetwork', '2024-05-01', 'full').location]"
                   },
                   "subnetResourceId": {
-                    "value": "[parameters('privateEndpointSubnetResourceId')]"
+                    "value": "[parameters('keyVaultPrivateEndpointSubnetResourceId')]"
                   },
                   "privateLinkServiceId": {
                     "value": "[reference('encryptionKeyVault').outputs.resourceId.value]"
@@ -6408,7 +6591,7 @@
                   "groupId": {
                     "value": "vault"
                   },
-                  "privateDNSZoneIds": "[if(not(empty(parameters('azureKeyVaultPrivateDnsZoneResourceId'))), createObject('value', createArray(parameters('azureKeyVaultPrivateDnsZoneResourceId'))), createObject('value', createArray()))]"
+                  "privateDNSZoneIds": "[if(not(empty(parameters('vaultPrivateDnsZoneResourceId'))), createObject('value', createArray(parameters('vaultPrivateDnsZoneResourceId'))), createObject('value', createArray()))]"
                 },
                 "template": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
@@ -6583,7 +6766,7 @@
       ]
     },
     "fslogixBackupVault": {
-      "condition": "[variables('createFSLogixBackupVault')]",
+      "condition": "[and(variables('createFSLogixBackupVault'), variables('backupDnsConfigurationIsValid'))]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "[format('fslogixBackupVault-{0}', uniqueString('fslogixBackupVault', deployment().name))]",
@@ -6610,19 +6793,22 @@
             "value": "[parameters('location')]"
           },
           "logAnalyticsWorkspaceResourceId": "[if(parameters('deployMonitoring'), createObject('value', reference('monitoring').outputs.logAnalyticsWorkspaceResourceId.value), createObject('value', parameters('existingLogAnalyticsWorkspaceResourceId')))]",
+          "publicNetworkAccess": {
+            "value": "[parameters('backupPublicNetworkAccess')]"
+          },
           "privateEndpoint": {
-            "value": "[parameters('privateEndpoint')]"
+            "value": "[parameters('backupPrivateEndpoint')]"
           },
           "privateEndpointSubnetResourceId": {
-            "value": "[parameters('privateEndpointSubnetResourceId')]"
+            "value": "[variables('operationsPrivateEndpointSubnetResourceId')]"
           },
-          "azureBackupPrivateDnsZoneResourceId": {
+          "backupPrivateDnsZoneResourceId": {
             "value": "[parameters('azureBackupPrivateDnsZoneResourceId')]"
           },
-          "azureBlobPrivateDnsZoneResourceId": {
+          "blobPrivateDnsZoneResourceId": {
             "value": "[parameters('azureBlobPrivateDnsZoneResourceId')]"
           },
-          "azureQueuePrivateDnsZoneResourceId": {
+          "queuePrivateDnsZoneResourceId": {
             "value": "[parameters('azureQueuePrivateDnsZoneResourceId')]"
           },
           "privateEndpointNameConv": {
@@ -6652,7 +6838,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "7365231393870551114"
+              "templateHash": "1139311775846783489"
             },
             "name": "FSLogix Azure Files backup vault",
             "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
@@ -6703,6 +6889,16 @@
                 "description": "Optional. Resource ID of the Log Analytics workspace for vault diagnostics."
               }
             },
+            "publicNetworkAccess": {
+              "type": "string",
+              "allowedValues": [
+                "Enabled",
+                "Disabled"
+              ],
+              "metadata": {
+                "description": "Required. Public access for a newly created vault: Enabled or Disabled, independent of privateEndpoint. Existing vault networking is owner-managed. Recovery Services vaults do not expose IP or service-endpoint subnet allowlists."
+              }
+            },
             "privateEndpoint": {
               "type": "bool",
               "metadata": {
@@ -6716,21 +6912,21 @@
                 "description": "Optional. Resource ID of the subnet for the vault private endpoint."
               }
             },
-            "azureBackupPrivateDnsZoneResourceId": {
+            "backupPrivateDnsZoneResourceId": {
               "type": "string",
               "defaultValue": "",
               "metadata": {
                 "description": "Optional. Resource ID of the Azure Backup private DNS zone."
               }
             },
-            "azureBlobPrivateDnsZoneResourceId": {
+            "blobPrivateDnsZoneResourceId": {
               "type": "string",
               "defaultValue": "",
               "metadata": {
                 "description": "Optional. Resource ID of the Azure Blob private DNS zone required by the backup private endpoint."
               }
             },
-            "azureQueuePrivateDnsZoneResourceId": {
+            "queuePrivateDnsZoneResourceId": {
               "type": "string",
               "defaultValue": "",
               "metadata": {
@@ -6779,7 +6975,7 @@
             }
           },
           "variables": {
-            "backupPrivateDnsZoneResourceIds": "[filter(createArray(parameters('azureBackupPrivateDnsZoneResourceId'), parameters('azureBlobPrivateDnsZoneResourceId'), parameters('azureQueuePrivateDnsZoneResourceId')), lambda('zoneResourceId', not(empty(lambdaVariables('zoneResourceId')))))]",
+            "backupPrivateDnsZoneResourceIds": "[filter(createArray(parameters('backupPrivateDnsZoneResourceId'), parameters('blobPrivateDnsZoneResourceId'), parameters('queuePrivateDnsZoneResourceId')), lambda('zoneResourceId', not(empty(lambdaVariables('zoneResourceId')))))]",
             "effectiveVaultSubscriptionId": "[if(parameters('createVault'), subscription().subscriptionId, split(parameters('existingRecoveryServicesVaultResourceId'), '/')[2])]",
             "effectiveVaultResourceGroupName": "[if(parameters('createVault'), parameters('resourceGroupOperations'), split(parameters('existingRecoveryServicesVaultResourceId'), '/')[4])]",
             "effectiveVaultName": "[if(parameters('createVault'), parameters('vaultName'), last(split(parameters('existingRecoveryServicesVaultResourceId'), '/')))]"
@@ -6813,7 +7009,9 @@
                     "value": "[parameters('location')]"
                   },
                   "diagnosticSettings": "[if(not(empty(parameters('logAnalyticsWorkspaceResourceId'))), createObject('value', createObject('workspaceId', parameters('logAnalyticsWorkspaceResourceId'))), createObject('value', null()))]",
-                  "publicNetworkAccess": "[if(parameters('privateEndpoint'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]",
+                  "publicNetworkAccess": {
+                    "value": "[parameters('publicNetworkAccess')]"
+                  },
                   "storageType": {
                     "value": "LocallyRedundant"
                   },
@@ -7226,7 +7424,7 @@
               ]
             },
             "vaultPrivateEndpoint": {
-              "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), not(empty(parameters('azureBackupPrivateDnsZoneResourceId'))))]",
+              "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), not(empty(parameters('backupPrivateDnsZoneResourceId'))))]",
               "type": "Microsoft.Resources/deployments",
               "apiVersion": "2025-04-01",
               "name": "[format('vaultPrivateEndpoint-{0}', uniqueString('vaultPrivateEndpoint', deployment().name))]",

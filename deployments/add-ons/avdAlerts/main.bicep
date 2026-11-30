@@ -51,7 +51,7 @@ targetScope = 'subscription'
 @description('Required. Azure region for the Automation Account and alert rule resources.')
 param location string
 
-@description('Optional. Tags applied to all resources.')
+@description('Optional. Flat tags for the Automation Account, runbook and new resource group, or the Portal Automation Account tag bag.')
 param tags object = {}
 
 @description('Optional. Prefix for all alert rule names (e.g. "AVD").')
@@ -208,6 +208,7 @@ var automationAccountName = !empty(automationAccountNameOverride)
   : resourceName(namingPolicy.defaults, 'alertsAutomation', regionAbbr, '', '')
 
 var hasStorageAccounts = !empty(storageAccountResourceIds)
+var automationTags = tags[?'Microsoft.Automation/automationAccounts'] ?? tags
 
 // Build a JSON array string of storage account resource IDs for the automation variable
 var storageAccountResourceIdsJson = string(storageAccountResourceIds)
@@ -245,7 +246,7 @@ var vmRgInfoDeduped = reduce(
 resource newResourceGroup 'Microsoft.Resources/resourceGroups@2022-09-01' = if (createResourceGroup) {
   name: resourceGroupName
   location: location
-  tags: tags
+  tags: automationTags
 }
 
 resource existingResourceGroup 'Microsoft.Resources/resourceGroups@2022-09-01' existing = if (!createResourceGroup) {
@@ -261,7 +262,7 @@ module automationAccountDeploy 'modules/automationAccount.bicep' = if (hasStorag
   params: {
     automationAccountName: automationAccountName
     location: location
-    tags: tags
+    tags: automationTags
     resourceManagerUri: az.environment().resourceManager
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
     runbookStorageUri: runbookContentUriStorage

@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 # End-to-End Automation Guide
 
@@ -140,10 +140,22 @@ The deployment uses the `sharedServices` path and parameter-file name.
   backup vault and policy are owned by Shared Services so they can be shared across multiple host
   pools and storage deployments.
 - A separate Step 1 deployment is unnecessary when no resource must preexist and no independent
-  ownership boundary is required. The full Step 4 entry orchestrators compose Shared Services. The
+  ownership boundary is required. The full Step 4 entry orchestrators directly reuse Shared Services
+  capability modules, not the standalone Shared Services entry template. The
   dedicated Standard PoC entry instead composes only the shared modules needed for its constrained,
   host-pool-specific, NAT-backed evaluation environment; full production forms use shared naming
   by default.
+- For Standard or Automated Host Pools that need PaaS IP/CIDR or service-endpoint allowlists,
+  predeploy the affected Key Vaults through Shared Services and Azure Files through the
+  [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md), then adopt their output
+  IDs in the host pool. Host-pool forms create only simple Private or unrestricted Public PaaS
+  networking and do not modify adopted resource ACLs. Prepare service endpoints, DNS and an
+  authorized deployment/session-host access path before consuming those resources.
+- Advanced FSLogix Azure Files networking requires the Storage add-on before Step 4 even for a
+  single pool. Do not create FSLogix storage inline in the host pool when restricted public access,
+  IP/CIDR or service-endpoint allowlists, or independent storage endpoint placement are needed.
+  Select existing storage and map the add-on's Profile and applicable Office account outputs to
+  the host pool's corresponding local/remote role arrays, preserving shard order.
 - Shared Services owns the FSLogix vault and policy settings. Each host pool or FSLogix Storage
   add-on owns registration of its storage accounts and shares as protected items.
 - The AVD Insights DCR and DCE are region/workspace-scoped, not host-pool-specific — deploying them once here lets every host pool that reuses this workspace share the same DCR/DCE instead of the first host pool deployment creating its own.
@@ -340,7 +352,13 @@ Example PowerShell invocation:
 | `fslogixBackupPolicyName` | Effective pooled FSLogix Azure Files backup policy name |
 | `fslogixBackupPolicyResourceId` | Effective pooled FSLogix backup policy resource ID |
 | `virtualMachineNames` | Array of deployed session host VM names |
-| `fslogixLocalStorageAccountResourceIds` | Storage account(s) for FSLogix profiles |
+| `fslogixLocalProfileStorageAccountResourceIds` | Storage account(s) for FSLogix profiles |
+
+When configuring SHR or the additional-host template, map the producer's local/remote storage
+account outputs to `fslogixLocalProfileStorageAccountResourceIds` and
+`fslogixRemoteProfileStorageAccountResourceIds`. Consumer generic input aliases are no longer
+accepted. Republish the session-host Template Spec and update SHR together; see the
+[consumer contract migration](design.md#consumer-contract-migration-and-consistency).
 
 ### Notes
 
@@ -474,7 +492,7 @@ production remain operator/change-control responsibilities.
   one-time maintenance override that expedites configured DeleteFirst behavior for notified forced
   sign-out without changing the configured mode
 - Restores selected SideBySide shutdown-retention hosts through the guarded
-  `Invoke-SessionHostRollback.ps1` operator workflow
+  [`Invoke-SessionHostRollback.ps1`](../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1) operator workflow
 - Ringed rollout delay — configurable per-host-pool delay based on image publication time, useful
   for staging adoption but not a substitute for pilot approval or an explicit production hold
 
@@ -483,7 +501,7 @@ production remain operator/change-control responsibilities.
 > See [Session Host Replacer Add-On](session-host-replacer.md) for the documentation map,
 > [full add-on documentation](../deployments/add-ons/sessionHostReplacer/README.md) for deployment
 > and configuration, and the
-> [canonical replacement flow](../deployments/add-ons/sessionHostReplacer/replacement-flow.md) for
+> [canonical replacement flow](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md) for
 > detailed lifecycle and recovery behavior.
 
 ### Manual approach: Set-SessionHostMaintenanceMode.ps1

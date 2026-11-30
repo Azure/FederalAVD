@@ -1,4 +1,4 @@
-﻿# AVD Alerts Add-On
+# AVD Alerts Add-On
 
 ## Overview
 
@@ -243,7 +243,7 @@ az deployment sub create \
 | `alertNamePrefix` | `AVD` | Short prefix prepended to every alert name. Change when deploying multiple environments in the same subscription. |
 | `autoResolveAlert` | `true` | Auto-resolve alerts when the condition clears on the next evaluation. |
 | `automationAccountNameOverride` | _(derived)_ | Explicit name for the Automation Account. When empty, uses `aa-avd-alerts-{regionAbbr}`. |
-| `tags` | `{}` | Tags applied to all deployed resources. |
+| `tags` | `{}` | Flat tags, or Portal tags under `Microsoft.Automation/automationAccounts`. Applied to the Automation Account, its runbook and a newly created resource group; not the alert rules or adopted resources. |
 
 ### Optional - Storage / ANF
 
@@ -279,7 +279,7 @@ All default to `true`. Set to `false` to skip that category.
 
 ## Alert Reference
 
-See [ALERT-RESPONSE.md](./ALERT-RESPONSE.md) for the full alert inventory with severity levels,
+See [ALERT-RESPONSE.md](docs/ALERT-RESPONSE.md) for the full alert inventory with severity levels,
 trigger conditions, and recommended response actions.
 
 ---

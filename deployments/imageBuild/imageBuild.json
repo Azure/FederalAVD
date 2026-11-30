@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "14579709616343769452"
+      "templateHash": "9646228395906867146"
     }
   },
   "definitions": {
@@ -74,7 +74,7 @@
       "metadata": {
         "description": "Artifact reference and optional execution arguments or accepted exit codes for a named customization.",
         "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/resourceModules/types/customizationTypes.bicep"
+          "sourceTemplate": "../shared/modules/orchestration/customizations/types.bicep"
         }
       }
     },
@@ -118,7 +118,7 @@
       "metadata": {
         "description": "Artifact customization input with an optional post-execution VM restart request.",
         "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/resourceModules/types/customizationTypes.bicep"
+          "sourceTemplate": "../shared/modules/orchestration/customizations/types.bicep"
         }
       }
     }
@@ -1225,7 +1225,7 @@
       },
       "limits": {
         "deploymentVm": 15,
-        "fslogixStoragePrefix": 13,
+        "fslogixProfileStoragePrefix": 13,
         "uniqueSuffix": 6,
         "defaultUniqueLength": 6,
         "imageManagementStoragePrefix": 5,
@@ -1728,7 +1728,8 @@
         "confidentialDiskPurpose": "confvm{delimiter}customer{delimiter}keys",
         "customerDiskPurpose": "customer{delimiter}keys",
         "doubleEncryptionDiskPurpose": "platform{delimiter}and{delimiter}customer{delimiter}keys",
-        "fslogixStoragePrefix": "fslogix{unique}",
+        "fslogixProfileStoragePrefix": "fslpc{unique}",
+        "fslogixOfficeStoragePrefix": "fsloc{unique}",
         "fslogixKey": "{identifier}-{storagePrefix}##-cmk",
         "vmKey": "{identifier}-vm-cmk",
         "confidentialVmKey": "{identifier}-cvm-cmk",
@@ -1761,9 +1762,9 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
-        "sessionHostMaintenance": "session-host-maintenance",
         "sessionHosts": "session-hosts",
         "sessionHostPolicy": "session-host-policy"
       }
@@ -2393,7 +2394,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "16602256035273770271"
+              "templateHash": "11950023327212436100"
             },
             "name": "Windows virtual machine",
             "description": "Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations."
@@ -2471,69 +2472,36 @@
                 }
               },
               "metadata": {
-                "description": "VM extension handler, upgrade options and public or protected settings.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../../types/computeTypes.bicep"
-                }
+                "__bicep_export!": true,
+                "description": "VM extension handler, upgrade options and public or protected settings."
               }
             }
           },
           "parameters": {
-            "name": {
-              "type": "string",
-              "metadata": {
-                "description": "Required. Name of the windows virtual machine to deploy."
-              }
-            },
-            "location": {
-              "type": "string",
-              "defaultValue": "[resourceGroup().location]",
-              "metadata": {
-                "description": "Optional. Azure region for the windows virtual machine; defaults to the deployment resource group region."
-              }
-            },
-            "tags": {
-              "type": "object",
-              "defaultValue": {},
-              "metadata": {
-                "description": "Optional. Tags applied to the windows virtual machine."
-              }
-            },
-            "vmSize": {
-              "type": "string",
-              "defaultValue": "Standard_D4ads_v6",
-              "metadata": {
-                "description": "Optional. Azure VM size; must support the selected image, security settings and networking capabilities."
-              }
-            },
-            "adminUsername": {
-              "type": "string",
-              "metadata": {
-                "description": "Required. Local administrator account name for the Windows VM."
-              }
-            },
             "adminPassword": {
               "type": "securestring",
               "metadata": {
                 "description": "Required. Local administrator password for the Windows VM, passed as a secure value."
               }
             },
-            "subnetResourceId": {
-              "type": "string",
+            "adminUsername": {
+              "type": "securestring",
               "metadata": {
-                "description": "Required. Resource ID of the existing subnet used by the VM NIC."
+                "description": "Required. Local administrator account name for the Windows VM."
               }
             },
-            "nicName": {
+            "availabilitySetResourceId": {
               "type": "string",
+              "defaultValue": "",
               "metadata": {
-                "description": "Required. Name of the private network interface created for the VM."
+                "description": "Availability set resource ID. Empty = no availability set."
               }
             },
-            "osDiskName": {
-              "type": "string",
+            "bootDiagnosticsEnabled": {
+              "type": "bool",
+              "defaultValue": true,
               "metadata": {
-                "description": "Required. Name of the managed OS disk created from the selected image."
+                "description": "Optional. Enable boot diagnostics with managed storage account."
               }
             },
             "customImageResourceId": {
@@ -2543,45 +2511,11 @@
                 "description": "Optional. Custom image resource ID. Overrides imagePublisher/imageOffer/imageSku when provided."
               }
             },
-            "imagePublisher": {
+            "diskAccessId": {
               "type": "string",
-              "defaultValue": "MicrosoftWindowsDesktop",
+              "defaultValue": "",
               "metadata": {
-                "description": "Optional. Marketplace image publisher, used only when no custom image resource ID is supplied."
-              }
-            },
-            "imageOffer": {
-              "type": "string",
-              "defaultValue": "windows-11",
-              "metadata": {
-                "description": "Optional. Marketplace image offer, used only when no custom image resource ID is supplied."
-              }
-            },
-            "imageSku": {
-              "type": "string",
-              "defaultValue": "win11-25h2-avd",
-              "metadata": {
-                "description": "Optional. Marketplace image SKU; the latest version is used when no custom image resource ID is supplied."
-              }
-            },
-            "osDiskSku": {
-              "type": "string",
-              "defaultValue": "Premium_LRS",
-              "allowedValues": [
-                "Premium_LRS",
-                "StandardSSD_LRS",
-                "Standard_LRS",
-                "UltraSSD_LRS"
-              ],
-              "metadata": {
-                "description": "Optional. Storage account type for the managed OS disk; must be supported by the selected VM and image."
-              }
-            },
-            "osDiskSizeGB": {
-              "type": "int",
-              "defaultValue": 0,
-              "metadata": {
-                "description": "OS disk size in GB. 0 uses the image default."
+                "description": "Disk access resource ID for restricting disk network access."
               }
             },
             "diskControllerType": {
@@ -2594,13 +2528,6 @@
               ],
               "metadata": {
                 "description": "Optional. The disk controller type. When empty, Azure selects automatically based on the VM SKU."
-              }
-            },
-            "diskAccessId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Disk access resource ID for restricting disk network access."
               }
             },
             "diskEncryptionSetResourceId": {
@@ -2624,6 +2551,23 @@
                 "description": "Optional. Enable host-level VM encryption; the selected VM size must support it."
               }
             },
+            "extensions": {
+              "type": "secureObject",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/extensionType"
+                  }
+                }
+              },
+              "defaultValue": {
+                "items": []
+              },
+              "metadata": {
+                "description": "VM extensions inside an items array; the object protects extension secrets in deployment history."
+              }
+            },
             "hibernationEnabled": {
               "type": "bool",
               "defaultValue": false,
@@ -2631,54 +2575,25 @@
                 "description": "Optional. Enable VM hibernation capability; the selected VM size and image must support it."
               }
             },
-            "securityType": {
+            "imageOffer": {
               "type": "string",
-              "defaultValue": "TrustedLaunch",
-              "allowedValues": [
-                "Standard",
-                "TrustedLaunch",
-                "ConfidentialVM"
-              ],
+              "defaultValue": "windows-11",
               "metadata": {
-                "description": "Optional. VM security model; the image and VM size must support the selected model."
+                "description": "Optional. Marketplace image offer, used only when no custom image resource ID is supplied."
               }
             },
-            "secureBootEnabled": {
-              "type": "bool",
-              "defaultValue": true,
-              "metadata": {
-                "description": "Optional. Enable Secure Boot when the VM security type is not Standard."
-              }
-            },
-            "vTpmEnabled": {
-              "type": "bool",
-              "defaultValue": true,
-              "metadata": {
-                "description": "Optional. Enable the virtual TPM when the VM security type is not Standard."
-              }
-            },
-            "availabilitySetResourceId": {
+            "imagePublisher": {
               "type": "string",
-              "defaultValue": "",
+              "defaultValue": "MicrosoftWindowsDesktop",
               "metadata": {
-                "description": "Availability set resource ID. Empty = no availability set."
+                "description": "Optional. Marketplace image publisher, used only when no custom image resource ID is supplied."
               }
             },
-            "userAssignedIdentityResourceIds": {
-              "type": "array",
-              "defaultValue": [],
+            "imageSku": {
+              "type": "string",
+              "defaultValue": "win11-25h2-avd",
               "metadata": {
-                "description": "User-assigned managed identity resource IDs."
-              }
-            },
-            "extensions": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/extensionType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "VM extensions to install."
+                "description": "Optional. Marketplace image SKU; the latest version is used when no custom image resource ID is supplied."
               }
             },
             "licenseType": {
@@ -2693,11 +2608,114 @@
                 "description": "Optional. Windows Server license type for Azure Hybrid Benefit."
               }
             },
-            "bootDiagnosticsEnabled": {
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Optional. Azure region for the windows virtual machine; defaults to the deployment resource group region."
+              }
+            },
+            "name": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Name of the windows virtual machine to deploy."
+              }
+            },
+            "nicDeleteOption": {
+              "type": "string",
+              "defaultValue": "Delete",
+              "allowedValues": [
+                "Delete",
+                "Detach"
+              ],
+              "metadata": {
+                "description": "Optional. NIC delete option when the VM is deleted."
+              }
+            },
+            "nicName": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Name of the private network interface created for the VM."
+              }
+            },
+            "nicPrivateIPAddress": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional. Private IP address for the VM NIC; used only when nicPrivateIPAllocationMethod is Static."
+              }
+            },
+            "nicPrivateIPAllocationMethod": {
+              "type": "string",
+              "defaultValue": "Dynamic",
+              "allowedValues": [
+                "Dynamic",
+                "Static"
+              ],
+              "metadata": {
+                "description": "Optional. Private IP allocation method for the VM NIC."
+              }
+            },
+            "osDiskDeleteOption": {
+              "type": "string",
+              "defaultValue": "Delete",
+              "allowedValues": [
+                "Delete",
+                "Detach"
+              ],
+              "metadata": {
+                "description": "Optional. OS disk delete option when the VM is deleted."
+              }
+            },
+            "osDiskName": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Name of the managed OS disk created from the selected image."
+              }
+            },
+            "osDiskSizeGB": {
+              "type": "int",
+              "defaultValue": 0,
+              "metadata": {
+                "description": "OS disk size in GB. 0 uses the image default."
+              }
+            },
+            "osDiskSku": {
+              "type": "string",
+              "defaultValue": "Premium_LRS",
+              "allowedValues": [
+                "Premium_LRS",
+                "StandardSSD_LRS",
+                "Standard_LRS",
+                "UltraSSD_LRS"
+              ],
+              "metadata": {
+                "description": "Optional. Storage account type for the managed OS disk; must be supported by the selected VM and image."
+              }
+            },
+            "secureBootEnabled": {
               "type": "bool",
               "defaultValue": true,
               "metadata": {
-                "description": "Optional. Enable boot diagnostics with managed storage account."
+                "description": "Optional. Enable Secure Boot when the VM security type is not Standard."
+              }
+            },
+            "securityType": {
+              "type": "string",
+              "defaultValue": "TrustedLaunch",
+              "allowedValues": [
+                "Standard",
+                "TrustedLaunch",
+                "ConfidentialVM"
+              ],
+              "metadata": {
+                "description": "Optional. VM security model; the image and VM size must support the selected model."
+              }
+            },
+            "subnetResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Resource ID of the existing subnet used by the VM NIC."
               }
             },
             "systemAssignedIdentity": {
@@ -2705,6 +2723,34 @@
               "defaultValue": false,
               "metadata": {
                 "description": "Optional. Enable system-assigned managed identity in addition to any user-assigned identities."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Optional. Tags applied to the windows virtual machine."
+              }
+            },
+            "userAssignedIdentityResourceIds": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "User-assigned managed identity resource IDs."
+              }
+            },
+            "vmSize": {
+              "type": "string",
+              "defaultValue": "Standard_D4ads_v6",
+              "metadata": {
+                "description": "Optional. Azure VM size; must support the selected image, security settings and networking capabilities."
+              }
+            },
+            "vTpmEnabled": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Optional. Enable the virtual TPM when the VM security type is not Standard."
               }
             }
           },
@@ -2727,7 +2773,8 @@
                   {
                     "name": "ipconfig1",
                     "properties": {
-                      "privateIPAllocationMethod": "Dynamic",
+                      "privateIPAllocationMethod": "[parameters('nicPrivateIPAllocationMethod')]",
+                      "privateIPAddress": "[if(equals(parameters('nicPrivateIPAllocationMethod'), 'Static'), parameters('nicPrivateIPAddress'), null())]",
                       "subnet": {
                         "id": "[parameters('subnetResourceId')]"
                       }
@@ -2757,7 +2804,7 @@
                   "osDisk": {
                     "name": "[parameters('osDiskName')]",
                     "createOption": "FromImage",
-                    "deleteOption": "Delete",
+                    "deleteOption": "[parameters('osDiskDeleteOption')]",
                     "managedDisk": {
                       "storageAccountType": "[parameters('osDiskSku')]",
                       "diskEncryptionSet": "[if(not(empty(parameters('diskEncryptionSetResourceId'))), createObject('id', parameters('diskEncryptionSetResourceId')), null())]",
@@ -2773,7 +2820,7 @@
                     {
                       "id": "[resourceId('Microsoft.Network/networkInterfaces', parameters('nicName'))]",
                       "properties": {
-                        "deleteOption": "Delete"
+                        "deleteOption": "[parameters('nicDeleteOption')]"
                       }
                     }
                   ]
@@ -2803,21 +2850,21 @@
             "vmExtensions": {
               "copy": {
                 "name": "vmExtensions",
-                "count": "[length(parameters('extensions'))]"
+                "count": "[length(parameters('extensions').items)]"
               },
               "type": "Microsoft.Compute/virtualMachines/extensions",
               "apiVersion": "2023-09-01",
-              "name": "[format('{0}/{1}', parameters('name'), parameters('extensions')[copyIndex()].name)]",
+              "name": "[format('{0}/{1}', parameters('name'), parameters('extensions').items[copyIndex()].name)]",
               "location": "[parameters('location')]",
               "tags": "[parameters('tags')]",
               "properties": {
-                "publisher": "[parameters('extensions')[copyIndex()].publisher]",
-                "type": "[parameters('extensions')[copyIndex()].type]",
-                "typeHandlerVersion": "[parameters('extensions')[copyIndex()].typeHandlerVersion]",
-                "autoUpgradeMinorVersion": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'autoUpgradeMinorVersion'), true())]",
-                "enableAutomaticUpgrade": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'enableAutomaticUpgrade'), false())]",
-                "settings": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'settings'), null())]",
-                "protectedSettings": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'protectedSettings'), null())]"
+                "publisher": "[parameters('extensions').items[copyIndex()].publisher]",
+                "type": "[parameters('extensions').items[copyIndex()].type]",
+                "typeHandlerVersion": "[parameters('extensions').items[copyIndex()].typeHandlerVersion]",
+                "autoUpgradeMinorVersion": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'autoUpgradeMinorVersion'), true())]",
+                "enableAutomaticUpgrade": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'enableAutomaticUpgrade'), false())]",
+                "settings": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'settings'), null())]",
+                "protectedSettings": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'protectedSettings'), null())]"
               },
               "dependsOn": [
                 "virtualMachine"
@@ -2844,7 +2891,7 @@
               "metadata": {
                 "description": "VM identity principal ID when systemAssignedIdentity is true or no user-assigned identities are supplied; otherwise an empty string."
               },
-              "value": "[if(or(parameters('systemAssignedIdentity'), empty(parameters('userAssignedIdentityResourceIds'))), reference('virtualMachine', '2023-09-01', 'full').identity.principalId, '')]"
+              "value": "[if(parameters('systemAssignedIdentity'), reference('virtualMachine', '2023-09-01', 'full').identity.principalId, '')]"
             }
           }
         }
@@ -2931,7 +2978,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "16602256035273770271"
+              "templateHash": "11950023327212436100"
             },
             "name": "Windows virtual machine",
             "description": "Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations."
@@ -3009,69 +3056,36 @@
                 }
               },
               "metadata": {
-                "description": "VM extension handler, upgrade options and public or protected settings.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../../types/computeTypes.bicep"
-                }
+                "__bicep_export!": true,
+                "description": "VM extension handler, upgrade options and public or protected settings."
               }
             }
           },
           "parameters": {
-            "name": {
-              "type": "string",
-              "metadata": {
-                "description": "Required. Name of the windows virtual machine to deploy."
-              }
-            },
-            "location": {
-              "type": "string",
-              "defaultValue": "[resourceGroup().location]",
-              "metadata": {
-                "description": "Optional. Azure region for the windows virtual machine; defaults to the deployment resource group region."
-              }
-            },
-            "tags": {
-              "type": "object",
-              "defaultValue": {},
-              "metadata": {
-                "description": "Optional. Tags applied to the windows virtual machine."
-              }
-            },
-            "vmSize": {
-              "type": "string",
-              "defaultValue": "Standard_D4ads_v6",
-              "metadata": {
-                "description": "Optional. Azure VM size; must support the selected image, security settings and networking capabilities."
-              }
-            },
-            "adminUsername": {
-              "type": "string",
-              "metadata": {
-                "description": "Required. Local administrator account name for the Windows VM."
-              }
-            },
             "adminPassword": {
               "type": "securestring",
               "metadata": {
                 "description": "Required. Local administrator password for the Windows VM, passed as a secure value."
               }
             },
-            "subnetResourceId": {
-              "type": "string",
+            "adminUsername": {
+              "type": "securestring",
               "metadata": {
-                "description": "Required. Resource ID of the existing subnet used by the VM NIC."
+                "description": "Required. Local administrator account name for the Windows VM."
               }
             },
-            "nicName": {
+            "availabilitySetResourceId": {
               "type": "string",
+              "defaultValue": "",
               "metadata": {
-                "description": "Required. Name of the private network interface created for the VM."
+                "description": "Availability set resource ID. Empty = no availability set."
               }
             },
-            "osDiskName": {
-              "type": "string",
+            "bootDiagnosticsEnabled": {
+              "type": "bool",
+              "defaultValue": true,
               "metadata": {
-                "description": "Required. Name of the managed OS disk created from the selected image."
+                "description": "Optional. Enable boot diagnostics with managed storage account."
               }
             },
             "customImageResourceId": {
@@ -3081,45 +3095,11 @@
                 "description": "Optional. Custom image resource ID. Overrides imagePublisher/imageOffer/imageSku when provided."
               }
             },
-            "imagePublisher": {
+            "diskAccessId": {
               "type": "string",
-              "defaultValue": "MicrosoftWindowsDesktop",
+              "defaultValue": "",
               "metadata": {
-                "description": "Optional. Marketplace image publisher, used only when no custom image resource ID is supplied."
-              }
-            },
-            "imageOffer": {
-              "type": "string",
-              "defaultValue": "windows-11",
-              "metadata": {
-                "description": "Optional. Marketplace image offer, used only when no custom image resource ID is supplied."
-              }
-            },
-            "imageSku": {
-              "type": "string",
-              "defaultValue": "win11-25h2-avd",
-              "metadata": {
-                "description": "Optional. Marketplace image SKU; the latest version is used when no custom image resource ID is supplied."
-              }
-            },
-            "osDiskSku": {
-              "type": "string",
-              "defaultValue": "Premium_LRS",
-              "allowedValues": [
-                "Premium_LRS",
-                "StandardSSD_LRS",
-                "Standard_LRS",
-                "UltraSSD_LRS"
-              ],
-              "metadata": {
-                "description": "Optional. Storage account type for the managed OS disk; must be supported by the selected VM and image."
-              }
-            },
-            "osDiskSizeGB": {
-              "type": "int",
-              "defaultValue": 0,
-              "metadata": {
-                "description": "OS disk size in GB. 0 uses the image default."
+                "description": "Disk access resource ID for restricting disk network access."
               }
             },
             "diskControllerType": {
@@ -3132,13 +3112,6 @@
               ],
               "metadata": {
                 "description": "Optional. The disk controller type. When empty, Azure selects automatically based on the VM SKU."
-              }
-            },
-            "diskAccessId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Disk access resource ID for restricting disk network access."
               }
             },
             "diskEncryptionSetResourceId": {
@@ -3162,6 +3135,23 @@
                 "description": "Optional. Enable host-level VM encryption; the selected VM size must support it."
               }
             },
+            "extensions": {
+              "type": "secureObject",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/extensionType"
+                  }
+                }
+              },
+              "defaultValue": {
+                "items": []
+              },
+              "metadata": {
+                "description": "VM extensions inside an items array; the object protects extension secrets in deployment history."
+              }
+            },
             "hibernationEnabled": {
               "type": "bool",
               "defaultValue": false,
@@ -3169,54 +3159,25 @@
                 "description": "Optional. Enable VM hibernation capability; the selected VM size and image must support it."
               }
             },
-            "securityType": {
+            "imageOffer": {
               "type": "string",
-              "defaultValue": "TrustedLaunch",
-              "allowedValues": [
-                "Standard",
-                "TrustedLaunch",
-                "ConfidentialVM"
-              ],
+              "defaultValue": "windows-11",
               "metadata": {
-                "description": "Optional. VM security model; the image and VM size must support the selected model."
+                "description": "Optional. Marketplace image offer, used only when no custom image resource ID is supplied."
               }
             },
-            "secureBootEnabled": {
-              "type": "bool",
-              "defaultValue": true,
-              "metadata": {
-                "description": "Optional. Enable Secure Boot when the VM security type is not Standard."
-              }
-            },
-            "vTpmEnabled": {
-              "type": "bool",
-              "defaultValue": true,
-              "metadata": {
-                "description": "Optional. Enable the virtual TPM when the VM security type is not Standard."
-              }
-            },
-            "availabilitySetResourceId": {
+            "imagePublisher": {
               "type": "string",
-              "defaultValue": "",
+              "defaultValue": "MicrosoftWindowsDesktop",
               "metadata": {
-                "description": "Availability set resource ID. Empty = no availability set."
+                "description": "Optional. Marketplace image publisher, used only when no custom image resource ID is supplied."
               }
             },
-            "userAssignedIdentityResourceIds": {
-              "type": "array",
-              "defaultValue": [],
+            "imageSku": {
+              "type": "string",
+              "defaultValue": "win11-25h2-avd",
               "metadata": {
-                "description": "User-assigned managed identity resource IDs."
-              }
-            },
-            "extensions": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/extensionType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "VM extensions to install."
+                "description": "Optional. Marketplace image SKU; the latest version is used when no custom image resource ID is supplied."
               }
             },
             "licenseType": {
@@ -3231,11 +3192,114 @@
                 "description": "Optional. Windows Server license type for Azure Hybrid Benefit."
               }
             },
-            "bootDiagnosticsEnabled": {
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Optional. Azure region for the windows virtual machine; defaults to the deployment resource group region."
+              }
+            },
+            "name": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Name of the windows virtual machine to deploy."
+              }
+            },
+            "nicDeleteOption": {
+              "type": "string",
+              "defaultValue": "Delete",
+              "allowedValues": [
+                "Delete",
+                "Detach"
+              ],
+              "metadata": {
+                "description": "Optional. NIC delete option when the VM is deleted."
+              }
+            },
+            "nicName": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Name of the private network interface created for the VM."
+              }
+            },
+            "nicPrivateIPAddress": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional. Private IP address for the VM NIC; used only when nicPrivateIPAllocationMethod is Static."
+              }
+            },
+            "nicPrivateIPAllocationMethod": {
+              "type": "string",
+              "defaultValue": "Dynamic",
+              "allowedValues": [
+                "Dynamic",
+                "Static"
+              ],
+              "metadata": {
+                "description": "Optional. Private IP allocation method for the VM NIC."
+              }
+            },
+            "osDiskDeleteOption": {
+              "type": "string",
+              "defaultValue": "Delete",
+              "allowedValues": [
+                "Delete",
+                "Detach"
+              ],
+              "metadata": {
+                "description": "Optional. OS disk delete option when the VM is deleted."
+              }
+            },
+            "osDiskName": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Name of the managed OS disk created from the selected image."
+              }
+            },
+            "osDiskSizeGB": {
+              "type": "int",
+              "defaultValue": 0,
+              "metadata": {
+                "description": "OS disk size in GB. 0 uses the image default."
+              }
+            },
+            "osDiskSku": {
+              "type": "string",
+              "defaultValue": "Premium_LRS",
+              "allowedValues": [
+                "Premium_LRS",
+                "StandardSSD_LRS",
+                "Standard_LRS",
+                "UltraSSD_LRS"
+              ],
+              "metadata": {
+                "description": "Optional. Storage account type for the managed OS disk; must be supported by the selected VM and image."
+              }
+            },
+            "secureBootEnabled": {
               "type": "bool",
               "defaultValue": true,
               "metadata": {
-                "description": "Optional. Enable boot diagnostics with managed storage account."
+                "description": "Optional. Enable Secure Boot when the VM security type is not Standard."
+              }
+            },
+            "securityType": {
+              "type": "string",
+              "defaultValue": "TrustedLaunch",
+              "allowedValues": [
+                "Standard",
+                "TrustedLaunch",
+                "ConfidentialVM"
+              ],
+              "metadata": {
+                "description": "Optional. VM security model; the image and VM size must support the selected model."
+              }
+            },
+            "subnetResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Resource ID of the existing subnet used by the VM NIC."
               }
             },
             "systemAssignedIdentity": {
@@ -3243,6 +3307,34 @@
               "defaultValue": false,
               "metadata": {
                 "description": "Optional. Enable system-assigned managed identity in addition to any user-assigned identities."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Optional. Tags applied to the windows virtual machine."
+              }
+            },
+            "userAssignedIdentityResourceIds": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "User-assigned managed identity resource IDs."
+              }
+            },
+            "vmSize": {
+              "type": "string",
+              "defaultValue": "Standard_D4ads_v6",
+              "metadata": {
+                "description": "Optional. Azure VM size; must support the selected image, security settings and networking capabilities."
+              }
+            },
+            "vTpmEnabled": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Optional. Enable the virtual TPM when the VM security type is not Standard."
               }
             }
           },
@@ -3265,7 +3357,8 @@
                   {
                     "name": "ipconfig1",
                     "properties": {
-                      "privateIPAllocationMethod": "Dynamic",
+                      "privateIPAllocationMethod": "[parameters('nicPrivateIPAllocationMethod')]",
+                      "privateIPAddress": "[if(equals(parameters('nicPrivateIPAllocationMethod'), 'Static'), parameters('nicPrivateIPAddress'), null())]",
                       "subnet": {
                         "id": "[parameters('subnetResourceId')]"
                       }
@@ -3295,7 +3388,7 @@
                   "osDisk": {
                     "name": "[parameters('osDiskName')]",
                     "createOption": "FromImage",
-                    "deleteOption": "Delete",
+                    "deleteOption": "[parameters('osDiskDeleteOption')]",
                     "managedDisk": {
                       "storageAccountType": "[parameters('osDiskSku')]",
                       "diskEncryptionSet": "[if(not(empty(parameters('diskEncryptionSetResourceId'))), createObject('id', parameters('diskEncryptionSetResourceId')), null())]",
@@ -3311,7 +3404,7 @@
                     {
                       "id": "[resourceId('Microsoft.Network/networkInterfaces', parameters('nicName'))]",
                       "properties": {
-                        "deleteOption": "Delete"
+                        "deleteOption": "[parameters('nicDeleteOption')]"
                       }
                     }
                   ]
@@ -3341,21 +3434,21 @@
             "vmExtensions": {
               "copy": {
                 "name": "vmExtensions",
-                "count": "[length(parameters('extensions'))]"
+                "count": "[length(parameters('extensions').items)]"
               },
               "type": "Microsoft.Compute/virtualMachines/extensions",
               "apiVersion": "2023-09-01",
-              "name": "[format('{0}/{1}', parameters('name'), parameters('extensions')[copyIndex()].name)]",
+              "name": "[format('{0}/{1}', parameters('name'), parameters('extensions').items[copyIndex()].name)]",
               "location": "[parameters('location')]",
               "tags": "[parameters('tags')]",
               "properties": {
-                "publisher": "[parameters('extensions')[copyIndex()].publisher]",
-                "type": "[parameters('extensions')[copyIndex()].type]",
-                "typeHandlerVersion": "[parameters('extensions')[copyIndex()].typeHandlerVersion]",
-                "autoUpgradeMinorVersion": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'autoUpgradeMinorVersion'), true())]",
-                "enableAutomaticUpgrade": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'enableAutomaticUpgrade'), false())]",
-                "settings": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'settings'), null())]",
-                "protectedSettings": "[coalesce(tryGet(parameters('extensions')[copyIndex()], 'protectedSettings'), null())]"
+                "publisher": "[parameters('extensions').items[copyIndex()].publisher]",
+                "type": "[parameters('extensions').items[copyIndex()].type]",
+                "typeHandlerVersion": "[parameters('extensions').items[copyIndex()].typeHandlerVersion]",
+                "autoUpgradeMinorVersion": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'autoUpgradeMinorVersion'), true())]",
+                "enableAutomaticUpgrade": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'enableAutomaticUpgrade'), false())]",
+                "settings": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'settings'), null())]",
+                "protectedSettings": "[coalesce(tryGet(parameters('extensions').items[copyIndex()], 'protectedSettings'), null())]"
               },
               "dependsOn": [
                 "virtualMachine"
@@ -3382,7 +3475,7 @@
               "metadata": {
                 "description": "VM identity principal ID when systemAssignedIdentity is true or no user-assigned identities are supplied; otherwise an empty string."
               },
-              "value": "[if(or(parameters('systemAssignedIdentity'), empty(parameters('userAssignedIdentityResourceIds'))), reference('virtualMachine', '2023-09-01', 'full').identity.principalId, '')]"
+              "value": "[if(parameters('systemAssignedIdentity'), reference('virtualMachine', '2023-09-01', 'full').identity.principalId, '')]"
             }
           }
         }
@@ -3429,7 +3522,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "11947828355218345379"
+              "templateHash": "4277251283559766277"
             },
             "name": "Virtual machine Run Command",
             "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
@@ -3446,18 +3539,38 @@
                 }
               },
               "metadata": {
-                "description": "Named string argument passed to a managed Run Command as a regular or protected parameter.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../../../types/customizationTypes.bicep"
-                }
+                "__bicep_export!": true,
+                "description": "Named string argument passed to a managed Run Command as a regular or protected parameter."
               }
             }
           },
           "parameters": {
-            "virtualMachineName": {
-              "type": "string",
+            "asyncExecution": {
+              "type": "bool",
+              "defaultValue": false,
               "metadata": {
-                "description": "Required. Name of the existing virtual machine in the deployment resource group."
+                "description": "Run the command asynchronously (fire and forget)."
+              }
+            },
+            "errorBlobManagedIdentityClientId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Client ID of the user-assigned managed identity used to access the error blob."
+              }
+            },
+            "errorBlobUri": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "SAS URI or managed identity accessible blob URI to stream stderr to."
+              }
+            },
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Optional. Azure region for the virtual machine Run Command; defaults to the deployment resource group region."
               }
             },
             "name": {
@@ -3466,11 +3579,45 @@
                 "description": "Required. Name of the virtual machine Run Command to deploy."
               }
             },
-            "location": {
+            "outputBlobManagedIdentityClientId": {
               "type": "string",
-              "defaultValue": "[resourceGroup().location]",
+              "defaultValue": "",
               "metadata": {
-                "description": "Optional. Azure region for the virtual machine Run Command; defaults to the deployment resource group region."
+                "description": "Client ID of the user-assigned managed identity used to access the output blob."
+              }
+            },
+            "outputBlobUri": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "SAS URI or managed identity accessible blob URI to stream stdout to."
+              }
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/runCommandParameterType"
+              },
+              "defaultValue": [],
+              "metadata": {
+                "description": "Named parameters to pass to the script."
+              }
+            },
+            "protectedParameters": {
+              "type": "secureObject",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/runCommandParameterType"
+                  }
+                }
+              },
+              "defaultValue": {
+                "items": []
+              },
+              "metadata": {
+                "description": "Protected script parameters inside an items array; the object keeps values out of deployment history."
               }
             },
             "script": {
@@ -3494,38 +3641,11 @@
                 "description": "Client ID of the user-assigned managed identity used to access the script URI."
               }
             },
-            "parameters": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/runCommandParameterType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "Named parameters to pass to the script."
-              }
-            },
-            "protectedParameters": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/runCommandParameterType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "Named protected (secure) parameters to pass to the script."
-              }
-            },
             "timeoutInSeconds": {
               "type": "int",
               "defaultValue": 0,
               "metadata": {
                 "description": "Maximum execution time in seconds. 0 = platform default (~1.5 hours)."
-              }
-            },
-            "asyncExecution": {
-              "type": "bool",
-              "defaultValue": false,
-              "metadata": {
-                "description": "Run the command asynchronously (fire and forget)."
               }
             },
             "treatFailureAsDeploymentFailure": {
@@ -3535,32 +3655,10 @@
                 "description": "Treat a non-zero exit code as a deployment failure."
               }
             },
-            "outputBlobUri": {
+            "virtualMachineName": {
               "type": "string",
-              "defaultValue": "",
               "metadata": {
-                "description": "SAS URI or managed identity accessible blob URI to stream stdout to."
-              }
-            },
-            "errorBlobUri": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "SAS URI or managed identity accessible blob URI to stream stderr to."
-              }
-            },
-            "outputBlobManagedIdentityClientId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Client ID of the user-assigned managed identity used to access the output blob."
-              }
-            },
-            "errorBlobManagedIdentityClientId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Client ID of the user-assigned managed identity used to access the error blob."
+                "description": "Required. Name of the existing virtual machine in the deployment resource group."
               }
             }
           },
@@ -3583,7 +3681,7 @@
                   "scriptUriManagedIdentity": "[if(not(empty(parameters('scriptUriManagedIdentityClientId'))), createObject('clientId', parameters('scriptUriManagedIdentityClientId')), null())]"
                 },
                 "parameters": "[if(not(empty(parameters('parameters'))), parameters('parameters'), null())]",
-                "protectedParameters": "[if(not(empty(parameters('protectedParameters'))), parameters('protectedParameters'), null())]",
+                "protectedParameters": "[if(not(empty(parameters('protectedParameters').items)), parameters('protectedParameters').items, null())]",
                 "timeoutInSeconds": "[if(greater(parameters('timeoutInSeconds'), 0), parameters('timeoutInSeconds'), null())]",
                 "asyncExecution": "[parameters('asyncExecution')]",
                 "treatFailureAsDeploymentFailure": "[parameters('treatFailureAsDeploymentFailure')]",
@@ -3707,7 +3805,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10434738466118647316"
+              "templateHash": "1510126670775791524"
             }
           },
           "definitions": {
@@ -3744,7 +3842,7 @@
               "metadata": {
                 "description": "Artifact reference and optional execution arguments or accepted exit codes for a named customization.",
                 "__bicep_imported_from!": {
-                  "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                  "sourceTemplate": "../../shared/modules/orchestration/customizations/types.bicep"
                 }
               }
             },
@@ -3788,7 +3886,7 @@
               "metadata": {
                 "description": "Artifact customization input with an optional post-execution VM restart request.",
                 "__bicep_imported_from!": {
-                  "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                  "sourceTemplate": "../../shared/modules/orchestration/customizations/types.bicep"
                 }
               }
             }
@@ -4546,7 +4644,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12707039219008195070"
+                      "templateHash": "11048076095934497539"
                     }
                   },
                   "definitions": {
@@ -4574,7 +4672,7 @@
                       "metadata": {
                         "description": "Resolved artifact URI and execution settings, including an explicit restart flag.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                          "sourceTemplate": "../../shared/modules/orchestration/customizations/types.bicep"
                         }
                       }
                     },
@@ -4591,7 +4689,7 @@
                       "metadata": {
                         "description": "Named string argument passed to a managed Run Command as a regular or protected parameter.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                          "sourceTemplate": "../../shared/modules/resourceModules/compute/virtualMachines/runCommands/deploy.bicep"
                         }
                       }
                     }
@@ -4758,7 +4856,7 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "1972054552780278658"
+                              "templateHash": "8996907981927968988"
                             }
                           },
                           "definitions": {
@@ -4786,7 +4884,7 @@
                               "metadata": {
                                 "description": "Resolved artifact URI and execution settings, including an explicit restart flag.",
                                 "__bicep_imported_from!": {
-                                  "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                                  "sourceTemplate": "../../shared/modules/orchestration/customizations/types.bicep"
                                 }
                               }
                             },
@@ -4803,7 +4901,7 @@
                               "metadata": {
                                 "description": "Named string argument passed to a managed Run Command as a regular or protected parameter.",
                                 "__bicep_imported_from!": {
-                                  "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                                  "sourceTemplate": "../../shared/modules/resourceModules/compute/virtualMachines/runCommands/deploy.bicep"
                                 }
                               }
                             }
@@ -5106,7 +5204,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12707039219008195070"
+                      "templateHash": "11048076095934497539"
                     }
                   },
                   "definitions": {
@@ -5134,7 +5232,7 @@
                       "metadata": {
                         "description": "Resolved artifact URI and execution settings, including an explicit restart flag.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                          "sourceTemplate": "../../shared/modules/orchestration/customizations/types.bicep"
                         }
                       }
                     },
@@ -5151,7 +5249,7 @@
                       "metadata": {
                         "description": "Named string argument passed to a managed Run Command as a regular or protected parameter.",
                         "__bicep_imported_from!": {
-                          "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                          "sourceTemplate": "../../shared/modules/resourceModules/compute/virtualMachines/runCommands/deploy.bicep"
                         }
                       }
                     }
@@ -5318,7 +5416,7 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "1972054552780278658"
+                              "templateHash": "8996907981927968988"
                             }
                           },
                           "definitions": {
@@ -5346,7 +5444,7 @@
                               "metadata": {
                                 "description": "Resolved artifact URI and execution settings, including an explicit restart flag.",
                                 "__bicep_imported_from!": {
-                                  "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                                  "sourceTemplate": "../../shared/modules/orchestration/customizations/types.bicep"
                                 }
                               }
                             },
@@ -5363,7 +5461,7 @@
                               "metadata": {
                                 "description": "Named string argument passed to a managed Run Command as a regular or protected parameter.",
                                 "__bicep_imported_from!": {
-                                  "sourceTemplate": "../../shared/modules/resourceModules/types/customizationTypes.bicep"
+                                  "sourceTemplate": "../../shared/modules/resourceModules/compute/virtualMachines/runCommands/deploy.bicep"
                                 }
                               }
                             }
@@ -5813,7 +5911,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "13222295265790756174"
+              "templateHash": "3682833793523474876"
             }
           },
           "definitions": {
@@ -5881,7 +5979,7 @@
               "metadata": {
                 "description": "Regional image replication settings, including optional replica count, storage type and disk encryption configuration.",
                 "__bicep_imported_from!": {
-                  "sourceTemplate": "../../shared/modules/resourceModules/types/computeTypes.bicep"
+                  "sourceTemplate": "../../shared/modules/resourceModules/compute/galleries/images/versions/deploy.bicep"
                 }
               }
             }
@@ -6127,7 +6225,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "1122029351481039147"
+                      "templateHash": "15760192854934806774"
                     },
                     "name": "Gallery image version",
                     "description": "Publishes an image version under an existing gallery image definition using a caller-provided image source and regional replication settings."
@@ -6195,10 +6293,8 @@
                         }
                       },
                       "metadata": {
-                        "description": "Regional image replication settings, including optional replica count, storage type and disk encryption configuration.",
-                        "__bicep_imported_from!": {
-                          "sourceTemplate": "../../../../types/computeTypes.bicep"
-                        }
+                        "__bicep_export!": true,
+                        "description": "Regional image replication settings, including optional replica count, storage type and disk encryption configuration."
                       }
                     }
                   },
@@ -6542,7 +6638,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "11947828355218345379"
+              "templateHash": "4277251283559766277"
             },
             "name": "Virtual machine Run Command",
             "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
@@ -6559,18 +6655,38 @@
                 }
               },
               "metadata": {
-                "description": "Named string argument passed to a managed Run Command as a regular or protected parameter.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../../../types/customizationTypes.bicep"
-                }
+                "__bicep_export!": true,
+                "description": "Named string argument passed to a managed Run Command as a regular or protected parameter."
               }
             }
           },
           "parameters": {
-            "virtualMachineName": {
-              "type": "string",
+            "asyncExecution": {
+              "type": "bool",
+              "defaultValue": false,
               "metadata": {
-                "description": "Required. Name of the existing virtual machine in the deployment resource group."
+                "description": "Run the command asynchronously (fire and forget)."
+              }
+            },
+            "errorBlobManagedIdentityClientId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Client ID of the user-assigned managed identity used to access the error blob."
+              }
+            },
+            "errorBlobUri": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "SAS URI or managed identity accessible blob URI to stream stderr to."
+              }
+            },
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Optional. Azure region for the virtual machine Run Command; defaults to the deployment resource group region."
               }
             },
             "name": {
@@ -6579,11 +6695,45 @@
                 "description": "Required. Name of the virtual machine Run Command to deploy."
               }
             },
-            "location": {
+            "outputBlobManagedIdentityClientId": {
               "type": "string",
-              "defaultValue": "[resourceGroup().location]",
+              "defaultValue": "",
               "metadata": {
-                "description": "Optional. Azure region for the virtual machine Run Command; defaults to the deployment resource group region."
+                "description": "Client ID of the user-assigned managed identity used to access the output blob."
+              }
+            },
+            "outputBlobUri": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "SAS URI or managed identity accessible blob URI to stream stdout to."
+              }
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/runCommandParameterType"
+              },
+              "defaultValue": [],
+              "metadata": {
+                "description": "Named parameters to pass to the script."
+              }
+            },
+            "protectedParameters": {
+              "type": "secureObject",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/runCommandParameterType"
+                  }
+                }
+              },
+              "defaultValue": {
+                "items": []
+              },
+              "metadata": {
+                "description": "Protected script parameters inside an items array; the object keeps values out of deployment history."
               }
             },
             "script": {
@@ -6607,38 +6757,11 @@
                 "description": "Client ID of the user-assigned managed identity used to access the script URI."
               }
             },
-            "parameters": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/runCommandParameterType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "Named parameters to pass to the script."
-              }
-            },
-            "protectedParameters": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/runCommandParameterType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "Named protected (secure) parameters to pass to the script."
-              }
-            },
             "timeoutInSeconds": {
               "type": "int",
               "defaultValue": 0,
               "metadata": {
                 "description": "Maximum execution time in seconds. 0 = platform default (~1.5 hours)."
-              }
-            },
-            "asyncExecution": {
-              "type": "bool",
-              "defaultValue": false,
-              "metadata": {
-                "description": "Run the command asynchronously (fire and forget)."
               }
             },
             "treatFailureAsDeploymentFailure": {
@@ -6648,32 +6771,10 @@
                 "description": "Treat a non-zero exit code as a deployment failure."
               }
             },
-            "outputBlobUri": {
+            "virtualMachineName": {
               "type": "string",
-              "defaultValue": "",
               "metadata": {
-                "description": "SAS URI or managed identity accessible blob URI to stream stdout to."
-              }
-            },
-            "errorBlobUri": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "SAS URI or managed identity accessible blob URI to stream stderr to."
-              }
-            },
-            "outputBlobManagedIdentityClientId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Client ID of the user-assigned managed identity used to access the output blob."
-              }
-            },
-            "errorBlobManagedIdentityClientId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Client ID of the user-assigned managed identity used to access the error blob."
+                "description": "Required. Name of the existing virtual machine in the deployment resource group."
               }
             }
           },
@@ -6696,7 +6797,7 @@
                   "scriptUriManagedIdentity": "[if(not(empty(parameters('scriptUriManagedIdentityClientId'))), createObject('clientId', parameters('scriptUriManagedIdentityClientId')), null())]"
                 },
                 "parameters": "[if(not(empty(parameters('parameters'))), parameters('parameters'), null())]",
-                "protectedParameters": "[if(not(empty(parameters('protectedParameters'))), parameters('protectedParameters'), null())]",
+                "protectedParameters": "[if(not(empty(parameters('protectedParameters').items)), parameters('protectedParameters').items, null())]",
                 "timeoutInSeconds": "[if(greater(parameters('timeoutInSeconds'), 0), parameters('timeoutInSeconds'), null())]",
                 "asyncExecution": "[parameters('asyncExecution')]",
                 "treatFailureAsDeploymentFailure": "[parameters('treatFailureAsDeploymentFailure')]",
@@ -6789,7 +6890,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "1122029351481039147"
+              "templateHash": "15760192854934806774"
             },
             "name": "Gallery image version",
             "description": "Publishes an image version under an existing gallery image definition using a caller-provided image source and regional replication settings."
@@ -6857,10 +6958,8 @@
                 }
               },
               "metadata": {
-                "description": "Regional image replication settings, including optional replica count, storage type and disk encryption configuration.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../../../../types/computeTypes.bicep"
-                }
+                "__bicep_export!": true,
+                "description": "Regional image replication settings, including optional replica count, storage type and disk encryption configuration."
               }
             }
           },

@@ -82,7 +82,7 @@ no external module is required. See the
 
 Update embedded definitions with
 `& .\tools\Sync-ArtifactFramework.ps1 -ArtifactPath <package directories>` from the repository root.
-[`ArtifactFramework.Tests.ps1`](../../tests/ArtifactFramework.Tests.ps1) enforces identical helper
+[`Artifacts.Framework.Tests.ps1`](../../tests/Artifacts.Framework.Tests.ps1) enforces identical helper
 implementations. Use framework-only synchronization for customized customer scripts, preserving
 product configuration, READMEs, and staged installers.
 

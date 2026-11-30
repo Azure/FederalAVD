@@ -15,6 +15,10 @@ notifications, checks replacement readiness, and tracks deployment and cleanup t
 Host Update instead. Deploy one replacer per host pool; never run two against the same pool.
 See [Choose a Host Pool Management Approach](host-pool-management.md).
 
+**Troubleshooting a rollout?** Use the
+[SHR Operator Quick Guide](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md)
+for common blockers, safe recovery commands and verification steps.
+
 ## The Design in One Minute
 
 Replacing a desktop VM affects both the people using it and the capacity available to everyone
@@ -75,15 +79,21 @@ replaces the batch with the same names. No new destructive batch starts after th
 recovery of already draining or deleted hosts continues. Normal replacement resumes after the
 request completes or expires.
 
-Use the [maintenance scheduling form](../deployments/add-ons/sessionHostMaintenance/README.md)
-or the [guarded PowerShell command](../deployments/add-ons/sessionHostReplacer/Start-SessionHostMaintenanceReplacement.ps1).
+Use the [guarded PowerShell command](../deployments/add-ons/sessionHostReplacer/tools/Start-SessionHostMaintenanceReplacement.ps1);
+the separate maintenance add-on and its scheduling form have been removed. No additional Template Spec
+is needed to schedule a request.
 Do not redeploy SHR while a request is active.
+
+For manual drain/restore without SHR-driven replacement, use
+[`Set-SessionHostMaintenanceMode.ps1`](../deployments/Set-SessionHostMaintenanceMode.ps1).
+That script changes session acceptance and scaling-plan exclusion tags; it does not schedule
+replacement or sign out users. See the [manual workflow](automation-guide.md#manual-approach-set-sessionhostmaintenancemodeps1).
 
 ## Why the Rollout Is Guarded
 
 | Design concern | Safeguard |
 | --- | --- |
-| A published image is not necessarily ready | Image eligibility includes replication, exclusion, rollout-age and rollback rules. The selected version stays pinned. |
+| A published image is not necessarily ready | Image eligibility includes replication, exclusion, rollout-age and rollback rules. Deployment requests stay pinned; an explicit [rollout-target request](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#change-the-rollout-image) can change future batches. |
 | A successful ARM deployment is not a usable desktop | Registration and exact-image readiness checks gate progress; availability, health, power state and session acceptance are evaluated as applicable to scaling state. |
 | Replacing too much at once increases risk | Mode-specific batch ceilings, optional progressive scale-up, capacity floors and a live regional gallery-replica ceiling constrain planning. The replica ceiling is per pool, not a shared reservation. |
 | Autoscale and replacement can compete | SHR protects work with its own scaling exclusions, preserves administrator-owned exclusions and hands validated hosts back to autoscale. |
@@ -124,14 +134,20 @@ Successful idle reconciliation omits routine SHR application logs; native Functi
 telemetry supplies timer health, including idle ticks. The workbook shows last-reported telemetry, not live Table state;
 ingestion delay, sampling, filtering and the selected time range can hide evidence.
 
+Scheduled idle assessments report the existing inventory without requiring SHR validation tags
+from original scaled-down hosts. Active passes report inventory/image snapshots after inventory
+is available, even when deployment or replacement readiness blocks progress. `NoReplacementWork`
+is a planning observation, not a health certificate. Replacement gates evaluate checkpointed
+replacement names; independent full-fleet capacity safeguards still protect old-host retirement.
+
 Use the **Cycle ID** to follow an operation across both timers and the native **Invocation ID**
 to investigate a particular failure. Information-level logs contain initiation/non-idle timer outcomes, key actions
 and final active-pass cycle snapshots. Internal checkpoints and repeated diagnostics use Trace,
 which needs temporary PowerShell and host-log configuration to be collected.
 
-See the [logging guide](../deployments/add-ons/sessionHostReplacer/logging-guide.md) for collection,
+See the [logging guide](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md) for collection,
 query scope and diagnostics, and [Trace one replacement cycle](../deployments/add-ons/sessionHostReplacer/README.md#trace-one-replacement-cycle)
-for the workbook procedure. The [suggested alerts](../deployments/add-ons/sessionHostReplacer/alerts/alerts-guide.md)
+for the workbook procedure. The [suggested alerts](../deployments/add-ons/sessionHostReplacer/docs/alerts-guide.md)
 describe stopped replacements, timer failures and missing reconciliation outcomes, with example
 queries and response guidance. They are not deployed by SHR; the legacy standalone alert pack
 does not implement these recommendations.
@@ -139,12 +155,15 @@ does not implement these recommendations.
 ## How Execution Is Coordinated
 
 The configurable initiation timer controls when SHR can start another replacement batch. A second
-timer checks approved replacements every minute, so deployment monitoring, readiness checks and
+timer checks approved replacements every five minutes for SideBySide or every minute for DeleteFirst,
+so deployment monitoring, readiness checks and
 old-host retirement do not have to wait for the next initiation time. Both run in one Function App.
 
 The initiation schedule is **not a hard maintenance window**: replacement and recovery already
-started can continue outside it. One-minute reconciliation is a polling cadence, not a guarantee
-that a deployment, drain or recovery step finishes within a minute.
+started can continue outside it. SideBySide reconciliation is staggered one minute after the
+initiation minute offset. These are polling cadences, not guarantees of completion time.
+New batch authorization lasts 15 minutes for SideBySide or five minutes for DeleteFirst;
+the separate worker ownership lease remains 30 minutes.
 
 Each operation records its exact image, target host count and deadline. Table-backed checkpoints
 record deployment intent and recovery names; a conditional per-pool lease prevents overlapping
@@ -156,18 +175,18 @@ invocations and restarts. It is not an Azure Durable Functions orchestration or 
 - **Hold new work:** set `initiationEnabled=false`. Existing authorized work continues.
 - **Stop everything:** stopping the Function App stops both timers; it does not cancel submitted
   ARM deployments. Use this deliberately, not as the normal rollout hold.
-- **Change settings:** use the [configuration command](../deployments/add-ons/sessionHostReplacer/Set-SessionHostReplacerConfiguration.ps1)
+- **Change settings:** use the [configuration command](../deployments/add-ons/sessionHostReplacer/tools/Set-SessionHostReplacerConfiguration.ps1)
   for supported operational settings. Keep authoritative deployment parameters aligned; a later
   redeployment can overwrite direct changes.
 - **Recover a stopped operation:** inspect correlated logs and deployment state, fix the cause,
   then use [checked recovery](../deployments/add-ons/sessionHostReplacer/README.md#recover-a-stopped-operation).
   Do not delete state or clear leases to force a fresh start.
 - **Roll back retained hosts:** rollback is operator initiated, not automatic. The
-  [rollback command](../deployments/add-ons/sessionHostReplacer/Invoke-SessionHostRollback.ps1)
+  [rollback command](../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1)
   restores retained capacity and pins the pool to the restored image; unsafe unfinished work can
   require restore-only operation with SHR left stopped.
 - **Upgrade:** deploy the complete supported template/code release using the
-  [upgrade procedure](../deployments/add-ons/sessionHostReplacer/deployment-guide.md#upgrading-an-existing-deployment).
+  [upgrade procedure](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#upgrading-an-existing-deployment).
   Do not upload one module or ZIP the source folder as a substitute for the deployed app layout.
 
 ## Deployment and Detailed References
@@ -180,9 +199,9 @@ offline source checks do not prove a successful rollout.
 | Need | Reference |
 | --- | --- |
 | Prerequisites, deployment and parameter reference | [Add-on README](../deployments/add-ons/sessionHostReplacer/README.md#prerequisites) |
-| Detailed sequencing, readiness and safety invariants | [Canonical replacement flow](../deployments/add-ons/sessionHostReplacer/replacement-flow.md) |
-| Upgrades and historical resource cleanup | [Deployment update guide](../deployments/add-ons/sessionHostReplacer/deployment-guide.md) |
-| Telemetry collection and diagnostic queries | [Logging guide](../deployments/add-ons/sessionHostReplacer/logging-guide.md) |
+| Detailed sequencing, readiness and safety invariants | [Canonical replacement flow](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md) |
+| Upgrades and historical resource cleanup | [Deployment update guide](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md) |
+| Telemetry collection and diagnostic queries | [Logging guide](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md) |
 | Pilot approval and production image promotion | [Monthly Image Operations](monthly-image-operations.md) |
 
 The canonical flow owns detailed lifecycle behavior; this page is the design overview.

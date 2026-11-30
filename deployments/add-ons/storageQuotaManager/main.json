@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "17997053130960822996"
+      "templateHash": "3619070397791060410"
     }
   },
   "functions": [
@@ -592,7 +592,7 @@
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Optional. Tags for all resources."
+        "description": "Optional. Flat tags for the Automation Account and runbook, or the Portal Automation Account tag bag."
       }
     },
     "identifier": {
@@ -665,7 +665,8 @@
     "storageResourceGroupName": "[split(parameters('storageResourceGroupId'), '/')[4]]",
     "regionAbbr": "[__bicep.regionAbbreviation(parameters('location'), environment().name)]",
     "automationAccountName": "[if(not(empty(parameters('automationAccountNameOverride'))), parameters('automationAccountNameOverride'), __bicep.resourceName(variables('namingPolicy').defaults, 'quotaAutomation', variables('regionAbbr'), parameters('identifier'), ''))]",
-    "resolvedTags": "[if(not(empty(parameters('hostPoolResourceId'))), union(parameters('tags'), createObject('cm-resource-parent', parameters('hostPoolResourceId'))), parameters('tags'))]",
+    "automationTags": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Automation/automationAccounts'), parameters('tags'))]",
+    "resolvedTags": "[if(not(empty(parameters('hostPoolResourceId'))), union(variables('automationTags'), createObject('cm-resource-parent', parameters('hostPoolResourceId'))), variables('automationTags'))]",
     "_1._2": {
       "applicationInsights": "appi",
       "appServicePlans": "asp",
@@ -977,7 +978,7 @@
       },
       "limits": {
         "deploymentVm": 15,
-        "fslogixStoragePrefix": 13,
+        "fslogixProfileStoragePrefix": 13,
         "uniqueSuffix": 6,
         "defaultUniqueLength": 6,
         "imageManagementStoragePrefix": 5,
@@ -1480,7 +1481,8 @@
         "confidentialDiskPurpose": "confvm{delimiter}customer{delimiter}keys",
         "customerDiskPurpose": "customer{delimiter}keys",
         "doubleEncryptionDiskPurpose": "platform{delimiter}and{delimiter}customer{delimiter}keys",
-        "fslogixStoragePrefix": "fslogix{unique}",
+        "fslogixProfileStoragePrefix": "fslpc{unique}",
+        "fslogixOfficeStoragePrefix": "fsloc{unique}",
         "fslogixKey": "{identifier}-{storagePrefix}##-cmk",
         "vmKey": "{identifier}-vm-cmk",
         "confidentialVmKey": "{identifier}-cvm-cmk",
@@ -1513,9 +1515,9 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
-        "sessionHostMaintenance": "session-host-maintenance",
         "sessionHosts": "session-hosts",
         "sessionHostPolicy": "session-host-policy"
       }

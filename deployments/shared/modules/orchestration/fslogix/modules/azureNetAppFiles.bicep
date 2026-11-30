@@ -31,16 +31,20 @@ param netAppVolumesSubnetResourceId string
 param ouPath string
 @description('Required. Name of the existing resource group containing the deployment helper VM.')
 param resourceGroupDeployment string
-@description('Required. Array of NetApp volume/share name strings in profile-then-Office order.')
-param shares array
+@description('Required. FSLogix container selection forwarded to the permission configuration script.')
+param containerType string
+@minLength(1)
+@maxLength(2)
+@description('Required. Share names derived by the FSLogix parent in Profile-then-Office order.')
+param fileShares string[]
 @description('Required. Array of administrator group objects with id and name for Azure Files RBAC or NetApp/domain permissions.')
 param shareAdminGroups array
 @description('Required. Array of user group objects with id and name; the selected identity mode determines which field is forwarded.')
 param shareUserGroups array
 @description('Required. Location token appended to anf- for the NetApp Active Directory SMB server name.')
 param smbServerLocation string
-@description('Required. Storage tier: Standard or Premium for Azure Files, or the NetApp service level for NetApp volumes.')
-param storageSku string
+@description('Required. NetApp capacity-pool and volume service level.')
+param serviceLevel string
 @description('Required. Tag name/value object applied to the NetApp account when created.')
 param tagsNetAppAccount object
 @description('Required. Tag name/value object applied to the capacity pool when created.')
@@ -82,7 +86,7 @@ module capacityPool '../../../resourceModules/netApp/netAppAccounts/capacityPool
     netAppAccountName: netAppAccountName
     name: netAppCapacityPoolName
     location: location
-    serviceLevel: storageSku
+    serviceLevel: serviceLevel
     tags: tagsNetAppCapacityPool
   }
   dependsOn: [netAppAccount]
@@ -90,22 +94,22 @@ module capacityPool '../../../resourceModules/netApp/netAppAccounts/capacityPool
 
 // ─── Volumes ───────────────────────────────────────────────────────────────────
 module netAppVolumes '../../../resourceModules/netApp/netAppAccounts/capacityPools/volumes/deploy.bicep' = [
-  for i in range(0, length(shares)): {
+  for i in range(0, length(fileShares)): {
     params: {
       netAppAccountName: netAppAccountName
       capacityPoolName: netAppCapacityPoolName
-      name: shares[i]
+      name: fileShares[i]
       location: location
       subnetResourceId: netAppVolumesSubnetResourceId
       usageThreshold: shareSizeInBytes
-      serviceLevel: storageSku
+      serviceLevel: serviceLevel
       tags: tagsNetAppVolume
     }
     dependsOn: [capacityPool]
   }
 ]
 
-var netappServerFqdns = length(shares) > 1
+var netappServerFqdns = length(fileShares) > 1
   ? [netAppVolumes[0].outputs.smbServerFqdn, netAppVolumes[1].outputs.smbServerFqdn]
   : [netAppVolumes[0].outputs.smbServerFqdn]
 
@@ -120,19 +124,21 @@ module setNTFSPermissions '../../../resourceModules/compute/virtualMachines/runC
     parameters: [
       { name: 'AdminGroupNames', value: string(map(shareAdminGroups, group => group.name)) }
       { name: 'NetAppServers', value: string(netappServerFqdns) }
-      { name: 'Shares', value: string(shares) }
+      { name: 'ContainerType', value: containerType }
       { name: 'UserGroupNames', value: string(map(shareUserGroups, group => group.name)) }
     ]
-    protectedParameters: [
-      { name: 'DomainJoinUserPrincipalName', value: domainJoinUserPrincipalName }
-      { name: 'DomainJoinUserPwd', value: domainJoinUserPassword }
-    ]
+    protectedParameters: {
+      items: [
+        { name: 'DomainJoinUserPrincipalName', value: domainJoinUserPrincipalName }
+        { name: 'DomainJoinUserPwd', value: domainJoinUserPassword }
+      ]
+    }
     treatFailureAsDeploymentFailure: true
   }
   dependsOn: [netAppVolumes]
 }
 
 @description('Created NetApp volume resource IDs in the same order as shares.')
-output volumeResourceIds array = [for i in range(0, length(shares)): netAppVolumes[i].outputs.resourceId]
+output volumeResourceIds array = [for i in range(0, length(fileShares)): netAppVolumes[i].outputs.resourceId]
 @description('SMB server FQDN strings for the first share and, when present, the second share.')
 output smbServerFqdns array = netappServerFqdns

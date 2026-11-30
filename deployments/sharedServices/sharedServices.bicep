@@ -1,6 +1,7 @@
 targetScope = 'subscription'
 
-import { publicNetworkAccessMode } from '../shared/modules/orchestration/networking/functions.bicep'
+import { publicNetworkAccessMode, resolveNetworkAccess } from '../shared/modules/orchestration/networking/functions.bicep'
+import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
 import { sharedServicesNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
 
 // Deploys the AVD Key Vault prerequisites into the operations resource group: a Secrets Key Vault for
@@ -83,10 +84,10 @@ param encryptionKeyVaultRetentionInDays int = 90
 
 // ── Private Endpoints ──────────────────────────────────────────────────────────
 
-@description('Optional. Deploy private endpoints for the Key Vaults. Public access is controlled separately by paasPublicNetworkAccess.')
-param privateEndpoint bool = false
+@description('Optional. Deploy private endpoints for the Key Vaults; enabled by default. Public access is controlled separately by paasPublicNetworkAccess.')
+param privateEndpoint bool = true
 
-@description('Conditional. The resource ID of the subnet for Key Vault private endpoints. Required when privateEndpoint is true.')
+@description('Conditional. Existing subnet for selected Key Vault and Backup private endpoints. Required when either endpoint family is enabled.')
 param privateEndpointSubnetResourceId string = ''
 
 @description('Conditional. The resource ID of the Azure Key Vault Private DNS Zone. Required when privateEndpoint is true.')
@@ -97,8 +98,11 @@ param azureKeyVaultPrivateDnsZoneResourceId string = ''
 @description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of all Key Vaults deployed by this module. Use when managing from a trusted workstation outside the Azure network boundary.')
 param permittedIPs array = []
 
-@description('Optional. Public-access mode for newly deployed Key Vaults. Auto preserves legacy behavior; IP rules remain configured and AzureServices bypass still applies.')
-param paasPublicNetworkAccess publicNetworkAccessMode = 'Auto'
+@description('Optional. Public-access mode for newly deployed Key Vaults; Disabled by default. Explicit Auto preserves legacy inference. IP rules and AzureServices bypass remain configured.')
+param paasPublicNetworkAccess publicNetworkAccessMode = 'Disabled'
+
+@description('Optional. Allowed subnet IDs for both new Key Vaults. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults.')
+param keyVaultServiceEndpointSubnetResourceIds string[] = []
 
 // ── Monitoring ─────────────────────────────────────────────────────────────────
 
@@ -220,6 +224,13 @@ param fslogixBackupRetentionDays int = 30
 @description('Optional. Time zone used by the shared Azure Files snapshot backup policy.')
 param fslogixBackupTimeZone string = 'UTC'
 
+// Backup inherits the private default; explicit values allow independent connectivity.
+@description('Optional. Deploy a private endpoint for a newly created Backup vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true).')
+param backupPrivateEndpoint bool = privateEndpoint
+
+@description('Optional. Public access for a newly created Backup vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists.')
+param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupPrivateEndpoint ? 'Disabled' : 'Enabled'
+
 @description('Conditional. Resource ID of the Azure Backup private DNS zone used by the FSLogix backup vault private endpoint.')
 param azureBackupPrivateDnsZoneResourceId string = ''
 
@@ -283,6 +294,14 @@ var createSecretsKeyVault = deploySecretsKeyVault && empty(existingSecretsKeyVau
 var createEncryptionKeyVault = deployEncryptionKeyVault && empty(existingEncryptionKeyVaultResourceId)
 var createFSLogixBackupVault = deployFSLogixBackupVault && empty(existingFSLogixBackupVaultResourceId)
 var deployOperationsResourceGroup = createSecretsKeyVault || createEncryptionKeyVault || createFSLogixBackupVault
+var keyVaultNetworkAccess = resolveNetworkAccess(paasPublicNetworkAccess, privateEndpoint, !empty(filter(permittedIPs, ip => !empty(trim(ip)))) || !empty(keyVaultServiceEndpointSubnetResourceIds))
+var keyVaultPublicNetworkAccess = keyVaultNetworkAccess.publicNetworkAccess == 'Disabled'
+  ? 'Disabled'
+  : keyVaultNetworkAccess.defaultAction == 'Deny' ? 'EnabledWithRestrictions' : 'Enabled'
+var operationsPrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, ((createSecretsKeyVault || createEncryptionKeyVault) && privateEndpoint) || (createFSLogixBackupVault && backupPrivateEndpoint), 'privateEndpointSubnetResourceId')
+var backupDnsConfigurationIsValid = !createFSLogixBackupVault || !backupPrivateEndpoint || (!empty(trim(azureBackupPrivateDnsZoneResourceId)) && !empty(trim(azureBlobPrivateDnsZoneResourceId)) && !empty(trim(azureQueuePrivateDnsZoneResourceId)))
+  ? true
+  : fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.')
 
 var naming = sharedServicesNames(namingConvention, {
   subscriptionId: subscription().subscriptionId
@@ -420,13 +439,14 @@ module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
     deployEncryptionKeyVault: createEncryptionKeyVault
     encryptionKeyVaultName: encryptionKeyVaultName
     encryptionKeyVaultRetentionInDays: encryptionKeyVaultRetentionInDays
-    privateEndpoint: privateEndpoint
-    privateEndpointSubnetResourceId: privateEndpointSubnetResourceId
-    azureKeyVaultPrivateDnsZoneResourceId: azureKeyVaultPrivateDnsZoneResourceId
+    keyVaultPrivateEndpoint: privateEndpoint
+    keyVaultPrivateEndpointSubnetResourceId: operationsPrivateEndpointSubnetResourceId
+    vaultPrivateDnsZoneResourceId: azureKeyVaultPrivateDnsZoneResourceId
     privateEndpointNameConv: privateEndpointNameConv
     privateEndpointNICNameConv: privateEndpointNICNameConv
-    permittedIPs: permittedIPs
-    paasPublicNetworkAccess: paasPublicNetworkAccess
+    keyVaultPermittedIPs: permittedIPs
+    keyVaultServiceEndpointSubnetResourceIds: keyVaultServiceEndpointSubnetResourceIds
+    keyVaultPublicNetworkAccess: keyVaultPublicNetworkAccess
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     tags: tags
   }
@@ -435,7 +455,7 @@ module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
 
 // Shared FSLogix Backup Vault
 
-module fslogixBackupVault '../shared/modules/resourceModules/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault) {
+module fslogixBackupVault '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault && backupDnsConfigurationIsValid) {
   params: {
     createVault: true
     manageBackupPolicy: true
@@ -443,11 +463,12 @@ module fslogixBackupVault '../shared/modules/resourceModules/recoveryServices/fs
     resourceGroupOperations: operationsResourceGroupName
     location: location
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
-    privateEndpoint: privateEndpoint
-    privateEndpointSubnetResourceId: privateEndpointSubnetResourceId
-    azureBackupPrivateDnsZoneResourceId: azureBackupPrivateDnsZoneResourceId
-    azureBlobPrivateDnsZoneResourceId: azureBlobPrivateDnsZoneResourceId
-    azureQueuePrivateDnsZoneResourceId: azureQueuePrivateDnsZoneResourceId
+    publicNetworkAccess: backupPublicNetworkAccess
+    privateEndpoint: backupPrivateEndpoint
+    privateEndpointSubnetResourceId: operationsPrivateEndpointSubnetResourceId
+    backupPrivateDnsZoneResourceId: azureBackupPrivateDnsZoneResourceId
+    blobPrivateDnsZoneResourceId: azureBlobPrivateDnsZoneResourceId
+    queuePrivateDnsZoneResourceId: azureQueuePrivateDnsZoneResourceId
     privateEndpointNameConv: privateEndpointNameConv
     privateEndpointNICNameConv: privateEndpointNICNameConv
     tags: tags

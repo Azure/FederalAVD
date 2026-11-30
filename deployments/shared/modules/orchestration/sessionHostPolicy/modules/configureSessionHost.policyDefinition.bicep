@@ -3,8 +3,9 @@ metadata description = 'Defines a subscription DeployIfNotExists policy for the 
 
 targetScope = 'subscription'
 
-@description('Optional. Name of the subscription policy definition to create or update.')
-param policyDefinitionName string = 'avdSessionHostConfiguration-DeployIfNotExists'
+// Renaming/removing policy parameters requires a new definition, not an in-place update.
+@description('Optional. Name of the subscription policy definition for the canonical Profile/Office account contract.')
+param policyDefinitionName string = 'avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists'
 @description('Optional. Display name stored on the subscription policy definition.')
 param policyDefinitionDisplayName string = 'Configure automated AVD session host virtual machines'
 @description('Optional. Description stored on the subscription policy definition; does not change its policy rule.')
@@ -22,7 +23,7 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
       category: 'Azure Virtual Desktop'
       solution: 'Automated AVD Host Pools'
       component: 'Session Host Governance'
-      version: '1.0.0'
+      version: '2.0.0'
     }
     parameters: {
       effect: {
@@ -65,11 +66,12 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
           'EntraDomainServices'
           'EntraKerberos-CloudOnly'
           'EntraKerberos-Hybrid'
+          'EntraId'
         ]
         defaultValue: 'EntraKerberos-CloudOnly'
         metadata: {
           displayName: 'Identity solution'
-          description: 'Identity-based SMB authentication mode.'
+          description: 'SMB authentication mode. EntraId uses protected storage account keys.'
         }
       }
       fslogixStorageService: {
@@ -96,27 +98,34 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
           displayName: 'FSLogix container type'
         }
       }
-      fslogixFileShareNames: {
-        type: 'Array'
-        defaultValue: [
-          'profile-containers'
-        ]
-        metadata: {
-          displayName: 'FSLogix file share names'
-        }
-      }
-      fslogixLocalStorageAccountResourceIds: {
+      fslogixLocalProfileStorageAccountResourceIds: {
         type: 'Array'
         defaultValue: []
         metadata: {
           displayName: 'Local Azure Files storage account resource IDs'
         }
       }
-      fslogixRemoteStorageAccountResourceIds: {
+      fslogixRemoteProfileStorageAccountResourceIds: {
         type: 'Array'
         defaultValue: []
         metadata: {
           displayName: 'Remote Azure Files storage account resource IDs'
+        }
+      }
+      fslogixLocalOfficeStorageAccountResourceIds: {
+        type: 'Array'
+        defaultValue: []
+        metadata: {
+          displayName: 'Local Office Azure Files storage account resource IDs'
+          description: 'Distinct Office accounts paired with local Profile accounts in shard order.'
+        }
+      }
+      fslogixRemoteOfficeStorageAccountResourceIds: {
+        type: 'Array'
+        defaultValue: []
+        metadata: {
+          displayName: 'Remote Office Azure Files storage account resource IDs'
+          description: 'Distinct Office accounts paired with remote Profile accounts in shard order.'
         }
       }
       fslogixLocalNetAppServerFqdns: {
@@ -181,11 +190,11 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
                 fslogixContainerType: {
                   value: '[parameters(\'fslogixContainerType\')]'
                 }
-                fslogixFileShareNames: {
-                  value: '[parameters(\'fslogixFileShareNames\')]'
+                fslogixLocalProfileStorageAccountResourceIds: {
+                  value: '[parameters(\'fslogixLocalProfileStorageAccountResourceIds\')]'
                 }
-                fslogixLocalStorageAccountResourceIds: {
-                  value: '[parameters(\'fslogixLocalStorageAccountResourceIds\')]'
+                fslogixLocalOfficeStorageAccountResourceIds: {
+                  value: '[parameters(\'fslogixLocalOfficeStorageAccountResourceIds\')]'
                 }
                 fslogixLocalNetAppServerFqdns: {
                   value: '[parameters(\'fslogixLocalNetAppServerFqdns\')]'
@@ -193,8 +202,11 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
                 fslogixOSSGroups: {
                   value: '[parameters(\'fslogixOSSGroups\')]'
                 }
-                fslogixRemoteStorageAccountResourceIds: {
-                  value: '[parameters(\'fslogixRemoteStorageAccountResourceIds\')]'
+                fslogixRemoteProfileStorageAccountResourceIds: {
+                  value: '[parameters(\'fslogixRemoteProfileStorageAccountResourceIds\')]'
+                }
+                fslogixRemoteOfficeStorageAccountResourceIds: {
+                  value: '[parameters(\'fslogixRemoteOfficeStorageAccountResourceIds\')]'
                 }
                 fslogixRemoteNetAppServerFqdns: {
                   value: '[parameters(\'fslogixRemoteNetAppServerFqdns\')]'

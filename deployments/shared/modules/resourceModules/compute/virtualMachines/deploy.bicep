@@ -1,7 +1,43 @@
 metadata name = 'Windows virtual machine'
 metadata description = 'Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations.'
 
-import { extensionType } from '../../types/computeTypes.bicep'
+@export()
+@description('VM extension handler, upgrade options and public or protected settings.')
+type extensionType = {
+  @description('Extension resource name. Must be unique within the VM.')
+  name: string
+
+  // Examples: Microsoft.Compute, Microsoft.Azure.Monitor.
+  @description('Extension handler publisher.')
+  publisher: string
+
+  // Examples: JsonADDomainExtension, AzureMonitorWindowsAgent.
+  @description('Extension type name.')
+  type: string
+
+  @description('Major.minor version string. E.g. "1.3". autoUpgradeMinorVersion applies to the minor part.')
+  typeHandlerVersion: string
+
+  autoUpgradeMinorVersion: bool?
+  enableAutomaticUpgrade: bool?
+
+  @description('Change this value to force the extension to re-run on an already-deployed VM.')
+  forceUpdateTag: string?
+
+  @description('Extension-specific public settings object.')
+  settings: object?
+
+  @description('Extension-specific protected (secret) settings. Not logged or returned in ARM responses.')
+  @secure()
+  protectedSettings: object?
+
+  suppressFailures: bool?
+
+  // When forwarded by the consuming module, ARM uses these names to serialize extension deployment
+  // within the same template. Declaring the field in this type does not itself enforce execution order.
+  @description('Optional. Names of extensions in the same array that must be provisioned before this one.')
+  provisionAfterExtensions: string[]?
+}
 
 @secure()
 @description('Required. Local administrator password for the Windows VM, passed as a secure value.')
@@ -36,8 +72,11 @@ param enableAcceleratedNetworking bool = true
 @description('Optional. Enable host-level VM encryption; the selected VM size must support it.')
 param encryptionAtHost bool = true
 
-@description('VM extensions to install.')
-param extensions extensionType[] = []
+@secure()
+@description('VM extensions inside an items array; the object protects extension secrets in deployment history.')
+// The default envelope contains only an empty array, not credentials.
+#disable-next-line secure-parameter-default
+param extensions { items: extensionType[] } = { items: [] }
 
 @description('Optional. Enable VM hibernation capability; the selected VM size and image must support it.')
 param hibernationEnabled bool = false
@@ -236,7 +275,7 @@ resource virtualMachine 'Microsoft.Compute/virtualMachines@2023-09-01' = {
 }
 
 resource vmExtensions 'Microsoft.Compute/virtualMachines/extensions@2023-09-01' = [
-  for ext in extensions: {
+  for ext in extensions.items: {
     parent: virtualMachine
     name: ext.name
     location: location

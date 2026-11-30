@@ -35,9 +35,13 @@
         'Set-ShrLogContext'
         'Clear-ShrLogContext'
         'Write-ShrEvent'
+        'Write-ShrInventorySnapshot'
+        'Write-ShrSettingsSnapshot'
         'Invoke-ShrTimer'
         'Invoke-AzureRestMethod'
         'Invoke-AzureRestMethodWithRetry'
+        'Test-ShrTransientFailure'
+        'Get-ShrHttpStatusCode'
         'Invoke-GraphRestMethod'
         'Invoke-GraphApiWithRetry'
         'ConvertTo-CaseInsensitiveHashtable'
@@ -56,6 +60,7 @@
         'Save-DeploymentState'
         'Deploy-SessionHosts'
         'Get-Deployments'
+        'Get-ShrDeploymentFailure'
         'Get-TemplateSpecVersionResourceId'
         'Remove-FailedDeploymentArtifacts'
 
@@ -82,6 +87,8 @@
         'Send-DrainNotification'
         'Remove-SessionHostUserSessions'
         'Test-NewSessionHostsAvailable'
+        'Get-ShrReplacementHostNames'
+        'Test-ShrRetirementImagesAvailable'
         'Test-SessionHostScalingRelease'
         
         # Device Cleanup functions (from SessionHostReplacer.DeviceCleanup.psm1)

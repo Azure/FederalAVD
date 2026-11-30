@@ -18,7 +18,7 @@
 @description('Required. The location for all resources.')
 param location string = resourceGroup().location
 
-@description('Optional. Tags for all resources.')
+@description('Optional. Flat tags for the Automation Account and runbook, or the Portal Automation Account tag bag.')
 param tags object = {}
 
 // ================================================================================================
@@ -97,9 +97,10 @@ var automationAccountName = !empty(automationAccountNameOverride)
   ? automationAccountNameOverride
   : resourceName(namingPolicy.defaults, 'quotaAutomation', regionAbbr, identifier, '')
 
+var automationTags = tags[?'Microsoft.Automation/automationAccounts'] ?? tags
 var resolvedTags = !empty(hostPoolResourceId)
-  ? union(tags, { 'cm-resource-parent': hostPoolResourceId })
-  : tags
+  ? union(automationTags, { 'cm-resource-parent': hostPoolResourceId })
+  : automationTags
 
 
 // ========== //

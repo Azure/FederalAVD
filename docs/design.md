@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 # Design
 
@@ -8,12 +8,285 @@ This page describes the Azure resource topology. See [Secure Endpoint Architectu
 for the control-layer, shared-responsibility, lifecycle, evidence, and AI access model implemented
 through that topology.
 
+## Secure deployment credential boundaries
+
+Credentials must remain secure across every nested deployment, not just at the entry parameter or
+final VM resource. The shared Run Command module accepts protected parameters as a secure object
+with an `items` array. The shared VM module uses the same envelope for extensions, and the NetApp
+account module accepts Active Directory settings as a secure object. ARM emits these contracts as
+`secureObject`; arrays containing passwords must not be passed through ordinary deployment
+parameters, even when their eventual resource field is named `protectedParameters` or
+`protectedSettings`.
+
+Callers unwrap these envelopes only at the final resource boundary. Public deployment parameters,
+secret names, script arguments, and resource protected-field formats remain unchanged. Scripts and
+customizations must still avoid printing credentials into stdout, stderr, or diagnostic logs.
+Template updates protect future deployments; previously exposed values require credential rotation
+and deployment-history remediation through the approved operator process.
+
 ## FSLogix storage-key credentials
 
-Standard Entra ID host pools using Azure Files store their FSLogix storage credentials through
-a native `Set-StorageAccountCredential` function defined directly in `Initialize-SessionHost.ps1`.
+### Separate Profile and Office Azure Files accounts
+
+When Office containers are enabled, each Profile shard has a separate Office account
+at the same index. New defaults use `fslpc{unique}` and `fsloc{unique}` prefixes. The shared
+Azure Files module deploys both roles without duplicating its embedded scripts, with
+independent Office tier, redundancy and quota (inherited from Profile settings unless
+overridden). Authentication, private endpoints, CMK keys, share permissions and session-host
+locations are configured for both roles. Backup registration receives only Profile accounts
+and shares; `office-containers` remains excluded centrally.
+
+Storage configuration Run Commands execute once per role and process its full indexed shard range.
+Graph manifest and consent commands must discover every expected account application before
+processing that role; discovering only the first shard is not success. Missing applications and
+service principals are retried for propagation, then fail explicitly. Manifest updates precede
+NTFS configuration, which precedes consent. Private Link identifiers mirror every existing file
+endpoint identifier, including both `api://` and bare `HOST/`, `CIFS/`, and `HTTP/` forms.
+
+FSLogix Azure Files nested deployment names deliberately override Bicep's automatic names for
+account resources and configuration stages. Per-account names include the role, actual account
+name and stage, such as `fslogix-profile-myprofiles01-storage-<hash>`. Role-wide command deployments
+include the inclusive shard range, such as `fslogix-office-shards01-02-manifest-<hash>`.
+The suffix hashes the parent deployment name and storage resource-group ID, preserving uniqueness
+across parent deployments and storage scopes that share a helper VM resource group. The resource
+stages are `storage`, `files`, `share`, and `endpoint`; configuration stages are `domain`, `hybrid`,
+`manifest`, `ntfs`, and `consent`. Existing `Profile-...` / `Office-...` Run Command resource names,
+batching and dependencies are unchanged. Other modules retain automatic naming.
+The internal `storageRoles` collection uses a single `roleName` (`Profile` or `Office`);
+Run Command prefixes derive directly from it, while deployment names use its lowercase form.
+Each role stores its single share as a `shareName` string, used directly by NTFS configuration
+and the canonical Azure Files share resource module. There is no intermediate share-array wrapper;
+the account loop preserves the named `share` deployment stage, dependencies, quota and performance.
+The [FSLogix parent](../deployments/shared/modules/orchestration/fslogix/fslogix.bicep) exports
+`fslogixShareNames()` and passes the ordered names to both storage backends; children do not import
+their parent. Generic Azure Files sizing and SKU calculations are exported by the
+[storage account deployment module](../deployments/shared/modules/resourceModules/storage/storageAccounts/deploy.bicep),
+which also owns the exported `filesConfigurationType` and `networkAclsType`.
+The resolver is explicitly invoked by Azure Files orchestration; generic resource-module defaults
+are unchanged. Importing the function does not deploy an account. The function is also emitted
+in account deployment templates even when unused; its definition adds approximately 3.6 KiB
+of compact ARM JSON per embedded account module template, not per loop iteration.
+
+Existing-account arrays must be distinct and explicitly ordered to match the shard-group
+array. Local and remote Office arrays pair with the corresponding Profile arrays.
+
+The shared NetApp endpoint lookup retains each volume's subscription, resource group and full
+`account/pool/volume` name when reading its first mount-target SMB FQDN. Nonempty local and remote
+arrays must each have one volume per enabled container in Profile-then-Office order. Empty arrays
+return no endpoints. Offline name/scope checks do not prove the volume exists or has an accessible
+SMB mount target; validate the returned endpoints against the target volumes before session-host use.
+
+Neither account names nor user data are migrated automatically. Before upgrading a deployment using
+the former generated Profile prefix, retain that exact prefix or adopt its existing account IDs.
+Before enabling the new Office mapping, prepare the separate accounts and plan the supported
+ODFC data transition, drain/sign-out and representative mount validation. Re-running deployment
+is not a data migration. Automated policies retain their successful Run Command compliance
+contract and do not forcibly reconfigure already-compliant hosts.
+
+Azure Files media (`Standard` HDD or `Premium` SSD) and billing are independent choices.
+Legacy billing maps HDD to pay-as-you-go `StorageV2` / `Standard_*`, and SSD to
+provisioned-v1 `FileStorage` / `Premium_*`. Provisioned-v2 billing uses `FileStorage` for
+both tiers, with `StandardV2_*` or `PremiumV2_*` SKUs. The supported redundancy selections
+remain LRS and ZRS; no geo-redundancy or account-less NFS resources are introduced.
+`StorageV2` is an account kind, not provisioned-v2 billing. Microsoft recommends SSD for
+[FSLogix Cloud Cache](https://learn.microsoft.com/azure/storage/files/virtual-desktop-workloads).
+Azure NetApp Files keeps its separate-volume model.
+
+### Azure Files security and client compatibility
+
+Every created Profile and Office shard explicitly requires secure transfer, minimum TLS 1.2
+for HTTPS, infrastructure encryption, and SMB encryption in transit. The File service uses
+stable API `2025-01-01`, the earliest version exposing the separate SMB encryption requirement.
+That requirement takes precedence over the account-level secure-transfer setting for SMB.
+Validate this API's availability in the target cloud before deployment; no weaker fallback is used.
+
+SMB is restricted to 3.1.1, with AES-256 Kerberos tickets and AES-128-GCM/AES-256-GCM channel
+encryption. RC4 and AES-128-CCM are not allowed for Azure Files. Identity-based paths allow
+only Kerberos; the existing `EntraId` storage-key path is an explicit NTLMv2-only exception.
+There is no deployment-level Kerberos encryption selector. Azure Files AD configuration
+passes literal `AES256` to the reusable script. Azure NetApp Files separately enables
+`aesEncryption` for created AD connections and never consumed this selector.
+Apply AES-256-capable AD storage-account configuration before updating an existing RC4 deployment.
+
+AES-128-GCM remains enabled for lifecycle-supported Windows Server 2016/2019 and eligible
+Windows 10 ESU clients. Supported Windows 11 releases and Windows Server 2022/2025 also support
+AES-256-GCM; allowing it does not force every client to negotiate it. Select client versions,
+editions and servicing eligibility using the current
+[AVD prerequisites](https://learn.microsoft.com/azure/virtual-desktop/prerequisites#operating-systems-and-licenses)
+and [Windows 10 ESU guidance](https://learn.microsoft.com/azure/virtual-desktop/understanding-extended-security-updates).
+SMB capability alone does not establish Microsoft lifecycle support. This storage path does not
+validate image eligibility or change session-host SMB client settings.
+
+SMB Multichannel remains enabled for SSD and omitted for HDD. Capacity, billing, IOPS and
+throughput are unchanged; strongest encryption is not a guarantee of maximum throughput.
+Use Microsoft's [SMB support and security guidance](https://learn.microsoft.com/azure/storage/files/files-smb-protocol)
+and [SMB performance prerequisites](https://learn.microsoft.com/azure/storage/files/smb-performance)
+for client preparation, including older Server requirements. Before calling a deployment validated,
+check every shard's [SMB encryption requirement](https://learn.microsoft.com/azure/storage/files/files-encryption-in-transit),
+protocol settings and HTTPS settings, then test mounts, FSLogix sign-in and representative
+throughput from supported clients. Existing/adopted accounts are not hardened by this create-storage path.
+
+### Provisioned-v2 sizing and compatible interfaces
+
+New Portal deployments default to SSD provisioned v2. Bicep/ARM parameter omission retains
+the previous media and legacy billing defaults, so upgrading an existing parameter file does
+not silently request a different SKU. Existing-account inputs only configure consumers;
+they never modify the supplied account's SKU or shares. An explicit billing change on an
+already-deployed account is not a migration mechanism. Create new accounts and plan a supported
+data transition; never assume a legacy account can be converted by redeployment.
+
+Profile and Office have independent capacity, billing, IOPS and throughput settings. Office
+inherits Profile media, billing, redundancy and capacity unless overridden. Zero IOPS or
+throughput means calculate the Microsoft recommendation for that role's resolved capacity,
+not copy the other role's performance. The shared resolver validates global v2 sizing bounds
+and emits one role-aware resource graph, without duplicating authentication scripts. V2
+shares omit legacy access-tier and large-file-share switches. SMB paths, AD DS/Entra
+authentication, shard order, Cloud Cache and native session-host credential writing are unchanged.
+Only Profile shares are enrolled for backup.
+
+The classic SMB storage account/share resources use stable API `2024-01-01`, the earliest
+stable schema supporting the v2 fields and SKUs. Validate API,
+SKU, redundancy, backup and capacity availability in the actual target cloud/region before
+deployment, including disconnected clouds; public-cloud availability is not evidence of
+identical sovereign-cloud limits. Unsupported service combinations must fail explicitly,
+not downgrade to a different SKU. Offline compilation cannot establish live availability.
+Microsoft documents v2 availability in Commercial and US Government; Top Secret availability
+has been reported by an operator, while Secret and per-region combinations still need target
+environment validation. See [Azure Files billing and sizing](https://learn.microsoft.com/azure/storage/files/understanding-billing).
+
+Preferred public parameters explicitly identify `Profile`. The legacy names remain accepted
+with their original defaults. Nullable aliases resolve once at the entry boundary; an explicitly
+supplied preferred value wins (including an empty existing-account array), while omission uses
+the legacy value. Portal exports and new examples use the preferred names. Shared authentication,
+shard index/count and group settings remain role-neutral. Lifecycle resource tags and SHR's
+serialized legacy parameter keys remain stable so older deployed session-host Template Specs
+continue to accept their inputs.
+
+Measure generated ARM and full serialized Template Spec packages after changes. Keep basic
+storage provisioning and existing-resource consumption in host pools. If payload growth becomes
+material, move advanced storage provisioning/tuning to the standalone add-on rather than
+duplicating orchestration or merely hiding form controls; no such feature removal is made here.
+The host-pool deduplicated-package regression ceiling is 1,650,000 bytes including the
+16 KiB reserve, leaving at least 350,000 bytes against the conservative publication budget.
+This intentionally accommodates v2 and canonical Profile controls without weakening the separate
+2,000,000-byte publication limit or the publisher's 200,000-byte remaining-headroom warning.
+
+### Container type is the FSLogix configuration source of truth
+
+`fslogixContainerType` determines the fixed `profile-containers` share and optional
+`office-containers` share, including NetApp volumes, and whether Cloud Cache is enabled.
+Shared storage orchestration derives the names centrally. Both session-host initializers receive
+the container type rather than separate share-name JSON and Cloud Cache arguments. Account and key
+arrays remain separate inputs and must be normalized even when empty.
+
+Azure Files NTFS commands receive one scalar `ShareName` for their Profile or Office batch.
+The NetApp permission command derives its two possible share targets from the container type.
+Generic storage-resource modules still accept explicit resource names.
+
+SHR, additional-host templates, and initialization scripts use the same four canonical container
+values: `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, and
+`CloudCacheProfileOfficeContainer`. Legacy space-separated and Office-only values are not accepted.
+Consumers use `fslogixLocalProfileStorageAccountResourceIds` and
+`fslogixRemoteProfileStorageAccountResourceIds`, alongside their separate Office arrays.
+Generic local/remote account input aliases have been removed from SHR and additional-host templates.
+SHR forwards one conditional FSLogix parameter object without alias resolution or normalization.
+Existing Profile and Office shard ordering is unchanged; public entry points validate selections.
+Profile-only PoC metadata and backup targets use literal names; NetApp volume counts are calculated
+directly instead of constructing a share array solely to count it.
+The storage add-on's `fileShareNames` output is derived data, not a naming override. The canonical
+policy/remediation contract removes obsolete share-name inputs and uses explicit Profile account
+parameters at every boundary. This changes neither the named Run Command compliance check nor the
+remediation lifecycle for already-compliant automated hosts.
+
+Both initialization scripts and their Run Command callers use
+`LocalProfileStorageAccountNames`, `RemoteProfileStorageAccountNames`,
+`LocalProfileStorageAccountKeys`, and `RemoteProfileStorageAccountKeys`, alongside the separate
+Office arguments. Keys remain protected Run Command parameters. Custom script invocations must
+use these explicit Profile names; the generic script argument names are not aliases.
+Shared initialization builds separate credential-only collections instead of appending Office
+accounts to the Profile collections. Profile lifecycle tags are
+`fslLocalProfileStorageAccountNames` and `fslRemoteProfileStorageAccountNames`; separate Office
+tags retain their names. Writers merge metadata without a legacy-tag cleanup pass.
+Portal discovery reads only the canonical tags; obsolete keys that remain are ignored.
+
+#### Consumer contract migration and consistency
+
+Before updating SHR, stop new initiations and follow its active-cycle configuration precautions.
+Republish the additional-host Template Spec and update SHR together, including any externally supplied
+`sessionHostTemplateSpecResourceId`. Rename generic local/remote storage account inputs to their
+explicit Profile names in saved consumer parameter files and choose a canonical container value.
+Regenerate the Portal export and review all account arrays before resuming replacements.
+This changes deployment/configuration contracts, not storage resources or existing profile data.
+
+Host-pool producer inputs retain `Existing` because that entry point can create or adopt storage;
+consumers omit it because storage must already exist. Producer aliases have been removed: use
+`fslogixExistingLocalProfileStorageAccountResourceIds` and
+`fslogixExistingRemoteProfileStorageAccountResourceIds`, each defaulting to an empty array.
+Both host-pool entry points expose local/remote Profile and Office ID outputs; automated local
+outputs now also report adopted accounts, matching the standard host pool. The storage add-on
+exposes `profileStorageAccountResourceIds` alongside `officeStorageAccountResourceIds`, and its
+configuration output uses `localProfileStorageAccountResourceIds` and
+`remoteProfileStorageAccountResourceIds`. Storage creation, billing, quota and backup controls
+remain producer-owned.
+
+This is a breaking account/discovery and storage-tuning contract. Update saved customer files and output-consuming
+automation before redeployment:
+
+| Old contract | Canonical replacement |
+| --- | --- |
+| `fslogixExistingLocalStorageAccountResourceIds` / `fslogixExistingRemoteStorageAccountResourceIds` | Insert `Profile` before `StorageAccountResourceIds` |
+| `fslogixLocalStorageAccountResourceIds` / `fslogixRemoteStorageAccountResourceIds` | Insert `Profile` before `StorageAccountResourceIds` |
+| Automated `fslogixStorageAccountResourceIds` / `fslogixOfficeStorageAccountResourceIds` outputs | `fslogixLocalProfileStorageAccountResourceIds` / `fslogixLocalOfficeStorageAccountResourceIds` |
+| Storage add-on `storageAccountResourceIds` / `remoteStorageAccountResourceIds` | `profileStorageAccountResourceIds` / `remoteProfileStorageAccountResourceIds` |
+| Storage add-on `storageAccountNamePrefix` | `fslogixProfileStorageAccountNamePrefix` |
+| `fslogixStorageRedundancy` | `fslogixProfileStorageRedundancy` |
+| Host-pool `fslogixShareSizeInGB` / storage add-on `shareSizeInGB` | `fslogixProfileShareSizeInGB` |
+| `fslogixStorageService: 'AzureFiles Standard'` / `'AzureFiles Premium'` | `fslogixStorageService: 'AzureFiles'` plus `fslogixProfileStorageTier: 'Standard'` / `'Premium'` |
+| `fslogixStorageService: 'AzureNetAppFiles Standard'` / `'AzureNetAppFiles Premium'` | `fslogixStorageService: 'AzureNetAppFiles'` plus `fslogixNetAppServiceLevel: 'Standard'` / `'Premium'` |
+| Explicit null Profile tier/redundancy/quota/prefix | Omit for defaults, or supply a concrete value; blank prefix selects generated naming |
+| `namingConvention.fslogixStoragePrefix` | `namingConvention.fslogixProfileStoragePrefix` |
+| `fslLocalStorageAccountNames` / `fslRemoteStorageAccountNames` tags | `fslLocalProfileStorageAccountNames` / `fslRemoteProfileStorageAccountNames` |
+
+Preserve each value and array order when renaming; default generated resource names are unchanged.
+If both an old alias and a canonical Profile value were saved, retain the effective canonical value
+and remove the alias. The backend/media/service-level split has identical names and semantics across
+standard host pools, automated host pools and the storage add-on. Standard/add-on direct deployments
+retain Standard Azure Files media defaults; automated retains Premium. All three Portal forms retain
+Premium SSD/provisioned-v2 defaults. Profile media is ignored with NetApp; NetApp service level is
+ignored with Azure Files. Nondefault Azure Files billing, performance, redundancy and Office tuning
+is rejected with NetApp; the Profile quota still sizes both NetApp volumes.
+Redeploy the owning host-pool producer to refresh canonical resource-group tags before using the
+updated additional-host or SHR form. Until then, select accounts explicitly rather than expecting
+old tags to populate the form. Customer files are not rewritten automatically.
+
+For automated host pools, the policy uses a new definition identity
+`avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and a new resource-group assignment
+`avd-sh-config-profile`. Microsoft [does not support removing existing policy-definition
+parameters in place](https://learn.microsoft.com/en-us/azure/governance/policy/concepts/definition-structure-parameters#adding-or-removing-parameters).
+Pause host provisioning/replacements and complete or cancel old remediation tasks before migration.
+After confirming ownership and resource-group scope, retire the legacy `avd-sh-config` assignment
+through the approved operator process, then redeploy the automated host pool to create the new
+assignment and refresh tags. Do not leave both assignments active. Remove the old subscription
+definition only after all assignments referencing it have migrated. The existing successful
+`ConfigureSessionHost` commands remain compliant; no forced guest rerun or storage data migration
+is introduced. Validate assignment, RBAC, tag discovery, and a new-host deployment live.
+
+Consumer default and validation decisions:
+
+| Item | Current distinction | Consideration |
+| --- | --- | --- |
+| Default container size | All host-pool and consumer parameter/Portal defaults: 30,000 MB | Matches the [documented FSLogix default](https://learn.microsoft.com/en-us/fslogix/how-to-configure-profile-containers); saved tags and explicit settings are preserved. |
+| Integrity monitoring | Host pool, SHR and additional hosts default on | Explicit opt-outs remain supported; Portal outputs disable attestation for Standard security type. |
+| OS disk size validation | Standard host pool, SHR and additional hosts use `0`, `32`, `64`, `128`, `256`, `512`, `1024`, `2048` | Zero inherits the image size; explicit sizes must accommodate the selected image. Portal choices remain a supported subset; automated host pools retain their API-specific disk contract. |
+| Group input shape | Producers accept group objects; consumers receive ordered group names for ObjectSpecific settings | Keep conversion at the producer boundary; these are not interchangeable with account-sharding group IDs used for NTFS setup. |
+| Availability defaults | Host pool defaults to zones; standalone consumers default to None | Different entry-point responsibilities; preserve explicit settings during replacement rather than changing defaults here. |
+
+### Credential storage and rotation
+
+Standard and automated storage-key configurations using Azure Files store their FSLogix credentials
+through a native `Set-StorageAccountCredential` function defined directly in each initializer.
 The storage-key update script contains its own identical function, with regression tests keeping
-the implementations aligned. Both scripts are self-contained and embedded unchanged into Run
+all three implementations aligned. The scripts are self-contained and embedded unchanged into Run
 Command with `loadTextContent()`: no sibling helper file, ARM string replacement, download,
 external module, or password-bearing child-process command line is required.
 
@@ -112,6 +385,154 @@ any remaining DCR validation error rather than masking it with a fixed delay.
 
 ## Shared module contracts
 
+### Service-family PaaS networking
+
+Standard and Automated Host Pools deliberately offer simple PaaS networking: Private (default)
+or unrestricted Public, using established flat parameter names. Private selects one PaaS subnet
+and one DNS subscription with namespace-specific zones. AVD routing, public access, subnet
+placement and DNS remain independent. Existing/adopted resource networking stays owner-managed.
+
+**Architectural decision:** advanced PaaS firewall allowlists, restricted public access and
+separate resource placement belong to Shared Services and FSLogix Storage, not duplicated host-pool
+configuration. Predeploy only the resources requiring that ownership and adopt their outputs.
+Simple host pools can still create Shared Services/FSLogix/CMK resources inline. This reduces
+form/API/expression complexity without removing advanced capabilities from their resource owners.
+For advanced FSLogix Azure Files networking, deploy the standalone
+[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) first, even for a single
+pool, then select existing storage in either host-pool form. Inline host-pool FSLogix provisioning
+does not expose restricted public access, IP/subnet allowlists, or independent storage placement;
+adoption preserves those owner-managed settings.
+Conditional adoption alone does not reduce embedded ARM module size; publication budgets must
+still be measured.
+
+Host-pool Portal forms keep purpose and selection guidance concise. Detailed explanations belong
+in the linked deployment guides; permissions, prerequisites, unsupported combinations, and
+operational consequences remain visible beside the affected settings.
+
+Focused infrastructure-owner forms use progressive disclosure without removing advanced
+contracts. Shared Services keeps capability choices beside their settings in Operations,
+Monitoring, and AVD Control Plane (both Key Vaults remain the default).
+Image Management derives component flags from its deployment pattern rather than relying on
+hidden checkbox defaults to refresh. FSLogix Storage offers Private/Restricted/Public/Custom
+connectivity and opt-in Office/performance overrides. Hidden overrides must not affect emitted
+values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
+Detail settings stay within the existing tabs; the Form View schema does not support step visibility.
+
+Image Management restores the flat networking names and CLI defaults from `main`, while its
+Portal form keeps Private as the default and emits explicit public-access policy.
+Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,
+and one optional Blob DNS zone. The [contract and migration](parameters.md#image-management-networking)
+document the restored PublicEndpoint/Auto CLI defaults and migration from experimental nested inputs.
+Shared network-access and subnet-validation helpers remain reused; resource modules are unchanged.
+
+Session Host Replacer retains sealed `paasNetworking`,
+`privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` contracts with Private,
+Restricted, Public and Custom forms. Its common defaults, independent family allowlists, and required
+subnet checks are unchanged. The
+[contract and migration](parameters.md#typed-networking-solution-rollout) describe its subset.
+The [scenario library](../deployments/shared/modules/orchestration/networking/scenarios.bicep)
+owns normalization; native resource modules retain Azure-shaped interfaces.
+
+Replacer keeps runtime Storage and app/SCM access independent. Private Storage requires separate
+outbound integration; it does not implicitly authorize the subnet in runtime Storage. Other
+add-ons and Host Pool PoC retain their service-specific flat networking capabilities.
+
+#### Deployment intent and Azure-shaped inputs
+
+"Azure-shaped" is descriptive shorthand used here, not an official Microsoft term.
+It means resource-level inputs whose names, accepted values, and object structures
+reflect the Azure resource API rather than deployment-level intent. Resource modules
+can still provide convenience inputs and validation; not every input is a literal
+ARM property.
+
+The shared FSLogix composer and Azure Files adapter keep separate Storage-prefixed inputs: `storagePublicNetworkAccess`,
+`storagePermittedIPs`, `storageServiceEndpointSubnetResourceIds`,
+`storagePrivateEndpoint`, and `storagePrivateEndpointSubnetResourceId`.
+These settings govern Azure Files, not NetApp Files or backup vaults. No networking
+object parameter is required.
+
+The Key Vault composer similarly keeps `keyVaultPublicNetworkAccess`,
+`keyVaultPermittedIPs`, `keyVaultServiceEndpointSubnetResourceIds`,
+`keyVaultPrivateEndpoint`, and `keyVaultPrivateEndpointSubnetResourceId` aligned
+for both newly created vaults. Host Pool and Shared Services callers map their ownership
+subnet inputs into the composers' service-specific subnet inputs; other deployments retain
+service-specific subnet contracts. Its resource modules retain
+`publicNetworkAccess`, `networkAcls`, and `subnetResourceId` inputs.
+
+The Azure Files adapter translates that intent into the Storage resource module's
+`publicNetworkAccess` and `networkAcls` inputs. For example,
+`EnabledWithRestrictions` is a deployment mode, not an Azure Storage
+`publicNetworkAccess` value: it becomes `publicNetworkAccess: 'Enabled'` plus
+`networkAcls.defaultAction: 'Deny'`, with explicit IP and virtual-network rules.
+The resource module writes these into the account's corresponding ARM properties.
+Similarly, the private endpoint module accepts `subnetResourceId` and writes it to
+`properties.subnet.id`; its resource-level interface does not need a Storage prefix.
+See the [Storage account API](https://learn.microsoft.com/azure/templates/microsoft.storage/2024-01-01/storageaccounts)
+and the [parameter map](parameters.md#fslogix-module-parameter-alignment).
+
+#### Private DNS namespaces
+
+DNS parameter prefixes identify namespaces, independently of service-family
+networking policies: `file`, `blob`, `queue`, `table`, `vault`, `websites`, and
+`backup`, each ending in `PrivateDnsZoneResourceId`. File is singular; Vault
+identifies Key Vault DNS, and Websites identifies the App Service namespace used
+by Function Apps. Blob and Queue can also serve Recovery Services, and Blob can
+serve managed-disk access. Each deployment accepts one zone ID per applicable
+namespace, reused by its consumers. Selecting that zone does not couple their
+public-access policies or private endpoint switches.
+
+Networking uses the same namespace-based existing-zone inputs and returns matching
+keys in `privateDnsZoneResourceIds`. These are explicit resource IDs, not derived
+zone names, cloud suffixes, regions, or subscriptions; actual Azure zone names
+are unchanged. If future requirements need multiple zones for one namespace in
+one deployment, add purpose/region-qualified inputs then. Different namespaces,
+such as managed HSM or Storage DFS, require their own inputs rather than overloading
+Vault or Blob.
+See Microsoft's [Private Endpoint DNS zone values](https://learn.microsoft.com/azure/private-link/private-endpoint-dns).
+
+The standard host pool uses `deployPrivateEndpoints` for new PaaS endpoints, including eligible
+Backup and Disk Access. Automated uses it for Key Vault/Backup and `fslogixPrivateEndpoint` for
+new Azure Files. Shared Services uses independent flat Backup controls. Automated has no
+Disk Access endpoint workflow; its managed-disk deny-export policy remains separate.
+Disk Access still requires a Personal pool with backup enabled, including adopted Backup vaults.
+
+Host-pool forms populate their established operations and Storage/Disk subnet inputs from one
+common PaaS selection. Backup and Disk Access reuse the Blob zone input. Advanced independent
+PaaS placement is handled by predeploying and adopting owner-managed resources. AVD retains
+independent connection, feed and global-feed subnet inputs, and a separately overridable DNS
+subscription defaulting to the active PaaS selection. Global-feed placement is not region-filtered.
+See [host-pool placement](parameters.md#host-pool-subnet-placement).
+
+Shared Services retains main's flat, resource-oriented contract. Operations shares
+`privateEndpointSubnetResourceId` between selected Key Vault and Backup endpoints; AVD keeps
+independent workspace-feed and global-feed subnet inputs beside its workspace settings.
+Key Vault IP and service-endpoint subnet allowlists do not authorize private endpoint placement.
+Backup public access and endpoint enablement are independent; omitted controls preserve main's
+inheritance but now default private: Key Vault endpoints are enabled and public access is Disabled,
+with Backup inheriting private endpoints and Disabled public access. The Portal uses the same
+defaults; explicit public deployments must opt in. Existing/adopted resources are unchanged.
+See [migration guidance](parameters.md#shared-services-subnet-placement-by-ownership).
+Monitoring's existing AMPLS endpoint remains owned by the networking platform.
+Image Management uses one flat `privateEndpointSubnetResourceId` for both created Storage accounts.
+See [Shared Services subnet placement](parameters.md#shared-services-subnet-placement-by-ownership).
+
+Image Management and FSLogix Storage use one Storage Network Access section with connectivity
+first and conditional private placement, DNS, public access and allowlists below it. Shared
+Services uses separate Key Vault and Backup network-access sections with shared private-endpoint
+placement/DNS. Replacer keeps a common connectivity selector, independent Storage and Function
+network-access sections, and shared private-endpoint placement/DNS; outbound integration stays
+separate. These forms avoid redundant private/public/allowlist section headers.
+Subnet inventory is shared within a step, uses named transformed completion,
+and filters the correct preconfigured service endpoint. Multiline service-endpoint
+options use `VNETName | SubnetName` labels and descriptions identifying resource group and parent
+VNet region. Private DNS dropdowns support search and label-based first-match defaults,
+with empty-inventory guards and namespace filtering. Submitted resource IDs and
+endpoint/public-access choices remain independent. Offline schema
+and expression checks are not a Portal emulator; each adapted form needs a live
+render, populated inventory, and isolated target-cloud connectivity validation.
+See the [networking parameter contract](parameters.md#paas-public-network-access)
+for applicable inputs, breaking changes, exceptions, and operator checks.
+
 ### SHR workbook telemetry boundary
 
 SHR retains Application Insights instrumentation but queries its primary workload workspace
@@ -124,18 +545,38 @@ workload workspace, not the central workspace. Native-schema adapters preserve e
 dashboard parsers, including millisecond request duration and component resource identity.
 The standalone invocation page correlates by component and native invocation identity with
 guarded operation-ID fallback; it does not depend on newer cycle events.
+Ordinary SHR messages use a short `[pool] message` format. Cycle/batch/trigger metadata
+remains in the existing structured stream records, not repeated text prefixes or a second
+telemetry pipeline. Normal workbook log views hide routine snapshots and show readable messages;
+explicit technical views retain the raw records. Cycle views resolve native invocation identity
+from structured records with a small fallback for historical prefixes, always scoped by component.
+See the [logging contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#cycle-correlation)
+for collection limits and correlation behavior.
 See the [workbook-only test procedure](../deployments/add-ons/sessionHostReplacer/README.md#test-the-workspace-scoped-workbook)
 for deployment and live Azure Government checks.
 
 Session Host Replacer uses one mandatory two-timer design in the same Function App: the configurable
-initiation schedule authorizes batches, and a fixed one-minute timer reconciles authorized work.
-The [canonical coordination design](../deployments/add-ons/sessionHostReplacer/replacement-flow.md#two-timer-execution)
-defines initiation authorization, immutable image selection, timer-authorized batch scope, conditional state ownership,
+initiation schedule authorizes batches, and a mode-specific timer reconciles authorized work.
+SideBySide uses a derived five-minute schedule staggered one minute after the initiation minute
+offset, with 15-minute batch authorization. DeleteFirst retains one-minute reconciliation and
+five-minute authorization to minimize gaps after deletion. Both run outside initiation hours;
+neither changes the 30-minute worker ownership lease. See
+[timer schedule guidance](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#timer-schedule-guidance)
+for offset derivation, custom-schedule limits and upgrade behavior.
+The [canonical coordination design](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#two-timer-execution)
+defines initiation authorization, immutable deployment requests, timer-authorized batch scope, conditional state ownership,
 idempotent deployment intent, deadlines and operator recovery. This is separate from application
 or image acceptance testing. SideBySide separates deployment readiness from old-host retirement:
 later scheduled batches can extend the same operation without waiting for prior drains, while
 retirement scope remains explicitly checkpointed and capacity-bounded. DeleteFirst keeps its
 retirement-before-redeployment gates. The canonical design owns the detailed coordination contract.
+Transient transport failures defer reconciliation without latching an otherwise valid operation.
+New operations use a seven-day no-progress window, excluding schedule-only waits; expiry blocks
+expansion while permitting guarded checkpointed recovery. A preview-first operator script can
+request an exact same-definition gallery image for future batches. The leased worker revalidates
+current deployment health/handoff before switching, retains per-image retirement readiness, and
+requires fresh scheduled authority without waiting for older SideBySide hosts to finish draining.
+See [image transitions](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#change-the-rollout-image).
 Autoscale coordination is a fail-closed configuration contract: enabled scaling plans must honor
 SHR's configured exclusion tag before replacement begins. Only the leased worker repairs an
 unshared plan's exclusion name, preserving existing VM exclusions first; shared mismatches fail.
@@ -155,13 +596,13 @@ trigger context inserted between them. The workbook joins native invocation tele
 drill-down and separates timer health, cycle state and inventory freshness. Telemetry is
 last-reported evidence, not an authoritative live Table read; idle reconciliation must not
 reassociate completed cycles or make stale inventory look fresh. See the
-[correlation contract](../deployments/add-ons/sessionHostReplacer/logging-guide.md#cycle-correlation)
+[correlation contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#cycle-correlation)
 and [operator tracing flow](../deployments/add-ons/sessionHostReplacer/README.md#trace-one-replacement-cycle).
 Normal logging keeps timer health, meaningful actions and one final active-pass cycle snapshot;
 internal checkpoints/progress, repeated setup and unchanged per-host observations are Trace.
 Existing dashboard snapshot records stay at Information. This avoids persistent deduplication
 state or blanket sampling, while stopped-state polling does not replay a saved failure as a new
-error. The logging guide owns the [severity and volume contract](../deployments/add-ons/sessionHostReplacer/logging-guide.md#normal-output-versus-diagnostics).
+error. The logging guide owns the [severity and volume contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#normal-output-versus-diagnostics).
 For a pool without an active operation, a read-only timer preflight reuses the planner and readiness
 checks to avoid new operation writes when idle. The reconciler returns after an operation lookup
 when no work is active. Recovery, housekeeping
@@ -180,7 +621,7 @@ checked migration of its saved link and fingerprint, not permission to rebase im
 cleanup or identity configuration during an operation.
 Timer triggers are native to Functions; SHR needs no queue binding, extension bundle or prebuilt
 extension package. Blob host storage, Table state, managed identity and private connectivity remain
-required. The [upgrade procedure](../deployments/add-ons/sessionHostReplacer/deployment-guide.md#upgrading-an-existing-deployment)
+required. The [upgrade procedure](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#upgrading-an-existing-deployment)
 reuses the existing worker function name and durable state without resetting active operations.
 Incremental deployments can leave historical queue resources; cleanup is explicit and separate.
 Enclave runtime support must still be verified.
@@ -203,6 +644,24 @@ allows it. Descriptions do not replace type constraints or deployment validation
 - **Type and function libraries** provide shared contracts or helpers rather than
   independently deploying a capability.
 
+Types follow the module or capability that owns their meaning, rather than sharing one
+repository-wide catalog. Resource-specific types are exported from their resource module:
+VM extensions from [Windows VM deployment](../deployments/shared/modules/resourceModules/compute/virtualMachines/deploy.bicep),
+gallery replication from [gallery image versions](../deployments/shared/modules/resourceModules/compute/galleries/images/versions/deploy.bicep),
+script parameters from [Run Command deployment](../deployments/shared/modules/resourceModules/compute/virtualMachines/runCommands/deploy.bicep),
+account provisioning and network ACLs from [storage accounts](../deployments/shared/modules/resourceModules/storage/storageAccounts/deploy.bicep),
+and SMB settings from [File service deployment](../deployments/shared/modules/resourceModules/storage/storageAccounts/fileServices/deploy.bicep).
+Importing an exported type or function does not deploy that module's resources.
+
+Resource-family contracts stay beside the family: [scaling types](../deployments/shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep)
+are shared by scaling plans and schedules, while [RBAC types](../deployments/shared/modules/resourceModules/authorization/roleAssignments/types.bicep)
+serve resource-scoped assignment modules across namespaces. FederalAVD artifact inputs and
+resolved execution settings belong to [customization orchestration](../deployments/shared/modules/orchestration/customizations/types.bicep),
+not the generic Run Command resource. Only genuinely cross-resource contracts remain in
+the shared resource type folder: [diagnostic destinations](../deployments/shared/modules/resourceModules/types/diagnosticSettings.bicep)
+and [existing Entra group references](../deployments/shared/modules/resourceModules/types/identityTypes.bicep).
+This organization preserves existing type names, validation, secure-value envelopes and resource defaults.
+
 For capability-level composition, start with the orchestration entry points:
 
 | Capability | Shared entry point |
@@ -210,15 +669,34 @@ For capability-level composition, start with the orchestration entry points:
 | Workspace and application-group composition | [AVD workspace](../deployments/shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep) |
 | Customer-managed encryption dependencies | [Customer-managed keys](../deployments/shared/modules/orchestration/customerManagedKeys/customerManagedKeys.bicep) |
 | Profile storage | [FSLogix](../deployments/shared/modules/orchestration/fslogix/fslogix.bicep) |
+| Shared Azure Files backup vault and policy | [FSLogix Backup](../deployments/shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep) |
 | Credentials and encryption vaults | [Key Vaults](../deployments/shared/modules/orchestration/keyVaults/keyVaults.bicep) |
 | Host monitoring resources | [Monitoring](../deployments/shared/modules/orchestration/monitoring/monitoring.bicep) |
 | Session host deployment | [Session hosts](../deployments/shared/modules/orchestration/sessionHosts/sessionHosts.bicep) |
-| Session host policy internals | [Policy authoring contract](../deployments/shared/modules/orchestration/sessionHostPolicy/AUTHORING.md) |
+| Session host policy internals | [Policy authoring contract](../deployments/shared/modules/orchestration/sessionHostPolicy/docs/AUTHORING.md) |
 
 Use the [shared naming contract](../deployments/shared/modules/orchestration/naming/README.md)
 for generated names and the
-[Function App composition contract](../deployments/shared/modules/resourceModules/functionApp/README.md)
+[Function App composition contract](../deployments/shared/modules/orchestration/functionApp/README.md)
 for plan ownership, app infrastructure, and function-code deployment.
+
+Backup composition follows the same layering: the shared FSLogix Backup composer coordinates
+vault, policy, and private-endpoint resource modules, while the personal VM Backup composer remains
+solution-local for its VM policy and CMK sequencing. Both accept independent public-access and
+private-endpoint inputs; the underlying vault resource module retains its Azure-shaped interface.
+Recovery Services public access supports `Enabled` and `Disabled`, not Storage/Key Vault-style
+IP or service-endpoint ACLs. Existing entry-point behavior is explicitly preserved at the callers.
+See the [Backup orchestration contract](../deployments/shared/modules/README.md#backup-orchestration)
+for the relocated module path and direct-consumer migration.
+
+Function App infrastructure lives in orchestration because it coordinates runtime storage,
+the app, RBAC, monitoring, and private connectivity. Its
+[hosting plan](../deployments/shared/modules/resourceModules/web/serverfarms/deploy.bicep) and
+[timer function](../deployments/shared/modules/resourceModules/web/sites/functions/deploy.bicep)
+remain independent resource modules: callers can share or separately scope a plan and serialize
+multiple code deployments that write app-level files. VM extension variants live beside the
+[generic extension module](../deployments/shared/modules/resourceModules/compute/virtualMachines/extensions/deploy.bicep)
+under the VM resource family, not in a namespace-independent extensions folder.
 
 When adding a shared module, include its purpose, deployment scope, important
 prerequisites, and descriptions for every parameter and output. Preserve these
@@ -226,7 +704,7 @@ contracts when changing a module. Prefer detailed explanations, examples, and
 sequencing guidance in Bicep source comments, which are not transpiled into ARM.
 Keep emitted module metadata and parameter/output descriptions concise while
 retaining the information needed to use the interface correctly. Run
-`Invoke-Pester -Script tests\ModuleMetadata.Tests.ps1` to compile all shared modules
+`Invoke-Pester -Script tests\SharedModules.Metadata.Tests.ps1` to compile all shared modules
 and check their emitted metadata; Azure CLI and Bicep must already be installed.
 No Azure sign-in or deployment is required. Rebuild affected tracked ARM templates
 after changing descriptions, including nested templates embedded by policy modules.
@@ -272,7 +750,7 @@ remaining after the safety reserve. If inline content exceeds the budget, the
 publisher selects the deduplicated candidate; if that also exceeds the budget,
 publication stops before any Azure writes. Publication packaging is performed in memory.
 
-Run `Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\DeduplicatedTemplateSpecs.Tests.ps1,tests\HostPoolOrchestratorSize.Tests.ps1`
+Run `Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\TemplateSpecs.Deduplication.Tests.ps1,tests\HostPool.OrchestratorSize.Tests.ps1`
 after changes affecting publication. These offline checks require Az.Resources,
 cover all current template/form pairs, enforce the publication budget and a
 4,000,000-byte tracked ARM file budget, and verify annotation filtering preserves
@@ -399,7 +877,7 @@ $test = @{
 .\tools\New-TemplateSpecs.ps1 @test
 ```
 
-Run `Invoke-Pester -Script tests\DeduplicatedTemplateSpecs.Tests.ps1` for offline
+Run `Invoke-Pester -Script tests\TemplateSpecs.Deduplication.Tests.ps1` for offline
 artifact-resolution (including link-origin boundaries), restoration-equivalence
 and request-budget tests. These do
 not prove Azure service acceptance. Test publication, Portal rendering and actual

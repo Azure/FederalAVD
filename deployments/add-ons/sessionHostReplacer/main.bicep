@@ -3,10 +3,21 @@
 
 targetScope = 'subscription'
 
-import { publicNetworkAccessMode } from '../../shared/modules/orchestration/networking/functions.bicep'
-import { artifactCustomizationType } from '../../shared/modules/resourceModules/types/customizationTypes.bicep'
+import { functionAppPaasNetworkingType, sharedPrivateEndpointSubnetResourceIdsType, sessionHostReplacerPrivateDnsZoneResourceIdsType, resolveFunctionAppNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
+import { artifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
 import { functionAppNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
 import { namingPolicy, namePattern, scopeIdUnique } from '../../shared/modules/orchestration/naming/internal.bicep'
+import { validateOfficeStorageAccounts, validateObjectSpecificSettings } from '../../shared/modules/orchestration/fslogix/fslogix.bicep'
+
+func initiationMinuteField(schedule string) string => filter(split(replace(trim(schedule), '\t', ' '), ' '), field => !empty(field))[1]
+
+// Lists, ranges and steps use the first term's start; a wildcard starts at minute zero.
+func initiationMinuteAnchor(minuteField string) int => int(replace(first(split(first(split(first(split(minuteField, ',')), '/')), '-')), '*', '0'))
+
+@export()
+func continuationTimerSchedule(mode string, schedule string) string => mode == 'DeleteFirst'
+  ? '0 * * * * *'
+  : '0 ${join(map(range(0, 12), tick => string((initiationMinuteAnchor(initiationMinuteField(schedule)) + 1) % 5 + tick * 5)), ',')} * * * *'
 
 // ========== //
 // Parameters //
@@ -40,7 +51,7 @@ param namingConvention namingConventionConfig = {
   workload: 'avd'
 }
 
-@description('Optional. Host-pool identifier from hpIdentifier; empty uses the host-pool resource name. The shr purpose is appended. Overlength generated names require explicit overrides.')
+@description('Optional. Host-pool identifier from hpIdentifier; empty uses the host-pool resource name. Appends shr. Overlength Storage identifiers compact with a matching app hash; other overlength names require overrides.')
 param identifier string = ''
 
 // Optional. Overrides for resource type abbreviations used when computing infrastructure resource
@@ -134,25 +145,21 @@ param appServicePlanSku string = 'PremiumV3_P0v3'
 @description('Optional. Whether to deploy the App Service Plan with zone redundancy. Only applies if existingAppServicePlanResourceId is not provided. Default is false.')
 param zoneRedundant bool = false
 
-@description('Optional. Enable private endpoints for function app and storage. Default is false.')
-param privateEndpoint bool = false
 
-@description('Optional. Array of permitted IP addresses or CIDR blocks for the function app storage account firewall. Use when managing from a trusted workstation outside the Azure network boundary.')
-param permittedIPs array = []
 
-@description('Optional. Shared public-access mode for the Function App and runtime storage. Auto preserves legacy private-endpoint/IP inference; existing service exceptions remain configured.')
-param paasPublicNetworkAccess publicNetworkAccessMode = 'Auto'
 
-@description('Optional. The subnet resource ID for private endpoints. Required if privateEndpoint is true.')
-param privateEndpointSubnetResourceId string = ''
 
-@description('Optional. The subnet resource ID for the function app VNet integration. Required if privateEndpoint is true.')
+@description('Conditional. Existing delegated subnet for outbound VNet integration. Required for private runtime Storage; independent of inbound private endpoints and firewall allowlists.')
 param functionAppDelegatedSubnetResourceId string = ''
 
-@description('Optional. Private DNS Zone resource IDs. Required if privateEndpoint is true.')
-param azureBlobPrivateDnsZoneResourceId string = ''
-param azureFunctionAppPrivateDnsZoneResourceId string = ''
-param azureTablePrivateDnsZoneResourceId string = ''
+@description('Optional. Runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access. Each family has independent IP and service-endpoint subnet lists.')
+param paasNetworking functionAppPaasNetworkingType = {}
+
+@description('Conditional. One existing sharedResources subnet for all selected private endpoints; separate from delegated outbound integration.')
+param privateEndpointSubnetResourceIds sharedPrivateEndpointSubnetResourceIdsType = {}
+
+@description('Optional. Blob, Table and websites private DNS zone IDs. Empty values require approved external DNS; Queue is not used by this timer-only add-on.')
+param privateDnsZoneResourceIds sessionHostReplacerPrivateDnsZoneResourceIdsType = {}
 
 @description('Optional. The resource ID of the Key Vault for encryption. Required if keyManagementStorageAccounts is set to Customer.')
 param encryptionKeyVaultResourceId string = ''
@@ -208,10 +215,10 @@ param timerSchedule string = '0 0,30 * * * *'
 @description('Optional. Allow new replacement cycles to begin. False holds initiation while an active continuation cycle can still drain or repair. Default true.')
 param initiationEnabled bool = true
 
-@description('Optional. Maximum continuation cycle age in hours before intervention is required. Default 72 hours.')
+@description('Optional. No-progress limit for new operations, excluding scheduled authorization waits. Blocks expansion but permits checkpointed recovery. Default 168 hours.')
 @minValue(1)
 @maxValue(720)
-param continuationTimeoutHours int = 72
+param continuationTimeoutHours int = 168
 
 @description('Optional. Whether to deploy the Azure Monitor Workbook dashboard into the selected Log Analytics workspace resource group. Deployments that use the same workspace converge on the same workbook. Default is true.')
 param deployWorkbook bool = true
@@ -454,6 +461,16 @@ param encryptionAtHost bool = true
 param confidentialVMOSDiskEncryption bool = false
 
 @description('Optional. OS disk size in GB. 0 uses image default.')
+@allowed([
+  0
+  32
+  64
+  128
+  256
+  512
+  1024
+  2048
+])
 param diskSizeGB int = 0
 
 @description('Optional. OS disk SKU.')
@@ -488,16 +505,14 @@ param fslogixConfigureSessionHosts bool = false
 @description('Optional. FSLogix container type.')
 @allowed([
   'ProfileContainer'
-  'OfficeContainer'
-  'ProfileContainer OfficeContainer'
-  'ProfileContainer CloudCache'
-  'OfficeContainer CloudCache'
-  'ProfileContainer OfficeContainer CloudCache'
+  'ProfileOfficeContainer'
+  'CloudCacheProfileContainer'
+  'CloudCacheProfileOfficeContainer'
 ])
 param fslogixContainerType string = 'ProfileContainer'
 
 @description('Optional. FSLogix container size in MBs.')
-param fslogixSizeInMBs int = 30720
+param fslogixSizeInMBs int = 30000
 
 @description('Optional. FSLogix storage service.')
 @allowed([
@@ -506,11 +521,15 @@ param fslogixSizeInMBs int = 30720
 ])
 param fslogixStorageService string = 'AzureFiles'
 
-@description('Optional. FSLogix local storage account resource IDs.')
-param fslogixLocalStorageAccountResourceIds string[] = []
+@description('Optional. Local Profile Azure Files account IDs in shard order.')
+param fslogixLocalProfileStorageAccountResourceIds string[] = []
+@description('Optional. Separate Office account IDs paired by shard index with local Profile accounts.')
+param fslogixLocalOfficeStorageAccountResourceIds string[] = []
 
-@description('Optional. FSLogix remote storage account resource IDs.')
-param fslogixRemoteStorageAccountResourceIds string[] = []
+@description('Optional. Remote Profile Azure Files account IDs in shard order for Cloud Cache.')
+param fslogixRemoteProfileStorageAccountResourceIds string[] = []
+@description('Optional. Separate Office account IDs paired by shard index with remote Profile accounts.')
+param fslogixRemoteOfficeStorageAccountResourceIds string[] = []
 
 @description('Optional. FSLogix local NetApp volume resource IDs. Provide one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order.')
 param fslogixLocalNetAppVolumeResourceIds string[] = []
@@ -518,7 +537,7 @@ param fslogixLocalNetAppVolumeResourceIds string[] = []
 @description('Optional. FSLogix remote NetApp volume resource IDs. Provide none, one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order.')
 param fslogixRemoteNetAppVolumeResourceIds string[] = []
 
-@description('Optional. FSLogix OSS groups for sharding.')
+@description('Optional. Ordered group names for per-group FSLogix ObjectSpecific settings; paired with shard positions.')
 param fslogixOSSGroups string[] = []
 
 @description('Optional. Custom URL for AVD Agent Boot Loader MSI installer. When empty, defaults to publicly documented sources (go.microsoft.com links for public clouds, aka.ms perma-links for air-gapped clouds).')
@@ -558,6 +577,27 @@ param sessionHostCustomizations artifactCustomizationType[] = []
 // ========== //
 // Variables  //
 // ========== //
+
+var resolvedNetworking = resolveFunctionAppNetworking(paasNetworking)
+var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess
+var storagePermittedIPs = resolvedNetworking.storage.permittedIPs
+var storageServiceEndpointSubnetResourceIds = storagePublicNetworkAccess == 'EnabledWithRestrictions' && !storagePrivateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(map(resolvedNetworking.storage.serviceEndpointSubnetResourceIds, id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
+  ? fail('paasNetworking.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
+  : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
+var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
+var functionAppPublicNetworkAccess = resolvedNetworking.functionApp.publicNetworkAccess
+var functionAppPermittedIPs = resolvedNetworking.functionApp.permittedIPs
+var functionAppServiceEndpointSubnetResourceIds = resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
+var functionAppPrivateEndpoint = resolvedNetworking.functionApp.privateEndpoint
+var sharedPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?sharedResources ?? '', storagePrivateEndpoint || functionAppPrivateEndpoint, 'sharedResources')
+var storagePrivateEndpointSubnetResourceId = storagePrivateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
+var functionAppPrivateEndpointSubnetResourceId = functionAppPrivateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
+var blobPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?blob ?? ''
+var tablePrivateDnsZoneResourceId = privateDnsZoneResourceIds.?table ?? ''
+var websitesPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?websites ?? ''
+var functionAppOutboundSubnetResourceId = storagePrivateEndpoint && empty(trim(functionAppDelegatedSubnetResourceId))
+  ? fail('functionAppDelegatedSubnetResourceId is required to reach private runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
+  : functionAppDelegatedSubnetResourceId
 
 var aspResourceGroupName = empty(appServicePlanResourceGroupName) ? functionAppResourceGroupName : appServicePlanResourceGroupName
 var hostPoolName = last(split(hostPoolResourceId, '/'))
@@ -677,7 +717,6 @@ var paramDiskEncryptionSetResourceId = !empty(diskEncryptionSetResourceId)
   : {}
 var paramDomainName = !empty(domainName) ? { domainName: domainName } : {}
 var paramEnableMonitoring = enableMonitoring ? { enableMonitoring: enableMonitoring } : {}
-var paramIntegrityMonitoring = integrityMonitoring ? { integrityMonitoring: integrityMonitoring } : {}
 var paramIntuneEnrollment = intuneEnrollment ? { intuneEnrollment: intuneEnrollment } : {}
 var paramOuPath = !empty(ouPath) ? { ouPath: ouPath } : {}
 var paramSessionHostCustomizations = !empty(sessionHostCustomizations)
@@ -685,27 +724,33 @@ var paramSessionHostCustomizations = !empty(sessionHostCustomizations)
   : {}
 
 // FSLogix conditional parameters
-var paramFslogixConfigureSessionHosts = fslogixConfigureSessionHosts
-  ? { fslogixConfigureSessionHosts: fslogixConfigureSessionHosts }
+var objectSpecificSettingsAreValid = validateObjectSpecificSettings(identitySolution, fslogixConfigureSessionHosts && !empty(fslogixOSSGroups))
+var validatedOfficeStorageAccounts = fslogixConfigureSessionHosts && fslogixStorageService == 'AzureFiles'
+  ? validateOfficeStorageAccounts(
+      fslogixLocalProfileStorageAccountResourceIds,
+      fslogixRemoteProfileStorageAccountResourceIds,
+      fslogixLocalOfficeStorageAccountResourceIds,
+      fslogixRemoteOfficeStorageAccountResourceIds,
+      contains(fslogixContainerType, 'Office'),
+      fslogixOSSGroups
+    )
+  : { local: [], remote: [] }
+// Use the same consumer contract as the session-host template; disabled FSLogix adds no inputs.
+var fslogixParameters = objectSpecificSettingsAreValid && fslogixConfigureSessionHosts
+  ? {
+      fslogixConfigureSessionHosts: true
+      fslogixContainerType: fslogixContainerType
+      fslogixLocalProfileStorageAccountResourceIds: fslogixLocalProfileStorageAccountResourceIds
+      fslogixLocalOfficeStorageAccountResourceIds: validatedOfficeStorageAccounts.local
+      fslogixLocalNetAppVolumeResourceIds: fslogixLocalNetAppVolumeResourceIds
+      fslogixRemoteProfileStorageAccountResourceIds: fslogixRemoteProfileStorageAccountResourceIds
+      fslogixRemoteOfficeStorageAccountResourceIds: validatedOfficeStorageAccounts.remote
+      fslogixRemoteNetAppVolumeResourceIds: fslogixRemoteNetAppVolumeResourceIds
+      fslogixOSSGroups: fslogixOSSGroups
+      fslogixSizeInMBs: fslogixSizeInMBs
+      fslogixStorageService: fslogixStorageService
+    }
   : {}
-var paramFslogixContainerType = fslogixConfigureSessionHosts ? { fslogixContainerType: fslogixContainerType } : {}
-var paramFslogixLocalNetAppVolumeResourceIds = fslogixConfigureSessionHosts && !empty(fslogixLocalNetAppVolumeResourceIds)
-  ? { fslogixLocalNetAppVolumeResourceIds: fslogixLocalNetAppVolumeResourceIds }
-  : {}
-var paramFslogixLocalStorageAccountResourceIds = fslogixConfigureSessionHosts && !empty(fslogixLocalStorageAccountResourceIds)
-  ? { fslogixLocalStorageAccountResourceIds: fslogixLocalStorageAccountResourceIds }
-  : {}
-var paramFslogixOSSGroups = fslogixConfigureSessionHosts && !empty(fslogixOSSGroups)
-  ? { fslogixOSSGroups: fslogixOSSGroups }
-  : {}
-var paramFslogixRemoteNetAppVolumeResourceIds = fslogixConfigureSessionHosts && !empty(fslogixRemoteNetAppVolumeResourceIds)
-  ? { fslogixRemoteNetAppVolumeResourceIds: fslogixRemoteNetAppVolumeResourceIds }
-  : {}
-var paramFslogixRemoteStorageAccountResourceIds = fslogixConfigureSessionHosts && !empty(fslogixRemoteStorageAccountResourceIds)
-  ? { fslogixRemoteStorageAccountResourceIds: fslogixRemoteStorageAccountResourceIds }
-  : {}
-var paramFslogixSizeInMBs = fslogixConfigureSessionHosts ? { fslogixSizeInMBs: fslogixSizeInMBs } : {}
-var paramFslogixStorageService = fslogixConfigureSessionHosts ? { fslogixStorageService: fslogixStorageService } : {}
 
 // Session Host Parameters - Passed to Template Spec Deployment
 // These parameters are passed to the function app which will use them when deploying new session hosts
@@ -722,6 +767,7 @@ var sessionHostParameters = union(
     hostPoolResourceId: hostPoolResourceId
     identitySolution: identitySolution
     imageReference: imageReference
+    integrityMonitoring: integrityMonitoring
     location: virtualMachineResourceGroupLocation
     virtualMachineNicNameConv: virtualMachineNicNameConv
     virtualMachineDiskNameConv: virtualMachineDiskNameConv
@@ -746,19 +792,10 @@ var sessionHostParameters = union(
   paramDiskEncryptionSetResourceId,
   paramDomainName,
   paramEnableMonitoring,
-  paramIntegrityMonitoring,
   paramIntuneEnrollment,
   paramOuPath,
   paramSessionHostCustomizations,
-  paramFslogixConfigureSessionHosts,
-  paramFslogixContainerType,
-  paramFslogixLocalNetAppVolumeResourceIds,
-  paramFslogixLocalStorageAccountResourceIds,
-  paramFslogixOSSGroups,
-  paramFslogixRemoteNetAppVolumeResourceIds,
-  paramFslogixRemoteStorageAccountResourceIds,
-  paramFslogixSizeInMBs,
-  paramFslogixStorageService
+  fslogixParameters
 )
 
 // Conditional Template Spec for Session Host Deployment
@@ -777,7 +814,7 @@ module templateSpec '../../shared/modules/resourceModules/resources/templateSpec
 }
 
 // Conditional App Service Plan deployment
-module hostingPlan '../../shared/modules/resourceModules/functionApp/functionAppHostingPlan.bicep' = if (empty(existingAppServicePlanResourceId)) {
+module hostingPlan '../../shared/modules/resourceModules/web/serverfarms/deploy.bicep' = if (empty(existingAppServicePlanResourceId)) {
   scope: resourceGroup(aspResourceGroupName)
   params: {
     functionAppKind: 'functionApp'
@@ -925,14 +962,14 @@ module roleAssignmentUaiArtifacts '../../shared/modules/resourceModules/managedI
   }
 }
 
-module functionApp '../../shared/modules/resourceModules/functionApp/functionApp.bicep' = {
+module functionApp '../../shared/modules/orchestration/functionApp/functionApp.bicep' = {
   scope: resourceGroup(functionAppResourceGroupName)
   params: {
     location: location
     applicationInsightsName: appInsightsName
-    azureBlobPrivateDnsZoneResourceId: azureBlobPrivateDnsZoneResourceId
-    azureFunctionAppPrivateDnsZoneResourceId: azureFunctionAppPrivateDnsZoneResourceId
-    azureTablePrivateDnsZoneResourceId: azureTablePrivateDnsZoneResourceId
+    blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
+    websitesPrivateDnsZoneResourceId: websitesPrivateDnsZoneResourceId
+    tablePrivateDnsZoneResourceId: tablePrivateDnsZoneResourceId
     enableApplicationInsights: !empty(logAnalyticsWorkspaceResourceId)
     enableFunctionAppDiagnosticSettings: false
     enableQueueStorage: false
@@ -944,6 +981,10 @@ module functionApp '../../shared/modules/resourceModules/functionApp/functionApp
         {
           name: 'TimerSchedule'
           value: !empty(trim(timerSchedule)) ? timerSchedule : fail('A timerTrigger requires a nonempty schedule.')
+        }
+        {
+          name: 'ContinuationTimerSchedule'
+          value: continuationTimerSchedule(replacementMode, timerSchedule)
         }
         {
           name: 'InitiationEnabled'
@@ -1157,16 +1198,18 @@ module functionApp '../../shared/modules/resourceModules/functionApp/functionApp
         }
       ]
     )
-    functionAppDelegatedSubnetResourceId: functionAppDelegatedSubnetResourceId
+    functionAppDelegatedSubnetResourceId: functionAppOutboundSubnetResourceId
     functionAppName: functionAppName
     functionAppUserAssignedIdentityResourceId: sessionHostReplacerUserAssignedIdentityResourceId
     hostPoolResourceId: hostPoolResourceId
     keyManagementStorageAccounts: keyManagementStorageAccounts
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
-    privateEndpoint: privateEndpoint
+    storagePrivateEndpoint: storagePrivateEndpoint
+    functionAppPrivateEndpoint: functionAppPrivateEndpoint
     privateEndpointNameConv: privateEndpointNameConv
     privateEndpointNICNameConv: privateEndpointNICNameConv
-    privateEndpointSubnetResourceId: privateEndpointSubnetResourceId
+    storagePrivateEndpointSubnetResourceId: storagePrivateEndpointSubnetResourceId
+    functionAppPrivateEndpointSubnetResourceId: functionAppPrivateEndpointSubnetResourceId
     privateLinkScopeResourceId: privateLinkScopeResourceId
     powerShellVersion: powerShellVersion
     serverFarmId: !empty(existingAppServicePlanResourceId) ? existingAppServicePlanResourceId : hostingPlan!.outputs.hostingPlanId
@@ -1175,8 +1218,12 @@ module functionApp '../../shared/modules/resourceModules/functionApp/functionApp
       '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3' // Storage Table Data Contributor (for deployment state management)
     ]
     storageEncryptionIdentityName: storageEncryptionIdentityName
-    permittedIPs: permittedIPs
-    paasPublicNetworkAccess: paasPublicNetworkAccess
+    storagePermittedIPs: storagePermittedIPs
+    functionAppPermittedIPs: functionAppPermittedIPs
+    storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
+    functionAppServiceEndpointSubnetResourceIds: functionAppServiceEndpointSubnetResourceIds
+    storagePublicNetworkAccess: storagePublicNetworkAccess
+    functionAppPublicNetworkAccess: functionAppPublicNetworkAccess
     tags: tags
   }
   dependsOn: [storageCmk]
@@ -1190,7 +1237,7 @@ var sharedFunctionFiles = {
   })
 }
 
-module functionCode '../../shared/modules/resourceModules/functionApp/function.bicep' = {
+module functionCode '../../shared/modules/resourceModules/web/sites/functions/deploy.bicep' = {
   scope: resourceGroup(functionAppResourceGroupName)
   params: {
     files: union({
@@ -1216,7 +1263,7 @@ module functionCode '../../shared/modules/resourceModules/functionApp/function.b
   dependsOn: [scalingPlanPermissions]
 }
 
-module workerCode '../../shared/modules/resourceModules/functionApp/function.bicep' = {
+module workerCode '../../shared/modules/resourceModules/web/sites/functions/deploy.bicep' = {
   scope: resourceGroup(functionAppResourceGroupName)
   params: {
     files: {
@@ -1224,7 +1271,7 @@ module workerCode '../../shared/modules/resourceModules/functionApp/function.bic
     }
     functionAppName: functionApp.outputs.functionAppName
     functionName: 'session-host-replacer-worker'
-    schedule: '0 * * * * *'
+    schedule: '%ContinuationTimerSchedule%'
   }
   dependsOn: [functionCode]
 }

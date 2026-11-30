@@ -110,12 +110,15 @@
             "value": true
         },
         "fslogixStorageService": {
-            "value": "AzureFiles Standard"
+            "value": "AzureFiles"
+        },
+        "fslogixProfileStorageTier": {
+            "value": "Standard"
         },
         "fslogixContainerType": {
             "value": "ProfileContainer"
         },
-        "fslogixShareSizeInGB": {
+        "fslogixProfileShareSizeInGB": {
             "value": 100
         },
         "fslogixSizeInMBs": {
@@ -143,6 +146,15 @@
                 }
             ]
         },
+
+        // Private connectivity is the default for the new Azure Files account and Backup vault.
+        // Replace <geo> with the region code of your existing Azure Backup private DNS zone.
+        "operationsPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/virtualNetworks/vnet-avd-eus2/subnets/snet-avd-privateendpoints" },
+        "hostPoolResourcesPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/virtualNetworks/vnet-avd-eus2/subnets/snet-avd-privateendpoints" },
+        "azureFilesPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.windows.net" },
+        "azureBackupPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/privateDnsZones/privatelink.<geo>.backup.windowsazure.com" },
+        "azureBlobPrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net" },
+        "azureQueuePrivateDnsZoneResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/privateDnsZones/privatelink.queue.core.windows.net" },
 
         // ── Monitoring ─────────────────────────────────────────────────────────
         "enableMonitoring": {

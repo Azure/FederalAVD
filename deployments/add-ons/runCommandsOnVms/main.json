@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "6248770884380567792"
+      "templateHash": "10508018814224216447"
     }
   },
   "parameters": {
@@ -448,7 +448,11 @@
           "parameters": {
             "value": "[parameters('parameters')]"
           },
-          "protectedParameters": "[if(empty(parameters('protectedParameter')), createObject('value', createArray()), createObject('value', createArray(parameters('protectedParameter'))))]",
+          "protectedParameters": {
+            "value": {
+              "items": "[if(empty(parameters('protectedParameter')), createArray(), createArray(parameters('protectedParameter')))]"
+            }
+          },
           "outputBlobUri": "[if(empty(variables('logsContainerUri')), createObject('value', ''), createObject('value', format('{0}/{1}-{2}-output-{3}.log', variables('logsContainerUri'), variables('resolvedVmNames')[copyIndex()], parameters('runCommandName'), parameters('timeStamp'))))]",
           "errorBlobUri": "[if(empty(variables('logsContainerUri')), createObject('value', ''), createObject('value', format('{0}/{1}-{2}-error-{3}.log', variables('logsContainerUri'), variables('resolvedVmNames')[copyIndex()], parameters('runCommandName'), parameters('timeStamp'))))]",
           "outputBlobManagedIdentityClientId": "[if(empty(parameters('logsUserAssignedIdentityResourceId')), createObject('value', ''), if(variables('usesSharedUserAssignedIdentity'), createObject('value', reference('scriptsUserAssignedIdentity').clientId), createObject('value', reference('logsUserAssignedIdentity').clientId)))]",
@@ -465,7 +469,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "11947828355218345379"
+              "templateHash": "4277251283559766277"
             },
             "name": "Virtual machine Run Command",
             "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
@@ -482,18 +486,38 @@
                 }
               },
               "metadata": {
-                "description": "Named string argument passed to a managed Run Command as a regular or protected parameter.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../../../types/customizationTypes.bicep"
-                }
+                "__bicep_export!": true,
+                "description": "Named string argument passed to a managed Run Command as a regular or protected parameter."
               }
             }
           },
           "parameters": {
-            "virtualMachineName": {
-              "type": "string",
+            "asyncExecution": {
+              "type": "bool",
+              "defaultValue": false,
               "metadata": {
-                "description": "Required. Name of the existing virtual machine in the deployment resource group."
+                "description": "Run the command asynchronously (fire and forget)."
+              }
+            },
+            "errorBlobManagedIdentityClientId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Client ID of the user-assigned managed identity used to access the error blob."
+              }
+            },
+            "errorBlobUri": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "SAS URI or managed identity accessible blob URI to stream stderr to."
+              }
+            },
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Optional. Azure region for the virtual machine Run Command; defaults to the deployment resource group region."
               }
             },
             "name": {
@@ -502,11 +526,45 @@
                 "description": "Required. Name of the virtual machine Run Command to deploy."
               }
             },
-            "location": {
+            "outputBlobManagedIdentityClientId": {
               "type": "string",
-              "defaultValue": "[resourceGroup().location]",
+              "defaultValue": "",
               "metadata": {
-                "description": "Optional. Azure region for the virtual machine Run Command; defaults to the deployment resource group region."
+                "description": "Client ID of the user-assigned managed identity used to access the output blob."
+              }
+            },
+            "outputBlobUri": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "SAS URI or managed identity accessible blob URI to stream stdout to."
+              }
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/runCommandParameterType"
+              },
+              "defaultValue": [],
+              "metadata": {
+                "description": "Named parameters to pass to the script."
+              }
+            },
+            "protectedParameters": {
+              "type": "secureObject",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/runCommandParameterType"
+                  }
+                }
+              },
+              "defaultValue": {
+                "items": []
+              },
+              "metadata": {
+                "description": "Protected script parameters inside an items array; the object keeps values out of deployment history."
               }
             },
             "script": {
@@ -530,38 +588,11 @@
                 "description": "Client ID of the user-assigned managed identity used to access the script URI."
               }
             },
-            "parameters": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/runCommandParameterType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "Named parameters to pass to the script."
-              }
-            },
-            "protectedParameters": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/runCommandParameterType"
-              },
-              "defaultValue": [],
-              "metadata": {
-                "description": "Named protected (secure) parameters to pass to the script."
-              }
-            },
             "timeoutInSeconds": {
               "type": "int",
               "defaultValue": 0,
               "metadata": {
                 "description": "Maximum execution time in seconds. 0 = platform default (~1.5 hours)."
-              }
-            },
-            "asyncExecution": {
-              "type": "bool",
-              "defaultValue": false,
-              "metadata": {
-                "description": "Run the command asynchronously (fire and forget)."
               }
             },
             "treatFailureAsDeploymentFailure": {
@@ -571,32 +602,10 @@
                 "description": "Treat a non-zero exit code as a deployment failure."
               }
             },
-            "outputBlobUri": {
+            "virtualMachineName": {
               "type": "string",
-              "defaultValue": "",
               "metadata": {
-                "description": "SAS URI or managed identity accessible blob URI to stream stdout to."
-              }
-            },
-            "errorBlobUri": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "SAS URI or managed identity accessible blob URI to stream stderr to."
-              }
-            },
-            "outputBlobManagedIdentityClientId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Client ID of the user-assigned managed identity used to access the output blob."
-              }
-            },
-            "errorBlobManagedIdentityClientId": {
-              "type": "string",
-              "defaultValue": "",
-              "metadata": {
-                "description": "Client ID of the user-assigned managed identity used to access the error blob."
+                "description": "Required. Name of the existing virtual machine in the deployment resource group."
               }
             }
           },
@@ -619,7 +628,7 @@
                   "scriptUriManagedIdentity": "[if(not(empty(parameters('scriptUriManagedIdentityClientId'))), createObject('clientId', parameters('scriptUriManagedIdentityClientId')), null())]"
                 },
                 "parameters": "[if(not(empty(parameters('parameters'))), parameters('parameters'), null())]",
-                "protectedParameters": "[if(not(empty(parameters('protectedParameters'))), parameters('protectedParameters'), null())]",
+                "protectedParameters": "[if(not(empty(parameters('protectedParameters').items)), parameters('protectedParameters').items, null())]",
                 "timeoutInSeconds": "[if(greater(parameters('timeoutInSeconds'), 0), parameters('timeoutInSeconds'), null())]",
                 "asyncExecution": "[parameters('asyncExecution')]",
                 "treatFailureAsDeploymentFailure": "[parameters('treatFailureAsDeploymentFailure')]",

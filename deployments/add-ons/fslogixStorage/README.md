@@ -1,8 +1,19 @@
 # FSLogix Storage Add-On
 
 This add-on provisions FSLogix storage independently of a FederalAVD host pool deployment. It uses
-the same `deployments/shared/modules/orchestration/fslogix/fslogix.bicep` module as the host pool and is
-also composed by the automated host-pool deployment before policy and session-host provisioning.
+the same `deployments/shared/modules/orchestration/fslogix/fslogix.bicep` module as the standard
+and automated host-pool deployments; neither host-pool entry embeds this standalone add-on template.
+
+**Advanced Azure Files networking requires this add-on, even for a single host pool.** Deploy it
+first for restricted public access, IP/CIDR or service-endpoint allowlists, or private-endpoint
+placement independent of other host-pool PaaS resources. Then select **existing storage** in the
+[standard](../../hostpools/README.md#simplified-paas-networking) or
+[automated](../../automatedHostPools/README.md) host-pool deployment instead of creating FSLogix
+storage inline. Inline host-pool provisioning offers only simple Private or unrestricted Public
+networking. Adoption preserves the storage owner's networking; it does not add or replace ACLs.
+
+The Portal emits empty strings for unselected private endpoint subnet and DNS IDs, never placeholder
+labels or null strings. Required private-network inputs still block submission or fail deployment validation.
 
 ## Boundary
 
@@ -20,6 +31,16 @@ Shared Services. Office container shares are never enrolled by the shared FSLogi
 
 ## Deployment
 
+For service-endpoint-only customer networks, set `storagePublicNetworkAccess` to
+`EnabledWithRestrictions` and supply `storageServiceEndpointSubnetResourceIds`.
+This applies to every new Profile and Office Azure Files account; existing subnets
+must already have the appropriate Storage service endpoint enabled. Private
+endpoints default to disabled when this public-access mode is selected and
+`storagePrivateEndpoint` is omitted. An explicit `true` still enables private
+endpoints alongside public access and requires `storagePrivateEndpointSubnetResourceId`.
+See the
+[subnet allowlist reference](../../../docs/parameters.md#service-endpoint-subnet-allowlists).
+
 Use the Template Spec portal form for the first deployment. Publish the add-on Template Specs with
 [`New-TemplateSpecs.ps1`](../../../tools/New-TemplateSpecs.ps1), then open **Template Specs** in the
 Azure portal and deploy **AVD FSLogix Storage**. On **Review + create**, select **Create**. After the
@@ -31,18 +52,160 @@ parameter file for subsequent PowerShell or CI/CD deployments.
 Use `uiFormDefinition.json` with the subscription-scoped `main.bicep` template. The form uses the
 standard deployment scope control for subscription and region selection, then lets you select an
 existing storage resource group or create a new one. It follows the same identity, storage,
-permissions, networking, encryption, monitoring, backup, and Azure NetApp Files choices as the
-host-pool FSLogix experience. Encryption key management, private networking, monitoring, and
+permissions, encryption, monitoring, backup, and Azure NetApp Files capabilities as the shared
+FSLogix module, with advanced storage networking exposed only by this add-on rather than the
+host-pool forms. Encryption key management, private networking, monitoring, and
 recovery are grouped on the Zero Trust Configuration page. Resource tags and optional naming
 overrides are grouped on the final Tags and Naming page.
 
+Tags are selected per resource type, not inherited from the storage resource
+group. Select **Microsoft.Storage/storageAccounts** to tag both the Profile and
+Office accounts created by this deployment. The downloaded parameter file should
+contain an object such as:
+
+```json
+"tags": {
+  "value": {
+    "Microsoft.Storage/storageAccounts": { "Workload": "FSLogix" }
+  }
+}
+```
+
+Private endpoints and newly created resource groups use their own tag bags.
+Existing remote accounts and an existing storage resource group are not retagged.
+If account tags are missing, first inspect this parameter in the submitted
+deployment and verify that its Template Spec version contains the current form
+and template. Local source changes do not update an already published version.
+
+Azure Files uses one **Storage Network Access** section before **Monitoring and Recovery**,
+with the connectivity selector first:
+
+- **Private connectivity** (default): private endpoints, public access disabled.
+- **Public endpoint - restricted access**: public access with at least one IP/CIDR or eligible subnet, no private endpoints.
+- **Public endpoint - unrestricted access**: public access from all networks, no private endpoints.
+- **Advanced configuration**: independent private-endpoint and public-access controls.
+
+The conditional private-endpoint placement, Azure Files DNS, public-access mode, and IP/subnet
+rules appear below that selector without separate networking headers. Backup, NetApp Files,
+and temporary deployment VM networking remain independent. The section is hidden for NetApp Files.
+The VNet inventory loads for private-endpoint placement as well as restricted public access.
+Inactive or uninitialized Azure Files selections do not export retained storage networking values.
+The independent switches appear in **Advanced configuration**, initially with private endpoints
+and **Enabled with restrictions** public access. Changing the private endpoint choice does not
+change public access. The form warns when public access is disabled
+without deploying private endpoints. Direct parameter-file deployments
+also default to `Disabled`; there is no legacy `Auto` compatibility mode.
+When omitted, `storagePrivateEndpoint` defaults to `true` with `Disabled` public
+access and `false` with `Enabled` or `EnabledWithRestrictions`. Explicit `true`
+and `false` values override that default. Azure Files private endpoints require
+a nonempty subnet resource ID; missing it produces a parameter-specific error.
+Rebuild and republish the template to use these defaults. Resubmitting a historical
+deployment uses its old template, so retain an explicit `false` for service-endpoint-only retries.
+
+For service-endpoint-only access, choose **Public endpoint - restricted access** and select
+**Storage access subnets**; IP rules are
+optional. Restricted access accepts IP rules, subnet rules, or both. The Portal requires at least
+one rule, including in Advanced; explicit CLI empty allowlists retain their deny-unmatched
+behavior. Trusted Azure
+service exceptions remain configured. Service endpoints reach the public Storage
+endpoint over the Azure backbone, not a private IP. Private endpoint traffic is not
+controlled by these public-path allowlists; DNS determines the path clients use.
+Both allowlists retain selections in the form across public-mode changes, but only restricted
+public access exports those selections.
+Preset scenarios ignore hidden Custom connectivity switches. Private-endpoint subnet and DNS
+outputs are cleared when the effective scenario does not deploy private endpoints.
+
+On **Storage**, capacity-based automatic performance remains the default. Select
+**Override automatic Azure Files performance** to enter Provisioned v2 IOPS or throughput.
+Office tier, billing, redundancy, and quota inherit Profile settings unless
+**Customize Office storage settings** is selected. Turning these options off emits automatic
+performance (`0`) and Office inheritance (`Inherit`/`0`), ignoring stale hidden overrides.
+These UI-only options do not change the Bicep parameter defaults.
+
+The Entra Kerberos application-update identity selector lists user-assigned identities from
+the selected subscription in any region; the identity need not match the storage deployment
+region. Its resource group and region remain visible in the option description. Required
+Microsoft Graph application permissions must be assigned beforehand; the form does not verify them.
+
+For **Shared** or **Dedicated** backup, choose **New backup vault connectivity** independently
+of storage networking. **Public connectivity** remains the default, with public access enabled
+and no vault private endpoint. **Private connectivity** disables public access and deploys an
+endpoint in the selected nondelegated subnet. Select its network subscription, VNet, subnet,
+and DNS subscription with existing Azure Backup, Blob, and Queue zones. Link those zones to the
+endpoint VNet or configure equivalent DNS forwarding; this add-on does not create VNet links.
+The endpoint uses its VNet's region, which may differ from the storage/vault region.
+
+Private endpoints must be created before registering protected items. Do not switch a vault
+already protecting items to Private; use **Existing** or supply a new vault name. Adopted vaults
+and policies are never modified. Hidden private-network choices are ignored when Public,
+Existing, No backup, or NetApp storage is selected.
+
+Azure Files snapshots stay in storage and do not require a vault private endpoint for backup
+or restore. This option controls the vault, not the storage data path. See the
+[Microsoft supported scenarios](https://learn.microsoft.com/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios).
+The DNS inputs follow FederalAVD's existing shared backup-endpoint module contract.
+
+Direct deployments use these optional inputs:
+
+| Parameter | Default | Private connectivity |
+| --- | --- | --- |
+| `backupConnectivity` | `Public` | `Private` |
+| `backupPrivateEndpointSubnetResourceId` | Empty | Existing nondelegated subnet ID |
+| `backupPrivateDnsZoneResourceId` | Empty | Azure Backup private DNS zone ID |
+| `blobPrivateDnsZoneResourceId` | Empty | Blob private DNS zone ID |
+| `queuePrivateDnsZoneResourceId` | Empty | Queue private DNS zone ID |
+
+Private mode rejects missing subnet or DNS inputs for newly created vaults; Existing mode ignores
+these inputs. The existing storage connectivity and backup creation defaults are unchanged.
+
+Redundancy dropdowns list only available SKUs, with an inline warning when the selected
+Profile or Office SKU is unavailable. The existing Profile quota field blocks unavailable
+SKUs, including inherited Office settings; dropdowns do not support custom validation rules.
+There is no separate read-only validation textbox.
+
+The service-endpoint subnet selector is a searchable multi-select dropdown, with no automatic
+selections. It lists only subnets already configured with `Microsoft.Storage` in the storage
+region, or `Microsoft.Storage.Global` for cross-region access. Key Vault-only, other-service,
+and unconfigured subnets are excluded.
+The subnet selector follows the IP/CIDR grid in the same section and remains
+visible while inventory loads, then lists eligible subnets from multiple VNets.
+Options are sorted by VNet name. Each multiline option uses `VNETName | SubnetName` as its label,
+with `Resource Group: ResourceGroupName | Region: VNetRegion` in its description. Different subnets in the same VNet remain
+separate choices identified by their full subnet resource IDs.
+Inventory, regional filtering, and pagination use explicit API transforms rather
+than depending on raw response fields also being exposed. Publish the updated
+form in a new Template Spec version before retesting in the Portal.
+
+The Azure Files private DNS dropdown supports search and automatically defaults to
+the first matching File namespace in the selected DNS subscription. The default is
+the zone's display label; the submitted value remains its full resource ID. Empty or
+unavailable inventories show an empty-value availability option. Review the zone and
+resource group if multiple matches are returned.
+
+Region matching compares each subnet's parent VNet ID with the same-region VNet
+ID list. Keep subnet variables outside nested VNet lambdas: the Portal runtime
+does not resolve the outer `snet` variable there, causing a `startsWith` argument
+type error and preventing input controls from rendering. Offline expression
+tests include this observed lambda-scope limitation; live rendering is still required.
+See the [common Portal connectivity model](../../../docs/parameters.md#secure-first-portal-connectivity).
+
+Read named API transform outputs such as `.transformed.subnets`, not the bare
+`.transformed` container. The Portal API-control resolver treats that bare name
+as a raw response property. A constant `loaded` transform marks successful
+inventory completion, including a successfully returned empty inventory.
+
 For Azure Files, the portal form checks the Storage resource provider SKU inventory for the selected
-subscription and region. It checks `Standard_ZRS` with the `StorageV2` account kind for Standard
-storage and `Premium_ZRS` with the `FileStorage` account kind for Premium storage. When the matching
-ZRS SKU is available and has no location restriction, the form offers both LRS and ZRS, defaults to
-ZRS, and warns only if LRS is selected. Otherwise, only LRS is offered. Direct Bicep, PowerShell, and
+subscription and region. For Legacy billing it checks `Standard_ZRS` with the `StorageV2` account
+kind or `Premium_ZRS` with `FileStorage`; for Provisioned v2 it checks `StandardV2_ZRS` or
+`PremiumV2_ZRS`, both with `FileStorage`. When the matching
+ZRS SKU is available and has no location restriction, the form defaults to
+ZRS and warns if LRS is selected. LRS is offered for Legacy or an available v2 LRS SKU.
+If no SKU is available, an empty-value option requires a new selection after inventory loads
+or the tier/billing is changed. Direct Bicep, PowerShell, and
 CI/CD deployments retain the `LocallyRedundant` parameter default and must select
 `ZoneRedundant` explicitly.
+V2 LRS and ZRS availability checks use the selected role's effective tier and billing model;
+unavailable v2 SKUs do not silently fall back to legacy inventory or billing.
 
 For Cloud Cache, the form follows the host-pool workflow instead of accepting raw identifiers.
 Azure Files users select a remote region and existing storage accounts discovered from Azure.
@@ -74,8 +237,8 @@ to newly created storage resource groups, temporary deployment resources, storag
 endpoints, NetApp resources, backup registrations, encryption keys, and the storage encryption
 identity. Shared and future-host-pool modes do not apply a parent tag because no single existing
 host pool owns those resources at deployment time.
-Azure Files storage account prefixes use the same deterministic `fslogix${uniqueString(...)}`
-calculation as the host-pool deployment and are limited to 13 characters so appending the two-digit
+Azure Files storage account prefixes use the central deterministic naming bundle: `fslpc` for Profile
+accounts and `fsloc` for Office accounts. Prefixes are limited to 13 characters so appending the two-digit
 storage index remains compatible with Active Directory computer account names. Advanced overrides
 are optional and may be supplied individually; every blank override continues to use the generated
 name.
@@ -86,11 +249,52 @@ and capacity pool. Existing accounts are referenced without modification and mus
 valid Active Directory connection. The add-on always creates new FSLogix volumes; it does not adopt
 or modify existing volumes.
 
-Authentication follows the host-pool form's join-type-first decision tree. AD DS session hosts use
-AD DS authentication and may use Azure Files or Azure NetApp Files. Microsoft Entra Domain Services
-session hosts use Azure Files with Entra Domain Services authentication. Microsoft Entra-joined
-session hosts use Azure Files and then choose storage account keys, Microsoft Entra Kerberos for
-cloud-only identities, or Microsoft Entra Kerberos for hybrid identities.
+Authentication is selected independently of externally managed consumer hosts. Select
+**Storage Authentication Family**, then the applicable Azure Files authentication method.
+AD DS also offers Azure NetApp Files. Entra Domain Services, Entra Kerberos, and storage-account-key
+paths use Azure Files. Internal control IDs and deployment parameter names are unchanged.
+The add-on's `identitySolution` describes storage authentication, not a requested host join.
+
+#### External Citrix or VDI hosts with Entra Kerberos and OSS
+
+For an independently managed Citrix or other VDI deployment with AD DS **hybrid-Entra joined**
+hosts and synchronized AD users/groups, the add-on can provision Azure Files using Entra Kerberos
+hybrid authentication and storage for FSLogix Object Specific Settings (OSS):
+
+1. Select **Microsoft Entra Kerberos or storage account keys** as the authentication family.
+2. Select **Microsoft Entra Kerberos for hybrid identities** as the Azure Files method.
+3. Select **Sharding via Object Specific Settings**, then the synchronized security groups in
+   the required shard order.
+4. Supply the user AD domain and AD lookup credentials, through Key Vault or manual entry.
+   Both sharding options need these inputs even when **Restrict NTFS access to selected groups**
+   is unchecked. The temporary helper must resolve and reach an AD DS domain controller.
+5. Complete the applicable Entra Kerberos consent, application, client, and Conditional Access
+   requirements. An optional Graph identity automates some storage-application tasks; it does not
+   configure the consuming VDI hosts.
+
+Equivalent parameter-file inputs are `identitySolution: 'EntraKerberos-Hybrid'`,
+`fslogixShardOptions: 'ShardOSS'`, and ordered `fslogixUserGroups` entries containing the synchronized
+group's Entra object ID and AD-resolvable name. Supply the AD domain and lookup credentials as above.
+The backend already supports this combination; no AVD host identity mode is added.
+
+The add-on provisions the per-group storage accounts and root NTFS permissions. Both sharding
+labels use the same group-to-storage ordering for provisioning. With `ShardOSS`, the
+`fslogixConfiguration.objectSpecificSettingsGroups` output also contains the ordered group names.
+The external VDI team must translate those names to traditional AD SIDs and configure the
+corresponding FSLogix OSS storage paths on the hosts. If using separate Profile and Office
+accounts, preserve the paired group order for both roles.
+
+This is **not** support for OSS on Entra-only joined hosts or with cloud-only identities.
+The form retains permission-only sharding choices for cloud-only identities and no sharding for
+storage-key authentication. FederalAVD AVD host-pool, additional-host, replacement, and policy
+guards remain unchanged; this output must not be treated as a newly supported AVD host-join mode.
+See Microsoft's [OSS identity support statement](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)
+and [host-side OSS configuration guide](https://learn.microsoft.com/en-us/fslogix/how-to-configure-object-specific-settings).
+
+Validate the target Citrix/FSLogix versions and Windows build, successful Entra Kerberos SMB access,
+effective AD group SIDs, intended shard selection in FSLogix logs, cross-group isolation, repeat
+logons, and the chosen cloud's prerequisites before promoting a pilot to production. Offline
+template and form checks do not prove those outcomes.
 
 Identity-based storage authentication uses a temporary deployment VM and identity. Azure Files uses
 the VM to set the root NTFS security descriptor through the Azure Files REST API. Domain-backed and
@@ -99,7 +303,7 @@ uses it to set volume permissions. Cleanup removes the external role assignments
 temporary resource group after configuration.
 
 The **Temporary Deployment Resources** step remains visible for all authentication methods. When
-**Microsoft Entra joined** and **Storage account key** are selected, the step shows an information
+**Microsoft Entra Kerberos or storage account keys** and **Storage account key** are selected, the step shows an information
 box explaining that no deployment VM is created. VM network, subnet, size, and OU controls are
 hidden and not required; temporary-resource naming overrides are also hidden. The subnet output is
 an empty string, and the unused VM size uses the template default. Other authentication methods
@@ -214,10 +418,10 @@ or restore success.
 
 ## Public Network Access
 
-`paasPublicNetworkAccess` selects `Disabled`, `EnabledWithRestrictions`, or `Enabled` for newly
-deployed Azure Files storage independently of `privateEndpoint`. The default `Auto` derives access
-from private endpoint selection and IP rules. The Portal offers the three explicit choices, initially
-Disabled with private endpoints and Enabled otherwise. `permittedIPs` can be staged in Disabled
+`storagePublicNetworkAccess` selects `Disabled` (default), `EnabledWithRestrictions`, or `Enabled` for newly
+deployed Azure Files storage independently of `storagePrivateEndpoint` (default true).
+`storagePrivateEndpointSubnetResourceId` supplies the endpoint subnet; the existing
+`filePrivateDnsZoneResourceId` supplies DNS integration. `storagePermittedIPs` can be staged in Disabled
 mode without enabling public access; restricted mode denies unmatched traffic even with an empty
 list. Existing `AzureServices` exceptions for backup/monitoring remain configured and can still
 apply when public access is Disabled. NetApp Files and existing backup vaults are not reconfigured.
@@ -289,7 +493,11 @@ deployment. Multifactor authentication exclusions remain manual in either mode.
    objects in the selected OU. Azure NetApp Files also domain-joins the temporary VM.
 - **Credentials from Key Vault:** The vault must contain `DomainJoinUserPrincipalName` and
    `DomainJoinUserPassword`, allow Azure Resource Manager template deployment, and the deployment
-   principal must have `Microsoft.KeyVault/vaults/deploy/action` on the vault.
+   principal must have `Microsoft.KeyVault/vaults/deploy/action` on the vault. Nested Run Command,
+   helper extension, and NetApp AD contracts preserve credentials as secure objects; see
+   [secure deployment credential boundaries](../../../docs/design.md#secure-deployment-credential-boundaries).
+   Previously exposed deployment parameters still require credential rotation and historical-record
+   remediation.
 - **Entra Kerberos automation:** The existing application-update identity must already have the
    Microsoft Graph application permissions `Application.ReadWrite.All` and
    `DelegatedPermissionGrant.ReadWrite.All`, with tenant admin consent. Multifactor authentication
@@ -300,7 +508,8 @@ deployment. Multifactor authentication exclusions remain manual in either mode.
 - **Customer-managed keys:** An existing encryption Key Vault must be available. The deployment
    principal must be able to create keys, configure their rotation policies, and create key-scoped role
    assignments. The add-on creates one indexed key per storage account, one encryption identity, and
-   the Key Vault Crypto Service Encryption User assignments.
+   the Key Vault Crypto Service Encryption User assignments. Credentials and encryption may use the
+   same existing vault if it satisfies both sets of requirements; RSA-HSM keys require Premium SKU.
 - **Azure NetApp Files:** The subscription must be enabled for Azure NetApp Files, the selected subnet
    must be delegated to `Microsoft.NetApp/volumes`, and the temporary VM must have DNS and network
    access to the domain and SMB volumes. A reused NetApp account must already have a valid Active
@@ -365,6 +574,96 @@ Entra Domain Services also support FSLogix Object Specific Settings.
 
 ## Required Outputs
 
+### Profile and Office storage accounts
+
+With `ProfileOfficeContainer` or `CloudCacheProfileOfficeContainer`, Azure Files always creates
+separate Profile and Office accounts. There is one account per role without sharding, or one
+paired account per role for each shard group. Both arrays use the same group ordering and
+`storageIndex`. `fslogixProfileStorageAccountNamePrefix` is the sole Profile prefix input;
+blank requests generated naming.
+`officeStorageAccountNamePrefix` independently overrides Office names and must differ from Profile.
+CMK creates distinct indexed keys for both roles using the same encryption identity.
+Office shares are never enrolled in backup.
+
+| Parameter | Default | Allowed values |
+| --- | --- | --- |
+| `fslogixOfficeStorageTier` | `Inherit` (Profile media) | `Inherit`, `Standard`, `Premium` |
+| `fslogixOfficeStorageRedundancy` | `Inherit` (Profile redundancy) | `Inherit`, `LocallyRedundant`, `ZoneRedundant` |
+| `fslogixOfficeShareSizeInGB` | `0` (effective Profile quota) | `0` or a quota valid for the Office billing model |
+
+The Portal defaults new Azure Files deployments to **Premium (SSD) + Provisioned v2**.
+Bicep omission preserves backend `AzureFiles`, Standard Profile media, `LocallyRedundant`, 100 GiB and `Legacy` billing.
+`fslogixProfileStorageBillingModel` accepts `Legacy` or `ProvisionedV2` (default `Legacy`).
+`fslogixOfficeStorageBillingModel` accepts those plus `Inherit` (default), which uses Profile billing.
+`Inherit` tier uses the effective Profile tier. These account/billing combinations are supported:
+
+| Tier | Media / billing | Account kind | Account SKUs |
+| --- | --- | --- | --- |
+| `Standard` | HDD / pay-as-you-go | `StorageV2` | `Standard_LRS`, `Standard_ZRS` |
+| `Premium` | SSD / provisioned v1 | `FileStorage` | `Premium_LRS`, `Premium_ZRS` |
+| `Standard` | HDD / provisioned v2 | `FileStorage` | `StandardV2_LRS`, `StandardV2_ZRS` |
+| `Premium` | SSD / provisioned v2 | `FileStorage` | `PremiumV2_LRS`, `PremiumV2_ZRS` |
+
+`StorageV2` is an account kind, **not** the provisioned v2 billing model. Only LRS/ZRS are offered.
+The nonnullable `fslogixProfileShareSizeInGB` and `fslogixProfileStorageRedundancy` are the sole
+Profile quota and redundancy inputs, matching standard and automated host pools.
+`fslogixProfileStorageAccountNamePrefix` is the sole Profile prefix input; blank requests generated
+naming. The generic prefix alias is removed. `fslogixStorageService` accepts only `AzureFiles` or
+`AzureNetAppFiles`. `fslogixProfileStorageTier` selects Azure Files media; `fslogixNetAppServiceLevel`
+independently selects NetApp Standard/Premium service level (default Premium), including the filter
+for an existing capacity pool. Profile media is ignored with NetApp and NetApp service level is ignored
+with Azure Files. NetApp rejects nondefault Azure Files billing, performance, redundancy and Office
+overrides, and uses the Profile quota for both volumes. Old tuning aliases, composite backend/tier
+values and explicit null tuning values are no longer accepted. Forms export canonical names only.
+Shared authentication, sharding, count, groups and index are unchanged.
+
+Profile account outputs are `profileStorageAccountResourceIds` and the configuration object's
+`localProfileStorageAccountResourceIds` / `remoteProfileStorageAccountResourceIds`. The remote input
+is `remoteProfileStorageAccountResourceIds`; Office arrays remain separate. See
+[contract migration](../../../docs/design.md#consumer-contract-migration-and-consistency) before
+updating saved files or output-consuming automation.
+
+`fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,
+`fslogixOfficeProvisionedIops` and `fslogixOfficeProvisionedThroughputMiBps` default to `0`.
+Zero calculates recommended sizing from each role's own quota, not by copying Profile performance
+to Office. Nonzero performance requires v2. V2 quotas are 32–262144 GiB; legacy maximum remains
+102400 GiB (Premium minimum 100 GiB). V2 SSD permits 3000–102400 IOPS and 100–10340 MiB/s;
+HDD permits 500–50000 IOPS and 60–5120 MiB/s. Azure NetApp Files retains its service-level and
+volume behavior; nondefault Azure Files-only tuning is rejected. Verify cloud/subscription/region
+SKU availability; no Commercial-only billing gate is imposed. There is **no automatic data
+migration or account SKU conversion**. See Microsoft's
+[Azure Files account and billing model definitions](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-scale-targets#storage-account-data-plane-limits).
+
+Cloud Cache retains its existing support and tier choices. Microsoft's
+[virtual-desktop workloads guidance](https://learn.microsoft.com/en-us/azure/storage/files/virtual-desktop-workloads#fslogix-profile-containers)
+recommends SSD file shares for FSLogix Cloud Cache because of their lower latency and higher IOPS.
+This is operational guidance, not a new deployment restriction: Standard/HDD is not silently
+blocked, upgraded, or migrated, and existing defaults remain unchanged. Size and load-test both
+Profile and Office storage against representative user concurrency and sign-in workloads.
+
+Office settings are Azure Files-only; Azure NetApp Files retains its separate-volume behavior.
+The Portal checks Office ZRS against the effective Office tier, including when Profile redundancy
+is inherited. Scripted deployments must verify regional tier/redundancy availability.
+See the [Office separation example](../../../customer-examples/parameters/add-ons/fslogixStorage-office.parameters.json);
+copy it into `customer/parameters/` and customize it before use.
+
+For Cloud Cache with Office containers, pair `remoteOfficeStorageAccountResourceIds` with
+`remoteProfileStorageAccountResourceIds`, one-for-one in shard order. The role arrays must not overlap;
+omit both when remote storage is not selected. Local outputs `profileStorageAccountResourceIds` and
+`officeStorageAccountResourceIds` contain Profile-only and Office-only IDs respectively.
+The configuration object uses `localOfficeStorageAccountResourceIds` and
+`remoteOfficeStorageAccountResourceIds` alongside the existing Profile fields.
+
+Pass both role arrays to consumers and host-pool expansion. Standard and automated host pools use
+`fslogixExistingLocalProfileStorageAccountResourceIds` / `fslogixExistingLocalOfficeStorageAccountResourceIds`
+and `fslogixExistingRemoteProfileStorageAccountResourceIds` / `fslogixExistingRemoteOfficeStorageAccountResourceIds`.
+There is no fallback to Profile IDs.
+
+Changing defaults or enabling separation does not migrate data, rename accounts, delete old
+resources, or remove existing Office backup protection. Preserve an existing Profile prefix
+explicitly before updating an existing deployment; arrange data migration and removal of previously
+enrolled Office backup items through the approved operator process.
+
 The add-on outputs a `fslogixConfiguration` object accepted directly by
 `deployments/automatedHostPools/policy/main.bicep`:
 
@@ -374,8 +673,10 @@ output fslogixConfiguration object = {
   storageService: storageService
   containerType: containerType
   fileShareNames: fileShareNames
-  localStorageAccountResourceIds: storageAccountResourceIds
-  remoteStorageAccountResourceIds: remoteStorageAccountResourceIds
+  localProfileStorageAccountResourceIds: profileStorageAccountResourceIds
+  remoteProfileStorageAccountResourceIds: remoteProfileStorageAccountResourceIds
+  localOfficeStorageAccountResourceIds: officeStorageAccountResourceIds
+  remoteOfficeStorageAccountResourceIds: remoteOfficeStorageAccountResourceIds
   localNetAppServerFqdns: netAppServerFqdns
   remoteNetAppServerFqdns: remoteNetAppServerFqdns
   objectSpecificSettingsGroups: objectSpecificSettingsGroups
@@ -391,7 +692,8 @@ FQDNs for monitoring, backup, RBAC, and operational integration.
 1. Automated session hosts use identity-based SMB authentication for AD DS, Entra Domain Services,
    and Entra Kerberos. Entra ID key mode retrieves keys at deployment time; the add-on never outputs
    storage keys, SAS tokens, or credentials.
-2. Public network access is disabled when private endpoints are selected.
+2. Private connectivity disables public network access. Advanced configuration can enable private
+   endpoints alongside restricted public access; explicitly authorize and validate each access path.
 3. For customer-managed encryption, the selected Key Vault must exist and the deployment principal
    must be authorized to create keys and key-scoped role assignments. The add-on creates the keys,
    encryption identity, and role assignments before storage accounts consume them.

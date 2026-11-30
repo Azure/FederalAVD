@@ -1,9 +1,13 @@
-﻿# AVD Session Host Replacer
+# AVD Session Host Replacer
 
 > **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../../docs/features.md) | [Quick Start Guide](../../../docs/quick-start.md)
 
 Replace Azure Virtual Desktop session-host VMs with new VMs built from a newer desktop image,
 using limited batches, readiness checks and controlled retirement of old hosts.
+
+**Operating or troubleshooting an existing deployment? Start with the
+[Operator Quick Guide](docs/operator-guide.md)** for common blockers, evidence collection,
+checked recovery and image-change commands.
 
 > **Supported host pools:** Use this add-on only with Azure Virtual Desktop **standard management**
 > host pools. It creates, registers, drains, and deletes VMs directly. Don't use it with an
@@ -14,6 +18,7 @@ using limited batches, readiness checks and controlled retirement of old hosts.
 ## Table of Contents
 
 - [Overview](#overview)
+- [Operator Quick Guide](docs/operator-guide.md)
 - [Features](#features)
 - [Replacement Modes](#replacement-modes)
 - [Prerequisites](#prerequisites)
@@ -64,8 +69,10 @@ configuration and detailed operator procedures.
 ### Performance & Efficiency Features
 
 An idle reconciler returns after an operation lookup. With no active operation, initiation uses
-read-only inventory, image, deployment and readiness checks to avoid creating an unnecessary
-operation. Active work reuses inventory where safe but refreshes evidence at safety gates.
+read-only inventory, image and deployment checks to avoid creating an unnecessary operation.
+An existing same-image fleet does not need SHR replacement-validation tags or all VMs online
+to have no replacement work. Scheduled idle assessments publish settings and inventory/image observations;
+active work refreshes evidence at safety gates.
 These reduce redundant work; this guide makes no benchmarked latency, API-reduction or cost-saving
 guarantee.
 
@@ -162,13 +169,17 @@ eligible. Disable any scaling plan assigned to the host pool, confirm that no re
 deployment, pending recovery, replacer-owned drain, or shutdown-retention VM exists, and then
 schedule the request:
 
-For a portal experience, publish and deploy the separate
-[Schedule Session Host Maintenance](../sessionHostMaintenance/README.md) operation Template Spec.
-It selects an existing replacer and writes the same guarded request without redeploying the
-replacer. Use the PowerShell command below for automation and air-gapped workflows:
+Use the existing [guarded PowerShell command](tools/Start-SessionHostMaintenanceReplacement.ps1)
+below for connected and air-gapped workflows. The separate maintenance add-on and scheduling
+form have been removed; no additional Template Spec is needed.
+
+For manual drain/restore instead of SHR-driven replacement, use
+[`Set-SessionHostMaintenanceMode.ps1`](../../Set-SessionHostMaintenanceMode.ps1).
+That script changes session acceptance and scaling-plan exclusion tags only; it does not schedule
+replacement or sign out users.
 
 ```powershell
-.\Start-SessionHostMaintenanceReplacement.ps1 `
+.\tools\Start-SessionHostMaintenanceReplacement.ps1 `
   -FunctionAppName func-shr-prod-use2 `
   -ResourceGroupName rg-avd-operations-use2 `
   -ApprovedImageVersion 2.0.0 `
@@ -330,7 +341,7 @@ responsible for subsequent cleanup and its identity.
 > cleanup; Intune cleanup remains recommended when enrolled.
 >
 > Required cleanup failure blocks the entire deployment batch and stops further deletion in that
-> invocation. Saved pending names retry on later runs. See the [safe-name-reuse contract](replacement-flow.md#safe-name-reuse-in-every-mode)
+> invocation. Saved pending names retry on later runs. See the [safe-name-reuse contract](docs/replacement-flow.md#safe-name-reuse-in-every-mode)
 > for exact checks, ambiguous device records, live-VM collisions, explicit-target requirements,
 > and manual cleanup of failed VMs without ownership tags.
 >
@@ -438,13 +449,13 @@ responsible for subsequent cleanup and its identity.
 
    ```powershell
    # Entra ID device cleanup only
-   .\Set-GraphPermissions.ps1 `
+   .\tools\Set-GraphPermissions.ps1 `
        -ManagedIdentityObjectId $objectId `
        -DeviceCleanupTarget Entra
 
    # Entra ID and Intune device cleanup
    # Use only where Intune is available and both cleanup options are enabled.
-   # .\Set-GraphPermissions.ps1 `
+   # .\tools\Set-GraphPermissions.ps1 `
    #     -ManagedIdentityObjectId $objectId `
    #     -DeviceCleanupTarget Entra, Intune
    ```
@@ -536,27 +547,110 @@ Microsoft documents that [PowerShell 7.6 requires .NET 10](https://learn.microso
 
 #### 4. Network Requirements for Zero Trust Networking
 
-`paasPublicNetworkAccess` independently selects `Disabled`, `EnabledWithRestrictions`, or `Enabled`
-for the Function App and runtime storage. `Auto` derives access from private endpoint selection
-and IP rules.
-The Portal offers the three explicit choices, initially Disabled when Zero Trust networking is
-selected and Enabled otherwise. Public IP rules remain configured when Disabled and do not enable
-access. Restricted mode denies unmatched traffic even with no IPs, but includes the
-`AzureCloud` allowance for app/SCM and `AzureServices` bypass for storage. Storage trusted-service
-exceptions can still apply when Disabled. This setting does not configure adopted Key Vaults or
-monitoring access.
-See the [shared access-mode contract](../../../docs/parameters.md#paas-public-network-access).
+Networking intent uses three sealed object parameters, each defaulting to `{}`:
 
-These resources are required only when Zero Trust networking (`privateEndpoint: true`) is enabled:
+- `paasNetworking`: common `publicNetworkAccess` and `privateEndpoint` defaults, with
+  independent `storage` and `functionApp` overrides. Each family supports its own
+  `permittedIPs` and `serviceEndpointSubnetResourceIds`; lists are never merged.
+- `privateEndpointSubnetResourceIds.sharedResources`: one existing nondelegated subnet
+  for all selected runtime Storage and app private endpoints.
+- `privateDnsZoneResourceIds`: only `blob`, `table`, and `websites` are supported. Queue
+  storage is disabled. Empty DNS IDs require approved external DNS, not public fallback.
 
-1. **Function App outbound subnet**
-   - Dedicated to Function App virtual network integration
-   - Delegated to `Microsoft.Web/serverFarms`
-2. **Private endpoint subnet**
-   - Must not have any subnet delegations
-   - Must be different from the Function App outbound subnet
-3. **Private DNS zones**
-   - Required for the Function App and storage private endpoints to resolve correctly
+The Portal provides three scenarios:
+
+The main-style networking layout uses one VNet selector, separate delegated outbound
+and nondelegated private-endpoint subnet selectors, and one Private DNS block for
+Blob, Table, and Function App zones. The DNS integration switch and subscription are
+shared by selected private endpoints. Native Boolean checkboxes replace Yes/No
+option groups; unchecking DNS integration shows the external-DNS warning.
+Private runtime Storage always requires the outbound subnet, even when the optional
+integration switch is off. Required selectors and backend validation replace
+read-only prerequisite fields. Custom retains independent Storage and app public/PE
+choices; existing API/CLI inputs still support separately owned VNet and DNS resources.
+Each family's public IP and subnet selectors appear immediately after its public-access
+controls, rather than below the private DNS block.
+
+**Checkbox schema/runtime discrepancy:** the four networking switches intentionally
+retain `defaultValue: true`, matching the main-branch layout. Microsoft's published
+[CheckBox reference](https://learn.microsoft.com/azure/azure-resource-manager/managed-applications/microsoft-common-checkbox)
+and Form View schema do not declare this property, so strict schema validation rejects
+these defaults. The live Portal sandbox honors the checked default; DNS integration
+was verified checked initially, with its warning hidden, and unchecking it hid the DNS
+selectors and displayed the warning. This is an intentional compatibility exception,
+not a schema-validation pass. Recheck defaults and toggles after Portal changes.
+
+Grouped networking, subnet, and DNS outputs use `parse(concat(...))` with serialized
+JSON values. Object-literal lambda bodies (`=> {...}`) are rejected by the Portal
+sandbox even when an offline expression evaluator accepts them. Reload the current
+form or republish the Template Spec after updating it; verify all four scenarios
+and the exported parameter objects in the live sandbox.
+
+| Scenario | Runtime Storage | Function App and SCM |
+| --- | --- | --- |
+| Private connectivity (default) | Public disabled, private endpoints | Public disabled, private endpoint |
+| Public endpoint - restricted access | Public restricted, no private endpoints; explicit runtime sources | Public restricted, no private endpoint; explicit operator sources |
+| Public endpoint - unrestricted access | Public enabled, no private endpoints | Public enabled, no private endpoint |
+| Advanced configuration | Initially private endpoints plus restricted public access; independent settings | Initially private endpoint plus restricted public IP/CIDR access; independent settings |
+
+Omitted backend defaults are public access `Disabled` and private endpoints `true`.
+The shared connectivity selector appears first, followed by outbound integration, the VNet,
+and applicable outbound/private-endpoint subnet and DNS selections. Private connectivity
+requires outbound integration; public scenarios retain the default-enabled optional integration
+choice. Network placement is selected before configuring service access.
+**Runtime Storage Network Access** and
+**Function App Network Access** each combine the conditional private-endpoint choice,
+public-access mode, and allowed IP/subnet sources without separate Private/Public/Source headings.
+Outbound integration remains separate. **Shared Private Endpoint Placement** combines the
+single private-endpoint subnet and DNS controls; the same VNet also supplies the distinct
+outbound integration subnet.
+Portal restricted access requires at least one usable IP/CIDR or service-endpoint subnet per
+family, including in Advanced. Function App private endpoints cannot be combined with
+`Microsoft.Web` service-endpoint access restrictions; with a private endpoint, its restricted
+public-access grid requires at least one IP/CIDR and exports no subnet rules.
+Storage private endpoints can coexist with restricted public IP/subnet rules.
+Storage retains `AzureServices` bypass, and app/SCM
+retains the existing `AzureCloud` allowance; these service exceptions mean the explicit
+operator list is not the sole possible network source. Authentication remains required.
+Consumed credentials/encryption Key Vaults and monitoring are not reconfigured.
+Subnet options are sorted by VNet name and show the resource group and parent VNet region.
+See the [common Portal connectivity model](../../../docs/parameters.md#secure-first-portal-connectivity)
+and [Microsoft's App Service restriction limitation](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
+
+Outbound integration remains the separate `functionAppDelegatedSubnetResourceId` input.
+It is required when runtime Storage has private endpoints, with a subnet delegated to
+`Microsoft.Web/serverFarms`; private endpoint placement does not configure that route.
+For Storage service endpoints, explicitly authorize the integration subnet in the
+Storage source list and enable the required endpoint before deployment. When runtime
+Storage is restricted public without a private endpoint and outbound integration is
+configured, the form flags a missing outbound subnet rule and the template rejects
+it, even if Storage IP rules or other subnet rules exist. Private Storage paths and
+deployments without outbound integration retain their existing behavior. No PE,
+session-host, or integration subnet is implicitly added to an allowlist; the Function
+App inbound source list remains independent.
+
+**Operator access:** timer triggers do not require inbound requests, but SCM/Kudu,
+code/file editing, and runtime-backed Portal operations still need a reachable app/SCM
+path. In the Restricted scenario, allow the operator browser's public egress IP/CIDR
+or an eligible operator subnet with `Microsoft.Web`. Portal sign-in/RBAC alone does
+not grant network access. Main app and SCM restrictions are shared, not separately
+configurable. With private access, the operator needs private routing and DNS for both
+app and SCM hostnames. Azure Private DNS zone groups create both records; external DNS
+must provide both. See [Microsoft's SCM DNS guidance](https://learn.microsoft.com/azure/app-service/overview-private-endpoint#kuduscm-endpoint).
+ARM-backed configuration may load without data-plane access; that does not guarantee
+code editing or every Integration operation works. Validate these paths in the target
+cloud. Custom `functionApp: { publicNetworkAccess: 'Disabled', privateEndpoint: false }`
+is a headless choice for a new app: it provides no direct inbound app/SCM path,
+while timer execution remains separate. A false PE flag does not delete an existing
+private endpoint during incremental redeployment; cleanup is an explicit operator action.
+
+**Breaking migration:** the former ten Storage/Function App scalar policy, allowlist,
+and placement inputs and three DNS inputs are removed (118 to 108 root parameters).
+Move policy and source fields into their family objects, choose one shared placement
+subnet, and move DNS IDs into the namespace object. Explicitly retain former false PE
+defaults if needed; an omitted value now means true. Regenerate Portal exports or
+migrate a copy of customer parameters; no customer files are automatically changed.
+The shared Function App composer keeps its existing native interface.
 
 The session host VM subnet is also required for replacement hosts, but it does not require the
 `Microsoft.Web/serverFarms` delegation.
@@ -613,7 +707,7 @@ Click the button for your target cloud to open the deployment UI in Azure Portal
 [![Deploy to Azure](../../../docs/images/deploytoazurebutton.png)](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FSessionHostReplacer%2Fmain.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FSessionHostReplacer%2FuiFormDefinition.json) [![Deploy to Azure Gov](../../../docs/images/deploytoazuregovbutton.png)](https://portal.azure.us/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FSessionHostReplacer%2Fmain.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FSessionHostReplacer%2FuiFormDefinition.json)
 
 **⚠️ Note:** Blue Button is unavailable in air-gapped clouds. Use the Template Spec form above.
-See [deployment-guide.md](deployment-guide.md) for update procedures after the initial deployment.
+See [deployment-guide.md](docs/deployment-guide.md) for update procedures after the initial deployment.
 
 ### Brownfield Deployments
 
@@ -651,16 +745,32 @@ actual host-pool resource name, not a generic placeholder. With identifier
 | Shared hosting plan | `asp-avd-shr-use` |
 
 Only the app and storage carry the shared six-character hash, seeded by the
-Function App subscription, owning resource group, full region, cloud and full
-application identifier. The VM resource group does not seed infrastructure names.
+Function App subscription, owning resource group and full region. When generated
+Storage needs compaction, the full application identifier also seeds that hash
+for both resources. Cloud selects the region map, not the hash. The VM resource
+group does not seed infrastructure names.
 The CMK identity retains the application purpose and region independently of
 any explicit storage-name override. Each app still has its own Insights component;
 the Log Analytics workspace can be shared.
 
-Names are not silently shortened. Under default CAF naming with a three-character
-region, storage leaves seven alphanumeric characters for the host-pool identifier
-before `shr`; separators are removed. A longer identifier or convention may need
-`storageAccountNameOverride` to remain within 24 characters. The **Advanced >
+Already-valid generated names retain their existing scope hash. If generated
+Storage exceeds 24 characters, the bundle shortens only its readable identifier
+to the remaining budget, retaining a trailing `shr` token when space permits.
+The app keeps its full identifier, but both generated names use the same
+six-character hash of scope plus full application identifier. For example,
+`entkerbhyb-22` in `usw2` produces `fa-avd-entkerbhyb-22-shr-<hash>-usw2`
+and `saavdentkershr<hash>usw2` (24 characters). Similar compacted prefixes have
+different identifier-aware hashes; deterministic hashes do not guarantee global
+availability. Fixed convention components that leave no readable identifier room
+still fail with an explicit override/shortening instruction.
+
+**Existing infrastructure:** compaction changes the generated app name as well
+as Storage's hash. If an older deployment already created that pair, supply its
+existing names as overrides before redeploying to avoid creating another pair.
+An explicit Storage override bypasses compaction and keeps the app's legacy scope
+hash; an app override is never changed to force a matching suffix.
+
+The **Advanced >
 Infrastructure Naming > Override resource names** controls are available for
 tagged and untagged host pools. Explicit app, storage and CMK identity names take
 precedence; changing the app name does not rename its purpose-based Insights.
@@ -774,6 +884,41 @@ The custom UI form provides a guided experience with tooltips and validation:
    - **Advanced**: Resource-name overrides, session-host naming and resource tags (optional)
 5. Review and click **Create**
 
+For Azure Files with Office containers, supply
+`fslogixLocalOfficeStorageAccountResourceIds` and, when remote Profile accounts are used,
+`fslogixRemoteOfficeStorageAccountResourceIds`. Each Office array must contain separate
+accounts paired with its Profile array in identical shard-group order. Verify the exported
+parameters before enabling replacements. Existing shared-account Office data is not moved;
+finish the storage/data transition before updating SHR, and follow existing stopped-operation
+and active-cycle configuration precautions. Replacements receive both role mappings.
+See [upgrade precautions](../../../docs/design.md#separate-profile-and-office-azure-files-accounts).
+
+Portal exports and replacement deployments use `fslogixLocalProfileStorageAccountResourceIds` and
+`fslogixRemoteProfileStorageAccountResourceIds` directly, with empty arrays as defaults.
+Generic local/remote account aliases and legacy container labels are no longer accepted.
+Use `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, or
+`CloudCacheProfileOfficeContainer`. `fslogixOSSGroups` contains ordered group names for per-group
+ObjectSpecific settings, not Entra object IDs used by the storage NTFS provisioning command.
+With session-host FSLogix configuration enabled, nonempty OSS groups require
+`ActiveDirectoryDomainServices` or `EntraDomainServices`. Current `EntraKerberos-Hybrid` creates
+Entra-only joined hosts and rejects OSS even for synchronized AD groups. Use permission-based
+sharding instead; see [the OSS identity boundary](../../../docs/features.md#object-specific-settings-and-session-host-identity).
+
+Before upgrading, stop new initiations and follow the active-cycle configuration precautions.
+Republish the additional-host Template Spec and update SHR together; update an external
+`sessionHostTemplateSpecResourceId` when one is supplied. Rename old generic account keys to
+their explicit Profile counterparts and regenerate/review the Portal parameter export.
+Resource-group tag names and shard order are unchanged. This does not migrate data, resize
+accounts, or convert legacy/v2 storage. See the
+[consumer contract migration](../../../docs/design.md#consumer-contract-migration-and-consistency).
+
+The FSLogix container-size default is **30,000 MB**, matching the
+[documented FSLogix default](https://learn.microsoft.com/en-us/fslogix/how-to-configure-profile-containers).
+The Portal preserves an existing container-size tag instead of replacing it with that default.
+Integrity monitoring defaults on; explicit selections remain configurable.
+`diskSizeGB` accepts `0`, `32`, `64`, `128`, `256`, `512`, `1024`, or `2048`, matching the
+session-host template. Zero inherits the image default; explicit sizes must accommodate the image.
+
 Here is a screen shot of the form:
 
 ![Deploy Template Spec](../../../docs/images/sessionHostReplacerUI.png)
@@ -783,7 +928,7 @@ The form automatically validates inputs and provides helpful descriptions for ea
 For an isolated per-pool rebuild boundary, select an existing **Session Host Replacer Resource
 Group** on **Infrastructure**. Shared resource selections remain independent. This does not move
 an existing deployment, and deleting the RG also deletes SHR operation/recovery state; do not
-delete it during outstanding work. See [placement and safe rebuild prerequisites](deployment-guide.md#dedicated-replacer-resource-group).
+delete it during outstanding work. See [placement and safe rebuild prerequisites](docs/deployment-guide.md#dedicated-replacer-resource-group).
 
 ##### Brownfield Deployments with Custom Naming
 
@@ -1007,7 +1152,7 @@ Use the same image definition in pilot and production:
 For an existing, already upgraded pilot Function App, preview the operational setting change:
 
 ```powershell
-.\Set-SessionHostReplacerConfiguration.ps1 `
+.\tools\Set-SessionHostReplacerConfiguration.ps1 `
     -FunctionAppName '<pilot-shr-name>' `
     -ResourceGroupName '<operations-resource-group>' `
     -IncludeExcludedImageVersions $true `
@@ -1092,7 +1237,7 @@ Session hosts use these tags for automation:
 
 ## Canonical Replacement Flow
 
-The [canonical Session Host Replacer flow](replacement-flow.md) is the authoritative
+The [canonical Session Host Replacer flow](docs/replacement-flow.md) is the authoritative
 reference for:
 
 - Shared inventory, image, scaling-plan, and readiness evaluation.
@@ -1113,7 +1258,7 @@ configuration, monitoring, maintenance, and troubleshooting guidance.
 PowerShell 7.4+ session:
 
 ```powershell
-.\deployments\add-ons\sessionHostReplacer\Invoke-SessionHostRollback.ps1 `
+.\deployments\add-ons\sessionHostReplacer\tools\Invoke-SessionHostRollback.ps1 `
   -FunctionAppName <function-app-name> `
   -FunctionAppResourceGroupName <function-app-resource-group>
 ```
@@ -1149,7 +1294,7 @@ registered, with no pending cleanup/recovery work.
 or excluding the bad version:
 
 ```powershell
-.\deployments\add-ons\sessionHostReplacer\Invoke-SessionHostRollback.ps1 `
+.\deployments\add-ons\sessionHostReplacer\tools\Invoke-SessionHostRollback.ps1 `
   -FunctionAppName <function-app-name> `
   -FunctionAppResourceGroupName <function-app-resource-group> `
   -ResumeLatest
@@ -1167,7 +1312,12 @@ with `RestoredHosts`, `DrainedHosts`, `Image`, and `FunctionAppState`, rather th
 
 ## Two-Timer Execution
 
-SHR has one execution model: an initiation timer and a one-minute reconciliation timer.
+SHR has one execution model: an initiation timer and a mode-specific reconciliation timer.
+SideBySide reconciles every five minutes, staggered one minute after the initiation minute offset;
+DeleteFirst retains every-minute reconciliation. New batch authorization lasts 15 minutes for
+SideBySide or five minutes for DeleteFirst. The worker ownership lease remains 30 minutes.
+See [timer schedule guidance](docs/deployment-guide.md#timer-schedule-guidance) for exact expressions,
+custom-schedule behavior and upgrade requirements.
 Deploy the complete SHR template; changing only an app setting or uploading one script does not
 install this model. See the [execution overview](../../../docs/session-host-replacer.md#the-design-in-one-minute).
 
@@ -1178,9 +1328,10 @@ initiation tick. It uses the same Function App, identity, storage account and li
 batch still requires the initiation schedule. This is not a new image-validation add-on.
 
 When no operation is active, the timer first performs a read-only work assessment using the shared
-planner and readiness gates. An idle, healthy pool creates no operation.
-The minute reconciler performs only the operation lookup when no active work exists; it does not
-inventory the pool, select images or run the lifecycle engine. Pending capacity, validation,
+planner. An existing same-image pool with no replacement or SHR-owned recovery work creates no
+operation, even when autoscale has stopped hosts that lack SHR validation evidence.
+The reconciler performs only the operation lookup when no active work exists; it does not
+inventory the pool, select images or run the lifecycle engine. Pending capacity, replacement validation,
 handoff, deployment or recovery work still reaches the worker.
 Successful idle reconciliation emits no routine SHR application logs. State-read failures,
 active work and stopped-operation observations remain visible. Native Functions invocation
@@ -1188,9 +1339,22 @@ telemetry remains enabled and supplies the workbook's timer-health/frequency vie
 of an SHR timer message is not evidence that an idle worker failed to run.
 Maintenance requests and shutdown-retention inventory conservatively retain worker processing.
 Existing authorized operations resume on reconciliation ticks, independently of the initiation schedule.
-After deploying this behavior, verify a scheduled tick against an idle, validated pool logs
-`Host pool is idle` without a new operation. Then verify due capacity/image work
+After deploying this behavior, verify a scheduled tick against an existing scaled-down same-image
+pool logs `Host pool is idle` and inventory/image snapshots without a new operation. Then verify due capacity/image work
 starts a durable operation and active deployment/drain work continues between initiation ticks.
+
+An older no-work operation can finish on its next worker tick only when it has no checkpointed
+old-host scope, deployment intent/replacement names, recovery mappings, cleanup, maintenance,
+retention, or SHR-owned host protection. It does not wake, validate, or recreate original hosts.
+The next initiation tick can then select a newer eligible image. Installing SHR alone does not
+force same-image replacement; explicit capacity and image-policy changes still drive planning.
+Replacement registration/readiness checks use the checkpointed replacement names, not every
+original host sharing the image. Fresh full-fleet capacity checks still gate retirement.
+
+Republish the updated Template Spec and redeploy SHR with the same effective settings to apply
+the code fix to an existing app; a repository commit does not update deployed code. Preserve
+continuation/recovery state. Do not delete it or fabricate validation tags to bypass safety.
+Already stopped `NeedsAttention` operations still require the documented checked recovery.
 
 In **SideBySide**, that next scheduled batch does not have to wait for the previous old hosts to
 finish draining. Once the previous replacements are healthy, registered and handed back to
@@ -1199,16 +1363,16 @@ The worker continues retiring all previously authorized old hosts safely. A targ
 ceiling of 10 can therefore deploy two batches while old hosts remain occupied, temporarily reaching
 40 VMs. Batch-size and temporary-capacity ceilings still apply; quota and subnet capacity must allow
 the surge. **DeleteFirst** still completes the current retirement/redeployment batch first.
-See the [canonical deployment and retirement gates](replacement-flow.md#sidebyside-deployment-and-retirement-are-separate-gates).
+See the [canonical deployment and retirement gates](docs/replacement-flow.md#sidebyside-deployment-and-retirement-are-separate-gates).
 
 Gallery-backed deployments also have an automatic **20 VMs per regional image replica** ceiling.
 SHR queries the selected exact version live before planning, including continuation passes, and
 uses the smaller of this ceiling and existing batch allowances. Missing replica data, incomplete
 replication or failed queries block new planning and are logged. Marketplace behavior is unchanged.
-See the [live replica safeguard](replacement-flow.md#live-gallery-replica-safeguard) for recovery,
+See the [live replica safeguard](docs/replacement-flow.md#live-gallery-replica-safeguard) for recovery,
 shallow-replication restrictions and the `IMAGE_REPLICA_CAP` / batch/submission logs.
 
-See [timer sequencing and coordination](replacement-flow.md#two-timer-execution) for operation scope,
+See [timer sequencing and coordination](docs/replacement-flow.md#two-timer-execution) for operation scope,
 duplicate/crash handling, deadlines and lease behavior.
 
 ### Two-Timer Operations
@@ -1218,14 +1382,14 @@ bundle, prebuilt queue-extension package, queue endpoint or queue data-plane rol
 Blob host storage and Table state access remain required, including managed identity and private
 connectivity. Target-cloud runtime support still requires a live pilot.
 
-Use the [upgrade procedure](deployment-guide.md#upgrading-an-existing-deployment) for existing apps.
+Use the [upgrade procedure](docs/deployment-guide.md#upgrading-an-existing-deployment) for existing apps.
 It preserves active durable operations rather than clearing them. The existing worker function name
 is retained and its binding is changed to a timer, so an old queue listener is not left alongside it.
 
 To hold **new batches** while allowing an active batch to finish, use the configuration helper:
 
 ```powershell
-.\deployments\add-ons\sessionHostReplacer\Set-SessionHostReplacerConfiguration.ps1 `
+.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
     -FunctionAppName '<shr-name>' `
     -ResourceGroupName '<shr-resource-group>' `
     -InitiationEnabled $false
@@ -1236,14 +1400,16 @@ wait for its lease to expire before continuing. Persist the matching `initiation
 for later redeployments. **Stopping the Function App stops both functions**; it does not cancel ARM
 deployments, undo drain/deletion or disable autoscale.
 
-Monitor `CONTINUATION |` logs and the operation's status/deadline. An expired deadline or unexpected
-failure leaves `NeedsAttention`.
+Monitor `CONTINUATION |` logs and the operation's status/deadline. Transient failures preserve
+resumable work; new-policy no-progress expiry blocks expansion while guarded recovery continues.
+Confirmed unsafe states still require attention. Start with the
+[operator triage and recovery steps](docs/operator-guide.md).
 Partially executed or ambiguous work still requires explicit recovery. A corrected template reference
 can take the checked automatic path below; the timer never silently discards an active batch.
 Timer invocations do not use queue retries or poison handling. A transient failure before state
 ownership is acquired is retried by the next timer tick. An interrupted owner may delay progress
-until its 30-minute lease expires. Polling, restarts and leases mean one minute is a reconciliation
-cadence, not a completion-time guarantee.
+until its 30-minute lease expires. Polling, restarts and leases mean the configured reconciliation
+cadence is not a completion-time guarantee.
 
 ### Automatic recovery of a rejected template submission
 
@@ -1254,7 +1420,7 @@ require Table edits or a recovery script:
    the **session-host VM Template Spec** resource ID, not the SHR infrastructure Template Spec.
    Save the change. App-setting changes restart the app; another restart is not a state reset.
 2. Keep `InitiationEnabled=true` and wait for the next configured initiation invocation.
-   The minute reconciler does not authorize automatic supersession.
+   The reconciler does not authorize automatic supersession.
 3. Check Application Insights for `Superseded rejected operation` followed by a fresh operation
    initiation (or the idle message if nothing remains to do).
 
@@ -1286,15 +1452,44 @@ The archive contains deployment parameters and must receive the same restricted 
 the active operation. The automatic supersession check never changes VM/AVD resources or clears recovery mappings;
 the fresh worker still applies the normal readiness, capacity and cleanup gates.
 
+### Change the active rollout target
+
+Use [Request-SessionHostReplacerImageChange.ps1](tools/Request-SessionHostReplacerImageChange.ps1)
+to preview and request an exact same-definition gallery version for future batches. This is a
+durable operator request, not an app-setting edit or restart. SideBySide can switch after deployment
+health and scaling handoff while old hosts continue draining; fresh scheduled authorization is
+still required. See the [command and safety contract](docs/replacement-flow.md#change-the-rollout-image).
+
 ### Recover a stopped operation
 
+Recovery is a **guarded resume of the same operation**, not an automatic fix for its root cause.
+Recognized transient failures in `Running` normally use later worker ticks without this command.
+Start with the [outage decision table](docs/operator-guide.md#connectivity-outage-when-should-i-intervene)
+and [when to extend the progress window](docs/operator-guide.md#when-to-use-the-deadline-extension).
+
+Recognized domain-join credential failures now stop **before failed-resource/history cleanup**.
+Bounded extension instance-view evidence is captured opportunistically; unavailable diagnostics
+do not block retry. For generic errors, use the
+[explicit guest-log collector](docs/operator-guide.md#collect-guest-logs-when-deployment-errors-are-generic).
+It requires separate privileged VM access and never runs automatically.
+Correct the account/credentials source, then explicitly preview/apply
+`-AcknowledgeCredentialFix` using the
+[credential recovery procedure](docs/operator-guide.md#domain-join-credential-failure).
+Other failed deployments retain guarded cleanup/retry; successful ARM deployment with missing
+registration still waits for readiness. To notify operators on first observed failure, separately
+deploy the [Action Group alert](docs/alerts-guide.md#deploy-the-first-failure-notification);
+notifications are not configured by the main template.
+
 For cases outside the automatic path, use
-[Repair-SessionHostReplacerOperation.ps1](Repair-SessionHostReplacerOperation.ps1) instead of
+[Repair-SessionHostReplacerOperation.ps1](tools/Repair-SessionHostReplacerOperation.ps1) instead of
 editing Table entities by hand. Run it from the repository root in PowerShell **7.4 or later**,
 signed in through `Connect-AzAccount` to the Function App subscription. The operator needs Function
 App read/config-list/stop/start, deployment/VM/AVD/Template Spec read permissions, **Storage Table
-Data Contributor**, and network/DNS access to the private Table endpoint. A storage firewall or
-403 is a prerequisite failure, not a reason to enable public access or use account keys.
+Data Contributor**, and network/DNS access to the configured Table endpoint. Private endpoints are recommended,
+not required: public-endpoint deployments must allow the operator's access through their
+configured public-access/firewall rules; private-endpoint deployments need private DNS/routing.
+A storage firewall or 403 is a prerequisite failure, not a reason to bypass the approved network
+restrictions or use account keys.
 
 **1. Preview.** Fix the original connectivity/permission problem or restore the initiating settings,
 then run:
@@ -1304,20 +1499,20 @@ $recovery = @{
     FunctionAppName = '<shr-name>'
     ResourceGroupName = '<shr-resource-group>'
 }
-.\deployments\add-ons\sessionHostReplacer\Repair-SessionHostReplacerOperation.ps1 @recovery
+.\deployments\add-ons\sessionHostReplacer\tools\Repair-SessionHostReplacerOperation.ps1 @recovery
 ```
 
 **2. Apply after reviewing the preview.** The command prompts before changing Azure:
 
 ```powershell
-.\deployments\add-ons\sessionHostReplacer\Repair-SessionHostReplacerOperation.ps1 @recovery -Apply
+.\deployments\add-ons\sessionHostReplacer\tools\Repair-SessionHostReplacerOperation.ps1 @recovery -Apply
 ```
 
 Apply stops the app, rechecks the settings/operation/lease/deployments, backs up both state records
 to a new restricted-access folder under `customer/shr-recovery/`, conditionally updates the same
 operation using its ETag, verifies the exact saved state, and requests app startup. It does not
 delete state, create a different operation, or directly invoke either function.
-**The next minute reconciliation tick can resume work after startup**, independently of the
+**The next reconciliation tick can resume work after startup**, independently of the
 initiation schedule.
 Normal health, capacity, image and cleanup gates remain in force. Confirm host startup, worker
 progress and scaling handoff in Application Insights; a successful state update is not proof of
@@ -1340,8 +1535,8 @@ a restart alone does not clear the failed operation.
 Add **`-RepairTemplateReference` to both commands**:
 
 ```powershell
-.\deployments\add-ons\sessionHostReplacer\Repair-SessionHostReplacerOperation.ps1 @recovery -RepairTemplateReference
-.\deployments\add-ons\sessionHostReplacer\Repair-SessionHostReplacerOperation.ps1 @recovery -RepairTemplateReference -Apply
+.\deployments\add-ons\sessionHostReplacer\tools\Repair-SessionHostReplacerOperation.ps1 @recovery -RepairTemplateReference
+.\deployments\add-ons\sessionHostReplacer\tools\Repair-SessionHostReplacerOperation.ps1 @recovery -RepairTemplateReference -Apply
 ```
 
 This narrow repair requires the first SideBySide deployment, a saved validation/HTTP 400 failure,
@@ -1418,9 +1613,9 @@ default while existing apps continue running their configured version until a pl
 
 ### Maintenance Override Request Fields
 
-These fields are supplied by `Start-SessionHostMaintenanceReplacement.ps1` or the separate
-[Schedule Session Host Maintenance](../sessionHostMaintenance/README.md) operation Template Spec,
-not by a Session Host Replacer redeployment:
+These fields are supplied by
+[`Start-SessionHostMaintenanceReplacement.ps1`](tools/Start-SessionHostMaintenanceReplacement.ps1),
+not by a Session Host Replacer redeployment or a separate maintenance Template Spec:
 
 | Field | Constraint | Description |
 | --- | --- | --- |
@@ -1528,9 +1723,9 @@ Replacement capacity policy: minimum online healthy hosts=1, effective percentag
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `timerSchedule` | `0 0,30 * * * *` | Six-field NCRONTAB for new batch initiation, stored in `TimerSchedule`. Default authorizes at :00 and :30. The separate reconciliation timer runs every minute; keep deployment parameters synchronized with app-setting changes |
+| `timerSchedule` | `0 0,30 * * * *` | Six-field NCRONTAB for new batch initiation, stored in `TimerSchedule`. Default authorizes at :00 and :30. Deployment derives `ContinuationTimerSchedule`: five-minute SideBySide reconciliation staggered by one minute, or every-minute DeleteFirst reconciliation. Redeploy to update both schedules together |
 | `initiationEnabled` | `true` | Allow new timer-authorized batches. False still permits active-operation recovery and completion |
-| `continuationTimeoutHours` | `72` | Fixed deadline for each newly initiated operation (1-720 hours). Set longer than the approved drain and provisioning horizon; does not extend an existing operation |
+| `continuationTimeoutHours` | `168` | No-progress window for new operations (1-720 hours), excluding schedule-only waits. Blocks expansion while checkpointed recovery remains guarded; legacy operations retain their fixed deadline |
 
 **Timer Schedule Examples**:
 
@@ -1630,6 +1825,9 @@ replaceSessionHostOnNewImageVersionDelayDays: 0  // Immediate replacement
 
 ## Troubleshooting
 
+Start with the [Operator Quick Guide](docs/operator-guide.md) to distinguish expected waits,
+retryable failures and stopped work before applying the detailed fixes below.
+
 ### Common Issues
 
 #### 1. Graph API 401 "Invalid Audience" Error
@@ -1669,7 +1867,7 @@ traces
 
 ```powershell
 # Connect to the correct Microsoft Graph environment as described in the prerequisites, then verify.
-.\Set-GraphPermissions.ps1 `
+.\tools\Set-GraphPermissions.ps1 `
     -ManagedIdentityObjectId <object-id> `
     -DeviceCleanupTarget Entra
 
@@ -1759,7 +1957,7 @@ traces
 | order by timestamp desc
 
 # After connecting to the correct Microsoft Graph environment, verify Graph permissions.
-.\Set-GraphPermissions.ps1 `
+.\tools\Set-GraphPermissions.ps1 `
     -ManagedIdentityObjectId <object-id> `
     -DeviceCleanupTarget Entra
 ```
@@ -2060,10 +2258,10 @@ Review timer outcomes, cycle status/wait reason and inventory age separately. In
 and does not replay the original error. Check deployment and registration recovery, cleanup
 blockers, progressive batch growth and retained-host expiry during a rollout.
 
-Use the [logging guide](logging-guide.md#query-both-timers) for scoped queries and the
-[suggested alerts](alerts/alerts-guide.md) for conditions, example queries and operator responses.
+Use the [logging guide](docs/logging-guide.md#query-both-timers) for scoped queries and the
+[suggested alerts](docs/alerts-guide.md) for conditions, example queries and operator responses.
 These recommendations are not deployed by SHR; the legacy standalone pack does not implement
-them. See its [coverage limitations](alerts/alerts-guide.md#current-coverage-limitations).
+them. See its [coverage limitations](docs/alerts-guide.md#current-coverage-limitations).
 
 Before each image release, review quota/subnet headroom, batch limits, grace periods, image
 eligibility and the [pilot acceptance checklist](../../../docs/monthly-image-operations.md).
@@ -2071,7 +2269,7 @@ eligibility and the [pilot acceptance checklist](../../../docs/monthly-image-ope
 ### Debug Logging
 
 A query cannot enable verbose logging. Follow
-[Temporarily collect Trace diagnostics](logging-guide.md#temporarily-collect-trace-diagnostics)
+[Temporarily collect Trace diagnostics](docs/logging-guide.md#temporarily-collect-trace-diagnostics)
 to permit both PowerShell emission and Functions host collection. Include both timer functions
 and their `.User` log categories; use native exceptions as well as traces when investigating a
 failed invocation. Restore normal logging after diagnosis.
@@ -2119,7 +2317,9 @@ observations, not successful deployments. Cycle timelines, logs and detailed err
 5. Select an **Invocation** to narrow the detailed trace/exception view. Leave it at **All** to
    follow the cycle across invocations. The timeline retains the whole selected cycle.
    Cycle invocation logs show **Timestamp**, **Level** and **Message**; click a message to read
-   it in full. Use **Show technical cycle-log details** for correlation IDs and exception payloads.
+   it in full. Routine telemetry snapshots are hidden from this normal log view.
+   Use **Show technical cycle-log details** for raw structured records, correlation IDs and
+   exception payloads.
 
 #### Inspect a current SHR invocation
 
@@ -2129,9 +2329,11 @@ host pool, role (Initiator or Worker), outcome and duration. This includes the c
 and reconciliation worker, including idle ticks.
 The retired single-timer function is excluded. Select an entry in
 **Invocation to inspect** for its latest 500 trace/exception records in chronological order,
-showing only **Timestamp**, **Level** and **Message**. Click a message to read it in full.
+showing only **Timestamp**, **Level** and **Message**. Ordinary messages retain a short pool
+label rather than repeated cycle/batch/trigger prefixes. Routine telemetry snapshots are hidden;
+warnings, errors and native exceptions remain visible. Click a message to read it in full.
 **Show technical details** loads the request's Function App, correlation IDs, role instance and
-full exception payloads on demand; these fields remain in the query logic but do not clutter the
+raw telemetry snapshots and full exception payloads on demand; these fields remain in the query logic but do not clutter the
 normal list or selector. Narrow the time range to reach older executions. Cycle and cycle-invocation
 filters do not constrain this page; host-pool and time filters do.
 Use **Investigate > Errors and Recovery** for detailed error logs and failed-deployment activity.
@@ -2179,6 +2381,13 @@ messages and verify filtering by host pool still shows the native executions. Cy
 idle ticks need not have an active cycle. Test with an operator lacking central workspace access.
 Check the full exception detail payload only under approved telemetry permissions.
 
+For the readable-log change, include two SHR apps sending to the same workspace, ideally with
+identically named pools in separate resource groups. Select each pool and a cycle/invocation;
+verify messages, counts, errors and deployment links remain isolated. Ordinary messages should
+show only `[pool] message`, with routine snapshots available under the technical details rather
+than the normal log list. Warnings and exceptions must remain visible. Confirm both an older
+prefixed cycle and a new cycle can be followed without adding separate workbook controls.
+
 Offline workbook tests require exactly one workload-workspace scope for every telemetry query
 and reject `FunctionAppLogs`, `AzureDiagnostics`, and cross-resource `app()`/`workspace()` queries.
 This keeps diagnostic-log copies out of the workbook's Application Insights result sets.
@@ -2198,12 +2407,15 @@ while an interrupted owner may leave it until expiry. An expired lease permits c
 not bypassing safety checks. Holding initiation prevents new batch authority but does not stop
 already authorized deployment monitoring or retirement. See [two-timer operations](#two-timer-operations).
 
-**Last Reported Inventory** has its own freshness panel: idle minute ticks are heartbeats, not
-fresh host inventories. Missing data, an old inventory, or an `UpToDate` action observation must
+**Last Reported Inventory** has its own freshness panel: idle reconciliation ticks are heartbeats, not
+fresh host inventories. Scheduled idle assessments publish observations, and active engine passes
+publish one inventory/image snapshot after inventory is available, including deployment/readiness
+waits and early returns. `NoReplacementWork` describes planning, not host health;
+`WaitingForHealth` remains incomplete. Missing data, an old inventory, or an `UpToDate` action observation must
 not be read as proof that the current pool is healthy or that a cycle is complete. Sampling and
 ingestion delays can leave gaps; expand the time range and consult correlated logs before
 recovery. New cycle views require the updated function code and workbook; historical untyped
-logs are not backfilled. See [logging and correlation](logging-guide.md#cycle-correlation).
+logs are not backfilled. See [logging and correlation](docs/logging-guide.md#cycle-correlation).
 
 **Dashboard Features:**
 
@@ -2359,16 +2571,21 @@ currently permitted, whether destructive work is frozen, the active scaling phas
 the applicable mode-specific limits. The Function App link opens the deployed resource for further
 inspection.
 
-Use `Set-SessionHostReplacerConfiguration.ps1` to review or change supported operational settings:
+Operator-run helpers live in [`tools/`](tools/); the Function App runtime remains in
+[`functions/`](functions/). Update saved automation paths to include `tools`; script filenames
+and parameters are unchanged.
+
+Use [`Set-SessionHostReplacerConfiguration.ps1`](tools/Set-SessionHostReplacerConfiguration.ps1)
+to review or change supported operational settings:
 
 ```powershell
 # Review the current configuration without changing it.
-.\Set-SessionHostReplacerConfiguration.ps1 `
+.\tools\Set-SessionHostReplacerConfiguration.ps1 `
   -FunctionAppName <function-app-name> `
   -ResourceGroupName <function-app-resource-group>
 
 # Preview a safer, smaller DeleteFirst batch.
-.\Set-SessionHostReplacerConfiguration.ps1 `
+.\tools\Set-SessionHostReplacerConfiguration.ps1 `
   -FunctionAppName <function-app-name> `
   -ResourceGroupName <function-app-resource-group> `
   -MinimumCapacityPercentage 90 `
@@ -2392,7 +2609,7 @@ Supported by the helper does not mean mutable during an active operation:
 | Image publication-age delay | Does not replace the image already pinned to an active operation |
 
 See [target-count changes](#target-session-host-count) and the
-[coordination and recovery boundaries](replacement-flow.md#coordination-and-recovery-boundaries)
+[coordination and recovery boundaries](docs/replacement-flow.md#coordination-and-recovery-boundaries)
 before changing settings while work is in progress.
 
 The script intentionally does not change replacement mode, timer schedule, identities, networking,
@@ -2412,7 +2629,7 @@ Required permissions:
 
 ### Updating the Function
 
-Use the [complete-template upgrade procedure](deployment-guide.md#upgrading-an-existing-deployment).
+Use the [complete-template upgrade procedure](docs/deployment-guide.md#upgrading-an-existing-deployment).
 It covers holding initiation, stopping the app, preserving active state and installing both
 bindings plus shared code before restart.
 

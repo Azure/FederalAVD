@@ -8,10 +8,15 @@ The [template](main.bicep) accepts a `subscriptionIds` array and serializes it i
 
 ## Configuration and Permissions
 
+The Portal Tags control and `tags` parameter use objects keyed by Azure resource
+type. Each managed resource receives only its corresponding tag bag; resource
+group tags use `Microsoft.Resources/resourceGroups`. These tags do not retag the
+existing profile storage accounts discovered by the cleanup function.
+
 | Function App setting | Purpose |
 | --- | --- |
 | `SubscriptionIds` | Required comma-separated subscription GUIDs, for example `11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222`. |
-| `FileShareName` | Required existing Azure Files share name, supplied by the `fileShareName` deployment parameter; default `profilecontainers`. Must use 3-63 lowercase letters, numbers, or single hyphens, starting and ending with a letter or number. Invalid or missing values fail before discovery or deletion. |
+| `FileShareName` | Required existing Azure Files share name, supplied by the `fileShareName` deployment parameter; default `profile-containers`. Set `profilecontainers` explicitly for a legacy share. Must use 3-63 lowercase letters, numbers, or single hyphens, starting and ending with a letter or number. Invalid or missing values fail before discovery or deletion. |
 | `DeleteOlderThanDays` | The current script requires an integer from 1 through 2555; default `60`. The Portal slider and Bicep parameter currently permit 1-2555, but values above 2555 cause the script to fail before discovery or deletion. |
 | `Cloud` | Deployment supplies `environment().name`. The script maps `AzureCloud`, `AzureUSGovernment`, and `USSEC` to Resource Manager and Graph endpoints. Other clouds have no configured script endpoint. |
 | `ResourceManagerUrl` | Supplied by the template, but the current script derives its endpoint from `Cloud` rather than reading this setting. |
@@ -26,9 +31,24 @@ The host needs HTTPS connectivity to Resource Manager, Azure Files, and, for dis
 
 For private Function App networking, the portal's outbound subnet dropdown includes only subnets delegated to `Microsoft.Web/serverFarms`. It checks every delegation, ignores service-name casing, and excludes subnets with no delegations.
 
-Private and service modes require `functionAppDelegatedSubnetResourceId` for outbound VNet integration and `subnetResourceId` for private endpoints or service-endpoint configuration. Private mode also requires the blob, Function App, and Key Vault private DNS zone IDs, with the zones linked to the integration VNet. Resource naming placeholders in the Portal form include the `fpm` purpose suffix; replace the placeholders with valid names before deployment.
+Supply `functionAppDelegatedSubnetResourceId` when outbound VNet routing is needed to reach private or restricted runtime/profile storage. Each enabled family PE requires its own subnet and cloud-specific DNS zone, with links to the client/integration VNet. Public access and PE choices do not enable outbound integration. Resource naming placeholders in the Portal form include the `fpm` purpose suffix; replace the placeholders with valid names before deployment.
 
 **When using service endpoints, every target FSLogix storage account must trust the Function App's outbound VNet integration subnet** (`functionAppDelegatedSubnetResourceId`) in its networking configuration. Enable the appropriate Azure Storage service endpoint on that subnet and add it to the storage account's allowed virtual networks under **Networking**. Allowing only the session-host subnet or enabling the trusted Azure services exception is not a substitute for this subnet rule; managed-identity permissions alone do not bypass the storage firewall.
+
+The Portal also exposes separate subnet selectors for this add-on's runtime storage,
+encryption vault, and inbound Function App access. These configure only newly
+managed resources, not the existing profile accounts discovered by cleanup.
+Each new service family has its own `storagePublicNetworkAccess`,
+`keyVaultPublicNetworkAccess`, or `functionAppPublicNetworkAccess` policy, default
+`Disabled`, and its own `${service}PermittedIPs` list. Each independently accepts
+`Disabled`, `EnabledWithRestrictions`, or `Enabled`. The corresponding
+`${service}PrivateEndpoint` flag defaults true and uses its own
+`${service}PrivateEndpointSubnetResourceId`. The former `endpointType` and
+`subnetResourceId` inputs are removed; outbound integration uses only
+`functionAppDelegatedSubnetResourceId`, independently of inbound access. No integration
+or PE subnet is implicitly added to an allowlist. Existing cloud-specific DNS IDs are
+required only for the corresponding enabled PE. See the
+[service endpoint reference](../../../docs/parameters.md#service-endpoint-subnet-allowlists).
 
 Monitoring is optional through `logAnalyticsWorkspaceResourceId`. The Portal form also requires an Azure Monitor Private Link Scope when monitoring is enabled in private mode; direct template deployments permit omitting it, which leaves Application Insights ingestion and query endpoints public. The [workbook](workbook/fslogix-profile-management.workbook) remains a separate import, not a deployed resource.
 
@@ -47,8 +67,9 @@ Grant the Function App's system-assigned identity the Microsoft Graph **`User.Re
 
 - Set the six-field Functions NCRONTAB expression through the Portal's **Cron schedule** field or the template's `schedule` parameter. The schedule is deployed into the timer binding, not a `CronTimerSchedule` app setting. Azure Functions validates the timer expression.
 - Lists all storage accounts in each configured subscription, then each account's shares. Both management-plane listings are paginated.
-- Set **FSLogix profile file share name** under the Portal's **Script > Settings**, or pass the `fileShareName` deployment parameter. The default remains **`profilecontainers`**. For an ARM parameter file, add `"fileShareName": { "value": "my-profiles" }` under `parameters`; for Azure CLI, append `fileShareName=my-profiles` to `--parameters`.
+- Set **FSLogix profile file share name** under the Portal's **Script > Settings**, or pass the `fileShareName` deployment parameter. The default is the canonical **`profile-containers`** share. Set `profilecontainers` explicitly to manage a legacy share. For an ARM parameter file, add `"fileShareName": { "value": "my-profiles" }` under `parameters`; for Azure CLI, append `fileShareName=my-profiles` to `--parameters`.
 - Processes only the share whose name exactly matches `FileShareName`, using the account's advertised file endpoint. The same name applies across all selected subscriptions and storage accounts; this add-on does not create or rename shares. Accounts without an Azure Files endpoint or the target share are logged and skipped. Deploy the updated template and script together so the app setting is present.
+- With the default, Office (`office-containers`), legacy (`profilecontainers`), and other share names remain excluded. Selecting a different share explicitly changes the cleanup target; it does not add fallback targets.
 - By default, runs **daily at 21:00 UTC** (`0 0 21 * * *`). Select `timeZone` through the Portal or template to use UTC, Eastern, Central, Mountain, or Pacific Windows time zones. There is no first-week or first-Tuesday guard in the script; a manual invocation runs cleanup regardless of the date.
 - Uses the newer of each disk's `LastAccessTime` and `LastWriteTime`. Expiration must be strictly earlier than execution time minus `DeleteOlderThanDays`. Missing or invalid timestamps stop execution.
 - Treats each top-level directory as one profile. It deletes that directory and **all contents** only when at least one qualifying `.vhd`/`.vhdx` exists recursively and every qualifying disk is expired. Directories without qualifying disks are retained.
@@ -117,17 +138,18 @@ Sizes are **logical file lengths**, not physical allocated storage, provisioned 
 
 ## Validation
 
-Run the [mocked regression tests](../../../tests/FSLogixProfileManagement.Tests.ps1) from the repository root using Pester 5.7.1:
+Run the [mocked regression tests](../../../tests/FSLogix.ProfileManagement.Tests.ps1) from the repository root using Pester 5.7.1:
 
 ```powershell
 Import-Module Pester -RequiredVersion 5.7.1
-Invoke-Pester -Path .\tests\FSLogixProfileManagement.Tests.ps1 -Output Detailed
+Invoke-Pester -Path .\tests\FSLogix.ProfileManagement.Tests.ps1 -Output Detailed
 ```
 
-Tests exercise the real script functions and entry-point orchestration with mocked HTTP requests. They cover configured share selection and validation, the Portal-to-template share-name contract, expiration boundaries and invalid timestamps, recursive eligibility and deletion ordering, ARM and FileREST pagination, malformed listings, previews, inventory totals, FileREST 403 account/subscription continuation, recognized 409 profile conflicts and partial deletion, fatal failures, input validation, and best-effort Graph enrichment. They do not access Azure, Microsoft Graph, or real profiles.
+Tests exercise the real script functions and entry-point orchestration with mocked HTTP requests. They cover canonical-share targeting and exclusions, explicitly configured custom and legacy shares, share-name validation and the Portal-to-template contract, expiration boundaries and invalid timestamps, recursive eligibility and deletion ordering, ARM and FileREST pagination, malformed listings, previews, inventory totals, FileREST 403 account/subscription continuation, recognized 409 profile conflicts and partial deletion, fatal failures, input validation, and best-effort Graph enrichment. They do not access Azure, Microsoft Graph, or real profiles.
 
 Before enabling scheduled deletion, maintain verified profile backups and validate against disposable shares:
 
+- Confirm only `profile-containers` is inventoried and cleaned across the configured accounts and subscriptions; Office, legacy, and nonmatching shares must remain untouched.
 - Preview recent and expired profiles, mixed-age disks, excluded-only folders, and root-level disks; confirm that no data is deleted.
 - Render the Portal Script step and verify default/custom share names reach `FileShareName`. Preview a custom-named disposable share alongside `profilecontainers` and similarly named shares; confirm only the configured share is processed.
 - Verify timestamp behavior after representative FSLogix sign-in/sign-out activity, then compare a controlled cleanup with its deletion and inventory records.

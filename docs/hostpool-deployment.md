@@ -18,10 +18,19 @@ solution supports both pooled and personal host pools with enterprise-grade feat
 security controls. FederalAVD or your own tooling creates and registers the VMs; for pooled custom
 image fleets, the optional Session Host Replacer can automate recurring drain-and-replace updates.
 
-The published `deployments/hostpools/hostpool.json` entry template is an orchestrator. It composes
-Shared Services directly with the pool-specific control-plane, FSLogix, session-host, security,
-backup, and monitoring modules. Shared Services owns the workspace, feed/global Private Link,
+The published `deployments/hostpools/hostpool.json` entry template is an orchestrator. It reuses
+Shared Services capability modules directly with the pool-specific control-plane, FSLogix,
+session-host, security, backup, and monitoring modules; it does not embed the standalone Shared
+Services entry template. Shared Services owns the workspace, feed/global Private Link,
 monitoring, Key Vaults, and shared FSLogix backup resources.
+
+**Advanced FSLogix Azure Files networking:** deploy the
+[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) before the host pool,
+even for one pool, then select existing storage. Inline host-pool FSLogix provisioning offers only
+Private or unrestricted Public access; restricted public access, IP/CIDR or service-endpoint
+allowlists, and independent storage endpoint placement belong to the add-on. Pass its Profile and
+applicable Office account outputs in role/shard order and validate DNS and session-host access.
+The host-pool deployment preserves adopted storage networking rather than rewriting its ACLs.
 
 ### Explicit deployment locations
 
@@ -382,9 +391,9 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
 
 ```json
 {
-  "fslogixStorage": "AzureFiles",
-  "storageService": "AzureFiles Premium",
-  "storageRedundancy": "ZoneRedundant"
+  "fslogixStorageService": "AzureFiles",
+  "fslogixProfileStorageTier": "Premium",
+  "fslogixProfileStorageRedundancy": "ZoneRedundant"
 }
 ```
 
@@ -392,9 +401,8 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
 
 ```json
 {
-  "fslogixStorage": "AzureNetAppFiles",
-  "storageService": "Premium",
-  "activeDirectorySolution": "ActiveDirectoryDomainServices"
+  "fslogixStorageService": "AzureNetAppFiles",
+  "fslogixNetAppServiceLevel": "Premium"
 }
 ```
 
@@ -410,12 +418,15 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
 
 #### Zero Trust / Security Configuration
 
-> **Portal form:** Zero Trust settings are split across two steps — **Zero Trust → Encryption Key Management** (CMK selectors, existing KV toggle, key rotation, enc KV retention) and **Zero Trust → PaaS Private Endpoints** (private endpoint deploy checkbox, subnet selectors, DNS zones). Secrets Key Vault deploy controls are in the **Identity → Credentials** step.
+> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription; Public hides PaaS placement and DNS. For restricted access or separate PaaS placement, deploy Shared Services and/or FSLogix Storage first and adopt their resources. AVD Private Link stays independent. Secrets Key Vault controls remain in **Identity -> Credentials**. See [networking inputs](parameters.md#standard-host-pool-networking).
 
 ```json
 {
+"paasPublicNetworkAccess": "Disabled",
   "deployPrivateEndpoints": true,
   "operationsPrivateEndpointSubnetResourceId": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints",
+  "hostPoolResourcesPrivateEndpointSubnetResourceId": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints",
+
   "keyManagementDisks": "CustomerManaged",
   "encryptionAtHost": true,
   "secureBootEnabled": true,

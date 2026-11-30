@@ -52,6 +52,22 @@ BeforeAll {
 }
 
 Describe 'Generated ARM and Template Spec size budgets' {
+    It 'publishes simplified <Directory> inline within the full form and envelope budget' -TestCases @(
+        @{ Directory = 'hostpools'; Entry = 'hostpool' }
+        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool' }
+    ) {
+        param($Directory, $Entry)
+        $package = New-DeduplicatedTemplateSpecPackage `
+            -TemplateFile (Join-Path $repoRoot "deployments\$Directory\$Entry.json") `
+            -FormFile (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") `
+            -Location 'usgovvirginia'
+        ($package.OriginalPayloadBytes + 16384) | Should -BeLessOrEqual 2000000
+        $plan = Get-TemplateSpecPublicationPlan -Package $package -Location 'usgovvirginia'
+        $plan.Packaging | Should -Be 'Inline'
+        $plan.PayloadBytes | Should -Be $package.OriginalPayloadBytes
+        Write-Host "$Directory inline Template Spec headroom including 16 KiB envelope: $(2000000 - $package.OriginalPayloadBytes - 16384) bytes."
+    }
+
     It 'discovers published template and form pairs' {
         ($sizeCases.Count -gt 0) | Should -Be $true
     }
@@ -68,6 +84,7 @@ Describe 'Generated ARM and Template Spec size budgets' {
         if ($payloadBytes + 16384 -gt 2000000) {
             throw "$Name and its Portal form serialize to $payloadBytes bytes using the normal SDK serializer, exceeding the 2,000,000-byte budget including a 16,384-byte metadata allowance."
         }
+        Write-Host "$Name ARM headroom: $(4000000 - $armBytes) bytes; Template Spec headroom including form, linked artifacts and 16 KiB envelope: $(2000000 - $payloadBytes - 16384) bytes."
     }
 
     It 'preserves all non-annotation content in <Name>' -TestCases $sizeCases {
@@ -414,15 +431,16 @@ Describe 'Networking Template Spec form parameter contract' {
         $networkTemplate.resources.routeTable.condition | Should -Be "[equals(parameters('defaultRouting'), 'nva')]"
         $hosts = $networkTemplate.variables.copy | Where-Object { $_.name -eq 'snetHosts' }
         $attachment = "[if(equals(parameters('defaultRouting'), 'nva'), createObject('id', resourceId('Microsoft.Network/routeTables', parameters('routeTableName'))), null())]"
-        $hosts.input.properties.routeTable | Should -Be $attachment
+        $hosts.input.properties |
+            Should -Match ([regex]::Escape("'routeTable', $($attachment.Trim('[', ']'))"))
         $networkTemplate.variables.snetFunctionApp |
             Should -Match ([regex]::Escape("'routeTable', $($attachment.Trim('[', ']'))"))
     }
 
     It 'explicitly disables implicit outbound access on every created subnet purpose' {
         $hosts = $networkTemplate.variables.copy | Where-Object { $_.name -eq 'snetHosts' }
-        ($hosts.input.properties.PSObject.Properties.Name -contains 'defaultOutboundAccess') | Should -Be $true
-        $hosts.input.properties.defaultOutboundAccess | Should -Be $false
+        $hosts.input.properties |
+            Should -Match ([regex]::Escape("'defaultOutboundAccess', false()"))
         $networkTemplate.variables.snetPrivateEndpoints |
             Should -Match ([regex]::Escape("'defaultOutboundAccess', false()"))
         $networkTemplate.variables.snetFunctionApp |
@@ -589,6 +607,58 @@ Describe 'Image Build, Image Validation and Session Host Replacer Template Spec 
 }
 
 Describe 'Template Spec naming conventions' {
+    It 'selects add-on catalog entries for <Case>' -TestCases @(
+        @{ Case = 'default all'; Enabled = $true; Supplied = $false; Selection = @(); Expected = $null }
+        @{ Case = 'disabled'; Enabled = $false; Supplied = $false; Selection = @(); Expected = @() }
+        @{ Case = 'SHR only'; Enabled = $true; Supplied = $true; Selection = @('session-host-replacer'); Expected = @('session-host-replacer') }
+        @{ Case = 'FSLogix Profile Management only'; Enabled = $true; Supplied = $true; Selection = @('fslogix-profile-management'); Expected = @('fslogix-profile-management') }
+        @{ Case = 'multiple in catalog order'; Enabled = $true; Supplied = $true; Selection = @('alerts', 'session-host-replacer'); Expected = @('session-host-replacer', 'alerts') }
+        @{ Case = 'case-insensitive'; Enabled = $true; Supplied = $true; Selection = @('SESSION-HOST-REPLACER'); Expected = @('session-host-replacer') }
+        @{ Case = 'duplicate names'; Enabled = $true; Supplied = $true; Selection = @('alerts', 'ALERTS'); Expected = @('alerts') }
+        @{ Case = 'empty selection'; Enabled = $true; Supplied = $true; Selection = @(); Expected = @() }
+    ) {
+        param($Enabled, $Supplied, $Selection, $Expected)
+        $catalogBlock = $scriptAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and $node.Extent.Text.StartsWith('if ($CreateAddOns)')
+        }, $true)
+        $CreateAddOns = $Enabled
+        $addOnsSupplied = $Supplied
+        $AddOns = $Selection
+        $templateSpecs = @()
+        $publisherRoot = Split-Path -Parent $scriptPath
+        Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot'))
+        if ($Enabled -and -not $Supplied) {
+            $templateSpecs.Count | Should -BeGreaterThan 1
+            $Expected = $addOnCatalog.Purpose
+        }
+        (@($templateSpecs.Purpose) -join ',') | Should -Be (@($Expected) -join ',')
+        foreach ($spec in $templateSpecs) {
+            Test-Path -LiteralPath $spec.TemplateFile -PathType Leaf | Should -BeTrue
+            Test-Path -LiteralPath $spec.UiFormDefinition -PathType Leaf | Should -BeTrue
+        }
+    }
+
+    It 'rejects unsupported selection <Case> without adding any catalog entries' -TestCases @(
+        @{ Case = 'unknown'; Selection = @('unknown') }
+        @{ Case = 'valid plus unknown'; Selection = @('session-host-replacer', 'unknown') }
+        @{ Case = 'blank'; Selection = @('') }
+    ) {
+        param($Selection)
+        $catalogBlock = $scriptAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and $node.Extent.Text.StartsWith('if ($CreateAddOns)')
+        }, $true)
+        $CreateAddOns = $true
+        $addOnsSupplied = $true
+        $AddOns = $Selection
+        $templateSpecs = @()
+        $publisherRoot = Split-Path -Parent $scriptPath
+        { Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot')) } |
+            Should -Throw '*Unsupported -AddOns names:*'
+        $templateSpecs.Count | Should -Be 0
+    }
+
     It 'includes FSLogix Profile Management only when add-on publication is enabled: <Enabled>' -TestCases @(
         @{ Enabled = $true }
         @{ Enabled = $false }
@@ -602,6 +672,7 @@ Describe 'Template Spec naming conventions' {
         }, $true)
         $catalogBlock | Should -Not -BeNullOrEmpty
         $CreateAddOns = $Enabled
+        $addOnsSupplied = $false
         $templateSpecs = @()
         $publisherRoot = Split-Path -Parent $scriptPath
         Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot'))
@@ -634,26 +705,27 @@ Describe 'Template Spec naming conventions' {
             $node -is [Management.Automation.Language.IfStatementAst] -and
                 $node.Extent.Text.StartsWith('if ($CreateAddOns)')
         }, $true)
-        $catalogBlock | Should Not BeNullOrEmpty
+        $catalogBlock | Should -Not -BeNullOrEmpty
         $CreateAddOns = $Enabled
+        $addOnsSupplied = $false
         $templateSpecs = @()
         $publisherRoot = Split-Path -Parent $scriptPath
         Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot'))
         $imageValidation = @($templateSpecs | Where-Object Purpose -eq 'image-validation')
-        $imageValidation.Count | Should Be ([int]$Enabled)
+        $imageValidation.Count | Should -Be ([int]$Enabled)
         if ($Enabled) {
             $spec = $imageValidation[0]
-            $spec.DisplayName | Should Be 'AVD Image Validation'
+            $spec.DisplayName | Should -Be 'AVD Image Validation'
             [IO.Path]::GetFullPath($spec.TemplateFile) |
-                Should Be (Join-Path $repoRoot 'deployments\add-ons\imageValidation\main.json')
+                Should -Be (Join-Path $repoRoot 'deployments\add-ons\imageValidation\main.json')
             [IO.Path]::GetFullPath($spec.UiFormDefinition) |
-                Should Be (Join-Path $repoRoot 'deployments\add-ons\imageValidation\uiFormDefinition.json')
-            (Test-Path -LiteralPath $spec.TemplateFile -PathType Leaf) | Should Be $true
-            (Test-Path -LiteralPath $spec.UiFormDefinition -PathType Leaf) | Should Be $true
+                Should -Be (Join-Path $repoRoot 'deployments\add-ons\imageValidation\uiFormDefinition.json')
+            (Test-Path -LiteralPath $spec.TemplateFile -PathType Leaf) | Should -Be $true
+            (Test-Path -LiteralPath $spec.UiFormDefinition -PathType Leaf) | Should -Be $true
             New-ConventionName -Components @('resourceType', 'workload', 'purpose', 'location') `
                 -Delimiter '-' -ResourceTypeCode 'ts' -Purpose $spec.Purpose `
                 -LocationAbbreviation 'use' -Workload 'avd' |
-                Should Be 'ts-avd-image-validation-use'
+                Should -Be 'ts-avd-image-validation-use'
         }
     }
 
@@ -665,7 +737,7 @@ Describe 'Template Spec naming conventions' {
 
         $catalog = $scriptAst.Find({
             param($node)
-            $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$addOns'
+            $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$addOnCatalog'
         }, $true)
         $catalog | Should -Not -BeNullOrEmpty
         $addOns = @(Invoke-Expression $catalog.Right.Extent.Text)

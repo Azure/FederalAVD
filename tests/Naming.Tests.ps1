@@ -13,9 +13,9 @@ Describe 'Shared naming and module metadata contracts' {
             NamingInternals = 'deployments\shared\modules\orchestration\naming\internal.bicep'
             HostPoolNaming = 'tests\fixtures\naming-bundles.bicep'
             Replacer = 'deployments\add-ons\sessionHostReplacer\main.bicep'
-            FunctionApp = 'deployments\shared\modules\resourceModules\functionApp\functionApp.bicep'
-            HostingPlan = 'deployments\shared\modules\resourceModules\functionApp\functionAppHostingPlan.bicep'
-            FunctionDefinition = 'deployments\shared\modules\resourceModules\functionApp\function.bicep'
+            FunctionApp = 'deployments\shared\modules\orchestration\functionApp\functionApp.bicep'
+            HostingPlan = 'deployments\shared\modules\resourceModules\web\serverfarms\deploy.bicep'
+            FunctionDefinition = 'deployments\shared\modules\resourceModules\web\sites\functions\deploy.bicep'
             ScalarPattern = 'tests\fixtures\naming-scalar-import.bicep'
             DeploymentHelper = 'deployments\shared\modules\orchestration\deploymentHelper\deploy.bicep'
             SessionHostVMs = 'deployments\shared\modules\orchestration\sessionHosts\virtualMachines.bicep'
@@ -133,7 +133,7 @@ Describe 'Shared naming and module metadata contracts' {
         foreach ($name in @('resourceNameForType', 'functionAppNames', 'hostPoolNames', 'fslogixNames', 'sharedServicesNames', 'imageManagementNames')) {
             @($documentedExports | Where-Object { $_.Groups[1].Value -eq $name }).Count | Should -Be 1
         }
-        foreach ($name in @('resourceName', 'namingPolicy', 'resolveConvention', 'regionAbbreviation', 'shortScopedUnique', 'imageStorageName', 'namePattern', 'buildCustomName', 'cnv', 'stripSeps', 'kvSanitize', 'deploymentVmName', 'scopedUnique', 'privateEndpointVnetToken', 'fslogixStoragePrefix')) {
+        foreach ($name in @('resourceName', 'namingPolicy', 'resolveConvention', 'regionAbbreviation', 'shortScopedUnique', 'imageStorageName', 'namePattern', 'buildCustomName', 'cnv', 'stripSeps', 'kvSanitize', 'deploymentVmName', 'scopedUnique', 'privateEndpointVnetToken', 'fslogixProfileStoragePrefix')) {
             @($documentedExports | Where-Object { $_.Groups[1].Value -eq $name }).Count | Should -Be 0
         }
     }
@@ -252,7 +252,11 @@ Describe 'Shared naming and module metadata contracts' {
         foreach ($name in @('DeploymentHelper', 'SessionHostVMs')) {
             $variables = $compiledModules[$name].variables | ConvertTo-Json -Depth 100 -Compress
             $variables | Should -Not -Match '"defaults"\s*:|"resources"\s*:|"templateSpecs"\s*:'
-            @($compiledModules[$name].functions | Where-Object { $null -ne $_ }).Count | Should -Be 0
+            foreach ($function in @($compiledModules[$name].functions | Where-Object { $null -ne $_ })) {
+                $name | Should -Be 'SessionHostVMs'
+                @($function.members.PSObject.Properties.Name | Sort-Object) |
+                    Should -Be @('validateObjectSpecificSettings', 'validateOfficeStorageAccounts')
+            }
         }
     }
 
@@ -280,7 +284,7 @@ Describe 'Shared naming and module metadata contracts' {
         @{ Path = 'deployments\shared\modules\orchestration\avdWorkspace\avdWorkspace.bicep'; Functions = @('privateEndpointName') }
         @{ Path = 'deployments\shared\modules\orchestration\keyVaults\keyVaults.bicep'; Functions = @('privateEndpointName') }
         @{ Path = 'deployments\shared\modules\orchestration\fslogix\modules\azureFiles.bicep'; Functions = @('privateEndpointName') }
-        @{ Path = 'deployments\shared\modules\resourceModules\functionApp\functionApp.bicep'; Functions = @('privateEndpointName') }
+        @{ Path = 'deployments\shared\modules\orchestration\functionApp\functionApp.bicep'; Functions = @('privateEndpointName') }
     ) {
         param($Path, $Functions)
 
@@ -515,6 +519,8 @@ Describe 'Shared naming and module metadata contracts' {
             ForEach-Object { $_.Groups[1].Value })
         $expected = @($policy.templateSpecs.PSObject.Properties.Value) +
             @($policy.identifiers.imageManagement, ($policy.resources.alertsAutomation.purpose -join '-'), 'image-validation')
+        $policy.templateSpecs.PSObject.Properties.Name | Should -Not -Contain 'sessionHostMaintenance'
+        $purposes | Should -Not -Contain 'session-host-maintenance'
         ($purposes | Sort-Object) -join ',' | Should -Be (($expected | Sort-Object) -join ',')
         $source | Should -Match ([regex]::Escape("-Purpose '$($policy.resources.operationsResourceGroup.purpose -join '-')'"))
     }

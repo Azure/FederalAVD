@@ -1,16 +1,26 @@
 targetScope = 'subscription'
 
-import { publicNetworkAccessMode } from '../../deployments/shared/modules/orchestration/networking/functions.bicep'
+import { publicNetworkAccessMode, servicePublicNetworkAccessMode, resolveNetworkAccess } from '../../deployments/shared/modules/orchestration/networking/functions.bicep'
+
+// Keep legacy helper vectors while all entry/multi-family inputs remain explicit.
+func explicitMode(mode publicNetworkAccessMode, privateEndpoint bool, hasRules bool) servicePublicNetworkAccessMode => resolveNetworkAccess(mode, privateEndpoint, hasRules).publicNetworkAccess == 'Disabled'
+  ? 'Disabled'
+  : resolveNetworkAccess(mode, privateEndpoint, hasRules).defaultAction == 'Allow'
+    ? 'Enabled'
+    : 'EnabledWithRestrictions'
 
 param cases {
   mode: publicNetworkAccessMode
   privateEndpoint: bool
   ipRules: bool
   vnetRules: bool
+  functionAppVnetRules: bool?
 }[]
 
 var subnetId = '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/test/subnets/private'
-var serviceCases = filter(range(0, length(cases)), i => i % 2 == 0)
+var otherSubnetId = '/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/other-network/providers/Microsoft.Network/virtualNetworks/other/subnets/clients'
+var allowedSubnets = [subnetId, ' ${toUpper(subnetId)} ', otherSubnetId]
+var serviceCases = range(0, length(cases))
 
 module vaults '../../deployments/shared/modules/orchestration/keyVaults/keyVaults.bicep' = [for i in serviceCases: {
   params: {
@@ -18,12 +28,13 @@ module vaults '../../deployments/shared/modules/orchestration/keyVaults/keyVault
     location: 'eastus'
     secretsKeyVaultName: 'kv-secrets-${i}'
     encryptionKeyVaultName: 'kv-encryption-${i}'
-    paasPublicNetworkAccess: cases[i].mode
-    privateEndpoint: cases[i].privateEndpoint
-    privateEndpointSubnetResourceId: subnetId
+    keyVaultPublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || cases[i].vnetRules)
+    keyVaultPrivateEndpoint: cases[i].privateEndpoint
+    keyVaultPrivateEndpointSubnetResourceId: subnetId
     privateEndpointNameConv: 'pe-RESOURCE-SUBRESOURCE'
     privateEndpointNICNameConv: 'nic-RESOURCE-SUBRESOURCE'
-    permittedIPs: cases[i].ipRules ? ['203.0.113.10'] : []
+    keyVaultPermittedIPs: cases[i].ipRules ? ['203.0.113.10'] : []
+    keyVaultServiceEndpointSubnetResourceIds: cases[i].vnetRules ? allowedSubnets : []
     tags: {
       'Microsoft.KeyVault/vaults': { networkCase: 'vaults${i}' }
     }
@@ -34,52 +45,54 @@ module files '../../deployments/shared/modules/orchestration/fslogix/modules/azu
   scope: resourceGroup('network-tests')
   params: {
     appUpdateUserAssignedIdentityResourceId: ''
-    azureFilePrivateDnsZoneResourceId: ''
+    filePrivateDnsZoneResourceId: ''
     deploymentUserAssignedIdentityClientId: ''
     deploymentVirtualMachineName: ''
     deploymentResourceGroupName: 'network-tests'
     domainJoinUserPassword: ''
     domainJoinUserPrincipalName: ''
     domainName: ''
-    fslogixEncryptionKeyNameConv: ''
+    fslogixProfileEncryptionKeyNameConv: ''
+    officeEncryptionKeyNameConv: ''
     encryptionKeyVaultUri: ''
     encryptionUserAssignedIdentityResourceId: ''
-    fileShares: []
+    fileShares: ['profile-containers']
     identitySolution: 'EntraId'
-    kerberosEncryptionType: 'AES256'
     keyManagementStorageAccounts: 'PlatformManaged'
     location: 'eastus'
     logAnalyticsWorkspaceId: ''
     ouPath: ''
-    paasPublicNetworkAccess: cases[i].mode
-    privateEndpoint: cases[i].privateEndpoint
+    storagePublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || cases[i].vnetRules)
+    storagePrivateEndpoint: cases[i].privateEndpoint
     privateEndpointNameConv: 'pe-RESOURCE-SUBRESOURCE'
     privateEndpointNICNameConv: 'nic-RESOURCE-SUBRESOURCE'
-    privateEndpointSubnetResourceId: subnetId
-    permittedIPs: cases[i].ipRules ? ['203.0.113.10'] : []
+    storagePrivateEndpointSubnetResourceId: subnetId
+    storagePermittedIPs: cases[i].ipRules ? ['203.0.113.10'] : []
+    storageServiceEndpointSubnetResourceIds: cases[i].vnetRules ? allowedSubnets : []
     resourceGroupStorage: 'network-tests'
     shardingOptions: 'None'
     shareAdminGroups: []
-    shareSizeInGB: 100
+    profileShareSizeInGB: 100
     shareUserGroups: []
-    storageAccountNamePrefix: 'files${i}'
+    profileStorageAccountNamePrefix: 'files${i}'
+    officeStorageAccountNamePrefix: 'office'
     storageCount: 1
     storageIndex: 1
-    storageSku: 'Standard'
-    storageRedundancy: 'LocallyRedundant'
+    profileStorageTier: 'Standard'
+    profileStorageRedundancy: 'LocallyRedundant'
     tags: {
       'Microsoft.Storage/storageAccounts': { networkCase: 'files${i}' }
     }
   }
 }]
 
-module apps '../../deployments/shared/modules/resourceModules/functionApp/functionApp.bicep' = [for i in serviceCases: {
+module apps '../../deployments/shared/modules/orchestration/functionApp/functionApp.bicep' = [for i in serviceCases: {
   scope: resourceGroup('network-tests')
   params: {
-    azureBlobPrivateDnsZoneResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.Network/privateDnsZones/privatelink.blob.example.test'
-    azureQueuePrivateDnsZoneResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.Network/privateDnsZones/privatelink.queue.example.test'
-    azureTablePrivateDnsZoneResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.Network/privateDnsZones/privatelink.table.example.test'
-    azureFunctionAppPrivateDnsZoneResourceId: ''
+    blobPrivateDnsZoneResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.Network/privateDnsZones/privatelink.blob.example.test'
+    queuePrivateDnsZoneResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.Network/privateDnsZones/privatelink.queue.example.test'
+    tablePrivateDnsZoneResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.Network/privateDnsZones/privatelink.table.example.test'
+    websitesPrivateDnsZoneResourceId: ''
     enableQueueStorage: i % 4 == 0
     encryptionKeyName: ''
     encryptionKeyVaultResourceId: ''
@@ -89,12 +102,18 @@ module apps '../../deployments/shared/modules/resourceModules/functionApp/functi
     hostPoolResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.DesktopVirtualization/hostPools/test'
     keyManagementStorageAccounts: 'PlatformManaged'
     location: 'eastus'
-    paasPublicNetworkAccess: cases[i].mode
-    privateEndpoint: cases[i].privateEndpoint
+    storagePublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || cases[i].vnetRules)
+    functionAppPublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || (cases[i].?functionAppVnetRules ?? cases[i].vnetRules))
+    storagePrivateEndpoint: cases[i].privateEndpoint
+    functionAppPrivateEndpoint: cases[i].privateEndpoint
     privateEndpointNameConv: 'pe-RESOURCE-SUBRESOURCE'
     privateEndpointNICNameConv: 'nic-RESOURCE-SUBRESOURCE'
-    privateEndpointSubnetResourceId: subnetId
-    permittedIPs: cases[i].ipRules ? [' 203.0.113.10 ', '198.51.100.0/24', '192.0.2.10/32', ' '] : []
+    storagePrivateEndpointSubnetResourceId: subnetId
+    functionAppPrivateEndpointSubnetResourceId: subnetId
+    storagePermittedIPs: cases[i].ipRules ? [' 203.0.113.10 ', '198.51.100.0/24', '192.0.2.10/32', ' '] : []
+    functionAppPermittedIPs: cases[i].ipRules ? [' 203.0.113.10 ', '198.51.100.0/24', '192.0.2.10/32', ' '] : []
+    storageServiceEndpointSubnetResourceIds: cases[i].vnetRules ? allowedSubnets : []
+    functionAppServiceEndpointSubnetResourceIds: (cases[i].?functionAppVnetRules ?? cases[i].vnetRules) ? allowedSubnets : []
     serverFarmId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.Web/serverFarms/test'
     storageAccountName: 'functionstorage${i}'
     tags: {
@@ -110,9 +129,9 @@ module images '../../deployments/imageManagement/imageManagement.bicep' = [for (
     deployImageBuildResourceGroup: false
     paasPublicNetworkAccess: item.mode
     storageNetworkAccess: item.privateEndpoint ? 'PrivateEndpoint' : 'PublicEndpoint'
-    privateEndpointSubnetResourceId: subnetId
     storagePermittedIPs: item.ipRules ? ['203.0.113.10'] : []
-    storageServiceEndpointSubnetResourceIds: item.vnetRules ? [subnetId] : []
+    storageServiceEndpointSubnetResourceIds: item.vnetRules ? allowedSubnets : []
+    privateEndpointSubnetResourceId: subnetId
     namingConvention: { workload: 'images${i}' }
     tags: {
       'Microsoft.Storage/storageAccounts': { networkCase: 'images${i}' }

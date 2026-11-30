@@ -57,7 +57,42 @@ This publishes all add-on templates as Template Specs in the specified resource 
 does not deploy the add-ons. In the Azure portal, open **Template Specs**, select the required
 add-on, and choose **Deploy**.
 
-FSLogix Profile Management is included when `-CreateAddOns $true` (the default).
+### Template Spec — Selected Add-Ons
+
+```powershell
+.\tools\New-TemplateSpecs.ps1 `
+  -Location 'usgovvirginia' `
+  -createCustomImage $false `
+  -createHostPool $false `
+  -AddOns 'session-host-replacer' `
+  -WhatIf
+```
+
+Remove `-WhatIf` to publish. This selects only the Session Host Replacer catalog entry,
+not every add-on. Its deployment creates the required Session Hosts Template Spec
+unless an existing one is supplied; standalone Session Hosts publication is unnecessary.
+
+Use `-AddOns 'session-host-replacer','alerts'` for multiple selections. Names are the
+catalog purposes shown below, are case-insensitive, and are published once in catalog
+order. Omit `-AddOns` to preserve the default selection of all registered add-ons;
+`-AddOns @()` excludes all add-ons while retaining any enabled core templates.
+Unknown or blank names fail before publication. The script also fails if no templates
+are selected. Do not combine `-AddOns` with `-CreateAddOns $false`.
+
+| Add-On | Selector |
+| --- | --- |
+| Run Commands on VMs | `run-commands-on-vms` |
+| Update FSLogix Storage Key | `update-storage-account-key-on-session-hosts` |
+| FSLogix Storage | `fslogix-storage` |
+| FSLogix Profile Management | `fslogix-profile-management` |
+| Image Validation | `image-validation` |
+| Storage Quota Manager | `storage-quota-manager` |
+| Session Host Replacer | `session-host-replacer` |
+| Additional Session Hosts | `session-hosts` |
+| Session Host Policy | `session-host-policy` |
+| AVD Alerts | `alerts` |
+FSLogix Profile Management is included in the default all-add-on selection when
+`-CreateAddOns $true`. Use `-AddOns 'fslogix-profile-management'` to select it alone.
 Its publishing purpose is `fslogix-profile-management`; with default naming in `eastus`,
 the Template Spec name is `ts-avd-fslogix-profile-management-use`.
 

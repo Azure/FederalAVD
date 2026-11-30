@@ -177,8 +177,8 @@ After editing the native policy or abbreviation catalog:
 1. Update affected literal Bicep parameter defaults, Portal defaults and publisher
    catalog values deliberately. Pester reports drift; it does not rewrite files.
 2. Rebuild affected entry-point ARM JSON, including embedded-template dependencies.
-3. Run `tests\Naming.Tests.ps1`, `tests\NamingBundles.Tests.ps1`,
-   `tests\IdentifierNaming.Tests.ps1`, `tests\TemplateSpecs.Tests.ps1` and the
+3. Run `tests\Naming.Tests.ps1`, `tests\Naming.Bundles.Tests.ps1`,
+   `tests\Naming.Identifier.Tests.ps1`, `tests\TemplateSpecs.Tests.ps1` and the
    applicable Bicep/ARM synchronization checks.
 4. Render affected Portal steps in a live Portal session. JSON/schema checks do
    not validate Portal expression evaluation or `CustomHtmlField` behavior.
@@ -283,7 +283,7 @@ The returned object has the typed `functionAppNamingResult` shape:
 | `privateEndpointNameConv` / `privateEndpointNICNameConv` | Existing private-endpoint pattern parameters |
 
 The naming helper creates no resources. The
-[Function App module](../../resourceModules/functionApp/functionApp.bicep)
+[Function App orchestration](../functionApp/functionApp.bicep)
 still requires its complete networking, settings, monitoring, encryption and
 host-pool inputs. Create/adopt the hosting plan separately and pass its resource
 ID as `serverFarmId`; a generated plan name is not that ID. Likewise, creating
@@ -294,6 +294,20 @@ override object supports `functionAppName`, `storageAccountName`
 and `storageEncryptionIdentityName`. Empty values generate defaults. Overrides
 are applied inside the bundle, before evaluating generated names; an explicit
 storage name therefore bypasses an overlength generated storage name.
+
+The bundle preserves already-valid app/Storage names. Only when generated
+Storage exceeds 24 characters does it compact the readable identifier to the
+available budget, retaining a trailing application-purpose token when possible.
+Both generated names then share a six-character hash seeded by subscription,
+owning group, full region and the full application identifier. The app keeps
+its complete readable identifier. The direct `resourceNameForType` API and
+other bundles keep their strict overlength behavior.
+If fixed convention components leave no identifier room, generation still fails
+explicitly. Hashes reduce collision risk but do not guarantee name availability.
+For existing infrastructure with an overlength recipe, retain both names via
+overrides to avoid creating another pair. A Storage override bypasses compaction
+and preserves the generated app's legacy scope hash; app overrides are not changed
+to enforce a matching suffix.
 
 The shared plan purpose is independent of the application identifier. SHR uses
 `shr`, producing `asp-avd-shr-use`; a broader add-on plan can use `functions`.
@@ -525,7 +539,7 @@ generation, verifies imports, and checks module, parameter, and output metadata.
 It requires Azure CLI and its Bicep compiler already installed; it does not
 deploy resources or require Azure sign-in.
 
-[IdentifierNaming.Tests.ps1](../../../../../tests/IdentifierNaming.Tests.ps1)
+[Naming.Identifier.Tests.ps1](../../../../../tests/Naming.Identifier.Tests.ps1)
 executes the actual identifier-based functions through Bicep's local ARM runtime
 across 504 vectors (36 types, 14 profiles), endpoint
 boundaries and adapter recipes, and compiles their wiring into the shared
@@ -536,7 +550,7 @@ It enables experimental local deployment only in an isolated temporary copy,
 evaluates output-only fixtures, and removes that copy afterwards. It makes no
 Azure resource changes and requires no Azure sign-in.
 
-[NamingBundles.Tests.ps1](../../../../../tests/NamingBundles.Tests.ps1) uses the
+[Naming.Bundles.Tests.ps1](../../../../../tests/Naming.Bundles.Tests.ps1) uses the
 same isolated local runtime to exercise all four deployment bundles, compare
 Shared Services with host-pool names and check Image Management role/storage
 recipes. It covers explicit overrides, consolidated-group seeds, all four clouds,
@@ -550,7 +564,7 @@ The suite also exercises changed policy propagation and rejects cross-subscripti
 workspace adoption.
 
 ```powershell
-Invoke-Pester -Script tests\Naming.Tests.ps1,tests\IdentifierNaming.Tests.ps1,tests\NamingBundles.Tests.ps1
+Invoke-Pester -Script tests\Naming.Tests.ps1,tests\Naming.Identifier.Tests.ps1,tests\Naming.Bundles.Tests.ps1
 ```
 
 After changing shared naming, rebuild affected entry-point ARM templates and run

@@ -1,8 +1,9 @@
 metadata name = 'Session host VM batch orchestration'
 metadata description = 'Deploys session-host VM batches with NICs, initialization, optional extensions and monitoring, disk access controls, and backup.'
 
-import { artifactCustomizationType } from '../../resourceModules/types/customizationTypes.bicep'
+import { artifactCustomizationType } from '../customizations/types.bicep'
 import { osDiskNamePattern } from '../naming/internal.bicep'
+import { validateOfficeStorageAccounts, validateObjectSpecificSettings } from '../fslogix/fslogix.bicep'
 
 @description('Required. AVD Agent Boot Loader installer URL forwarded to initialization; the caller resolves cloud-specific defaults.')
 param agentBootLoaderDownloadUrl string
@@ -56,20 +57,22 @@ param enableMonitoring bool
 param encryptionAtHost bool
 @description('Required. Whether to forward enabled FSLogix configuration and required storage inputs to session-host initialization.')
 param fslogixConfigureSessionHosts bool
-@description('Required. FSLogix container selection forwarded to initialization; names containing CloudCache select its CloudCache argument.')
+@description('Required. FSLogix container selection used to derive share names and Cloud Cache behavior.')
 param fslogixContainerType string
-@description('Required. Ordered share name strings for initialization, with profile before Office when both are present.')
-param fslogixFileShareNames string[]
 @description('Required. Array of local NetApp SMB server FQDN strings aligned with the ordered share names.')
 param fslogixLocalNetAppServerFqdns string[]
 @description('Required. Array of existing local Azure Files storage account IDs forwarded to FSLogix initialization.')
-param fslogixLocalStorageAccountResourceIds string[]
+param fslogixLocalProfileStorageAccountResourceIds string[]
+@description('Optional. Local Office account IDs paired with local Profile IDs; required for Azure Files Office containers.')
+param fslogixLocalOfficeStorageAccountResourceIds string[] = []
 @description('Required. Array of group name strings forwarded as the initialization script OSSGroups argument.')
 param fslogixOSSGroups string[]
 @description('Required. Array of remote NetApp SMB server FQDN strings aligned with the ordered share names.')
 param fslogixRemoteNetAppServerFqdns string[]
 @description('Required. Array of existing remote Azure Files storage account IDs for FSLogix Cloud Cache initialization.')
-param fslogixRemoteStorageAccountResourceIds string[]
+param fslogixRemoteProfileStorageAccountResourceIds string[]
+@description('Optional. Remote Office account IDs paired with remote Profile IDs.')
+param fslogixRemoteOfficeStorageAccountResourceIds string[] = []
 @description('Required. Profile container size in MB forwarded to session-host initialization.')
 param fslogixSizeInMBs int
 @description('Required. Storage backend name forwarded to initialization, AzureFiles or AzureNetAppFiles.')
@@ -143,20 +146,50 @@ param domainJoinForceUpdateTag string = utcNow('yyyyMMddHHmmss')
 var storageSuffix = environment().suffixes.storage
 
 var sessionHostCount = length(sessionHostNames)
+var objectSpecificSettingsAreValid = validateObjectSpecificSettings(identitySolution, fslogixConfigureSessionHosts && !empty(fslogixOSSGroups))
 
-var effectiveFslogixLocalStorageAccountResourceIds = identitySolution == 'EntraId'
-  ? take(fslogixLocalStorageAccountResourceIds, 1)
-  : fslogixLocalStorageAccountResourceIds
-var effectiveFslogixRemoteStorageAccountResourceIds = identitySolution == 'EntraId'
-  ? take(fslogixRemoteStorageAccountResourceIds, 1)
-  : fslogixRemoteStorageAccountResourceIds
-var fslogixLocalStorageAccountNames = [for id in effectiveFslogixLocalStorageAccountResourceIds: last(split(id, '/'))]
-var fslogixRemoteStorageAccountNames = [for id in effectiveFslogixRemoteStorageAccountResourceIds: last(split(id, '/'))]
-var fslogixLocalStorageAccountKeys = identitySolution == 'EntraId' && !empty(effectiveFslogixLocalStorageAccountResourceIds)
+var validatedOfficeStorageAccounts = fslogixConfigureSessionHosts && fslogixStorageService == 'AzureFiles'
+  ? validateOfficeStorageAccounts(
+      fslogixLocalProfileStorageAccountResourceIds,
+      fslogixRemoteProfileStorageAccountResourceIds,
+      fslogixLocalOfficeStorageAccountResourceIds,
+      fslogixRemoteOfficeStorageAccountResourceIds,
+      contains(fslogixContainerType, 'Office'),
+      fslogixOSSGroups
+    )
+  : { local: [], remote: [] }
+
+var effectiveFslogixLocalProfileStorageAccountResourceIds = identitySolution == 'EntraId'
+  ? take(fslogixLocalProfileStorageAccountResourceIds, 1)
+  : fslogixLocalProfileStorageAccountResourceIds
+var effectiveFslogixRemoteProfileStorageAccountResourceIds = identitySolution == 'EntraId'
+  ? take(fslogixRemoteProfileStorageAccountResourceIds, 1)
+  : fslogixRemoteProfileStorageAccountResourceIds
+var fslogixLocalProfileStorageAccountNames = [for id in effectiveFslogixLocalProfileStorageAccountResourceIds: last(split(id, '/'))]
+var fslogixRemoteProfileStorageAccountNames = [for id in effectiveFslogixRemoteProfileStorageAccountResourceIds: last(split(id, '/'))]
+var fslogixLocalProfileStorageAccountKeys = identitySolution == 'EntraId' && !empty(effectiveFslogixLocalProfileStorageAccountResourceIds)
   ? [localStorageAccounts[0].listkeys().keys[0].value]
   : []
-var fslogixRemoteStorageAccountKeys = identitySolution == 'EntraId' && !empty(effectiveFslogixRemoteStorageAccountResourceIds)
+var fslogixRemoteProfileStorageAccountKeys = identitySolution == 'EntraId' && !empty(effectiveFslogixRemoteProfileStorageAccountResourceIds)
   ? [remoteStorageAccounts[0].listkeys().keys[0].value]
+  : []
+var effectiveFslogixLocalOfficeStorageAccountResourceIds = identitySolution == 'EntraId'
+  ? take(validatedOfficeStorageAccounts.local, 1)
+  : validatedOfficeStorageAccounts.local
+var effectiveFslogixRemoteOfficeStorageAccountResourceIds = identitySolution == 'EntraId'
+  ? take(validatedOfficeStorageAccounts.remote, 1)
+  : validatedOfficeStorageAccounts.remote
+var fslogixLocalOfficeStorageAccountNames = [
+  for id in effectiveFslogixLocalOfficeStorageAccountResourceIds: last(split(id, '/'))
+]
+var fslogixRemoteOfficeStorageAccountNames = [
+  for id in effectiveFslogixRemoteOfficeStorageAccountResourceIds: last(split(id, '/'))
+]
+var fslogixLocalOfficeStorageAccountKeys = identitySolution == 'EntraId' && !empty(effectiveFslogixLocalOfficeStorageAccountResourceIds)
+  ? [localOfficeStorageAccounts[0].listkeys().keys[0].value]
+  : []
+var fslogixRemoteOfficeStorageAccountKeys = identitySolution == 'EntraId' && !empty(effectiveFslogixRemoteOfficeStorageAccountResourceIds)
+  ? [remoteOfficeStorageAccounts[0].listkeys().keys[0].value]
   : []
 
 var identityType = (!contains(identitySolution, 'DomainServices') || enableMonitoring ? true : false)
@@ -186,14 +219,28 @@ resource hostPool 'Microsoft.DesktopVirtualization/hostPools@2023-09-05' existin
 }
 
 resource localStorageAccounts 'Microsoft.Storage/storageAccounts@2023-01-01' existing = [
-  for resId in effectiveFslogixLocalStorageAccountResourceIds: if (identitySolution == 'EntraId') {
+  for resId in effectiveFslogixLocalProfileStorageAccountResourceIds: if (identitySolution == 'EntraId') {
+    name: last(split(resId, '/'))
+    scope: resourceGroup(split(resId, '/')[2], split(resId, '/')[4])
+  }
+]
+
+resource localOfficeStorageAccounts 'Microsoft.Storage/storageAccounts@2023-01-01' existing = [
+  for resId in effectiveFslogixLocalOfficeStorageAccountResourceIds: if (identitySolution == 'EntraId') {
+    name: last(split(resId, '/'))
+    scope: resourceGroup(split(resId, '/')[2], split(resId, '/')[4])
+  }
+]
+
+resource remoteOfficeStorageAccounts 'Microsoft.Storage/storageAccounts@2023-01-01' existing = [
+  for resId in effectiveFslogixRemoteOfficeStorageAccountResourceIds: if (identitySolution == 'EntraId') {
     name: last(split(resId, '/'))
     scope: resourceGroup(split(resId, '/')[2], split(resId, '/')[4])
   }
 ]
 
 resource remoteStorageAccounts 'Microsoft.Storage/storageAccounts@2023-01-01' existing = [
-  for resId in effectiveFslogixRemoteStorageAccountResourceIds: if (identitySolution == 'EntraId') {
+  for resId in effectiveFslogixRemoteProfileStorageAccountResourceIds: if (identitySolution == 'EntraId') {
     name: last(split(resId, '/'))
     scope: resourceGroup(split(resId, '/')[2], split(resId, '/')[4])
   }
@@ -548,23 +595,26 @@ resource runCommand_InitializeSessionHost 'Microsoft.Compute/virtualMachines/run
         { name: 'TimeZone', value: timeZone }
         { name: 'AmdVmSize', value: hasAmdGpu ? 'true' : 'false' }
         { name: 'NvidiaVmSize', value: hasNvidiaGpu ? 'true' : 'false' }
-        { name: 'ConfigureFSLogix', value: fslogixConfigureSessionHosts ? 'true' : 'false' }
-        { name: 'CloudCache', value: contains(fslogixContainerType, 'CloudCache') ? 'true' : 'false' }
+        { name: 'ConfigureFSLogix', value: objectSpecificSettingsAreValid && fslogixConfigureSessionHosts ? 'true' : 'false' }
+        { name: 'ContainerType', value: fslogixContainerType }
         { name: 'IdentitySolution', value: identitySolution }
         { name: 'LocalNetAppServers', value: string(fslogixLocalNetAppServerFqdns) }
-        { name: 'LocalStorageAccountNames', value: string(fslogixLocalStorageAccountNames) }
+        { name: 'LocalProfileStorageAccountNames', value: string(fslogixLocalProfileStorageAccountNames) }
+        { name: 'LocalOfficeStorageAccountNames', value: string(fslogixLocalOfficeStorageAccountNames) }
         { name: 'OSSGroups', value: string(fslogixOSSGroups) }
         { name: 'RemoteNetAppServers', value: string(fslogixRemoteNetAppServerFqdns) }
-        { name: 'RemoteStorageAccountNames', value: string(fslogixRemoteStorageAccountNames) }
-        { name: 'Shares', value: string(fslogixFileShareNames) }
+        { name: 'RemoteProfileStorageAccountNames', value: string(fslogixRemoteProfileStorageAccountNames) }
+        { name: 'RemoteOfficeStorageAccountNames', value: string(fslogixRemoteOfficeStorageAccountNames) }
         { name: 'SizeInMBs', value: string(fslogixSizeInMBs) }
         { name: 'StorageService', value: fslogixStorageService }
       ]
       protectedParameters: fslogixConfigureSessionHosts
         ? [
             { name: 'RegistrationToken', value: last(hostPool.listRegistrationTokens().value).token }
-            { name: 'LocalStorageAccountKeys', value: string(fslogixLocalStorageAccountKeys) }
-            { name: 'RemoteStorageAccountKeys', value: string(fslogixRemoteStorageAccountKeys) }
+            { name: 'LocalProfileStorageAccountKeys', value: string(fslogixLocalProfileStorageAccountKeys) }
+            { name: 'RemoteProfileStorageAccountKeys', value: string(fslogixRemoteProfileStorageAccountKeys) }
+            { name: 'LocalOfficeStorageAccountKeys', value: string(fslogixLocalOfficeStorageAccountKeys) }
+            { name: 'RemoteOfficeStorageAccountKeys', value: string(fslogixRemoteOfficeStorageAccountKeys) }
           ]
         : [
             { name: 'RegistrationToken', value: last(hostPool.listRegistrationTokens().value).token }

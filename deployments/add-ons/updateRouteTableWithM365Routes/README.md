@@ -158,7 +158,7 @@ Invoke-AzRestMethod -Method DELETE -Path ($base + '/jobSchedules/' + $jsId + '?a
 | Parameter | Required | Default | Description |
 | --- | --- | --- | --- |
 | `location` | No | Resource group location | Azure region for all resources. |
-| `tags` | No | `{}` | Tags applied to all resources. |
+| `tags` | No | `{}` | Flat tags, or Portal tags under `Microsoft.Automation/automationAccounts`. Applied to the Automation Account and its runbook; the existing route table is not retagged. |
 | `automationAccountNameOverride` | No | Auto-generated | Explicit Automation Account name. Leave blank to use the derived name. |
 | `logAnalyticsWorkspaceResourceId` | No | `''` | Resource ID of a Log Analytics Workspace for diagnostic settings. |
 | `routeTableResourceId` | **Yes** | — | Resource ID of the Azure Route Table to manage. The Automation Account managed identity receives Network Contributor on the route table's resource group. |

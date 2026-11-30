@@ -12,7 +12,7 @@ var namingPolicy object = {
   identifiers: { imageManagement: 'image-management', sessionHostReplacer: 'shr', sharedFslogix: 'fslogix' }
   limits: {
     deploymentVm: 15
-    fslogixStoragePrefix: 13
+    fslogixProfileStoragePrefix: 13
     uniqueSuffix: 6
     defaultUniqueLength: 6
     imageManagementStoragePrefix: 5
@@ -123,7 +123,8 @@ var namingPolicy object = {
     confidentialDiskPurpose: 'confvm{delimiter}customer{delimiter}keys'
     customerDiskPurpose: 'customer{delimiter}keys'
     doubleEncryptionDiskPurpose: 'platform{delimiter}and{delimiter}customer{delimiter}keys'
-    fslogixStoragePrefix: 'fslogix{unique}'
+    fslogixProfileStoragePrefix: 'fslpc{unique}'
+    fslogixOfficeStoragePrefix: 'fsloc{unique}'
     fslogixKey: '{identifier}-{storagePrefix}##-cmk'
     vmKey: '{identifier}-vm-cmk'
     confidentialVmKey: '{identifier}-cvm-cmk'
@@ -153,9 +154,9 @@ var namingPolicy object = {
     runCommandsOnVms: 'run-commands-on-vms'
     updateStorageAccountKeyOnSessionHosts: 'update-storage-account-key-on-session-hosts'
     fslogixStorage: 'fslogix-storage'
+    fslogixProfileManagement: 'fslogix-profile-management'
     storageQuotaManager: 'storage-quota-manager'
     sessionHostReplacer: 'session-host-replacer'
-    sessionHostMaintenance: 'session-host-maintenance'
     sessionHosts: 'session-hosts'
     sessionHostPolicy: 'session-host-policy'
   }
@@ -181,7 +182,8 @@ type namingConventionConfig = {
   locationAbbreviation: string?
   cpLocationAbbreviation: string?
   vmsLocationAbbreviation: string?
-  fslogixStoragePrefix: string?
+  fslogixProfileStoragePrefix: string?
+  fslogixOfficeStoragePrefix: string?
   imageManagementStoragePrefix: string?
   secretsKeyVaultNameOverride: string?
   encryptionKeyVaultNameOverride: string?
@@ -412,15 +414,77 @@ func resourceNameForType(convention object, resourceType string, identifier stri
   scopedTypeName(validateConvention(resolveConvention(convention), true), azureResourceTypeKey(resourceType, context.?namingVariant ?? ''), identifier, validateNamingContext(context, resourceType))
 
 @export()
-@description('Names per-application Function App infrastructure with common explicit overrides. App and storage share a hash; Insights and the storage-CMK identity retain the purpose and region without a hash. Hosting plans have separate ownership.')
-func functionAppNames(convention object, identifier string, context namingContext, overrides functionAppNameOverrides) functionAppNamingResult => {
-  functionAppName: !empty(overrides.?functionAppName ?? '') ? overrides.?functionAppName ?? '' : resourceNameForType(convention, 'Microsoft.Web/sites', identifier, union(context, { namingVariant: 'functionapp' }))
-  storageAccountName: !empty(overrides.?storageAccountName ?? '') ? toLower(overrides.?storageAccountName ?? '') : resourceNameForType(convention, 'Microsoft.Storage/storageAccounts', identifier, context)
-  applicationInsightsName: resourceNameForType(convention, 'Microsoft.Insights/components', identifier, context)
-  storageEncryptionIdentityName: !empty(overrides.?storageEncryptionIdentityName ?? '') ? overrides.?storageEncryptionIdentityName ?? '' : resourceNameForType(convention, 'Microsoft.ManagedIdentity/userAssignedIdentities', '${identifier}-storage-cmk', context)
-  privateEndpointNameConv: privateEndpointPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'))
-  privateEndpointNICNameConv: privateEndpointNicPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'), requireNamingToken(resolveConvention(convention).resourceTypeCodes.networkInterfaces, 'Network interface abbreviation'))
+@description('Names per-application infrastructure with explicit overrides. Valid names retain the scope hash. Overlength generated Storage identifiers are compacted; app and Storage then share a full-identifier-aware hash. Other names remain unchanged.')
+func functionAppNames(convention object, identifier string, context namingContext, overrides functionAppNameOverrides) functionAppNamingResult => union(
+  functionAppGlobalNames(validateConvention(resolveConvention(convention), true), requireNamingToken(identifier, 'Add-on identifier'), validateNamingContext(context, 'Microsoft.Web/sites'), overrides),
+  {
+    applicationInsightsName: resourceNameForType(convention, 'Microsoft.Insights/components', identifier, context)
+    storageEncryptionIdentityName: !empty(overrides.?storageEncryptionIdentityName ?? '') ? overrides.?storageEncryptionIdentityName ?? '' : resourceNameForType(convention, 'Microsoft.ManagedIdentity/userAssignedIdentities', '${identifier}-storage-cmk', context)
+    privateEndpointNameConv: privateEndpointPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'))
+    privateEndpointNICNameConv: privateEndpointNicPattern(resourceTypeFirst(convention), requireNamingToken(resolveConvention(convention).resourceTypeCodes.privateEndpoints, 'Private endpoint abbreviation'), requireNamingToken(resolveConvention(convention).resourceTypeCodes.networkInterfaces, 'Network interface abbreviation'))
+  }
+)
+
+func functionAppGlobalNames(convention object, identifier string, context namingContext, overrides functionAppNameOverrides) {
+  functionAppName: string
+  storageAccountName: string
+} => !empty(overrides.?storageAccountName ?? '')
+  ? {
+      functionAppName: !empty(overrides.?functionAppName ?? '') ? overrides.functionAppName! : scopedTypeName(convention, 'functionApps', identifier, context)
+      storageAccountName: toLower(overrides.storageAccountName!)
+    }
+  : functionAppNamesFromCandidate(convention, identifier, context, overrides.?functionAppName ?? '', composeTypeName(
+      convention,
+      namingPolicy.resourceTypes.storageAccounts,
+      requireNamingToken(convention.resourceTypeCodes.storageAccounts, 'Resource type abbreviation'),
+      typeLocationAbbreviation(convention, context),
+      identifier,
+      take(scopeUnique(context), namingPolicy.limits.defaultUniqueLength)
+    ))
+
+func functionAppNamesFromCandidate(convention object, identifier string, context namingContext, appOverride string, storageCandidate string) {
+  functionAppName: string
+  storageAccountName: string
+} => {
+  functionAppName: !empty(appOverride) ? appOverride : resolvedTypeName(
+    convention,
+    namingPolicy.resourceTypes.functionApps,
+    requireNamingToken(convention.resourceTypeCodes.functionApps, 'Resource type abbreviation'),
+    typeLocationAbbreviation(convention, context),
+    identifier,
+    functionAppPairHash(identifier, context, length(storageCandidate) > namingPolicy.resourceTypes.storageAccounts.lengthLimit)
+  )
+  storageAccountName: length(storageCandidate) <= namingPolicy.resourceTypes.storageAccounts.lengthLimit
+    ? validateTypeName(storageCandidate, namingPolicy.resourceTypes.storageAccounts)
+    : compactFunctionAppStorageName(convention, identifier, context, functionAppPairHash(identifier, context, true))
 }
+
+func functionAppPairHash(identifier string, context namingContext, compact bool) string => take(
+  compact
+    ? uniqueString(toLower(context.subscriptionId), toLower(context.resourceGroupName), toLower(context.location), toLower(identifier))
+    : scopeUnique(context),
+  namingPolicy.limits.defaultUniqueLength
+)
+
+func compactFunctionAppStorageName(convention object, identifier string, context namingContext, unique string) string => resolvedTypeName(
+  convention,
+  namingPolicy.resourceTypes.storageAccounts,
+  convention.resourceTypeCodes.storageAccounts,
+  typeLocationAbbreviation(convention, context),
+  compactFunctionAppIdentifier(identifier, namingPolicy.resourceTypes.storageAccounts.lengthLimit - length(composeTypeName(
+    convention, namingPolicy.resourceTypes.storageAccounts, convention.resourceTypeCodes.storageAccounts,
+    typeLocationAbbreviation(convention, context), '', unique
+  ))),
+  unique
+)
+
+// Keep a trailing application-purpose token (such as shr) when the readable budget permits it.
+func compactFunctionAppIdentifier(identifier string, budget int) string => budget < 1
+  ? fail('Function App Storage naming leaves no room for an identifier and the shared hash. Shorten naming-convention values or supply storageAccountNameOverride.')
+  : compactFunctionAppIdentifierParts(stripSeps(identifier), stripSeps(last(split(identifier, '-'))), length(split(identifier, '-')) > 1, budget)
+
+func compactFunctionAppIdentifierParts(identifier string, suffix string, preserveSuffix bool, budget int) string =>
+  preserveSuffix && length(suffix) < budget ? '${take(identifier, budget - length(suffix))}${suffix}' : take(identifier, budget)
 
 func temporaryVmName(raw string) string =>
   take('${raw}${uniqueString(raw)}', namingPolicy.limits.deploymentVm)
@@ -491,9 +555,13 @@ func privateEndpointName(pattern string, resourceName string, subresource string
   replace(replace(replace(pattern, 'SUBRESOURCE', subresource), 'RESOURCE', resourceName), 'VNETID', privateEndpointVnetToken(vnetName))
 
 @description('Preserves FSLogix domain-compatible storage-prefix normalization and length budgeting, or uses the central default pattern.')
-func fslogixStoragePrefix(prefix string, unique string) string =>
-  !empty(prefix) ? take(toLower(replace(prefix, '-', '')), namingPolicy.limits.fslogixStoragePrefix)
-    : namePattern('fslogixStoragePrefix', { unique: unique })
+func fslogixProfileStoragePrefix(prefix string, unique string) string =>
+  !empty(prefix) ? take(toLower(replace(prefix, '-', '')), namingPolicy.limits.fslogixProfileStoragePrefix)
+    : namePattern('fslogixProfileStoragePrefix', { unique: unique })
+
+func fslogixOfficeStoragePrefix(prefix string, unique string) string =>
+  !empty(prefix) ? take(toLower(replace(prefix, '-', '')), namingPolicy.limits.fslogixProfileStoragePrefix)
+    : namePattern('fslogixOfficeStoragePrefix', { unique: unique })
 
 // FSLogix bundle, shared with host pools.
 @export()
@@ -515,8 +583,10 @@ type fslogixNamingResult = {
   resourceGroupStorage: string
   netAppAccountName: string
   netAppCapacityPoolName: string
-  fslogixStorageAccountNamePrefix: string
-  encryptionKeyNameFSLogix: string
+  fslogixProfileStorageAccountNamePrefix: string
+  fslogixOfficeStorageAccountNamePrefix: string
+  encryptionKeyNameFSLogixProfile: string
+  encryptionKeyNameFSLogixOffice: string
   privateEndpointNameConv: string
   privateEndpointNICNameConv: string
   userAssignedIdentityNameConv: string
@@ -524,7 +594,7 @@ type fslogixNamingResult = {
   vmLocationAbbreviation: string
 }
 
-func fslogixNamesWithPrefix(convention object, identifier string, context fslogixNamingContext, abbreviation string, storageGroupName string, prefix string, helperVmName string) fslogixNamingResult => {
+func fslogixNamesWithPrefix(convention object, identifier string, context fslogixNamingContext, abbreviation string, storageGroupName string, prefix string, officePrefix string, helperVmName string) fslogixNamingResult => {
   delimiter: resolveConvention(convention).delimiter
   resourceGroupDeployment: resourceName(convention, 'deploymentResourceGroup', abbreviation, identifier, '')
   depVirtualMachineName: helperVmName
@@ -533,8 +603,10 @@ func fslogixNamesWithPrefix(convention object, identifier string, context fslogi
   resourceGroupStorage: storageGroupName
   netAppAccountName: resourceName(convention, 'netAppAccount', abbreviation, identifier, '')
   netAppCapacityPoolName: resourceName(convention, 'netAppCapacityPool', abbreviation, identifier, '')
-  fslogixStorageAccountNamePrefix: prefix
-  encryptionKeyNameFSLogix: namePattern('fslogixKey', { identifier: identifier, storagePrefix: prefix })
+  fslogixProfileStorageAccountNamePrefix: prefix
+  fslogixOfficeStorageAccountNamePrefix: officePrefix
+  encryptionKeyNameFSLogixProfile: namePattern('fslogixKey', { identifier: identifier, storagePrefix: prefix })
+  encryptionKeyNameFSLogixOffice: namePattern('fslogixKey', { identifier: identifier, storagePrefix: officePrefix })
   privateEndpointNameConv: privateEndpointPattern(resourceTypeFirst(convention), resolveConvention(convention).resourceTypeCodes.privateEndpoints)
   privateEndpointNICNameConv: privateEndpointNicPattern(resourceTypeFirst(convention), resolveConvention(convention).resourceTypeCodes.privateEndpoints, resolveConvention(convention).resourceTypeCodes.networkInterfaces)
   userAssignedIdentityNameConv: resourceName(convention, 'identityPattern', abbreviation, identifier, '')
@@ -543,7 +615,7 @@ func fslogixNamesWithPrefix(convention object, identifier string, context fslogi
 }
 
 func fslogixNamesWithSeed(convention object, identifier string, context fslogixNamingContext, abbreviation string, storageGroupName string, unique string) fslogixNamingResult =>
-  fslogixNamesWithPrefix(convention, identifier, context, abbreviation, storageGroupName, fslogixStoragePrefix(convention.?fslogixStoragePrefix ?? '', unique), deploymentVmName(convention, abbreviation, identifier))
+  fslogixNamesWithPrefix(convention, identifier, context, abbreviation, storageGroupName, fslogixProfileStoragePrefix(convention.?fslogixProfileStoragePrefix ?? '', unique), fslogixOfficeStoragePrefix(convention.?fslogixOfficeStoragePrefix ?? '', unique), deploymentVmName(convention, abbreviation, identifier))
 
 func fslogixNamesForLocation(convention object, identifier string, context fslogixNamingContext, abbreviation string, storageGroupName string) fslogixNamingResult =>
   fslogixNamesWithSeed(convention, identifier, context, abbreviation, storageGroupName, take(scopeUnique(union(context, { resourceGroupName: storageGroupName })), namingPolicy.limits.uniqueSuffix))
@@ -552,7 +624,7 @@ func fslogixNamesForAbbreviation(convention object, identifier string, context f
   fslogixNamesForLocation(convention, identifier, context, abbreviation, resourceName(convention, 'storageResourceGroup', abbreviation, identifier, ''))
 
 @export()
-@description('Returns the legacy-compatible FSLogix bundle without a naming deployment or a host-pool dependency. Explicit caller overrides remain outside this bundle.')
+@description('Returns paired Profile/Office storage names without a naming deployment or host-pool dependency. Explicit caller overrides remain outside this bundle.')
 func fslogixNames(convention object, identifier string, context fslogixNamingContext) fslogixNamingResult =>
   fslogixNamesForAbbreviation(convention, identifier, context, !empty(convention.?vmsLocationAbbreviation ?? '') ? convention.vmsLocationAbbreviation : regionAbbreviation(context.location, context.cloud))
 
@@ -679,8 +751,10 @@ type hostPoolNamingResult = {
   resourceGroupStorage: string
   netAppAccountName: string
   netAppCapacityPoolName: string
-  fslogixStorageAccountNamePrefix: string
-  encryptionKeyNameFSLogix: string
+  fslogixProfileStorageAccountNamePrefix: string
+  fslogixOfficeStorageAccountNamePrefix: string
+  encryptionKeyNameFSLogixProfile: string
+  encryptionKeyNameFSLogixOffice: string
   privateEndpointNameConv: string
   privateEndpointNICNameConv: string
   userAssignedIdentityNameConv: string

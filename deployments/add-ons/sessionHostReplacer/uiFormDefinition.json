@@ -194,7 +194,7 @@
               "name": "scheduleInfoBox",
               "type": "Microsoft.Common.InfoBox",
               "options": {
-                "text": "This schedule authorizes new replacement batches every 30 minutes during the selected hours and days. A separate reconciliation timer runs every minute to monitor and finish authorized work, including outside these hours.\n\nFor example, selecting 8 AM to 5 PM with Monday-Friday authorizes batches at :00 and :30 of each hour from 8 AM to 5 PM on weekdays only.\n\nUse the Start Minute to offset initiation (e.g., :15 and :45). The schedule uses the timezone selected in the 'Session Hosts' blade.",
+                "text": "This schedule authorizes new replacement batches every 30 minutes during the selected hours and days. A separate reconciliation timer monitors and finishes authorized work, including outside these hours: every five minutes for SideBySide, staggered one minute after the Start Minute, or every minute for DeleteFirst.\n\nFor example, a Start Minute of 3 authorizes batches at :03 and :33. SideBySide reconciliation runs at :04, :09, :14 and every five minutes thereafter throughout every hour. New SideBySide authorizations expire after 15 minutes; DeleteFirst authorizations expire after five minutes. These are authorization windows, not the worker ownership lease.\n\nThe schedule uses the timezone selected in the 'Session Hosts' blade.",
                 "style": "Info"
               }
             },
@@ -2086,7 +2086,7 @@
               "type": "Microsoft.Common.DropDown",
               "visible": "[and(not(equals(steps('basics').hostPoolProps.properties.hostPoolType, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').configureSessionHosts)]",
               "label": "FSLogix Container Type(s)",
-              "defaultValue": "[coalesce(steps('basics').hostsRGProps.tags.fslContainerType, 'Profile Container')]",
+              "defaultValue": "[if(equals(steps('basics').hostsRGProps.tags.fslContainerType, 'CloudCacheProfileContainer'), 'Cloud Cache, Profile Container', if(equals(steps('basics').hostsRGProps.tags.fslContainerType, 'CloudCacheProfileOfficeContainer'), 'Cloud Cache, Profile & Office Container', if(equals(steps('basics').hostsRGProps.tags.fslContainerType, 'ProfileOfficeContainer'), 'Profile & Office Container', if(equals(steps('basics').hostsRGProps.tags.fslContainerType, 'ProfileContainer'), 'Profile Container', coalesce(steps('basics').hostsRGProps.tags.fslContainerType, 'Profile Container')))))]",
               "toolTip": "Select the container type(s) for the FSLogix profiles.",
               "constraints": {
                 "required": true,
@@ -2114,7 +2114,7 @@
               "name": "sizeInMBs",
               "type": "Microsoft.Common.Slider",
               "label": "FSLogix VHD Size (MB)",
-              "defaultValue": "[if(empty(coalesce(steps('basics').hostsRGProps.tags.fslContainerSizeInMBs, '')), 30720, int(steps('basics').hostsRGProps.tags.fslContainerSizeInMBs))]",
+              "defaultValue": "[if(empty(coalesce(steps('basics').hostsRGProps.tags.fslContainerSizeInMBs, '')), 30000, int(steps('basics').hostsRGProps.tags.fslContainerSizeInMBs))]",
               "toolTip": "Input the max size of the users fslogix containers.",
               "min": 10240,
               "max": 1048576,
@@ -2331,6 +2331,14 @@
                   }
                 },
                 {
+                  "name": "objectSpecificSettingsIdentity",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, not(contains(steps('hosts').identity.machineIdentity, 'DomainServices')))]",
+                  "options": {
+                    "text": "Object Specific Settings require supported AD-domain-joined session hosts. Hybrid synchronized users and their traditional group SIDs do not enable OSS on Entra-only joined hosts. For Entra Kerberos, use permission-based sharding instead; storage-key authentication supports no sharding."
+                  }
+                },
+                {
                   "name": "shardingInfoBox1",
                   "type": "Microsoft.Common.InfoBox",
                   "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]",
@@ -2488,12 +2496,35 @@
                   "multiLine": true,
                   "multiselect": true,
                   "toolTip": "",
-                  "defaultValue": "[if(and(not(empty(steps('userProfiles').azureFiles.storageAccountsApi)), not(empty(steps('basics').hostsRGProps.tags)), not(empty(steps('basics').hostsRGProps.tags.fslLocalStorageAccountNames))), map(filter(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => contains(parse(steps('basics').hostsRGProps.tags.fslLocalStorageAccountNames), sa.name)), (sa) => sa.name), parse('[]'))]",
+                  "defaultValue": "[if(and(not(empty(steps('userProfiles').azureFiles.storageAccountsApi)), not(empty(steps('basics').hostsRGProps.tags)), not(empty(steps('basics').hostsRGProps.tags.fslLocalProfileStorageAccountNames))), filter(parse(steps('basics').hostsRGProps.tags.fslLocalProfileStorageAccountNames), (name) => contains(map(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => sa.name), name)), parse('[]'))]",
                   "constraints": {
                     "allowedValues": "[map(filter(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => and(equals(sa.location, steps('hosts').scope.location.name), or(and(not(empty(coalesce(steps('basics').hostsRGProps.tags.storageResourceGroup, ''))), equals(first(skip(split(sa.id, '/'), 4)), steps('basics').hostsRGProps.tags.storageResourceGroup)), empty(coalesce(steps('basics').hostsRGProps.tags.storageResourceGroup, ''))))), (sa) => parse(concat('{\"label\":\"', sa.name, '\",\"description\":\"Resource Group: ', first(skip(split(sa.id, '/'), 4)),  ', Location: ', sa.location, '\", \"value\":\"', sa.id, '\"}')))]",
                     "required": true
                   },
                   "visible": "[steps('userProfiles').configureSessionHosts]"
+                },
+                {
+                  "name": "existingLocalOfficeStorageAccounts",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Existing Local Office Container Storage Accounts",
+                  "multiLine": true,
+                  "multiselect": true,
+                  "toolTip": "Select one separate Office account per Profile account, in the same shard order. Profile and Office accounts cannot overlap.",
+                  "defaultValue": "[if(and(not(empty(steps('userProfiles').azureFiles.storageAccountsApi)), not(empty(steps('basics').hostsRGProps.tags)), not(empty(steps('basics').hostsRGProps.tags.fslLocalOfficeStorageAccountNames))), filter(parse(steps('basics').hostsRGProps.tags.fslLocalOfficeStorageAccountNames), (name) => contains(map(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => sa.name), name)), parse('[]'))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('userProfiles').azureFiles.storageAccountsApi), parse('[]'), map(filter(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => and(equals(sa.location, steps('hosts').scope.location.name), not(contains(coalesce(steps('userProfiles').azureFiles.existingLocalStorageAccounts, parse('[]')), sa.id)))), (sa) => parse(concat('{\"label\":\"', sa.name, '\",\"value\":\"', sa.id, '\"}'))))]",
+                    "required": true
+                  },
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'Office'), not(empty(steps('userProfiles').azureFiles.existingLocalStorageAccounts)))]"
+                },
+                {
+                  "name": "wrongNumberOfLocalOfficeStorageAccounts",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'Office'), not(equals(length(coalesce(steps('userProfiles').azureFiles.existingLocalOfficeStorageAccounts, parse('[]'))), length(coalesce(steps('userProfiles').azureFiles.existingLocalStorageAccounts, parse('[]'))))))]",
+                  "options": {
+                    "style": "Error",
+                    "text": "Office containers require one separate Office storage account for each local Profile storage account, in the same shard order. No data is moved automatically."
+                  }
                 },
                 {
                   "name": "wrongNumberOfLocalStorageAccounts",
@@ -2547,12 +2578,35 @@
                   "multiLine": true,
                   "multiselect": true,
                   "toolTip": "",
-                  "defaultValue": "[if(and(not(empty(steps('userProfiles').azureFiles.storageAccountsApi)), not(empty(steps('basics').hostsRGProps.tags)), not(empty(steps('basics').hostsRGProps.tags.fslRemoteStorageAccountNames))), map(filter(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => contains(parse(steps('basics').hostsRGProps.tags.fslRemoteStorageAccountNames), sa.name)), (sa) => sa.name), parse('[]'))]",
+                  "defaultValue": "[if(and(not(empty(steps('userProfiles').azureFiles.storageAccountsApi)), not(empty(steps('basics').hostsRGProps.tags)), not(empty(steps('basics').hostsRGProps.tags.fslRemoteProfileStorageAccountNames))), filter(parse(steps('basics').hostsRGProps.tags.fslRemoteProfileStorageAccountNames), (name) => contains(map(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => sa.name), name)), parse('[]'))]",
                   "constraints": {
                     "allowedValues": "[map(filter(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => equals(sa.location, steps('userProfiles').azureFiles.remoteLocation)), (sa) => parse(concat('{\"label\":\"', sa.name, '\",\"description\":\"Resource Group: ', first(skip(split(sa.id, '/'), 4)), '\", \"value\":\"', sa.id, '\"}')))]",
                     "required": false
                   },
                   "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'CloudCache'))]"
+                },
+                {
+                  "name": "existingRemoteOfficeStorageAccounts",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Existing Remote Office Container Storage Accounts",
+                  "multiLine": true,
+                  "multiselect": true,
+                  "toolTip": "When remote Profile accounts are selected, select the same number of separate remote Office accounts in matching shard order.",
+                  "defaultValue": "[if(and(not(empty(steps('userProfiles').azureFiles.storageAccountsApi)), not(empty(steps('basics').hostsRGProps.tags)), not(empty(steps('basics').hostsRGProps.tags.fslRemoteOfficeStorageAccountNames))), filter(parse(steps('basics').hostsRGProps.tags.fslRemoteOfficeStorageAccountNames), (name) => contains(map(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => sa.name), name)), parse('[]'))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('userProfiles').azureFiles.storageAccountsApi), parse('[]'), map(filter(steps('userProfiles').azureFiles.storageAccountsApi.transformed.list, (sa) => and(equals(sa.location, steps('userProfiles').azureFiles.remoteLocation), not(contains(coalesce(steps('userProfiles').azureFiles.existingRemoteStorageAccounts, parse('[]')), sa.id)))), (sa) => parse(concat('{\"label\":\"', sa.name, '\",\"value\":\"', sa.id, '\"}'))))]",
+                    "required": true
+                  },
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'Office'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), not(empty(steps('userProfiles').azureFiles.existingRemoteStorageAccounts)))]"
+                },
+                {
+                  "name": "wrongNumberOfRemoteOfficeStorageAccounts",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'Office'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), not(equals(length(coalesce(steps('userProfiles').azureFiles.existingRemoteOfficeStorageAccounts, parse('[]'))), length(coalesce(steps('userProfiles').azureFiles.existingRemoteStorageAccounts, parse('[]'))))))]",
+                  "options": {
+                    "style": "Error",
+                    "text": "Remote Office and Profile storage accounts must be separate, paired one-to-one, and listed in the same shard order."
+                  }
                 },
                 {
                   "name": "wrongNumberOfRemoteStorageAccounts",
@@ -2761,39 +2815,58 @@
               }
             },
             {
-              "name": "zeroTrustNetworkingInfoBox",
-              "type": "Microsoft.Common.InfoBox",
-              "options": {
-                "text": "Private Networking for the Function App and Runtime Storage\n\nEnable private endpoints for the Function App and its Blob/Table runtime storage. SHR uses two timers and does not require Queue storage. Public network access is selected independently below. Existing Key Vault access is not changed.\n\nThe Function App needs outbound virtual network integration to reach private resources, using a dedicated subnet with Microsoft.Web/serverFarms delegation. Configure private DNS and a working private access path before disabling public access. For centralized DNS, see the linked networking guidance.",
-                "style": "Info",
-                "uri": "https://learn.microsoft.com/en-us/azure/azure-functions/functions-networking-options?tabs=azure-portal"
-              }
-            },
-            {
-              "name": "configureZeroTrustNetworking",
-              "type": "Microsoft.Common.CheckBox",
-              "label": "Configure Zero Trust Networking",
-              "defaultValue": true
-            },
-            {
-              "name": "zeroTrustNetworkingTextBlock2",
-              "type": "Microsoft.Common.TextBlock",
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]",
-              "options": {
-                "link": {
-                  "label": "Microsoft Learn | Private Link Deployment in a Hub and Spoke Network",
-                  "uri": "https://learn.microsoft.com/en-us/azure/architecture/networking/guide/private-link-hub-spoke-network"
+              "name": "paasConnectivity",
+              "type": "Microsoft.Common.Section",
+              "label": "Connectivity",
+              "visible": true,
+              "elements": [
+                {
+                  "name": "scenario",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Connectivity scenario",
+                  "multiLine": true,
+                  "defaultValue": "Private connectivity",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Private connectivity",
+                        "value": "Private",
+                        "description": "Private endpoints with public access disabled. Requires private connectivity and DNS."
+                      },
+                      {
+                        "label": "Public endpoint - restricted access",
+                        "value": "Restricted",
+                        "description": "No private endpoints. Allow at least one IP/CIDR or eligible service-endpoint subnet."
+                      },
+                      {
+                        "label": "Public endpoint - unrestricted access",
+                        "value": "Public",
+                        "description": "No private endpoints. Public access from all networks; authentication still applies."
+                      },
+                      {
+                        "label": "Advanced configuration",
+                        "value": "Custom",
+                        "description": "Configure each service independently. Starts with private endpoints and restricted public access."
+                      }
+                    ]
+                  }
                 },
-                "text": "When deploying function app zero trust networking, you must select the subnet and Private DNS Zones required for DNS resolution. The available virtual networks are dynamically filtered according to the regions specified for the resource types in earlier configuration screens. The drop-down menus will present only the virtual networks, subnets, and Private DNS Zones that match your prior selections, ensuring that you can choose the appropriate resources for your Zero Trust implementation."
-              }
+                {
+                  "name": "ownershipInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "options": {
+                    "text": "Use one VNet for outbound integration and private endpoints. Existing Key Vault and monitoring networking are unchanged."
+                  }
+                }
+              ]
             },
             {
-              "name": "subnetsHeader",
-              "type": "Microsoft.Common.TextBlock",
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]",
-              "options": {
-                "text": "Subnets"
-              }
+              "name": "enableVnetIntegration",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Enable Function App outbound VNet integration",
+              "defaultValue": true,
+              "visible": "[not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]"
             },
             {
               "name": "virtualNetworksApi",
@@ -2808,21 +2881,21 @@
               "name": "virtualNetwork",
               "type": "Microsoft.Common.DropDown",
               "label": "Virtual Network",
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]",
+              "visible": "[or(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true)))]",
               "multiLine": true,
               "toolTip": "Select the virtual network to which the function app will be integrated. The list is filtered based on the subscription and location selected on the 'Deployment Basics' page.",
               "constraints": {
-                "allowedValues": "[map(filter(steps('infrastructure').virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}')))]",
+                "allowedValues": "[if(empty(steps('infrastructure').virtualNetworksApi.value), parse('[]'), map(filter(steps('infrastructure').virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
                 "required": true
               }
             },
             {
               "name": "subnetsApi",
-              "condition": "[not(empty(steps('infrastructure').virtualNetwork.id))]",
+              "condition": "[and(or(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true))), not(empty(steps('infrastructure').virtualNetwork.id)))]",
               "type": "Microsoft.Solutions.ArmApiControl",
               "request": {
                 "method": "GET",
-                "path": "[concat(steps('infrastructure').virtualNetwork.id, '/subnets?api-version=2022-05-01')]"
+                "path": "[concat(if(empty(steps('infrastructure').virtualNetwork.id), steps('basics').subscription.id, steps('infrastructure').virtualNetwork.id), '/subnets?api-version=2022-05-01')]"
               }
             },
             {
@@ -2832,198 +2905,528 @@
               "toolTip": "Select an existing subnet for function App Outbound access. This subnet must have a delegation for Microsoft.Web/serverFarms.",
               "constraints": {
                 "required": true,
-                "allowedValues": "[map(filter(steps('infrastructure').subnetsApi.value, (snet) => equals(first(map(snet.properties.delegations, (del) => del.properties.serviceName)), 'Microsoft.Web/serverFarms')), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}')))]"
+                "allowedValues": "[if(empty(steps('infrastructure').subnetsApi.value), parse('[]'), map(filter(steps('infrastructure').subnetsApi.value, (snet) => if(empty(snet.properties.delegations), false, not(empty(filter(snet.properties.delegations, (del) => equals(del.properties.serviceName, 'Microsoft.Web/serverFarms')))))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}'))))]"
               },
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]"
+              "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true))]"
             },
             {
-              "name": "functionAppPrivateEndpointSubnet",
-              "type": "Microsoft.Common.DropDown",
-              "label": "Function App Private Endpoint Subnet",
-              "toolTip": "Select the subnet for function app private endpoints (inbound access and storage account). This subnet must NOT have any delegations and must be different from the outbound subnet.",
-              "constraints": {
-                "required": true,
-                "allowedValues": "[map(filter(steps('infrastructure').subnetsApi.value, (snet) => and(empty(snet.properties.delegations), not(equals(snet.id, steps('infrastructure').functionAppOutboundSubnet)))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}')))]"
-              },
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]"
+              "name": "privateEndpointSubnets",
+              "type": "Microsoft.Common.Section",
+              "label": "Shared Private Endpoint Placement",
+              "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]",
+              "elements": [
+                {
+                  "name": "privateEndpointSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Private endpoint subnet",
+                  "defaultValue": "",
+                  "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]",
+                  "toolTip": "Choose an existing nondelegated subnet. Function outbound integration requires a separate delegated subnet.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').subnetsApi.value), parse('[]'), map(filter(steps('infrastructure').subnetsApi.value, (snet) => and(empty(snet.properties.delegations), not(equals(snet.id, steps('infrastructure').functionAppOutboundSubnet)))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}'))))]"
+                  }
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate with Azure Private DNS",
+                  "defaultValue": true,
+                  "visible": "[or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))]"
+                },
+                {
+                  "name": "externalDnsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "If Azure Private DNS integration is disabled, provide DNS records through your approved DNS or policy process. Private endpoints alone do not configure client name resolution."
+                  },
+                  "visible": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, false))]"
+                },
+                {
+                  "name": "privateDnsSubscription",
+                  "type": "Microsoft.Common.SubscriptionSelector",
+                  "resourceProviders": [
+                    "Microsoft.Network"
+                  ],
+                  "visible": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]"
+                },
+                {
+                  "name": "privateDnsZonesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true), not(empty(steps('infrastructure').privateEndpointSubnets.privateDnsSubscription.subscriptionId)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('infrastructure').privateEndpointSubnets.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                  }
+                },
+                {
+                  "name": "blobPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Blob private DNS zone",
+                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                },
+                {
+                  "name": "tablePrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Table private DNS zone",
+                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                },
+                {
+                  "name": "websitesPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Function App private DNS zone",
+                  "defaultValue": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('infrastructure').privateEndpointSubnets.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                }
+              ]
             },
             {
-              "name": "privateDNSZonesHeader",
-              "type": "Microsoft.Common.TextBlock",
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]",
-              "options": {
-                "text": "Private DNS Zones"
-              }
-            },
-            {
-              "name": "privateDNSZoneIntegrationTextBlock",
-              "type": "Microsoft.Common.TextBlock",
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]",
-              "options": {
-                "text": "To connect privately with your function app and private endpoints, you need DNS records. We recommend that you integrate your function app private endpoints with private DNS zones. If you select the checkbox below, you'll be asked to select the appropriate Private DNS Zone for each resource type deployed by this solution and the deployment will automatically create the Private DNS integration when creating the private endpoints. Alternatively, you can assign policies to private endpoints to automatically register the endpoints with the appropriate private DNS zones. Uncheck the box below if that is the method you are using.",
-                "link": {
-                  "label": "Learn more",
-                  "uri": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-overview#dns-configuration"
+              "name": "serviceEndpointVirtualNetworksApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[not(empty(steps('basics').subscription.id))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]",
+                "transforms": {
+                  "loaded": "`true`",
+                  "vnets": "sort_by(value, &name)",
+                  "subnets": "sort_by(value, &name)[].properties.subnets[]",
+                  "vnetRegions": "join('|', value[].join('=', [id, location]))",
+                  "nextLink": "nextLink"
                 }
               }
             },
             {
-              "name": "enablePrivateDNSIntegration",
-              "type": "Microsoft.Common.CheckBox",
-              "label": "Enable Private DNS Zone Integration",
-              "toolTip": "To connect privately with your private endpoint, you need a DNS record. Check this box to select the appropriate private DNS zones so that the deployment automatically integrates each private endpoint with Azure private DNS.",
-              "defaultValue": true,
-              "visible": "[steps('infrastructure').configureZeroTrustNetworking]"
-            },
-            {
-              "name": "privateDNSZonesSubscription",
-              "type": "Microsoft.Common.DropDown",
-              "label": "Private DNS Zone Subscription",
-              "placeholder": "",
-              "defaultValue": "[steps('basics').subscription.displayName]",
-              "toolTip": "Select the subscription that contains your Private DNS Zones.",
-              "constraints": {
-                "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":{\"displayName\":\"', sub.displayName, '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}')))]",
-                "required": true
-              },
-              "visible": "[and(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').enablePrivateDNSIntegration)]"
-            },
-            {
-              "name": "privateDNSZonesApi",
-              "condition": "[and(steps('infrastructure').enablePrivateDNSIntegration, not(empty(steps('infrastructure').privateDNSZonesSubscription)))]",
-              "type": "Microsoft.Solutions.ArmApiControl",
-              "request": {
-                "method": "GET",
-                "path": "[concat(steps('infrastructure').privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-              }
-            },
-            {
-              "name": "azureFunctionAppPrivateDnsZone",
-              "type": "Microsoft.Common.DropDown",
-              "defaultValue": "[first(map(filter(steps('infrastructure').privateDNSZonesApi.value, (zone) => or(startsWith(zone.name, 'privatelink.azurewebsites.'), startsWith(zone.name, 'privatelink.appservice.'))), (zone) => zone.name))]",
-              "visible": "[and(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').enablePrivateDNSIntegration)]",
-              "label": "Azure Function App",
-              "multiLine": true,
-              "toolTip": "Select the existing Private DNS Zone for Azure Function Apps",
-              "constraints": {
-                "allowedValues": "[map(filter(steps('infrastructure').privateDNSZonesApi.value, (zone) => or(startsWith(zone.name, 'privatelink.azurewebsites.'), startsWith(zone.name, 'privatelink.appservice.'))), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))]",
-                "required": true
-              }
-            },
-            {
-              "name": "azureBlobPrivateDnsZone",
-              "type": "Microsoft.Common.DropDown",
-              "defaultValue": "[first(map(filter(steps('infrastructure').privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))]",
-              "visible": "[and(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').enablePrivateDNSIntegration)]",
-              "label": "Azure Blob Storage",
-              "multiLine": true,
-              "toolTip": "Select the existing Private DNS Zone for Azure Blob Storage.",
-              "constraints": {
-                "allowedValues": "[map(filter(steps('infrastructure').privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))]",
-                "required": true
-              }
-            },
-            {
-              "name": "azureTablePrivateDnsZone",
-              "type": "Microsoft.Common.DropDown",
-              "defaultValue": "[first(map(filter(steps('infrastructure').privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => zone.name))]",
-              "visible": "[and(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').enablePrivateDNSIntegration)]",
-              "label": "Azure Table Storage",
-              "multiLine": true,
-              "toolTip": "Select the existing Private DNS Zone for Azure Table Storage.",
-              "constraints": {
-                "allowedValues": "[map(filter(steps('infrastructure').privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.table.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))]",
-                "required": true
-              }
-            },
-            {
-              "name": "paasPublicNetworkAccess",
-              "type": "Microsoft.Common.DropDown",
-              "label": "Public network access",
-              "defaultValue": "[if(steps('infrastructure').configureZeroTrustNetworking, 'Disabled', 'Enabled')]",
-              "toolTip": "Shared by the Function App and runtime storage independently of private endpoints and VNet integration. Existing Key Vault and monitoring access are unchanged.",
-              "constraints": {
-                "required": true,
-                "allowedValues": [
-                  {
-                    "label": "Disabled",
-                    "value": "Disabled"
+              "name": "storageServiceEndpointAccess",
+              "type": "Microsoft.Common.Section",
+              "label": "Runtime Storage Network Access",
+              "visible": true,
+              "elements": [
+                {
+                  "name": "storagePrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy Storage private endpoints",
+                  "defaultValue": true,
+                  "visible": "[if(and(true, or(equals(steps('infrastructure').paasConnectivity.scenario, 'Private'), equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'))), equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), false)]"
+                },
+                {
+                  "name": "storagePublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Public network access",
+                  "defaultValue": "Enabled with restrictions",
+                  "toolTip": "Applies to all Storage accounts created by this deployment. Existing or consumed accounts are not reconfigured.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Disabled",
+                        "value": "Disabled"
+                      },
+                      {
+                        "label": "Enabled with restrictions",
+                        "value": "EnabledWithRestrictions"
+                      },
+                      {
+                        "label": "Enabled",
+                        "value": "Enabled"
+                      }
+                    ]
                   },
-                  {
-                    "label": "Enabled with restrictions",
-                    "value": "EnabledWithRestrictions"
-                  },
-                  {
-                    "label": "Enabled",
-                    "value": "Enabled"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "permittedIPsInfo",
-              "type": "Microsoft.Common.TextBlock",
-              "options": {
-                "text": "Permitted IP Addresses / CIDR Ranges (optional)",
-                "style": "Heading"
-              },
-              "visible": "[equals(steps('infrastructure').paasPublicNetworkAccess, 'EnabledWithRestrictions')]"
-            },
-            {
-              "name": "permittedIPsDisabledInfo",
-              "type": "Microsoft.Common.TextBlock",
-              "visible": "[equals(steps('infrastructure').paasPublicNetworkAccess, 'Disabled')]",
-              "options": {
-                "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
-              }
-            },
-            {
-              "name": "permittedIPsRestrictedInfo",
-              "type": "Microsoft.Common.TextBlock",
-              "visible": "[equals(steps('infrastructure').paasPublicNetworkAccess, 'EnabledWithRestrictions')]",
-              "options": {
-                "text": "Allow the public IPv4 addresses or CIDR ranges below. Existing AzureCloud app/SCM access and trusted-service storage exceptions remain allowed."
-              }
-            },
-            {
-              "name": "permittedIPsEnabledInfo",
-              "type": "Microsoft.Common.TextBlock",
-              "visible": "[equals(steps('infrastructure').paasPublicNetworkAccess, 'Enabled')]",
-              "options": {
-                "text": "Public network access is allowed from all networks. Authentication and authorization still apply."
-              }
-            },
-            {
-              "name": "permittedIPs",
-              "type": "Microsoft.Common.EditableGrid",
-              "ariaLabel": "Permitted IP Addresses or CIDR Ranges",
-              "label": "Permitted IP Addresses / CIDR Ranges",
-              "visible": "[equals(steps('infrastructure').paasPublicNetworkAccess, 'EnabledWithRestrictions')]",
-              "constraints": {
-                "width": "Full",
-                "rows": {
-                  "count": {
-                    "min": 0,
-                    "max": 50
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), false)]"
+                },
+                {
+                  "name": "publicAccessDisabledInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled'), false)]",
+                  "options": {
+                    "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
                   }
                 },
-                "columns": [
-                  {
-                    "id": "ipAddress",
-                    "header": "IP Address or CIDR Range",
-                    "width": "1fr",
-                    "element": {
-                      "type": "Microsoft.Common.TextBox",
-                      "placeholder": "e.g. 203.0.113.10 or 203.0.113.0/24",
-                      "constraints": {
-                        "required": false,
-                        "regex": "^(\\d{1,3}\\.){3}\\d{1,3}(\\/\\d{1,2})?$",
-                        "validationMessage": "Enter a valid IPv4 address or CIDR range."
-                      }
-                    }
+                {
+                  "name": "publicAccessEnabledWithRestrictionsInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), false)]",
+                  "options": {
+                    "text": "Allow IP addresses, service-endpoint subnets, or both. Other public traffic is denied, subject to existing service exceptions."
                   }
-                ]
-              }
+                },
+                {
+                  "name": "publicAccessEnabledInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled'), false)]",
+                  "options": {
+                    "text": "Public network access is unrestricted. Stored IP and subnet rules do not limit traffic. Authentication is still required.",
+                    "style": "Warning"
+                  }
+                },
+                {
+                  "name": "noPrivateConnectivityWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Public access is disabled and this deployment is not creating private endpoints for this service. Provide an existing approved connectivity path before deploying."
+                  },
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), and(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled'), not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))), false)]"
+                },
+                {
+                  "name": "storageUnrestrictedPublicWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled'))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Public access is allowed from all networks. Authentication and authorization still apply."
+                  }
+                },
+                {
+                  "name": "requirements",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "Applies to all Storage accounts created by this deployment. Existing or consumed accounts are not reconfigured. Allow IP addresses, service-endpoint subnets, or both. This deployment never enables endpoints on existing subnets. Service endpoints use the public service endpoint, not a private IP."
+                  },
+                  "visible": "[and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'))]"
+                },
+                {
+                  "name": "storagePermittedIPs",
+                  "type": "Microsoft.Common.EditableGrid",
+                  "ariaLabel": "Permitted IP Addresses or CIDR Ranges",
+                  "label": "Permitted IP Addresses / CIDR Ranges",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), false)]",
+                  "constraints": {
+                    "width": "Full",
+                    "rows": {
+                      "count": {
+                        "min": 0,
+                        "max": 50
+                      }
+                    },
+                    "columns": [
+                      {
+                        "id": "ipAddress",
+                        "header": "IP Address or CIDR Range",
+                        "width": "1fr",
+                        "element": {
+                          "type": "Microsoft.Common.TextBox",
+                          "placeholder": "e.g. 203.0.113.10 or 203.0.113.0/24",
+                          "constraints": {
+                            "required": false,
+                            "regex": "^(\\d{1,3}\\.){3}\\d{1,3}(\\/\\d{1,2})?$",
+                            "validationMessage": "Enter a valid IPv4 address or CIDR range."
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "inventoryStatus",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "The subnet inventory has not loaded. If this persists, check the subscription and Microsoft.Network read permissions."
+                  },
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), not(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), false)]"
+                },
+                {
+                  "name": "inventoryPageWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The VNet API returned a partial inventory. Use a parameter-file deployment for subnets on later pages."
+                  },
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), not(empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.nextLink)), false)]"
+                },
+                {
+                  "name": "noEligibleSubnetsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true), empty(if(or(not(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))))), false)]",
+                  "options": {
+                    "style": "Info",
+                    "text": "No eligible service-endpoint subnets were returned. Check the endpoint configuration and region, or use approved IP/CIDR rules."
+                  }
+                },
+                {
+                  "name": "storageServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage access subnets",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Requires existing Microsoft.Storage in the storage region, or Microsoft.Storage.Global for cross-region access where supported. Applies only to storage accounts created by this deployment; existing topology ACLs remain additive. Select the Function outbound subnet here when it needs access to the Function's own storage; this does not update consumed profile-share ACLs.",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), false)]",
+                  "constraints": {
+                    "required": "[and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))))]",
+                    "allowedValues": "[if(or(not(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
+                  }
+                },
+                {
+                  "name": "emptyAllowlistWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Error",
+                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
+                  },
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(empty(if(empty(steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))), empty(if(empty(steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))))), false)]"
+                },
+                {
+                  "name": "outboundSubnetWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Error",
+                    "text": "Select the Function App outbound subnet in Storage access subnets. It must already have Microsoft.Storage for this region or a compatible Microsoft.Storage.Global endpoint. Deployment rejects a missing outbound subnet rule; IP rules do not replace it."
+                  },
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), equals(steps('infrastructure').enableVnetIntegration, true), not(empty(steps('infrastructure').functionAppOutboundSubnet)), not(contains(if(empty(steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), map(steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => toLower(id))), toLower(if(empty(steps('infrastructure').functionAppOutboundSubnet), '', steps('infrastructure').functionAppOutboundSubnet))))), false)]"
+                }
+              ]
+            },
+            {
+              "name": "functionAppServiceEndpointAccess",
+              "type": "Microsoft.Common.Section",
+              "label": "Function App Network Access",
+              "visible": true,
+              "elements": [
+                {
+                  "name": "functionAppPrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy Function App private endpoints",
+                  "defaultValue": true,
+                  "visible": "[if(and(true, or(equals(steps('infrastructure').paasConnectivity.scenario, 'Private'), equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'))), equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), false)]"
+                },
+                {
+                  "name": "functionAppPublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Public network access",
+                  "defaultValue": "Enabled with restrictions",
+                  "toolTip": "Applies to Function App inbound and SCM access. It does not configure outbound VNet integration or runtime Storage access.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Disabled",
+                        "value": "Disabled"
+                      },
+                      {
+                        "label": "Enabled with restrictions",
+                        "value": "EnabledWithRestrictions"
+                      },
+                      {
+                        "label": "Enabled",
+                        "value": "Enabled"
+                      }
+                    ]
+                  },
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), false)]"
+                },
+                {
+                  "name": "publicAccessDisabledInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled'), false)]",
+                  "options": {
+                    "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
+                  }
+                },
+                {
+                  "name": "publicAccessEnabledWithRestrictionsInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), false)]",
+                  "options": {
+                    "text": "Allow IP addresses, service-endpoint subnets, or both. Other public traffic is denied, subject to existing service exceptions."
+                  }
+                },
+                {
+                  "name": "publicAccessEnabledInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled'), false)]",
+                  "options": {
+                    "text": "Public network access is unrestricted. Stored IP and subnet rules do not limit traffic. Authentication is still required.",
+                    "style": "Warning"
+                  }
+                },
+                {
+                  "name": "noPrivateConnectivityWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Public access is disabled and this deployment is not creating private endpoints for this service. Provide an existing approved connectivity path before deploying."
+                  },
+                  "visible": "[if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), and(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled'), not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))), false)]"
+                },
+                {
+                  "name": "functionAppUnrestrictedPublicWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled'))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Public access is allowed from all networks. Authentication and authorization still apply."
+                  }
+                },
+                {
+                  "name": "privateEndpointRestrictionInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), false)]",
+                  "options": {
+                    "style": "Info",
+                    "text": "With a Function App private endpoint, restricted public access supports IP/CIDR rules, not Microsoft.Web subnet rules. At least one IP/CIDR is required."
+                  }
+                },
+                {
+                  "name": "requirements",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "Applies to Function App inbound and SCM access. It does not configure outbound VNet integration or runtime Storage access. Allow IP addresses, service-endpoint subnets, or both. This deployment never enables endpoints on existing subnets. Service endpoints use the public service endpoint, not a private IP."
+                  },
+                  "visible": "[and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'))]"
+                },
+                {
+                  "name": "operatorAccessInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "App and SCM share these restrictions. Allow the operator browser's public egress IP/CIDR, or a reachable Microsoft.Web service-endpoint subnet. Portal sign-in alone does not grant network access."
+                  },
+                  "visible": "[and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'))]"
+                },
+                {
+                  "name": "functionAppPrivateEndpointPermittedIPs",
+                  "type": "Microsoft.Common.EditableGrid",
+                  "ariaLabel": "Permitted IP Addresses or CIDR Ranges",
+                  "label": "Permitted public IP addresses / CIDR ranges",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), false)]",
+                  "constraints": {
+                    "width": "Full",
+                    "rows": {
+                      "count": {
+                        "min": 1,
+                        "max": 50
+                      }
+                    },
+                    "columns": [
+                      {
+                        "id": "ipAddress",
+                        "header": "IP Address or CIDR Range",
+                        "width": "1fr",
+                        "element": {
+                          "type": "Microsoft.Common.TextBox",
+                          "placeholder": "e.g. 203.0.113.10 or 203.0.113.0/24",
+                          "constraints": {
+                            "required": true,
+                            "regex": "^(\\d{1,3}\\.){3}\\d{1,3}(\\/\\d{1,2})?$",
+                            "validationMessage": "Enter a valid IPv4 address or CIDR range."
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "functionAppPermittedIPs",
+                  "type": "Microsoft.Common.EditableGrid",
+                  "ariaLabel": "Permitted IP Addresses or CIDR Ranges",
+                  "label": "Permitted IP Addresses / CIDR Ranges",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))), false)]",
+                  "constraints": {
+                    "width": "Full",
+                    "rows": {
+                      "count": {
+                        "min": 0,
+                        "max": 50
+                      }
+                    },
+                    "columns": [
+                      {
+                        "id": "ipAddress",
+                        "header": "IP Address or CIDR Range",
+                        "width": "1fr",
+                        "element": {
+                          "type": "Microsoft.Common.TextBox",
+                          "placeholder": "e.g. 203.0.113.10 or 203.0.113.0/24",
+                          "constraints": {
+                            "required": false,
+                            "regex": "^(\\d{1,3}\\.){3}\\d{1,3}(\\/\\d{1,2})?$",
+                            "validationMessage": "Enter a valid IPv4 address or CIDR range."
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "inventoryStatus",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "The subnet inventory has not loaded. If this persists, check the subscription and Microsoft.Network read permissions."
+                  },
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), not(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), false)]"
+                },
+                {
+                  "name": "inventoryPageWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The VNet API returned a partial inventory. Use a parameter-file deployment for subnets on later pages."
+                  },
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), not(empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.nextLink)), false)]"
+                },
+                {
+                  "name": "noEligibleSubnetsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true), empty(if(or(not(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Web')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))))), false)]",
+                  "options": {
+                    "style": "Info",
+                    "text": "No eligible service-endpoint subnets were returned. Check the endpoint configuration and region, or use approved IP/CIDR rules."
+                  }
+                },
+                {
+                  "name": "functionAppServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Function App inbound access subnets",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Requires existing Microsoft.Web. App/SCM inbound restrictions only, not outbound VNet integration. Select operator source subnets here; select outbound integration separately.",
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')))), false)]",
+                  "constraints": {
+                    "required": "[and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), empty(if(empty(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs)), parse('[]'), filter(map(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs), (item) => item.ipAddress), (ip) => not(empty(ip))))))]",
+                    "allowedValues": "[if(or(not(equals(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Web')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
+                  }
+                },
+                {
+                  "name": "emptyAllowlistWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Error",
+                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
+                  },
+                  "visible": "[if(and(true, equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), and(empty(if(empty(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs)), parse('[]'), filter(map(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs), (item) => item.ipAddress), (ip) => not(empty(ip))))), empty(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), parse('[]'), if(empty(steps('infrastructure').functionAppServiceEndpointAccess.functionAppServiceEndpointSubnets), parse('[]'), filter(steps('infrastructure').functionAppServiceEndpointAccess.functionAppServiceEndpointSubnets, (id) => not(empty(id))))))), false)]"
+                }
+              ]
             }
           ]
         },
@@ -3403,7 +3806,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
-                    "text": "Per-app names use the host-pool identifier plus shr. Function App and storage names share a six-character hash. Names are not shortened automatically. With default CAF naming in a three-character region, storage leaves seven alphanumeric characters for the host-pool identifier before shr. Use a storage name override when the full generated name would exceed 24 characters. Hosting plans use the shared shr purpose; select an existing plan to reuse it."
+                    "text": "Per-app names use the host-pool identifier plus shr. App and Storage share a six-character hash. If generated Storage exceeds 24 characters, only its readable identifier is compacted and both names use a full-identifier-aware hash. Already-valid names and explicit overrides are unchanged. For existing infrastructure, retain its names with overrides if compaction changes the generated pair. Hosting plans use the shared shr purpose."
                   }
                 },
                 {
@@ -3651,14 +4054,7 @@
         "zoneRedundant": "[if(not(steps('infrastructure').useExistingHostingPlan), steps('infrastructure').zoneRedundant, false)]",
         "keyManagementStorageAccounts": "[steps('infrastructure').keyManagementStorageAccounts]",
         "encryptionKeyVaultResourceId": "[if(contains(steps('infrastructure').keyManagementStorageAccounts, 'Customer'), steps('infrastructure').encryptionKeyVault, '')]",
-        "privateEndpoint": "[steps('infrastructure').configureZeroTrustNetworking]",
-        "functionAppDelegatedSubnetResourceId": "[if(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').functionAppOutboundSubnet, '')]",
-        "privateEndpointSubnetResourceId": "[if(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').functionAppPrivateEndpointSubnet, '')]",
-        "azureFunctionAppPrivateDnsZoneResourceId": "[if(and(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').enablePrivateDNSIntegration), steps('infrastructure').azureFunctionAppPrivateDnsZone, '')]",
-        "azureBlobPrivateDnsZoneResourceId": "[if(and(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').enablePrivateDNSIntegration), steps('infrastructure').azureBlobPrivateDnsZone, '')]",
-        "azureTablePrivateDnsZoneResourceId": "[if(and(steps('infrastructure').configureZeroTrustNetworking, steps('infrastructure').enablePrivateDNSIntegration), steps('infrastructure').azureTablePrivateDnsZone, '')]",
-        "permittedIPs": "[filter(map(steps('infrastructure').permittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))]",
-        "paasPublicNetworkAccess": "[steps('infrastructure').paasPublicNetworkAccess]",
+        "functionAppDelegatedSubnetResourceId": "[if(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').enableVnetIntegration, true)), if(empty(steps('infrastructure').functionAppOutboundSubnet), '', steps('infrastructure').functionAppOutboundSubnet), '')]",
         "identitySolution": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.machineIdentity, if(or(equals(steps('basics').hostPoolProps.properties.hostPoolType, 'Personal'), not(and(equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').configureSessionHosts))), 'EntraId', steps('userProfiles').userIdentity))]",
         "domainName": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.domainName, '')]",
         "ouPath": "[if(or(equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'), equals(steps('hosts').identity.machineIdentity, 'EntraDomainServices')), steps('hosts').identity.ouPath, '')]",
@@ -3691,10 +4087,12 @@
         "sessionHostCustomizations": "[if(steps('hosts').customizations.addCustomScripts, steps('hosts').customizations.customScripts, parse('[]'))]",
         "fslogixConfigureSessionHosts": "[if(equals(steps('basics').hostPoolProps.properties.hostPoolType, 'Personal'), false, steps('userProfiles').configureSessionHosts)]",
         "fslogixContainerType": "[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').fslogixContainerType, 'ProfileContainer')]",
-        "fslogixSizeInMBs": "[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').sizeInMBs, 30720)]",
+        "fslogixSizeInMBs": "[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').sizeInMBs, 30000)]",
         "fslogixStorageService": "[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').storageService, 'AzureFiles')]",
-        "fslogixLocalStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles')), steps('userProfiles').azureFiles.existingLocalStorageAccounts, parse('[]'))]",
-        "fslogixRemoteStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache')), steps('userProfiles').azureFiles.existingRemoteStorageAccounts, parse('[]'))]",
+        "fslogixLocalProfileStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles')), steps('userProfiles').azureFiles.existingLocalStorageAccounts, parse('[]'))]",
+        "fslogixLocalOfficeStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'Office')), steps('userProfiles').azureFiles.existingLocalOfficeStorageAccounts, parse('[]'))]",
+        "fslogixRemoteProfileStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache')), steps('userProfiles').azureFiles.existingRemoteStorageAccounts, parse('[]'))]",
+        "fslogixRemoteOfficeStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'Office'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache')), steps('userProfiles').azureFiles.existingRemoteOfficeStorageAccounts, parse('[]'))]",
         "fslogixLocalNetAppVolumeResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureNetAppFiles')), if(contains(steps('userProfiles').fslogixContainerType, 'OfficeContainer'), steps('userProfiles').azureNetAppFiles.localVolumes, parse(concat('[\"', steps('userProfiles').azureNetAppFiles.localVolumes, '\"]'))), parse('[]'))]",
         "fslogixRemoteNetAppVolumeResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureNetAppFiles'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache')), if(contains(steps('userProfiles').fslogixContainerType, 'OfficeContainer'), coalesce(steps('userProfiles').azureNetAppFiles.remoteVolumes, parse('[]')), if(not(empty(coalesce(steps('userProfiles').azureNetAppFiles.remoteVolumes, ''))), parse(concat('[\"', steps('userProfiles').azureNetAppFiles.remoteVolumes, '\"]')), parse('[]'))), parse('[]'))]",
         "fslogixOSSGroups": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('hosts').identity.machineIdentity, 'DomainServices'), equals(steps('userProfiles').azureFiles.shardingOption, 'ShardOSS')), map(steps('userProfiles').azureFiles.userGroupPickerBlade.selectedObjects, (group) => group.displayName), parse('[]'))]",
@@ -3716,7 +4114,10 @@
         "virtualMachineDiskNameConv": "[if(empty(steps('basics').hostsRGProps.tags.virtualMachineDiskNameConv), steps('advanced').sessionHostNaming.diskNameConvOverride, steps('basics').hostsRGProps.tags.virtualMachineDiskNameConv)]",
         "virtualMachineNicNameConv": "[if(empty(steps('basics').hostsRGProps.tags.virtualMachineNicNameConv), steps('advanced').sessionHostNaming.networkInterfaceNameConvOverride, steps('basics').hostsRGProps.tags.virtualMachineNicNameConv)]",
         "availabilitySetNameConv": "[if(empty(steps('basics').hostsRGProps.tags.availabilitySetNameConv), steps('advanced').sessionHostNaming.availabilitySetNameConvOverride, steps('basics').hostsRGProps.tags.availabilitySetNameConv)]",
-        "tags": "[steps('advanced').tagsSection.tags]"
+        "tags": "[steps('advanced').tagsSection.tags]",
+        "paasNetworking": "[parse(concat('{\"publicNetworkAccess\":', string(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), ',\"privateEndpoint\":', string(or(equals(steps('infrastructure').paasConnectivity.scenario, 'Private'), equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'))), ',\"storage\":', string(if(true, parse(concat('{\"publicNetworkAccess\":', string(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), if(empty(steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess), 'Disabled', steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled')))), ',\"privateEndpoint\":', string(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), ',\"permittedIPs\":', string(if(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), if(empty(steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]'))), ',\"serviceEndpointSubnetResourceIds\":', string(if(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), if(empty(steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))), '}')), parse('{}'))), ',\"functionApp\":', string(if(true, parse(concat('{\"publicNetworkAccess\":', string(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), if(empty(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess), 'Disabled', steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled')))), ',\"privateEndpoint\":', string(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), ',\"permittedIPs\":', string(if(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), if(empty(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs)), parse('[]'), filter(map(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs, steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs), (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]'))), ',\"serviceEndpointSubnetResourceIds\":', string(if(equals(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess, if(equals(steps('infrastructure').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('infrastructure').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), if(empty(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), parse('[]'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppServiceEndpointSubnets)), parse('[]'), filter(if(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), parse('[]'), steps('infrastructure').functionAppServiceEndpointAccess.functionAppServiceEndpointSubnets), (id) => not(empty(id)))), parse('[]'))), '}')), parse('{}'))), '}'))]",
+        "privateEndpointSubnetResourceIds": "[parse(concat('{\"sharedResources\":', string(if(or(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private'))), if(empty(steps('infrastructure').privateEndpointSubnets.privateEndpointSubnet.id), '', steps('infrastructure').privateEndpointSubnets.privateEndpointSubnet.id), '')), '}'))]",
+        "privateDnsZoneResourceIds": "[parse(concat('{\"blob\":', string(if(and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true)), if(empty(steps('infrastructure').privateEndpointSubnets.blobPrivateDnsZone), '', steps('infrastructure').privateEndpointSubnets.blobPrivateDnsZone), '')), ',\"table\":', string(if(and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true)), if(empty(steps('infrastructure').privateEndpointSubnets.tablePrivateDnsZone), '', steps('infrastructure').privateEndpointSubnets.tablePrivateDnsZone), '')), ',\"websites\":', string(if(and(if(equals(steps('infrastructure').paasConnectivity.scenario, 'Custom'), equals(steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint, true), equals(steps('infrastructure').paasConnectivity.scenario, 'Private')), equals(steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration, true)), if(empty(steps('infrastructure').privateEndpointSubnets.websitesPrivateDnsZone), '', steps('infrastructure').privateEndpointSubnets.websitesPrivateDnsZone), '')), '}'))]"
       },
       "kind": "Subscription",
       "location": "[steps('basics').location.name]",

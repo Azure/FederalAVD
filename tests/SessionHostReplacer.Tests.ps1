@@ -11,9 +11,9 @@ BeforeAll {
     $namingPath = Join-Path $repoRoot 'deployments\shared\modules\orchestration\naming\internal.bicep'
     $workbookModulePath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\modules\workBook\workbook.bicep'
     $workbookTemplatePath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\modules\workBook\workbookTemplate.json'
-    $configurationScriptPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\Set-SessionHostReplacerConfiguration.ps1'
-    $rollbackScriptPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\Invoke-SessionHostRollback.ps1'
-    $functionAppModulePath = Join-Path $repoRoot 'deployments\shared\modules\resourceModules\functionApp\functionApp.bicep'
+    $configurationScriptPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1'
+    $rollbackScriptPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\tools\Invoke-SessionHostRollback.ps1'
+    $functionAppModulePath = Join-Path $repoRoot 'deployments\shared\modules\orchestration\functionApp\functionApp.bicep'
 }
 
 Describe 'Session Host Replacer Portal initialization' {
@@ -31,12 +31,99 @@ Describe 'Session Host Replacer Portal initialization' {
             Should -Be ($policy.defaults | ConvertTo-Json -Compress)
     }
 
-    It 'keeps public access bound to the required selection instead of masking an uninitialized form' {
+    It 'keeps networking bound to the required scenario and independent custom selections' {
         $infrastructure = $form.view.properties.steps | Where-Object name -eq 'infrastructure'
-        $mode = $infrastructure.elements | Where-Object name -eq 'paasPublicNetworkAccess'
-        $mode.constraints.required | Should -Be $true
-        $form.view.outputs.parameters.paasPublicNetworkAccess |
-            Should -Be "[steps('infrastructure').paasPublicNetworkAccess]"
+        $scenario = ($infrastructure.elements | Where-Object name -eq paasConnectivity).elements |
+            Where-Object name -eq scenario
+        $scenario.constraints.required | Should -BeTrue
+        $scenario.defaultValue | Should -Be 'Private connectivity'
+        $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasPublicNetworkAccess'
+        $form.view.outputs.parameters.paasNetworking | Should -Match 'paasConnectivity\.scenario'
+        foreach ($family in @('storage', 'functionApp')) {
+            $mode = ($infrastructure.elements | Where-Object name -eq "${family}ServiceEndpointAccess").elements |
+                Where-Object name -eq "${family}PublicNetworkAccess"
+            $mode.constraints.required | Should -BeTrue
+            $form.view.outputs.parameters.paasNetworking | Should -Match "${family}ServiceEndpointAccess\.${family}PublicNetworkAccess"
+        }
+    }
+}
+
+Describe 'Session Host Replacer outbound Storage authorization' {
+    BeforeAll {
+        $source = Get-Content -LiteralPath $bicepPath -Raw
+        $expression = [regex]::Match($source, '(?ms)^var storageServiceEndpointSubnetResourceIds = (.*?)\r?\nvar storagePrivateEndpoint').Groups[1].Value.Trim()
+        if (-not $expression) { throw 'Replacer outbound Storage validation expression was not found.' }
+        $command = Get-Command bicep -ErrorAction SilentlyContinue
+        $configRoot = if ($env:AZURE_CONFIG_DIR) { $env:AZURE_CONFIG_DIR } else { Join-Path $HOME '.azure' }
+        $binaryName = if ($env:OS -eq 'Windows_NT') { 'bicep.exe' } else { 'bicep' }
+        $bicep = if ($command) { $command.Source } else { Join-Path $configRoot "bin\$binaryName" }
+        if (-not (Test-Path -LiteralPath $bicep)) { throw 'Bicep CLI is required for outbound Storage authorization tests.' }
+        [IO.File]::WriteAllText((Join-Path $TestDrive 'bicepconfig.json'), '{"experimentalFeaturesEnabled":{"localDeploy":true}}')
+        $fixture = @"
+targetScope = 'local'
+param storagePublicNetworkAccess string = 'EnabledWithRestrictions'
+param storagePrivateEndpoint bool = false
+param functionAppDelegatedSubnetResourceId string = '/outbound'
+param allowedSubnets string[] = []
+var resolvedNetworking = {
+  storage: {
+    serviceEndpointSubnetResourceIds: allowedSubnets
+  }
+}
+var validatedSubnets = $expression
+output encodedResults string = base64(string(validatedSubnets))
+"@
+        [IO.File]::WriteAllText((Join-Path $TestDrive 'outbound.bicep'), $fixture)
+        function Invoke-ReplacerOutboundParameters($Mode, $PrivateEndpoint, $Outbound, $Allowed) {
+            $subnets = ($Allowed | ForEach-Object { "'$_'" }) -join ', '
+            $parameters = @"
+using './outbound.bicep'
+param storagePublicNetworkAccess = '$Mode'
+param storagePrivateEndpoint = $($PrivateEndpoint.ToString().ToLowerInvariant())
+param functionAppDelegatedSubnetResourceId = '$Outbound'
+param allowedSubnets = [$subnets]
+"@
+            $path = Join-Path $TestDrive "outbound-$([guid]::NewGuid().ToString('N')).bicepparam"
+            [IO.File]::WriteAllText($path, $parameters)
+            $raw = @(& $bicep local-deploy $path --format Json 2>&1)
+            [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $raw -join [Environment]::NewLine }
+        }
+    }
+
+    It 'preserves explicit subnet rules for <Name>' -TestCases @(
+        @{ Name = 'authorized outbound'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $false; Outbound = '/outbound'; Allowed = @('/other', '/outbound') }
+        @{ Name = 'case and whitespace differences'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $false; Outbound = ' /OUTBOUND '; Allowed = @(' /outbound ') }
+        @{ Name = 'private Storage path'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $true; Outbound = '/outbound'; Allowed = @('/other') }
+        @{ Name = 'disabled public access'; Mode = 'Disabled'; PrivateEndpoint = $false; Outbound = '/outbound'; Allowed = @() }
+        @{ Name = 'unrestricted public access'; Mode = 'Enabled'; PrivateEndpoint = $false; Outbound = '/outbound'; Allowed = @() }
+        @{ Name = 'no outbound integration'; Mode = 'EnabledWithRestrictions'; PrivateEndpoint = $false; Outbound = ''; Allowed = @('/other') }
+    ) {
+        param($Name, $Mode, $PrivateEndpoint, $Outbound, $Allowed)
+        $result = Invoke-ReplacerOutboundParameters $Mode $PrivateEndpoint $Outbound $Allowed
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $encoded = ($result.Output | ConvertFrom-Json).outputs.encodedResults
+        $actual = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded)) | ConvertFrom-Json -NoEnumerate
+        ($actual | ConvertTo-Json -Compress -AsArray) | Should -Be ($Allowed | ConvertTo-Json -Compress -AsArray)
+    }
+
+    It 'rejects <Name> without silently adding the outbound subnet' -TestCases @(
+        @{ Name = 'empty subnet rules'; Allowed = @() }
+        @{ Name = 'unrelated subnet rules'; Allowed = @('/other') }
+        @{ Name = 'similarly prefixed subnet'; Allowed = @('/outbound-other') }
+    ) {
+        param($Name, $Allowed)
+        $result = Invoke-ReplacerOutboundParameters 'EnabledWithRestrictions' $false '/outbound' $Allowed
+        $result.ExitCode | Should -Not -Be 0
+        ($result.Output -replace '\s+', ' ') | Should -Match 'paasNetworking\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
+    }
+
+    It 'passes validated Storage rules while leaving Function App inbound rules independent' {
+        $arm = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
+        $arm.resources.functionApp.properties.parameters.storageServiceEndpointSubnetResourceIds.value |
+            Should -BeExactly "[variables('storageServiceEndpointSubnetResourceIds')]"
+        $arm.variables.storageServiceEndpointSubnetResourceIds | Should -Match 'must include functionAppDelegatedSubnetResourceId'
+        $arm.variables.functionAppServiceEndpointSubnetResourceIds |
+            Should -BeExactly "[variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds]"
     }
 }
 
@@ -122,7 +209,7 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         $selector.constraints.required | Should -Be $true
     }
 
-    It 'places the replacer RG first on Infrastructure with its hidden API dependency before it' {
+    It 'keeps RG lookup before its selector and places VNet integration with networking' {
         $infrastructure.elements[0].name | Should -Be 'resourceGroupsApi'
         $visibleControls = @($infrastructure.elements | Where-Object {
             $_.type -ne 'Microsoft.Solutions.ArmApiControl' -and $_.visible -ne $false
@@ -130,6 +217,9 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         $visibleControls[0].name | Should -Be 'functionAppResourceGroup'
         $visibleControls[1].name | Should -Be 'functionAppResourceGroupInfo'
         $visibleControls[2].name | Should -Be 'powerShellVersion'
+        $names = @($infrastructure.elements.name)
+        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeGreaterThan ([array]::IndexOf($names, 'paasConnectivity'))
+        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeLessThan ([array]::IndexOf($names, 'virtualNetwork'))
     }
 
     It 'offers existing deployment-subscription groups without constraining their metadata location' {
@@ -366,7 +456,7 @@ Describe 'Session Host Replacer maintenance request contract' {
     }
 
     It 'provides a guarded scheduling command that preserves unrelated app settings' {
-        $scriptPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\Start-SessionHostMaintenanceReplacement.ps1'
+        $scriptPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\tools\Start-SessionHostMaintenanceReplacement.ps1'
         $tokens = $null
         $errors = $null
         [System.Management.Automation.Language.Parser]::ParseFile(
@@ -421,157 +511,64 @@ Describe 'Session Host Replacer shutdown retention form behavior' {
     }
 }
 
-Describe 'Session Host Maintenance portal operation' {
+Describe 'Session Host Maintenance script-only operation' {
     BeforeAll {
-        $operationRoot = Join-Path $repoRoot 'deployments\add-ons\sessionHostMaintenance'
-        $operationBicep = Get-Content -LiteralPath (Join-Path $operationRoot 'main.bicep') -Raw
-        $operationModule = Get-Content -LiteralPath (Join-Path $operationRoot 'modules\updateMaintenanceRequest.bicep') -Raw
-        $operationForm = Get-Content -LiteralPath (Join-Path $operationRoot 'uiFormDefinition.json') -Raw | ConvertFrom-Json
         $publisher = Get-Content -LiteralPath (Join-Path $repoRoot 'tools\New-TemplateSpecs.ps1') -Raw
         $workbook = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\modules\workBook\workbookTemplate.json') -Raw | ConvertFrom-Json
     }
 
-    It 'targets an existing Function App without redeploying the replacer' {
-        $operationBicep | Should -Not -Match "targetScope = 'subscription'"
-        $operationBicep | Should -Match "toLower\(functionAppResourceGroupId\) == toLower\(resourceGroup\(\)\.id\)"
-        $operationBicep | Should -Match 'functionAppResourceId must identify a Function App in the deployment resource group'
-        $operationModule | Should -Match "resource functionApp 'Microsoft.Web/sites@.*' existing"
-        $operationModule | Should -Match "resource appSettings 'Microsoft.Web/sites/config@.*'"
-        $operationModule | Should -Not -Match "resource functionApp 'Microsoft.Web/sites@.*' ="
-    }
-
-    It 'preserves unrelated app settings and changes only the maintenance request' {
-        $operationModule | Should -Match "list\('\$\{functionApp.id\}/config/appsettings'"
-        $operationModule | Should -Match 'properties: union\(existingAppSettings, \{'
-        $operationModule | Should -Match 'MaintenanceRequest: validationPassed \? string\(maintenanceRequest\)'
-    }
-
-    It 'fails closed for unsafe configuration and replacement attempts' {
-        $operationModule | Should -Match "replacementMode != 'DeleteFirst'"
-        $operationModule | Should -Match '!empty\(existingMaintenanceRequest\) && !replaceExistingRequest'
-        $operationModule | Should -Match '!forceSignOut'
-        $operationModule | Should -Match '!allowFullPoolOutage'
-        $operationModule | Should -Match '!confirmNoShutdownRetention'
-        $operationModule | Should -Match 'isEntraJoined && !removeEntraDevice'
-        $operationModule | Should -Match 'configuredImageDefinitionResourceId'
-        $operationModule | Should -Match 'approvedImageDefinitionResourceId'
-        $operationModule | Should -Match 'does not match the replacer configuration'
-    }
-
-    It 'emits the runtime maintenance request contract' {
-        $requestBlock = [regex]::Match(
-            $operationModule,
-            '(?s)var maintenanceRequest = \{(?<Body>.*?)\r?\n\}'
-        ).Groups['Body'].Value
-        @(
-            [regex]::Matches($requestBlock, '(?m)^\s{2}([A-Za-z][A-Za-z0-9]+):') |
-                ForEach-Object { $_.Groups[1].Value }
-        ) | Should -Be @(
-            'requestId'
-            'approvedImageVersion'
-            'scheduledDateTimeUtc'
-            'windowDurationMinutes'
-            'maxVmsRemoved'
-            'logOffDelayMinutes'
-            'logOffMessage'
-            'forceSignOut'
-            'allowFullPoolOutage'
-        )
-    }
-
-    It 'keeps Form View outputs aligned with operation parameters' {
-        $formParameterNames = @($operationForm.view.outputs.parameters.PSObject.Properties.Name)
-        $templateParameterNames = @(
-            [regex]::Matches($operationBicep, '(?m)^param\s+([A-Za-z0-9_]+)\s+') |
-                ForEach-Object { $_.Groups[1].Value }
-        )
-
-        foreach ($parameterName in $formParameterNames) {
-            @($templateParameterNames -contains $parameterName) | Should -Be $true
+    It 'keeps all operator scripts under tools and out of the runtime folder' {
+        $root = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer'
+        $names = @('Invoke-SessionHostRollback.ps1', 'Repair-SessionHostReplacerOperation.ps1',
+            'Set-GraphPermissions.ps1', 'Set-SessionHostReplacerConfiguration.ps1',
+            'Start-SessionHostMaintenanceReplacement.ps1')
+        foreach ($name in $names) {
+            Test-Path -LiteralPath (Join-Path $root "tools\$name") | Should -BeTrue
+            Test-Path -LiteralPath (Join-Path $root $name) | Should -BeFalse
+            Test-Path -LiteralPath (Join-Path $root "functions\$name") | Should -BeFalse
         }
-        foreach ($requiredParameterName in @(
-            'functionAppResourceId'
-            'approvedImageDefinitionResourceId'
-            'approvedImageVersion'
-            'scheduledDateTimeUtc'
-            'forceSignOut'
-            'allowFullPoolOutage'
-            'confirmNoShutdownRetention'
-        )) {
-            @($formParameterNames -contains $requiredParameterName) | Should -Be $true
+        $guidance = ($workbook.items | Where-Object name -EQ 'configuration-page').content.items |
+            Where-Object name -EQ 'config-management-guidance'
+        $guidance.content.json | Should -Match 'tools/Set-SessionHostReplacerConfiguration\.ps1'
+        $guidance.content.json | Should -Match 'tools/Start-SessionHostMaintenanceReplacement\.ps1'
+    }
+
+    It 'does not publish the retired maintenance add-on' {
+        foreach ($file in @('main.bicep', 'main.json', 'uiFormDefinition.json')) {
+            Test-Path -LiteralPath (Join-Path $repoRoot "deployments\add-ons\sessionHostMaintenance\$file") | Should -BeFalse
         }
-        $operationForm.view.outputs.kind | Should -Be 'ResourceGroup'
+        $publisher | Should -Not -Match "Purpose = 'session-host-maintenance'"
+        $publisher | Should -Not -Match "FolderName = 'sessionHostMaintenance'"
     }
 
-    It 'queries tagged replacer Function Apps and derives resource-group deployment scope' {
-        $targetStep = $operationForm.view.properties.steps |
-            Where-Object { $_.name -eq 'target' }
-        $subscriptionsApi = $targetStep.elements |
-            Where-Object { $_.name -eq 'subscriptionsApi' }
-        $functionAppsApi = $targetStep.elements |
-            Where-Object { $_.name -eq 'functionAppsApi' }
-        $functionApp = $targetStep.elements |
-            Where-Object { $_.name -eq 'functionApp' }
-
-        $subscriptionsApi.request.path | Should -Match '^/subscriptions\?api-version='
-        $functionAppsApi.request.path | Should -Match '/providers/Microsoft.Web/sites\?api-version='
-        $functionApp.type | Should -Be 'Microsoft.Common.DropDown'
-        $functionApp.constraints.allowedValues | Should -Match 'cm-resource-parent'
-        $functionApp.constraints.allowedValues | Should -Match 'microsoft\.desktopvirtualization/hostpools'
-        $functionApp.constraints.allowedValues | Should -Match 'resourceGroupId'
-        $operationForm.view.outputs.resourceGroupId |
-            Should -Be "[steps('target').functionApp.resourceGroupId]"
-        $operationForm.view.outputs.location |
-            Should -Be "[steps('target').functionApp.location]"
+    It 'retains the existing manual drain and restore script' {
+        $scriptPath = Join-Path $repoRoot 'deployments\Set-SessionHostMaintenanceMode.ps1'
+        $tokens = $null
+        $errors = $null
+        [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors) | Out-Null
+        $errors.Count | Should -Be 0
+        $script = Get-Content -LiteralPath $scriptPath -Raw
+        $script | Should -Match "ValidateSet\('Drain', 'Restore'\)"
+        $script | Should -Match 'Update-AzWvdSessionHost'
+        $script | Should -Match 'Update-AzTag'
+        $script | Should -Not -Match 'MaintenanceRequest|Remove-AzVM|Remove-AzWvdSessionHost'
     }
 
-    It 'reads the configured image definition and lists approved gallery versions' {
-        $targetStep = $operationForm.view.properties.steps | Where-Object { $_.name -eq 'target' }
-        $scheduleStep = $operationForm.view.properties.steps | Where-Object { $_.name -eq 'schedule' }
-        $settingsApi = $targetStep.elements | Where-Object { $_.name -eq 'functionAppSettingsApi' }
-        $versionsApi = $scheduleStep.elements | Where-Object { $_.name -eq 'imageVersionsApi' }
-        $galleryVersion = $scheduleStep.elements | Where-Object { $_.name -eq 'approvedGalleryImageVersion' }
-
-        $settingsApi.request.method | Should -Be 'POST'
-        $settingsApi.request.path | Should -Match '/config/appsettings/list\?api-version='
-        $versionsApi.request.method | Should -Be 'GET'
-        $versionsApi.request.path | Should -Match '/versions\?api-version=2024-03-03'
-        $versionsApi.request.path | Should -Match 'SessionHostParameters'
-        $versionsApi.request.transforms.list | Should -Match 'excludeFromLatest'
-        $galleryVersion.type | Should -Be 'Microsoft.Common.DropDown'
-        $galleryVersion.constraints.allowedValues | Should -Be "[steps('schedule').imageVersionsApi.transformed.list]"
-        $operationForm.view.outputs.parameters.approvedImageDefinitionResourceId |
-            Should -Match 'SessionHostParameters'
-    }
-
-    It 'requires destructive authorizations in the form and template' {
-        $allElements = @($operationForm.view.properties.steps.elements)
-        foreach ($controlName in @('forceSignOut', 'allowFullPoolOutage', 'confirmNoShutdownRetention')) {
-            $control = $allElements | Where-Object { $_.name -eq $controlName }
-            $control.type | Should -Be 'Microsoft.Common.CheckBox'
-            $control.constraints.required | Should -Be $true
+    It 'documents script scheduling without a retired Template Spec link' {
+        $configurationPage = $workbook.items | Where-Object name -EQ 'configuration-page'
+        $configurationPage.content.items.name | Should -Not -Contain 'maintenance-scheduler-parameters'
+        $configurationPage.content.items.name | Should -Not -Contain 'maintenance-scheduler-link'
+        $guidance = ($configurationPage.content.items | Where-Object name -EQ 'config-management-guidance').content.json
+        $guidance | Should -Match 'Start-SessionHostMaintenanceReplacement\.ps1'
+        $guidance | Should -Match 'Set-SessionHostMaintenanceMode\.ps1'
+        $guidance | Should -Match 'No separate maintenance Template Spec is required'
+        foreach ($path in @('docs\session-host-replacer.md', 'deployments\add-ons\sessionHostReplacer\README.md')) {
+            $documentation = Get-Content -LiteralPath (Join-Path $repoRoot $path) -Raw
+            $documentation | Should -Not -Match '[/\\]sessionHostMaintenance[/\\]'
+            foreach ($scriptName in @('Start-SessionHostMaintenanceReplacement.ps1', 'Set-SessionHostMaintenanceMode.ps1')) {
+                $documentation | Should -Match ([regex]::Escape($scriptName))
+            }
         }
-    }
-
-    It 'publishes and links the separate maintenance operation' {
-        $publisher | Should -Match "Purpose = 'session-host-maintenance'"
-        $publisher | Should -Match "FolderName = 'sessionHostMaintenance'"
-
-        $configurationPage = $workbook.items | Where-Object { $_.name -eq 'configuration-page' }
-        $parameters = $configurationPage.content.items |
-            Where-Object { $_.name -eq 'maintenance-scheduler-parameters' } |
-            Select-Object -ExpandProperty content |
-            Select-Object -ExpandProperty parameters
-        ($parameters | Where-Object { $_.name -eq 'MaintenanceTemplateSpec' }).query |
-            Should -Match 'Schedule AVD Session Host Maintenance'
-
-        $link = $configurationPage.content.items |
-            Where-Object { $_.name -eq 'maintenance-scheduler-link' }
-        $link.content.version | Should -Be 'LinkItem/1.0'
-        $link.content.style | Should -Be 'toolbar'
-        $link.content.links[0].cellValue | Should -Be '{MaintenanceTemplateSpec}'
-        $link.content.links[0].linkTarget | Should -Be 'ResourceOverview'
-        $link.content.links[0].style | Should -Be 'primary'
     }
 }
 
@@ -765,9 +762,12 @@ Describe 'Session Host Replacer scaling-aware readiness' {
             param (
                 [array] $SessionHosts,
                 $ScalingPlanTarget,
-                [switch] $ReadOnly
+                [switch] $ReadOnly,
+                [string[]] $RequiredHostNames
             )
 
+            $scope = @{}
+            if ($PSBoundParameters.ContainsKey('RequiredHostNames')) { $scope.RequiredHostNames = $RequiredHostNames }
             Test-NewSessionHostsAvailable `
                 -ARMToken 'test-token' `
                 -SessionHosts $SessionHosts `
@@ -776,7 +776,7 @@ Describe 'Session Host Replacer scaling-aware readiness' {
                 -TagScalingPlanExclusionTag 'ScalingPlanExclusion' `
                 -TagValidatedImage 'AutoReplaceValidatedImage' `
                 -ReadOnly:$ReadOnly `
-                -ResourceManagerUri 'https://management.azure.com'
+                -ResourceManagerUri 'https://management.azure.com' @scope
         }
     }
 
@@ -799,6 +799,49 @@ Describe 'Session Host Replacer scaling-aware readiness' {
         $result.TotalNewHosts | Should -Be 0
         $result.AvailablePercentage | Should -Be 0
         $result.Message | Should -Be 'No latest-image hosts are available to verify'
+    }
+
+    It 'validates the actual replacement cohort without requiring same-image original hosts online' {
+        $original = New-ReadinessHost -Index 1 -Status Shutdown
+        $replacement = New-ReadinessHost -Index 2
+        $result = Invoke-ReadinessCheck -SessionHosts @($original, $replacement) -RequiredHostNames @('avd-2') `
+            -ScalingPlanTarget ([PSCustomObject]@{ Source = 'ScalingPlan'; CapacityPercentage = 100 })
+        $result.SafeToProceed | Should -BeTrue
+        $result.TotalNewHosts | Should -Be 1
+        $result.RequiredOnlineCount | Should -Be 1
+        $original.Tags.Count | Should -Be 0
+        $replacement.Tags.AutoReplaceValidatedImage | Should -Be $validatedImageToken
+    }
+
+    It 'blocks a <Mismatch> replacement even when an original host is healthy' -TestCases @(
+        @{ Mismatch = 'missing' }
+        @{ Mismatch = 'wrong-image' }
+        @{ Mismatch = 'duplicate' }
+    ) {
+        param($Mismatch)
+        $hosts = @(New-ReadinessHost -Index 1)
+        if ($Mismatch -ne 'missing') {
+            $replacement = New-ReadinessHost -Index 2
+            if ($Mismatch -eq 'wrong-image') { $replacement.ImageVersion = '0.0.1' }
+            $hosts += $replacement
+            if ($Mismatch -eq 'duplicate') { $hosts += $replacement }
+        }
+        $result = Invoke-ReadinessCheck -SessionHosts $hosts -RequiredHostNames @('avd-2')
+        $result.SafeToProceed | Should -BeFalse
+        $result.TotalNewHosts | Should -Be 1
+        $result.AvailablePercentage | Should -BeLessOrEqual 100
+        Assert-MockCalled Invoke-AzureRestMethod -ModuleName SessionHostReplacer.Lifecycle -Times 0 -Exactly -Scope It
+    }
+
+    It 'reports partial replacement registration without treating missing hosts as ready' {
+        $result = Invoke-ReadinessCheck -SessionHosts @(
+            (New-ReadinessHost -Index 1), (New-ReadinessHost -Index 2)
+        ) -RequiredHostNames @('avd-2', 'avd-3')
+        $result.TotalNewHosts | Should -Be 2
+        $result.AvailableCount | Should -Be 1
+        $result.AvailablePercentage | Should -Be 50
+        $result.SafeToProceed | Should -BeFalse
+        $result.UnavailableHosts[0].SessionHostName | Should -Be 'avd-3'
     }
 
     It 'reports missing validation evidence without writing tags during read-only assessment' {
@@ -1991,7 +2034,7 @@ Describe 'Session Host Replacer storage CMK propagation sequencing' {
     It 'starts CMK provisioning at the entry point before Function App deployment' {
         $bicep = Get-Content -LiteralPath $bicepPath -Raw
         $cmkPosition = $bicep.IndexOf("module storageCmk '../../shared/modules/orchestration/customerManagedKeys/customerManagedKeys.bicep'")
-        $functionAppPosition = $bicep.IndexOf("module functionApp '../../shared/modules/resourceModules/functionApp/functionApp.bicep'")
+        $functionAppPosition = $bicep.IndexOf("module functionApp '../../shared/modules/orchestration/functionApp/functionApp.bicep'")
 
         $cmkPosition | Should -BeGreaterThan -1
         $functionAppPosition | Should -BeGreaterThan $cmkPosition
@@ -2000,7 +2043,7 @@ Describe 'Session Host Replacer storage CMK propagation sequencing' {
 
     It 'keeps CMK resource ownership out of the Function App module' {
         Get-Content -LiteralPath $functionAppModulePath -Raw |
-            Should -Not -Match "module cmk '../../orchestration/customerManagedKeys/customerManagedKeys.bicep'"
+            Should -Not -Match "module cmk '../customerManagedKeys/customerManagedKeys.bicep'"
     }
 
     It 'keeps the generated Function App deployment behind the top-level CMK deployment' {
@@ -2118,8 +2161,8 @@ Describe 'Session Host Replacer configuration management experience' {
         $configurationPage.conditionalVisibility.value | Should -Be 'configuration'
         $operationsPage.conditionalVisibility.value | Should -Be 'operations'
         (@($configurationPage.content.items.name) -contains 'config-table') | Should -Be $true
-        (@($configurationPage.content.items.name) -contains 'maintenance-scheduler-parameters') |
-            Should -Be $true
+        $configurationPage.content.items.name | Should -Not -Contain 'maintenance-scheduler-parameters'
+        $configurationPage.content.items.name | Should -Contain 'config-management-guidance'
         (@($operationsPage.content.items.name) -contains 'kpi-tiles') | Should -Be $true
 
         ($configurationPage.content.items |
@@ -2141,9 +2184,11 @@ Describe 'Session Host Replacer configuration management experience' {
     }
 
     It 'logs the Function App resource ID used by the workbook link' {
-        $runScript | Should -Match 'WEBSITE_OWNER_NAME'
-        $runScript | Should -Match 'WEBSITE_RESOURCE_GROUP'
-        $runScript | Should -Match 'FunctionAppResourceId: \{15\}'
+        $runScript | Should -Match 'Write-ShrSettingsSnapshot'
+        $coreScript = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\functions\Modules\SessionHostReplacer\SessionHostReplacer.Core.psm1') -Raw
+        $coreScript | Should -Match 'WEBSITE_OWNER_NAME'
+        $coreScript | Should -Match 'WEBSITE_RESOURCE_GROUP'
+        $coreScript | Should -Match 'FunctionAppResourceId: \{15\}'
     }
 
     It 'provides a syntactically valid guarded configuration script' {
@@ -2278,9 +2323,9 @@ Describe 'Session Host Replacer Application Insights isolation' {
         }
     }
 
-    It 'deploys Application Insights through the Function App resource-group-scoped module' {
+    It 'deploys Application Insights through the Function App resource-group-scoped orchestration' {
         Get-Content -LiteralPath $bicepPath -Raw |
-            Should -Match "module functionApp '../../shared/modules/resourceModules/functionApp/functionApp.bicep' = \{\s*scope: resourceGroup\(functionAppResourceGroupName\)"
+            Should -Match "module functionApp '../../shared/modules/orchestration/functionApp/functionApp.bicep' = \{\s*scope: resourceGroup\(functionAppResourceGroupName\)"
     }
 
     It 'does not expose an Application Insights name override' {

@@ -7,6 +7,26 @@
     "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
     "contentVersion": "1.0.0.0",
     "parameters": {
+// New resources use simple Private or Public networking. Existing resources remain owner-managed.
+        // For IP/subnet allowlists or separate placement, predeploy Shared Services/FSLogix Storage.
+        "paasPublicNetworkAccess": { "value": "Disabled" },
+        "deployPrivateEndpoints": { "value": true },
+        "fslogixPrivateEndpoint": { "value": true },
+        // Required for applicable endpoints; no session-host subnet fallback.
+        "operationsPrivateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints"
+        },
+        "fslogixPrivateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints"
+        },
+        "azureKeyVaultPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+        },
+        "azureFilePrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.windows.net"
+        },
+        // AVD uses independent hostPool/workspaceFeed/globalFeedPrivateEndpointSubnetResourceId inputs.
+
         "identifier": {
             "value": "autodev"
         },
@@ -86,11 +106,58 @@
         "deployFSLogixStorage": {
             "value": true
         },
-        "fslogixPrivateEndpoint": {
-            "value": true
+        // Optional independent prefixes. Blank preserves the role-specific naming convention.
+        "fslogixProfileStorageAccountNamePrefix": {
+            "value": ""
         },
-        "azureFilePrivateDnsZoneResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.windows.net"
+        "fslogixOfficeStorageAccountNamePrefix": {
+            "value": ""
+        },
+        "fslogixProfileStorageTier": {
+            "value": "Premium"
+        },
+        "fslogixProfileStorageBillingModel": {
+            "value": "ProvisionedV2"
+        },
+        "fslogixProfileStorageRedundancy": {
+            "value": "LocallyRedundant"
+        },
+        "fslogixProfileShareSizeInGB": {
+            "value": 100
+        },
+        "fslogixProfileProvisionedIops": {
+            "value": 0
+        },
+        "fslogixProfileProvisionedThroughputMiBps": {
+            "value": 0
+        },
+        "fslogixOfficeStorageBillingModel": {
+            "value": "Inherit"
+        },
+        "fslogixOfficeProvisionedIops": {
+            "value": 0
+        },
+        "fslogixOfficeProvisionedThroughputMiBps": {
+            "value": 0
+        },
+        // Profile-only by default. Office layouts create separate paired accounts, never sharing Profile accounts.
+        // Office tier/billing/redundancy inherit Profile; zero quota inherits Profile quota.
+        // Zero performance calculates recommendations independently from each role's quota.
+        "fslogixOfficeStorageTier": {
+            "value": "Inherit"
+        },
+        "fslogixOfficeStorageRedundancy": {
+            "value": "Inherit"
+        },
+        "fslogixOfficeShareSizeInGB": {
+            "value": 0
+        },
+        // For existing Office storage, supply one distinct Office ID per Profile ID in matching shard order.
+        "fslogixExistingLocalOfficeStorageAccountResourceIds": {
+            "value": []
+        },
+        "fslogixExistingRemoteOfficeStorageAccountResourceIds": {
+            "value": []
         },
         "enableMonitoring": {
             "value": false

@@ -40,7 +40,8 @@ param (
     [string]$ConfigureFSLogix = 'false',
 
     [Parameter(Mandatory = $false)]
-    [string]$CloudCache = 'false',
+    [ValidateSet('ProfileContainer', 'CloudCacheProfileContainer', 'ProfileOfficeContainer', 'CloudCacheProfileOfficeContainer')]
+    [string]$ContainerType = 'ProfileContainer',
 
     [Parameter(Mandatory = $false)]
     [string]$IdentitySolution = '',
@@ -49,10 +50,16 @@ param (
     [string]$LocalNetAppServers = '[]',
 
     [Parameter(Mandatory = $false)]
-    [string]$LocalStorageAccountNames = '[]',
+    [string]$LocalProfileStorageAccountNames = '[]',
 
     [Parameter(Mandatory = $false)]
-    [string]$LocalStorageAccountKeys = '[]',
+    [string]$LocalProfileStorageAccountKeys = '[]',
+
+    [Parameter(Mandatory = $false)]
+    [string]$LocalOfficeStorageAccountNames = '[]',
+
+    [Parameter(Mandatory = $false)]
+    [string]$LocalOfficeStorageAccountKeys = '[]',
 
     [Parameter(Mandatory = $false)]
     [string]$OSSGroups = '[]',
@@ -61,13 +68,16 @@ param (
     [string]$RemoteNetAppServers = '[]',
 
     [Parameter(Mandatory = $false)]
-    [string]$RemoteStorageAccountNames = '[]',
+    [string]$RemoteProfileStorageAccountNames = '[]',
 
     [Parameter(Mandatory = $false)]
-    [string]$RemoteStorageAccountKeys = '[]',
+    [string]$RemoteProfileStorageAccountKeys = '[]',
 
     [Parameter(Mandatory = $false)]
-    [string]$Shares = '[]',
+    [string]$RemoteOfficeStorageAccountNames = '[]',
+
+    [Parameter(Mandatory = $false)]
+    [string]$RemoteOfficeStorageAccountKeys = '[]',
 
     [Parameter(Mandatory = $false)]
     [string]$SizeInMBs = '30000',
@@ -130,7 +140,7 @@ function Invoke-MsiWithRetry {
     } while ($ExitCode -eq 1618 -and $RetryCount -lt $MaxRetries) # 1618 = ERROR_INSTALL_ALREADY_RUNNING
     
     if ($ExitCode -eq 1618) {
-        $ErrorMsg = "Install $DisplayName failed after $MaxRetries retries with Exit code $ExitCode (ERROR_INSTALL_ALREADY_RUNNING)"
+        $ErrorMsg = "Install $DisplayName failed after $MaxRetries attempts with Exit code $ExitCode (ERROR_INSTALL_ALREADY_RUNNING). Review MSI log: $LogPath"
         Write-Log -Category Error -Message $ErrorMsg
         throw $ErrorMsg
     }
@@ -139,7 +149,9 @@ function Invoke-MsiWithRetry {
     
     # Exit codes: 0 = success, 3010 = success but restart required
     if ($ExitCode -notin @(0, 3010)) {
-        Write-Log -Category Warning -Message "$DisplayName installation completed with Exit code: $ExitCode"
+        $ErrorMsg = "Install $DisplayName failed with Exit code $ExitCode. Review MSI log: $LogPath"
+        Write-Log -Category Error -Message $ErrorMsg
+        throw $ErrorMsg
     }
     
     return $ExitCode
@@ -362,11 +374,11 @@ Function ConvertFrom-JsonString {
             Return $Array
         }
         Else {
-            Return $null
+            Return
         }            
     }
     Else {
-        Return $null
+        Return
     }    
 }
 
@@ -674,6 +686,7 @@ try {
     
     Write-Log -Message "TimeZone=$TimeZone | ConfigureFSLogix=$ConfigureFSLogix | AmdVmSize=$AmdVmSize | NvidiaVmSize=$NvidiaVmSize"
     Write-Log -Message "AADJoin=$AADJoin | AgentBootLoaderUrl=$AgentBootLoaderUrl$(if ($AgentUrl) { " | AgentUrl=$AgentUrl" })$(if ($MdmId) { " | MdmId=$MdmId" })"
+    [bool]$ConfigureFSLogixBool = [System.Convert]::ToBoolean($ConfigureFSLogix)
     
     #region Phase 1: Session Host Configuration
     
@@ -688,9 +701,6 @@ try {
     
     # Initialize registry settings array
     $RegSettings = New-Object System.Collections.ArrayList
-    
-    # Convert boolean parameters
-    [bool]$ConfigureFSLogixBool = [System.Convert]::ToBoolean($ConfigureFSLogix)
     
     # Enable Time Zone Redirection
     Set-LocalMachinePolicyValue -Key 'Software\Policies\Microsoft\Windows NT\Terminal Services' -Name 'fEnableTimeZoneRedirection' -Value 1
@@ -709,18 +719,11 @@ try {
         Write-Log -Message 'Configuring FSLogix'
         Write-Log -Message "IdentitySolution: $IdentitySolution"
         
-        # Convert parameters
-        $CloudCacheBool = [System.Convert]::ToBoolean($CloudCache)
+        $CloudCacheBool = $ContainerType -like '*CloudCache*'
+        $ProfileShareName = 'profile-containers'
+        $OfficeShareName = if ($ContainerType -like '*Office*') { 'office-containers' } else { $null }
+        Write-Log -Message "ContainerType: $ContainerType"
         Write-Log -Message "CloudCache: $CloudCacheBool"
-        
-        [array]$SharesArray = ConvertFrom-JsonString -JsonString $Shares -Name 'Shares'
-        $ProfileShareName = $SharesArray[0]
-        if ($SharesArray.Count -gt 1) {
-            $OfficeShareName = $SharesArray[1]
-        }
-        Else {
-            $OfficeShareName = $null
-        }
         
         Write-Log -message "ProfileShareName: $ProfileShareName"
         Write-Log -message "OfficeShareName: $OfficeShareName"
@@ -752,46 +755,93 @@ try {
         switch ($StorageService) {
             'AzureFiles' {
                 Write-Log -message "Gathering Azure Files Storage Account Parameters"
-                [array]$OSSGroupsArray = ConvertFrom-JsonString -JsonString $OSSGroups -Name 'OSSGroups'
-                [array]$LocalStorageAccountNamesArray = ConvertFrom-JsonString -JsonString $LocalStorageAccountNames -Name 'LocalStorageAccountNames'
-                [array]$LocalStorageAccountKeysArray = ConvertFrom-JsonString -JsonString $LocalStorageAccountKeys -Name 'LocalStorageAccountKeys' -SensitiveValues
-                [array]$RemoteStorageAccountNamesArray = ConvertFrom-JsonString -JsonString $RemoteStorageAccountNames -Name 'RemoteStorageAccountNames'
-                [array]$RemoteStorageAccountKeysArray = ConvertFrom-JsonString -JsonString $RemoteStorageAccountKeys -Name 'RemoteStorageAccountKeys' -SensitiveValues
+                [array]$OSSGroupsArray = @(ConvertFrom-JsonString -JsonString $OSSGroups -Name 'OSSGroups')
+                [array]$LocalProfileStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $LocalProfileStorageAccountNames -Name 'LocalProfileStorageAccountNames')
+                [array]$LocalProfileStorageAccountKeysArray = @(ConvertFrom-JsonString -JsonString $LocalProfileStorageAccountKeys -Name 'LocalProfileStorageAccountKeys' -SensitiveValues)
+                [array]$RemoteProfileStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $RemoteProfileStorageAccountNames -Name 'RemoteProfileStorageAccountNames')
+                [array]$RemoteProfileStorageAccountKeysArray = @(ConvertFrom-JsonString -JsonString $RemoteProfileStorageAccountKeys -Name 'RemoteProfileStorageAccountKeys' -SensitiveValues)
+                [array]$LocalOfficeStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $LocalOfficeStorageAccountNames -Name 'LocalOfficeStorageAccountNames')
+                [array]$LocalOfficeStorageAccountKeysArray = @(ConvertFrom-JsonString -JsonString $LocalOfficeStorageAccountKeys -Name 'LocalOfficeStorageAccountKeys' -SensitiveValues)
+                [array]$RemoteOfficeStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $RemoteOfficeStorageAccountNames -Name 'RemoteOfficeStorageAccountNames')
+                [array]$RemoteOfficeStorageAccountKeysArray = @(ConvertFrom-JsonString -JsonString $RemoteOfficeStorageAccountKeys -Name 'RemoteOfficeStorageAccountKeys' -SensitiveValues)
+
+                if ($OfficeShareName) {
+                    if ($LocalOfficeStorageAccountNamesArray.Count -ne $LocalProfileStorageAccountNamesArray.Count -or
+                        $LocalOfficeStorageAccountNamesArray.Count -eq 0 -or
+                        $RemoteOfficeStorageAccountNamesArray.Count -ne $RemoteProfileStorageAccountNamesArray.Count) {
+                        throw 'Office containers require separate local and remote Azure Files accounts paired with the Profile accounts in shard order.'
+                    }
+                    $profileNames = @($LocalProfileStorageAccountNamesArray) + @($RemoteProfileStorageAccountNamesArray)
+                    $officeNames = @($LocalOfficeStorageAccountNamesArray) + @($RemoteOfficeStorageAccountNamesArray)
+                    if (($RemoteProfileStorageAccountNamesArray.Count -gt 0 -and
+                            $RemoteProfileStorageAccountNamesArray.Count -ne $LocalProfileStorageAccountNamesArray.Count) -or
+                        ($OSSGroupsArray.Count -gt 0 -and $OSSGroupsArray.Count -ne $LocalProfileStorageAccountNamesArray.Count)) {
+                        throw 'Office shards require matching local, remote and Object Specific Settings group counts.'
+                    }
+                    if (@($officeNames | ForEach-Object { $_.ToLowerInvariant() } | Select-Object -Unique).Count -ne $officeNames.Count) {
+                        throw 'Each Office shard requires a distinct storage account.'
+                    }
+                    if (@($officeNames | Where-Object { $_ -in $profileNames }).Count -gt 0) {
+                        throw 'Profile and Office containers must use different Azure Files storage accounts.'
+                    }
+                }
+                elseif ($LocalOfficeStorageAccountNamesArray.Count -gt 0 -or $RemoteOfficeStorageAccountNamesArray.Count -gt 0) {
+                    throw 'Office storage accounts were supplied but Office containers are disabled.'
+                }
+                foreach ($accountSet in @(
+                    @{ Names = $LocalProfileStorageAccountNamesArray; Keys = $LocalProfileStorageAccountKeysArray }
+                    @{ Names = $RemoteProfileStorageAccountNamesArray; Keys = $RemoteProfileStorageAccountKeysArray }
+                    @{ Names = $LocalOfficeStorageAccountNamesArray; Keys = $LocalOfficeStorageAccountKeysArray }
+                    @{ Names = $RemoteOfficeStorageAccountNamesArray; Keys = $RemoteOfficeStorageAccountKeysArray }
+                )) {
+                    if ($accountSet.Keys.Count -gt 0 -and $accountSet.Keys.Count -ne $accountSet.Names.Count) {
+                        throw 'Each supplied Azure Files account-key collection must match its account-name collection.'
+                    }
+                }
+                if ($OfficeShareName -and (
+                    ($LocalProfileStorageAccountKeysArray.Count -gt 0) -ne ($LocalOfficeStorageAccountKeysArray.Count -gt 0) -or
+                    ($RemoteProfileStorageAccountKeysArray.Count -gt 0) -ne ($RemoteOfficeStorageAccountKeysArray.Count -gt 0))) {
+                    throw 'Storage-key authentication requires a key for each paired Profile and Office account.'
+                }
                 
                 # Process Local Storage Accounts
                 Write-Log -message "Processing Local Storage Accounts"
-                For ($i = 0; $i -lt $LocalStorageAccountNamesArray.Count; $i++) {
-                    $SAFQDN = "$($LocalStorageAccountNamesArray[$i]).file.$StorageSuffix"
+                For ($i = 0; $i -lt $LocalProfileStorageAccountNamesArray.Count; $i++) {
+                    $SAFQDN = "$($LocalProfileStorageAccountNamesArray[$i]).file.$StorageSuffix"
                     Write-Log -message "Local storage [$i]: $SAFQDN"
 
-                    If ($OfficeShareName) {
-                        $LocalOfficeContainerPaths.Add("\\$SAFQDN\$OfficeShareName") | Out-Null
-                        $LocalCloudCacheOfficeContainerPaths.Add("type=smb,connectionString=\\$($SAFQDN)\$($OfficeShareName)") | Out-Null
-                    }
                     $LocalProfileContainerPaths.Add("\\$($SAFQDN)\$($ProfileShareName)") | Out-Null
                     $LocalCloudCacheProfileContainerPaths.Add("type=smb,connectionString=\\$($SAFQDN)\$($ProfileShareName)") | Out-Null
                 }
                 
                 # Process Remote Storage Accounts
-                If ($RemoteStorageAccountNamesArray.Count -gt 0) {
+                If ($RemoteProfileStorageAccountNamesArray.Count -gt 0) {
                     Write-Log -message "Processing Remote Storage Accounts"
-                    For ($i = 0; $i -lt $RemoteStorageAccountNamesArray.Count; $i++) {
-                        $SAFQDN = "$($RemoteStorageAccountNamesArray[$i]).file.$StorageSuffix"
+                    For ($i = 0; $i -lt $RemoteProfileStorageAccountNamesArray.Count; $i++) {
+                        $SAFQDN = "$($RemoteProfileStorageAccountNamesArray[$i]).file.$StorageSuffix"
                         Write-Log -message "Remote storage [$i]: $SAFQDN"
 
-                        If ($OfficeShareName) {
-                            $RemoteOfficeContainerPaths.Add("\\$($SAFQDN)\$($OfficeShareName)") | Out-Null
-                            $RemoteCloudCacheOfficeContainerPaths.Add("type=smb,connectionString=\\$($SAFQDN)\$($OfficeShareName)") | Out-Null
-                        }
                         $RemoteProfileContainerPaths.Add("\\$($SAFQDN)\$($ProfileShareName)") | Out-Null
                         $RemoteCloudCacheProfileContainerPaths.Add("type=smb,connectionString=\\$($SAFQDN)\$($ProfileShareName)") | Out-Null
                     }
                 }
+                # Machine VHD Locations / CCD Locations retain their supported MULTI_SZ encoding.
+                # https://learn.microsoft.com/fslogix/reference-configuration-settings
+                foreach ($name in $LocalOfficeStorageAccountNamesArray) {
+                    $SAFQDN = "$name.file.$StorageSuffix"
+                    $LocalOfficeContainerPaths.Add("\\$SAFQDN\$OfficeShareName") | Out-Null
+                    $LocalCloudCacheOfficeContainerPaths.Add("type=smb,connectionString=\\$SAFQDN\$OfficeShareName") | Out-Null
+                }
+                foreach ($name in $RemoteOfficeStorageAccountNamesArray) {
+                    $SAFQDN = "$name.file.$StorageSuffix"
+                    $RemoteOfficeContainerPaths.Add("\\$SAFQDN\$OfficeShareName") | Out-Null
+                    $RemoteCloudCacheOfficeContainerPaths.Add("type=smb,connectionString=\\$SAFQDN\$OfficeShareName") | Out-Null
+                }
             }
             'AzureNetAppFiles' {
                 Write-Log -message "Gathering Azure NetApp Files Storage Account Parameters"
-                [array]$LocalNetAppServersArray = ConvertFrom-JsonString -JsonString $LocalNetAppServers -Name 'LocalNetAppServers'
-                [array]$RemoteNetAppServersArray = ConvertFrom-JsonString -JsonString $RemoteNetAppServers -Name 'RemoteNetAppServers'
+                [array]$LocalNetAppServersArray = @(ConvertFrom-JsonString -JsonString $LocalNetAppServers -Name 'LocalNetAppServers')
+                [array]$RemoteNetAppServersArray = @(ConvertFrom-JsonString -JsonString $RemoteNetAppServers -Name 'RemoteNetAppServers')
                 
                 Write-Log -message "Local NetApp: $($LocalNetAppServersArray[0])"
                 $LocalProfileContainerPaths.Add("\\$($LocalNetAppServersArray[0])\$($ProfileShareName)") | Out-Null
@@ -827,7 +877,7 @@ try {
         $RegSettings.Add([PSCustomObject]@{ Name = 'SizeInMBs'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'DWord'; Value = $SizeInMBsInt })
         $RegSettings.Add([PSCustomObject]@{ Name = 'VolumeType'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'String'; Value = 'VHDX' })
 
-        If ($LocalStorageAccountKeysArray.Count -gt 0) {
+        If ($LocalProfileStorageAccountKeysArray.Count -gt 0) {
             $RegSettings.Add([PSCustomObject]@{Name = 'AccessNetworkAsComputerObject'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'DWord'; Value = 1 })
         }
         
@@ -848,7 +898,7 @@ try {
             $RegSettings.Add([PSCustomObject]@{ Name = 'SizeInMBs'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'DWord'; Value = $SizeInMBsInt })
             $RegSettings.Add([PSCustomObject]@{ Name = 'VolumeType'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'String'; Value = 'VHDX' })
 
-            If ($LocalStorageAccountKeysArray.Count -gt 0) {
+            If ($LocalOfficeStorageAccountKeysArray.Count -gt 0) {
                 $RegSettings.Add([PSCustomObject]@{ Name = 'AccessNetworkAsComputerObject'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'DWord'; Value = 1 })
             }
             
@@ -869,7 +919,7 @@ try {
                 [string]$LocalProfileContainerPath = $LocalProfileContainerPaths[$i]
                 [string]$LocalCloudCacheProfileContainerPath = $LocalCloudCacheProfileContainerPaths[$i]
 
-                If ($RemoteStorageAccountNamesArray) {
+                If ($RemoteProfileContainerPaths.Count -gt 0) {
                     [string]$RemoteProfileContainerPath = $RemoteProfileContainerPaths[$i]
                     [string]$RemoteCloudCacheProfileContainerPath = $RemoteCloudCacheProfileContainerPaths[$i]
                     [array]$ProfileContainerPathsForGroup = @($LocalProfileContainerPath, $RemoteProfileContainerPath)
@@ -893,7 +943,7 @@ try {
                     [string]$LocalOfficeContainerPath = $LocalOfficeContainerPaths[$i]
                     [string]$LocalCloudCacheOfficeContainerPath = $LocalCloudCacheOfficeContainerPaths[$i]
                     
-                    If ($RemoteStorageAccountNamesArray) {
+                    If ($RemoteOfficeContainerPaths.Count -gt 0) {
                         [string]$RemoteOfficeContainerPath = $RemoteOfficeContainerPaths[$i]
                         [string]$RemoteCloudCacheOfficeContainerPath = $RemoteCloudCacheOfficeContainerPaths[$i]
                         [array]$OfficeContainerPathsForGroup = @($LocalOfficeContainerPath, $RemoteOfficeContainerPath)
@@ -917,7 +967,7 @@ try {
         }
         Else {
             # No OSS Groups, use standard VHDLocations/CCDLocations
-            If ($RemoteStorageAccountNamesArray.Count -gt 0) {
+            If ($RemoteProfileContainerPaths.Count -gt 0) {
                 $ProfileContainerPaths = $LocalProfileContainerPaths + $RemoteProfileContainerPaths
                 $CloudCacheProfileContainerPaths = $LocalCloudCacheProfileContainerPaths + $RemoteCloudCacheProfileContainerPaths
             }
@@ -936,7 +986,7 @@ try {
             }
             
             If ($LocalOfficeContainerPaths.Count -gt 0) {
-                If ($RemoteStorageAccountNamesArray.Count -gt 0) {
+                If ($RemoteOfficeContainerPaths.Count -gt 0) {
                     $OfficeContainerPaths = $LocalOfficeContainerPaths + $RemoteOfficeContainerPaths
                     $CloudCacheOfficeContainerPaths = $LocalCloudCacheOfficeContainerPaths + $RemoteCloudCacheOfficeContainerPaths
                 }
@@ -1012,22 +1062,28 @@ try {
             Remove-Item -Path $seceditInf, $seceditDb, $seceditLog -Force -ErrorAction SilentlyContinue
         }
 
+        if ($StorageService -eq 'AzureFiles') {
+            $LocalCredentialStorageAccountNamesArray = @($LocalProfileStorageAccountNamesArray) + @($LocalOfficeStorageAccountNamesArray)
+            $LocalCredentialStorageAccountKeysArray = @($LocalProfileStorageAccountKeysArray) + @($LocalOfficeStorageAccountKeysArray)
+            $RemoteCredentialStorageAccountNamesArray = @($RemoteProfileStorageAccountNamesArray) + @($RemoteOfficeStorageAccountNamesArray)
+            $RemoteCredentialStorageAccountKeysArray = @($RemoteProfileStorageAccountKeysArray) + @($RemoteOfficeStorageAccountKeysArray)
+        }
         If ($StorageService -eq 'AzureFiles' -and
-            ($LocalStorageAccountKeysArray.Count -gt 0 -or $RemoteStorageAccountKeysArray.Count -gt 0)) {
-            For ($i = 0; $i -lt $LocalStorageAccountNamesArray.Count; $i++) {
-                If ($LocalStorageAccountKeysArray.Count -gt 0 -and $LocalStorageAccountKeysArray[$i]) {
-                    $SAFQDN = "$($LocalStorageAccountNamesArray[$i]).file.$StorageSuffix"
+            ($LocalCredentialStorageAccountKeysArray.Count -gt 0 -or $RemoteCredentialStorageAccountKeysArray.Count -gt 0)) {
+            For ($i = 0; $i -lt $LocalCredentialStorageAccountNamesArray.Count; $i++) {
+                If ($LocalCredentialStorageAccountKeysArray.Count -gt 0 -and $LocalCredentialStorageAccountKeysArray[$i]) {
+                    $SAFQDN = "$($LocalCredentialStorageAccountNamesArray[$i]).file.$StorageSuffix"
                     Write-Log -Message "Adding storage key for '$SAFQDN' to Credential Manager"
                     Set-StorageAccountCredential -TargetName $SAFQDN `
-                        -UserName "localhost\$($LocalStorageAccountNamesArray[$i])" -Password $LocalStorageAccountKeysArray[$i]
+                        -UserName "localhost\$($LocalCredentialStorageAccountNamesArray[$i])" -Password $LocalCredentialStorageAccountKeysArray[$i]
                 }
             }
-            For ($i = 0; $i -lt $RemoteStorageAccountNamesArray.Count; $i++) {
-                If ($RemoteStorageAccountKeysArray.Count -gt 0 -and $RemoteStorageAccountKeysArray[$i]) {
-                    $SAFQDN = "$($RemoteStorageAccountNamesArray[$i]).file.$StorageSuffix"
+            For ($i = 0; $i -lt $RemoteCredentialStorageAccountNamesArray.Count; $i++) {
+                If ($RemoteCredentialStorageAccountKeysArray.Count -gt 0 -and $RemoteCredentialStorageAccountKeysArray[$i]) {
+                    $SAFQDN = "$($RemoteCredentialStorageAccountNamesArray[$i]).file.$StorageSuffix"
                     Write-Log -Message "Adding storage key for '$SAFQDN' to Credential Manager"
                     Set-StorageAccountCredential -TargetName $SAFQDN `
-                        -UserName "localhost\$($RemoteStorageAccountNamesArray[$i])" -Password $RemoteStorageAccountKeysArray[$i]
+                        -UserName "localhost\$($RemoteCredentialStorageAccountNamesArray[$i])" -Password $RemoteCredentialStorageAccountKeysArray[$i]
                 }
             }
         }

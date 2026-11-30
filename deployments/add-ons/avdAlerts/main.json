@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "12360713886944402229"
+      "templateHash": "13364478221827037592"
     }
   },
   "functions": [
@@ -591,7 +591,7 @@
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Optional. Tags applied to all resources."
+        "description": "Optional. Flat tags for the Automation Account, runbook and new resource group, or the Portal Automation Account tag bag."
       }
     },
     "alertNamePrefix": {
@@ -811,6 +811,7 @@
     "regionAbbr": "[__bicep.regionAbbreviation(parameters('location'), environment().name)]",
     "automationAccountName": "[if(not(empty(parameters('automationAccountNameOverride'))), parameters('automationAccountNameOverride'), __bicep.resourceName(variables('namingPolicy').defaults, 'alertsAutomation', variables('regionAbbr'), '', ''))]",
     "hasStorageAccounts": "[not(empty(parameters('storageAccountResourceIds')))]",
+    "automationTags": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Automation/automationAccounts'), parameters('tags'))]",
     "storageAccountResourceIdsJson": "[string(parameters('storageAccountResourceIds'))]",
     "lawSubscriptionId": "[split(parameters('logAnalyticsWorkspaceResourceId'), '/')[2]]",
     "lawResourceGroup": "[split(parameters('logAnalyticsWorkspaceResourceId'), '/')[4]]",
@@ -1127,7 +1128,7 @@
       },
       "limits": {
         "deploymentVm": 15,
-        "fslogixStoragePrefix": 13,
+        "fslogixProfileStoragePrefix": 13,
         "uniqueSuffix": 6,
         "defaultUniqueLength": 6,
         "imageManagementStoragePrefix": 5,
@@ -1630,7 +1631,8 @@
         "confidentialDiskPurpose": "confvm{delimiter}customer{delimiter}keys",
         "customerDiskPurpose": "customer{delimiter}keys",
         "doubleEncryptionDiskPurpose": "platform{delimiter}and{delimiter}customer{delimiter}keys",
-        "fslogixStoragePrefix": "fslogix{unique}",
+        "fslogixProfileStoragePrefix": "fslpc{unique}",
+        "fslogixOfficeStoragePrefix": "fsloc{unique}",
         "fslogixKey": "{identifier}-{storagePrefix}##-cmk",
         "vmKey": "{identifier}-vm-cmk",
         "confidentialVmKey": "{identifier}-cvm-cmk",
@@ -1663,9 +1665,9 @@
         "runCommandsOnVms": "run-commands-on-vms",
         "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
         "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
         "storageQuotaManager": "storage-quota-manager",
         "sessionHostReplacer": "session-host-replacer",
-        "sessionHostMaintenance": "session-host-maintenance",
         "sessionHosts": "session-hosts",
         "sessionHostPolicy": "session-host-policy"
       }
@@ -1678,7 +1680,7 @@
       "apiVersion": "2022-09-01",
       "name": "[parameters('resourceGroupName')]",
       "location": "[parameters('location')]",
-      "tags": "[parameters('tags')]"
+      "tags": "[variables('automationTags')]"
     },
     "existingResourceGroup": {
       "condition": "[not(parameters('createResourceGroup'))]",
@@ -1706,7 +1708,7 @@
             "value": "[parameters('location')]"
           },
           "tags": {
-            "value": "[parameters('tags')]"
+            "value": "[variables('automationTags')]"
           },
           "resourceManagerUri": {
             "value": "[environment().resourceManager]"
