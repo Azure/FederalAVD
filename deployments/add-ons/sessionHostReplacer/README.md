@@ -549,7 +549,7 @@ Microsoft documents that [PowerShell 7.6 requires .NET 10](https://learn.microso
 
 Networking intent uses three sealed object parameters, each defaulting to `{}`:
 
-- `paasNetworking`: common `publicNetworkAccess` and `privateEndpoint` defaults, with
+- `functionAppNetworkingConfig`: common `publicNetworkAccess` and `privateEndpoint` defaults, with
   independent `storage` and `functionApp` overrides. Each family supports its own
   `permittedIPs` and `serviceEndpointSubnetResourceIds`; lists are never merged.
 - `privateEndpointSubnetResourceIds.sharedResources`: one existing nondelegated subnet
@@ -557,7 +557,13 @@ Networking intent uses three sealed object parameters, each defaulting to `{}`:
 - `privateDnsZoneResourceIds`: only `blob`, `table`, and `websites` are supported. Queue
   storage is disabled. Empty DNS IDs require approved external DNS, not public fallback.
 
-The Portal provides three scenarios:
+**Parameter-name migration:** replace `paasNetworking` with
+`functionAppNetworkingConfig` in ARM/Bicep parameter files and module calls. Preserve
+the entire grouped value; the subnet and DNS object names, defaults, and networking
+behavior are unchanged. The old parameter name is not accepted. This deployment-input
+rename does not change runtime app settings or continuation/recovery state.
+
+The Portal provides four scenarios:
 
 The main-style networking layout uses one VNet selector, separate delegated outbound
 and nondelegated private-endpoint subnet selectors, and one Private DNS block for

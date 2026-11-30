@@ -153,7 +153,7 @@ param zoneRedundant bool = false
 param functionAppDelegatedSubnetResourceId string = ''
 
 @description('Optional. Runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access. Each family has independent IP and service-endpoint subnet lists.')
-param paasNetworking functionAppPaasNetworkingType = {}
+param functionAppNetworkingConfig functionAppPaasNetworkingType = {}
 
 @description('Conditional. One existing sharedResources subnet for all selected private endpoints; separate from delegated outbound integration.')
 param privateEndpointSubnetResourceIds sharedPrivateEndpointSubnetResourceIdsType = {}
@@ -578,11 +578,11 @@ param sessionHostCustomizations artifactCustomizationType[] = []
 // Variables  //
 // ========== //
 
-var resolvedNetworking = resolveFunctionAppNetworking(paasNetworking)
+var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfig)
 var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess
 var storagePermittedIPs = resolvedNetworking.storage.permittedIPs
 var storageServiceEndpointSubnetResourceIds = storagePublicNetworkAccess == 'EnabledWithRestrictions' && !storagePrivateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(map(resolvedNetworking.storage.serviceEndpointSubnetResourceIds, id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
-  ? fail('paasNetworking.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
+  ? fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
   : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
 var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
 var functionAppPublicNetworkAccess = resolvedNetworking.functionApp.publicNetworkAccess

@@ -19,11 +19,12 @@ adapters remain under their owning deployment directory.
 
 ## Service-family network policies
 
-Standard and Automated Host Pools, Image Management, and Shared Services resolve their
-[typed networking intent](../../../docs/parameters.md#typed-networking-solution-rollout)
-through [the shared scenario library](orchestration/networking/scenarios.bicep)
-into the existing composer inputs below. Their common defaults are private endpoints and disabled
-public access, with independent service overrides and allowlists.
+Session Host Replacer exposes the grouped
+[`functionAppNetworkingConfig` contract](../../../docs/parameters.md#typed-networking-solution-rollout).
+Other deployment entries retain their documented flat public interfaces.
+[The shared scenario library](orchestration/networking/scenarios.bicep) can resolve typed
+intent internally into the existing composer inputs below; its common defaults are
+private endpoints and disabled public access, with independent service overrides and allowlists.
 Add-ons and Host Pool PoC expose independent Storage, Key Vault, and Function App policies only
 where those families are created. Public modes default `Disabled`, and each family has
 its own IP/subnet allowlists and PE flag/subnet. There are no per-resource overrides,

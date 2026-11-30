@@ -86,10 +86,13 @@ BeforeAll {
             $result.blobPrivateDnsZoneResourceId = $Parameters.azureBlobPrivateDnsZoneResourceId
             return $result
         }
-        $paasProperties = Get-CuiObjectProperties $Parameters.paasNetworking
+        $networkingExpression = if ($Parameters.ContainsKey('functionAppNetworkingConfig')) {
+            $Parameters.functionAppNetworkingConfig
+        } else { $Parameters.paasNetworking }
+        $paasProperties = Get-CuiObjectProperties $networkingExpression
         foreach ($family in @('storage', 'keyVault', 'functionApp')) {
             if (-not $paasProperties.ContainsKey($family)) { continue }
-            $outer = ConvertTo-CuiAst (Get-CuiObjectBinding $Parameters.paasNetworking $family)
+            $outer = ConvertTo-CuiAst (Get-CuiObjectBinding $networkingExpression $family)
             $owner = ConvertFrom-CuiAst $outer.Arguments[0]
             $native = "[$(ConvertFrom-CuiAst $outer.Arguments[1])]"
             foreach ($pair in @(
@@ -392,7 +395,7 @@ Describe 'Session Host Replacer grouped networking outputs' {
         Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.tablePrivateDnsZone" '/table-zone'
         Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.websitesPrivateDnsZone" '/websites-zone'
 
-        $network = Invoke-CuiExpression $outputs.paasNetworking $fixture -PortalLambdaScope
+        $network = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture -PortalLambdaScope
         @($network.Keys | Sort-Object) | Should -Be @('functionApp', 'privateEndpoint', 'publicNetworkAccess', 'storage')
         $network.privateEndpoint | Should -Be ($Scenario -in @('Private', 'Custom'))
         foreach ($family in @('storage', 'functionApp')) {
@@ -427,7 +430,7 @@ Describe 'Session Host Replacer grouped networking outputs' {
     ) {
         param($Scenario, $ExpectedPrivate)
         $fixture = @{ infrastructure = @{ paasConnectivity = @{ scenario = $Scenario } } }
-        $network = Invoke-CuiExpression $outputs.paasNetworking $fixture -PortalLambdaScope
+        $network = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture -PortalLambdaScope
         foreach ($family in @('storage', 'functionApp')) {
             $network[$family].publicNetworkAccess | Should -BeExactly 'Disabled'
             $network[$family].privateEndpoint | Should -Be $ExpectedPrivate
@@ -580,7 +583,8 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
             }
         }
         if ($Folder -in @('hostpools', 'automatedHostPools', 'imageManagement', 'sharedServices', 'add-ons\sessionHostReplacer')) {
-            foreach ($name in @('paasNetworking', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds')) {
+            $networkingName = if ($Folder -eq 'add-ons\sessionHostReplacer') { 'functionAppNetworkingConfig' } else { 'paasNetworking' }
+            foreach ($name in @($networkingName, 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds')) {
                 $submittedParameters.ContainsKey($name) | Should -Be ($Folder -ne 'imageManagement')
             }
         }
