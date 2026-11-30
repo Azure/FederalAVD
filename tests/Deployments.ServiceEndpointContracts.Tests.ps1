@@ -9,7 +9,7 @@ BeforeDiscovery {
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 83; Zones = @('file', 'backup', 'blob', 'queue') }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Count = 108; Zones = @('blob', 'table', 'websites') }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Count = 57; Zones = @('blob', 'vault', 'websites') }
-        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 36; Zones = @('blob', 'vault', 'websites') }
+        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 37; Zones = @('blob', 'vault', 'websites') }
     )
     $entryCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Modules = @{ keyVaultServiceEndpointSubnetResourceIds = 'keyVaults' } }
@@ -218,7 +218,8 @@ Describe 'Service endpoint deployment contracts' {
         $names | Should -Not -Contain 'endpointType'
         $names | Should -Not -Contain 'storageNetworkAccess'
         if ($Directory -in @('hostpools', 'automatedHostPools', 'imageManagement', 'sharedServices', 'add-ons\sessionHostReplacer')) {
-            $paas = Get-ContractSchema $template $template.parameters.paasNetworking
+            $networkingName = if ($Directory -eq 'add-ons\sessionHostReplacer') { 'functionAppNetworkingConfig' } else { 'paasNetworking' }
+            $paas = Get-ContractSchema $template $template.parameters.$networkingName
             foreach ($family in $Families) {
                 $schema = Get-ContractSchema $template $paas.properties.$family
                 $mode = Get-ContractSchema $template $schema.properties.publicNetworkAccess
@@ -427,7 +428,8 @@ Describe 'Service endpoint deployment contracts' {
         foreach ($name in $Modules.Keys) {
             if ($Directory -in @('hostpools', 'automatedHostPools', 'add-ons\sessionHostReplacer')) {
                 $family = $name -replace 'ServiceEndpointSubnetResourceIds$', ''
-                $paas = Get-ContractSchema $template $template.parameters.paasNetworking
+                $networkingName = if ($Directory -eq 'add-ons\sessionHostReplacer') { 'functionAppNetworkingConfig' } else { 'paasNetworking' }
+                $paas = Get-ContractSchema $template $template.parameters.$networkingName
                 $schema = Get-ContractSchema $template $paas.properties.$family
                 $schema.properties.serviceEndpointSubnetResourceIds.type | Should -Be 'array'
                 $resolvedVariable = if ($Directory -eq 'automatedHostPools') { 'networking' } else { 'resolvedNetworking' }

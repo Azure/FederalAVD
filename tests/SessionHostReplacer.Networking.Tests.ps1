@@ -25,9 +25,9 @@ BeforeAll {
         [IO.File]::WriteAllText($fixture, @"
 targetScope = 'local'
 import { functionAppPaasNetworkingType, resolveFunctionAppNetworking, requirePrivateEndpointSubnet } from '$networkingModule'
-param paasNetworking functionAppPaasNetworkingType = $Policy
+param functionAppNetworkingConfig functionAppPaasNetworkingType = $Policy
 param functionAppDelegatedSubnetResourceId string = '$Outbound'
-var resolvedNetworking = resolveFunctionAppNetworking(paasNetworking)
+var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfig)
 var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
 var functionAppOutboundSubnetResourceId = $outboundExpression
 output encodedResults string = base64(string({ results: {
@@ -102,7 +102,7 @@ Describe 'Session Host Replacer typed networking' {
                             Set-CuiValue $fixture "$prefix.$($pair.Family)PrivateEndpoint" $pair.Private
                             Set-CuiValue $fixture "$prefix.$($pair.Family)PublicNetworkAccess" $pair.Mode
                         }
-                        $policy = Invoke-CuiExpression $outputs.paasNetworking $fixture
+                        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
                         $policy.storage.privateEndpoint | Should -Be $storagePrivate
                         $policy.functionApp.privateEndpoint | Should -Be $functionPrivate
                         $policy.storage.publicNetworkAccess | Should -Be $storageMode
@@ -149,13 +149,17 @@ Describe 'Session Host Replacer typed networking' {
         }
     }
 
-    It 'replaces thirteen flat parameters with three sealed applicable objects' {
+    It 'exposes the explicit Function App networking name with three unchanged sealed objects' {
         @($template.parameters.PSObject.Properties).Count | Should -Be 108
-        foreach ($name in @('paasNetworking', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds')) {
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasNetworking'
+        $outputs.ContainsKey('paasNetworking') | Should -BeFalse
+        $outputs.ContainsKey('functionAppNetworkingConfig') | Should -BeTrue
+        $source | Should -Match 'resolveFunctionAppNetworking\(functionAppNetworkingConfig\)'
+        foreach ($name in @('functionAppNetworkingConfig', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds')) {
             (Get-ReplacerSchema $template.parameters.$name).additionalProperties | Should -BeFalse
             @($template.parameters.$name.defaultValue.PSObject.Properties).Count | Should -Be 0
         }
-        $policy = Get-ReplacerSchema $template.parameters.paasNetworking
+        $policy = Get-ReplacerSchema $template.parameters.functionAppNetworkingConfig
         @($policy.properties.PSObject.Properties.Name | Sort-Object) | Should -Be @('functionApp', 'privateEndpoint', 'publicNetworkAccess', 'storage')
         foreach ($family in @('storage', 'functionApp')) {
             (Get-ReplacerSchema $policy.properties.$family).additionalProperties | Should -BeFalse
@@ -173,7 +177,7 @@ Describe 'Session Host Replacer typed networking' {
     It 'keeps the scenario visible and defaults to private connectivity' {
         (Invoke-CuiExpression $sections.paasConnectivity.visible $fixture) | Should -BeTrue
         ($sections.paasConnectivity.elements | Where-Object name -eq scenario).defaultValue | Should -Be 'Private connectivity'
-        $policy = Invoke-CuiExpression $outputs.paasNetworking $fixture
+        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
         foreach ($family in @('storage', 'functionApp')) {
             $policy[$family].privateEndpoint | Should -BeOfType [bool]
             $policy[$family].privateEndpoint | Should -BeTrue
@@ -191,7 +195,7 @@ Describe 'Session Host Replacer typed networking' {
     It 'keeps restricted Storage and operator app/SCM sources independent with no private endpoints' {
         Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
         Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs" @(@{ ipAddress = '198.51.100.0/24' })
-        $policy = Invoke-CuiExpression $outputs.paasNetworking $fixture
+        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
         $policy.privateEndpoint | Should -BeFalse
         $policy.publicNetworkAccess | Should -Be 'EnabledWithRestrictions'
         foreach ($family in @('storage', 'functionApp')) {
@@ -246,7 +250,7 @@ Describe 'Session Host Replacer typed networking' {
         Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess" 'Disabled'
         foreach ($endpoint in @($false, $true)) {
             Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint" $endpoint
-            $policy = Invoke-CuiExpression $outputs.paasNetworking $fixture
+            $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
             $policy.storage.privateEndpoint | Should -BeFalse
             $policy.functionApp.privateEndpoint | Should -Be $endpoint
             $policy.functionApp.publicNetworkAccess | Should -Be 'Disabled'
@@ -260,13 +264,13 @@ Describe 'Session Host Replacer typed networking' {
     It 'supports external DNS without leaking retained zone IDs' {
         Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration" $false
         foreach ($zone in (Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture).Values) { $zone | Should -Be '' }
-        (Invoke-CuiExpression $outputs.paasNetworking $fixture).functionApp.privateEndpoint | Should -BeTrue
+        (Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture).functionApp.privateEndpoint | Should -BeTrue
     }
 
     It 'preserves quoted source strings as native arrays rather than interpolated JSON' {
         Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
         Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs" @(@{ ipAddress = "literal'quoted" })
-        $policy = Invoke-CuiExpression $outputs.paasNetworking $fixture
+        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
         ,$policy.storage.permittedIPs | Should -BeOfType [array]
         $policy.storage.permittedIPs | Should -Be @("literal'quoted")
     }

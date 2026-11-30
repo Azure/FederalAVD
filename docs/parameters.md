@@ -305,10 +305,19 @@ Regenerate/export parameters from the simplified form or migrate a customer-owne
 
 ### Typed networking solution rollout
 
-Session Host Replacer retains sealed
-`paasNetworking`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` objects.
-Its form retains Private, Restricted and Custom networking. Host Pools, Shared Services, and
+Session Host Replacer uses sealed
+`functionAppNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` objects.
+Its form retains Private, Restricted, Public and Custom networking. Host Pools, Shared Services, and
 Image Management use flat networking contracts.
+
+**SHR parameter-name migration:** rename `parameters.paasNetworking` to
+`parameters.functionAppNetworkingConfig` in existing ARM parameter files, retaining
+the complete `value` object unchanged. For Bicep parameter files or module calls,
+rename the parameter/argument to `functionAppNetworkingConfig`. The old name is no
+longer accepted. Do not rename the subnet or DNS objects, change their values, or
+modify runtime Function App settings or continuation state for this interface-only change.
+The object configures this add-on's runtime Storage and Function App inbound access,
+not existing FSLogix storage accounts.
 
 | Solution | Families | Endpoint placement | DNS namespaces |
 | --- | --- | --- | --- |

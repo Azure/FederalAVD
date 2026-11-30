@@ -38,12 +38,12 @@ Describe 'Session Host Replacer Portal initialization' {
         $scenario.constraints.required | Should -BeTrue
         $scenario.defaultValue | Should -Be 'Private connectivity'
         $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasPublicNetworkAccess'
-        $form.view.outputs.parameters.paasNetworking | Should -Match 'paasConnectivity\.scenario'
+        $form.view.outputs.parameters.functionAppNetworkingConfig | Should -Match 'paasConnectivity\.scenario'
         foreach ($family in @('storage', 'functionApp')) {
             $mode = ($infrastructure.elements | Where-Object name -eq "${family}ServiceEndpointAccess").elements |
                 Where-Object name -eq "${family}PublicNetworkAccess"
             $mode.constraints.required | Should -BeTrue
-            $form.view.outputs.parameters.paasNetworking | Should -Match "${family}ServiceEndpointAccess\.${family}PublicNetworkAccess"
+            $form.view.outputs.parameters.functionAppNetworkingConfig | Should -Match "${family}ServiceEndpointAccess\.${family}PublicNetworkAccess"
         }
     }
 }
@@ -114,7 +114,7 @@ param allowedSubnets = [$subnets]
         param($Name, $Allowed)
         $result = Invoke-ReplacerOutboundParameters 'EnabledWithRestrictions' $false '/outbound' $Allowed
         $result.ExitCode | Should -Not -Be 0
-        ($result.Output -replace '\s+', ' ') | Should -Match 'paasNetworking\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
+        ($result.Output -replace '\s+', ' ') | Should -Match 'functionAppNetworkingConfig\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
     }
 
     It 'passes validated Storage rules while leaving Function App inbound rules independent' {

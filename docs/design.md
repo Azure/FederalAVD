@@ -425,13 +425,18 @@ and one optional Blob DNS zone. The [contract and migration](parameters.md#image
 document the restored PublicEndpoint/Auto CLI defaults and migration from experimental nested inputs.
 Shared network-access and subnet-validation helpers remain reused; resource modules are unchanged.
 
-Session Host Replacer retains sealed `paasNetworking`,
+Session Host Replacer uses sealed `functionAppNetworkingConfig`,
 `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` contracts with Private,
 Restricted, Public and Custom forms. Its common defaults, independent family allowlists, and required
 subnet checks are unchanged. The
 [contract and migration](parameters.md#typed-networking-solution-rollout) describe its subset.
 The [scenario library](../deployments/shared/modules/orchestration/networking/scenarios.bicep)
 owns normalization; native resource modules retain Azure-shaped interfaces.
+
+The Function App networking parameter was renamed from `paasNetworking` to identify
+the infrastructure it configures. Its grouped values and defaults are unchanged;
+existing parameter files must rename only that key. It does not configure consumed
+FSLogix accounts. Subnet placement, DNS, and outbound integration remain separate inputs.
 
 Replacer keeps runtime Storage and app/SCM access independent. Private Storage requires separate
 outbound integration; it does not implicitly authorize the subnet in runtime Storage. Other

@@ -119,10 +119,11 @@ Describe 'Service-family public-access Portal contracts' {
                 $form.view.outputs.parameters.ContainsKey('storagePublicNetworkAccess') | Should -BeFalse
                 $form.view.outputs.parameters.ContainsKey('paasNetworking') | Should -BeFalse
             } elseif ($Directory -in @('hostpools', 'automatedHostPools', 'sharedServices', 'add-ons\sessionHostReplacer')) {
-                $paas = $template.definitions[$template.parameters.paasNetworking.'$ref'.Replace('#/definitions/', '')]
+                $networkingName = if ($Directory -eq 'add-ons\sessionHostReplacer') { 'functionAppNetworkingConfig' } else { 'paasNetworking' }
+                $paas = $template.definitions[$template.parameters[$networkingName].'$ref'.Replace('#/definitions/', '')]
                 $family = $template.definitions[$paas.properties[$service].'$ref'.Replace('#/definitions/', '')]
                 $family.properties.permittedIPs.type | Should -Be 'array'
-                $form.view.outputs.parameters.ContainsKey('paasNetworking') | Should -BeTrue
+                $form.view.outputs.parameters.ContainsKey($networkingName) | Should -BeTrue
                 $form.view.outputs.parameters.ContainsKey("${service}PublicNetworkAccess") | Should -BeFalse
                 $form.view.outputs.parameters.ContainsKey("${service}PermittedIPs") | Should -BeFalse
             } else {
@@ -269,7 +270,11 @@ Describe 'Service-family compliance parameter evidence' {
         ($evidence | Where-Object Parameter -eq hostPoolResourcesPrivateEndpointSubnetResourceId).Value | Should -Be '/host-pool/endpoint-subnet'
     }
 
-    It 'records typed networking objects without losing false overrides or independent allowlists' {
+    It 'records <ParameterName> without losing false overrides or independent allowlists' -TestCases @(
+        @{ ParameterName = 'paasNetworking' }
+        @{ ParameterName = 'functionAppNetworkingConfig' }
+    ) {
+        param($ParameterName)
         $parameters = @{
             paasNetworking = @{ value = @{
                 publicNetworkAccess = 'Disabled'
@@ -280,6 +285,10 @@ Describe 'Service-family compliance parameter evidence' {
             privateEndpointSubnetResourceIds = @{ value = @{ sharedResources = '/shared-placement'; hostPoolResources = '/host-placement' } }
             privateDnsZoneResourceIds = @{ value = @{ file = '/file-zone'; vault = '/vault-zone' } }
         }
+        if ($ParameterName -eq 'functionAppNetworkingConfig') {
+            $parameters.functionAppNetworkingConfig = $parameters.paasNetworking
+            $parameters.Remove('paasNetworking')
+        }
         $fixture = Join-Path $TestDrive 'typed-network-evidence.parameters.json'
         $csv = Join-Path $TestDrive 'typed-network-evidence.csv'
         [IO.File]::WriteAllText($fixture, (@{ parameters = $parameters } | ConvertTo-Json -Depth 10))
@@ -287,7 +296,7 @@ Describe 'Service-family compliance parameter evidence' {
             -ParameterPath $fixture -CsvPath $csv | Out-Null
         $evidence = @(Import-Csv -LiteralPath $csv)
         $evidence.Count | Should -Be 3
-        $networking = ($evidence | Where-Object Parameter -eq paasNetworking).Value | ConvertFrom-Json
+        $networking = ($evidence | Where-Object Parameter -eq $ParameterName).Value | ConvertFrom-Json
         $networking.storage.privateEndpoint | Should -Be $false
         $networking.storage.permittedIPs | Should -Be @('203.0.113.0/24')
         $networking.keyVault.permittedIPs | Should -Be @('198.51.100.0/24')

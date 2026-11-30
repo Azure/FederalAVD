@@ -36,7 +36,7 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
         function Get-NetworkResult($State) {
             $parameters = $form.view.outputs.parameters
             if ($Folder -eq 'add-ons\sessionHostReplacer') {
-                return (Invoke-CuiExpression $parameters.paasNetworking $State -PortalLambdaScope).storage
+                return (Invoke-CuiExpression $parameters.functionAppNetworkingConfig $State -PortalLambdaScope).storage
             }
             $privateName = if ($Folder -eq 'sharedServices') { 'privateEndpoint' } else { 'storagePrivateEndpoint' }
             $modeName = if ($Folder -in @('sharedServices', 'imageManagement')) { 'paasPublicNetworkAccess' } else { 'storagePublicNetworkAccess' }
@@ -216,13 +216,13 @@ Describe 'Function App private/public restriction compatibility' {
         Invoke-CuiExpression $privateGrid.visible $fixture | Should -BeTrue
         $privateGrid.constraints.rows.count.min | Should -Be 1
         $privateGrid.constraints.columns[0].element.constraints.required | Should -BeTrue
-        $network = Invoke-CuiExpression $form.view.outputs.parameters.paasNetworking $fixture -PortalLambdaScope
+        $network = Invoke-CuiExpression $form.view.outputs.parameters.functionAppNetworkingConfig $fixture -PortalLambdaScope
         $network.functionApp.permittedIPs | Should -Be @('203.0.113.10')
         $network.functionApp.serviceEndpointSubnetResourceIds.Count | Should -Be 0
         $fixture.infrastructure.functionAppServiceEndpointAccess.functionAppPrivateEndpoint = $false
         Invoke-CuiExpression $subnets.visible $fixture | Should -BeTrue
         Invoke-CuiExpression $privateGrid.visible $fixture | Should -BeFalse
-        $network = Invoke-CuiExpression $form.view.outputs.parameters.paasNetworking $fixture -PortalLambdaScope
+        $network = Invoke-CuiExpression $form.view.outputs.parameters.functionAppNetworkingConfig $fixture -PortalLambdaScope
         $network.functionApp.permittedIPs | Should -Be @('203.0.113.20')
         $network.functionApp.serviceEndpointSubnetResourceIds | Should -Be @('/old/web/subnet')
     }

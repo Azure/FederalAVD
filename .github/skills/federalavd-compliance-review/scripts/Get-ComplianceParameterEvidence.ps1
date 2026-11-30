@@ -15,6 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $relevantNames = @(
     'paasNetworking',
+    'functionAppNetworkingConfig',
     'privateEndpointSubnetResourceIds',
     'privateDnsZoneResourceIds',
     'deployMonitoring',
