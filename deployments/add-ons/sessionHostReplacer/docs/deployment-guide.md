@@ -324,8 +324,19 @@ pilot, including each intended target cloud:
   must not be extended by upgrade. Verify the lease remains 30 minutes in both modes.
 - Verify recognized transient failures leave owned work resumable, exhausted GET retries fail
   visibly, and a lost response after ARM acceptance does not create duplicate deployment authority.
+  Include two slow read failures before success, 10-15-second `Retry-After` responses, temporary
+  managed-identity endpoint failures and permanent 401/403 responses. Confirm logs identify the
+  failing endpoint/status/request ID without exposing tokens or query strings. A green idle
+  worker alone does not establish that initiation or Graph cleanup is ready.
   Exercise recovery with Table access unavailable and a stale lease. Include short outages and
   a simulated day-long gap in progress-window tests; these do not replace a target-cloud outage pilot.
+- On a disposable unshared scaling plan with a mismatched exclusion tag, verify read-only
+  `SCALING_PLAN_REPAIR | Status: Pending` discovery, followed by a leased worker's verified
+  `Completed` repair before replacement. Confirm shared plans, denied writes and unverifiable
+  updates block replacement with `Blocked` or `Failed`; pending discovery alone is not success.
+- With the configured cleanup settings and Graph permissions, delete only a disposable VM,
+  retaining its AVD registration. Verify guarded ghost recovery and directory cleanup without
+  publishing another image. Do not expect a general orphan sweep after manual deregistration.
 - Confirm progress-policy expiry blocks expansion but permits guarded checkpointed recovery,
   legacy fixed deadlines and protected configuration failures remain guarded, and checked renewal
   does not bypass cleanup/lease/deployment checks. Verify rejected-template recovery and Portal

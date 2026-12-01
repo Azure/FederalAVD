@@ -344,6 +344,9 @@ Describe 'SHR bounded requests through normal ARM and Graph helpers' {
 
     It 'honors bounded Retry-After <Seconds> without retrying before the server allows' -TestCases @(
         @{ Seconds = 3; Attempts = 2; Sleeps = 1 }
+        @{ Seconds = 10; Attempts = 2; Sleeps = 1 }
+        @{ Seconds = 15; Attempts = 2; Sleeps = 1 }
+        @{ Seconds = 16; Attempts = 1; Sleeps = 0 }
         @{ Seconds = 60; Attempts = 1; Sleeps = 0 }
     ) {
         param($Seconds, $Attempts, $Sleeps)
@@ -357,6 +360,77 @@ Describe 'SHR bounded requests through normal ARM and Graph helpers' {
         $global:shrTransientRequest.Calls.Count | Should -Be $Attempts
         $global:shrTransientRequest.Sleeps | Should -HaveCount $Sleeps
         if ($Sleeps) { $global:shrTransientRequest.Sleeps[0] | Should -Be $Seconds }
+    }
+
+    It 'allows a third GET attempt after two slow failures exhaust the former 15-second budget' {
+        Mock Invoke-RestMethod -ModuleName SessionHostReplacer.Core {
+            $state = $global:shrTransientRequest
+            $state.Calls += @{ Uri = 'https://management.example.test/items' }
+            if ($state.Calls.Count -le 2) {
+                [Threading.Thread]::Sleep(7500)
+                throw $state.Failure
+            }
+            return [pscustomobject]@{ value = @('success') }
+        }
+        $elapsed = [Diagnostics.Stopwatch]::StartNew()
+        $result = Invoke-AzureRestMethod -ARMToken test-token -Uri 'https://management.example.test/items'
+        $result | Should -Be 'success'
+        $elapsed.Elapsed.TotalSeconds | Should -BeGreaterOrEqual 15
+        $global:shrTransientRequest.Calls.Count | Should -Be 3
+        $global:shrTransientRequest.Sleeps | Should -HaveCount 2
+    }
+
+    It 'logs safe endpoint/status/request ID evidence from <HeaderKind> headers without request secrets' -TestCases @(
+        @{ HeaderKind = 'Dictionary' }
+        @{ HeaderKind = 'Typed' }
+        @{ HeaderKind = 'InnerException' }
+    ) {
+        param($HeaderKind)
+        $response = $null
+        try {
+            $exception = [Exception]::new('SECRET-RESPONSE-BODY')
+            if ($HeaderKind -eq 'Typed') {
+                $response = [Net.Http.HttpResponseMessage]::new([Net.HttpStatusCode]::ServiceUnavailable)
+                [void]$response.Headers.TryAddWithoutValidation('request-id', 'request-123')
+            } else {
+                $response = [pscustomobject]@{
+                    StatusCode = 503; Headers = @{ 'x-ms-request-id' = 'request-123' }
+                }
+            }
+            $exception | Add-Member Response $response
+            if ($HeaderKind -eq 'InnerException') {
+                $exception = [Exception]::new('SECRET-WRAPPER', $exception)
+            }
+            $global:shrTransientRequest.Failure = $exception
+            $global:shrTransientRequest.Failures = 100
+            {
+                Invoke-AzureRestMethod -ARMToken SECRET-TOKEN `
+                    -Uri 'https://user:SECRET-PASSWORD@management.example.test/items?sig=SECRET-QUERY' `
+                    -AdditionalHeaders @{ 'X-Test-Header' = 'SECRET-HEADER' }
+            } | Should -Throw
+            $messages = $global:shrTransientRequest.Logs.Message -join "`n"
+            $messages | Should -Match 'Endpoint=https://management.example.test/items; HTTP=503;'
+            $messages | Should -Match 'RequestId=request-123'
+            $messages | Should -Match 'attempt limit reached'
+            $messages | Should -Not -Match 'SECRET|sig=|user:'
+        } finally {
+            if ($response -is [IDisposable]) { $response.Dispose() }
+        }
+    }
+
+    It 'distinguishes a server delay deferral from attempt exhaustion and missing HTTP evidence' {
+        $global:shrTransientRequest.Failure = [Net.Http.HttpRequestException]::new('transport')
+        { Invoke-AzureRestMethod -ARMToken test-token -Uri 'https://management.example.test/items' -MaxRetries 1 } |
+            Should -Throw '*transport*'
+        $global:shrTransientRequest.Logs[-1].Message | Should -Match 'HTTP=unavailable \(transport failure\)'
+        $global:shrTransientRequest.Logs = @()
+        $exception = [Exception]::new('throttled')
+        $exception | Add-Member Response ([pscustomobject]@{ StatusCode = 429; Headers = @{ 'Retry-After' = '60' } })
+        $global:shrTransientRequest.Failure = $exception
+        $global:shrTransientRequest.Failures = 100
+        { Invoke-AzureRestMethod -ARMToken test-token -Uri 'https://management.example.test/items' } | Should -Throw '*throttled*'
+        $global:shrTransientRequest.Logs[-1].Message | Should -Match 'Retry-After exceeds the 15-second delay limit'
+        $global:shrTransientRequest.Logs[-1].Message | Should -Match 'HTTP=429'
     }
 
     It 'honors typed HTTP response Retry-After dates beyond the local budget by deferring' {
@@ -434,6 +508,139 @@ Describe 'SHR bounded requests through normal ARM and Graph helpers' {
         $result[1] | Should -Be 'second'
         $global:shrTransientRequest.Calls.Count | Should -Be 3
         $global:shrTransientRequest.Calls[1].Uri | Should -Be $global:shrTransientRequest.Calls[2].Uri
+    }
+}
+
+Describe 'SHR managed identity token request resilience' {
+    BeforeAll {
+        $savedIdentityEndpoint = $env:IDENTITY_ENDPOINT
+        $savedIdentityHeader = $env:IDENTITY_HEADER
+        $env:IDENTITY_ENDPOINT = 'http://127.0.0.1:12345/msi/token'
+        $env:IDENTITY_HEADER = 'SECRET-IDENTITY-HEADER'
+        InModuleScope SessionHostReplacer.Core {
+            function script:Assert-ShrWorkerLease { param([switch] $BudgetOnly) }
+        }
+    }
+    BeforeEach {
+        $global:shrTokenRequest = @{
+            Calls = @(); Guards = @(); Logs = @(); Sleeps = @()
+            Failures = 1; ExpireOnGuard = 0; Token = 'test-access-token'
+            Failure = [Net.Http.HttpRequestException]::new('temporary identity failure')
+        }
+        Mock Read-FunctionAppSetting -ModuleName SessionHostReplacer.Core { 'test-client' }
+        Mock Write-LogEntry -ModuleName SessionHostReplacer.Core {
+            param($Message, $Level)
+            $global:shrTokenRequest.Logs += @{ Message = $Message; Level = $Level }
+        }
+        Mock Assert-ShrWorkerLease -ModuleName SessionHostReplacer.Core {
+            param([switch] $BudgetOnly)
+            $state = $global:shrTokenRequest
+            $state.Guards += $BudgetOnly.IsPresent
+            if (-not $BudgetOnly) { throw 'Unexpected recursive Table ownership read during token acquisition' }
+            if ($state.ExpireOnGuard -eq $state.Guards.Count) {
+                throw [TimeoutException]::new('SHR invocation budget reached')
+            }
+        }
+        Mock Start-Sleep -ModuleName SessionHostReplacer.Core {
+            param($Seconds)
+            $global:shrTokenRequest.Sleeps += $Seconds
+        }
+        Mock Invoke-RestMethod -ModuleName SessionHostReplacer.Core {
+            param($Uri, $Headers, $TimeoutSec, $ConnectionTimeoutSeconds, $OperationTimeoutSeconds, $DisableKeepAlive)
+            $state = $global:shrTokenRequest
+            $timeout = if ($null -ne $ConnectionTimeoutSeconds) { $ConnectionTimeoutSeconds } else { $TimeoutSec }
+            $state.Calls += @{
+                Uri = $Uri; Headers = $Headers; Timeout = $timeout
+                OperationTimeout = $OperationTimeoutSeconds; DisableKeepAlive = $DisableKeepAlive
+            }
+            if ($state.Calls.Count -le $state.Failures) { throw $state.Failure }
+            return @{ access_token = $state.Token }
+        }
+    }
+    AfterEach { Remove-Variable shrTokenRequest -Scope Global }
+    AfterAll {
+        $env:IDENTITY_ENDPOINT = $savedIdentityEndpoint
+        $env:IDENTITY_HEADER = $savedIdentityHeader
+        InModuleScope SessionHostReplacer.Core { Remove-Item Function:\Assert-ShrWorkerLease }
+    }
+
+    It 'retries token reads for <Audience> with <Identity> identity and bounded transport timeouts' -TestCases @(
+        @{ Audience = 'https://management.azure.com'; Identity = 'system'; Resource = 'https://management.azure.com/' }
+        @{ Audience = 'https://graph.microsoft.us/'; Identity = 'user'; Resource = 'https://graph.microsoft.us' }
+        @{ Audience = 'https://storage.table.core.windows.net/'; Identity = 'configured'; Resource = 'https://storage.table.core.windows.net' }
+    ) {
+        param($Audience, $Identity, $Resource)
+        $token = switch ($Identity) {
+            system { Get-AccessToken -ResourceUri $Audience -ClientId '' }
+            user { Get-AccessToken -ResourceUri $Audience -ClientId test-client }
+            configured { Get-AccessToken -ResourceUri $Audience }
+        }
+        $token | Should -Be 'test-access-token'
+        $global:shrTokenRequest.Calls.Count | Should -Be 2
+        $global:shrTokenRequest.Guards | Should -Not -Contain $false
+        foreach ($call in $global:shrTokenRequest.Calls) {
+            $call.Uri | Should -Match ([regex]::Escape("?resource=$Resource"))
+            $call.Headers['X-IDENTITY-HEADER'] | Should -Be 'SECRET-IDENTITY-HEADER'
+            $call.Timeout | Should -BeGreaterThan 0
+            $call.Timeout | Should -BeLessOrEqual 10
+            $call.DisableKeepAlive | Should -BeTrue
+            if ((Get-Command Invoke-RestMethod).Parameters.ContainsKey('OperationTimeoutSeconds')) {
+                $call.OperationTimeout | Should -Be $call.Timeout
+            }
+            if ($Identity -eq 'system') { $call.Uri | Should -Not -Match 'client_id=' }
+            else { $call.Uri | Should -Match 'client_id=test-client' }
+        }
+        ($global:shrTokenRequest.Logs.Message -join "`n") | Should -Not -Match 'SECRET|access-token|client_id=|resource='
+    }
+
+    It 'preserves exhausted token failure identity and limits attempts' {
+        $global:shrTokenRequest.Failures = 100
+        $failure = $null
+        try { Get-AccessToken -ResourceUri 'https://management.azure.com' -ClientId '' }
+        catch { $failure = $_ }
+        [object]::ReferenceEquals($failure.Exception, $global:shrTokenRequest.Failure) | Should -BeTrue
+        $global:shrTokenRequest.Calls.Count | Should -Be 3
+        $global:shrTokenRequest.Sleeps | Should -HaveCount 2
+        $global:shrTokenRequest.Logs[-1].Message | Should -Match 'Endpoint=http://127.0.0.1:12345/msi/token'
+    }
+
+    It 'recovers from transient HTTP <Status> at the managed identity endpoint' -TestCases @(
+        @{ Status = 429 }; @{ Status = 503 }
+    ) {
+        param($Status)
+        $global:shrTokenRequest.Failure = [Net.Http.HttpRequestException]::new('identity unavailable', $null, [Net.HttpStatusCode]$Status)
+        Get-AccessToken -ResourceUri 'https://management.azure.com' -ClientId '' | Should -Be 'test-access-token'
+        $global:shrTokenRequest.Calls.Count | Should -Be 2
+        $global:shrTokenRequest.Sleeps | Should -HaveCount 1
+    }
+
+    It 'does not retry HTTP <Status> token permission or configuration failures' -TestCases @(
+        @{ Status = 400 }; @{ Status = 401 }; @{ Status = 403 }
+    ) {
+        param($Status)
+        $global:shrTokenRequest.Failure = [Net.Http.HttpRequestException]::new('identity denied', $null, [Net.HttpStatusCode]$Status)
+        { Get-AccessToken -ResourceUri 'https://graph.microsoft.com' -ClientId '' } | Should -Throw '*identity denied*'
+        $global:shrTokenRequest.Calls.Count | Should -Be 1
+        $global:shrTokenRequest.Sleeps | Should -HaveCount 0
+    }
+
+    It 'stops token acquisition when the invocation budget expires at guard <Guard>' -TestCases @(
+        @{ Guard = 1; Calls = 0 }; @{ Guard = 2; Calls = 1 }; @{ Guard = 3; Calls = 1 }
+    ) {
+        param($Guard, $Calls)
+        $global:shrTokenRequest.ExpireOnGuard = $Guard
+        { Get-AccessToken -ResourceUri 'https://management.azure.com' -ClientId '' } | Should -Throw '*invocation budget reached*'
+        $global:shrTokenRequest.Calls.Count | Should -Be $Calls
+    }
+
+    It 'rejects a successful identity response with invalid token <InvalidToken>' -TestCases @(
+        @{ InvalidToken = $null }; @{ InvalidToken = '' }; @{ InvalidToken = ' ' }; @{ InvalidToken = 123 }
+    ) {
+        param($InvalidToken)
+        $global:shrTokenRequest.Failures = 0
+        $global:shrTokenRequest.Token = $InvalidToken
+        { Get-AccessToken -ResourceUri 'https://management.azure.com' -ClientId '' } | Should -Throw '*returned no access token*'
+        $global:shrTokenRequest.Calls.Count | Should -Be 1
     }
 }
 

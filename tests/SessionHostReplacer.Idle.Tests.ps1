@@ -6,6 +6,7 @@ BeforeAll {
 Describe 'SHR read-only timer idle assessment' {
     BeforeAll {
         Import-Module $modulePath -Force
+        $actualScalingTarget = (Get-Command Get-ScalingPlanCurrentTarget).ScriptBlock
         function Invoke-IdleAssessment {
             & (Get-Module SessionHostReplacer.Continuation -All) {
                 param($Image)
@@ -179,6 +180,137 @@ Describe 'SHR read-only timer idle assessment' {
         $global:shrIdleTest.ScalingTarget | Add-Member CanRepairExclusionTag $true
         Invoke-IdleAssessment | Should -Be $false
         Assert-MockCalled Invoke-AzureRestMethod -ModuleName SessionHostReplacer.Lifecycle -Times 0 -Exactly -Scope It
+    }
+
+    It 'hands real scaling discovery to a leased worker with outcome <Outcome> before inventory' -ForEach @(
+        @{ Outcome = 'Repaired' }
+        @{ Outcome = 'WriteDenied' }
+        @{ Outcome = 'Unverified' }
+        @{ Outcome = 'SharedPlan' }
+    ) {
+        $state = $global:shrIdleTest
+        $state.Settings.InitiationEnabled = $true
+        $state.Settings.SessionHostParameters = @{ IdentitySolution = 'ADDS' }
+        $state.Operation = $null
+        $state.Logs = @()
+        $state.PlanWrites = 0
+        $state.InventoryReached = $false
+        $state.Outcome = $Outcome
+        $state.ScalingQuery = $actualScalingTarget
+        $state.ScalingPlan = [pscustomobject]@{
+            id = '/subscriptions/test/resourceGroups/control/providers/Microsoft.DesktopVirtualization/scalingPlans/plan'
+            name = 'plan'
+            properties = [pscustomobject]@{
+                exclusionTag = ''
+                hostPoolReferences = @([pscustomobject]@{
+                    hostPoolArmPath = '/subscriptions/test/resourceGroups/control/providers/Microsoft.DesktopVirtualization/hostPools/hp'
+                    scalingPlanEnabled = $true
+                })
+            }
+        }
+        if ($Outcome -eq 'SharedPlan') {
+            $state.ScalingPlan.properties.hostPoolReferences += [pscustomobject]@{
+                hostPoolArmPath = '/another/pool'; scalingPlanEnabled = $false
+            }
+        }
+        Mock Get-ShrOperation -ModuleName SessionHostReplacer.Continuation {
+            param([switch] $BatchAuthorization, [switch] $ImageChange)
+            if ($BatchAuthorization -or $ImageChange) { return $null }
+            if ($global:shrIdleTest.Operation) {
+                $global:shrIdleTest.Operation | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+            }
+        }
+        Mock Save-ShrOperation -ModuleName SessionHostReplacer.Continuation {
+            param($Operation)
+            $global:shrIdleTest.Operation = $Operation | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+            $true
+        }
+        Mock Get-ShrInitiationImage -ModuleName SessionHostReplacer.Continuation { $global:shrIdleTest.Image }
+        Mock Get-ShrConfigurationHash -ModuleName SessionHostReplacer.Continuation { 'configuration' }
+        Mock Get-ScalingPlanCurrentTarget -ModuleName SessionHostReplacer.Continuation {
+            param($ARMToken, $HostPoolResourceId)
+            & $global:shrIdleTest.ScalingQuery -ARMToken $ARMToken -HostPoolResourceId $HostPoolResourceId
+        }
+        Mock Invoke-AzureRestMethod -ModuleName SessionHostReplacer.Planning {
+            param($Method, $Uri, $Body)
+            $state = $global:shrIdleTest
+            if ($Method -eq 'Get' -and $Uri -like '*/sessionHosts?*') { return $state.Registrations }
+            if ($Method -eq 'Get' -and $Uri -like '*/hostPools/hp/scalingPlans?*') {
+                return @($state.ScalingPlan | ConvertTo-Json -Depth 10 | ConvertFrom-Json)
+            }
+            if ($Uri -like '*/scalingPlans/plan?*') {
+                if ($Method -eq 'Get') {
+                    return ($state.ScalingPlan | ConvertTo-Json -Depth 10 | ConvertFrom-Json)
+                }
+                if ($Method -eq 'Patch') {
+                    $owner = & (Get-Module SessionHostReplacer.Continuation -All) {
+                        $script:WorkerContext.Operation.State.LockOwner
+                    }
+                    if ([string]::IsNullOrWhiteSpace($owner)) { throw 'Repair requires the worker lease' }
+                    $state.PlanWrites++
+                    if ($state.Outcome -eq 'WriteDenied') { throw 'Scaling plan write denied' }
+                    if ($state.Outcome -ne 'Unverified') {
+                        $state.ScalingPlan.properties.exclusionTag = ($Body | ConvertFrom-Json).properties.exclusionTag
+                    }
+                    return
+                }
+            }
+            throw "Unexpected planning request: $Method $Uri"
+        }
+        Mock Write-LogEntry -ModuleName SessionHostReplacer.Planning {
+            param($Message)
+            $global:shrIdleTest.Logs += $Message
+        }
+        Mock Read-FunctionAppSetting {
+            param($SettingKey)
+            $global:shrIdleTest.Settings[$SettingKey]
+        }
+        Mock Get-DeploymentState { $global:shrIdleTest.State }
+        Mock Get-AccessToken { 'token' }
+        Mock Get-ResourceManagerUri { 'https://management.azure.com' }
+        Mock Write-LogEntry {}
+        Mock Write-ShrSettingsSnapshot {}
+        Mock Invoke-AzureRestMethod {
+            $global:shrIdleTest.InventoryReached = $true
+            throw 'Controlled stop at worker VM inventory'
+        }
+        if ($Outcome -eq 'SharedPlan') {
+            { Start-ShrContinuation } | Should -Throw '*shared*'
+            $state.Operation | Should -BeNullOrEmpty
+            $state.PlanWrites | Should -Be 0
+            ($state.Logs -join "`n") | Should -Match 'SCALING_PLAN_REPAIR \| Status: Blocked'
+            return
+        }
+        Start-ShrContinuation
+        $state.Operation.State.Status | Should -Be 'Running'
+        $state.ScalingPlan.properties.exclusionTag | Should -Be ''
+        $state.PlanWrites | Should -Be 0
+        ($state.Logs -join "`n") | Should -Match 'SCALING_PLAN_REPAIR \| Status: Pending'
+        $state.CyclePath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\functions\run.ps1'
+        # Retain Pester's dependency mocks across the worker's isolated script session.
+        $state.InvokeCycle = {
+            param($Timer, $ContinuationContext, $CycleResult)
+            & $global:shrIdleTest.CyclePath -Timer $Timer -ContinuationContext $ContinuationContext -CycleResult $CycleResult
+        }
+        $cyclePath = Join-Path $TestDrive 'Invoke-ScalingRepairCycle.ps1'
+        Set-Content -LiteralPath $cyclePath -Value @'
+param($Timer, $ContinuationContext, $CycleResult)
+& $global:shrIdleTest.InvokeCycle -Timer $Timer -ContinuationContext $ContinuationContext -CycleResult $CycleResult
+'@
+        if ($Outcome -eq 'Repaired') {
+            { Invoke-ShrContinuation -CyclePath $cyclePath } | Should -Throw '*Controlled stop at worker VM inventory*'
+            $state.InventoryReached | Should -BeTrue
+            $state.ScalingPlan.properties.exclusionTag | Should -Be 'ScalingPlanExclusion'
+            ($state.Logs -join "`n") | Should -Match 'SCALING_PLAN_REPAIR \| Status: Completed'
+        }
+        else {
+            { Invoke-ShrContinuation -CyclePath $cyclePath } | Should -Throw '*scaling plan*'
+            $state.InventoryReached | Should -BeFalse
+            $state.Operation.State.Status | Should -Be 'NeedsAttention'
+            ($state.Logs -join "`n") | Should -Match 'SCALING_PLAN_REPAIR \| Status: Failed'
+            ($state.Logs -join "`n") | Should -Not -Match 'Status: Completed'
+        }
+        $state.PlanWrites | Should -Be 1
     }
 
     It 'hands off retained inventory even when it is no longer registered' {

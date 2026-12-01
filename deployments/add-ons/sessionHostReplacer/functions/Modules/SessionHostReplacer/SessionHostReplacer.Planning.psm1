@@ -115,7 +115,10 @@ function Update-ScalingPlanExclusionTag {
         $references[0].scalingPlanEnabled -ne $true) {
         throw 'Scaling plan membership changed or is shared; automatic exclusion-tag repair is blocked.'
     }
-    if ($currentPlan.properties.exclusionTag -eq $TagScalingPlanExclusionTag) { return $currentPlan }
+    if ($currentPlan.properties.exclusionTag -eq $TagScalingPlanExclusionTag) {
+        Write-LogEntry -Message "SCALING_PLAN_REPAIR | Status: Completed | Verified unshared scaling plan '$($currentPlan.name)' already uses exclusion tag '$TagScalingPlanExclusionTag'."
+        return $currentPlan
+    }
     if ([string]$currentPlan.properties.exclusionTag -ne $previousTag) {
         throw 'Scaling plan exclusion tag changed concurrently; retry after reviewing its configuration.'
     }
@@ -131,7 +134,7 @@ function Update-ScalingPlanExclusionTag {
         $references[0].scalingPlanEnabled -ne $true) {
         throw 'Scaling plan exclusion-tag repair could not be verified; replacement is blocked.'
     }
-    Write-LogEntry -Message "Updated unshared scaling plan '$($verifiedPlan.name)' exclusion tag to '$TagScalingPlanExclusionTag'."
+    Write-LogEntry -Message "SCALING_PLAN_REPAIR | Status: Completed | Updated unshared scaling plan '$($verifiedPlan.name)' exclusion tag to '$TagScalingPlanExclusionTag' and verified the result."
     return $verifiedPlan
 }
 
@@ -188,6 +191,7 @@ function Get-ScalingPlanCurrentTarget {
         [switch] $RepairExclusionTag
     )
     
+    $repairAttempted = $false
     try {
         Write-LogEntry -Message "Querying scaling plan assigned to host pool" -Level Trace
         
@@ -253,6 +257,7 @@ function Get-ScalingPlanCurrentTarget {
                     $references[0].scalingPlanEnabled -eq $true
                 if ($canRepair -and $RepairExclusionTag -and
                     $scalingPlan.properties.exclusionTag -ne $TagScalingPlanExclusionTag) {
+                    $repairAttempted = $true
                     $scalingPlan = Update-ScalingPlanExclusionTag -ARMToken $ARMToken -ScalingPlan $scalingPlan `
                         -HostPoolResourceId $HostPoolResourceId -TagScalingPlanExclusionTag $TagScalingPlanExclusionTag `
                         -ResourceManagerUri $ResourceManagerUri
@@ -260,8 +265,18 @@ function Get-ScalingPlanCurrentTarget {
             }
             if ([string]::IsNullOrWhiteSpace($TagScalingPlanExclusionTag) -or
                 $scalingPlan.properties.exclusionTag -ne $TagScalingPlanExclusionTag) {
-                $message = "Enabled scaling plan '$scalingPlanName' has exclusionTag '$($scalingPlan.properties.exclusionTag)', but SHR uses '$TagScalingPlanExclusionTag'. Configure the scaling plan Exclusion tag and SHR Tag_ScalingPlanExclusionTag to the same nonempty tag name before retrying. Automatic repair requires a verified unshared plan and a nonempty SHR tag name."
-                Write-LogEntry -Message $message -Level Warning
+                $message = "Enabled scaling plan '$scalingPlanName' has exclusionTag '$($scalingPlan.properties.exclusionTag)', but SHR uses '$TagScalingPlanExclusionTag'."
+                if ($canRepair -and -not $RepairExclusionTag -and -not (Get-ShrWorkerState)) {
+                    $message += ' Discovery is read-only. Automatic repair is pending an authorized, leased worker invocation; discovery has not changed the plan or VM tags.'
+                    Write-LogEntry -Message "SCALING_PLAN_REPAIR | Status: Pending | $message"
+                }
+                else {
+                    $reason = if ([string]::IsNullOrWhiteSpace($TagScalingPlanExclusionTag)) { 'The SHR exclusion tag name is empty.' }
+                        elseif ($canRepair) { 'Automatic repair is not authorized in this worker invocation.' }
+                        else { 'The scaling plan is shared or its exclusive ownership could not be verified.' }
+                    $message += " $reason Configure the scaling plan Exclusion tag and SHR Tag_ScalingPlanExclusionTag to the same nonempty tag name before retrying. Replacement is blocked."
+                    Write-LogEntry -Message "SCALING_PLAN_REPAIR | Status: Blocked | $message" -Level Warning
+                }
                 return [PSCustomObject]@{
                     CapacityPercentage = $null
                     ScalingPlanName = $scalingPlanName
@@ -512,7 +527,8 @@ function Get-ScalingPlanCurrentTarget {
         }
     }
     catch {
-        Write-LogEntry -Message "Error querying scaling plan: $($_.Exception.Message)" -Level Warning
+        $repairStatus = if ($repairAttempted) { 'Failed' } else { 'Blocked' }
+        Write-LogEntry -Message "SCALING_PLAN_REPAIR | Status: $repairStatus | Error querying scaling plan: $($_.Exception.Message) Replacement is blocked until the configuration can be verified." -Level Warning
         Write-LogEntry -Message "Stack trace: $($_.ScriptStackTrace)" -Level Trace
         if ((Get-ShrWorkerState) -and (Test-ShrTransientFailure -ErrorRecord $_)) { throw }
         return [PSCustomObject]@{

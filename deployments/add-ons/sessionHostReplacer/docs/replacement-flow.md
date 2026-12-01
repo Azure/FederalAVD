@@ -256,12 +256,21 @@ Recovery is layered, not a single request that waits for connectivity all day:
    takes precedence over transport wrappers; 401/403 and other permanent responses do not become
    transient just because their text mentions a connection. Ownership conflicts follow the
    separate lease/ETag path. Exception text alone is not classification evidence.
-2. **Retry reads briefly.** Normal ARM/Graph GET helpers, including collection pages, allow at
-   most three attempts in a 15-second local retry budget. Delays back off with a five-second cap.
+2. **Retry reads briefly.** Normal ARM/Graph GET helpers, including collection pages, and
+   managed-identity token requests allow at most three attempts in a 45-second local retry budget.
+   Delays back off with a 15-second cap. Connection and operation timeouts are each capped at
+   ten seconds and share the remaining local budget where PowerShell exposes separate phases.
    A `Retry-After` longer than that local allowance defers instead of retrying early. These bounds
    are not an end-to-end rollout SLA; platform request timing and worker guards also apply.
-   Table continuation requests use their own 60-second request timeout and rely on later timer
-   ticks rather than this GET loop.
+   Token retries check worker deadlines without recursively reading Table ownership; mutations
+   still require the full ownership check. Table continuation requests themselves use their own
+   60-second request timeout and rely on later timer ticks rather than this GET loop.
+   Retry warnings and exhaustion errors identify the endpoint path, typed HTTP status (or
+   transport failure), request ID when available, and exhaustion/deferral reason. They omit URI
+   user information, query strings, headers and response bodies. Use the original exception and
+   these records to investigate first-run failures; a later successful invocation does not prove
+   the original cause was permission propagation or deployment readiness. HTTP 401/403 remain
+   failures, not automatically retried startup conditions.
 3. **Resume across invocations.** After exhausted retries, an owned worker keeps a recognized
    transient failure in `Running`, preserves its saved intent and fails the invocation visibly.
    It releases the lease if state can be saved. If Table access fails too, it cannot persist a new
@@ -291,6 +300,31 @@ Verify host startup, actual deployment/registration/cleanup progress and the ori
 after recovery; do not equate timer success with completed replacement.
 See the [operator outage decision table](operator-guide.md#connectivity-outage-when-should-i-intervene)
 and [deadline-renewal decision](operator-guide.md#when-to-use-the-deadline-extension).
+
+### Manual VM deletion and deregistration
+
+Deleting an Azure VM does not itself delete its Entra device identity or Intune managed-device
+record. If its AVD registration remains, SHR detects the missing VM as a ghost host, preserves
+the exact VM/name mapping and can clean up stale registration/device records through guarded
+replacement preflight. This path does not require waiting for a newly published image, but it
+does require an eligible initiation/worker cycle and successful safety checks. Directory cleanup
+depends on the applicable settings and Graph permissions; native Entra join scenarios enforce
+the required cleanup settings. Failures remain visible and can block replacement.
+
+Removing only the AVD registration is different: the VM remains, but is no longer in normal
+registered-host inventory. SHR does not delete arbitrary unregistered VMs or sweep all matching
+directory records. A new image alone does not authorize that cleanup. Existing checkpointed
+retirement, eligible shutdown-retention cleanup and ownership-verified failed-deployment cleanup
+can still process an unregistered VM. If both VM and registration were manually removed without
+saved tracking, directory cleanup is not guaranteed until SHR needs to reuse that hostname.
+Before allocating a vacant index, SHR checks the exact hostname in Entra and/or Intune when
+the corresponding cleanup options are enabled, even if neither a VM nor an AVD registration
+exists and no prior cleanup mapping was saved. Matching stale records must be deleted and
+their absence verified before deployment. Failed or ambiguous lookups, denied deletions and
+unconfirmed cleanup block submission. Replaying a saved deployment that requires submission
+repeats this preflight; an already accepted/running/succeeded deployment is observed rather
+than cleaned or resubmitted. Native Entra join scenarios retain their enforced cleanup.
+These checks do not constitute a general orphan-detection or orphan-deletion service.
 
 ### Failed deployment diagnosis before cleanup
 

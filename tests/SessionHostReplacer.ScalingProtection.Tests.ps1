@@ -96,8 +96,8 @@ Describe 'SHR unshared scaling plan repair' {
                     hostPoolReferences = @([pscustomobject]@{ hostPoolArmPath = $poolId; scalingPlanEnabled = $true })
                 }
             }
-            Requests = @(); Registrations = @(); DirectReads = 0
-            ShareAtRead = 0; DenyPlanWrite = $false; IgnorePlanWrite = $false
+            Requests = @(); Registrations = @(); DirectReads = 0; Logs = @()
+            ShareAtRead = 0; RepairAtRead = 0; DenyPlanWrite = $false; IgnorePlanWrite = $false
             DenyVmWrite = $false; IgnoreVmWrite = $false
             Vm = [pscustomobject]@{
                 id = '/subscriptions/test/resourceGroups/hosts/providers/Microsoft.Compute/virtualMachines/host1'
@@ -110,7 +110,10 @@ Describe 'SHR unshared scaling plan repair' {
             ResourceManagerUri = 'https://management.azure.com'
             TagScalingPlanExclusionTag = 'ScalingPlanExclusion'; RepairExclusionTag = $true
         }
-        Mock Write-LogEntry -ModuleName SessionHostReplacer.Planning {}
+        Mock Write-LogEntry -ModuleName SessionHostReplacer.Planning {
+            param($Message, $Level)
+            $global:shrPlanRepair.Logs += @{ Message = $Message; Level = $Level }
+        }
         Mock Invoke-AzureRestMethod -ModuleName SessionHostReplacer.Planning {
             param($Method, $Uri, $Body, $AdditionalHeaders, $RequireCollection)
             $state = $global:shrPlanRepair
@@ -133,6 +136,9 @@ Describe 'SHR unshared scaling plan repair' {
                         $state.Plan.properties.hostPoolReferences += [pscustomobject]@{
                             hostPoolArmPath = '/another/pool'; scalingPlanEnabled = $false
                         }
+                    }
+                    if ($state.DirectReads -eq $state.RepairAtRead) {
+                        $state.Plan.properties.exclusionTag = 'ScalingPlanExclusion'
                     }
                     return ($state.Plan | ConvertTo-Json -Depth 10 | ConvertFrom-Json)
                 }
@@ -176,6 +182,7 @@ Describe 'SHR unshared scaling plan repair' {
         $writes[0].Body.properties.PSObject.Properties.Name | Should -Be @('exclusionTag')
         $writes[0].Headers['If-Match'] | Should -Be '"v1"'
         $global:shrPlanRepair.DirectReads | Should -Be 3
+        @($global:shrPlanRepair.Logs | Where-Object Message -like '*SCALING_PLAN_REPAIR | Status: Completed*').Count | Should -Be 1
     }
 
     It 'leaves discovery read-only and marks unshared mismatches for worker repair' {
@@ -184,6 +191,30 @@ Describe 'SHR unshared scaling plan repair' {
         $target.Source | Should -Be 'InvalidExclusionTag'
         $target.CanRepairExclusionTag | Should -Be $true
         @($global:shrPlanRepair.Requests | Where-Object Method -ne 'Get').Count | Should -Be 0
+        $status = @($global:shrPlanRepair.Logs | Where-Object Message -like '*SCALING_PLAN_REPAIR | Status: Pending*')
+        $status.Count | Should -Be 1
+        $status[0].Message | Should -Match 'Discovery is read-only'
+        $status[0].Message | Should -Not -Match 'Configure.*before retrying'
+        $status[0].Level | Should -Not -Be 'Warning'
+    }
+
+    It 'reports a blocked worker assessment rather than promising repair when writes are disabled' {
+        $repairParameters.RepairExclusionTag = $false
+        Mock Get-ShrWorkerState -ModuleName SessionHostReplacer.Planning { @{ Id = 'active-worker' } }
+        $target = Get-ScalingPlanCurrentTarget @repairParameters
+        $target.Source | Should -Be 'InvalidExclusionTag'
+        $target.ErrorMessage | Should -Match 'not authorized in this worker invocation'
+        @($global:shrPlanRepair.Requests | Where-Object Method -ne 'Get').Count | Should -Be 0
+        @($global:shrPlanRepair.Logs | Where-Object Message -like '*Status: Pending*').Count | Should -Be 0
+        @($global:shrPlanRepair.Logs | Where-Object Message -like '*SCALING_PLAN_REPAIR | Status: Blocked*').Count | Should -Be 1
+    }
+
+    It 'reports completion when another writer repaired the plan before the final membership check' {
+        $global:shrPlanRepair.RepairAtRead = 2
+        $target = Get-ScalingPlanCurrentTarget @repairParameters
+        $target.Source | Should -Be 'NoTimeZone'
+        @($global:shrPlanRepair.Requests | Where-Object Method -ne 'Get').Count | Should -Be 0
+        @($global:shrPlanRepair.Logs | Where-Object Message -like '*SCALING_PLAN_REPAIR | Status: Completed*').Count | Should -Be 1
     }
 
     It 'rejects a shared mismatch even when the other assignment is enabled=<Enabled>' -TestCases @(
@@ -198,6 +229,8 @@ Describe 'SHR unshared scaling plan repair' {
         $target.Source | Should -Be 'InvalidExclusionTag'
         $target.CanRepairExclusionTag | Should -Be $false
         @($global:shrPlanRepair.Requests | Where-Object Method -ne 'Get').Count | Should -Be 0
+        $target.ErrorMessage | Should -Match 'shared'
+        @($global:shrPlanRepair.Logs | Where-Object Message -like '*SCALING_PLAN_REPAIR | Status: Blocked*').Count | Should -Be 1
     }
 
     It 'accepts an already-matching shared plan without updating it' {
@@ -234,6 +267,8 @@ Describe 'SHR unshared scaling plan repair' {
         $target = Get-ScalingPlanCurrentTarget @repairParameters
         $target.Source | Should -Be 'Error'
         $global:shrPlanRepair.Plan.properties.exclusionTag | Should -Be ''
+        @($global:shrPlanRepair.Logs | Where-Object Message -like '*SCALING_PLAN_REPAIR | Status: Failed*').Count | Should -Be 1
+        @($global:shrPlanRepair.Logs | Where-Object Message -like '*Status: Completed*').Count | Should -Be 0
     }
 
     It 'preserves existing VM exclusion value "<Value>" before changing a nonblank plan tag' -TestCases @(
