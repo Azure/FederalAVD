@@ -905,9 +905,9 @@
                   "label": "Azure functions",
                   "toolTip": "Select the private DNS zone for Azure Functions.",
                   "multiLine": true,
-                  "defaultValue": "[first(map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => contains(item.name, 'azurewebsites')), (item) => item.name))]",
+                  "defaultValue": "[first(map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => or(contains(item.name, 'azurewebsites'), contains(item.name, 'appservice'))), (item) => item.name))]",
                   "constraints": {
-                    "allowedValues": "[map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => contains(item.name, 'azurewebsites')), (item) => parse(concat('{\"label\":\"', item.name, '\",\"description\":\"', first(skip(split(item.id, '/'), 4)), '\",\"value\":\"', item.id, '\"}')))]",
+                    "allowedValues": "[map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => or(contains(item.name, 'azurewebsites'), contains(item.name, 'appservice'))), (item) => parse(concat('{\"label\":\"', item.name, '\",\"description\":\"', first(skip(split(item.id, '/'), 4)), '\",\"value\":\"', item.id, '\"}')))]",
                     "required": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
                   },
                   "visible": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
