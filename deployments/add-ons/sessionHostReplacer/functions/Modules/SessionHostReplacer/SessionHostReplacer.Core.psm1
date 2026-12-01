@@ -203,7 +203,16 @@ function Get-AccessToken {
         "X-IDENTITY-HEADER" = $env:IDENTITY_HEADER
     }
     
-    $TokenResponse = Invoke-RestMethod -Method Get -Headers $headers -Uri $TokenAuthURI -DisableKeepAlive
+    $TokenResponse = Invoke-ShrRestRequest -Parameters @{
+        Method = 'Get'
+        Headers = $headers
+        Uri = $TokenAuthURI
+        DisableKeepAlive = $true
+    } -ManagedIdentity
+    if ($TokenResponse.access_token -isnot [string] -or
+        [string]::IsNullOrWhiteSpace($TokenResponse.access_token)) {
+        throw "Managed identity endpoint returned no access token for '$tokenResourceUri'."
+    }
     
     Write-Verbose "Successfully acquired token for $tokenResourceUri"
     
@@ -738,20 +747,50 @@ function Get-ShrRetryAfterSeconds {
     }
 }
 
+function Get-ShrRequestFailureSummary {
+    param([hashtable] $Parameters, $Failure)
+
+    $address = $null
+    $endpoint = if ([uri]::TryCreate([string]$Parameters.Uri, [UriKind]::Absolute, [ref]$address)) {
+        '{0}://{1}{2}' -f $address.Scheme, $address.Authority, $address.AbsolutePath
+    } else { 'invalid URI' }
+    $status = Get-ShrHttpStatusCode $Failure
+    if ($null -eq $status) { $status = 'unavailable (transport failure)' }
+    $requestId = 'unavailable'
+    :responses foreach ($exception in (Get-ShrExceptionChain $Failure)) {
+        $headers = $exception.Response.Headers
+        if ($null -eq $headers) { continue }
+        foreach ($name in @('x-ms-request-id', 'request-id', 'x-ms-correlation-request-id')) {
+            $value = if ($headers -is [Net.Http.Headers.HttpResponseHeaders]) {
+                $values = $null
+                if ($headers.TryGetValues($name, [ref]$values)) { @($values)[0] }
+            } else { @($headers[$name])[0] }
+            if ([string]$value -cmatch '^[A-Za-z0-9._:-]{1,128}$') {
+                $requestId = [string]$value
+                break responses
+            }
+        }
+    }
+    "Endpoint=$endpoint; HTTP=$status; Exception=$($Failure.Exception.GetType().Name); RequestId=$requestId"
+}
+
 function Invoke-ShrRestRequest {
     <#
     .SYNOPSIS
-        Sends one request, with at most three GET attempts in a 15-second local budget.
+        Sends one request, with at most three GET attempts in a 45-second local budget.
     .DESCRIPTION
         All normal ARM and Graph helpers use this path, including individual collection
-        pages. Never replays mutations. Retry-After beyond the five-second delay cap or
+        pages and managed-identity token reads. Never replays mutations. Retry-After beyond the 15-second delay cap or
         remaining budget causes immediate deferral, rather than retrying before the server
         permits it. Worker deadline/ownership checks run outside the transport catch.
+        Token reads check deadlines only, avoiding recursive token requests through Table
+        ownership verification. Transport phases share the remaining local budget.
     #>
     param(
         [Parameter(Mandatory)][hashtable] $Parameters,
         [int] $MaxAttempts = 3,
-        [int] $RetryDelaySeconds = 1
+        [int] $RetryDelaySeconds = 1,
+        [switch] $ManagedIdentity
     )
 
     $isGet = $Parameters.Method -eq 'Get'
@@ -760,34 +799,43 @@ function Invoke-ShrRestRequest {
     $request = $Parameters.Clone()
     $request.ErrorAction = 'Stop'
     $hasOperationTimeout = (Get-Command Invoke-RestMethod).Parameters.ContainsKey('OperationTimeoutSeconds')
+    $timeoutPhases = if ($hasOperationTimeout) { 2 } else { 1 }
+    $checkWorker = {
+        if (Get-Command Assert-ShrWorkerLease -ErrorAction SilentlyContinue) {
+            if ($ManagedIdentity) { Assert-ShrWorkerLease -BudgetOnly }
+            else { Assert-ShrWorkerLease }
+        }
+    }
     $lastFailure = $null
     for ($attempt = 1; $attempt -le $limit; $attempt++) {
-        if ($attempt -gt 1 -and (Get-Command Assert-ShrWorkerLease -ErrorAction SilentlyContinue)) {
-            Assert-ShrWorkerLease
-        }
-        if ($attempt -gt 1 -and $clock.Elapsed.TotalSeconds + 1 -ge 15) {
-            Write-LogEntry -Message "GET transient retries exhausted: local retry budget expired; preserving the original request failure." -Level Error
+        if ($attempt -gt 1 -or $ManagedIdentity) { & $checkWorker }
+        if ($attempt -gt 1 -and $clock.Elapsed.TotalSeconds + $timeoutPhases -ge 45) {
+            Write-LogEntry -Message "GET transient retries exhausted: 45-second local retry budget expired after $($attempt - 1) attempt(s); $failureSummary. Preserving the original request failure." -Level Error
             throw $lastFailure
         }
         if ($isGet) {
-            $request.TimeoutSec = [Math]::Max(1, [Math]::Min(10, [Math]::Floor(15 - $clock.Elapsed.TotalSeconds)))
+            $request.TimeoutSec = [Math]::Max(1, [Math]::Min(10, [Math]::Floor((45 - $clock.Elapsed.TotalSeconds) / $timeoutPhases)))
             if ($hasOperationTimeout) { $request.OperationTimeoutSeconds = $request.TimeoutSec }
         }
         try {
             return Invoke-RestMethod @request
         } catch {
             if (-not $isGet -or -not (Test-ShrTransientFailure $_)) { throw }
+            $failureSummary = Get-ShrRequestFailureSummary -Parameters $Parameters -Failure $_
             $lastFailure = $_
-            $delay = [Math]::Min(5, [Math]::Max(0, $RetryDelaySeconds) * [Math]::Pow(2, $attempt - 1))
+            $delay = [Math]::Min(15, [Math]::Max(0, $RetryDelaySeconds) * [Math]::Pow(2, $attempt - 1))
             $retryAfter = Get-ShrRetryAfterSeconds $_
             if ($null -ne $retryAfter) { $delay = [Math]::Max($delay, $retryAfter) }
-            if ($attempt -ge $limit -or $delay -gt 5 -or
-                $clock.Elapsed.TotalSeconds + $delay + 1 -ge 15) {
-                Write-LogEntry -Message "GET transient retries exhausted or retry budget unavailable after $attempt attempt(s); preserving the original request failure." -Level Error
+            if ($attempt -ge $limit -or $delay -gt 15 -or
+                $clock.Elapsed.TotalSeconds + $delay + $timeoutPhases -ge 45) {
+                $reason = if ($attempt -ge $limit) { 'attempt limit reached' }
+                    elseif ($delay -gt 15) { "Retry-After exceeds the 15-second delay limit ($delay seconds)" }
+                    else { '45-second local retry budget unavailable' }
+                Write-LogEntry -Message "GET transient retries exhausted after $attempt attempt(s): $reason; $failureSummary. Preserving the original request failure." -Level Error
                 throw
             }
-            if (Get-Command Assert-ShrWorkerLease -ErrorAction SilentlyContinue) { Assert-ShrWorkerLease }
-            Write-LogEntry -Message "Transient GET failure; retrying in $delay second(s), attempt $($attempt + 1) of $limit." -Level Warning
+            & $checkWorker
+            Write-LogEntry -Message "Transient GET failure; $failureSummary; retrying in $delay second(s), attempt $($attempt + 1) of $limit." -Level Warning
             Start-Sleep -Seconds $delay
         }
     }
@@ -812,8 +860,8 @@ function Invoke-AzureRestMethod {
         .PARAMETER MaxRetries
             Maximum total attempts per GET page (default: 3, capped at 3); mutations are sent once.
         .PARAMETER RetryDelaySeconds
-            Initial GET retry delay (default: 1 second); delays are capped at 5 seconds and
-            each page has a 15-second local retry budget. Longer Retry-After values defer.
+            Initial GET retry delay (default: 1 second); delays are capped at 15 seconds and
+            each page has a 45-second local retry budget. Longer Retry-After values defer.
         .EXAMPLE
             Invoke-AzureRestMethod -ARMToken $ARMToken -Method 'GET' -Uri 'https://management.azure.com/...'
     #>
@@ -936,7 +984,7 @@ function Invoke-AzureRestMethodWithRetry {
     .PARAMETER MaxRetries
         Maximum total GET attempts (default: 3, capped at 3).
     .PARAMETER RetryDelaySeconds
-        Initial retry delay in seconds (default: 1, capped at 5).
+        Initial retry delay in seconds (default: 1, capped at 15).
     .EXAMPLE
         Invoke-AzureRestMethodWithRetry -ARMToken $token -Method Get -Uri $uri -MaxRetries 5
     #>

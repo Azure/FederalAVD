@@ -1014,10 +1014,25 @@ Describe 'SHR continuation storage protocol' {
                 }
                 Status = 'Succeeded'
                 Submitted = @()
+                Preflights = @()
+                PreflightError = ''
             }
             Mock Get-ShrWorkerState -ModuleName SessionHostReplacer.Continuation { $global:shrReplayState }
             Mock Assert-ShrWorkerLease -ModuleName SessionHostReplacer.Continuation {}
             Mock Save-ShrContinuationCheckpoint -ModuleName SessionHostReplacer.Continuation {}
+            Mock Get-SessionHostVMResourceId -ModuleName SessionHostReplacer.Continuation {
+                param($Name)
+                "/subscriptions/test/resourceGroups/hosts/providers/Microsoft.Compute/virtualMachines/$Name"
+            }
+            Mock Assert-SessionHostNamesAvailable -ModuleName SessionHostReplacer.Continuation {
+                param($SessionHosts, $SessionHostParameters)
+                $global:shrReplayState.Preflights += @{
+                    Hosts = $SessionHosts
+                    Parameters = $SessionHostParameters
+                    SubmissionsAtCheck = $global:shrReplayState.Submitted.Count
+                }
+                if ($global:shrReplayState.PreflightError) { throw $global:shrReplayState.PreflightError }
+            }
             Mock Invoke-AzureRestMethod -ModuleName SessionHostReplacer.Continuation {
                 param($Method, $Uri, $Body)
                 if ($Method -eq 'GET') {
@@ -1046,6 +1061,7 @@ Describe 'SHR continuation storage protocol' {
             $result.DeploymentName | Should -Be 'shr_operation'
             $result.SessionHostCount | Should -Be 1
             $global:shrReplayState.Submitted.Count | Should -Be 0
+            $global:shrReplayState.Preflights.Count | Should -Be 0
         }
 
         It 'replays the exact persisted URI and body after interruption before ARM submission' {
@@ -1054,6 +1070,18 @@ Describe 'SHR continuation storage protocol' {
             $global:shrReplayState.Submitted.Count | Should -Be 1
             $global:shrReplayState.Submitted[0].Uri | Should -Be $global:shrReplayState.DeploymentIntent.Uri
             $global:shrReplayState.Submitted[0].Body | Should -Be $global:shrReplayState.DeploymentIntent.Body
+            $global:shrReplayState.Preflights.Count | Should -Be 1
+            $global:shrReplayState.Preflights[0].SubmissionsAtCheck | Should -Be 0
+            $global:shrReplayState.Preflights[0].Hosts[0].SessionHostName | Should -Be 'avd-new'
+            $global:shrReplayState.Preflights[0].Hosts[0].ResourceId | Should -Match '/virtualMachines/avd-new$'
+        }
+
+        It 'blocks saved deployment submission when fresh name cleanup fails' {
+            $global:shrReplayState.Status = 'Absent'
+            $global:shrReplayState.PreflightError = 'Directory cleanup is unconfirmed'
+            { Invoke-ShrDeploymentIntent -ARMToken token } | Should -Throw '*Directory cleanup is unconfirmed*'
+            $global:shrReplayState.Submitted.Count | Should -Be 0
+            $global:shrReplayState.Preflights.Count | Should -Be 1
         }
 
         It 'retries a failed deployment with the same operation name and host names' {
@@ -1110,6 +1138,8 @@ Describe 'SHR continuation storage protocol' {
             $body.properties.parameters.dedicatedHostResourceIds.value[0] | Should -Be 'host-two'
             $body.properties.parameters.preferredZones.value.Count | Should -Be 1
             $body.properties.parameters.preferredZones.value[0].Count | Should -Be 2
+            $global:shrReplayState.Preflights[0].Hosts.SessionHostName | Should -Be @('avd-two')
+            $global:shrReplayState.Preflights[0].Parameters.preferredZones[0].Count | Should -Be 2
             Assert-MockCalled Save-ShrContinuationCheckpoint -ModuleName SessionHostReplacer.Continuation -Times 1 -Exactly -Scope It
 
             Invoke-ShrDeploymentIntent -ARMToken token -RegisteredSessionHostNames @('avd-one') | Out-Null
@@ -1202,6 +1232,53 @@ Describe 'SHR cross-module mutation guards' {
     It 'shares the worker context with exported lifecycle helpers' {
         (Get-ShrWorkerState).Id | Should -Be 'guard-test'
         { Assert-ShrWorkerLease } | Should -Throw -ExpectedMessage '*deadline expired*'
+    }
+
+    It 'checks token acquisition deadlines without reading Table ownership' {
+        & $continuationModule {
+            $script:WorkerContext.Operation.State.DeadlineUtc = [DateTimeOffset]::UtcNow.AddHours(1).ToString('o')
+        }
+        Mock Get-ShrOperation -ModuleName SessionHostReplacer.Continuation { throw 'Unexpected recursive ownership read' }
+        Assert-ShrWorkerLease -BudgetOnly
+        Assert-MockCalled Get-ShrOperation -ModuleName SessionHostReplacer.Continuation -Times 0 -Exactly -Scope It
+        { Assert-ShrWorkerLease } | Should -Throw '*Unexpected recursive ownership read*'
+    }
+
+    It 'does not bypass expired <Deadline> deadlines in token budget-only checks' -TestCases @(
+        @{ Deadline = 'operation' }; @{ Deadline = 'invocation' }
+    ) {
+        param($Deadline)
+        if ($Deadline -eq 'invocation') {
+            & $continuationModule {
+                $script:WorkerContext.Operation.State.DeadlineUtc = [DateTimeOffset]::UtcNow.AddHours(1).ToString('o')
+                $script:WorkerContext.InvocationDeadline = [DateTimeOffset]::UtcNow.AddSeconds(-1)
+            }
+        }
+        { Assert-ShrWorkerLease -BudgetOnly } | Should -Throw "*$Deadline*"
+    }
+
+    It 'retries a real cross-module token acquisition without recursively reading Table ownership' {
+        & $continuationModule {
+            $script:WorkerContext.Operation.State.DeadlineUtc = [DateTimeOffset]::UtcNow.AddHours(1).ToString('o')
+        }
+        Mock Get-ShrOperation -ModuleName SessionHostReplacer.Continuation { throw 'Unexpected recursive ownership read' }
+        Mock Write-LogEntry -ModuleName SessionHostReplacer.Core {}
+        Mock Start-Sleep -ModuleName SessionHostReplacer.Core {}
+        Mock Invoke-RestMethod -ModuleName SessionHostReplacer.Core {
+            if (-not $global:shrGuardTokenCalls++) { throw [Net.Http.HttpRequestException]::new('identity temporarily unavailable') }
+            @{ access_token = 'test-token' }
+        }
+        $savedEndpoint = $env:IDENTITY_ENDPOINT
+        $global:shrGuardTokenCalls = 0
+        try {
+            $env:IDENTITY_ENDPOINT = 'http://127.0.0.1:12345/msi/token'
+            Get-AccessToken -ResourceUri 'https://management.azure.com' -ClientId '' | Should -Be 'test-token'
+            Should -Invoke Invoke-RestMethod -ModuleName SessionHostReplacer.Core -Times 2 -Exactly
+            Should -Invoke Get-ShrOperation -ModuleName SessionHostReplacer.Continuation -Times 0 -Exactly
+        } finally {
+            $env:IDENTITY_ENDPOINT = $savedEndpoint
+            Remove-Variable shrGuardTokenCalls -Scope Global
+        }
     }
 
     It 'interrupts an actual VM deletion wait at the invocation budget before issuing a resource read' {

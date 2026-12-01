@@ -1,13 +1,16 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $moduleRoot = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\functions\Modules\SessionHostReplacer'
-    foreach ($module in @('Core', 'Deployment', 'Planning', 'DeviceCleanup', 'Lifecycle')) {
+    foreach ($module in @('Core', 'Deployment', 'Planning', 'DeviceCleanup', 'Lifecycle', 'Continuation')) {
         $errors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile(
             (Join-Path $moduleRoot "SessionHostReplacer.$module.psm1"), [ref]$null, [ref]$errors)
         if ($errors.Count) { throw "Parse errors in $module" }
         foreach ($definition in $ast.EndBlock.Statements |
-            Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] }) {
+            Where-Object {
+                $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                ($module -ne 'Continuation' -or $_.Name -eq 'Invoke-ShrDeploymentIntent')
+            }) {
             . ([scriptblock]::Create($definition.Extent.Text))
         }
     }
@@ -25,6 +28,7 @@ BeforeAll {
     function Assert-ShrWorkerLease {}
     function Save-ShrContinuationCheckpoint {}
     function Request-ShrWorkerYield {}
+    function Write-ShrEvent {}
     function Assert-ReplacerOperationBlocked {
         param([scriptblock]$Operation, [string]$Message)
         $failure = $null
@@ -141,6 +145,7 @@ Describe 'Session Host Replacer real predeployment safety gate' {
             throw [TimeoutException]::new($Message)
         }
         Mock Write-LogEntry {}
+        Mock Write-ShrEvent {}
         Mock Read-FunctionAppSetting {
             param($SettingKey)
             $global:shrPreflight.Settings[$SettingKey]
@@ -272,6 +277,81 @@ Describe 'Session Host Replacer real predeployment safety gate' {
         ($global:shrPreflight.State.PendingHostMappings | ConvertFrom-Json).'avd-01'.ResourceId |
             Should -Be (New-ReplacerTestHost).ResourceId
         @($global:shrPreflight.Events | Where-Object { $_ -like 'Put deployment*' }).Count | Should -Be 1
+    }
+
+    It 'checks a vacant index without a VM or registration with Entra=<Entra> and Intune=<Intune>' -TestCases @(
+        @{ Entra = $true; Intune = $true }
+        @{ Entra = $true; Intune = $false }
+        @{ Entra = $false; Intune = $true }
+        @{ Entra = $false; Intune = $false }
+    ) {
+        param($Entra, $Intune)
+        $state = $global:shrPreflight
+        $state.Settings.SessionHostParameters.IdentitySolution = 'ActiveDirectoryDomainServices'
+        $state.Settings.RemoveEntraDevice = $Entra
+        $state.Settings.RemoveIntuneDevice = $Intune
+        $state.Entra['avd-02'] = @([pscustomobject]@{ id = 'entra-02'; displayName = 'avd-02' })
+        $state.Intune['avd-02'] = @([pscustomobject]@{ id = 'intune-02'; deviceName = 'avd-02' })
+        $state.Resources.Count | Should -Be 0
+        $state.Registrations.Count | Should -Be 0
+        $state.State.PendingHostMappings | Should -Be '{}'
+
+        $result = Deploy-SessionHosts -ARMToken token -NewSessionHostsCount 1 -ExistingSessionHostNames @('avd-01', 'avd-03')
+
+        $result.SessionHostNames | Should -Be @('avd-02')
+        $state.SubmittedBody.properties.parameters.sessionHostNames.value | Should -Be @('avd-02')
+        $submitIndex = [array]::FindIndex($state.Events, [Predicate[object]]{ param($eventEntry) $eventEntry -like 'Put deployment*' })
+        foreach ($directory in @(
+            @{ Name = 'Entra'; Enabled = $Entra; Collection = 'devices'; Id = 'entra-02' }
+            @{ Name = 'Intune'; Enabled = $Intune; Collection = 'deviceManagement/managedDevices'; Id = 'intune-02' }
+        )) {
+            $state[$directory.Name]['avd-01'].Count | Should -Be 1
+            $state[$directory.Name]['avd-02'].Count | Should -Be ([int](-not $directory.Enabled))
+            $directoryEvents = @($state.Events | Where-Object { $_ -like "* Graph /v1.0/$($directory.Collection)/*" -or $_ -like "* Graph /v1.0/$($directory.Collection)?`$filter=*" })
+            if ($directory.Enabled) {
+                $deleteIndex = [array]::IndexOf($state.Events, "Delete Graph /v1.0/$($directory.Collection)/$($directory.Id)")
+                $deleteIndex | Should -BeGreaterThan -1
+                $deleteIndex | Should -BeLessThan $submitIndex
+                $lookups = @(for ($i = 0; $i -lt $state.Events.Count; $i++) {
+                    if ($state.Events[$i] -like "Get Graph /v1.0/$($directory.Collection)?`$filter=*") { $i }
+                })
+                $lookups.Count | Should -BeGreaterOrEqual 2
+                $lookups[0] | Should -BeLessThan $deleteIndex
+                $lookups[-1] | Should -BeGreaterThan $deleteIndex
+                $lookups[-1] | Should -BeLessThan $submitIndex
+                ([Uri]::UnescapeDataString($state.Events[$lookups[0]])) | Should -Match "eq 'avd-02'"
+            }
+            else {
+                $directoryEvents.Count | Should -Be 0
+            }
+        }
+        @($state.Events | Where-Object { $_ -like 'Delete AVD*' -or $_ -like 'Delete VM*' }).Count | Should -Be 0
+    }
+
+    It 'rechecks stale directories before replaying a saved deployment for an absent VM and registration' {
+        $state = $global:shrPreflight
+        $state.Settings.SessionHostParameters.IdentitySolution = 'ActiveDirectoryDomainServices'
+        $state.Settings.RemoveEntraDevice = $true
+        $state.Settings.RemoveIntuneDevice = $true
+        $state.WorkerState = @{ Id = ('a' * 32); BatchNumber = 1; DeploymentIntent = $null }
+        Deploy-SessionHosts -ARMToken token -NewSessionHostsCount 1 | Out-Null
+        $savedBody = $state.WorkerState.DeploymentIntent.Body
+        $state.Entra['avd-01'] = @([pscustomobject]@{ id = 'late-entra'; displayName = 'avd-01' })
+        $state.Intune['avd-01'] = @([pscustomobject]@{ id = 'late-intune'; deviceName = 'avd-01' })
+        $state.Events = @()
+        $state.Resources.Count | Should -Be 0
+        $state.Registrations.Count | Should -Be 0
+
+        $result = Deploy-SessionHosts -ARMToken token -NewSessionHostsCount 1
+
+        $result.SessionHostNames | Should -Be @('avd-01')
+        $state.Entra['avd-01'].Count | Should -Be 0
+        $state.Intune['avd-01'].Count | Should -Be 0
+        $state.WorkerState.DeploymentIntent.Body | Should -Be $savedBody
+        $state.Events | Should -Contain 'Delete Graph /v1.0/devices/late-entra'
+        $state.Events | Should -Contain 'Delete Graph /v1.0/deviceManagement/managedDevices/late-intune'
+        @($state.Events | Where-Object { $_ -like 'Put deployment*' }).Count | Should -Be 1
+        $state.Events[-1] | Should -BeLike 'Put deployment*'
     }
 
     It 'caps actual ARM submission at twenty names even when a caller requests twenty-one' {

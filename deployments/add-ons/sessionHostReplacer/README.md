@@ -271,6 +271,16 @@ the full scaling plan to confirm membership; even a disabled reference to anothe
 makes the plan shared. Initiation discovery stays read-only and hands repairable work to
 the worker. Maintenance overrides do not repair plans; they still require autoscale disabled.
 
+Search invocation logs for `SCALING_PLAN_REPAIR` to distinguish the outcomes:
+
+- **Pending**: Read-only discovery found a repairable mismatch. Repair needs an authorized,
+  leased worker; this message alone does not prove an operation was saved or the worker ran.
+- **Completed**: The worker verified the repaired exclusion tag and exclusive plan membership.
+- **Blocked**: The plan is shared, the SHR tag name is empty, worker repair is not authorized,
+  or discovery could not verify the configuration. The message explains the blocker.
+- **Failed**: A repair was attempted but a required read, tag migration, write or verification
+  failed. Replacement is blocked; inspect the original failure and recovery state.
+
 A shared plan with matching names remains supported. A shared mismatch, blank SHR tag name,
 failed read/write, or unverifiable repair stops processing before replacement. Configure
 matching nonempty names manually and use checked recovery if the operation is `NeedsAttention`.

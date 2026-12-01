@@ -855,8 +855,12 @@ function Assert-ShrWorkerDeadlines {
 }
 
 function Assert-ShrWorkerLease {
+    param([switch] $BudgetOnly)
+
     if (-not $script:WorkerContext) { return }
     Assert-ShrWorkerDeadlines -Now ([DateTimeOffset]::UtcNow)
+    # Token acquisition is also used by the ownership read itself.
+    if ($BudgetOnly) { return }
     $state = $script:WorkerContext.Operation.State
     $current = Get-ShrOperation
     $now = [DateTimeOffset]::UtcNow
@@ -955,6 +959,19 @@ function Invoke-ShrDeploymentIntent {
             Write-LogEntry -Message "IMAGE_REPLICA_SUBMISSION | ReplicaCeiling: {0} | SubmissionBatch: {1} | Replay: True" `
                 -StringValues $ImageReplicaDeploymentLimit, @($intent.HostNames).Count
         }
+        $body = $intent.Body | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        $sessionHostParameters = @{}
+        foreach ($entry in $body.properties.parameters.GetEnumerator()) {
+            $sessionHostParameters[$entry.Key] = $entry.Value.value
+        }
+        $deploymentHosts = @(foreach ($name in $intent.HostNames) {
+            [PSCustomObject]@{
+                SessionHostName = $name
+                ResourceId = Get-SessionHostVMResourceId -Name $name -SessionHostParameters $sessionHostParameters
+            }
+        })
+        Assert-SessionHostNamesAvailable -ARMToken $ARMToken -SessionHosts $deploymentHosts `
+            -SessionHostParameters $sessionHostParameters
         Invoke-AzureRestMethod -ARMToken $ARMToken -Method PUT -Uri $intent.Uri -Body $intent.Body | Out-Null
         Write-ShrEvent -Event DeploymentSubmitted -State $state
     } else {
