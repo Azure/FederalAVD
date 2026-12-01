@@ -90,6 +90,6 @@ module customizations '../../../shared/modules/orchestration/sessionHosts/invoke
     virtualMachineName: virtualMachineName
   }
   dependsOn: [
-    virtualMachine
+    extension_GuestAttestation
   ]
 }
