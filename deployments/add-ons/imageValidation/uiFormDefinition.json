@@ -545,6 +545,15 @@
                   "visible": "[steps('virtualMachine').customizations.addCustomScripts]"
                 },
                 {
+                  "name": "storageAccountApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[not(empty(steps('virtualMachine').customizations.storageAccount))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('virtualMachine').customizations.storageAccount.id, '?api-version=2023-01-01')]"
+                  }
+                },
+                {
                   "name": "containerApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
                   "condition": "[not(empty(steps('virtualMachine').customizations.storageAccount))]",
@@ -954,7 +963,7 @@
                 {
                   "name": "workspace",
                   "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Log Analytics Workspace",
+                  "label": "Log analytics workspace",
                   "resourceType": "Microsoft.OperationalInsights/workspaces",
                   "visible": "[equals(steps('functionApp').monitoring.enableMonitoring, 'enabled')]",
                   "constraints": {
@@ -964,11 +973,11 @@
                 {
                   "name": "privateLinkScope",
                   "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Azure Monitor Private Link Scope",
+                  "label": "Azure monitor private link scope (optional)",
                   "resourceType": "Microsoft.Insights/privateLinkScopes",
                   "visible": "[and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private'))]",
                   "constraints": {
-                    "required": true
+                    "required": false
                   }
                 }
               ]
@@ -1327,7 +1336,7 @@
         "appServicePlanName": "[if(steps('functionApp').general.existingAppServicePlan, '', steps('namingAndTags').naming.appServicePlan)]",
         "appServicePlanResourceId": "[if(steps('functionApp').general.existingAppServicePlan, steps('functionApp').general.appServicePlan.id, '')]",
         "appServicePlanSku": "[if(steps('functionApp').general.existingAppServicePlan, 'P0v3', steps('functionApp').general.appServicePlanSku)]",
-        "artifactsContainerUri": "[if(steps('virtualMachine').customizations.addCustomScripts, if(and(not(empty(steps('virtualMachine').customizations.storageAccount)), not(empty(steps('virtualMachine').customizations.container))), concat(steps('virtualMachine').customizations.storageAccount.blobEndpoint, steps('virtualMachine').customizations.container), ''), '')]",
+        "artifactsContainerUri": "[if(steps('virtualMachine').customizations.addCustomScripts, if(and(not(empty(steps('virtualMachine').customizations.storageAccount)), not(empty(steps('virtualMachine').customizations.container))), concat(steps('virtualMachine').customizations.storageAccountApi.properties.primaryEndpoints.blob, steps('virtualMachine').customizations.container), ''), '')]",
         "artifactsUserAssignedIdentityResourceId": "[if(steps('virtualMachine').customizations.addCustomScripts, if(not(empty(steps('virtualMachine').customizations.managedIdentity)), steps('virtualMachine').customizations.managedIdentity.id, ''), '')]",
         "azureBlobPrivateDnsZoneResourceId": "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.azureBlobs, '')]",
         "azureFunctionAppPrivateDnsZoneResourceId": "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.azureFunctions, '')]",
