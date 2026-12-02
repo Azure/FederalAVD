@@ -2,323 +2,619 @@ BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
+    . (Join-Path $PSScriptRoot 'SessionHostReplacer.TestHelpers.ps1')
     $directory = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer'
-    $template = Get-Content (Join-Path $directory 'main.json') -Raw | ConvertFrom-Json -Depth 100
     $source = Get-Content (Join-Path $directory 'main.bicep') -Raw
+    $template = Get-Content (Join-Path $directory 'main.json') -Raw | ConvertFrom-Json -Depth 100
     $form = Get-Content (Join-Path $directory 'uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
-    $outputs = $form.view.outputs.parameters
+    $step = $form.view.properties.steps | Where-Object name -eq infrastructure
     $sections = @{}
-    foreach ($section in ($form.view.properties.steps | Where-Object name -eq infrastructure).elements) {
-        $sections[$section.name] = $section
-    }
-    $networkingModule = [IO.Path]::GetRelativePath($TestDrive, (Join-Path $repoRoot 'deployments\shared\modules\orchestration\networking\scenarios.bicep')).Replace('\', '/')
-    $outboundExpression = [regex]::Match($source, '(?ms)^var functionAppOutboundSubnetResourceId = (.+?)(?=^\s*$)').Groups[1].Value.Trim()
-    if (-not $outboundExpression) { throw 'Replacer outbound guard was not found in the entry source.' }
-
+    foreach ($element in $step.elements) { $sections[$element.name] = $element }
+    $outputs = $form.view.outputs.parameters
+    $networkingModule = [IO.Path]::GetRelativePath($TestDrive,
+        (Join-Path $repoRoot 'deployments\shared\modules\orchestration\networking\scenarios.bicep')).Replace('\', '/')
+    $base = '/subscriptions/test/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/shared/subnets'
     function Invoke-ReplacerNetworkVector {
         param(
             [string]$Policy = '{}',
-            [string]$Placement = '/subscriptions/test/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/shared/subnets/pe',
-            [string]$Outbound = '/subscriptions/test/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/shared/subnets/outbound'
+            [string]$StoragePlacement = "$base/storage",
+            [string]$AppPlacement = "$base/app",
+            [string]$Outbound = "$base/outbound"
         )
-        $fixture = Join-Path $TestDrive 'replacer-network-vector.bicep'
-        [IO.File]::WriteAllText($fixture, @"
+        $declarations = @"
 targetScope = 'local'
 import { functionAppPaasNetworkingType, resolveFunctionAppNetworking, requirePrivateEndpointSubnet } from '$networkingModule'
-param functionAppNetworkingConfig functionAppPaasNetworkingType = $Policy
+param infrastructureNetworkingConfig functionAppPaasNetworkingType = $Policy
+param privateEndpointSubnetResourceIds object = { storage: '$StoragePlacement', functionApp: '$AppPlacement' }
 param functionAppDelegatedSubnetResourceId string = '$Outbound'
-var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfig)
-var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
-var functionAppOutboundSubnetResourceId = $outboundExpression
+"@
+        foreach ($name in @('resolvedNetworking', 'storagePrivateEndpoint', 'functionAppPrivateEndpoint',
+            'storagePublicNetworkAccess', 'storageServiceEndpointSubnetResourceIds',
+            'functionAppPublicNetworkAccess', 'functionAppServiceEndpointSubnetResourceIds',
+            'storagePrivateEndpointSubnetResourceId', 'functionAppPrivateEndpointSubnetResourceId',
+            'functionAppOutboundSubnetResourceId')) {
+            $match = [regex]::Match($source, "(?ms)^var $name = .*?(?=^var |\z)")
+            if (-not $match.Success) { throw "Cannot extract SHR guard $name" }
+            $declarations += "`n$($match.Value.Trim())`n"
+        }
+        $declarations += @"
 output encodedResults string = base64(string({ results: {
   networking: resolvedNetworking
-  placement: requirePrivateEndpointSubnet('$Placement', storagePrivateEndpoint || resolvedNetworking.functionApp.privateEndpoint, 'sharedResources')
+  storageAccess: storagePublicNetworkAccess
+  storageSources: storageServiceEndpointSubnetResourceIds
+  appSources: functionAppServiceEndpointSubnetResourceIds
+  storagePlacement: storagePrivateEndpointSubnetResourceId
+  appPlacement: functionAppPrivateEndpointSubnetResourceId
   outbound: functionAppOutboundSubnetResourceId
 } }))
-"@)
-        (Invoke-TestNamingVectors -TemplateFile $fixture).results.value
+"@
+        $path = Join-Path $TestDrive 'shr-network.bicep'
+        [IO.File]::WriteAllText($path, $declarations)
+        (Invoke-TestNamingVectors -TemplateFile $path).results.value
     }
-
     function Get-ReplacerSchema($Schema) {
         if ($Schema.'$ref') { return $template.definitions.($Schema.'$ref'.Replace('#/definitions/', '')) }
         $Schema
     }
 }
 
-Describe 'Session Host Replacer typed networking' {
+Describe 'Session Host Replacer Portal networking walkthrough' {
     BeforeEach {
-        $fixture = @{}
-        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Private'
-        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.privateEndpointSubnet.id" '/placement/shared'
-        Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $true
-        Set-CuiValue $fixture "steps('infrastructure').functionAppOutboundSubnet" '/outbound/delegated'
-        foreach ($family in @('storage', 'functionApp')) {
-            Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PrivateEndpoint" $false
-            Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PublicNetworkAccess" 'Enabled'
-            Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PermittedIPs" @(@{ ipAddress = "203.0.113.10" }, @{ ipAddress = '' })
-            Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}ServiceEndpointSubnets" @("/source/$family", '')
-        }
-        foreach ($zone in @('blob', 'table')) {
-            Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.${zone}PrivateDnsZone" "/dns/$zone"
-        }
-        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.websitesPrivateDnsZone" '/dns/websites'
-        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration" $true
+        $fixture = @{ basics = @{ subscription = @{ id = '/subscriptions/test' }; location = @{ name = 'eastus' } } }
+        Set-ShrFormNetworking $fixture
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" "$base/outbound"
+        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.privateEndpointSubnet.id" "$base/app"
+        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.enablePrivateDNSIntegration" $true
+        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.websitesPrivateDnsZone" '/dns/websites'
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.privateEndpointSubnet.id" "$base/storage"
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.enablePrivateDNSIntegration" $true
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.blobPrivateDnsZone" '/dns/blob'
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.tablePrivateDnsZone" '/dns/table'
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets" @("$base/outbound", '')
+        Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.functionAppServiceEndpointSubnets" @("$base/operators", '')
     }
 
-    It 'consolidates service access and shared DNS without changing independent private/public visibility' {
-        $names = @($sections.Keys)
-        foreach ($family in @('storage', 'functionApp')) {
-            $names | Should -Not -Contain "${family}PrivateNetworking"
-            $names | Should -Not -Contain "${family}PublicNetworking"
-            $service = $sections["${family}ServiceEndpointAccess"]
-            @($service.elements | Where-Object type -eq Microsoft.Common.Section).Count | Should -Be 0
-            $service.elements[0].name | Should -Be "${family}PrivateEndpoint"
-        }
-        $sections.storageServiceEndpointAccess.label | Should -Be 'Runtime Storage Network Access'
-        $sections.functionAppServiceEndpointAccess.label | Should -Be 'Function App Network Access'
-        $sections.privateEndpointSubnets.label | Should -Be 'Shared Private Endpoint Placement'
-        $names | Should -Not -Contain 'privateDns'
-        $sections.privateEndpointSubnets.elements.name | Should -Contain 'enablePrivateDNSIntegration'
-        $step = $form.view.properties.steps | Where-Object name -eq infrastructure
+    It 'walks public access, inbound access, outbound integration and connected Storage without a global preset' {
         $order = @($step.elements.name)
-        [array]::IndexOf($order, 'paasConnectivity') | Should -BeLessThan ([array]::IndexOf($order, 'enableVnetIntegration'))
-        [array]::IndexOf($order, 'enableVnetIntegration') | Should -BeLessThan ([array]::IndexOf($order, 'virtualNetwork'))
-        [array]::IndexOf($order, 'virtualNetwork') | Should -BeLessThan ([array]::IndexOf($order, 'subnetsApi'))
-        [array]::IndexOf($order, 'subnetsApi') | Should -BeLessThan ([array]::IndexOf($order, 'functionAppOutboundSubnet'))
-        [array]::IndexOf($order, 'functionAppOutboundSubnet') | Should -BeLessThan ([array]::IndexOf($order, 'privateEndpointSubnets'))
-        [array]::IndexOf($order, 'privateEndpointSubnets') | Should -BeLessThan ([array]::IndexOf($order, 'storageServiceEndpointAccess'))
-        [array]::IndexOf($order, 'storageServiceEndpointAccess') | Should -BeLessThan ([array]::IndexOf($order, 'functionAppServiceEndpointAccess'))
-        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Custom'
-        Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpointPermittedIPs" @(@{ ipAddress = '198.51.100.10' })
-        foreach ($storagePrivate in @($false, $true)) {
-            foreach ($functionPrivate in @($false, $true)) {
-                foreach ($storageMode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-                    foreach ($functionMode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-                        foreach ($pair in @(
-                            @{ Family = 'storage'; Private = $storagePrivate; Mode = $storageMode }
-                            @{ Family = 'functionApp'; Private = $functionPrivate; Mode = $functionMode }
-                        )) {
-                            $prefix = "steps('infrastructure').$($pair.Family)ServiceEndpointAccess"
-                            Set-CuiValue $fixture "$prefix.$($pair.Family)PrivateEndpoint" $pair.Private
-                            Set-CuiValue $fixture "$prefix.$($pair.Family)PublicNetworkAccess" $pair.Mode
+        $order | Should -Not -Contain 'paasConnectivity'
+        $order | Should -Not -Contain 'privateEndpointSubnets'
+        foreach ($pair in @(
+            @('functionAppAccess', 'inboundAccess'), @('inboundAccess', 'outboundAccess'),
+            @('outboundAccess', 'storageServiceEndpointAccess')
+        )) {
+            [array]::IndexOf($order, $pair[0]) | Should -BeLessThan ([array]::IndexOf($order, $pair[1]))
+        }
+        $sections.inboundAccess.label | Should -Be 'Inbound Access'
+        $sections.outboundAccess.label | Should -Be 'Outbound VNet Integration'
+        $sections.storageServiceEndpointAccess.label | Should -Be 'Connected Storage Network Access'
+        $sections.functionAppAccess.elements.name | Should -Not -Contain 'functionAppPermittedIPs'
+        $order | Should -Not -Contain 'enableVnetIntegration'
+        $order | Should -Not -Contain 'virtualNetwork'
+        $sections.outboundAccess.elements[0].name | Should -Be 'enableVnetIntegration'
+        $sections.outboundAccess.elements[1].name | Should -Be 'virtualNetwork'
+        $sections.outboundAccess.elements[2].name | Should -Be 'functionAppOutboundSubnet'
+        $sections.outboundAccess.elements.name | Should -Not -Contain 'virtualNetworkInfo'
+        $sections.storageServiceEndpointAccess.elements.name | Should -Not -Contain 'requirements'
+        $outboundVnet = $sections.outboundAccess.elements | Where-Object name -eq virtualNetwork
+        $outboundVnet.toolTip | Should -Match 'own inbound VNet selector'
+        $sections.storageServiceEndpointAccess.elements.name | Should -Not -Contain 'enablePrivateEndpoint'
+        $sections.storageServiceEndpointAccess.elements.name | Should -Not -Contain 'publicNetworkAccess'
+        $scenario = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq scenario
+        $scenario.type | Should -Be 'Microsoft.Common.DropDown'
+        Invoke-CuiExpression $scenario.defaultValue @{} | Should -Be 'Private - private endpoints'
+        ((Invoke-CuiExpression $scenario.constraints.allowedValues @{}).value -join ',') | Should -Be 'Public,Restricted,Private'
+        ($form | ConvertTo-Json -Depth 100) | Should -Not -Match '\.paasConnectivity\.scenario'
+    }
+
+    It 'consolidates operator controls with literal instructions and preserves conditional status messages' {
+        $step.elements.name | Should -Not -Contain 'functionAppServiceEndpointAccess'
+        $access = $sections.functionAppAccess
+        $access.label | Should -Be 'Function App Network Access'
+        $access.elements.name | Should -Not -Contain 'advancedNetworkingInfo'
+        $access.elements.name | Should -Not -Contain 'operatorAccessInfo'
+        $scope = $access.elements | Where-Object name -eq restrictPublicAccess
+        $scope.toolTip | Should -Match 'Advanced IP/CIDR rules require a parameter file'
+        $selector = $access.elements | Where-Object name -eq functionAppServiceEndpointSubnets
+        $selector.toolTip | Should -Match 'does not enable service endpoints'
+        $selector.toolTip | Should -Match 'AzureCloud allowance remains'
+        $selector.toolTip | Should -Match 'Authentication is required'
+        $index = [array]::IndexOf(@($access.elements.name), 'functionAppServiceEndpointSubnets')
+        $instructions = $access.elements[$index - 1]
+        $instructions.type | Should -Be 'Microsoft.Common.TextBlock'
+        $instructions.options.text | Should -Be 'Select existing subnets with Microsoft.Web service endpoints for restricted public app/SCM access.'
+        foreach ($public in @($true, $false)) {
+            foreach ($restricted in @($true, $false)) {
+                Set-ShrFormNetworking $fixture -AppPublic $public -RestrictedApp $restricted
+                Invoke-CuiExpression $instructions.visible $fixture | Should -Be ($public -and $restricted)
+                Invoke-CuiExpression $selector.visible $fixture | Should -Be ($public -and $restricted)
+                Invoke-CuiExpression $selector.constraints.required $fixture | Should -Be ($public -and $restricted)
+            }
+        }
+        foreach ($name in @('inventoryStatus', 'inventoryPageWarning', 'noEligibleSubnetsInfo', 'emptyAllowlistWarning')) {
+            $message = $access.elements | Where-Object name -eq $name
+            $message.type | Should -Be 'Microsoft.Common.InfoBox'
+            Invoke-CuiExpression $message.visible @{} | Should -BeFalse
+        }
+    }
+
+    It 'defaults restricted Storage to the previously selected eligible outbound subnet' {
+        $selector = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq storageServiceEndpointSubnets
+        $warning = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq outboundSubnetWarning
+        $vnetId = $base -replace '/subnets$', ''
+        $remoteVnetId = $vnetId -replace '/shared$', '/remote'
+        $operatorVnetId = $vnetId -replace '/shared$', '/operators'
+        Set-ShrFormNetworking $fixture -StorageMode EnabledWithRestrictions
+        (Invoke-CuiExpression $selector.defaultValue @{}).Count | Should -Be 0
+        (Invoke-CuiExpression $selector.defaultValue $fixture).Count | Should -Be 0
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.virtualNetwork.id" $vnetId
+        $status = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq inventoryStatus
+        Invoke-CuiExpression $status.visible $fixture | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.loaded" $true
+        Set-CuiValue $fixture "steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.vnets" @(
+            @{ id = $vnetId; location = 'eastus' }
+            @{ id = $operatorVnetId; location = 'eastus' }
+            @{ id = $remoteVnetId; location = 'westus' }
+        )
+        Set-CuiValue $fixture "steps('infrastructure').serviceEndpointVirtualNetworksApi.transformed.subnets" @(
+            foreach ($name in @('outbound', 'outbound-two', 'operators')) {
+                @{ name = $name; id = "$base/$name"; properties = @{
+                    serviceEndpoints = @(@{ service = 'Microsoft.Storage' })
+                } }
+            }
+            @{ name = 'no-endpoint'; id = "$base/no-endpoint"; properties = @{ serviceEndpoints = @() } }
+            @{ name = 'global'; id = "$base/global"; properties = @{
+                serviceEndpoints = @(@{ service = 'Microsoft.Storage.Global' })
+            } }
+            @{ name = 'outside'; id = "$remoteVnetId/subnets/outside"; properties = @{
+                serviceEndpoints = @(@{ service = 'Microsoft.Storage.Global' })
+            } }
+            @{ name = 'wrong-region'; id = "$remoteVnetId/subnets/wrong-region"; properties = @{
+                serviceEndpoints = @(@{ service = 'Microsoft.Storage' })
+            } }
+            @{ name = 'outbound'; id = "$operatorVnetId/subnets/outbound"; properties = @{
+                serviceEndpoints = @(@{ service = 'Microsoft.Storage' })
+            } }
+        )
+        Set-CuiValue $fixture "steps('basics').location.name" 'eastus'
+        Invoke-CuiExpression $status.visible $fixture | Should -BeFalse
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope
+        $choices.value | Should -Contain "$operatorVnetId/subnets/outbound"
+        $choices.value | Should -Contain "$remoteVnetId/subnets/outside"
+        $choices.value | Should -Not -Contain "$remoteVnetId/subnets/wrong-region"
+        $choices.value | Should -Not -Contain "$base/no-endpoint"
+        ($choices | Where-Object value -eq "$operatorVnetId/subnets/outbound").label | Should -Be 'operators | outbound'
+        foreach ($case in @(
+            @{ Id = "$base/outbound"; Label = 'shared | outbound' }
+            @{ Id = "$base/outbound-two"; Label = 'shared | outbound-two' }
+            @{ Id = "$base/outbound".ToUpperInvariant(); Label = 'shared | outbound' }
+            @{ Id = "$base/global"; Label = 'shared | global' }
+        )) {
+            Set-CuiValue $fixture "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" $case.Id
+            $defaults = Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope
+            $defaults.Count | Should -Be 1
+            $defaults[0] | Should -Be $case.Label
+            $choices = Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope
+            $matching = @($choices | Where-Object { $_.label -eq $defaults[0] })
+            $matching.Count | Should -Be 1
+            ,$matching[0].value | Should -BeOfType [string]
+            $matching[0].value.ToLowerInvariant() | Should -Be $case.Id.ToLowerInvariant()
+        }
+        foreach ($id in @("$base/no-endpoint", "$remoteVnetId/subnets/wrong-region", "$base/missing", '')) {
+            Set-CuiValue $fixture "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" $id
+            (Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope).Count | Should -Be 0
+            if ($id) { Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue }
+        }
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" "$base/outbound"
+        foreach ($mode in @('Disabled', 'Enabled')) {
+            Set-ShrFormNetworking $fixture -StorageMode $mode
+            (Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope).Count | Should -Be 0
+        }
+        Set-ShrFormNetworking $fixture -StorageMode EnabledWithRestrictions -Integration $false
+        (Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope).Count | Should -Be 0
+        Set-ShrFormNetworking $fixture -StorageMode EnabledWithRestrictions
+        $selectedSubnets = @("$base/outbound", "$operatorVnetId/subnets/outbound", "$remoteVnetId/subnets/outside")
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets" $selectedSubnets
+        Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope | Should -Be @('shared | outbound')
+        $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture -PortalLambdaScope
+        $network.storage.serviceEndpointSubnetResourceIds | Should -Be $selectedSubnets
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" "$base/outbound-two"
+        Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope | Should -Be @('shared | outbound-two')
+        $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture -PortalLambdaScope
+        $network.storage.serviceEndpointSubnetResourceIds | Should -Be $selectedSubnets
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.virtualNetwork.id" "$vnetId-other"
+        (Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope).Count | Should -Be 0
+        (Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope).value | Should -Contain "$operatorVnetId/subnets/outbound"
+    }
+
+    It 'keeps secure typed defaults before any controls initialize' {
+        $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig @{} -PortalLambdaScope
+        @($network.Keys | Sort-Object) | Should -Be @('functionApp', 'storage')
+        foreach ($family in @('storage', 'functionApp')) {
+            $network[$family].publicNetworkAccess | Should -Be 'Disabled'
+            $network[$family].privateEndpoint | Should -BeTrue
+            ,$network[$family].permittedIPs | Should -BeOfType [array]
+            ,$network[$family].serviceEndpointSubnetResourceIds | Should -BeOfType [array]
+        }
+        foreach ($value in (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds @{}).Values) {
+            $value | Should -BeExactly ''
+        }
+        foreach ($value in (Invoke-CuiExpression $outputs.privateDnsZoneResourceIds @{}).Values) {
+            $value | Should -BeExactly ''
+        }
+        Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId @{} | Should -BeExactly ''
+        Invoke-CuiExpression $sections.subnetsApi.condition @{} | Should -BeFalse
+        Invoke-CuiExpression $sections.subnetsApi.request.path @{} | Should -Not -BeNullOrEmpty
+    }
+
+    It 'exports independent app and Storage policies through toggles and preset changes' {
+        foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
+            foreach ($legacyStoragePe in @($false, $true)) {
+                foreach ($appPe in @($false, $true)) {
+                    foreach ($appPublic in @($false, $true)) {
+                        foreach ($restricted in @($false, $true)) {
+                            Set-ShrFormNetworking $fixture -StorageMode $mode `
+                                -AppPrivateEndpoint $appPe -AppPublic $appPublic -RestrictedApp $restricted
+                            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.enablePrivateEndpoint" $legacyStoragePe
+                            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.publicNetworkAccess" 'Enabled'
+                            Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $false
+                            $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture -PortalLambdaScope
+                            $network.storage.publicNetworkAccess | Should -Be $mode
+                            $network.storage.privateEndpoint | Should -Be ($mode -eq 'Disabled')
+                            $network.functionApp.privateEndpoint | Should -Be ($appPe -and -not $appPublic)
+                            $network.functionApp.publicNetworkAccess | Should -Be $(if (-not $appPublic) {
+                                'Disabled'
+                            } elseif ($restricted) { 'EnabledWithRestrictions' } else { 'Enabled' })
+                            $network.storage.serviceEndpointSubnetResourceIds.Count | Should -Be ([int]($mode -eq 'EnabledWithRestrictions'))
+                            $network.functionApp.serviceEndpointSubnetResourceIds.Count | Should -Be ([int]($appPublic -and $restricted))
+                            $placement = Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture
+                            $placement.storage | Should -Be $(if ($mode -eq 'Disabled') { "$base/storage" } else { '' })
+                            $placement.functionApp | Should -Be $(if ($appPe -and -not $appPublic) { "$base/app" } else { '' })
                         }
-                        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
-                        $policy.storage.privateEndpoint | Should -Be $storagePrivate
-                        $policy.functionApp.privateEndpoint | Should -Be $functionPrivate
-                        $policy.storage.publicNetworkAccess | Should -Be $storageMode
-                        $policy.functionApp.publicNetworkAccess | Should -Be $functionMode
-                        (Invoke-CuiExpression $sections.privateEndpointSubnets.visible $fixture) | Should -Be ($storagePrivate -or $functionPrivate)
-                        foreach ($pair in @(
-                            @{ Family = 'storage'; Private = $storagePrivate; Mode = $storageMode }
-                            @{ Family = 'functionApp'; Private = $functionPrivate; Mode = $functionMode }
-                        )) {
-                            $service = $sections["$($pair.Family)ServiceEndpointAccess"]
-                            $restricted = $pair.Mode -eq 'EnabledWithRestrictions'
-                            $grid = $service.elements | Where-Object name -eq "$($pair.Family)PermittedIPs"
-                            $subnets = $service.elements | Where-Object name -eq "$($pair.Family)ServiceEndpointSubnets"
-                            $sourcesVisible = $restricted -and ($pair.Family -eq 'storage' -or -not $pair.Private)
-                            (Invoke-CuiExpression $grid.visible $fixture) | Should -Be $sourcesVisible
-                            (Invoke-CuiExpression $subnets.visible $fixture) | Should -Be $sourcesVisible
-                        }
-                        $privateGrid = $sections.functionAppServiceEndpointAccess.elements | Where-Object name -eq functionAppPrivateEndpointPermittedIPs
-                        (Invoke-CuiExpression $privateGrid.visible $fixture) | Should -Be ($functionPrivate -and $functionMode -eq 'EnabledWithRestrictions')
-                        if ($functionPrivate) { $policy.functionApp.serviceEndpointSubnetResourceIds.Count | Should -Be 0 }
                     }
                 }
             }
         }
     }
 
-    It 'retains private integration requirements and optional restricted integration before service access' {
-        $sections.enableVnetIntegration.defaultValue | Should -BeTrue
-        Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $null
-        (Invoke-CuiExpression $sections.enableVnetIntegration.visible $fixture) | Should -BeFalse
-        (Invoke-CuiExpression $sections.virtualNetwork.visible $fixture) | Should -BeTrue
-        (Invoke-CuiExpression $sections.functionAppOutboundSubnet.visible $fixture) | Should -BeTrue
-        Set-CuiValue $fixture "steps('infrastructure').virtualNetwork.id" ''
-        (Invoke-CuiExpression $sections.subnetsApi.condition $fixture) | Should -BeFalse
-        Set-CuiValue $fixture "steps('infrastructure').virtualNetwork.id" '/placement/vnet'
-        (Invoke-CuiExpression $sections.subnetsApi.condition $fixture) | Should -BeTrue
-        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
-        (Invoke-CuiExpression $sections.enableVnetIntegration.visible $fixture) | Should -BeTrue
-        foreach ($enabled in @($false, $true)) {
-            Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $enabled
-            (Invoke-CuiExpression $sections.virtualNetwork.visible $fixture) | Should -Be $enabled
-            (Invoke-CuiExpression $sections.functionAppOutboundSubnet.visible $fixture) | Should -Be $enabled
-            (Invoke-CuiExpression $sections.subnetsApi.condition $fixture) | Should -Be $enabled
+    It 'matches the Portal creation rule for both public access scopes and clears stale app endpoint choices' {
+        $toggle = $sections.inboundAccess.elements | Where-Object name -eq enablePrivateEndpoint
+        $toggle.type | Should -Be 'Microsoft.Common.OptionsGroup'
+        $subnet = $sections.inboundAccess.elements | Where-Object name -eq privateEndpointSubnet
+        foreach ($restricted in @($true, $false)) {
+            Set-ShrFormNetworking $fixture -AppPublic $true -RestrictedApp $restricted
+            Invoke-CuiExpression $sections.inboundAccess.visible $fixture | Should -BeFalse
+            Invoke-CuiExpression $toggle.constraints.required $fixture | Should -BeFalse
+            Invoke-CuiExpression $subnet.visible $fixture | Should -BeFalse
+            Invoke-CuiExpression $subnet.constraints.required $fixture | Should -BeFalse
+            (Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture).websites | Should -Be ''
+            (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).functionApp | Should -Be ''
+            (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).storage | Should -Be "$base/storage"
+            Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $fixture | Should -Be "$base/outbound"
         }
+        Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.enablePublicAccess" $false
+        Invoke-CuiExpression $sections.inboundAccess.visible $fixture | Should -BeTrue
+        $toggle.constraints.allowedValues.value | Should -Contain $true
+        $toggle.constraints.allowedValues.value | Should -Contain $false
+        $toggle.defaultValue | Should -Be 'On'
+        Invoke-CuiExpression $subnet.visible $fixture | Should -BeTrue
     }
 
-    It 'exposes the explicit Function App networking name with three unchanged sealed objects' {
-        @($template.parameters.PSObject.Properties).Count | Should -Be 108
-        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasNetworking'
-        $outputs.ContainsKey('paasNetworking') | Should -BeFalse
-        $outputs.ContainsKey('functionAppNetworkingConfig') | Should -BeTrue
-        $source | Should -Match 'resolveFunctionAppNetworking\(functionAppNetworkingConfig\)'
-        foreach ($name in @('functionAppNetworkingConfig', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds')) {
-            (Get-ReplacerSchema $template.parameters.$name).additionalProperties | Should -BeFalse
-            @($template.parameters.$name.defaultValue.PSObject.Properties).Count | Should -Be 0
+    It 'defaults the Storage DNS dropdown from the shared subscription inventory without changing the selected scope' {
+        $basics = $form.view.properties.steps | Where-Object name -eq basics
+        $subscriptionsApi = $basics.elements | Where-Object name -eq subscriptionsApi
+        $subscriptionsApi.request.method | Should -Be 'GET'
+        $subscriptionsApi.request.path | Should -Be '/subscriptions?api-version=2022-12-01'
+        $selector = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq privateDnsSubscription
+        $zonesApi = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq privateDnsZonesApi
+        $warning = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq subscriptionInventoryPageWarning
+        $selector.type | Should -Be 'Microsoft.Common.DropDown'
+        $selector.label | Should -Be 'Storage private DNS subscription'
+        $selector.filter | Should -BeTrue
+        Invoke-CuiExpression $selector.defaultValue @{} | Should -Be ''
+        $subscriptions = @(
+            @{ displayName = 'Shared "name"\DNS'; id = '/subscriptions/first'; subscriptionId = 'first' }
+            @{ displayName = 'Shared "name"\DNS'; id = '/subscriptions/second'; subscriptionId = 'second' }
+        )
+        Set-CuiValue $fixture "steps('basics').subscriptionsApi.value" $subscriptions
+        Set-CuiValue $fixture "steps('basics').subscription" $subscriptions[0]
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope
+        $choices.Count | Should -Be 2
+        $choices[0].label | Should -Not -Be $choices[1].label
+        $choices[0].value.subscriptionId | Should -Be 'first'
+        $choices[1].value.subscriptionId | Should -Be 'second'
+        Invoke-CuiExpression $selector.defaultValue $fixture | Should -Be $choices[0].label
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.privateDnsSubscription" $choices[1].value
+        Invoke-CuiExpression $zonesApi.condition $fixture | Should -BeTrue
+        Invoke-CuiExpression $zonesApi.request.path $fixture |
+            Should -Be '/subscriptions/second/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01'
+        Set-CuiValue $fixture "steps('basics').subscription" $subscriptions[1]
+        Invoke-CuiExpression $selector.defaultValue $fixture | Should -Be $choices[1].label
+        Set-CuiValue $fixture "steps('basics').subscription" $subscriptions[0]
+        Invoke-CuiExpression $zonesApi.request.path $fixture |
+            Should -Be '/subscriptions/second/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01'
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('basics').subscriptionsApi.nextLink" '/subscriptions?nextPage=2'
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+        foreach ($mode in @('Enabled', 'EnabledWithRestrictions')) {
+            Set-ShrFormNetworking $fixture -StorageMode $mode
+            Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
         }
-        $policy = Get-ReplacerSchema $template.parameters.functionAppNetworkingConfig
-        @($policy.properties.PSObject.Properties.Name | Sort-Object) | Should -Be @('functionApp', 'privateEndpoint', 'publicNetworkAccess', 'storage')
-        foreach ($family in @('storage', 'functionApp')) {
-            (Get-ReplacerSchema $policy.properties.$family).additionalProperties | Should -BeFalse
-            foreach ($suffix in @('PublicNetworkAccess', 'PermittedIPs', 'PrivateEndpoint', 'PrivateEndpointSubnetResourceId', 'ServiceEndpointSubnetResourceIds')) {
-                $template.parameters.PSObject.Properties.Name | Should -Not -Contain "$family$suffix"
-                $outputs.ContainsKey("$family$suffix") | Should -BeFalse
+        Set-ShrFormNetworking $fixture
+        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.enablePrivateDNSIntegration" $false
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('basics').subscriptionsApi.value" @()
+        (Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope).Count | Should -Be 0
+    }
+
+    It 'shows each DNS subscription and zone selector only for its active private endpoint with DNS integration enabled' {
+        foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
+            foreach ($integration in @($true, $false)) {
+                foreach ($public in @($true, $false)) {
+                    foreach ($appEndpoint in @($true, $false)) {
+                        Set-ShrFormNetworking $fixture -StorageMode $mode -Integration $integration -AppPublic $public -AppPrivateEndpoint $appEndpoint
+                        foreach ($family in @(
+                            @{ Section = 'inboundAccess'; Active = (-not $public -and $appEndpoint); Zones = @('websites') }
+                            @{ Section = 'storageServiceEndpointAccess'; Active = ($integration -and $mode -eq 'Disabled'); Zones = @('blob', 'table') }
+                        )) {
+                            $section = $sections[$family.Section]
+                            $subscription = $section.elements | Where-Object name -eq privateDnsSubscription
+                            $api = $section.elements | Where-Object name -eq privateDnsZonesApi
+                            foreach ($enabled in @($true, $false)) {
+                                $prefix = "steps('infrastructure').$($family.Section)"
+                                Set-CuiValue $fixture "$prefix.enablePrivateDNSIntegration" $enabled
+                                $expected = $family.Active -and $enabled
+                                Invoke-CuiExpression $subscription.visible $fixture | Should -Be $expected
+                                if ($subscription.type -eq 'Microsoft.Common.DropDown') {
+                                    Invoke-CuiExpression $subscription.constraints.required $fixture | Should -Be $expected
+                                }
+                                Set-CuiValue $fixture "$prefix.privateDnsSubscription.subscriptionId" ''
+                                Invoke-CuiExpression $api.condition $fixture | Should -BeFalse
+                                Set-CuiValue $fixture "$prefix.privateDnsSubscription.subscriptionId" 'dns-subscription'
+                                Invoke-CuiExpression $api.condition $fixture | Should -Be $expected
+                                $bindings = Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture
+                                foreach ($zone in $family.Zones) {
+                                    $control = $section.elements | Where-Object name -eq "${zone}PrivateDnsZone"
+                                    Invoke-CuiExpression $control.visible $fixture | Should -Be $expected
+                                    $bindings[$zone] | Should -Be $(if ($expected) { "/dns/$zone" } else { '' })
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
-        (Get-ReplacerSchema $template.parameters.privateEndpointSubnetResourceIds).properties.PSObject.Properties.Name | Should -Be 'sharedResources'
-        @((Get-ReplacerSchema $template.parameters.privateDnsZoneResourceIds).properties.PSObject.Properties.Name | Sort-Object) |
-            Should -Be @('blob', 'table', 'websites')
+    }
+
+    It 'lets outbound integration drive Storage choices and clears stale private or restricted selections when Off' {
+        $integration = $sections.outboundAccess.elements | Where-Object name -eq enableVnetIntegration
+        $integration.constraints.allowedValues.value | Should -Be @($true, $false)
+        $scenario = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq scenario
+        $vnet = $sections.outboundAccess.elements | Where-Object name -eq virtualNetwork
+        $outbound = $sections.outboundAccess.elements | Where-Object name -eq functionAppOutboundSubnet
+        foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
+            foreach ($enabled in @($true, $false)) {
+                Set-ShrFormNetworking $fixture -StorageMode $mode -Integration $enabled
+                $options = @(Invoke-CuiExpression $scenario.constraints.allowedValues $fixture)
+                ($options.value -join ',') | Should -Be $(if ($enabled) { 'Public,Restricted,Private' } else { 'Public' })
+                Invoke-CuiExpression $scenario.defaultValue $fixture |
+                    Should -Be $(if ($enabled) { 'Private - private endpoints' } else { 'Public - all networks' })
+                Invoke-CuiExpression $vnet.visible $fixture | Should -Be $enabled
+                Invoke-CuiExpression $vnet.constraints.required $fixture | Should -Be $enabled
+                Invoke-CuiExpression $outbound.visible $fixture | Should -Be $enabled
+                Invoke-CuiExpression $outbound.constraints.required $fixture | Should -Be $enabled
+                $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture
+                $network.storage.publicNetworkAccess | Should -Be $(if ($enabled) { $mode } else { 'Enabled' })
+                $network.storage.privateEndpoint | Should -Be ($enabled -and $mode -eq 'Disabled')
+                $network.storage.serviceEndpointSubnetResourceIds.Count | Should -Be ([int]($enabled -and $mode -eq 'EnabledWithRestrictions'))
+                if (-not $enabled) {
+                    (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).storage | Should -Be ''
+                    $dns = Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture
+                    $dns.blob | Should -Be ''
+                    $dns.table | Should -Be ''
+                    Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $fixture | Should -Be ''
+                    $privateSubnet = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq privateEndpointSubnet
+                    Invoke-CuiExpression $privateSubnet.visible $fixture | Should -BeFalse
+                }
+            }
+        }
+        $encoded = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture | ConvertTo-Json -Depth 10 -Compress
+        $vector = Invoke-ReplacerNetworkVector -Policy "json('$encoded')" -Outbound '' -StoragePlacement ''
+        $vector.storageAccess | Should -Be 'Enabled'
+        $vector.networking.functionApp.privateEndpoint | Should -BeTrue
+    }
+
+    It 'keeps inbound VNet and subnet discovery independent of outbound integration' {
+        Set-ShrFormNetworking $fixture -StorageMode Disabled -AppPrivateEndpoint $false -Integration $false
+        $inboundVnet = $sections.inboundAccess.elements | Where-Object name -eq virtualNetwork
+        $outboundVnet = $sections.outboundAccess.elements | Where-Object name -eq virtualNetwork
+        $inboundApi = $sections.inboundAccess.elements | Where-Object name -eq subnetsApi
+        $inboundSubnet = $sections.inboundAccess.elements | Where-Object name -eq privateEndpointSubnet
+        $inboundVnet.constraints.allowedValues | Should -Be $outboundVnet.constraints.allowedValues
+        $inboundVnet.constraints.allowedValues | Should -Match 'virtualNetworksApi\.value'
+        $inboundVnet.constraints.allowedValues | Should -Match 'equals\(vnet.location, steps'
+        Invoke-CuiExpression $inboundApi.condition @{} | Should -BeFalse
+        Invoke-CuiExpression $inboundApi.request.path @{} | Should -Not -BeNullOrEmpty
+        Invoke-CuiExpression $inboundVnet.visible $fixture | Should -BeFalse
+        Invoke-CuiExpression $outboundVnet.visible $fixture | Should -BeFalse
+        Invoke-CuiExpression $sections.virtualNetworksApi.condition $fixture | Should -BeFalse
+        Invoke-CuiExpression $sections.subnetsApi.condition $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.enablePrivateEndpoint" $true
+        Invoke-CuiExpression $inboundVnet.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $inboundVnet.constraints.required $fixture | Should -BeTrue
+        Invoke-CuiExpression $sections.virtualNetworksApi.condition $fixture | Should -BeTrue
+        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.virtualNetwork.id" '/vnets/inbound'
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.virtualNetwork.id" '/vnets/outbound'
+        Invoke-CuiExpression $inboundApi.condition $fixture | Should -BeTrue
+        Invoke-CuiExpression $inboundApi.request.path $fixture | Should -Be '/vnets/inbound/subnets?api-version=2022-05-01'
+        Invoke-CuiExpression $sections.subnetsApi.condition $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.enablePublicAccess" $true
+        Invoke-CuiExpression $inboundVnet.visible $fixture | Should -BeFalse
+        Invoke-CuiExpression $inboundApi.condition $fixture | Should -BeFalse
+        Invoke-CuiExpression $sections.subnetsApi.condition $fixture | Should -BeFalse
+        Invoke-CuiExpression $sections.inboundAccess.visible $fixture | Should -BeFalse
+        Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.enablePublicAccess" $false
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.enableVnetIntegration" $true
+        Invoke-CuiExpression $inboundVnet.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $outboundVnet.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $inboundApi.request.path $fixture | Should -Be '/vnets/inbound/subnets?api-version=2022-05-01'
+        Invoke-CuiExpression $sections.subnetsApi.request.path $fixture | Should -Be '/vnets/outbound/subnets?api-version=2022-05-01'
+        Set-CuiValue $fixture "steps('infrastructure').outboundAccess.virtualNetwork.id" '/vnets/outbound-two'
+        Invoke-CuiExpression $inboundApi.request.path $fixture | Should -Be '/vnets/inbound/subnets?api-version=2022-05-01'
+        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.virtualNetwork.id" '/vnets/inbound-two'
+        Invoke-CuiExpression $sections.subnetsApi.request.path $fixture | Should -Be '/vnets/outbound-two/subnets?api-version=2022-05-01'
+        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.subnetsApi.value" @(
+            @{ name = 'inbound-pe'; id = '/vnets/inbound-two/subnets/pe'; properties = @{ delegations = @() } }
+        )
+        Set-CuiValue $fixture "steps('infrastructure').subnetsApi.value" @(
+            @{ name = 'storage-pe'; id = '/vnets/outbound-two/subnets/storage'; properties = @{ delegations = @() } }
+            @{ name = 'outbound'; id = '/vnets/outbound-two/subnets/outbound'; properties = @{
+                delegations = @(@{ properties = @{ serviceName = 'Microsoft.Web/serverFarms' } })
+            } }
+        )
+        $choices = @(Invoke-CuiExpression $inboundSubnet.constraints.allowedValues $fixture)
+        $choices.Count | Should -Be 1
+        $choices[0].value.id | Should -Be '/vnets/inbound-two/subnets/pe'
+        $outboundSubnet = $sections.outboundAccess.elements | Where-Object name -eq functionAppOutboundSubnet
+        $choices = @(Invoke-CuiExpression $outboundSubnet.constraints.allowedValues $fixture)
+        $choices.Count | Should -Be 1
+        $choices[0].value | Should -Be '/vnets/outbound-two/subnets/outbound'
+        $storageSubnet = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq privateEndpointSubnet
+        $choices = @(Invoke-CuiExpression $storageSubnet.constraints.allowedValues $fixture)
+        $choices.Count | Should -Be 1
+        $choices[0].value.id | Should -Be '/vnets/outbound-two/subnets/storage'
+    }
+
+    It 'allows headless operation and fails closed for empty restricted operator selections' {
+        foreach ($selection in @(@{ Missing = $true }, @{ Value = $null }, @{ Value = @() }, @{ Value = @('') })) {
+            Set-ShrFormNetworking $fixture -StorageMode EnabledWithRestrictions -AppPrivateEndpoint $false -AppPublic $true
+            if ($selection.Missing) { $fixture.infrastructure.functionAppAccess.Remove('functionAppServiceEndpointSubnets') } else {
+                Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.functionAppServiceEndpointSubnets" $selection.Value
+            }
+            $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture -PortalLambdaScope
+            $network.functionApp.publicNetworkAccess | Should -Be 'Disabled'
+            $network.storage.publicNetworkAccess | Should -Be 'EnabledWithRestrictions'
+            $selector = $sections.functionAppAccess.elements | Where-Object name -eq functionAppServiceEndpointSubnets
+            Invoke-CuiExpression $selector.constraints.required $fixture | Should -BeTrue
+        }
+        Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.enablePublicAccess" $false
+        $headless = $sections.inboundAccess.elements | Where-Object name -eq headlessInfo
+        Invoke-CuiExpression $headless.visible $fixture | Should -BeTrue
+        $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture -PortalLambdaScope
+        $serialized = ConvertTo-Json -InputObject $network -Depth 10 -Compress
+        $vector = Invoke-ReplacerNetworkVector -Policy "json('$serialized')" -AppPlacement '' -StoragePlacement ''
+        $vector.networking.functionApp.privateEndpoint | Should -BeFalse
+        $vector.storageSources | Should -Be @("$base/outbound")
+    }
+
+    It 'gates each DNS family and its subscription independently and clears inactive IDs' {
+        foreach ($storagePe in @($false, $true)) {
+            foreach ($appPe in @($false, $true)) {
+                foreach ($storageDns in @($false, $true)) {
+                    foreach ($appDns in @($false, $true)) {
+                        Set-ShrFormNetworking $fixture -StorageMode $(if ($storagePe) { 'Disabled' } else { 'Enabled' }) -AppPrivateEndpoint $appPe
+                        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.enablePrivateDNSIntegration" $storageDns
+                        Set-CuiValue $fixture "steps('infrastructure').inboundAccess.enablePrivateDNSIntegration" $appDns
+                        $dns = Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture
+                        $dns.blob | Should -Be $(if ($storagePe -and $storageDns) { '/dns/blob' } else { '' })
+                        $dns.table | Should -Be $(if ($storagePe -and $storageDns) { '/dns/table' } else { '' })
+                        $dns.websites | Should -Be $(if ($appPe -and $appDns) { '/dns/websites' } else { '' })
+                    }
+                }
+            }
+        }
+    }
+
+    It 'keeps sealed contracts and resource-specific module adapters without aliases' {
+        $placement = Get-ReplacerSchema $template.parameters.privateEndpointSubnetResourceIds
+        $placement.additionalProperties | Should -BeFalse
+        @($placement.properties.PSObject.Properties.Name | Sort-Object) | Should -Be @('functionApp', 'storage')
+        @($template.parameters.PSObject.Properties).Count | Should -Be 108
+        $policy = Get-ReplacerSchema $template.parameters.infrastructureNetworkingConfig
+        $policy.additionalProperties | Should -BeFalse
+        foreach ($case in @(
+            @{ Old = 'zoneRedundant'; New = 'appServicePlanZoneRedundant' }
+            @{ Old = 'privateLinkScopeResourceId'; New = 'azureMonitorPrivateLinkScopeResourceId' }
+            @{ Old = 'tagScalingPlanExclusionTag'; New = 'tagScalingPlanExclusion' }
+            @{ Old = 'functionAppNetworkingConfig'; New = 'infrastructureNetworkingConfig' }
+        )) {
+            $template.parameters.PSObject.Properties.Name | Should -Not -Contain $case.Old
+            $outputs.ContainsKey($case.New) | Should -BeTrue
+        }
         foreach ($name in $outputs.Keys) { $template.parameters.PSObject.Properties.Name | Should -Contain $name }
-    }
-
-    It 'keeps the scenario visible and defaults to private connectivity' {
-        (Invoke-CuiExpression $sections.paasConnectivity.visible $fixture) | Should -BeTrue
-        ($sections.paasConnectivity.elements | Where-Object name -eq scenario).defaultValue | Should -Be 'Private connectivity'
-        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
         foreach ($family in @('storage', 'functionApp')) {
-            $policy[$family].privateEndpoint | Should -BeOfType [bool]
-            $policy[$family].privateEndpoint | Should -BeTrue
-            $policy[$family].publicNetworkAccess | Should -Be 'Disabled'
-            $policy[$family].permittedIPs.Count | Should -Be 0
-            $policy[$family].serviceEndpointSubnetResourceIds.Count | Should -Be 0
+            $template.resources.functionApp.properties.parameters."${family}PrivateEndpointSubnetResourceId".value |
+                Should -Be "[variables('${family}PrivateEndpointSubnetResourceId')]"
         }
-        (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).sharedResources | Should -Be '/placement/shared'
-        $dns = Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture
-        $dns.blob | Should -Be '/dns/blob'
-        $dns.table | Should -Be '/dns/table'
-        $dns.websites | Should -Be '/dns/websites'
+        $source | Should -Match "name: 'Tag_ScalingPlanExclusionTag'\s+value: tagScalingPlanExclusion\b"
     }
 
-    It 'keeps restricted Storage and operator app/SCM sources independent with no private endpoints' {
-        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
-        Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPermittedIPs" @(@{ ipAddress = '198.51.100.0/24' })
-        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
-        $policy.privateEndpoint | Should -BeFalse
-        $policy.publicNetworkAccess | Should -Be 'EnabledWithRestrictions'
-        foreach ($family in @('storage', 'functionApp')) {
-            $policy[$family].privateEndpoint | Should -BeFalse
-            $policy[$family].publicNetworkAccess | Should -Be 'EnabledWithRestrictions'
-            $policy[$family].serviceEndpointSubnetResourceIds | Should -Be @("/source/$family")
+    It 'preserves timer scheduling, SCM rules, cloud allowances and Table-only state storage' {
+        foreach ($code in @('functionCode', 'workerCode')) {
+            $template.resources.$code.properties.template.variables.triggerBinding.type | Should -Be 'timerTrigger'
         }
-        $policy.storage.permittedIPs | Should -Be @('203.0.113.10')
-        $policy.functionApp.permittedIPs | Should -Be @('198.51.100.0/24')
-        (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).sharedResources | Should -Be ''
-        foreach ($zone in (Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture).Values) { $zone | Should -Be '' }
-    }
-
-    It 'requires an explicit source for each restricted family without a private endpoint' {
-        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
-        foreach ($family in @('storage', 'functionApp')) {
-            $subnets = $sections["${family}ServiceEndpointAccess"].elements | Where-Object name -eq "${family}ServiceEndpointSubnets"
-            $warning = $sections["${family}ServiceEndpointAccess"].elements | Where-Object name -eq emptyAllowlistWarning
-            (Invoke-CuiExpression $subnets.visible $fixture) | Should -BeTrue
-            Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PermittedIPs" @()
-            Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}ServiceEndpointSubnets" @('')
-            (Invoke-CuiExpression $subnets.constraints.required $fixture) | Should -BeTrue
-            (Invoke-CuiExpression $warning.visible $fixture) | Should -BeTrue
-            Set-CuiValue $fixture "steps('infrastructure').${family}ServiceEndpointAccess.${family}PermittedIPs" @(@{ ipAddress = '203.0.113.10' })
-            (Invoke-CuiExpression $subnets.constraints.required $fixture) | Should -BeFalse
-            (Invoke-CuiExpression $warning.visible $fixture) | Should -BeFalse
-        }
-    }
-
-    It 'uses one shared placement selector and retains independent outbound integration requirements' {
-        foreach ($family in @('storage', 'functionApp')) {
-            $sections["${family}ServiceEndpointAccess"].elements.name | Should -Not -Contain 'privateEndpointSubnet'
-        }
-        $placement = $sections.privateEndpointSubnets.elements | Where-Object name -eq privateEndpointSubnet
-        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.privateEndpointSubnet.id" ''
-        $placement.constraints.required | Should -BeTrue
-        (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).sharedResources | Should -Be ''
-        $outbound = $sections.functionAppOutboundSubnet
-        $outbound.constraints.required | Should -BeTrue
-        foreach ($enabled in @($false, $true)) {
-            Set-CuiValue $fixture "steps('infrastructure').enableVnetIntegration" $enabled
-            (Invoke-CuiExpression $outbound.visible $fixture) | Should -BeTrue
-            (Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $fixture) | Should -Be '/outbound/delegated'
-        }
-        Set-CuiValue $fixture "steps('infrastructure').functionAppOutboundSubnet" ''
-        (Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $fixture) | Should -Be ''
-    }
-
-    It 'supports custom headless timers and private operator access independently of runtime Storage' {
-        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Custom'
-        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storagePublicNetworkAccess" 'EnabledWithRestrictions'
-        Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPublicNetworkAccess" 'Disabled'
-        foreach ($endpoint in @($false, $true)) {
-            Set-CuiValue $fixture "steps('infrastructure').functionAppServiceEndpointAccess.functionAppPrivateEndpoint" $endpoint
-            $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
-            $policy.storage.privateEndpoint | Should -BeFalse
-            $policy.functionApp.privateEndpoint | Should -Be $endpoint
-            $policy.functionApp.publicNetworkAccess | Should -Be 'Disabled'
-            $policy.functionApp.permittedIPs.Count | Should -Be 0
-            (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).sharedResources |
-                Should -Be $(if ($endpoint) { '/placement/shared' } else { '' })
-            (Invoke-CuiExpression $sections.enableVnetIntegration.visible $fixture) | Should -BeTrue
-        }
-    }
-
-    It 'supports external DNS without leaking retained zone IDs' {
-        Set-CuiValue $fixture "steps('infrastructure').privateEndpointSubnets.enablePrivateDNSIntegration" $false
-        foreach ($zone in (Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture).Values) { $zone | Should -Be '' }
-        (Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture).functionApp.privateEndpoint | Should -BeTrue
-    }
-
-    It 'preserves quoted source strings as native arrays rather than interpolated JSON' {
-        Set-CuiValue $fixture "steps('infrastructure').paasConnectivity.scenario" 'Restricted'
-        Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storagePermittedIPs" @(@{ ipAddress = "literal'quoted" })
-        $policy = Invoke-CuiExpression $outputs.functionAppNetworkingConfig $fixture
-        ,$policy.storage.permittedIPs | Should -BeOfType [array]
-        $policy.storage.permittedIPs | Should -Be @("literal'quoted")
-    }
-
-    It 'preserves shared SCM restrictions and optional Blob/Table DNS with no Queue storage' {
         $app = $template.resources.functionApp.properties.template
         $app.resources.functionApp.properties.siteConfig.scmIpSecurityRestrictionsUseMain | Should -BeTrue
+        $app.variables.azureCloudRestriction[0].ipAddress | Should -Be 'AzureCloud'
         $template.resources.functionApp.properties.parameters.enableQueueStorage.value | Should -BeFalse
         $template.resources.functionApp.properties.parameters.enableTableStorage.value | Should -BeTrue
-        $template.resources.functionApp.properties.parameters.functionAppDelegatedSubnetResourceId.value |
-            Should -Be "[variables('functionAppOutboundSubnetResourceId')]"
-        $sections.functionAppServiceEndpointAccess.elements.name | Should -Contain 'operatorAccessInfo'
-        ($sections.privateEndpointSubnets.elements | Where-Object name -eq websitesPrivateDnsZone).constraints.allowedValues |
-            Should -Match 'privatelink.azurewebsites'
+        $info = $sections.outboundAccess.elements | Where-Object name -eq outboundConnectivityInfo
+        $info.options.text | Should -Match 'Azure Resource Manager.*authentication.*Microsoft Graph.*monitoring'
+        $info.options.text | Should -Not -Match '^\['
+        $monitoring = ($form.view.properties.steps | Where-Object name -eq monitoring).elements
+        ($monitoring | Where-Object name -eq recoveryAccessInfo).options.text | Should -Match 'Table data permissions'
+    }
+}
+
+Describe 'Session Host Replacer deployment connectivity guards' {
+    It 'rejects Microsoft.Web subnet restrictions with an app private endpoint but retains supported advanced policies' {
+        $policy = @{ functionApp = @{
+            publicNetworkAccess = 'EnabledWithRestrictions'
+            serviceEndpointSubnetResourceIds = @("$base/operators")
+        } }
+        $encoded = $policy | ConvertTo-Json -Depth 10 -Compress
+        { Invoke-ReplacerNetworkVector -Policy "json('$encoded')" } |
+            Should -Throw '*Microsoft.Web*cannot*combined*'
+        $policy.functionApp.privateEndpoint = $false
+        $encoded = $policy | ConvertTo-Json -Depth 10 -Compress
+        (Invoke-ReplacerNetworkVector -Policy "json('$encoded')").appSources | Should -Be @("$base/operators")
+        $policy.functionApp.privateEndpoint = $true
+        $policy.functionApp.serviceEndpointSubnetResourceIds = @()
+        $policy.functionApp.permittedIPs = @('203.0.113.10')
+        $encoded = $policy | ConvertTo-Json -Depth 10 -Compress
+        (Invoke-ReplacerNetworkVector -Policy "json('$encoded')").networking.functionApp.privateEndpoint | Should -BeTrue
+        $policy.functionApp.publicNetworkAccess = 'Enabled'
+        $encoded = $policy | ConvertTo-Json -Depth 10 -Compress
+        (Invoke-ReplacerNetworkVector -Policy "json('$encoded')").networking.functionApp.privateEndpoint | Should -BeTrue
     }
 
-    It 'resolves empty backend objects securely and preserves the outbound route' {
-        $vector = Invoke-ReplacerNetworkVector
-        foreach ($family in @('storage', 'functionApp')) {
-            $vector.networking.$family.privateEndpoint | Should -BeTrue
-            $vector.networking.$family.publicNetworkAccess | Should -Be 'Disabled'
-        }
-        $vector.outbound | Should -Match '/subnets/outbound$'
-        $vector.placement | Should -Match '/subnets/pe$'
+    It 'accepts independent or shared private endpoint subnets and optional public-only integration' {
+        $result = Invoke-ReplacerNetworkVector
+        $result.storagePlacement | Should -Be "$base/storage"
+        $result.appPlacement | Should -Be "$base/app"
+        $result = Invoke-ReplacerNetworkVector -StoragePlacement "$base/common" -AppPlacement "$base/common"
+        $result.storagePlacement | Should -Be $result.appPlacement
+        $result = Invoke-ReplacerNetworkVector -Policy "{ storage: { publicNetworkAccess: 'Enabled', privateEndpoint: false }, functionApp: { publicNetworkAccess: 'Disabled', privateEndpoint: true } }" -Outbound ''
+        $result.outbound | Should -Be ''
+        $result.appPlacement | Should -Be "$base/app"
     }
 
-    It 'rejects missing private placement and missing outbound integration through the actual entry guard' {
-        $outboundExpression | Should -Match "fail\('functionAppDelegatedSubnetResourceId is required"
-        { Invoke-ReplacerNetworkVector -Placement '' } | Should -Throw '*Local naming vectors failed*'
-        { Invoke-ReplacerNetworkVector -Outbound ' ' } | Should -Throw '*Local naming vectors failed*'
+    It 'rejects disabled Storage public access without private endpoints' {
+        { Invoke-ReplacerNetworkVector -Policy "{ storage: { publicNetworkAccess: 'Disabled', privateEndpoint: false } }" } |
+            Should -Throw '*requires storage private endpoints*'
     }
 
-    It 'rejects source-free restricted backend configuration separately for Storage and app' {
-        { Invoke-ReplacerNetworkVector -Policy "{ publicNetworkAccess: 'EnabledWithRestrictions', privateEndpoint: false, functionApp: { permittedIPs: ['198.51.100.0/24'] } }" } |
-            Should -Throw '*Storage*'
-        { Invoke-ReplacerNetworkVector -Policy "{ publicNetworkAccess: 'EnabledWithRestrictions', privateEndpoint: false, storage: { permittedIPs: ['203.0.113.10'] } }" } |
-            Should -Throw '*Function App*'
-        { Invoke-ReplacerNetworkVector -Policy "{ publicNetworkAccess: 'EnabledWithRestrictions', privateEndpoint: false, storage: { permittedIPs: [' '] }, functionApp: { permittedIPs: ['198.51.100.0/24'] } }" } |
-            Should -Throw '*Storage*'
+    It 'rejects missing outbound integration for private or subnet-restricted Storage' {
+        { Invoke-ReplacerNetworkVector -Outbound '' } | Should -Throw '*required to reach private or*subnet-restricted runtime Storage*'
+        { Invoke-ReplacerNetworkVector -Policy "{ storage: { publicNetworkAccess: 'EnabledWithRestrictions', privateEndpoint: false, serviceEndpointSubnetResourceIds: ['$base/outbound'] } }" -Outbound '' } |
+            Should -Throw '*required to reach private or*subnet-restricted runtime Storage*'
     }
 
-    It 'preserves explicit false and allows restricted operator rules without private placement or outbound integration' {
-        $vector = Invoke-ReplacerNetworkVector -Policy "{ publicNetworkAccess: 'EnabledWithRestrictions', privateEndpoint: false, storage: { permittedIPs: ['203.0.113.10'] }, functionApp: { permittedIPs: ['198.51.100.0/24'] } }" -Placement '' -Outbound ''
-        $vector.networking.storage.privateEndpoint | Should -BeFalse
-        $vector.networking.functionApp.privateEndpoint | Should -BeFalse
-        $vector.networking.storage.permittedIPs | Should -Be @('203.0.113.10')
-        $vector.networking.functionApp.permittedIPs | Should -Be @('198.51.100.0/24')
-        $vector.placement | Should -Be ''
-        $vector.outbound | Should -Be ''
+    It 'rejects missing selected endpoint placement and integration sharing its subnet' {
+        { Invoke-ReplacerNetworkVector -StoragePlacement '' } | Should -Throw '*privateEndpointSubnetResourceIds.storage is required*'
+        { Invoke-ReplacerNetworkVector -AppPlacement '' } | Should -Throw '*privateEndpointSubnetResourceIds.functionApp is required*'
+        { Invoke-ReplacerNetworkVector -StoragePlacement "$base/outbound" } | Should -Throw '*separate delegated subnet*'
+        { Invoke-ReplacerNetworkVector -AppPlacement "$base/outbound" } | Should -Throw '*separate delegated subnet*'
     }
 }

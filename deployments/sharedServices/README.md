@@ -243,17 +243,28 @@ Do not commit secret values to parameter files.
 | `azureQueuePrivateDnsZoneResourceId` | Empty | Queue private DNS zone integration for Azure Backup |
 | `permittedIPs` | `[]` | Public IP/CIDR allowlist applied to both Key Vaults |
 | `keyVaultServiceEndpointSubnetResourceIds` | `[]` | Allowed existing subnets with Microsoft.KeyVault service endpoints; does not enable endpoints or modify subnets |
-| `paasPublicNetworkAccess` | `Disabled` | Key Vault public-access mode: `Disabled`, `EnabledWithRestrictions`, or `Enabled`; explicit `Auto` opts into legacy endpoint/firewall inference |
+| `keyVaultPublicNetworkAccess` | `Disabled` | Public-access mode for both new Key Vaults only: `Disabled`, `EnabledWithRestrictions`, or `Enabled`; explicit `Auto` opts into legacy endpoint/firewall inference |
 | `existingLogAnalyticsWorkspaceResourceId` | Empty | Existing workspace used only for Key Vault and backup-vault diagnostics when new monitoring is not deployed |
 
-Select public access independently of private endpoints. Disabled retains supplied IP rules;
-restricted mode denies unmatched traffic even with an empty list; Enabled allows all networks.
+Parameter files can select public access independently of private endpoints. Disabled retains supplied IP rules;
+Restricted disables public access when both the subnet list and nonblank IP allowances are empty,
+or enables deny-by-default restricted access when either has rules. Enabled allows all networks.
+Explicit Auto retains legacy inference.
 The Portal defaults to **Private connectivity**, followed by **Public endpoint - restricted access**,
-**Public endpoint - unrestricted access**, and **Advanced configuration** for new Key Vaults.
-Advanced starts with private endpoints and restricted public access and exposes independent
-controls. Restricted public access requires at least one IP/CIDR or eligible subnet.
+and **Public endpoint - unrestricted access** (last resort, not recommended) for new Key Vaults.
+The Portal requires at least one Key Vault client subnet in Restricted; selected subnets must have
+Microsoft.KeyVault service endpoints. It never silently substitutes disabled public access for an
+empty Restricted selection. Parameter files still support IP-only rules or disabled public access
+without private endpoints; the entry adapter retains its fail-closed handling for empty allowances.
+Supported trusted-service operations retain access through the existing AzureServices bypass,
+including when public access is disabled. This does not authorize arbitrary VM/helper or
+administrator access; direct key/secret management still needs an authorized network path.
+See [Microsoft's trusted-service guidance](https://learn.microsoft.com/en-us/azure/key-vault/general/overview-vnet-service-endpoints#grant-access-to-trusted-azure-services).
+IP/CIDR rules and independent public/private settings remain available through parameter files.
+Export and edit parameters before the first deployment; keep the edited file for future updates
+instead of resubmitting the simplified form, which emits its preset again.
 **Key Vault Network Access** starts with that connectivity selector and keeps the conditional
-endpoint, public-access, allowed-source, and optional Key Vault DNS integration controls together.
+service-endpoint subnet and optional Key Vault DNS integration controls together.
 The form maps these choices to the existing `privateEndpoint` and public-access parameters;
 omitted ARM/CLI parameters remain private with public access Disabled.
 Service-endpoint access uses a searchable multi-select dropdown populated
@@ -268,9 +279,8 @@ Disabled. With explicitly selected `Auto`, private endpoints without IPs disable
 access; subnet rules also enable restricted access; without endpoints or rules, all networks are allowed. See the
 [shared access-mode contract](../../docs/parameters.md#paas-public-network-access).
 **Backup Vault Network Access** starts with **Private connectivity** (private endpoint and public
-access Disabled), **Public connectivity** (no private endpoint and public access Enabled), or
-**Advanced configuration** (independent endpoint and public-access controls, initially private
-with public access Disabled). Presets ignore hidden Advanced values. ARM/CLI Backup endpoint
+access Disabled) or **Public connectivity** (no private endpoint and public access Enabled).
+Independent endpoint and public-access controls remain parameter-file settings. ARM/CLI Backup endpoint
 defaults still inherit `privateEndpoint`.
 Recovery Services supports only Enabled/Disabled public access, not IP/subnet allowlists.
 **Shared Private Endpoint Placement** contains one VNet/subnet selection and one DNS subscription
@@ -287,7 +297,7 @@ private Backup vault, also supply the Backup, Blob, and Queue DNS IDs. Configure
 DNS for private clients; its DNS zone group remains optional. Existing/adopted resources and
 monitoring-only deployments require no new Operations subnet.
 To retain an explicitly public deployment, set `privateEndpoint: false` and
-`paasPublicNetworkAccess: Enabled` (or `EnabledWithRestrictions` with approved sources).
+`keyVaultPublicNetworkAccess: Enabled` (or `EnabledWithRestrictions` with approved sources).
 Set `backupPrivateEndpoint: false` and `backupPublicNetworkAccess: Enabled` when creating a public
 Backup vault. Use explicit `Auto` only when deliberately retaining legacy inference. Review customer
 parameter files before redeployment: supplying IP/subnet allowlists alone no longer enables Key Vault

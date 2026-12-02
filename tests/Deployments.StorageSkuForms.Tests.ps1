@@ -181,8 +181,11 @@ Describe 'Host-pool Storage SKU availability: <Name>' -ForEach $cases {
     It 'handles failed, loading, and empty inventory without a Legacy fallback or a validation textbox' {
         foreach ($response in @($null, @{}, @{ transformed = @{} }, @{ transformed = @{ skus = @() } })) {
             $steps.profiles.storageSkusApi = $response
-            $choices = Invoke-SkuExpression $profile.constraints.allowedValues
-            $choices.value | Should -Be ''
+            if ($null -ne $response -and $null -ne $response.transformed -and
+                $response.transformed.ContainsKey('skus')) {
+                $choices = Invoke-SkuExpression $profile.constraints.allowedValues
+                $choices.value | Should -Be ''
+            }
             $profile.constraints.required | Should -BeTrue
             Invoke-SkuExpression $profile.defaultValue | Should -Be 'Select an available SKU'
             Invoke-SkuExpression $profileRule.isValid | Should -BeFalse

@@ -7,9 +7,16 @@
     "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
     "contentVersion": "1.0.0.0",
     "parameters": {
-// New resources use simple Private or Public networking. Existing resources remain owner-managed.
-        // For IP/subnet allowlists or separate placement, predeploy Shared Services/FSLogix Storage.
-        "paasPublicNetworkAccess": { "value": "Disabled" },
+        // Independent service policies; the Portal presets only populate these inputs.
+        // IP-only/mixed policies can be configured here without predeploying resource owners.
+        // Use EnabledWithRestrictions for public access limited to IP/subnet allowlists.
+        "storagePublicNetworkAccess": { "value": "Disabled" },
+        "keyVaultPublicNetworkAccess": { "value": "Disabled" },
+        "backupPublicNetworkAccess": { "value": "Disabled" },
+        "storagePermittedIPs": { "value": [] },
+        "keyVaultPermittedIPs": { "value": [] },
+        "storageServiceEndpointSubnetResourceIds": { "value": [] },
+        "keyVaultServiceEndpointSubnetResourceIds": { "value": [] },
         "deployPrivateEndpoints": { "value": true },
         "fslogixPrivateEndpoint": { "value": true },
         // Required for applicable endpoints; no session-host subnet fallback.

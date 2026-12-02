@@ -1,7 +1,7 @@
 BeforeDiscovery {
     $scenarioForms = @(
         @{ Folder = 'hostpools'; Standard = $true; CopyLimit = 16000 }
-        @{ Folder = 'automatedHostPools'; Standard = $false; CopyLimit = 11000 }
+        @{ Folder = 'automatedHostPools'; Standard = $false; CopyLimit = 12000 }
     )
 }
 
@@ -40,13 +40,15 @@ BeforeAll {
             }
             operationsAndMonitoring = @{ backup = @{ recoveryServices = $true; useExistingRecoveryServicesVault = $false } }
             zeroTrust = @{
-                paasConnectivity = @{ scenario = 'Private' }
                 keyManagement = @{
                     keyManagementDisks = 'PlatformManaged'; keyManagementStorage = 'PlatformManaged'
                     keyManagementRecoveryServicesVault = 'PlatformManaged'; useExistingEncryptionKv = $false
                     existingEncryptionKeyVault = @{ id = '/vault/encryption-existing' }
                 }
-                paasPlacement = @{
+                paasConnectivity = @{
+                    scenario = 'Private'
+                    storageServiceEndpointSubnets = @('/subnets/storage-source', '')
+                    keyVaultServiceEndpointSubnets = @('/subnets/vault-source', '')
                     virtualNetwork = @{ id = '/vnets/preset' }; subnetsApi = @{}; subnet = @{ id = '/subnets/preset' }
                     enablePrivateDNSIntegration = $true
                     privateDNSZonesSubscription = @{ id = '/subscriptions/preset-dns'; displayName = 'Preset DNS' }
@@ -72,7 +74,7 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $zero = $form.view.properties.steps | Where-Object name -eq zeroTrust
         $sections = @{}
         foreach ($section in $zero.elements) { $sections[$section.name] = $section }
-        $placement = $sections.paasPlacement
+        $placement = $sections.paasConnectivity
         $controls = @{}
         foreach ($control in $placement.elements) { $controls[$control.name] = $control }
         $avd = @{}
@@ -98,28 +100,244 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         ($text -join '').Length | Should -BeLessOrEqual $CopyLimit
     }
 
-    It 'offers only Private by default and Public, with one flat placement and no advanced allowlists' {
+    It 'offers three presets, one private placement and only subnet selectors for Restricted' {
         $scenario = $sections.paasConnectivity.elements | Where-Object name -eq scenario
         $scenario.defaultValue | Should -Be 'Private connectivity'
-        $scenario.constraints.allowedValues.value | Should -Be @('Private', 'Public')
-        $placement.elements.name | Should -Be @('virtualNetwork', 'subnetsApi', 'subnet', 'enablePrivateDNSIntegration', 'privateDNSZonesSubscription', 'privateDNSZonesApi', 'filePrivateDnsZone', 'vaultPrivateDnsZone', 'backupPrivateDnsZone', 'blobPrivateDnsZone', 'queuePrivateDnsZone')
-        foreach ($removed in @('storageNetworking', 'keyVaultNetworking', 'backupNetworking', 'diskNetworking', 'serviceEndpointVirtualNetworksApi')) {
+        $scenario.constraints.allowedValues.value | Should -Be @('Private', 'Restricted', 'Public')
+        ($scenario.constraints.allowedValues | Where-Object value -eq Public).description | Should -Match 'not recommended'
+        $placementNames = @('virtualNetwork', 'subnetsApi', 'subnet', 'enablePrivateDNSIntegration', 'privateDNSZonesSubscription', 'privateDNSZonesApi', 'filePrivateDnsZone', 'vaultPrivateDnsZone', 'backupPrivateDnsZone', 'blobPrivateDnsZone', 'queuePrivateDnsZone')
+        @($placement.elements | Where-Object name -in $placementNames).name | Should -Be $placementNames
+        $placement.elements[0].name | Should -Be 'scenario'
+        foreach ($removed in @('paasPlacement', 'storageNetworking', 'keyVaultNetworking', 'backupNetworking', 'diskNetworking')) {
             $zero.elements.name | Should -Not -Contain $removed
         }
-        ($zero | ConvertTo-Json -Depth 100) | Should -Not -Match 'PermittedIPs|ServiceEndpointSubnets|EnabledWithRestrictions|scenario, ''Custom''|scenario, ''Restricted'''
-        foreach ($removed in @('paasNetworking', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds')) {
+        $placement.elements.type | Should -Not -Contain 'Microsoft.Common.Section'
+        ($form | ConvertTo-Json -Depth 100) | Should -Not -Match 'paasPlacement'
+        ($zero | ConvertTo-Json -Depth 100) | Should -Not -Match 'PermittedIPs|scenario, ''Custom'''
+        foreach ($removed in @('paasNetworking', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds', 'paasPublicNetworkAccess')) {
             $outputs.ContainsKey($removed) | Should -BeFalse
         }
     }
 
+    It 'keeps the Public warning conditional without restoring the removed advanced guidance' {
+        $info = $sections.paasConnectivity.elements | Where-Object name -eq advancedNetworkingInfo
+        $warning = $sections.paasConnectivity.elements | Where-Object name -eq publicAccessWarning
+        $info | Should -BeNullOrEmpty
+        $warning.type | Should -Be 'Microsoft.Common.InfoBox'
+        $warning.options.style | Should -Be 'Warning'
+        foreach ($mode in @('Private', 'Restricted', 'Public', 'Restricted', 'Private')) {
+            $steps.zeroTrust.paasConnectivity.scenario = $mode
+            Invoke-CuiExpression $warning.visible $steps | Should -Be ($mode -eq 'Public')
+        }
+    }
+
+    It 'keeps merged private placement controls conditional across connectivity changes' {
+        foreach ($mode in @('Private', 'Restricted', 'Public', 'Private')) {
+            $steps.zeroTrust.paasConnectivity.scenario = $mode
+            foreach ($name in @('virtualNetwork', 'subnet', 'enablePrivateDNSIntegration')) {
+                Invoke-CuiExpression $controls[$name].visible $steps |
+                    Should -Be ($mode -eq 'Private')
+            }
+        }
+    }
+
+    It 'aligns shared Zero Trust guidance and connectivity ordering between both forms' {
+        $intro = $zero.elements | Where-Object name -eq zeroTrusttextBlock1
+        $intro.options.text | Should -Be 'Configure encryption and private connectivity.'
+        $placement.label | Should -Be 'PaaS connectivity'
+        $names = @($placement.elements.name)
+        [array]::IndexOf($names, 'loading') | Should -BeLessThan ([array]::IndexOf($names, 'storageServiceEndpointSubnets'))
+        [array]::IndexOf($names, 'partial') | Should -BeLessThan ([array]::IndexOf($names, 'storageServiceEndpointSubnets'))
+        $keys = $sections.keyManagement.elements
+        $keys.name | Should -Contain 'keyManagementSessionHostsTextBlock1'
+        $keys.name | Should -Contain 'keyManagementStorageTextBlock1'
+    }
+
+    It 'clears stale service-endpoint selections outside Restricted and separates the two service lists' {
+        foreach ($mode in @('Private', 'Restricted', 'Public')) {
+            $steps.zeroTrust.paasConnectivity.scenario = $mode
+            Invoke-CuiExpression $outputs.storagePublicNetworkAccess $steps |
+                Should -Be $(switch ($mode) { Private { 'Disabled' }; Restricted { 'EnabledWithRestrictions' }; Public { 'Enabled' } })
+            Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $steps |
+                Should -Be $(switch ($mode) { Private { 'Disabled' }; Restricted { 'EnabledWithRestrictions' }; Public { 'Enabled' } })
+            Invoke-CuiExpression $outputs.backupPublicNetworkAccess $steps |
+                Should -Be $(if ($mode -eq 'Public') { 'Enabled' } else { 'Disabled' })
+            foreach ($name in @('storagePermittedIPs', 'keyVaultPermittedIPs')) {
+                (Invoke-CuiExpression $outputs[$name] $steps).Count | Should -Be 0
+            }
+            foreach ($pair in @(
+                @{ Control = 'storageServiceEndpointSubnets'; Output = 'storageServiceEndpointSubnetResourceIds'; Id = '/subnets/storage-source' }
+                @{ Control = 'keyVaultServiceEndpointSubnets'; Output = 'keyVaultServiceEndpointSubnetResourceIds'; Id = '/subnets/vault-source' }
+            )) {
+                $control = $sections.paasConnectivity.elements | Where-Object name -eq $pair.Control
+                Invoke-CuiExpression $control.visible $steps | Should -Be ($mode -eq 'Restricted')
+                if ($pair.Control -eq 'keyVaultServiceEndpointSubnets') {
+                    $control.constraints.required | Should -BeFalse
+                } else {
+                    Invoke-CuiExpression $control.constraints.required $steps | Should -Be ($mode -eq 'Restricted')
+                }
+                (Invoke-CuiExpression $outputs[$pair.Output] $steps -PortalLambdaScope) -join ',' |
+                    Should -Be $(if ($mode -eq 'Restricted') { $pair.Id } else { '' })
+            }
+        }
+    }
+
+    It 'keeps optional Key Vault client access fail-closed in the form without constraining the backend' {
+        $steps.zeroTrust.paasConnectivity.scenario = 'Restricted'
+        foreach ($selection in @($null, @(), @(''), @('', ''))) {
+            $steps.zeroTrust.paasConnectivity.keyVaultServiceEndpointSubnets = $selection
+            Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $steps | Should -Be 'Disabled'
+            Invoke-CuiExpression $outputs.storagePublicNetworkAccess $steps | Should -Be 'EnabledWithRestrictions'
+            Invoke-CuiExpression $outputs.backupPublicNetworkAccess $steps | Should -Be 'Disabled'
+        }
+        $steps.zeroTrust.paasConnectivity.keyVaultServiceEndpointSubnets = @('/subnets/vault-source', '')
+        Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $steps | Should -Be 'EnabledWithRestrictions'
+    }
+
+    It 'uses no PaaS private endpoints, placement or DNS in Restricted, independently of AVD' {
+        $steps.zeroTrust.paasConnectivity.scenario = 'Restricted'
+        $steps.zeroTrust.avdPrivateLink.enablePrivateLink = $true
+        Invoke-CuiExpression $outputs.deployPrivateEndpoints $steps | Should -BeFalse
+        if (-not $Standard) { Invoke-CuiExpression $outputs.fslogixPrivateEndpoint $steps | Should -BeFalse }
+        Invoke-CuiExpression $controls.virtualNetwork.visible $steps | Should -BeFalse
+        foreach ($name in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId') + @($zones.Output)) {
+            Invoke-CuiExpression $outputs[$name] $steps | Should -Be ''
+        }
+        Invoke-CuiExpression $outputs[$hostOutput] $steps | Should -Be '/subnets/avd-host'
+        $steps.zeroTrust.avdPrivateLink.enablePrivateLink = $false
+        Invoke-CuiExpression $outputs[$hostOutput] $steps | Should -Be ''
+    }
+
+    It 'does not prompt for or forward stale allowlists when Storage and vaults are adopted' {
+        $steps.zeroTrust.paasConnectivity.scenario = 'Restricted'
+        $steps.userProfiles.deployStorage = $false
+        $steps.profiles.deployStorage = $false
+        $steps.hosts.identity.source = 'existing'
+        $steps.hosts.credentials.source = 'existing'
+        foreach ($pair in @(
+            @{ Control = 'storageServiceEndpointSubnets'; Output = 'storageServiceEndpointSubnetResourceIds' }
+            @{ Control = 'keyVaultServiceEndpointSubnets'; Output = 'keyVaultServiceEndpointSubnetResourceIds' }
+        )) {
+            $control = $sections.paasConnectivity.elements | Where-Object name -eq $pair.Control
+            Invoke-CuiExpression $control.visible $steps | Should -BeFalse
+            if ($pair.Control -eq 'keyVaultServiceEndpointSubnets') {
+                $control.constraints.required | Should -BeFalse
+            } else {
+                Invoke-CuiExpression $control.constraints.required $steps | Should -BeFalse
+            }
+            (Invoke-CuiExpression $outputs[$pair.Output] $steps -PortalLambdaScope).Count | Should -Be 0
+        }
+        Invoke-CuiExpression $sections.serviceEndpointVirtualNetworksApi.condition $steps | Should -BeFalse
+        $steps.zeroTrust.keyManagement.keyManagementStorage = 'CustomerManaged'
+        $vault = $sections.paasConnectivity.elements | Where-Object name -eq keyVaultServiceEndpointSubnets
+        Invoke-CuiExpression $vault.visible $steps | Should -BeFalse
+        $steps.zeroTrust.keyManagement.keyManagementDisks = 'CustomerManaged'
+        Invoke-CuiExpression $vault.visible $steps | Should -BeTrue
+        $steps.zeroTrust.keyManagement.useExistingEncryptionKv = $true
+        Invoke-CuiExpression $vault.visible $steps | Should -BeFalse
+    }
+
+    It 'does not apply hidden Azure Files allowlists to NetApp or inactive profiles' {
+        $steps.zeroTrust.paasConnectivity.scenario = 'Restricted'
+        $control = $sections.paasConnectivity.elements | Where-Object name -eq storageServiceEndpointSubnets
+        $steps.userProfiles.storageService = 'AzureNetAppFiles'
+        $steps.profiles.storage.service = 'AzureNetAppFiles'
+        Invoke-CuiExpression $control.visible $steps | Should -BeFalse
+        (Invoke-CuiExpression $outputs.storageServiceEndpointSubnetResourceIds $steps -PortalLambdaScope).Count | Should -Be 0
+        $steps.userProfiles.storageService = 'AzureFiles'
+        $steps.profiles.storage.service = 'AzureFiles'
+        $steps.userProfiles.profileSolution = 'None'
+        $steps.profiles.profileSolution = 'None'
+        Invoke-CuiExpression $control.constraints.required $steps | Should -BeFalse
+        (Invoke-CuiExpression $outputs.storageServiceEndpointSubnetResourceIds $steps -PortalLambdaScope).Count | Should -Be 0
+    }
+
+    It 'limits workload-specific Backup guidance to Personal pools with Restricted connectivity and VM backup' {
+        $info = $sections.paasConnectivity.elements | Where-Object name -eq restrictedBackupInfo
+        if (-not $Standard) {
+            $info | Should -BeNullOrEmpty
+            return
+        }
+        $info.type | Should -Be 'Microsoft.Common.InfoBox'
+        $info.options.style | Should -Be 'Info'
+        $info.options.uri | Should -Be 'https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios'
+        $info.options.text | Should -Not -Match '^\['
+        $info.options.text | Should -Match 'disables public access.*without creating vault private endpoints'
+        $info.options.text | Should -Match 'Azure Files snapshot backup/restore.*Azure VM backup/disk restore.*do not require'
+        $info.options.text | Should -Match 'VM file-level recovery.*private connectivity'
+        foreach ($poolType in @('Pooled', 'Personal')) {
+            $steps.controlPlane.hostPool.type = $poolType
+            foreach ($mode in @('Private', 'Restricted', 'Public')) {
+                $steps.zeroTrust.paasConnectivity.scenario = $mode
+                foreach ($backup in @($true, $false)) {
+                    $steps.operationsAndMonitoring.backup.recoveryServices = $backup
+                    foreach ($existing in @($true, $false)) {
+                        $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $existing
+                        Invoke-CuiExpression $info.visible $steps |
+                            Should -Be ($poolType -eq 'Personal' -and $mode -eq 'Restricted' -and $backup)
+                    }
+                }
+            }
+        }
+    }
+
+    It 'keeps cold and paginated subnet inventory explicit without choosing a source automatically' {
+        $steps.zeroTrust.paasConnectivity.scenario = 'Restricted'
+        $api = $sections.serviceEndpointVirtualNetworksApi
+        $api.request.transforms.loaded | Should -Be '`true`'
+        $api.request.transforms.nextLink | Should -Be 'nextLink'
+        Invoke-CuiExpression $api.condition $steps | Should -BeTrue
+        $loading = $sections.paasConnectivity.elements | Where-Object name -eq loading
+        $partial = $sections.paasConnectivity.elements | Where-Object name -eq partial
+        foreach ($cold in @($null, @{}, @{ transformed = @{} })) {
+            $steps.zeroTrust.serviceEndpointVirtualNetworksApi = $cold
+            Invoke-CuiExpression $loading.visible $steps | Should -BeTrue
+        }
+        $steps.zeroTrust.serviceEndpointVirtualNetworksApi = @{
+            transformed = @{ loaded = $true; subnets = @(); vnets = @(); vnetRegions = ''; nextLink = 'next-page' }
+        }
+        Invoke-CuiExpression $loading.visible $steps | Should -BeFalse
+        Invoke-CuiExpression $partial.visible $steps | Should -BeTrue
+        foreach ($name in @('storageServiceEndpointSubnets', 'keyVaultServiceEndpointSubnets')) {
+            $control = $sections.paasConnectivity.elements | Where-Object name -eq $name
+            (Invoke-CuiExpression $control.constraints.allowedValues $steps -PortalLambdaScope).Count | Should -Be 0
+            (Invoke-CuiExpression $control.defaultValue $steps).Count | Should -Be 0
+        }
+    }
+
+    It 'filters restricted sources by service endpoint and Storage region without cross-lambda scope' {
+        $east = '/subscriptions/test/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/east'
+        $west = '/subscriptions/test/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/west'
+        $subnets = @(
+            @{ name = 'storage'; id = "$east/subnets/storage"; properties = @{ serviceEndpoints = @(@{ service = 'Microsoft.Storage' }) } }
+            @{ name = 'vault'; id = "$east/subnets/vault"; properties = @{ serviceEndpoints = @(@{ service = 'Microsoft.KeyVault' }) } }
+            @{ name = 'regional'; id = "$west/subnets/regional"; properties = @{ serviceEndpoints = @(@{ service = 'Microsoft.Storage' }) } }
+            @{ name = 'global'; id = "$west/subnets/global"; properties = @{ serviceEndpoints = @(@{ service = 'Microsoft.Storage.Global' }) } }
+            @{ name = 'vault'; id = "$west/subnets/vault"; properties = @{ serviceEndpoints = @(@{ service = 'Microsoft.KeyVault' }) } }
+            @{ name = 'none'; id = "$east/subnets/none"; properties = @{} }
+        )
+        $steps.zeroTrust.serviceEndpointVirtualNetworksApi = @{
+            transformed = @{
+                loaded = $true; subnets = $subnets; vnetRegions = "$east=eastus|$west=westus"
+                vnets = @(@{ id = $east; location = 'eastus' }, @{ id = $west; location = 'westus' })
+            }
+        }
+        $storage = $sections.paasConnectivity.elements | Where-Object name -eq storageServiceEndpointSubnets
+        $vault = $sections.paasConnectivity.elements | Where-Object name -eq keyVaultServiceEndpointSubnets
+        @((Invoke-CuiExpression $storage.constraints.allowedValues $steps -PortalLambdaScope).value) |
+            Should -Be @("$east/subnets/storage", "$west/subnets/global")
+        @((Invoke-CuiExpression $vault.constraints.allowedValues $steps -PortalLambdaScope).value) |
+            Should -Be @("$east/subnets/vault", "$west/subnets/vault")
+    }
+
     It 'uses the common subnet only for new private PaaS consumers, never for AVD or VM placement' {
         (Invoke-CuiExpression $outputs.deployPrivateEndpoints $steps -PortalLambdaScope) | Should -BeTrue
-        (Invoke-CuiExpression $outputs.paasPublicNetworkAccess $steps -PortalLambdaScope) | Should -Be 'Disabled'
+        (Invoke-CuiExpression $outputs.storagePublicNetworkAccess $steps -PortalLambdaScope) | Should -Be 'Disabled'
         foreach ($output in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId')) {
             (Invoke-CuiExpression $outputs[$output] $steps -PortalLambdaScope) | Should -Be '/subnets/preset'
         }
         if (-not $Standard) { (Invoke-CuiExpression $outputs.fslogixPrivateEndpoint $steps -PortalLambdaScope) | Should -BeTrue }
-        $steps.zeroTrust.paasPlacement.Remove('subnet')
+        $steps.zeroTrust.paasConnectivity.Remove('subnet')
         foreach ($output in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId')) {
             (Invoke-CuiExpression $outputs[$output] $steps -PortalLambdaScope) | Should -Be ''
         }
@@ -128,10 +346,10 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
     It 'clears hidden PaaS selections for Public without altering AVD networking' {
         $steps.zeroTrust.paasConnectivity.scenario = 'Public'
         $steps.zeroTrust.avdPrivateLink.enablePrivateLink = $true
-        (Invoke-CuiExpression $outputs.paasPublicNetworkAccess $steps -PortalLambdaScope) | Should -Be 'Enabled'
+        (Invoke-CuiExpression $outputs.storagePublicNetworkAccess $steps -PortalLambdaScope) | Should -Be 'Enabled'
         (Invoke-CuiExpression $outputs.deployPrivateEndpoints $steps -PortalLambdaScope) | Should -BeFalse
         if (-not $Standard) { (Invoke-CuiExpression $outputs.fslogixPrivateEndpoint $steps -PortalLambdaScope) | Should -BeFalse }
-        (Invoke-CuiExpression $placement.visible $steps -PortalLambdaScope) | Should -BeFalse
+        (Invoke-CuiExpression $controls.virtualNetwork.visible $steps -PortalLambdaScope) | Should -BeFalse
         foreach ($output in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId') + @($zones.Output)) {
             (Invoke-CuiExpression $outputs[$output] $steps -PortalLambdaScope) | Should -Be ''
         }
@@ -147,7 +365,7 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $steps.hosts.credentials.source = 'existing'
         $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
         $steps.profiles.storage.useExistingRecoveryServicesVault = $true
-        (Invoke-CuiExpression $placement.visible $steps -PortalLambdaScope) | Should -BeFalse
+        (Invoke-CuiExpression $controls.virtualNetwork.visible $steps -PortalLambdaScope) | Should -BeFalse
         foreach ($output in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId') + @($zones.Output)) {
             (Invoke-CuiExpression $outputs[$output] $steps -PortalLambdaScope) | Should -Be ''
         }
@@ -155,21 +373,28 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         (Invoke-CuiExpression $outputs.operationsPrivateEndpointSubnetResourceId $steps -PortalLambdaScope) | Should -Be ''
     }
 
-    It 'requires Backup DNS even with global PaaS integration off and clears optional DNS outputs' {
-        $steps.zeroTrust.paasPlacement.enablePrivateDNSIntegration = $false
-        (Invoke-CuiExpression $controls.backupPrivateDnsZone.visible $steps -PortalLambdaScope) | Should -BeTrue
+    It 'hides all PaaS DNS controls and opts Backup into external DNS when integration is unchecked' {
+        $controls.enablePrivateDNSIntegration.type | Should -Be 'Microsoft.Common.CheckBox'
+        $controls.enablePrivateDNSIntegration.defaultValue | Should -BeTrue
+        $avd.enablePrivateDNSIntegration.type | Should -Be 'Microsoft.Common.CheckBox'
+        $avd.enablePrivateDNSIntegration.defaultValue | Should -BeTrue
+        $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $false
+        (Invoke-CuiExpression $controls.backupPrivateDnsZone.visible $steps -PortalLambdaScope) | Should -BeFalse
         $controls.backupPrivateDnsZone.constraints.required | Should -BeTrue
-        (Invoke-CuiExpression $outputs.azureBackupPrivateDnsZoneResourceId $steps -PortalLambdaScope) | Should -Be '/dns/backup'
-        (Invoke-CuiExpression $controls.privateDNSZonesSubscription.visible $steps -PortalLambdaScope) | Should -BeTrue
-        (Invoke-CuiExpression $controls.privateDNSZonesApi.condition $steps -PortalLambdaScope) | Should -BeTrue
-        foreach ($zone in $zones | Where-Object Name -ne backupPrivateDnsZone) {
-            (Invoke-CuiExpression $outputs[$zone.Output] $steps -PortalLambdaScope) | Should -Be ''
-        }
-        $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
-        $steps.profiles.storage.useExistingRecoveryServicesVault = $true
-        (Invoke-CuiExpression $outputs.azureBackupPrivateDnsZoneResourceId $steps -PortalLambdaScope) | Should -Be ''
+        (Invoke-CuiExpression $outputs.backupPrivateDnsZoneIntegration $steps) | Should -BeFalse
+        (Invoke-CuiExpression $outputs.deployPrivateEndpoints $steps) | Should -BeTrue
         (Invoke-CuiExpression $controls.privateDNSZonesSubscription.visible $steps -PortalLambdaScope) | Should -BeFalse
         (Invoke-CuiExpression $controls.privateDNSZonesApi.condition $steps -PortalLambdaScope) | Should -BeFalse
+        foreach ($zone in $zones) {
+            (Invoke-CuiExpression $controls[$zone.Name].visible $steps) | Should -BeFalse
+            (Invoke-CuiExpression $outputs[$zone.Output] $steps -PortalLambdaScope) | Should -Be ''
+        }
+        $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $true
+        (Invoke-CuiExpression $outputs.backupPrivateDnsZoneIntegration $steps) | Should -BeTrue
+        (Invoke-CuiExpression $outputs.azureBackupPrivateDnsZoneResourceId $steps) | Should -Be '/dns/backup'
+        (Invoke-CuiExpression $controls.backupPrivateDnsZone.visible $steps) | Should -BeTrue
+        (Invoke-CuiExpression $controls.privateDNSZonesSubscription.visible $steps) | Should -BeTrue
+        (Invoke-CuiExpression $controls.privateDNSZonesApi.condition $steps) | Should -BeTrue
     }
 
     It 'adopts encryption and credentials vaults without losing placement for newly created Storage' {
@@ -194,17 +419,17 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $steps.userProfiles.profileSolution = 'None'
         $steps.profiles.profileSolution = 'None'
         $steps.zeroTrust.keyManagement.keyManagementStorage = 'CustomerManaged'
-        (Invoke-CuiExpression $placement.visible $steps -PortalLambdaScope) | Should -BeFalse
+        (Invoke-CuiExpression $controls.virtualNetwork.visible $steps -PortalLambdaScope) | Should -BeFalse
         foreach ($output in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId') + @($zones.Output)) {
             (Invoke-CuiExpression $outputs[$output] $steps -PortalLambdaScope) | Should -Be ''
         }
     }
 
-    It 'treats an absent optional PaaS DNS checkbox as opt-out without suppressing mandatory Backup DNS' {
-        $steps.zeroTrust.paasPlacement.Remove('enablePrivateDNSIntegration')
-        (Invoke-CuiExpression $outputs.azureBackupPrivateDnsZoneResourceId $steps -PortalLambdaScope) | Should -Be '/dns/backup'
-        (Invoke-CuiExpression $controls.privateDNSZonesApi.condition $steps -PortalLambdaScope) | Should -BeTrue
-        foreach ($zone in $zones | Where-Object Name -ne backupPrivateDnsZone) {
+    It 'treats an absent PaaS DNS checkbox as external DNS without exporting stale zone IDs' {
+        $steps.zeroTrust.paasConnectivity.Remove('enablePrivateDNSIntegration')
+        (Invoke-CuiExpression $outputs.backupPrivateDnsZoneIntegration $steps) | Should -BeFalse
+        (Invoke-CuiExpression $controls.privateDNSZonesApi.condition $steps -PortalLambdaScope) | Should -BeFalse
+        foreach ($zone in $zones) {
             (Invoke-CuiExpression $outputs[$zone.Output] $steps -PortalLambdaScope) | Should -Be ''
         }
     }
@@ -214,36 +439,36 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $steps.controlPlane.hostPool.type = 'Personal'
         $steps.hosts.identity.source = 'existing'
         $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
-        (Invoke-CuiExpression $placement.visible $steps -PortalLambdaScope) | Should -BeTrue
+        (Invoke-CuiExpression $controls.virtualNetwork.visible $steps -PortalLambdaScope) | Should -BeTrue
         (Invoke-CuiExpression $outputs[$storageSubnet] $steps -PortalLambdaScope) | Should -Be '/subnets/preset'
         (Invoke-CuiExpression $outputs.operationsPrivateEndpointSubnetResourceId $steps -PortalLambdaScope) | Should -Be ''
         (Invoke-CuiExpression $outputs.azureBlobPrivateDnsZoneResourceId $steps -PortalLambdaScope) | Should -Be '/dns/blob'
         (Invoke-CuiExpression $outputs.azureBackupPrivateDnsZoneResourceId $steps -PortalLambdaScope) | Should -Be ''
         (Invoke-CuiExpression $outputs[$fileOutput] $steps -PortalLambdaScope) | Should -Be ''
-        $steps.zeroTrust.paasPlacement.enablePrivateDNSIntegration = $false
+        $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $false
         (Invoke-CuiExpression $outputs.azureBlobPrivateDnsZoneResourceId $steps -PortalLambdaScope) | Should -Be ''
         $steps.operationsAndMonitoring.backup.recoveryServices = $false
-        (Invoke-CuiExpression $placement.visible $steps -PortalLambdaScope) | Should -BeFalse
+        (Invoke-CuiExpression $controls.virtualNetwork.visible $steps -PortalLambdaScope) | Should -BeFalse
     }
 
     It 'inherits AVD DNS only from an active private PaaS DNS selection and otherwise falls back to Basics' {
         $selector = $avd.privateDNSZonesSubscription
         (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Preset DNS'
-        $steps.zeroTrust.paasPlacement.enablePrivateDNSIntegration = $false
-        (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Preset DNS'
+        $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $false
+        (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Deployment subscription'
         $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
         $steps.profiles.storage.useExistingRecoveryServicesVault = $true
         (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Deployment subscription'
-        $steps.zeroTrust.paasPlacement.enablePrivateDNSIntegration = $true
+        $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $true
         $steps.zeroTrust.paasConnectivity.scenario = 'Public'
         (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Deployment subscription'
-        $steps.zeroTrust.paasPlacement.Remove('privateDNSZonesSubscription')
+        $steps.zeroTrust.paasConnectivity.Remove('privateDNSZonesSubscription')
         (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Deployment subscription'
     }
 
     It 'keeps AVD routes and all three placements independent of PaaS and its DNS integration' {
         $steps.zeroTrust.paasConnectivity.scenario = 'Public'
-        $steps.zeroTrust.paasPlacement.enablePrivateDNSIntegration = $false
+        $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $false
         $steps.zeroTrust.avdPrivateLink.enablePrivateLink = $true
         foreach ($route in @('HostPool', 'FeedAndHostPool', 'All')) {
             $steps.zeroTrust.avdPrivateLink.privateRoutes = $route
@@ -273,22 +498,26 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         (Invoke-CuiExpression $outputs[$hostOutput] $steps -PortalLambdaScope) | Should -Be '/subnets/avd-host'
     }
 
-    It 'guards cold and absent placement and DNS controls without emitting null IDs' {
+    It 'guards cold defaults and absent placement and DNS controls without emitting null IDs' {
         foreach ($inventory in @($null, @{}, @{ value = $null }, @{ value = @() })) {
-            $steps.zeroTrust.paasPlacement.subnetsApi = $inventory
-            $steps.zeroTrust.paasPlacement.privateDNSZonesApi = $inventory
+            $steps.zeroTrust.paasConnectivity.subnetsApi = $inventory
+            $steps.zeroTrust.paasConnectivity.privateDNSZonesApi = $inventory
             foreach ($control in @($controls.subnet) + @($zones | ForEach-Object { $controls[$_.Name] })) {
-                { Invoke-CuiExpression $control.constraints.allowedValues $steps -PortalLambdaScope } | Should -Not -Throw
                 { Invoke-CuiExpression $control.defaultValue $steps -PortalLambdaScope } | Should -Not -Throw
             }
         }
-        $steps.zeroTrust.paasPlacement.Remove('virtualNetwork')
+        $steps.zeroTrust.paasConnectivity.subnetsApi = @{ value = @() }
+        $steps.zeroTrust.paasConnectivity.privateDNSZonesApi = @{ value = @() }
+        foreach ($control in @($controls.subnet) + @($zones | ForEach-Object { $controls[$_.Name] })) {
+            { Invoke-CuiExpression $control.constraints.allowedValues $steps -PortalLambdaScope } | Should -Not -Throw
+        }
+        $steps.zeroTrust.paasConnectivity.Remove('virtualNetwork')
         (Invoke-CuiExpression $controls.subnetsApi.condition $steps -PortalLambdaScope) | Should -BeFalse
-        $steps.zeroTrust.paasPlacement.Remove('privateDNSZonesSubscription')
+        $steps.zeroTrust.paasConnectivity.Remove('privateDNSZonesSubscription')
         (Invoke-CuiExpression $controls.privateDNSZonesApi.condition $steps -PortalLambdaScope) | Should -BeFalse
-        foreach ($zone in $zones) { $steps.zeroTrust.paasPlacement.Remove($zone.Name) }
+        foreach ($zone in $zones) { $steps.zeroTrust.paasConnectivity.Remove($zone.Name) }
         foreach ($zone in $zones) { (Invoke-CuiExpression $outputs[$zone.Output] $steps -PortalLambdaScope) | Should -Be '' }
-        $steps.zeroTrust.Remove('paasPlacement')
+        $steps.zeroTrust.Remove('paasConnectivity')
         foreach ($output in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId')) {
             (Invoke-CuiExpression $outputs[$output] $steps -PortalLambdaScope) | Should -Be ''
         }
@@ -304,7 +533,7 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $values = Invoke-CuiExpression $controls.virtualNetwork.constraints.allowedValues $steps -PortalLambdaScope
         @($values | Where-Object { $_.value.id -eq '/vnets/eligible' }).Count | Should -Be 1
         @($values | Where-Object { $_.value.id -eq '/vnets/other-region' }).Count | Should -Be 0
-        $steps.zeroTrust.paasPlacement.subnetsApi = @{ value = @(
+        $steps.zeroTrust.paasConnectivity.subnetsApi = @{ value = @(
             @{ name = 'endpoints'; id = '/subnets/eligible'; properties = @{ delegations = @() } }
             @{ name = 'delegated'; id = '/subnets/delegated'; properties = @{ delegations = @(@{ name = 'delegation' }) } }
         ) }
@@ -316,7 +545,7 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
 
     It 'filters the shared DNS inventory by namespace with safe defaults and optional Queue' {
         $inventory = @($zones | ForEach-Object { @{ name = $_.Namespace; id = "/zones/$($_.Name)" } }) + @(@{ name = 'unrelated.example'; id = '/zones/unrelated' })
-        $steps.zeroTrust.paasPlacement.privateDNSZonesApi = @{ value = $inventory }
+        $steps.zeroTrust.paasConnectivity.privateDNSZonesApi = @{ value = $inventory }
         foreach ($zone in $zones) {
             $control = $controls[$zone.Name]
             $values = Invoke-CuiExpression $control.constraints.allowedValues $steps -PortalLambdaScope

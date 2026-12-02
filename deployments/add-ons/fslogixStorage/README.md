@@ -81,19 +81,18 @@ Azure Files uses one **Storage Network Access** section before **Monitoring and 
 with the connectivity selector first:
 
 - **Private connectivity** (default): private endpoints, public access disabled.
-- **Public endpoint - restricted access**: public access with at least one IP/CIDR or eligible subnet, no private endpoints.
-- **Public endpoint - unrestricted access**: public access from all networks, no private endpoints.
-- **Advanced configuration**: independent private-endpoint and public-access controls.
+- **Public endpoint - restricted access**: public access from selected eligible service-endpoint subnets only, no private endpoints.
+- **Public endpoint - unrestricted access**: last resort, not recommended; public access from all networks, no private endpoints.
 
-The conditional private-endpoint placement, Azure Files DNS, public-access mode, and IP/subnet
+The conditional private-endpoint placement, Azure Files DNS, and service-endpoint subnet
 rules appear below that selector without separate networking headers. Backup, NetApp Files,
 and temporary deployment VM networking remain independent. The section is hidden for NetApp Files.
 The VNet inventory loads for private-endpoint placement as well as restricted public access.
 Inactive or uninitialized Azure Files selections do not export retained storage networking values.
-The independent switches appear in **Advanced configuration**, initially with private endpoints
-and **Enabled with restrictions** public access. Changing the private endpoint choice does not
-change public access. The form warns when public access is disabled
-without deploying private endpoints. Direct parameter-file deployments
+IP/CIDR rules and independent private-endpoint/public-access switches remain available through
+parameter files, not a Custom UI mode. Export and edit parameters before the first deployment,
+then use that file for future updates; resubmitting the form emits its preset again.
+Direct parameter-file deployments
 also default to `Disabled`; there is no legacy `Auto` compatibility mode.
 When omitted, `storagePrivateEndpoint` defaults to `true` with `Disabled` public
 access and `false` with `Enabled` or `EnabledWithRestrictions`. Explicit `true`
@@ -103,16 +102,14 @@ Rebuild and republish the template to use these defaults. Resubmitting a histori
 deployment uses its old template, so retain an explicit `false` for service-endpoint-only retries.
 
 For service-endpoint-only access, choose **Public endpoint - restricted access** and select
-**Storage access subnets**; IP rules are
-optional. Restricted access accepts IP rules, subnet rules, or both. The Portal requires at least
-one rule, including in Advanced; explicit CLI empty allowlists retain their deny-unmatched
+**Storage access subnets**. The Portal requires at least one eligible subnet and emits no IP rules.
+Parameter files can use IP rules, subnet rules, or both; explicit CLI empty allowlists retain their deny-unmatched
 behavior. Trusted Azure
 service exceptions remain configured. Service endpoints reach the public Storage
 endpoint over the Azure backbone, not a private IP. Private endpoint traffic is not
 controlled by these public-path allowlists; DNS determines the path clients use.
-Both allowlists retain selections in the form across public-mode changes, but only restricted
-public access exports those selections.
-Preset scenarios ignore hidden Custom connectivity switches. Private-endpoint subnet and DNS
+Only restricted public access exports selected service-endpoint subnets.
+Private-endpoint subnet and DNS
 outputs are cleared when the effective scenario does not deploy private endpoints.
 
 On **Storage**, capacity-based automatic performance remains the default. Select

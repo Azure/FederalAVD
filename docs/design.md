@@ -387,21 +387,37 @@ any remaining DCR validation error rather than masking it with a fixed delay.
 
 ### Service-family PaaS networking
 
-Standard and Automated Host Pools deliberately offer simple PaaS networking: Private (default)
-or unrestricted Public, using established flat parameter names. Private selects one PaaS subnet
+Standard and Automated Host Pools offer three simple PaaS presets: Private (default), Restricted
+using explicit service-endpoint subnets, or unrestricted Public as a discouraged last resort,
+using established flat parameter names. Private selects one PaaS subnet
 and one DNS subscription with namespace-specific zones. AVD routing, public access, subnet
 placement and DNS remain independent. Existing/adopted resource networking stays owner-managed.
 
-**Architectural decision:** advanced PaaS firewall allowlists, restricted public access and
-separate resource placement belong to Shared Services and FSLogix Storage, not duplicated host-pool
-configuration. Predeploy only the resources requiring that ownership and adopt their outputs.
-Simple host pools can still create Shared Services/FSLogix/CMK resources inline. This reduces
-form/API/expression complexity without removing advanced capabilities from their resource owners.
-For advanced FSLogix Azure Files networking, deploy the standalone
-[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) first, even for a single
-pool, then select existing storage in either host-pool form. Inline host-pool FSLogix provisioning
-does not expose restricted public access, IP/subnet allowlists, or independent storage placement;
-adoption preserves those owner-managed settings.
+**Architectural decision:** host pools forward independent Storage/Key Vault service-endpoint
+subnet arrays to existing shared composers, rather than duplicating firewall implementation.
+Selectors and outputs are gated by actual resource ownership; adopted resources are not changed.
+Key Vault client subnet selection is optional in Host Pool forms. The standalone Shared Services
+form requires at least one eligible Key Vault client subnet in Restricted, so that preset always
+requests a subnet-restricted client path. Disabled public access without private endpoints and
+IP-only rules remain available through Host Pool and Shared Services parameter files. The Host
+Pool forms emit Disabled when no Key Vault client subnet is selected; the Host Pool entry
+templates pass explicit policies and IP/subnet arrays through without preset inference.
+Shared Services' entry adapter honors nonblank parameter-file IP rules and maps Restricted
+with no client allowances to Disabled. Explicit Private/Public and legacy Auto semantics
+are unchanged. Storage still requires explicitly allowed sources. Trusted-service access is not
+a substitute for a direct key/secret management network path.
+Shared Services names its public-access input `keyVaultPublicNetworkAccess` because it applies
+only to newly created Key Vaults, not Backup, monitoring or AVD resources. Its effective-mode
+adapter retains the same fail-closed handling; no generic PaaS input or compatibility alias is exposed.
+IP rules, independent service policies and endpoint placement belong in parameter files, not
+additional advanced Portal controls. Both Host Pool entry templates expose these settings directly
+and reuse existing shared module contracts; the generic `paasPublicNetworkAccess` input is removed.
+The form-only preset exports separate Storage, Key Vault and Backup policies. Existing common
+endpoint/subnet inputs remain defaults, while per-service overrides take precedence.
+Operators can export, edit and redeploy the same Host Pool template without predeploying owners.
+Use standalone [Shared Services](../deployments/sharedServices/README.md) or
+[FSLogix Storage](../deployments/add-ons/fslogixStorage/README.md) only when a separate/shared
+resource lifecycle is wanted. Adoption preserves the owner's networking.
 Conditional adoption alone does not reduce embedded ARM module size; publication budgets must
 still be measured.
 
@@ -413,9 +429,27 @@ Focused infrastructure-owner forms use progressive disclosure without removing a
 contracts. Shared Services keeps capability choices beside their settings in Operations,
 Monitoring, and AVD Control Plane (both Key Vaults remain the default).
 Image Management derives component flags from its deployment pattern rather than relying on
-hidden checkbox defaults to refresh. FSLogix Storage offers Private/Restricted/Public/Custom
-connectivity and opt-in Office/performance overrides. Hidden overrides must not affect emitted
-values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
+hidden checkbox defaults to refresh. Shared Services Key Vaults, Image Management, FSLogix Storage,
+and Session Host Replacer offer three networking presets: Private (default), Restricted using
+existing service-endpoint subnets only, and unrestricted Public as a last resort. Independent
+public/private overrides and IP/CIDR rules remain in the template parameter contracts, not the
+forms. Export and edit parameters before the first deployment when advanced networking is needed;
+do not deploy permissively first and tighten access afterward. Reusing the simplified form later
+re-emits its preset, so retain the advanced parameter file as the deployment source of truth.
+Recovery Services has no service-endpoint subnet firewall. Host Pool Restricted maps new vault
+public access to Disabled without creating vault private endpoints; only the Public preset enables
+vault public access. Both Azure Files and Personal VM backup use that fail-closed mapping.
+The forms link Microsoft's workload-specific guidance: Azure Files snapshot backup/restore and
+VM backup/disk restore do not require vault private endpoints, while VM file-level recovery needs
+private connectivity when public access is disabled. See the [networking reference](parameters.md#standard-host-pool-networking)
+for caveats and required live restore checks. Standalone owner forms retain separate Backup choices.
+The Host Pool PaaS DNS checkbox controls all zone selectors, including Backup, independently
+of AVD DNS integration. Unchecking clears zone outputs but retains endpoints and requires external
+DNS. An explicit `backupPrivateDnsZoneIntegration` flag defaults true throughout the adapters,
+preserving existing standalone and PoC behavior. Opt-out does not remove existing zone groups
+on incremental redeployment; see the [external DNS requirements](parameters.md#standard-host-pool-networking).
+FSLogix Storage retains opt-in Office/performance overrides. Hidden overrides must not affect
+emitted values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
 Detail settings stay within the existing tabs; the Form View schema does not support step visibility.
 
 FSLogix Profile Management preserves its pre-networking-refactor Portal layout and
@@ -434,29 +468,46 @@ runtime Storage/app rules, while the encryption vault retains only the VM subnet
 Only the entry point adapts these inputs; shared modules and timer behavior remain
 unchanged. See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
 
-Image Management restores the flat networking names and CLI defaults from `main`, while its
+Image Management uses resource-specific flat networking names and retains CLI defaults, while its
 Portal form keeps Private as the default and emits explicit public-access policy.
 Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,
 and one optional Blob DNS zone. The [contract and migration](parameters.md#image-management-networking)
 document the restored PublicEndpoint/Auto CLI defaults and migration from experimental nested inputs.
 Shared network-access and subnet-validation helpers remain reused; resource modules are unchanged.
+Its `storagePublicNetworkAccess` input applies to both new artifacts and build-log accounts,
+not the gallery or existing encryption Key Vault. No generic PaaS alias is exposed.
 
-Session Host Replacer uses sealed `functionAppNetworkingConfig`,
-`privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` contracts with Private,
-Restricted, Public and Custom forms. Its common defaults, independent family allowlists, and required
-subnet checks are unchanged. The
+Session Host Replacer uses sealed `infrastructureNetworkingConfig`,
+`privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` contracts. Its form separates
+app public access, an optional inbound private endpoint, outbound VNet integration, and runtime
+Storage connectivity rather than imposing a global preset. App public access defaults Off;
+its private endpoint, outbound integration and Private Storage default On. With integration Off,
+the form limits Storage to unrestricted Public. Restricted Storage requires eligible sources
+including the outbound subnet; the form defaults to that subnet only after confirming eligibility.
+Operator inbound sources remain independent, and additional Storage operator/recovery sources
+can be selected from other VNets. Scheduled timers do not require inbound requests; direct
+app/SCM operations do require an approved operator path. Advanced files retain supported
+independent policies and allowlists, subject to the entry-template dependency checks. The
 [contract and migration](parameters.md#typed-networking-solution-rollout) describe its subset.
 The [scenario library](../deployments/shared/modules/orchestration/networking/scenarios.bicep)
 owns normalization; native resource modules retain Azure-shaped interfaces.
 
-The Function App networking parameter was renamed from `paasNetworking` to identify
-the infrastructure it configures. Its grouped values and defaults are unchanged;
-existing parameter files must rename only that key. It does not configure consumed
-FSLogix accounts. Subnet placement, DNS, and outbound integration remain separate inputs.
+The networking input is now `infrastructureNetworkingConfig`, replacing
+`functionAppNetworkingConfig` or the earlier `paasNetworking`. Preserve its grouped value,
+but migrate former shared endpoint placement to separate `storage` and `functionApp` subnet
+members; use the same ID in both to retain shared placement. Other deployment-input renames
+are listed in the [migration reference](parameters.md#typed-networking-solution-rollout).
+This object does not configure consumed FSLogix accounts. DNS and outbound integration remain
+separate inputs.
 
 Replacer keeps runtime Storage and app/SCM access independent. Private Storage requires separate
-outbound integration; it does not implicitly authorize the subnet in runtime Storage. Other
+outbound integration; backend resolution does not implicitly authorize the subnet in runtime Storage. Other
 add-ons and Host Pool PoC retain their service-specific flat networking capabilities.
+Infrastructure presets do not configure monitoring privacy. Without AMPLS the new Application
+Insights component uses public ingestion/query; selecting AMPLS associates it and disables
+public access but relies on platform-owned endpoints, DNS and routing. Runtime Storage recovery
+also requires a separate operator Storage network/data-permission path, not just app/SCM access.
+See [SHR network prerequisites](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
 
 #### Deployment intent and Azure-shaped inputs
 
@@ -517,9 +568,12 @@ new Azure Files. Shared Services uses independent flat Backup controls. Automate
 Disk Access endpoint workflow; its managed-disk deny-export policy remains separate.
 Disk Access still requires a Personal pool with backup enabled, including adopted Backup vaults.
 
-Host-pool forms populate their established operations and Storage/Disk subnet inputs from one
-common PaaS selection. Backup and Disk Access reuse the Blob zone input. Advanced independent
-PaaS placement is handled by predeploying and adopting owner-managed resources. AVD retains
+Host-pool forms keep the connectivity preset and its conditional private subnet/DNS controls
+in one **PaaS connectivity** section, without a separate placement section. They populate their
+established operations and Storage/Disk subnet inputs from one common PaaS selection.
+Backup and Disk Access reuse the Blob zone input. Advanced independent
+PaaS placement is supported by service-specific subnet overrides in the same entry template.
+Common subnet inputs remain defaults, not mandatory shared placement. AVD retains
 independent connection, feed and global-feed subnet inputs, and a separately overridable DNS
 subscription defaulting to the active PaaS selection. Global-feed placement is not region-filtered.
 See [host-pool placement](parameters.md#host-pool-subnet-placement).
@@ -540,14 +594,22 @@ See [Shared Services subnet placement](parameters.md#shared-services-subnet-plac
 Image Management and FSLogix Storage use one Storage Network Access section with connectivity
 first and conditional private placement, DNS, public access and allowlists below it. Shared
 Services uses separate Key Vault and Backup network-access sections with shared private-endpoint
-placement/DNS. Replacer keeps a common connectivity selector, independent Storage and Function
-network-access sections, and shared private-endpoint placement/DNS; outbound integration stays
-separate. These forms avoid redundant private/public/allowlist section headers.
+placement/DNS. Replacer follows independent inbound and outbound decisions before connected
+Storage, with independent app/Storage endpoint placement and DNS. Its Storage DNS subscription
+dropdown reuses the Basics subscription inventory and defaults to the earlier Host Pool subscription.
+These forms avoid redundant private/public/allowlist section headers. The
+[Portal connectivity model](parameters.md#secure-first-portal-connectivity) defines the UI/advanced
+parameter-file boundary, owner-resource adoption workflow, and redeployment precautions.
 Subnet inventory is shared within a step, uses named transformed completion,
 and filters the correct preconfigured service endpoint. Multiline service-endpoint
 options use `VNETName | SubnetName` labels and descriptions identifying resource group and parent
 VNet region. Private DNS dropdowns support search and label-based first-match defaults,
-with empty-inventory guards and namespace filtering. Submitted resource IDs and
+with namespace filtering and no-matching-zone guidance. API request conditions gate
+prerequisites; dropdown lists map or filter API collections directly rather than adding
+empty-array loading wrappers. Keep eligibility rules, no-results messages, and valid-default
+checks. Offline list tests use completed responses, including loaded-empty inventories;
+loading and failure notifications are checked separately without assuming that the bounded
+evaluator reproduces Portal initialization. Submitted resource IDs and
 endpoint/public-access choices remain independent. Offline schema
 and expression checks are not a Portal emulator; each adapted form needs a live
 render, populated inventory, and isolated target-cloud connectivity validation.

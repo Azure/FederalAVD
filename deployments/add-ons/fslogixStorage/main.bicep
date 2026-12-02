@@ -193,8 +193,6 @@ param storageIndex int = 1
 @description('Optional. Resource ID recorded as the Cost Management parent tag on deployed resources.')
 param parentResourceId string = ''
 
-
-
 @description('Optional. Resource ID of the Azure Files private DNS zone.')
 param filePrivateDnsZoneResourceId string = ''
 
@@ -204,10 +202,8 @@ param privateEndpointNameConvention string = ''
 @description('Required when privateEndpoint is true. Naming convention for private endpoint NICs. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
 param privateEndpointNicNameConvention string = ''
 
-
 @description('Optional. Allowed subnet IDs for new Azure Files accounts with existing Storage service endpoints. Does not modify existing storage or subnets.')
 param storageServiceEndpointSubnetResourceIds string[] = []
-
 
 @description('Optional. Resource ID of an existing Log Analytics workspace for storage diagnostics.')
 param logAnalyticsWorkspaceResourceId string = ''

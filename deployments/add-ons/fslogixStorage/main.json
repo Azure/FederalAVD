@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "13903627294950988854"
+      "templateHash": "17210320149623392081"
     }
   },
   "definitions": {
@@ -5394,7 +5394,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "1139311775846783489"
+              "templateHash": "18384378038414754992"
             },
             "name": "FSLogix Azure Files backup vault",
             "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
@@ -5473,6 +5473,13 @@
               "defaultValue": "",
               "metadata": {
                 "description": "Optional. Resource ID of the Azure Backup private DNS zone."
+              }
+            },
+            "privateDnsZoneIntegration": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Optional. Register endpoint DNS zones. False requires externally managed DNS."
               }
             },
             "blobPrivateDnsZoneResourceId": {
@@ -5980,7 +5987,7 @@
               ]
             },
             "vaultPrivateEndpoint": {
-              "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), not(empty(parameters('backupPrivateDnsZoneResourceId'))))]",
+              "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), or(not(parameters('privateDnsZoneIntegration')), not(empty(parameters('backupPrivateDnsZoneResourceId')))))]",
               "type": "Microsoft.Resources/deployments",
               "apiVersion": "2025-04-01",
               "name": "[format('vaultPrivateEndpoint-{0}', uniqueString('vaultPrivateEndpoint', deployment().name))]",
@@ -6009,9 +6016,7 @@
                   "groupId": {
                     "value": "AzureBackup"
                   },
-                  "privateDNSZoneIds": {
-                    "value": "[variables('backupPrivateDnsZoneResourceIds')]"
-                  },
+                  "privateDNSZoneIds": "[if(parameters('privateDnsZoneIntegration'), createObject('value', variables('backupPrivateDnsZoneResourceIds')), createObject('value', createArray()))]",
                   "tags": {
                     "value": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Network/privateEndpoints'), createObject())]"
                   }

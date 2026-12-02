@@ -290,7 +290,7 @@
                                     "multiLine": true,
                                     "constraints": {
                                         "required": "[steps('storage').storageSection.enableStorageAlerts]",
-                                        "allowedValues": "[map(filter(coalesce(steps('storage').storageSection.storageAccountsApi.value, parse('[]')), (sa) => equals(sa.kind, 'FileStorage')), (sa) => parse(concat('{\"label\":\"', sa.name, '\",\"description\":\"Resource Group: ', first(skip(split(sa.id, '/'), 4)), '\",\"value\":\"', sa.id, '\"}')))]"                                    }
+                                        "allowedValues": "[map(filter(steps('storage').storageSection.storageAccountsApi.value, (sa) => equals(sa.kind, 'FileStorage')), (sa) => parse(concat('{\"label\":\"', sa.name, '\",\"description\":\"Resource Group: ', first(skip(split(sa.id, '/'), 4)), '\",\"value\":\"', sa.id, '\"}')))]"                                    }
                                 }
                             ]
                         },

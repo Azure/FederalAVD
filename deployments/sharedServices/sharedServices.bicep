@@ -84,7 +84,7 @@ param encryptionKeyVaultRetentionInDays int = 90
 
 // ── Private Endpoints ──────────────────────────────────────────────────────────
 
-@description('Optional. Deploy private endpoints for the Key Vaults; enabled by default. Public access is controlled separately by paasPublicNetworkAccess.')
+@description('Optional. Deploy private endpoints for the Key Vaults; enabled by default. Public access is controlled separately by keyVaultPublicNetworkAccess.')
 param privateEndpoint bool = true
 
 @description('Conditional. Existing subnet for selected Key Vault and Backup private endpoints. Required when either endpoint family is enabled.')
@@ -98,8 +98,8 @@ param azureKeyVaultPrivateDnsZoneResourceId string = ''
 @description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of all Key Vaults deployed by this module. Use when managing from a trusted workstation outside the Azure network boundary.')
 param permittedIPs array = []
 
-@description('Optional. Public-access mode for newly deployed Key Vaults; Disabled by default. Explicit Auto preserves legacy inference. IP rules and AzureServices bypass remain configured.')
-param paasPublicNetworkAccess publicNetworkAccessMode = 'Disabled'
+@description('Optional. New Key Vault public access; Disabled by default. Restricted disables access without subnet/IP allowances. Auto retains legacy inference; trusted-service bypass remains.')
+param keyVaultPublicNetworkAccess publicNetworkAccessMode = 'Disabled'
 
 @description('Optional. Allowed subnet IDs for both new Key Vaults. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults.')
 param keyVaultServiceEndpointSubnetResourceIds string[] = []
@@ -294,8 +294,8 @@ var createSecretsKeyVault = deploySecretsKeyVault && empty(existingSecretsKeyVau
 var createEncryptionKeyVault = deployEncryptionKeyVault && empty(existingEncryptionKeyVaultResourceId)
 var createFSLogixBackupVault = deployFSLogixBackupVault && empty(existingFSLogixBackupVaultResourceId)
 var deployOperationsResourceGroup = createSecretsKeyVault || createEncryptionKeyVault || createFSLogixBackupVault
-var keyVaultNetworkAccess = resolveNetworkAccess(paasPublicNetworkAccess, privateEndpoint, !empty(filter(permittedIPs, ip => !empty(trim(ip)))) || !empty(keyVaultServiceEndpointSubnetResourceIds))
-var keyVaultPublicNetworkAccess = keyVaultNetworkAccess.publicNetworkAccess == 'Disabled'
+var keyVaultNetworkAccess = resolveNetworkAccess(keyVaultPublicNetworkAccess, privateEndpoint, !empty(filter(permittedIPs, ip => !empty(trim(ip)))) || !empty(keyVaultServiceEndpointSubnetResourceIds))
+var effectiveKeyVaultPublicNetworkAccess = (keyVaultPublicNetworkAccess == 'EnabledWithRestrictions' && empty(keyVaultServiceEndpointSubnetResourceIds) && empty(filter(permittedIPs, ip => !empty(trim(ip))))) || keyVaultNetworkAccess.publicNetworkAccess == 'Disabled'
   ? 'Disabled'
   : keyVaultNetworkAccess.defaultAction == 'Deny' ? 'EnabledWithRestrictions' : 'Enabled'
 var operationsPrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, ((createSecretsKeyVault || createEncryptionKeyVault) && privateEndpoint) || (createFSLogixBackupVault && backupPrivateEndpoint), 'privateEndpointSubnetResourceId')
@@ -446,7 +446,7 @@ module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
     privateEndpointNICNameConv: privateEndpointNICNameConv
     keyVaultPermittedIPs: permittedIPs
     keyVaultServiceEndpointSubnetResourceIds: keyVaultServiceEndpointSubnetResourceIds
-    keyVaultPublicNetworkAccess: keyVaultPublicNetworkAccess
+    keyVaultPublicNetworkAccess: effectiveKeyVaultPublicNetworkAccess
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     tags: tags
   }

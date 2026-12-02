@@ -31,19 +31,26 @@ Describe 'Session Host Replacer Portal initialization' {
             Should -Be ($policy.defaults | ConvertTo-Json -Compress)
     }
 
-    It 'keeps networking bound to the required scenario and independent custom selections' {
+    It 'keeps app inbound, outbound integration and connected Storage choices independent' {
         $infrastructure = $form.view.properties.steps | Where-Object name -eq 'infrastructure'
-        $scenario = ($infrastructure.elements | Where-Object name -eq paasConnectivity).elements |
-            Where-Object name -eq scenario
-        $scenario.constraints.required | Should -BeTrue
-        $scenario.defaultValue | Should -Be 'Private connectivity'
+        $infrastructure.elements.name | Should -Not -Contain 'paasConnectivity'
+        $infrastructure.elements.name | Should -Contain 'functionAppAccess'
+        $infrastructure.elements.name | Should -Contain 'inboundAccess'
+        $infrastructure.elements.name | Should -Contain 'outboundAccess'
         $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasPublicNetworkAccess'
-        $form.view.outputs.parameters.functionAppNetworkingConfig | Should -Match 'paasConnectivity\.scenario'
+        $form.view.outputs.parameters.infrastructureNetworkingConfig | Should -Match 'functionAppAccess\.enablePublicAccess'
+        $form.view.outputs.parameters.infrastructureNetworkingConfig | Should -Match 'storageServiceEndpointAccess\.scenario'
         foreach ($family in @('storage', 'functionApp')) {
-            $mode = ($infrastructure.elements | Where-Object name -eq "${family}ServiceEndpointAccess").elements |
-                Where-Object name -eq "${family}PublicNetworkAccess"
-            $mode.constraints.required | Should -BeTrue
-            $form.view.outputs.parameters.functionAppNetworkingConfig | Should -Match "${family}ServiceEndpointAccess\.${family}PublicNetworkAccess"
+            $sectionName = if ($family -eq 'functionApp') { 'functionAppAccess' } else { 'storageServiceEndpointAccess' }
+            $section = $infrastructure.elements | Where-Object name -eq $sectionName
+            ($section.elements | Where-Object name -eq "${family}PublicNetworkAccess") | Should -BeNullOrEmpty
+            $subnets = $section.elements | Where-Object name -eq "${family}ServiceEndpointSubnets"
+            if ($family -eq 'storage') {
+                $subnets.constraints.required | Should -Match 'storageServiceEndpointAccess\.scenario'
+            } else {
+                $subnets.constraints.required | Should -Match 'functionAppAccess\.restrictPublicAccess'
+            }
+            $form.view.outputs.parameters.infrastructureNetworkingConfig | Should -Match "$sectionName\.${family}ServiceEndpointSubnets"
         }
     }
 }
@@ -114,7 +121,7 @@ param allowedSubnets = [$subnets]
         param($Name, $Allowed)
         $result = Invoke-ReplacerOutboundParameters 'EnabledWithRestrictions' $false '/outbound' $Allowed
         $result.ExitCode | Should -Not -Be 0
-        ($result.Output -replace '\s+', ' ') | Should -Match 'functionAppNetworkingConfig\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
+        ($result.Output -replace '\s+', ' ') | Should -Match 'infrastructureNetworkingConfig\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
     }
 
     It 'passes validated Storage rules while leaving Function App inbound rules independent' {
@@ -122,8 +129,9 @@ param allowedSubnets = [$subnets]
         $arm.resources.functionApp.properties.parameters.storageServiceEndpointSubnetResourceIds.value |
             Should -BeExactly "[variables('storageServiceEndpointSubnetResourceIds')]"
         $arm.variables.storageServiceEndpointSubnetResourceIds | Should -Match 'must include functionAppDelegatedSubnetResourceId'
+        $arm.variables.functionAppServiceEndpointSubnetResourceIds | Should -Match 'Microsoft.Web service-endpoint access restrictions cannot be combined'
         $arm.variables.functionAppServiceEndpointSubnetResourceIds |
-            Should -BeExactly "[variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds]"
+            Should -Match "variables\('resolvedNetworking'\)\.functionApp\.serviceEndpointSubnetResourceIds\)\]$"
     }
 }
 
@@ -218,8 +226,13 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         $visibleControls[1].name | Should -Be 'functionAppResourceGroupInfo'
         $visibleControls[2].name | Should -Be 'powerShellVersion'
         $names = @($infrastructure.elements.name)
-        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeGreaterThan ([array]::IndexOf($names, 'paasConnectivity'))
-        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeLessThan ([array]::IndexOf($names, 'virtualNetwork'))
+        $names | Should -Not -Contain 'enableVnetIntegration'
+        $names | Should -Not -Contain 'virtualNetwork'
+        [array]::IndexOf($names, 'outboundAccess') | Should -BeGreaterThan ([array]::IndexOf($names, 'functionAppAccess'))
+        $outbound = $infrastructure.elements | Where-Object name -eq outboundAccess
+        $outbound.elements[0].name | Should -Be 'enableVnetIntegration'
+        $outbound.elements[2].name | Should -Be 'virtualNetwork'
+        $outbound.elements[3].name | Should -Be 'functionAppOutboundSubnet'
     }
 
     It 'offers existing deployment-subscription groups without constraining their metadata location' {

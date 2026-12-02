@@ -37,7 +37,6 @@ BeforeAll {
     $formPath = Join-Path $repoRoot 'deployments\automatedHostPools\uiFormDefinition.json'
     $entryTemplatePath = Join-Path $repoRoot 'deployments\automatedHostPools\automatedHostPool.bicep'
     $controlPlanePath = Join-Path $repoRoot 'deployments\automatedHostPools\modules\controlPlane.bicep'
-    $rbacWaitScriptPath = Join-Path $repoRoot 'deployments\automatedHostPools\scripts\Wait-RbacPropagation.ps1'
     $readmePath = Join-Path $repoRoot 'deployments\automatedHostPools\README.md'
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $formPath = Join-Path $repoRoot 'deployments\automatedHostPools\uiFormDefinition.json'
@@ -166,7 +165,7 @@ Describe 'Automated host-pool Private DNS visibility' {
     BeforeAll {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
         $zeroTrustStep = $form.view.properties.steps | Where-Object { $_.name -eq 'zeroTrust' }
-        $paas = $zeroTrustStep.elements | Where-Object { $_.name -eq 'paasPlacement' }
+        $paas = $zeroTrustStep.elements | Where-Object { $_.name -eq 'paasConnectivity' }
         $avd = $zeroTrustStep.elements | Where-Object { $_.name -eq 'avdPrivateLink' }
     }
 
@@ -178,17 +177,17 @@ Describe 'Automated host-pool Private DNS visibility' {
     }
 
     It 'gates PaaS DNS discovery by active PaaS consumers independently of AVD' {
-    $shared = $zeroTrustStep.elements | Where-Object name -eq paasPlacement
+    $shared = $zeroTrustStep.elements | Where-Object name -eq paasConnectivity
     $shared.visible | Should -Not -Match 'avdPrivateLink'
-    ($shared.elements | Where-Object name -eq privateDNSZonesApi).condition | Should -Match 'paasPlacement\.privateDNSZonesSubscription\.id'
+    ($shared.elements | Where-Object name -eq privateDNSZonesApi).condition | Should -Match 'paasConnectivity\.privateDNSZonesSubscription\.id'
     ($shared.elements | Where-Object name -eq privateDNSZonesApi).condition | Should -Not -Match 'avdPrivateLink'
 }
 
     It 'owns Key Vault DNS independently and ignores storage CMK when Azure Files is not created' {
-        $networking = $zeroTrustStep.elements | Where-Object name -eq 'paasPlacement'
+        $networking = $zeroTrustStep.elements | Where-Object name -eq 'paasConnectivity'
         $keyVault = $networking.elements | Where-Object name -eq 'vaultPrivateDnsZone'
         $keyVault.visible | Should -Match 'paasConnectivity\.scenario'
-        $keyVault.visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
+        $keyVault.visible | Should -Match 'paasConnectivity\.enablePrivateDNSIntegration'
         $keyVault.visible | Should -Match ([regex]::Escape("if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))"))
         $keyVault.visible | Should -Not -Match 'deployBackupPrivateEndpoints'
     }
@@ -214,12 +213,12 @@ Describe 'Automated host-pool Private DNS visibility' {
             blobPrivateDnsZone { 'azureBlobPrivateDnsZoneResourceId' }
             queuePrivateDnsZone { 'azureQueuePrivateDnsZoneResourceId' }
         }
-        $form.view.outputs.parameters.$outputName | Should -Match ([regex]::Escape("steps('zeroTrust').paasPlacement.$name"))
+        $form.view.outputs.parameters.$outputName | Should -Match ([regex]::Escape("steps('zeroTrust').paasConnectivity.$name"))
         $selector.constraints.required | Should -Be ($name -ne 'queuePrivateDnsZone')
     }
     foreach ($name in @('fslogixPrivateEndpointSubnetResourceId', 'operationsPrivateEndpointSubnetResourceId')) {
         $form.view.outputs.parameters.$name |
-            Should -Match 'paasPlacement\.subnet\.id'
+            Should -Match 'paasConnectivity\.subnet\.id'
     }
 }
 
@@ -240,12 +239,12 @@ Describe 'Automated host-pool Private DNS visibility' {
     }
 
     It 'uses a PaaS DNS subscription and an independently overridable inherited AVD subscription' {
-    $shared = $zeroTrustStep.elements | Where-Object name -eq paasPlacement
+    $shared = $zeroTrustStep.elements | Where-Object name -eq paasConnectivity
     $subscription = $shared.elements | Where-Object name -eq privateDNSZonesSubscription
     $subscription.defaultValue | Should -Be "[steps('basics').subscription.displayName]"
     $subscription.constraints.required | Should -BeTrue
     ($avd.elements | Where-Object name -eq privateDNSZonesSubscription).defaultValue |
-        Should -Match 'paasPlacement\.privateDNSZonesSubscription\.displayName'
+        Should -Match 'paasConnectivity\.privateDNSZonesSubscription\.displayName'
     ($avd.elements | Where-Object name -eq privateDNSZonesSubscription).defaultValue |
         Should -Match ([regex]::Escape("steps('basics').subscription.displayName"))
     ($avd.elements | Where-Object name -eq privateDNSZonesApi).request.path |
@@ -255,7 +254,7 @@ Describe 'Automated host-pool Private DNS visibility' {
     It 'gates subnet discovery together with each placement selector' {
     $formToCheck = if ($standardForm) { $standardForm } else { $form }
     $zero = $formToCheck.view.properties.steps | Where-Object name -eq zeroTrust
-    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasConnectivity$') {
         $api = $section.elements | Where-Object name -eq subnetsApi
         $selector = $section.elements | Where-Object name -eq virtualNetwork
         $api | Should -Not -BeNullOrEmpty
@@ -274,7 +273,7 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
         $storage = $profilesStep.elements | Where-Object { $_.name -eq 'storage' }
         $zeroTrustStep = $form.view.properties.steps | Where-Object { $_.name -eq 'zeroTrust' }
         $keyManagement = $zeroTrustStep.elements | Where-Object { $_.name -eq 'keyManagement' }
-        $privateEndpoints = $zeroTrustStep.elements | Where-Object { $_.name -eq 'paasPlacement' }
+        $privateEndpoints = $zeroTrustStep.elements | Where-Object { $_.name -eq 'paasConnectivity' }
     }
 
     It 'creates or adopts the shared FSLogix backup vault and policy' {
@@ -318,7 +317,7 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
         $orchestrator | Should -Not -Match "\}\.\$\{environment\(\)\.suffixes\.keyvaultDns\}"
     }
 
-    It 'places new Backup, Key Vault, and FSLogix private endpoints on one shared PaaS subnet' {
+    It 'retains common PaaS placement defaults with independent service overrides' {
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'operationsVirtualNetwork' }).Count | Should -Be 0
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'operationsSubnet' }).Count | Should -Be 0
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'virtualNetwork' }).Count | Should -Be 1
@@ -327,14 +326,15 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'blobPrivateDnsZone' }).Count | Should -Be 1
         @($privateEndpoints.elements | Where-Object { $_.name -eq 'queuePrivateDnsZone' }).Count | Should -Be 1
         $form.view.outputs.parameters.deployPrivateEndpoints | Should -Match "scenario, 'Private'"
-        $form.view.outputs.parameters.operationsPrivateEndpointSubnetResourceId | Should -Match 'paasPlacement\.subnet'
+        $form.view.outputs.parameters.operationsPrivateEndpointSubnetResourceId | Should -Match 'paasConnectivity\.subnet'
         $form.view.outputs.parameters.azureKeyVaultPrivateDnsZoneResourceId | Should -Match 'vaultPrivateDnsZone'
-        $form.view.outputs.parameters.fslogixPrivateEndpointSubnetResourceId | Should -Match 'paasPlacement\.subnet\.id'
+        $form.view.outputs.parameters.fslogixPrivateEndpointSubnetResourceId | Should -Match 'paasConnectivity\.subnet\.id'
         $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'keyVaultPrivateEndpointSubnetResourceId'
         $form.view.outputs.parameters.azureBackupPrivateDnsZoneResourceId | Should -Match 'backupPrivateDnsZone'
         $orchestrator | Should -Match 'param deployPrivateEndpoints bool = true'
         $orchestrator | Should -Match "param operationsPrivateEndpointSubnetResourceId string = ''"
-        $orchestrator | Should -Match 'privateEndpointSubnetResourceId: operationsPrivateEndpointSubnet'
+        $orchestrator | Should -Match 'privateEndpointSubnetResourceId: backupPrivateEndpointSubnet'
+        $orchestrator | Should -Match 'keyVaultPrivateEndpointSubnetResourceId: keyVaultPrivateEndpointSubnet'
         $orchestrator | Should -Match 'vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId'
         $orchestrator | Should -Match 'backupPrivateDnsZoneResourceId: backupPrivateDnsZoneResourceId'
     }
@@ -664,7 +664,6 @@ Describe 'Automated host-pool deployment helper lifecycle' {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
         $entryTemplate = Get-Content -LiteralPath $entryTemplatePath -Raw
         $controlPlane = Get-Content -LiteralPath $controlPlanePath -Raw
-        $rbacWaitScript = Get-Content -LiteralPath $rbacWaitScriptPath -Raw
         $readme = Get-Content -LiteralPath $readmePath -Raw
         $operationsStep = $form.view.properties.steps | Where-Object { $_.name -eq 'operationsAndMonitoring' }
         $deploymentVm = $operationsStep.elements | Where-Object { $_.name -eq 'deploymentVm' }
@@ -683,12 +682,22 @@ Describe 'Automated host-pool deployment helper lifecycle' {
 
     It 'waits 90 seconds after host-pool RBAC before session-host validation' {
         $controlPlane | Should -Match "module rbacPropagationWait[\s\S]+name: 'RBAC-Propagation-Wait'"
-        $controlPlane | Should -Match "name: 'WaitSeconds'[\s\S]+value: '90'"
+        $controlPlane | Should -Match "script: 'Start-Sleep -Seconds 90'"
         $controlPlane | Should -Match 'rbacPropagationWait[\s\S]+dependsOn: \[hostPoolPermissions\]'
         $controlPlane | Should -Match 'sessionHostConfiguration[\s\S]+dependsOn: \[rbacPropagationWait\]'
         $controlPlane | Should -Match 'updateDesktopFriendlyName[\s\S]+dependsOn: \[rbacPropagationWait\]'
-        $rbacWaitScript | Should -Match 'Start-Sleep -Seconds \$WaitSeconds'
+        $controlPlane | Should -Not -Match 'Wait-RbacPropagation\.ps1|Write-Output'
+        $controlPlane | Should -Match 'timeoutInSeconds: 120[\s\S]+treatFailureAsDeploymentFailure: true'
         $readme | Should -Match 'waits 90 seconds'
+    }
+
+    It 'retains the inline 300-second policy propagation buffer and timeout' {
+        $source = Get-Content (Join-Path $repoRoot 'deployments\automatedHostPools\modules\waitForPolicyPropagation.bicep') -Raw
+        $source | Should -Match 'var waitTimeoutInSeconds = 300'
+        $source | Should -Match ([regex]::Escape("script: 'Start-Sleep -Seconds " + '${waitTimeoutInSeconds}' + "'"))
+        $source | Should -Match 'timeoutInSeconds: waitTimeoutInSeconds \+ 30'
+        $source | Should -Match 'treatFailureAsDeploymentFailure: true'
+        $source | Should -Not -Match 'Wait-PolicyPropagation\.ps1|Write-Output'
     }
 }
 
@@ -845,7 +854,7 @@ Describe 'Automated host-pool VM Application assignments' {
         $permissionsSource | Should -Match "var readerRoleId = 'acdd72a7-3385-48ef-bd42-f606fba81ae7'"
         $permissionsSource | Should -Match "module vmApplicationGalleryReaderRoles '.+/compute/galleries/roleAssignment.bicep'"
         $permissionsSource | Should -Match "galleryName: last\(split\(galleryResourceId, '/'\)\)"
-        $controlPlaneSource | Should -Match "module rbacPropagationWait[\s\S]+name: 'RBAC-Propagation-Wait'[\s\S]+value: '90'[\s\S]+dependsOn: \[hostPoolPermissions\]"
+        $controlPlaneSource | Should -Match "module rbacPropagationWait[\s\S]+name: 'RBAC-Propagation-Wait'[\s\S]+script: 'Start-Sleep -Seconds 90'[\s\S]+dependsOn: \[hostPoolPermissions\]"
         $controlPlaneSource | Should -Match 'module sessionHostConfiguration[\s\S]+dependsOn: \[rbacPropagationWait\]'
     }
 }

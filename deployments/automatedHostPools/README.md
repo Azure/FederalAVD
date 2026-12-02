@@ -58,8 +58,9 @@ deployments must verify availability separately. Publish an updated Template Spe
 the User Profiles step, region/tier/billing changes, and Office inheritance in the live Portal.
 
 The shared Azure Files backup vault retains the flat host-pool networking contract:
-`paasPublicNetworkAccess` controls public access and `deployPrivateEndpoints` controls its
-endpoint when new backup resources are deployed. Existing vault networking remains unchanged.
+`backupPublicNetworkAccess` independently accepts Disabled (default) or Enabled. The form emits
+Disabled for Private/Restricted, Enabled for Public. `backupPrivateEndpoint` defaults to
+`deployPrivateEndpoints` and independently controls new vault endpoints. Existing vault networking remains unchanged.
 
 The recommended first-deployment workflow is:
 
@@ -512,6 +513,63 @@ The Template Spec form and entry template default newly deployed FSLogix storage
 Premium**. Direct deployments can select another supported service and SKU with the
 `fslogixStorageService` parameter.
 
+## Extended parameter guidance
+
+The entry template retains concise parameter help to reduce the published payload.
+Detailed conditions and examples moved from emitted descriptions are retained below.
+Types, defaults and validation remain defined in the Bicep entry template; networking
+details and migration examples are in the [parameter guide](../../docs/parameters.md#standard-host-pool-networking).
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `availability` | Optional. Infrastructure redundancy for session hosts. AvailabilitySets creates one managed Availability Set and requires update headroom within its 200-VM limit. |
+| `avdPrivateLinkPrivateRoutes` | Optional. AVD traffic routed through Private Link. All includes initial feed discovery, feed download, and remote session connections. |
+| `avdServicePrincipalObjectId` | Optional. Object ID of the Azure Virtual Desktop service principal. Required when Start VM on Connect or dynamic scaling is enabled. |
+| `backupPrivateDnsZoneIntegration` | Optional. Integrate Backup private DNS zones. False requires externally managed DNS; private endpoints remain enabled. |
+| `backupRetentionDays` | Optional. Number of daily Azure Files snapshot recovery points retained when Shared Services creates the backup policy. |
+| `credentialsKeyVaultResourceId` | Optional. Existing Key Vault resource ID containing the VM administrator and optional domain-join credentials. When empty, the orchestrator creates the Shared Services secrets Key Vault. |
+| `customImageResourceId` | Optional. Resource ID of a Compute Gallery image version. When supplied, the marketplace image parameters are ignored. |
+| `deployDiskEncryptionSet` | Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts. |
+| `deploymentVirtualMachineSize` | Optional. VM size used by the temporary FSLogix deployment virtual machine. Select an available 2-vCPU SKU in the deployment region. |
+| `deployPrivateEndpoints` | Optional. Deploy private endpoints for newly created Key Vault and Backup resources. Independent of AVD Private Link. |
+| `diskEncryptionSetResourceId` | Optional. Existing Disk Encryption Set resource ID used by the deployment helper and session-host policy. |
+| `domainJoinDeploymentVirtualMachine` | Optional. Join the deployment VM using the session-host domain, OU, and credentials. Requires AD DS or Entra Domain Services. Azure NetApp Files retains its automatic domain join. |
+| `domainJoinPasswordSecretUri` | Optional. Versionless Key Vault secret URI containing the domain-join password. Defaults to DomainJoinUserPassword in credentialsKeyVaultResourceId. |
+| `domainJoinUsernameSecretUri` | Optional. Versionless Key Vault secret URI containing the domain-join username. Defaults to DomainJoinUserPrincipalName in credentialsKeyVaultResourceId. |
+| `domainJoinUserPrincipalName` | Conditional. Domain-join user principal name stored in a newly created Shared Services secrets Key Vault. |
+| `dynamicScalingSchedules` | Required when deployDynamicScalingPlan is true. Complete named dynamic scaling schedules. Days may be grouped when they share a schedule. |
+| `enableFSLogixBackup` | Optional. Register newly deployed FSLogix Azure Files shares for snapshot backup. When no existing vault is supplied, Shared Services creates the vault and policy. |
+| `existingFilesBackupVaultResourceId` | Optional. Resource ID of an existing Recovery Services vault used to register newly deployed FSLogix Azure Files shares for snapshot backup. |
+| `existingGlobalFeedResourceId` | Optional. Existing global-feed workspace resource ID. When supplied, the deployment does not create another global-feed workspace or endpoint. |
+| `existingSharedActiveDirectoryConnection` | Optional. Indicates that the Azure NetApp Files account already has the required shared Active Directory connection. |
+| `fslogixAppUpdateUserAssignedIdentityResourceId` | Optional. Existing user-assigned identity that automates Entra Kerberos application updates and consent. |
+| `fslogixExistingLocalNetAppVolumeResourceIds` | Optional. Existing local Azure NetApp Files volume resource IDs used to configure FSLogix without deploying storage. Provide one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order. |
+| `fslogixExistingLocalOfficeStorageAccountResourceIds` | Optional. Existing local Office Azure Files account IDs paired with Profile accounts in the same shard order. Required for Office when storage is not deployed; accounts must be distinct from all Profile accounts. |
+| `fslogixExistingLocalProfileStorageAccountResourceIds` | Optional. Existing local Azure Files storage account resource IDs used to configure FSLogix without deploying storage. |
+| `fslogixExistingRemoteNetAppVolumeResourceIds` | Optional. Existing remote Azure NetApp Files volume resource IDs used by FSLogix Cloud Cache. Provide none, one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order. |
+| `fslogixExistingRemoteOfficeStorageAccountResourceIds` | Optional. Existing remote Office Azure Files account IDs paired with remote Profile accounts in the same shard order for Cloud Cache. |
+| `fslogixOfficeProvisionedThroughputMiBps` | Optional. Office provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Office quota. |
+| `fslogixOfficeStorageAccountNamePrefix` | Optional. Office Azure Files account prefix. Blank uses the naming convention; must differ from the Profile prefix. |
+| `fslogixPrivateEndpoint` | Optional. Deploy private endpoints for newly created Azure Files resources. The Portal Private scenario enables this and disables public access. |
+| `fslogixPrivateEndpointSubnetResourceId` | Conditional. Subnet for newly created Azure Files private endpoints. The Portal uses the common PaaS subnet; no session-host subnet fallback. |
+| `fslogixProfileProvisionedThroughputMiBps` | Optional. Profile provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Profile quota. |
+| `fslogixProfileShareSizeInGB` | Optional. Profile share or NetApp volume quota in GiB. Office inherits this quota unless overridden for Azure Files. |
+| `fslogixStorageService` | Optional. FSLogix storage backend. Azure Files media and NetApp service level are selected separately. |
+| `imageVersion` | Optional. Exact marketplace image version. Session Host Configuration does not support the latest sentinel. |
+| `keyVaultPublicNetworkAccess` | Optional. Public access for new credential/encryption vaults, independent of endpoints and allowlists. |
+| `keyVaultServiceEndpointSubnetResourceIds` | Optional. Allowed subnet IDs with existing Microsoft.KeyVault service endpoints for new vaults. Does not modify subnets or adopted vaults. |
+| `location` | Required. Azure region for session hosts and supporting resources. Automated host pools are supported only in Azure Commercial. |
+| `operationsPrivateEndpointSubnetResourceId` | Conditional. Subnet for newly created Key Vault and Backup private endpoints. The Portal uses the common PaaS subnet. |
+| `sessionHostCount` | Optional. Number of session hosts provisioned when dynamic scaling is disabled. Dynamic scaling schedules own initial and ongoing capacity when enabled. |
+| `sessionHostVmApplications` | Optional. Authoritative ordered list of Azure Compute Gallery application version references assigned to automated session hosts through Azure Policy. References may select a specific version or use /versions/latest. Azure supports at most 25 VM Applications per VM. |
+| `storageServiceEndpointSubnetResourceIds` | Optional. Allowed subnet IDs with existing Storage service endpoints for new Azure Files accounts. Does not modify subnets or adopted storage. |
+| `updateLogOffDelayMinutes` | Optional. Minutes users have to sign out before an updated host is removed. Must be between 0 and 60 minutes. |
+| `useEphemeralOsDisk` | Optional. Use an ephemeral OS disk. The selected VM size must support the requested placement and have sufficient cache or resource disk capacity for the image. |
+| `virtualMachineAdminPassword` | Conditional. Local administrator password stored in a newly created Shared Services secrets Key Vault. |
+| `virtualMachineAdminUserName` | Conditional. Local administrator username stored in a newly created Shared Services secrets Key Vault. |
+| `vmAdministratorPasswordSecretUri` | Optional. Versionless Key Vault secret URI containing the local VM administrator password. Defaults to VirtualMachineAdminPassword in credentialsKeyVaultResourceId. |
+| `vmAdministratorUsernameSecretUri` | Optional. Versionless Key Vault secret URI containing the local VM administrator username. Defaults to VirtualMachineAdminUserName in credentialsKeyVaultResourceId. |
+
 ## Session Host Availability
 
 Automated host pools support Availability Zones when the selected VM SKU exposes zones in the
@@ -597,12 +655,21 @@ production customer-managed encryption, create the shared encryption Key Vault t
 orchestrator or select an existing Shared Services vault. An existing Disk Encryption Set can
 still be supplied with `diskEncryptionSetResourceId` through Bicep or a parameter file.
 
-The entry uses simplified flat networking inputs and offers **Private connectivity** (default)
-and **Unrestricted public connectivity**. Private creates new PaaS endpoints with public access
+The entry uses simplified flat networking inputs and offers **Private connectivity** (default),
+**Public endpoint - restricted access**, and **Unrestricted public connectivity** (not recommended).
+Private creates new PaaS endpoints with public access
 Disabled, using one common subnet and DNS subscription. Public enables public access without
 private endpoints or allowlists; authentication is still required.
 
-`paasPublicNetworkAccess` accepts Disabled (default) or Enabled. `deployPrivateEndpoints`
+Restricted requires explicit service-endpoint subnet allowlists for new Storage and no new PaaS
+private endpoints. Key Vault client subnets are optional: none disables new vault public access;
+selecting subnets enables deny-by-default restricted access. Supported trusted-service operations
+retain access, not arbitrary VM/helper/administrator traffic. New Backup vault public access
+remains Disabled (fail closed).
+
+`storagePublicNetworkAccess` and `keyVaultPublicNetworkAccess` independently accept Disabled
+(default), EnabledWithRestrictions, or Enabled; `backupPublicNetworkAccess` accepts Disabled/Enabled.
+The preset exists only in the form, not the deployment contract. `deployPrivateEndpoints`
 defaults true for new Key Vault/Backup endpoints; `fslogixPrivateEndpoint` defaults true for
 new Azure Files. The common Portal subnet populates `operationsPrivateEndpointSubnetResourceId`
 and `fslogixPrivateEndpointSubnetResourceId` as applicable. Required placement never falls
@@ -610,20 +677,36 @@ back to `virtualMachineSubnetResourceId`. Existing resource networking remains o
 
 The flat DNS inputs are `azureFilePrivateDnsZoneResourceId`, `azureKeyVaultPrivateDnsZoneResourceId`,
 `azureBackupPrivateDnsZoneResourceId`, `azureBlobPrivateDnsZoneResourceId`, and
-`azureQueuePrivateDnsZoneResourceId`. Backup DNS is always required for new Backup endpoints,
-even when optional PaaS DNS integration is disabled; other namespaces then require external DNS.
+`azureQueuePrivateDnsZoneResourceId`. The **Integrate private DNS zones** checkbox controls
+all namespaces, including Backup. Unchecked hides and clears the subscription/zone selectors
+and exports `backupPrivateDnsZoneIntegration: false`; endpoints remain enabled and require
+external DNS. The parameter defaults true, retaining the Backup zone requirement unless opted out.
 Hidden/inactive PaaS subnet and zone values export empty strings.
 
-Restricted mode, IP/service-endpoint allowlists and Custom per-resource networking are not
-supported here. Configure advanced Key Vault access through
-[Shared Services](../sharedServices/README.md). For advanced FSLogix Azure Files storage access,
-deploy the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md) first, even for one pool,
-then select existing storage instead of deploying FSLogix storage inline. Pass its Profile and
+`storageServiceEndpointSubnetResourceIds` and `keyVaultServiceEndpointSubnetResourceIds` are
+optional empty-default string arrays forwarded to existing shared modules. Applicable service
+endpoints must already exist, and selected host/helper subnets are never implicitly authorized.
+The entry also exposes `storagePermittedIPs`, `keyVaultPermittedIPs`, `keyVaultPrivateEndpoint`,
+`backupPrivateEndpoint`, `keyVaultPrivateEndpointSubnetResourceId` and
+`backupPrivateEndpointSubnetResourceId`. Public policies and endpoint flags are independent;
+service-specific inputs override the common endpoint/subnet defaults. Azure Files retains
+`fslogixPrivateEndpoint` and `fslogixPrivateEndpointSubnetResourceId`. Export the form parameters,
+edit advanced inputs and deploy/redeploy this same template. See the
+[advanced inputs and migration example](../../docs/parameters.md#standard-host-pool-networking).
+
+Use [Shared Services](../sharedServices/README.md) or the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md)
+when a separate/shared owner lifecycle is wanted, not merely for advanced networking. Pass its Profile and
 applicable Office account outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds`
 inputs; preserve shard order and supply remote arrays separately when using Cloud Cache.
 Adopting storage does not modify its networking or add host subnets to its allowlists. Simple resources,
 including eligible CMK resources, can still be created inline. Automated has no Disk Access
 endpoint workflow; `disableManagedDiskPublicNetworkAccess` remains an independent policy setting.
+
+Automated Host Pools do not show the VM-recovery networking InfoBox: their Azure Files snapshot
+backup/restore does not require vault private endpoints, even when a Backup vault is created.
+See [Microsoft's workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios).
+Storage networking and authorization requirements still apply. Verify the actual backup and
+restore workflow for your cloud and configuration.
 
 AVD retains independent `hostPoolPrivateEndpointSubnetResourceId`,
 `workspaceFeedPrivateEndpointSubnetResourceId`, `globalFeedPrivateEndpointSubnetResourceId`,
@@ -635,7 +718,8 @@ Route choices, public-access controls and global-feed reuse are unchanged.
 
 Remove experimental `paasNetworking`, `privateEndpointSubnetResourceIds`, and
 `privateDnsZoneResourceIds` objects; the established flat names above are restored.
-Remove IP/subnet allowlists and predeploy resources if those restrictions are required.
+Use the flat service-endpoint subnet arrays for Restricted. For IP rules or independent service
+policies, configure the resource owners through parameter files before deployment and adopt their outputs.
 The former Auto public mode is not supported, and private defaults do not preserve former
 implicit VM-subnet placement. Regenerate form exports or migrate a customer-owned copy.
 See [networking inputs](../../docs/parameters.md#standard-host-pool-networking) and copy the

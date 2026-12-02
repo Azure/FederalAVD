@@ -56,9 +56,10 @@ Use these four questions to route the deployment:
 3. **Where will FSLogix profiles be stored?** Step 4 can deploy storage dedicated to the host pool or
     use existing storage. Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md)
     first when the profile storage itself must be provisioned independently, shared by multiple
-    host pools, or needs advanced Azure Files networking, even for a single pool. Restricted public
-    access, IP/CIDR or service-endpoint allowlists, and independent storage endpoint placement are
-    not available in inline host-pool FSLogix provisioning. Select existing storage in each Step 4
+    host pools, or needs IP/CIDR rules, independent service policies, or separately owned endpoint
+    placement, even for a single pool. Both full host-pool forms now support Private, Restricted
+    (explicit service-endpoint subnets), and Public networking for inline provisioning.
+    For independently provisioned storage, select existing storage in each Step 4
     deployment; adoption preserves its networking. Supply existing Key Vault and monitoring
     resources when those capabilities are enabled, deploying Step 1 first only when needed. Backup
     can use an existing vault/policy or an add-on-created Shared or Dedicated vault.
@@ -88,6 +89,53 @@ host-maintenance, capacity, and replacement owners.
 | 🌐 | **Production with no existing VNet** | Add [Step 0: Networking](#step-0-deploy-networking-infrastructure-greenfield) first | Full host-pool paths require an approved VNet and subnet; the disposable PoC creates its own |
 | 💾 | **Shared FSLogix storage with no new CMK, diagnostics, or backup prerequisites** | FSLogix Storage add-on → Step 4 pool(s) | Provision shared profile storage before the consuming pools |
 | 🔐 | **Shared FSLogix storage requiring new Shared Services prerequisites** | Step 1 → FSLogix Storage add-on → Step 4 pool(s) | The storage add-on consumes existing encryption, monitoring, or backup resource IDs |
+
+### Choose production PaaS connectivity
+
+The full **AVD Host Pool** and **AVD Automated Host Pool** forms offer the same three basic
+networking presets as the infrastructure-owner forms. Restricted networking no longer requires
+predeploying Shared Services or FSLogix Storage solely to obtain subnet allowlists.
+
+| Preset | New Storage and Key Vaults | New Backup vaults | New PaaS private endpoints |
+| --- | --- | --- | --- |
+| **Private connectivity** (default) | Public access disabled | Public access disabled | Created with your selected subnet and DNS |
+| **Public endpoint - restricted access** | Storage requires allowed service-endpoint subnets; Key Vault public access is disabled unless optional client subnets are supplied | Public access disabled (fail closed) | Not created |
+| **Unrestricted public connectivity** (not recommended) | Unrestricted public endpoint access | Public access enabled | Not created |
+
+For Restricted, select existing allowed subnets for newly created Azure Files accounts.
+Key Vault client subnets are **optional** in both Host Pool forms: leave them
+empty to disable public access on new vaults, or select them to enable deny-by-default
+subnet-restricted public access. Storage subnets need `Microsoft.Storage` in the resource region or
+`Microsoft.Storage.Global`; Key Vault subnets need `Microsoft.KeyVault`. Enable those service
+endpoints through your network owner first. Include the session-host and any initialization/helper
+subnets that actually need access; choosing a host subnet does not automatically authorize it.
+Existing trusted-service exceptions remain in place. Adopted resources retain their owner's
+networking, and AVD Private Link remains a separate choice.
+The standalone Shared Services form instead requires at least one eligible Key Vault client subnet
+for Restricted. Use a parameter file for IP-only access or disabled public access without private
+endpoints.
+The [Key Vault trusted-service bypass](https://learn.microsoft.com/en-us/azure/key-vault/general/overview-vnet-service-endpoints#grant-access-to-trusted-azure-services)
+supports documented service operations even with public access disabled; it does not authorize
+arbitrary VMs, deployment helpers or administrators. Plan an authorized path for direct key/secret
+management. Shared Services parameter-file IP allowances also keep Restricted public access
+enabled behind the firewall; empty or whitespace-only IP entries do not count.
+
+**Backup in Restricted:** public access is disabled without adding vault private endpoints.
+Microsoft's [workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios)
+states that Azure Files snapshot backup/restore and Azure VM backup/disk restore do not require
+vault private endpoints. VM file-level recovery needs private connectivity when public access is
+disabled. The forms link this guidance beside the networking choices. Check the selected
+workload/cloud requirements and validate backup **and restore**; this is not a guarantee for other
+Backup workloads or recovery methods.
+
+For IP rules, independent service policies, or different service endpoint placement, edit the
+Host Pool's exported parameter file **before the first deployment** and deploy the same template.
+Both full entries expose advanced networking; standalone predeployment is needed only for a
+separate/shared resource lifecycle. Do not deploy permissively just to obtain a parameter file.
+Keep edited files as
+the source of truth for redeployments because the simplified forms emit their presets again.
+See [networking inputs](parameters.md#standard-host-pool-networking). Image Validation, FSLogix
+Profile Management, and the disposable Standard PoC retain their existing forms.
 
 ### Deployment Decision Flow
 
@@ -310,7 +358,11 @@ naming.
 
 ### 3. Save Each Generated Parameter File
 
-After completing a form, go to **Review + create** and select **Create**. After the deployment is
+For advanced networking, author or export and edit the customer-owned parameter file **before**
+the first deployment, then deploy that file through PowerShell or Azure CLI. Do not first submit
+a permissive preset to obtain an export.
+
+For deployments using the Portal presets, go to **Review + create** and select **Create**. After the deployment is
 submitted, select **Download template and parameters**. Rename the downloaded parameter file and
 save it in the matching customer folder:
 

@@ -127,7 +127,7 @@ module images '../../deployments/imageManagement/imageManagement.bicep' = [for (
   params: {
     location: 'eastus'
     deployImageBuildResourceGroup: false
-    paasPublicNetworkAccess: item.mode
+    storagePublicNetworkAccess: item.mode
     storageNetworkAccess: item.privateEndpoint ? 'PrivateEndpoint' : 'PublicEndpoint'
     storagePermittedIPs: item.ipRules ? ['203.0.113.10'] : []
     storageServiceEndpointSubnetResourceIds: item.vnetRules ? allowedSubnets : []

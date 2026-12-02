@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "5752925604802118597"
+      "templateHash": "5578693848919175069"
     }
   },
   "definitions": {
@@ -741,6 +741,20 @@
         "description": "Supported day-of-week names for an AVD scaling schedule.",
         "__bicep_imported_from!": {
           "sourceTemplate": "../shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep"
+        }
+      }
+    },
+    "servicePublicNetworkAccessMode": {
+      "type": "string",
+      "allowedValues": [
+        "Disabled",
+        "Enabled",
+        "EnabledWithRestrictions"
+      ],
+      "metadata": {
+        "description": "Explicit service-family public endpoint policy. Independent of private endpoints and allowlists.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
         }
       }
     }
@@ -2120,14 +2134,14 @@
       "type": "string",
       "maxLength": 16,
       "metadata": {
-        "description": "Required. Short name identifying the host pool persona (e.g. \"finance\", \"developers\"). Max 16 characters. Used as the primary component of all resource names in this deployment."
+        "description": "Host-pool naming identifier; maximum 16 characters."
       }
     },
     "index": {
       "type": "int",
       "defaultValue": -1,
       "metadata": {
-        "description": "Deprecated. Include the index directly in the identifier parameter instead (e.g. finance01, finance02)."
+        "description": "Deprecated; include the index in identifier."
       }
     },
     "namingConvention": {
@@ -2143,7 +2157,7 @@
         "workload": "avd"
       },
       "metadata": {
-        "description": "Optional. Shared naming-convention overrides; omitted properties retain defaults. Include purpose to distinguish same-type resources. Abbreviations may be supplied separately."
+        "description": "Naming overrides; omitted properties retain defaults. Include purpose for uniqueness."
       }
     },
     "secretsKeyVaultNameOverride": {
@@ -2151,7 +2165,7 @@
       "defaultValue": "",
       "maxLength": 24,
       "metadata": {
-        "description": "Optional. Complete name override for the inline-created Secrets Key Vault. When empty, the name is generated from namingConvention."
+        "description": "Secrets Key Vault name override; empty uses namingConvention."
       }
     },
     "encryptionKeyVaultNameOverride": {
@@ -2159,14 +2173,14 @@
       "defaultValue": "",
       "maxLength": 24,
       "metadata": {
-        "description": "Optional. Complete name override for the inline-created Encryption Key Vault. When empty, the name is generated from namingConvention."
+        "description": "Encryption Key Vault name override; empty uses namingConvention."
       }
     },
     "namingResourceTypeCodes": {
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Optional. Partial resource-type abbreviation overrides. Unspecified keys retain shared defaults; the Portal supplies these from Tags and Naming."
+        "description": "Resource-type abbreviation overrides; unspecified keys retain shared defaults."
       }
     },
     "identitySolution": {
@@ -2179,14 +2193,14 @@
         "EntraId"
       ],
       "metadata": {
-        "description": "Required. The service providing domain services for Azure Virtual Desktop.  This is needed to properly configure the session hosts and if applicable, the Azure Storage Account."
+        "description": "Identity and domain-join solution for session hosts and FSLogix."
       }
     },
     "intuneEnrollment": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Determines if Entra Joined Virtual Machines automatically enroll in intune."
+        "description": "Determines if Entra Joined Virtual Machines automatically enroll in intune."
       }
     },
     "virtualMachineAdminPassword": {
@@ -2207,35 +2221,35 @@
       "type": "securestring",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The password of the privileged account to domain join the AVD session hosts to your domain. Required when \"identitySolution\" contains \"DomainServices\"."
+        "description": "Domain-join password; required for DomainServices identity solutions."
       }
     },
     "domainJoinUserPrincipalName": {
       "type": "securestring",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. The UPN of the privileged account to domain join the AVD session hosts to your domain.\nThis should be an account the resides within the domain you are joining. Required when \"identitySolution\" contains \"DomainServices\".\n"
+        "description": "Domain-join account UPN in the target domain; required for DomainServices solutions."
       }
     },
     "existingCredentialsKeyVaultResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The Resource Id of the Key Vault containing the credential secrets."
+        "description": "The Resource Id of the Key Vault containing the credential secrets."
       }
     },
     "domainName": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The name of the domain that provides ADDS to the AVD session hosts and is synchronized with Azure AD"
+        "description": "AD DS domain name synchronized with Entra ID."
       }
     },
     "vmOUPath": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The distinguished name for the target Organization Unit in Active Directory Domain Services."
+        "description": "Distinguished name of the session-host OU."
       }
     },
     "controlPlaneLocation": {
@@ -2243,7 +2257,7 @@
       "defaultValue": "[deployment().location]",
       "minLength": 1,
       "metadata": {
-        "description": "Optional. Azure location for AVD control-plane resources. Defaults to the subscription deployment location."
+        "description": "AVD control-plane region."
       }
     },
     "virtualMachinesLocation": {
@@ -2251,35 +2265,35 @@
       "defaultValue": "[parameters('controlPlaneLocation')]",
       "minLength": 1,
       "metadata": {
-        "description": "Optional. Azure location for session hosts, storage, monitoring, Key Vaults and backup. Defaults to controlPlaneLocation and must match the session-host subnet virtual network location."
+        "description": "VM/supporting-resource region; must match the session-host subnet VNet."
       }
     },
     "controlPlaneSubscriptionId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The subscription Id where the AVD Control Plane resources are deployed. If not provided, the deployment subscription will be used."
+        "description": "AVD control-plane subscription; empty uses the deployment subscription."
       }
     },
     "existingFeedWorkspaceResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of an existing AVD workspace to which the desktop application group will be registered."
+        "description": "Existing workspace ID for desktop application-group registration."
       }
     },
     "workspaceFriendlyName": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The friendly name for the AVD workspace that is displayed in the client."
+        "description": "The friendly name for the AVD workspace that is displayed in the client."
       }
     },
     "desktopFriendlyName": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The friendly name for the Desktop in the AVD workspace."
+        "description": "The friendly name for the Desktop in the AVD workspace."
       }
     },
     "hostPoolType": {
@@ -2292,35 +2306,35 @@
         "Personal Direct"
       ],
       "metadata": {
-        "description": "Optional. These options specify the host pool type and depending on the type provides the load balancing options and assignment types."
+        "description": "Host-pool type; determines load balancing and assignment options."
       }
     },
     "hostPoolMaxSessionLimit": {
       "type": "int",
       "defaultValue": 4,
       "metadata": {
-        "description": "Optional. The maximum number of sessions per AVD session host."
+        "description": "The maximum number of sessions per AVD session host."
       }
     },
     "hostPoolRDPProperties": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Input RDP properties to add or remove RDP functionality on the AVD host pool.\nSettings reference: https://learn.microsoft.com/windows-server/remote/remote-desktop-services/clients/rdp-files\n"
+        "description": "Host-pool RDP settings; see the README for the Microsoft settings reference."
       }
     },
     "hostPoolValidationEnvironment": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. The value determines whether the hostPool should receive early AVD updates for testing."
+        "description": "The value determines whether the hostPool should receive early AVD updates for testing."
       }
     },
     "startVMOnConnect": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Determines if the Start VM on Connect Feature is enabled for the Host Pool."
+        "description": "Determines if the Start VM on Connect Feature is enabled for the Host Pool."
       }
     },
     "appGroupSecurityGroups": {
@@ -2330,14 +2344,14 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Desktop application group security groups as objects with id and name. Also supplies FSLogix shard groups when fslogixShardGroups is omitted."
+        "description": "Desktop groups with id/name; also shard groups when fslogixShardGroups is omitted."
       }
     },
     "deployScalingPlan": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Determines if the scaling plan is deployed to the host pool."
+        "description": "Determines if the scaling plan is deployed to the host pool."
       }
     },
     "scalingPlanPooledSchedules": {
@@ -2347,7 +2361,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Required for a Pooled host pool when deployScalingPlan is true. Complete Pooled scaling plan schedules."
+        "description": "Complete schedules; required for Pooled pools when deployScalingPlan is true."
       }
     },
     "scalingPlanPersonalSchedules": {
@@ -2357,28 +2371,28 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Required for a Personal host pool when deployScalingPlan is true. Complete Personal scaling plan schedules."
+        "description": "Complete schedules; required for Personal pools when deployScalingPlan is true."
       }
     },
     "avdObjectId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. AVD enterprise application's object ID, used for subscription role assignments when start VM on connect or scaling is selected."
+        "description": "AVD service principal object ID for Start VM on Connect or scaling role assignments."
       }
     },
     "scalingPlanExclusionTag": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The tag used to exclude virtual machines from the scaling plan."
+        "description": "The tag used to exclude virtual machines from the scaling plan."
       }
     },
     "virtualMachinesTimeZone": {
       "type": "string",
       "defaultValue": "Eastern Standard Time",
       "metadata": {
-        "description": "Optional. The TimeZone of the AVD session hosts."
+        "description": "The TimeZone of the AVD session hosts."
       }
     },
     "virtualMachineNamePrefix": {
@@ -2386,7 +2400,7 @@
       "minLength": 1,
       "maxLength": 14,
       "metadata": {
-        "description": "Required. The Virtual Machine Name prefix."
+        "description": "The Virtual Machine Name prefix."
       }
     },
     "sessionHostCount": {
@@ -2395,7 +2409,7 @@
       "minValue": 0,
       "maxValue": 5000,
       "metadata": {
-        "description": "Optional. The number of session hosts to deploy in the host pool. Ensure you have the approved quota to deploy the desired count."
+        "description": "Session-host count; review quota and dynamic-scaling ownership in the README."
       }
     },
     "sessionHostIndex": {
@@ -2404,7 +2418,7 @@
       "minValue": 0,
       "maxValue": 4999,
       "metadata": {
-        "description": "Optional. The starting number for the session hosts. This is important when adding virtual machines to ensure an update deployment is not performed on an exiting, active session host."
+        "description": "Starting host index; use unused indices when adding capacity."
       }
     },
     "vmNameIndexLength": {
@@ -2416,7 +2430,7 @@
     "virtualMachineSubnetResourceId": {
       "type": "string",
       "metadata": {
-        "description": "Required. The resource ID of the subnet for the AVD session hosts."
+        "description": "The resource ID of the subnet for the AVD session hosts."
       }
     },
     "securityType": {
@@ -2428,35 +2442,35 @@
         "TrustedLaunch"
       ],
       "metadata": {
-        "description": "Optional. The Security Type of the AVD Session Hosts.  ConfidentialVM and TrustedLaunch are only available in certain regions."
+        "description": "Session-host security type; regional support varies."
       }
     },
     "secureBootEnabled": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Enable Secure Boot on the Trusted Luanch or Confidential VMs."
+        "description": "Enable Secure Boot on the Trusted Luanch or Confidential VMs."
       }
     },
     "vTpmEnabled": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Enable the Virtual TPM on Trusted Launch or Confidential VMs."
+        "description": "Enable the Virtual TPM on Trusted Launch or Confidential VMs."
       }
     },
     "integrityMonitoring": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Integrity monitoring enables cryptographic attestation and verification of VM boot integrity along with monitoring alerts if the VM did not boot because attestation failed with the defined baseline."
+        "description": "Enable VM boot-integrity attestation and monitoring."
       }
     },
     "encryptionAtHost": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Enable host-level encryption for temporary/ephemeral disks and disk caches, using the applicable platform or configured disk encryption keys."
+        "description": "Encrypt host caches and temporary/ephemeral disks with applicable keys."
       }
     },
     "keyManagementDisks": {
@@ -2470,42 +2484,42 @@
         "PlatformManagedAndCustomerManagedHSM"
       ],
       "metadata": {
-        "description": "Optional. Disk key-management mode: platform-managed, customer-managed, or supported double-encryption variants. Double encryption is not applicable to confidential VMs."
+        "description": "Disk key-management mode; double encryption is not supported for Confidential VMs."
       }
     },
     "keyExpirationInDays": {
       "type": "int",
       "defaultValue": 180,
       "metadata": {
-        "description": "Optional. The rotation period for the customer-managed keys in the Azure Key Vault."
+        "description": "The rotation period for the customer-managed keys in the Azure Key Vault."
       }
     },
     "confidentialVMOSDiskEncryption": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Confidential disk encryption is an additional layer of encryption which binds the disk encryption keys to the virtual machine TPM and makes the disk content accessible only to the VM."
+        "description": "Enable Confidential VM disk encryption bound to the VM TPM."
       }
     },
     "confidentialVMOrchestratorObjectId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing Confidential VM Orchestrator service principal object ID. Required when confidentialVMOSDiskEncryption is true; provision it before deployment."
+        "description": "Existing orchestrator service principal ID; required for confidential disk encryption."
       }
     },
     "dedicatedHostResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of the Dedicated Host on which to deploy the Virtual Machines."
+        "description": "The resource Id of the Dedicated Host on which to deploy the Virtual Machines."
       }
     },
     "dedicatedHostGroupResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of the Dedicated Host Group on to which the Virtual Machines are to be deployed. The Dedicated Host Group must support Automatic Host Assignment for this value to be used."
+        "description": "Dedicated Host Group ID; requires Automatic Host Assignment."
       }
     },
     "diskSizeGB": {
@@ -2522,7 +2536,7 @@
         2048
       ],
       "metadata": {
-        "description": "Optional. The size of the OS disk in GB for the AVD session hosts. When set to 0 it defaults to the image size - typically 128 GB."
+        "description": "OS disk size in GB; 0 uses the image size."
       }
     },
     "diskSku": {
@@ -2534,49 +2548,49 @@
         "Premium_LRS"
       ],
       "metadata": {
-        "description": "Optional. The storage SKU for the AVD session host disks.  Production deployments should use Premium_LRS."
+        "description": "OS disk storage SKU; Premium_LRS is recommended for production."
       }
     },
     "virtualMachineSize": {
       "type": "string",
       "defaultValue": "Standard_D4ads_v5",
       "metadata": {
-        "description": "Optional. The VM SKU for the AVD session hosts."
+        "description": "The VM SKU for the AVD session hosts."
       }
     },
     "vCPUs": {
       "type": "int",
       "defaultValue": 0,
       "metadata": {
-        "description": "Optional. The Number of cores for the AVD session hosts."
+        "description": "The Number of cores for the AVD session hosts."
       }
     },
     "memoryGB": {
       "type": "int",
       "defaultValue": 0,
       "metadata": {
-        "description": "Optional. The amount of memory in GB for the AVD session hosts."
+        "description": "The amount of memory in GB for the AVD session hosts."
       }
     },
     "enableAcceleratedNetworking": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Determines whether or not to enable accelerated networking for the session host VMs."
+        "description": "Determines whether or not to enable accelerated networking for the session host VMs."
       }
     },
     "enableIPv6": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Enable IPv6 for session hosts. Requires explicit IPv6 routing; without it, outbound IPv6 communication will not work properly."
+        "description": "Enable IPv6; requires explicitly configured IPv6 routing."
       }
     },
     "hibernationEnabled": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Determines whether or not to enable hibernation for the session host VMs."
+        "description": "Determines whether or not to enable hibernation for the session host VMs."
       }
     },
     "availability": {
@@ -2588,7 +2602,7 @@
         "None"
       ],
       "metadata": {
-        "description": "Optional. Set the desired availability / SLA with a pooled host pool.  The best practice is to deploy to availability Zones for resilency. Not used when either \"dedicatedHostResourceId\" or \"dedicatedHostGroupResourceId\" is specified."
+        "description": "Session-host redundancy; see the README for dedicated-host and capacity constraints."
       }
     },
     "availabilityZones": {
@@ -2598,35 +2612,35 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Conditional. The availability zones allowed for the AVD session hosts deployment location. Used when \"availability\" is set to \"availabilityZones\"."
+        "description": "Allowed zones when availability is availabilityZones."
       }
     },
     "imageOffer": {
       "type": "string",
       "defaultValue": "office-365",
       "metadata": {
-        "description": "Optional. Offer for the virtual machine image"
+        "description": "Offer for the virtual machine image"
       }
     },
     "imagePublisher": {
       "type": "string",
       "defaultValue": "MicrosoftWindowsDesktop",
       "metadata": {
-        "description": "Optional. Publisher for the virtual machine image"
+        "description": "Publisher for the virtual machine image"
       }
     },
     "imageSku": {
       "type": "string",
       "defaultValue": "win11-25h2-avd-m365",
       "metadata": {
-        "description": "Optional. SKU for the virtual machine image"
+        "description": "SKU for the virtual machine image"
       }
     },
     "customImageResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Required. The resource ID for the Compute Gallery Image Version. Do not set this value if using a marketplace image."
+        "description": "Compute Gallery image-version ID; use instead of marketplace image inputs."
       }
     },
     "customImageLicenseType": {
@@ -2637,21 +2651,21 @@
         "Windows_Server"
       ],
       "metadata": {
-        "description": "Conditional. License type applied to session hosts when using a custom/gallery image (customImageResourceId). Ignored for marketplace images, where license type is determined automatically from the image publisher."
+        "description": "License type for custom/gallery images; ignored for marketplace images."
       }
     },
     "artifactsContainerUri": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional.\nThe Uri of the container hosting the scripts or installers that are used to customize the session host Virtual Machines.\nDo not include the trailing slash.\n"
+        "description": "Customization artifacts container URI without a trailing slash."
       }
     },
     "artifactsUserAssignedIdentityResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional.\nThe Resource Id of the managed identity with Storage Blob Data Reader Access to the artifacts container if using Azure Blob Storage.\nRequired when accessing artifacts from the storage account when they do not enable anonymous access. \n"
+        "description": "Artifacts reader identity ID; required for non-anonymous storage access."
       }
     },
     "sessionHostCustomizations": {
@@ -2661,28 +2675,28 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Session-host customization objects with name, blobNameOrUri, and installer/script arguments. See source examples."
+        "description": "Customization objects with name, blobNameOrUri and installer/script arguments."
       }
     },
     "agentBootLoaderDownloadUrl": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The URL to download the AVD Agent Boot Loader. If not provided, the URL is determined based on the cloud environment."
+        "description": "AVD Agent Boot Loader URL override; empty uses the cloud default."
       }
     },
     "agentDownloadUrl": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The URL to download the AVD Agent. If not provided, the URL is determined based on the cloud environment."
+        "description": "AVD Agent URL override; empty uses the cloud default."
       }
     },
     "deployFSLogixStorage": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Determines whether resources to support FSLogix profile storage are deployed."
+        "description": "Determines whether resources to support FSLogix profile storage are deployed."
       }
     },
     "fslogixProfileShareSizeInGB": {
@@ -2690,7 +2704,7 @@
       "defaultValue": 100,
       "minValue": 1,
       "metadata": {
-        "description": "Optional. Profile share or NetApp volume quota in GiB. Office inherits this quota unless overridden for Azure Files."
+        "description": "Profile quota in GiB; Office inherits unless separately overridden for Azure Files."
       }
     },
     "fslogixContainerType": {
@@ -2703,14 +2717,14 @@
         "ProfileOfficeContainer"
       ],
       "metadata": {
-        "description": "Optional. The type of FSLogix containers to use for FSLogix."
+        "description": "The type of FSLogix containers to use for FSLogix."
       }
     },
     "fslogixSizeInMBs": {
       "type": "int",
       "defaultValue": 30000,
       "metadata": {
-        "description": "Optional. The size of the FSLogix containers in MB. This value is used to set the SizeInMBs registry key on the session hosts."
+        "description": "FSLogix container SizeInMBs setting."
       }
     },
     "fslogixShardOptions": {
@@ -2722,7 +2736,7 @@
         "ShardPerms"
       ],
       "metadata": {
-        "description": "Optional. None creates one account; ShardOSS uses fslogixShardGroups for object-specific settings; ShardPerms uses configured group/principal share permissions."
+        "description": "Storage sharding mode; see README group and permission requirements."
       }
     },
     "fslogixAdminGroups": {
@@ -2732,7 +2746,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. FSLogix share administrator groups as objects with id and name; these groups receive full control."
+        "description": "Share administrator groups with id/name; receive full control."
       }
     },
     "fslogixUserGroups": {
@@ -2742,14 +2756,14 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional.\nAn array of objects, defining the user groups that are assigned permissions to each share.\nEach object must contain the following properties from the Entra Id group:\n  id: Id\n  name: DisplayName\n"
+        "description": "Share user groups; each object requires Entra group id and name."
       }
     },
     "fslogixAppUpdateUserAssignedIdentityResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional.\nThe resource ID of a user-assigned identity with the required Microsoft Graph application permissions. The identity updates and grants\nconsent to storage account enterprise applications for Entra Kerberos. Cloud-only group-scoped NTFS access also requires this identity\nto enable cloud group SID support.\n"
+        "description": "Identity ID for Entra Kerberos app updates/consent; Graph permissions required."
       }
     },
     "fslogixStorageService": {
@@ -2760,7 +2774,7 @@
         "AzureFiles"
       ],
       "metadata": {
-        "description": "Optional. FSLogix storage backend. Azure Files media and NetApp service level are selected separately."
+        "description": "FSLogix backend; select Azure Files media and NetApp service level separately."
       }
     },
     "fslogixProfileStorageRedundancy": {
@@ -2771,7 +2785,7 @@
         "ZoneRedundant"
       ],
       "metadata": {
-        "description": "Optional. Profile Azure Files redundancy, independent from session host availability settings."
+        "description": "Profile Azure Files redundancy, independent from session host availability settings."
       }
     },
     "fslogixProfileStorageTier": {
@@ -2782,7 +2796,7 @@
         "Premium"
       ],
       "metadata": {
-        "description": "Optional. Profile Azure Files media: Standard (HDD) or Premium (SSD). Unused with NetApp."
+        "description": "Profile Azure Files media: Standard (HDD) or Premium (SSD). Unused with NetApp."
       }
     },
     "fslogixNetAppServiceLevel": {
@@ -2793,7 +2807,7 @@
         "Premium"
       ],
       "metadata": {
-        "description": "Optional. NetApp capacity-pool and volume service level. Unused with Azure Files."
+        "description": "NetApp capacity-pool and volume service level. Unused with Azure Files."
       }
     },
     "fslogixProfileStorageAccountNamePrefix": {
@@ -2801,7 +2815,7 @@
       "defaultValue": "",
       "maxLength": 13,
       "metadata": {
-        "description": "Optional. Profile Azure Files account prefix. Blank uses the naming convention; unused with NetApp."
+        "description": "Profile Azure Files account prefix. Blank uses the naming convention; unused with NetApp."
       }
     },
     "fslogixOfficeStorageAccountNamePrefix": {
@@ -2809,7 +2823,7 @@
       "defaultValue": "",
       "maxLength": 13,
       "metadata": {
-        "description": "Optional. Office Azure Files account prefix. Blank uses the naming convention; must differ from the Profile prefix."
+        "description": "Office account prefix; blank uses naming defaults. Must differ from Profile."
       }
     },
     "fslogixProfileStorageBillingModel": {
@@ -2820,7 +2834,7 @@
         "ProvisionedV2"
       ],
       "metadata": {
-        "description": "Optional. Profile Azure Files billing model. Existing accounts are not converted."
+        "description": "Profile Azure Files billing model. Existing accounts are not converted."
       }
     },
     "fslogixOfficeStorageBillingModel": {
@@ -2832,7 +2846,7 @@
         "ProvisionedV2"
       ],
       "metadata": {
-        "description": "Optional. Office Azure Files billing model. Inherit uses the Profile billing model."
+        "description": "Office Azure Files billing model. Inherit uses the Profile billing model."
       }
     },
     "fslogixProfileProvisionedIops": {
@@ -2840,7 +2854,7 @@
       "defaultValue": 0,
       "minValue": 0,
       "metadata": {
-        "description": "Optional. Profile provisioned v2 IOPS. Zero calculates recommended sizing from the Profile quota."
+        "description": "Profile provisioned v2 IOPS. Zero calculates recommended sizing from the Profile quota."
       }
     },
     "fslogixProfileProvisionedThroughputMiBps": {
@@ -2848,7 +2862,7 @@
       "defaultValue": 0,
       "minValue": 0,
       "metadata": {
-        "description": "Optional. Profile provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Profile quota."
+        "description": "Profile v2 throughput in MiB/s; 0 calculates sizing from quota."
       }
     },
     "fslogixOfficeProvisionedIops": {
@@ -2856,7 +2870,7 @@
       "defaultValue": 0,
       "minValue": 0,
       "metadata": {
-        "description": "Optional. Office provisioned v2 IOPS. Zero calculates recommended sizing from the Office quota."
+        "description": "Office provisioned v2 IOPS. Zero calculates recommended sizing from the Office quota."
       }
     },
     "fslogixOfficeProvisionedThroughputMiBps": {
@@ -2864,7 +2878,7 @@
       "defaultValue": 0,
       "minValue": 0,
       "metadata": {
-        "description": "Optional. Office provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Office quota."
+        "description": "Office v2 throughput in MiB/s; 0 calculates sizing from quota."
       }
     },
     "fslogixOfficeStorageTier": {
@@ -2876,7 +2890,7 @@
         "Premium"
       ],
       "metadata": {
-        "description": "Optional. Office Azure Files tier; Inherit uses the Profile tier. Ignored for Azure NetApp Files."
+        "description": "Office Azure Files tier; Inherit uses the Profile tier. Ignored for Azure NetApp Files."
       }
     },
     "fslogixOfficeStorageRedundancy": {
@@ -2888,7 +2902,7 @@
         "ZoneRedundant"
       ],
       "metadata": {
-        "description": "Optional. Office Azure Files redundancy; Inherit uses Profile redundancy."
+        "description": "Office Azure Files redundancy; Inherit uses Profile redundancy."
       }
     },
     "fslogixOfficeShareSizeInGB": {
@@ -2897,7 +2911,7 @@
       "minValue": 0,
       "maxValue": 262144,
       "metadata": {
-        "description": "Optional. Office Azure Files share quota in GB; 0 inherits the Profile quota. Ignored for Azure NetApp Files."
+        "description": "Office Azure Files quota; 0 inherits Profile. Ignored for NetApp."
       }
     },
     "fslogixSoftDeleteRetentionDays": {
@@ -2906,35 +2920,35 @@
       "minValue": 1,
       "maxValue": 365,
       "metadata": {
-        "description": "Optional. Number of days to retain deleted FSLogix file shares (1–365). Applies to share-level soft delete — protects against accidental share deletion."
+        "description": "Deleted Azure Files share retention in days (1-365)."
       }
     },
     "fslogixOUPath": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The OU Path where the FSLogix Storage Accounts or NetApp Accounts will be joined in the ADDS."
+        "description": "OU path for FSLogix Storage or NetApp domain join."
       }
     },
     "netAppVolumesSubnetResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Subnet resource ID delegated to Microsoft.NetApp/volumes, required when fslogixStorageService is AzureNetAppFiles."
+        "description": "Subnet delegated to Microsoft.NetApp/volumes; required for AzureNetAppFiles."
       }
     },
     "existingSharedActiveDirectoryConnection": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Indicates whether or not there is an existing Active Directory Connection with Azure NetApp Volume."
+        "description": "Whether NetApp already has the required shared Active Directory connection."
       }
     },
     "fslogixConfigureSessionHosts": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Configure FSLogix agent on the session hosts via local registry keys."
+        "description": "Configure FSLogix agent on the session hosts via local registry keys."
       }
     },
     "fslogixExistingLocalNetAppVolumeResourceIds": {
@@ -2944,7 +2958,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Existing local (in the same region as the session host VMs) NetApp Files Volume Resource Ids.\nIf Office Containers are used, then list the FSLogix Profile Container Volume first and the Office Container Volume second.\n"
+        "description": "Existing local NetApp volume IDs; list Profile before Office."
       }
     },
     "fslogixExistingLocalProfileStorageAccountResourceIds": {
@@ -2954,7 +2968,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Existing local (in the same region as the session host VMs) FSLogix Storage Account Resource Ids.\nOnly used when fslogixConfigureSessionHosts = true and deployFSLogixStorage = false.\nIf \"identitySolution\" is set to \"EntraId\" then only the first storage account listed will be used.\n"
+        "description": "Existing local Profile account IDs; see README conditions and account ordering."
       }
     },
     "fslogixExistingLocalOfficeStorageAccountResourceIds": {
@@ -2964,7 +2978,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Conditional. Existing local Office Azure Files account IDs, paired with local Profile IDs in the same shard order. Required for existing Azure Files with Office containers; must not overlap Profile accounts."
+        "description": "Existing local Office IDs paired by shard with Profile; accounts must not overlap."
       }
     },
     "fslogixExistingRemoteNetAppVolumeResourceIds": {
@@ -2974,7 +2988,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Existing remote (not in the same region as the session host VMs) NetApp Files Volume Resource Ids.\nIf Office Containers are used, then list the FSLogix Profile Container Volume first and the Office Container Volume second.\n"
+        "description": "Existing remote NetApp volume IDs; list Profile before Office."
       }
     },
     "fslogixExistingRemoteProfileStorageAccountResourceIds": {
@@ -2984,7 +2998,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Existing remote (not in the same region as the session host VMs) FSLogix Storage Account Resource Ids.\nOnly used when fslogixConfigureSessionHosts = true.\nThis list will be added to any storage accounts created when setting \"fslogixStorageService\" to any of the AzureFiles options. \nIf \"identitySolution\" is set to \"EntraId\" then only the first storage account listed will be used.\n"
+        "description": "Existing remote Profile account IDs; see README conditions and account ordering."
       }
     },
     "fslogixExistingRemoteOfficeStorageAccountResourceIds": {
@@ -2994,7 +3008,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Conditional. Existing remote Office Azure Files account IDs, paired with remote Profile IDs in the same shard order. Required whenever remote Profile accounts and Office containers are used."
+        "description": "Existing remote Office IDs paired by shard; required with remote Profile and Office."
       }
     },
     "fslogixStorageIndex": {
@@ -3003,7 +3017,7 @@
       "minValue": 0,
       "maxValue": 99,
       "metadata": {
-        "description": "Optional. The starting number for the storage accounts to support the required use case for the AVD stamp. https://docs.microsoft.com/en-us/azure/architecture/patterns/sharding"
+        "description": "Starting storage-account index for the stamp; see README sharding guidance."
       }
     },
     "keyManagementStorage": {
@@ -3015,7 +3029,7 @@
         "CustomerManagedHSM"
       ],
       "metadata": {
-        "description": "Optional. Key management mode for Azure Files (FSLogix) storage account encryption."
+        "description": "Key management mode for Azure Files (FSLogix) storage account encryption."
       }
     },
     "keyManagementRecoveryServicesVault": {
@@ -3027,14 +3041,14 @@
         "CustomerManagedHSM"
       ],
       "metadata": {
-        "description": "Optional. Key management mode for Recovery Services Vault encryption."
+        "description": "Key management mode for Recovery Services Vault encryption."
       }
     },
     "recoveryServices": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Enable Azure Backup. Personal host pools protect session host VMs. Pooled host pools protect newly deployed FSLogix Azure Files shares through a shared Recovery Services vault and snapshot policy."
+        "description": "Enable Personal VM backup or pooled new Azure Files share snapshot backup."
       }
     },
     "recoveryServicesVaultStorageRedundancy": {
@@ -3046,7 +3060,7 @@
         "GeoRedundant"
       ],
       "metadata": {
-        "description": "Optional. Storage redundancy for the Recovery Services vault. Controls how backup recovery points are stored — independently of the storage account redundancy."
+        "description": "Backup vault redundancy, independent of storage-account redundancy."
       }
     },
     "backupRetentionDays": {
@@ -3055,56 +3069,56 @@
       "minValue": 1,
       "maxValue": 365,
       "metadata": {
-        "description": "Optional. Number of daily recovery points or snapshots to retain. Supports 1-365 days for Personal VM backup and 1-200 days for pooled Azure Files snapshot backup."
+        "description": "Daily backup retention; see README workload-specific limits and ownership."
       }
     },
     "existingVmBackupVaultResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Resource ID of an existing VM backup Recovery Services Vault. When provided with recoveryServices = true, uses this vault instead of creating a new one."
+        "description": "Existing VM backup vault ID; used when recoveryServices is true."
       }
     },
     "existingFilesBackupVaultResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Resource ID of an existing Azure Files backup Recovery Services Vault (pooled host pools). When provided with recoveryServices = true and Azure Files storage, uses this vault instead of creating a new one."
+        "description": "Existing Azure Files backup vault ID; see README enrollment conditions."
       }
     },
     "existingFilesBackupPolicyName": {
       "type": "string",
       "defaultValue": "filesharepolicy",
       "metadata": {
-        "description": "Optional. Name of the Azure Files backup policy in the existing shared Recovery Services vault."
+        "description": "Name of the Azure Files backup policy in the existing shared Recovery Services vault."
       }
     },
     "existingEncryptionKeyVaultResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource ID of an existing Encryption Key Vault containing customer-managed keys. When provided, the deployment uses this vault for CMK instead of creating one inline."
+        "description": "Existing encryption Key Vault ID; reuse for CMK instead of creating a vault."
       }
     },
     "deploySecretsKeyVault": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Deploys a Secrets Key Vault as part of this deployment to store session host credentials. When using an external Foundation deployment, leave this false and provide existingCredentialsKeyVaultResourceId instead."
+        "description": "Create a credentials vault; otherwise supply existingCredentialsKeyVaultResourceId."
       }
     },
     "secretsKeyVaultEnableSoftDelete": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Enables soft delete on the inline-created Secrets Key Vault."
+        "description": "Enables soft delete on the inline-created Secrets Key Vault."
       }
     },
     "secretsKeyVaultEnablePurgeProtection": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Enables purge protection on the inline-created Secrets Key Vault."
+        "description": "Enables purge protection on the inline-created Secrets Key Vault."
       }
     },
     "secretsKeyVaultRetentionInDays": {
@@ -3113,7 +3127,7 @@
       "minValue": 7,
       "maxValue": 90,
       "metadata": {
-        "description": "Optional. The soft delete retention period in days for the inline-created Secrets Key Vault. Use 7 in test environments to minimise the wait before a deleted vault name can be reused; keep 90 in production."
+        "description": "Secrets vault soft-delete retention; use 90 days in production."
       }
     },
     "encryptionKeyVaultRetentionInDays": {
@@ -3122,109 +3136,226 @@
       "minValue": 7,
       "maxValue": 90,
       "metadata": {
-        "description": "Optional. The soft delete retention period in days for the inline-created Encryption Key Vault. Use 7 in test environments to minimise the wait before a deleted vault name can be reused; keep 90 in production."
+        "description": "Encryption vault soft-delete retention; use 90 days in production."
       }
     },
     "enableMonitoring": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Deploys the required monitoring resources to enable AVD Insights and monitor features in the automation account."
+        "description": "Enable AVD Insights and automation monitoring resources."
       }
     },
     "monitoringSubscriptionId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The subscription Id where monitoring resources will be deployed. If not provided, the deployment subscription will be used."
+        "description": "Monitoring subscription; empty uses the deployment subscription."
       }
     },
     "existingLogAnalyticsWorkspaceResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of an existing Log Analytics Workspace. When provided and enableMonitoring is true, monitoring resources are not created inline — this workspace is used instead."
+        "description": "Existing workspace ID; reuse when enableMonitoring is true."
       }
     },
     "existingAVDInsightsDataCollectionRuleResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of an existing AVD Insights Data Collection Rule. When provided and enableMonitoring is true, uses this DCR instead of creating one inline."
+        "description": "Existing AVD Insights DCR ID; reuse when enableMonitoring is true."
       }
     },
     "existingDataCollectionEndpointResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of an existing Data Collection Endpoint. When provided and enableMonitoring is true, uses this endpoint instead of creating one inline."
+        "description": "Existing DCE ID; reuse instead of creating one."
       }
     },
-    "paasPublicNetworkAccess": {
-      "type": "string",
+    "storagePublicNetworkAccess": {
+      "$ref": "#/definitions/servicePublicNetworkAccessMode",
       "defaultValue": "Disabled",
+      "metadata": {
+        "description": "Public access for new Azure Files accounts, independent of endpoints and allowlists."
+      }
+    },
+    "keyVaultPublicNetworkAccess": {
+      "$ref": "#/definitions/servicePublicNetworkAccessMode",
+      "defaultValue": "Disabled",
+      "metadata": {
+        "description": "New credential/encryption vault public access, independent of private endpoints."
+      }
+    },
+    "backupPublicNetworkAccess": {
+      "type": "string",
       "allowedValues": [
         "Disabled",
         "Enabled"
       ],
+      "defaultValue": "Disabled",
       "metadata": {
-        "description": "Optional. Public access for newly created PaaS resources. Disabled by default. For restricted access, predeploy Shared Services or FSLogix Storage and adopt them."
+        "description": "Public access for new Backup vaults; no IP/subnet firewall is supported."
+      }
+    },
+    "storagePermittedIPs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Public IPv4 addresses/CIDRs allowed on new Azure Files accounts."
+      }
+    },
+    "keyVaultPermittedIPs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Public IPv4 addresses/CIDRs allowed on new credential/encryption vaults."
+      }
+    },
+    "storageServiceEndpointSubnetResourceIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Existing Storage endpoint subnet allowlist for new accounts; adopted resources unchanged."
+      }
+    },
+    "keyVaultServiceEndpointSubnetResourceIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Existing Microsoft.KeyVault endpoint subnet allowlist for new vaults."
       }
     },
     "deployPrivateEndpoints": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Optional. Deploy private endpoints for newly created PaaS resources. Independent of AVD Private Link. The Portal Private scenario enables this and disables public access."
+        "description": "Default private endpoint flag for new PaaS resources; independent of AVD."
+      }
+    },
+    "storagePrivateEndpoint": {
+      "type": "bool",
+      "defaultValue": "[parameters('deployPrivateEndpoints')]",
+      "metadata": {
+        "description": "Create Azure Files endpoints independently of public access."
+      }
+    },
+    "keyVaultPrivateEndpoint": {
+      "type": "bool",
+      "defaultValue": "[parameters('deployPrivateEndpoints')]",
+      "metadata": {
+        "description": "Create Key Vault endpoints independently of public access."
+      }
+    },
+    "backupPrivateEndpoint": {
+      "type": "bool",
+      "defaultValue": "[parameters('deployPrivateEndpoints')]",
+      "metadata": {
+        "description": "Create Backup endpoints independently of public access."
+      }
+    },
+    "diskPrivateEndpoint": {
+      "type": "bool",
+      "defaultValue": "[parameters('deployPrivateEndpoints')]",
+      "metadata": {
+        "description": "Create Disk Access endpoints for Personal backup."
       }
     },
     "operationsPrivateEndpointSubnetResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Subnet for newly created Key Vault and Backup private endpoints. The Portal uses the common PaaS subnet."
+        "description": "Default subnet for new Key Vault/Backup endpoints; Portal uses one PaaS subnet."
       }
     },
     "hostPoolResourcesPrivateEndpointSubnetResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Subnet for newly created Storage and Disk Access private endpoints. The Portal uses the common PaaS subnet."
+        "description": "Default subnet for new Storage/Disk Access endpoints."
+      }
+    },
+    "keyVaultPrivateEndpointSubnetResourceId": {
+      "type": "string",
+      "defaultValue": "[parameters('operationsPrivateEndpointSubnetResourceId')]",
+      "metadata": {
+        "description": "Override the common operations subnet for Key Vault endpoints."
+      }
+    },
+    "backupPrivateEndpointSubnetResourceId": {
+      "type": "string",
+      "defaultValue": "[parameters('operationsPrivateEndpointSubnetResourceId')]",
+      "metadata": {
+        "description": "Override the common operations subnet for Backup endpoints."
+      }
+    },
+    "storagePrivateEndpointSubnetResourceId": {
+      "type": "string",
+      "defaultValue": "[parameters('hostPoolResourcesPrivateEndpointSubnetResourceId')]",
+      "metadata": {
+        "description": "Override the host-pool resources subnet for Azure Files endpoints."
+      }
+    },
+    "diskPrivateEndpointSubnetResourceId": {
+      "type": "string",
+      "defaultValue": "[parameters('hostPoolResourcesPrivateEndpointSubnetResourceId')]",
+      "metadata": {
+        "description": "Override the host-pool resources subnet for Disk Access endpoints."
+      }
+    },
+    "backupPrivateDnsZoneIntegration": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Integrate Backup DNS; false requires external DNS and retains endpoints."
       }
     },
     "azureBackupPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing Backup private DNS zone ID; required for newly created Backup private endpoints."
+        "description": "Conditional. Existing Backup private DNS zone ID; required when Backup DNS integration is enabled."
       }
     },
     "azureBlobPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing Blob private DNS zone ID shared by Backup and Disk Access integration."
+        "description": "Existing Blob private DNS zone ID shared by Backup and Disk Access integration."
       }
     },
     "azureFilesPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing File private DNS zone ID for newly created Azure Files private endpoints."
+        "description": "Existing File private DNS zone ID for newly created Azure Files private endpoints."
       }
     },
     "azureKeyVaultPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing Vault private DNS zone ID for newly created Key Vault private endpoints."
+        "description": "Existing Vault private DNS zone ID for newly created Key Vault private endpoints."
       }
     },
     "azureQueuePrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing Queue private DNS zone ID for Backup private endpoint integration."
+        "description": "Existing Queue private DNS zone ID for Backup private endpoint integration."
       }
     },
     "hostpoolPrivateEndpointSubnetResourceId": {
@@ -3252,21 +3383,21 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing AVD feed private DNS zone ID."
+        "description": "Existing AVD feed private DNS zone ID."
       }
     },
     "globalFeedPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing AVD global-feed private DNS zone ID."
+        "description": "Existing AVD global-feed private DNS zone ID."
       }
     },
     "azureMonitorPrivateLinkScopeResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of the Azure Monitor Private Link Scope to which monitoring resources should be linked. There should only be one Azure Monitor Private Link Scope per network that shares the same DNS."
+        "description": "AMPLS ID; use one scope per network sharing DNS."
       }
     },
     "avdPrivateLinkPrivateRoutes": {
@@ -3279,7 +3410,7 @@
         "All"
       ],
       "metadata": {
-        "description": "Optional. Determines if Azure Private Link with Azure Virtual Desktop is enabled. Selecting \"None\" disables AVD Private Link deployment. Selecting one of the other options enables deployment of the required endpoints."
+        "description": "AVD routes using Private Link; None disables AVD endpoint deployment."
       }
     },
     "hostPoolPublicNetworkAccess": {
@@ -3291,7 +3422,7 @@
         "EnabledForClientsOnly"
       ],
       "metadata": {
-        "description": "Optional. Host-pool public access mode, applied when AVD Private Link routes are selected. Values distinguish full public, private-only, and client-only public access."
+        "description": "Host-pool public-access mode when AVD Private Link routes are selected."
       }
     },
     "workspaceFeedPublicNetworkAccess": {
@@ -3302,35 +3433,35 @@
         "Enabled"
       ],
       "metadata": {
-        "description": "Optional. Workspace feed public access mode. Applies when avdPrivateLinkPrivateRoutes is FeedAndHostPool or All; Disabled requires private endpoints."
+        "description": "Feed public access for FeedAndHostPool/All; Disabled requires endpoints."
       }
     },
     "existingGlobalFeedResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. The resource Id of the existing global feed workspace. If provided, then the global feed will not be deployed regardless of other AVD Private Link settings."
+        "description": "Existing global-feed workspace ID; prevents creating another workspace/endpoint."
       }
     },
     "tags": {
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Optional. Key / value pairs of metadata for the Azure resource groups and resources."
+        "description": "Key / value pairs of metadata for the Azure resource groups and resources."
       }
     },
     "deploymentVmSize": {
       "type": "string",
       "defaultValue": "Standard_B2s",
       "metadata": {
-        "description": "Optional. The vm size of the management VM."
+        "description": "The vm size of the management VM."
       }
     },
     "domainJoinDeploymentVirtualMachine": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Domain join an otherwise-required deployment VM using the session-host domain, OU, and credentials. Requires AD DS or Entra Domain Services. Azure NetApp Files retains its automatic domain join."
+        "description": "Join helper VM with session-host credentials; requires DomainServices. NetApp auto-joins."
       }
     }
   },
@@ -3430,22 +3561,17 @@
     "sharedMonitoringResourceGroupName": "[variables('naming').sharedResourceGroupMonitoring]",
     "storageCreated": "[and(and(parameters('deployFSLogixStorage'), equals(split(parameters('hostPoolType'), ' ')[0], 'Pooled')), equals(parameters('fslogixStorageService'), 'AzureFiles'))]",
     "backupCreated": "[or(variables('deploySharedFilesBackup'), and(variables('deployRecoveryServices'), empty(parameters('existingVmBackupVaultResourceId'))))]",
-    "storagePublicNetworkAccess": "[parameters('paasPublicNetworkAccess')]",
-    "storagePrivateEndpoint": "[parameters('deployPrivateEndpoints')]",
-    "keyVaultPublicNetworkAccess": "[parameters('paasPublicNetworkAccess')]",
-    "keyVaultPrivateEndpoint": "[parameters('deployPrivateEndpoints')]",
-    "backupPublicNetworkAccess": "[parameters('paasPublicNetworkAccess')]",
-    "backupPrivateEndpoint": "[parameters('deployPrivateEndpoints')]",
-    "diskPrivateEndpoint": "[parameters('deployPrivateEndpoints')]",
-    "sharedPrivateEndpoint": "[and(variables('backupPrivateEndpoint'), variables('deploySharedFilesBackup'))]",
-    "operationsPrivateEndpointSubnet": "[__bicep.requireSubnetResourceId(parameters('operationsPrivateEndpointSubnetResourceId'), and(parameters('deployPrivateEndpoints'), or(variables('deploySharedKeyVaults'), variables('backupCreated'))), 'operationsPrivateEndpointSubnetResourceId')]",
-    "hostPoolResourcesPrivateEndpointSubnet": "[__bicep.requireSubnetResourceId(parameters('hostPoolResourcesPrivateEndpointSubnetResourceId'), or(and(variables('storageCreated'), variables('storagePrivateEndpoint')), variables('deployDiskAccessResource')), 'hostPoolResourcesPrivateEndpointSubnetResourceId')]",
+    "sharedPrivateEndpoint": "[and(parameters('backupPrivateEndpoint'), variables('deploySharedFilesBackup'))]",
+    "keyVaultPrivateEndpointSubnet": "[__bicep.requireSubnetResourceId(parameters('keyVaultPrivateEndpointSubnetResourceId'), and(variables('deploySharedKeyVaults'), parameters('keyVaultPrivateEndpoint')), 'keyVaultPrivateEndpointSubnetResourceId')]",
+    "backupPrivateEndpointSubnet": "[__bicep.requireSubnetResourceId(parameters('backupPrivateEndpointSubnetResourceId'), and(variables('backupCreated'), parameters('backupPrivateEndpoint')), 'backupPrivateEndpointSubnetResourceId')]",
+    "storagePrivateEndpointSubnet": "[__bicep.requireSubnetResourceId(parameters('storagePrivateEndpointSubnetResourceId'), and(variables('storageCreated'), parameters('storagePrivateEndpoint')), 'storagePrivateEndpointSubnetResourceId')]",
+    "diskPrivateEndpointSubnet": "[__bicep.requireSubnetResourceId(parameters('diskPrivateEndpointSubnetResourceId'), variables('deployDiskAccessResource'), 'diskPrivateEndpointSubnetResourceId')]",
     "avdPrivateEndpointSubnets": {
       "avdHostPool": "[__bicep.requireSubnetResourceId(parameters('hostpoolPrivateEndpointSubnetResourceId'), not(equals(parameters('avdPrivateLinkPrivateRoutes'), 'None')), 'hostpoolPrivateEndpointSubnetResourceId')]",
       "avdFeed": "[__bicep.requireSubnetResourceId(parameters('workspaceFeedPrivateEndpointSubnetResourceId'), contains(createArray('FeedAndHostPool', 'All'), parameters('avdPrivateLinkPrivateRoutes')), 'workspaceFeedPrivateEndpointSubnetResourceId')]",
       "avdGlobalFeed": "[__bicep.requireSubnetResourceId(parameters('globalFeedPrivateEndpointSubnetResourceId'), and(equals(parameters('avdPrivateLinkPrivateRoutes'), 'All'), empty(parameters('existingGlobalFeedResourceId'))), 'globalFeedPrivateEndpointSubnetResourceId')]"
     },
-    "backupPrivateDnsZoneResourceId": "[if(and(and(variables('backupCreated'), variables('backupPrivateEndpoint')), empty(trim(parameters('azureBackupPrivateDnsZoneResourceId')))), fail('azureBackupPrivateDnsZoneResourceId is required when creating a Backup private endpoint.'), parameters('azureBackupPrivateDnsZoneResourceId'))]",
+    "backupPrivateDnsZoneResourceId": "[if(and(and(and(parameters('backupPrivateDnsZoneIntegration'), variables('backupCreated')), parameters('backupPrivateEndpoint')), empty(trim(parameters('azureBackupPrivateDnsZoneResourceId')))), fail('azureBackupPrivateDnsZoneResourceId is required when creating a Backup private endpoint.'), parameters('azureBackupPrivateDnsZoneResourceId'))]",
     "blobPrivateDnsZoneResourceId": "[parameters('azureBlobPrivateDnsZoneResourceId')]",
     "filePrivateDnsZoneResourceId": "[parameters('azureFilesPrivateDnsZoneResourceId')]",
     "vaultPrivateDnsZoneResourceId": "[parameters('azureKeyVaultPrivateDnsZoneResourceId')]",
@@ -3461,7 +3587,7 @@
     "deployStorageCmk": "[and(and(parameters('deployFSLogixStorage'), equals(parameters('fslogixStorageService'), 'AzureFiles')), not(equals(parameters('keyManagementStorage'), 'PlatformManaged')))]",
     "deployRecoveryServicesAzureFiles": "[and(and(and(parameters('recoveryServices'), not(contains(parameters('hostPoolType'), 'Personal'))), parameters('deployFSLogixStorage')), startsWith(parameters('fslogixStorageService'), 'AzureFiles'))]",
     "deployCvmDiskCmk": "[parameters('confidentialVMOSDiskEncryption')]",
-    "deployDiskAccessResource": "[and(and(contains(parameters('hostPoolType'), 'Personal'), parameters('recoveryServices')), variables('diskPrivateEndpoint'))]",
+    "deployDiskAccessResource": "[and(and(contains(parameters('hostPoolType'), 'Personal'), parameters('recoveryServices')), parameters('diskPrivateEndpoint'))]",
     "hostPoolVmTemplate": {
       "namePrefix": "[parameters('virtualMachineNamePrefix')]",
       "hibernate": "[parameters('hibernationEnabled')]",
@@ -5288,10 +5414,10 @@
             "value": "[parameters('encryptionKeyVaultRetentionInDays')]"
           },
           "keyVaultPrivateEndpoint": {
-            "value": "[variables('keyVaultPrivateEndpoint')]"
+            "value": "[parameters('keyVaultPrivateEndpoint')]"
           },
           "keyVaultPrivateEndpointSubnetResourceId": {
-            "value": "[variables('operationsPrivateEndpointSubnet')]"
+            "value": "[variables('keyVaultPrivateEndpointSubnet')]"
           },
           "vaultPrivateDnsZoneResourceId": {
             "value": "[variables('vaultPrivateDnsZoneResourceId')]"
@@ -5303,7 +5429,13 @@
             "value": "[variables('naming').privateEndpointNICNameConv]"
           },
           "keyVaultPublicNetworkAccess": {
-            "value": "[variables('keyVaultPublicNetworkAccess')]"
+            "value": "[parameters('keyVaultPublicNetworkAccess')]"
+          },
+          "keyVaultPermittedIPs": {
+            "value": "[parameters('keyVaultPermittedIPs')]"
+          },
+          "keyVaultServiceEndpointSubnetResourceIds": {
+            "value": "[parameters('keyVaultServiceEndpointSubnetResourceIds')]"
           },
           "logAnalyticsWorkspaceResourceId": "[if(parameters('enableMonitoring'), if(variables('deploySharedMonitoring'), createObject('value', reference('sharedMonitoring').outputs.logAnalyticsWorkspaceResourceId.value), createObject('value', parameters('existingLogAnalyticsWorkspaceResourceId'))), createObject('value', ''))]",
           "tags": {
@@ -8361,13 +8493,16 @@
           },
           "logAnalyticsWorkspaceResourceId": "[if(parameters('enableMonitoring'), if(variables('deploySharedMonitoring'), createObject('value', reference('sharedMonitoring').outputs.logAnalyticsWorkspaceResourceId.value), createObject('value', parameters('existingLogAnalyticsWorkspaceResourceId'))), createObject('value', ''))]",
           "publicNetworkAccess": {
-            "value": "[variables('backupPublicNetworkAccess')]"
+            "value": "[parameters('backupPublicNetworkAccess')]"
           },
           "privateEndpoint": {
             "value": "[variables('sharedPrivateEndpoint')]"
           },
+          "privateDnsZoneIntegration": {
+            "value": "[parameters('backupPrivateDnsZoneIntegration')]"
+          },
           "privateEndpointSubnetResourceId": {
-            "value": "[variables('operationsPrivateEndpointSubnet')]"
+            "value": "[variables('backupPrivateEndpointSubnet')]"
           },
           "backupPrivateDnsZoneResourceId": {
             "value": "[variables('backupPrivateDnsZoneResourceId')]"
@@ -8405,7 +8540,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "1139311775846783489"
+              "templateHash": "18384378038414754992"
             },
             "name": "FSLogix Azure Files backup vault",
             "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
@@ -8484,6 +8619,13 @@
               "defaultValue": "",
               "metadata": {
                 "description": "Optional. Resource ID of the Azure Backup private DNS zone."
+              }
+            },
+            "privateDnsZoneIntegration": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Optional. Register endpoint DNS zones. False requires externally managed DNS."
               }
             },
             "blobPrivateDnsZoneResourceId": {
@@ -8991,7 +9133,7 @@
               ]
             },
             "vaultPrivateEndpoint": {
-              "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), not(empty(parameters('backupPrivateDnsZoneResourceId'))))]",
+              "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), or(not(parameters('privateDnsZoneIntegration')), not(empty(parameters('backupPrivateDnsZoneResourceId')))))]",
               "type": "Microsoft.Resources/deployments",
               "apiVersion": "2025-04-01",
               "name": "[format('vaultPrivateEndpoint-{0}', uniqueString('vaultPrivateEndpoint', deployment().name))]",
@@ -9020,9 +9162,7 @@
                   "groupId": {
                     "value": "AzureBackup"
                   },
-                  "privateDNSZoneIds": {
-                    "value": "[variables('backupPrivateDnsZoneResourceIds')]"
-                  },
+                  "privateDNSZoneIds": "[if(parameters('privateDnsZoneIntegration'), createObject('value', variables('backupPrivateDnsZoneResourceIds')), createObject('value', createArray()))]",
                   "tags": {
                     "value": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Network/privateEndpoints'), createObject())]"
                   }
@@ -15876,7 +16016,7 @@
           },
           "ouPath": "[if(empty(parameters('fslogixOUPath')), createObject('value', parameters('vmOUPath')), createObject('value', parameters('fslogixOUPath')))]",
           "storagePrivateEndpoint": {
-            "value": "[variables('storagePrivateEndpoint')]"
+            "value": "[parameters('storagePrivateEndpoint')]"
           },
           "privateEndpointNameConv": {
             "value": "[variables('naming').privateEndpointNameConv]"
@@ -15885,7 +16025,7 @@
             "value": "[variables('naming').privateEndpointNICNameConv]"
           },
           "storagePrivateEndpointSubnetResourceId": {
-            "value": "[variables('hostPoolResourcesPrivateEndpointSubnet')]"
+            "value": "[variables('storagePrivateEndpointSubnet')]"
           },
           "resourceGroupDeployment": {
             "value": "[variables('naming').resourceGroupDeployment]"
@@ -15949,7 +16089,13 @@
             "value": "[parameters('fslogixStorageService')]"
           },
           "storagePublicNetworkAccess": {
-            "value": "[variables('storagePublicNetworkAccess')]"
+            "value": "[parameters('storagePublicNetworkAccess')]"
+          },
+          "storagePermittedIPs": {
+            "value": "[parameters('storagePermittedIPs')]"
+          },
+          "storageServiceEndpointSubnetResourceIds": {
+            "value": "[parameters('storageServiceEndpointSubnetResourceIds')]"
           },
           "tags": {
             "value": "[parameters('tags')]"
@@ -21223,10 +21369,10 @@
             "value": "[parameters('tags')]"
           },
           "deployPrivateEndpoint": {
-            "value": "[variables('diskPrivateEndpoint')]"
+            "value": "[parameters('diskPrivateEndpoint')]"
           },
           "privateEndpointSubnetResourceId": {
-            "value": "[variables('hostPoolResourcesPrivateEndpointSubnet')]"
+            "value": "[variables('diskPrivateEndpointSubnet')]"
           },
           "privateEndpointNameConv": {
             "value": "[variables('naming').privateEndpointNameConv]"
@@ -21769,13 +21915,16 @@
             "value": "[variables('naming').encryptionKeyNameRecoveryServices]"
           },
           "vaultPublicNetworkAccess": {
-            "value": "[variables('backupPublicNetworkAccess')]"
+            "value": "[parameters('backupPublicNetworkAccess')]"
           },
           "deployBackupPrivateEndpoints": {
-            "value": "[variables('backupPrivateEndpoint')]"
+            "value": "[parameters('backupPrivateEndpoint')]"
+          },
+          "backupPrivateDnsZoneIntegration": {
+            "value": "[parameters('backupPrivateDnsZoneIntegration')]"
           },
           "vaultPrivateEndpointSubnetResourceId": {
-            "value": "[variables('operationsPrivateEndpointSubnet')]"
+            "value": "[variables('backupPrivateEndpointSubnet')]"
           },
           "backupPrivateDnsZoneResourceId": {
             "value": "[variables('backupPrivateDnsZoneResourceId')]"
@@ -21802,7 +21951,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "6444652616322729740"
+              "templateHash": "10745792164166346151"
             }
           },
           "definitions": {
@@ -22200,6 +22349,13 @@
                 "description": "Optional. Resource ID of the Azure Backup private DNS zone."
               }
             },
+            "backupPrivateDnsZoneIntegration": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Optional. Integrate Backup private DNS zones; false requires externally managed DNS."
+              }
+            },
             "blobPrivateDnsZoneResourceId": {
               "type": "string",
               "defaultValue": "",
@@ -22292,6 +22448,9 @@
                   "backupPrivateDnsZoneResourceId": {
                     "value": "[parameters('backupPrivateDnsZoneResourceId')]"
                   },
+                  "privateDnsZoneIntegration": {
+                    "value": "[parameters('backupPrivateDnsZoneIntegration')]"
+                  },
                   "blobPrivateDnsZoneResourceId": {
                     "value": "[parameters('blobPrivateDnsZoneResourceId')]"
                   },
@@ -22340,7 +22499,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "14179583265009653862"
+                      "templateHash": "14845162567686272008"
                     }
                   },
                   "parameters": {
@@ -22416,6 +22575,13 @@
                       "defaultValue": "",
                       "metadata": {
                         "description": "Optional. Resource ID of the Azure Backup private DNS zone."
+                      }
+                    },
+                    "privateDnsZoneIntegration": {
+                      "type": "bool",
+                      "defaultValue": true,
+                      "metadata": {
+                        "description": "Optional. Register endpoint DNS zones. False requires externally managed DNS."
                       }
                     },
                     "blobPrivateDnsZoneResourceId": {
@@ -23987,7 +24153,7 @@
                       ]
                     },
                     "vaultPrivateEndpoint": {
-                      "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), not(empty(parameters('backupPrivateDnsZoneResourceId'))))]",
+                      "condition": "[and(and(and(parameters('createVault'), parameters('privateEndpoint')), not(empty(parameters('privateEndpointSubnetResourceId')))), or(not(parameters('privateDnsZoneIntegration')), not(empty(parameters('backupPrivateDnsZoneResourceId')))))]",
                       "type": "Microsoft.Resources/deployments",
                       "apiVersion": "2025-04-01",
                       "name": "[format('vaultPrivateEndpoint-{0}', uniqueString('vaultPrivateEndpoint', deployment().name))]",
@@ -24014,9 +24180,7 @@
                           "groupId": {
                             "value": "AzureBackup"
                           },
-                          "privateDNSZoneIds": {
-                            "value": "[variables('backupPrivateDnsZoneResourceIds')]"
-                          },
+                          "privateDNSZoneIds": "[if(parameters('privateDnsZoneIntegration'), createObject('value', variables('backupPrivateDnsZoneResourceIds')), createObject('value', createArray()))]",
                           "tags": {
                             "value": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Network/privateEndpoints'), createObject())]"
                           }

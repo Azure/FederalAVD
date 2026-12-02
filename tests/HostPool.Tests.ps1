@@ -257,11 +257,11 @@ Describe 'AVD workspace ownership contract' {
 
     It 'keeps Shared Services backup PEs independent of new Key Vault PEs' {
         $standardBicep | Should -Match 'var sharedPrivateEndpoint = backupPrivateEndpoint && deploySharedFilesBackup'
-        $automatedBicep | Should -Match 'var backupPrivateEndpoint = deploySharedFilesBackup && deployPrivateEndpoints'
+        $automatedBicep | Should -Match 'var effectiveBackupPrivateEndpoint = deploySharedFilesBackup && backupPrivateEndpoint'
         $standardBicep | Should -Match 'privateEndpoint: sharedPrivateEndpoint'
-        $automatedBicep | Should -Match 'privateEndpoint: backupPrivateEndpoint'
+        $automatedBicep | Should -Match 'privateEndpoint: effectiveBackupPrivateEndpoint'
         $standardBicep | Should -Match 'privateEndpoint: keyVaultPrivateEndpoint'
-        $automatedBicep | Should -Match 'privateEndpoint: keyVaultPrivateEndpoint'
+        $automatedBicep | Should -Match 'keyVaultPrivateEndpoint: effectiveKeyVaultPrivateEndpoint'
     }
 
     It 'skips the shared Key Vault orchestration when both vaults are existing or unnecessary' {
@@ -416,26 +416,26 @@ Describe 'Standard host-pool Private DNS visibility' {
             @{ Zone = 'blobPrivateDnsZone'; Key = 'azureBlobPrivateDnsZoneResourceId' }
             @{ Zone = 'queuePrivateDnsZone'; Key = 'azureQueuePrivateDnsZoneResourceId' }
         )) {
-            $section = $zeroTrust.elements | Where-Object name -eq paasPlacement
+            $section = $zeroTrust.elements | Where-Object name -eq paasConnectivity
             @($section.elements | Where-Object name -eq $pair.Zone).Count | Should -Be 1
             $form.view.outputs.parameters.($pair.Key) |
-                Should -Match "paasPlacement\.$($pair.Zone)"
+                Should -Match "paasConnectivity\.$($pair.Zone)"
             $section.visible | Should -Not -Match 'avdPrivateLink'
         }
     }
 
-    It 'keeps mandatory Backup DNS and optional Queue separate from optional shared Blob integration' {
-        $backup = $zeroTrust.elements | Where-Object name -eq paasPlacement
+    It 'gates Backup, Queue and Blob DNS with the shared integration checkbox' {
+        $backup = $zeroTrust.elements | Where-Object name -eq paasConnectivity
         $mandatory = $backup.elements | Where-Object name -eq backupPrivateDnsZone
         $mandatory.constraints.required | Should -BeTrue
-        $mandatory.visible | Should -Not -Match 'enablePrivateDNSIntegration'
-        ($backup.elements | Where-Object name -eq queuePrivateDnsZone).visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
-        ($backup.elements | Where-Object name -eq blobPrivateDnsZone).visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
+        $mandatory.visible | Should -Match 'enablePrivateDNSIntegration'
+        ($backup.elements | Where-Object name -eq queuePrivateDnsZone).visible | Should -Match 'paasConnectivity\.enablePrivateDNSIntegration'
+        ($backup.elements | Where-Object name -eq blobPrivateDnsZone).visible | Should -Match 'paasConnectivity\.enablePrivateDNSIntegration'
         Get-Content -LiteralPath $standardBicepPath -Raw | Should -Match 'var blobPrivateDnsZoneResourceId = azureBlobPrivateDnsZoneResourceId'
     }
 
     It 'keeps placement sections flat and rejects removed topology references' {
-        foreach ($section in $zeroTrust.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+        foreach ($section in $zeroTrust.elements | Where-Object name -match 'Networking$|^paasConnectivity$') {
             $section.elements.type | Should -Not -Contain 'Microsoft.Common.Section'
         }
         $raw = $form | ConvertTo-Json -Depth 100
@@ -494,11 +494,12 @@ Describe 'Common host-pool UI form behavior' {
     It 'groups common PaaS placement before independent AVD Private Link in both forms' {
     foreach ($current in @($standardForm, $automatedForm)) {
         $names = @(($current.view.properties.steps | Where-Object name -eq zeroTrust).elements.name)
-        foreach ($section in @('paasConnectivity', 'paasPlacement')) {
+        foreach ($section in @('paasConnectivity')) {
             $index = [array]::IndexOf($names, $section)
             $index | Should -BeGreaterOrEqual 0
             $index | Should -BeLessThan ([array]::IndexOf($names, 'avdPrivateLink'))
         }
+        $names | Should -Not -Contain 'paasPlacement'
     }
 }
 
@@ -508,7 +509,7 @@ Describe 'Common host-pool UI form behavior' {
             @{ Form = $automatedForm; Connection = 'avdPrivateDnsZone'; PaaSDnsLabel = 'Integrate private DNS zones'; Output = $automatedForm.view.outputs.parameters.avdPrivateDnsZoneResourceId; SubscriptionStep = 'zeroTrust'; SubscriptionControls = @('avdPrivateLink', 'privateDNSZonesSubscription') }
         )) {
             $zeroTrust = $case.Form.view.properties.steps | Where-Object name -eq 'zeroTrust'
-            $paas = $zeroTrust.elements | Where-Object name -eq 'paasPlacement'
+            $paas = $zeroTrust.elements | Where-Object name -eq 'paasConnectivity'
             $avd = $zeroTrust.elements | Where-Object name -eq 'avdPrivateLink'
             ($paas.elements | Where-Object name -eq 'enablePrivateDNSIntegration').label |
                 Should -Be $case.PaaSDnsLabel
@@ -536,7 +537,7 @@ Describe 'Common host-pool UI form behavior' {
     It 'gates subnet discovery together with each placement selector' {
     $formToCheck = if ($standardForm) { $standardForm } else { $form }
     $zero = $formToCheck.view.properties.steps | Where-Object name -eq zeroTrust
-    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasConnectivity$') {
         $api = $section.elements | Where-Object name -eq subnetsApi
         $selector = $section.elements | Where-Object name -eq virtualNetwork
         $api | Should -Not -BeNullOrEmpty

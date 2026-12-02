@@ -42,11 +42,12 @@ Describe 'Image Management main-style Portal resource selection' {
         $settings.elements[0].name | Should -Be 'scenario'
         @($settings.elements | Where-Object type -eq Microsoft.Common.Section).Count | Should -Be 0
         $names = @($settings.elements.name)
-        $names | Should -Contain 'storagePermittedIPs'
+        $names | Should -Not -Contain 'storagePermittedIPs'
         $names | Should -Contain 'serviceEndpointSubnets'
-        [array]::IndexOf($names, 'serviceEndpointSubnets') | Should -BeGreaterThan ([array]::IndexOf($names, 'storagePermittedIPs'))
+        $names | Should -Not -Contain 'paasPublicNetworkAccess'
+        $names | Should -Not -Contain 'storagePrivateEndpoint'
         $storage.elements.name | Should -Not -Contain 'serviceEndpointSection'
-        foreach ($scenario in @('Private', 'Restricted', 'Public', 'Custom')) {
+        foreach ($scenario in @('Private', 'Restricted', 'Public')) {
             foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
                 $state = @{
                     basics = @{ scope = @{ location = @{ name = 'eastus' } } }
@@ -59,8 +60,8 @@ Describe 'Image Management main-style Portal resource selection' {
                         }
                     }
                 }
-                $restricted = $scenario -eq 'Restricted' -or ($scenario -eq 'Custom' -and $mode -eq 'EnabledWithRestrictions')
-                foreach ($name in @('storagePermittedIPs', 'serviceEndpointSubnets', 'inventoryPageWarning', 'noEligibleSubnetsInfo', 'emptyAllowlistWarning')) {
+                $restricted = $scenario -eq 'Restricted'
+                foreach ($name in @('serviceEndpointSubnets', 'inventoryPageWarning', 'noEligibleSubnetsInfo', 'emptyAllowlistWarning')) {
                     $control = $settings.elements | Where-Object name -eq $name
                     (Invoke-CuiExpression $control.visible $state) | Should -Be $restricted
                 }
@@ -73,7 +74,7 @@ Describe 'Image Management main-style Portal resource selection' {
 
     It 'preserves private placement and DNS visibility and outputs after consolidating sections' {
         $network = $storage.elements | Where-Object name -eq paasConnectivity
-        foreach ($scenario in @('Private', 'Restricted', 'Public', 'Custom')) {
+        foreach ($scenario in @('Private', 'Restricted', 'Public')) {
             foreach ($private in @($false, $true)) {
                 foreach ($dns in @($false, $true)) {
                     $state = @{
@@ -92,7 +93,7 @@ Describe 'Image Management main-style Portal resource selection' {
                             }
                         }
                     }
-                    $effectivePrivate = $scenario -eq 'Private' -or ($scenario -eq 'Custom' -and $private)
+                    $effectivePrivate = $scenario -eq 'Private'
                     foreach ($name in @('virtualNetwork', 'privateEndpointSubnet', 'enablePrivateDNSIntegration')) {
                         $control = $network.elements | Where-Object name -eq $name
                         (Invoke-CuiExpression $control.visible $state) | Should -Be $effectivePrivate

@@ -145,16 +145,19 @@ The deployment uses the `sharedServices` path and parameter-file name.
   dedicated Standard PoC entry instead composes only the shared modules needed for its constrained,
   host-pool-specific, NAT-backed evaluation environment; full production forms use shared naming
   by default.
-- For Standard or Automated Host Pools that need PaaS IP/CIDR or service-endpoint allowlists,
-  predeploy the affected Key Vaults through Shared Services and Azure Files through the
-  [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md), then adopt their output
-  IDs in the host pool. Host-pool forms create only simple Private or unrestricted Public PaaS
-  networking and do not modify adopted resource ACLs. Prepare service endpoints, DNS and an
-  authorized deployment/session-host access path before consuming those resources.
-- Advanced FSLogix Azure Files networking requires the Storage add-on before Step 4 even for a
-  single pool. Do not create FSLogix storage inline in the host pool when restricted public access,
-  IP/CIDR or service-endpoint allowlists, or independent storage endpoint placement are needed.
-  Select existing storage and map the add-on's Profile and applicable Office account outputs to
+- Both full Host Pool forms support Private, Restricted with explicit service-endpoint subnet
+  allowlists, and unrestricted Public (discouraged). Key Vault client subnets are optional;
+  Restricted with none disables new vault public access. Restricted disables new Backup vault public
+  access without creating vault private endpoints. See [presets and Backup guidance](quick-start.md#choose-production-paas-connectivity).
+- For Standard or Automated Host Pools that need PaaS IP/CIDR rules or independent service policies,
+  export the form's parameters and edit the entry's service-specific public-access, IP/subnet,
+  endpoint and placement inputs. Deploy the same Host Pool template with that file; standalone
+  predeployment is not required merely for advanced networking. Retain the edited file for
+  redeployment because the simplified form re-emits its preset.
+- Use Shared Services or the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md)
+  before Step 4 when resources need a separate/shared owner lifecycle. Adopt their outputs;
+  Host Pool deployment does not modify existing resource ACLs. Prepare service endpoints, DNS
+  and authorized deployment/session-host paths. Map the add-on's Profile and Office outputs to
   the host pool's corresponding local/remote role arrays, preserving shard order.
 - Shared Services owns the FSLogix vault and policy settings. Each host pool or FSLogix Storage
   add-on owns registration of its storage accounts and shares as protected items.

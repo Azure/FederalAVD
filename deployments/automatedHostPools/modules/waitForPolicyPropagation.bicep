@@ -11,13 +11,7 @@ module policyPropagationWait '../../shared/modules/resourceModules/compute/virtu
     virtualMachineName: virtualMachineName
     name: 'Policy-Propagation-Wait'
     location: location
-    script: loadTextContent('../scripts/Wait-PolicyPropagation.ps1')
-    parameters: [
-      {
-        name: 'WaitSeconds'
-        value: string(waitTimeoutInSeconds)
-      }
-    ]
+    script: 'Start-Sleep -Seconds ${waitTimeoutInSeconds}'
     timeoutInSeconds: waitTimeoutInSeconds + 30
     treatFailureAsDeploymentFailure: true
   }

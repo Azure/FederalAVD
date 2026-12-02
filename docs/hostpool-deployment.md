@@ -24,11 +24,15 @@ session-host, security, backup, and monitoring modules; it does not embed the st
 Services entry template. Shared Services owns the workspace, feed/global Private Link,
 monitoring, Key Vaults, and shared FSLogix backup resources.
 
-**Advanced FSLogix Azure Files networking:** deploy the
-[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) before the host pool,
-even for one pool, then select existing storage. Inline host-pool FSLogix provisioning offers only
-Private or unrestricted Public access; restricted public access, IP/CIDR or service-endpoint
-allowlists, and independent storage endpoint placement belong to the add-on. Pass its Profile and
+**Advanced PaaS networking:** export the form parameters, edit the Host Pool entry's independent
+Storage/Key Vault/Backup access policies, IP/subnet allowlists and endpoint/placement overrides,
+then deploy and redeploy the same template with that file. No standalone predeployment is needed
+solely for advanced networking. The form retains Private, Restricted subnet-only, and discouraged
+unrestricted Public presets.
+Restricted disables new Backup vault public access without adding vault private endpoints; see
+the [Quick Start presets and Backup guidance](quick-start.md#choose-production-paas-connectivity).
+Use the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) for a separate/shared
+resource lifecycle. For add-on-owned storage, pass its Profile and
 applicable Office account outputs in role/shard order and validate DNS and session-host access.
 The host-pool deployment preserves adopted storage networking rather than rewriting its ACLs.
 
@@ -418,11 +422,13 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
 
 #### Zero Trust / Security Configuration
 
-> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription; Public hides PaaS placement and DNS. For restricted access or separate PaaS placement, deploy Shared Services and/or FSLogix Storage first and adopt their resources. AVD Private Link stays independent. Secrets Key Vault controls remain in **Identity -> Credentials**. See [networking inputs](parameters.md#standard-host-pool-networking).
+> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription. Restricted requires existing service-endpoint subnets for new Storage; Key Vault client subnets are optional, with public access disabled when none are supplied. It disables new Backup vault public access without creating vault private endpoints. Public is a discouraged last resort. Restricted/Public hide private PaaS placement and DNS. For IP rules or independent service policies, edit the service-specific inputs in the exported parameter file and redeploy this same template. AVD Private Link stays independent. Secrets Key Vault controls remain in **Identity -> Credentials**. See [networking inputs](parameters.md#standard-host-pool-networking).
 
 ```json
 {
-"paasPublicNetworkAccess": "Disabled",
+  "storagePublicNetworkAccess": "Disabled",
+  "keyVaultPublicNetworkAccess": "Disabled",
+  "backupPublicNetworkAccess": "Disabled",
   "deployPrivateEndpoints": true,
   "operationsPrivateEndpointSubnetResourceId": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints",
   "hostPoolResourcesPrivateEndpointSubnetResourceId": "/subscriptions/xxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints",

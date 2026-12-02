@@ -13,20 +13,37 @@ BeforeAll {
 }
 
 Describe 'Shared Services resource-oriented networking' {
+    It 'exposes only the Key Vault-specific public-access input and aligns shipped parameter examples' {
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasPublicNetworkAccess'
+        $outputs.Keys | Should -Not -Contain 'paasPublicNetworkAccess'
+        $mode = $template.definitions.($template.parameters.keyVaultPublicNetworkAccess.'$ref'.Replace('#/definitions/', ''))
+        $mode.type | Should -Be 'string'
+        @($mode.allowedValues | Sort-Object) | Should -Be @('Auto', 'Disabled', 'Enabled', 'EnabledWithRestrictions')
+        $template.resources.keyVaults.properties.parameters.keyVaultPublicNetworkAccess.value |
+            Should -Be "[variables('effectiveKeyVaultPublicNetworkAccess')]"
+        $template.variables.keyVaultNetworkAccess | Should -Match "parameters\('keyVaultPublicNetworkAccess'\)"
+        foreach ($file in Get-ChildItem (Join-Path $repoRoot 'customer-examples\parameters\sharedServices') -Filter '*.parameters.json') {
+            $example = Get-Content $file.FullName -Raw | ConvertFrom-Json -AsHashtable
+            foreach ($name in $example.parameters.Keys) {
+                $template.parameters.PSObject.Properties.Name | Should -Contain $name -Because $file.Name
+            }
+        }
+    }
+
     BeforeEach {
         $fixture = @{
             basics = @{ subscription = @{ id = '/subscriptions/test' } }
             operations = @{
                 resources = @{ deploySecretsKeyVault = $true; deployEncryptionKeyVault = $true; deployFSLogixBackupVault = $true }
                 permittedIPsSection = @{
-                    scenario = 'Custom'
+                    scenario = 'Restricted'
                     keyVaultPrivateEndpoint = $false
                     enablePrivateDNSIntegration = $true
                     paasPublicNetworkAccess = 'EnabledWithRestrictions'
                     permittedIPs = @(@{ ipAddress = '203.0.113.10' }, @{ ipAddress = '' })
                     keyVaultServiceEndpointSubnets = @('/allowlist/clients', '')
                 }
-                backupNetworking = @{ scenario = 'Custom'; backupPrivateEndpoint = $false; backupPublicNetworkAccess = 'Enabled' }
+                backupNetworking = @{ scenario = 'Public'; backupPrivateEndpoint = $false; backupPublicNetworkAccess = 'Enabled' }
                 networkSection = @{
                     privateEndpointSubnet = '/placement/operations'
                     virtualNetwork = @{ id = '/network/vnet' }
@@ -64,12 +81,36 @@ Describe 'Shared Services resource-oriented networking' {
         @($backup.elements | Where-Object name -Match 'ServiceEndpointSubnet').Count | Should -Be 0
     }
 
-    It 'offers Private, Public and Advanced backup choices and ignores stale advanced values in presets' {
+    It 'requires Key Vault subnets only for Restricted with at least one new vault' {
+        $selector = $access.elements | Where-Object name -eq keyVaultServiceEndpointSubnets
+        $warning = $access.elements | Where-Object name -eq emptyAllowlistWarning
+        foreach ($secrets in @($false, $true)) {
+            foreach ($encryption in @($false, $true)) {
+                $fixture.operations.resources.deploySecretsKeyVault = $secrets
+                $fixture.operations.resources.deployEncryptionKeyVault = $encryption
+                foreach ($scenario in @('Private', 'Restricted', 'Public', 'Private', 'Restricted')) {
+                    $fixture.operations.permittedIPsSection.scenario = $scenario
+                    Invoke-CuiExpression $selector.constraints.required $fixture |
+                        Should -Be (($secrets -or $encryption) -and $scenario -eq 'Restricted')
+                }
+            }
+        }
+        foreach ($selection in @($null, @(), @(''))) {
+            $fixture.operations.permittedIPsSection.keyVaultServiceEndpointSubnets = $selection
+            Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+            (Invoke-CuiExpression $outputs.keyVaultServiceEndpointSubnetResourceIds $fixture).Count | Should -Be 0
+        }
+        $warning.options.style | Should -Be 'Error'
+        $fixture.operations.permittedIPsSection.keyVaultServiceEndpointSubnets = @('/allowlist/clients')
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        Invoke-CuiExpression $outputs.keyVaultServiceEndpointSubnetResourceIds $fixture | Should -Be @('/allowlist/clients')
+    }
+
+    It 'offers only Private and Public backup choices and ignores stale advanced values' {
         $scenario = $backup.elements | Where-Object name -eq scenario
         $scenario.defaultValue | Should -Be 'Private connectivity'
-        @($scenario.constraints.allowedValues.value) | Should -Be @('Private', 'Public', 'Custom')
-        $publicControl = $backup.elements | Where-Object name -eq backupPublicNetworkAccess
-        $publicControl.defaultValue | Should -Be 'Disabled'
+        @($scenario.constraints.allowedValues.value) | Should -Be @('Private', 'Public')
+        $backup.elements.name | Should -Not -Contain 'backupPublicNetworkAccess'
         foreach ($selected in @('Private', 'Public')) {
             foreach ($private in @($false, $true)) {
                 foreach ($public in @('Disabled', 'Enabled')) {
@@ -79,10 +120,10 @@ Describe 'Shared Services resource-oriented networking' {
                     (Invoke-CuiExpression $outputs.backupPublicNetworkAccess $fixture) |
                         Should -Be $(if ($expectedPrivate) { 'Disabled' } else { 'Enabled' })
                     foreach ($name in @('backupPrivateEndpoint', 'backupPublicNetworkAccess')) {
-                        (Invoke-CuiExpression ($backup.elements | Where-Object name -eq $name).visible $fixture) | Should -BeFalse
+                        $backup.elements.name | Should -Not -Contain $name
                     }
                     (Invoke-CuiExpression $outputs.privateEndpoint $fixture) | Should -BeFalse
-                    (Invoke-CuiExpression $outputs.paasPublicNetworkAccess $fixture) | Should -Be 'EnabledWithRestrictions'
+                    (Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $fixture) | Should -Be 'EnabledWithRestrictions'
                     $fixture.operations.resources.deploySecretsKeyVault = $false
                     $fixture.operations.resources.deployEncryptionKeyVault = $false
                     (Invoke-CuiExpression $access.visible $fixture) | Should -BeFalse
@@ -108,10 +149,10 @@ Describe 'Shared Services resource-oriented networking' {
         @($resources.elements.defaultValue) | Should -Be @($true, $true, $false)
         $selector = $access.elements | Where-Object name -eq scenario
         $selector.defaultValue | Should -Be 'Private connectivity'
-        $backupSelector = $backup.elements | Where-Object name -eq backupPrivateEndpoint
+        $backupSelector = $backup.elements | Where-Object name -eq scenario
         $backupSelector.type | Should -Be 'Microsoft.Common.DropDown'
-        $backupSelector.defaultValue | Should -Be 'Private Endpoint'
-        @($backupSelector.constraints.allowedValues.value) | Should -Be @($true, $false)
+        $backupSelector.defaultValue | Should -Be 'Private connectivity'
+        @($backupSelector.constraints.allowedValues.value) | Should -Be @('Private', 'Public')
     }
 
     It 'retains flat main parameters and independent Operations, feed and global placements' {
@@ -122,7 +163,7 @@ Describe 'Shared Services resource-oriented networking' {
         }
         foreach ($name in $outputs.Keys) { $template.parameters.PSObject.Properties.Name | Should -Contain $name }
         $template.parameters.privateEndpoint.defaultValue | Should -BeTrue
-        $template.parameters.paasPublicNetworkAccess.defaultValue | Should -Be 'Disabled'
+        $template.parameters.keyVaultPublicNetworkAccess.defaultValue | Should -Be 'Disabled'
         $template.parameters.backupPrivateEndpoint.defaultValue | Should -Be "[parameters('privateEndpoint')]"
         $template.parameters.backupPublicNetworkAccess.defaultValue | Should -Be "[if(parameters('backupPrivateEndpoint'), 'Disabled', 'Enabled')]"
         $template.resources.keyVaults.properties.parameters.keyVaultServiceEndpointSubnetResourceIds.value |
@@ -143,7 +184,7 @@ Describe 'Shared Services resource-oriented networking' {
         foreach ($name in @('privateEndpoint', 'backupPrivateEndpoint')) {
             Invoke-CuiExpression $outputs[$name] $fixture | Should -BeTrue
         }
-        foreach ($name in @('paasPublicNetworkAccess', 'backupPublicNetworkAccess')) {
+        foreach ($name in @('keyVaultPublicNetworkAccess', 'backupPublicNetworkAccess')) {
             Invoke-CuiExpression $outputs[$name] $fixture | Should -Be 'Disabled'
         }
         Invoke-CuiExpression $network.visible $fixture | Should -BeTrue
@@ -154,10 +195,10 @@ Describe 'Shared Services resource-oriented networking' {
         $template.parameters.deployFSLogixBackupVault.defaultValue | Should -BeFalse
     }
 
-    It 'safely handles cold, empty and populated private-network inventories' {
+    It 'handles completed empty and populated private-network inventories' {
         $vnetSelector = $network.elements | Where-Object name -eq virtualNetwork
         $subnetSelector = $network.elements | Where-Object name -eq privateEndpointSubnet
-        foreach ($inventory in @($null, @(), @(@{ name = 'other'; id = '/network/other'; location = 'westus'; properties = @{ delegations = @('delegated') } }))) {
+        foreach ($inventory in @(@(), @(@{ name = 'other'; id = '/network/other'; location = 'westus'; properties = @{ delegations = @('delegated') } }))) {
             Set-CuiValue $fixture "steps('basics').location.name" 'eastus'
             Set-CuiValue $fixture "steps('operations').networkSection.virtualNetworksApi.value" $inventory
             Set-CuiValue $fixture "steps('operations').networkSection.subnetsApi.value" $inventory
@@ -186,7 +227,9 @@ Describe 'Shared Services resource-oriented networking' {
         )) {
             $selector = $dns.elements | Where-Object name -eq $pair.Name
             $selector.filter | Should -BeTrue
-            foreach ($inventory in @($null, @(), @(@{ name = 'unrelated.example'; id = '/dns/other' }))) {
+            Set-CuiValue $fixture "steps('operations').networkSection.privateDNSZonesApi.value" $null
+            Invoke-CuiExpression $selector.defaultValue $fixture -PortalLambdaScope | Should -Be 'Select an available zone'
+            foreach ($inventory in @(@(), @(@{ name = 'unrelated.example'; id = '/dns/other' }))) {
                 Set-CuiValue $fixture "steps('operations').networkSection.privateDNSZonesApi.value" $inventory
                 $choices = Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope
                 $choices.Count | Should -Be 1
@@ -201,63 +244,47 @@ Describe 'Shared Services resource-oriented networking' {
         }
     }
 
-    It 'keeps Key Vault and Backup private endpoints independent for every public-access combination' {
-        foreach ($vaultPrivate in @($false, $true)) {
-            foreach ($backupPrivate in @($false, $true)) {
-                foreach ($vaultPublic in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-                    foreach ($backupPublic in @('Disabled', 'Enabled')) {
-                        $fixture.operations.permittedIPsSection.keyVaultPrivateEndpoint = $vaultPrivate
-                        $fixture.operations.permittedIPsSection.paasPublicNetworkAccess = $vaultPublic
-                        $fixture.operations.backupNetworking.backupPrivateEndpoint = $backupPrivate
-                        $fixture.operations.backupNetworking.backupPublicNetworkAccess = $backupPublic
-                        Invoke-CuiExpression $outputs.privateEndpoint $fixture | Should -Be $vaultPrivate
-                        Invoke-CuiExpression $outputs.backupPrivateEndpoint $fixture | Should -Be $backupPrivate
-                        Invoke-CuiExpression $outputs.paasPublicNetworkAccess $fixture | Should -Be $vaultPublic
-                        Invoke-CuiExpression $outputs.backupPublicNetworkAccess $fixture | Should -Be $backupPublic
-                        Invoke-CuiExpression $network.visible $fixture | Should -Be ($vaultPrivate -or $backupPrivate)
-                        Invoke-CuiExpression $outputs.privateEndpointSubnetResourceId $fixture |
-                            Should -Be $(if ($vaultPrivate -or $backupPrivate) { '/placement/operations' } else { '' })
-                        Invoke-CuiExpression $outputs.workspaceFeedPrivateEndpointSubnetResourceId $fixture | Should -Be '/placement/feed'
-                        Invoke-CuiExpression $outputs.globalFeedPrivateEndpointSubnetResourceId $fixture | Should -Be '/placement/global'
-                    }
-                }
+    It 'keeps Key Vault and Backup presets independent while sharing private placement' {
+        foreach ($vaultScenario in @('Private', 'Restricted', 'Public')) {
+            foreach ($backupScenario in @('Private', 'Public')) {
+                $fixture.operations.permittedIPsSection.scenario = $vaultScenario
+                $fixture.operations.backupNetworking.scenario = $backupScenario
+                $vaultPrivate = $vaultScenario -eq 'Private'
+                $backupPrivate = $backupScenario -eq 'Private'
+                Invoke-CuiExpression $outputs.privateEndpoint $fixture | Should -Be $vaultPrivate
+                Invoke-CuiExpression $outputs.backupPrivateEndpoint $fixture | Should -Be $backupPrivate
+                Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $fixture |
+                    Should -Be $(switch ($vaultScenario) { Private { 'Disabled' }; Restricted { 'EnabledWithRestrictions' }; Public { 'Enabled' } })
+                Invoke-CuiExpression $outputs.backupPublicNetworkAccess $fixture |
+                    Should -Be $(if ($backupPrivate) { 'Disabled' } else { 'Enabled' })
+                Invoke-CuiExpression $network.visible $fixture | Should -Be ($vaultPrivate -or $backupPrivate)
+                Invoke-CuiExpression $outputs.privateEndpointSubnetResourceId $fixture |
+                    Should -Be $(if ($vaultPrivate -or $backupPrivate) { '/placement/operations' } else { '' })
+                Invoke-CuiExpression $outputs.workspaceFeedPrivateEndpointSubnetResourceId $fixture | Should -Be '/placement/feed'
+                Invoke-CuiExpression $outputs.globalFeedPrivateEndpointSubnetResourceId $fixture | Should -Be '/placement/global'
             }
         }
     }
 
-    It 'uses IP-only, subnet-only or combined restrictions without authorizing the endpoint subnet' {
-        foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-            $fixture.operations.permittedIPsSection.paasPublicNetworkAccess = $mode
+    It 'exports only explicit subnets for Restricted and retains advanced template inputs' {
+        foreach ($scenario in @('Private', 'Restricted', 'Public')) {
+            $fixture.operations.permittedIPsSection.scenario = $scenario
             $ips = Invoke-CuiExpression $outputs.permittedIPs $fixture
             $subnets = Invoke-CuiExpression $outputs.keyVaultServiceEndpointSubnetResourceIds $fixture
-            if ($mode -eq 'EnabledWithRestrictions') {
-                $ips | Should -Be @('203.0.113.10')
-                $subnets | Should -Be @('/allowlist/clients')
-            } else {
-                $ips.Count | Should -Be 0
-                $subnets.Count | Should -Be 0
-            }
-        }
-        foreach ($sources in @(
-            @{ IPs = @(); Subnets = @('/allowlist/clients') }
-            @{ IPs = @(@{ ipAddress = '203.0.113.10' }); Subnets = @() }
-            @{ IPs = @(); Subnets = @() }
-        )) {
-            $fixture.operations.permittedIPsSection.paasPublicNetworkAccess = 'EnabledWithRestrictions'
-            $fixture.operations.permittedIPsSection.permittedIPs = $sources.IPs
-            $fixture.operations.permittedIPsSection.keyVaultServiceEndpointSubnets = $sources.Subnets
-            $ips = Invoke-CuiExpression $outputs.permittedIPs $fixture
-            $subnets = Invoke-CuiExpression $outputs.keyVaultServiceEndpointSubnetResourceIds $fixture
-            $ips.Count | Should -Be $sources.IPs.Count
-            $subnets.Count | Should -Be $sources.Subnets.Count
+            $ips.Count | Should -Be 0
+            ($subnets -join ',') | Should -Be $(if ($scenario -eq 'Restricted') { '/allowlist/clients' } else { '' })
         }
         $selector = $access.elements | Where-Object name -eq keyVaultServiceEndpointSubnets
         $selector.type | Should -Be 'Microsoft.Common.DropDown'
         $selector.multiselect | Should -BeTrue
         $selector.constraints.ContainsKey('columns') | Should -BeFalse
+        $template.parameters.PSObject.Properties.Name | Should -Contain 'permittedIPs'
+        $template.parameters.PSObject.Properties.Name | Should -Contain 'keyVaultPublicNetworkAccess'
+        $template.parameters.PSObject.Properties.Name | Should -Contain 'privateEndpoint'
     }
 
     It 'requires Backup DNS even when optional Key Vault DNS integration is off' {
+        $fixture.operations.backupNetworking.scenario = 'Private'
         $fixture.operations.backupNetworking.backupPrivateEndpoint = $true
         $fixture.operations.permittedIPsSection.enablePrivateDNSIntegration = $false
         Invoke-CuiExpression $outputs.azureKeyVaultPrivateDnsZoneResourceId $fixture | Should -Be ''
@@ -297,7 +324,7 @@ Describe 'Shared Services resource-oriented networking' {
         foreach ($name in @('workspaceFeedPrivateEndpointSubnetResourceId', 'globalFeedPrivateEndpointSubnetResourceId', 'avdPrivateDnsZoneResourceId', 'globalFeedPrivateDnsZoneResourceId')) {
             Invoke-CuiExpression $outputs[$name] $fixture | Should -Be ''
         }
-        Invoke-CuiExpression $outputs.paasPublicNetworkAccess $fixture | Should -Be 'Disabled'
+        Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $fixture | Should -Be 'Disabled'
     }
 
     It 'emits typed empty IP arrays for unset or empty grids in subnet-only restricted mode' {
@@ -318,8 +345,8 @@ Describe 'Shared Services resource-oriented networking' {
             $value | Should -BeOfType [string]
             $value | Should -BeExactly ''
         }
-        $fixture.operations.permittedIPsSection.keyVaultPrivateEndpoint = $true
-        $fixture.operations.backupNetworking.backupPrivateEndpoint = $true
+        $fixture.operations.permittedIPsSection.scenario = 'Private'
+        $fixture.operations.backupNetworking.scenario = 'Private'
         $fixture.operations.networkSection.Remove('privateEndpointSubnet')
         foreach ($name in @('keyVaultPrivateDnsZone', 'azureBackupPrivateDnsZone', 'azureBlobPrivateDnsZone', 'azureQueuePrivateDnsZone')) {
             $fixture.operations.networkSection.Remove($name)

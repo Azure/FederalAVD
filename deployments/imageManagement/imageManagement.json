@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "4439807634314367325"
+      "templateHash": "6831718686146202603"
     }
   },
   "definitions": {
@@ -1315,7 +1315,7 @@
         "description": "Optional. IP addresses or CIDR ranges permitted through the storage public endpoint. Does not control private endpoint placement."
       }
     },
-    "paasPublicNetworkAccess": {
+    "storagePublicNetworkAccess": {
       "$ref": "#/definitions/publicNetworkAccessMode",
       "defaultValue": "Auto",
       "metadata": {
@@ -1459,7 +1459,6 @@
       }
     ],
     "storageCreated": "[or(parameters('deployArtifactsStorageAccount'), parameters('deployBuildLogsStorageAccount'))]",
-    "storagePublicNetworkAccess": "[parameters('paasPublicNetworkAccess')]",
     "storagePrivateEndpoint": "[equals(parameters('storageNetworkAccess'), 'PrivateEndpoint')]",
     "storagePrivateEndpointSubnetResourceId": "[__bicep.requireSubnetResourceId(parameters('privateEndpointSubnetResourceId'), and(variables('storageCreated'), variables('storagePrivateEndpoint')), 'privateEndpointSubnetResourceId')]",
     "blobPrivateDnsZoneResourceId": "[parameters('azureBlobPrivateDnsZoneResourceId')]",
@@ -1492,7 +1491,7 @@
     "logsCustomNetworkInterfaceName": "[replace(replace(replace(variables('naming').privateEndpointNICNameConv, 'VNETID', variables('vnetName')), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('logsStorageName'))]",
     "effectiveStoragePermittedIPs": "[filter(parameters('storagePermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
     "storageSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('storageServiceEndpointSubnetResourceIds'))]",
-    "networkAccess": "[__bicep.resolveNetworkAccess(variables('storagePublicNetworkAccess'), variables('storagePrivateEndpoint'), or(not(empty(variables('effectiveStoragePermittedIPs'))), not(empty(variables('storageSubnetIds')))))]",
+    "networkAccess": "[__bicep.resolveNetworkAccess(parameters('storagePublicNetworkAccess'), variables('storagePrivateEndpoint'), or(not(empty(variables('effectiveStoragePermittedIPs'))), not(empty(variables('storageSubnetIds')))))]",
     "storageNetworkAcls": {
       "bypass": "AzureServices",
       "defaultAction": "[variables('networkAccess').defaultAction]",

@@ -51,6 +51,9 @@ param privateEndpointSubnetResourceId string = ''
 @description('Optional. Resource ID of the Azure Backup private DNS zone.')
 param backupPrivateDnsZoneResourceId string = ''
 
+@description('Optional. Register endpoint DNS zones. False requires externally managed DNS.')
+param privateDnsZoneIntegration bool = true
+
 @description('Optional. Resource ID of the Azure Blob private DNS zone (needed for backup PE).')
 param blobPrivateDnsZoneResourceId string = ''
 
@@ -271,7 +274,7 @@ module vmBackupPolicy '../../../../shared/modules/resourceModules/recoveryServic
 
 // ─── Vault Private Endpoint ───────────────────────────────────────────────────
 // Only created alongside a new vault (Complete). Existing vaults already have their PE.
-module vaultPrivateEndpoint '../../../../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (createVault && privateEndpoint && !empty(privateEndpointSubnetResourceId) && !empty(backupPrivateDnsZoneResourceId)) {
+module vaultPrivateEndpoint '../../../../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (createVault && privateEndpoint && !empty(privateEndpointSubnetResourceId) && (!privateDnsZoneIntegration || !empty(backupPrivateDnsZoneResourceId))) {
   scope: resourceGroup(resourceGroupHosts)
   params: {
     name: replace(
@@ -290,7 +293,7 @@ module vaultPrivateEndpoint '../../../../shared/modules/resourceModules/network/
       ? recoveryServicesVaultCmk!.outputs.resourceId
       : recoveryServicesVault!.outputs.resourceId
     groupId: 'AzureBackup'
-    privateDNSZoneIds: backupPrivateDnsZoneResourceIds
+    privateDNSZoneIds: privateDnsZoneIntegration ? backupPrivateDnsZoneResourceIds : []
     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
 }

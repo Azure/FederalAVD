@@ -108,6 +108,8 @@ param vaultPublicNetworkAccess ('Enabled' | 'Disabled') = deployBackupPrivateEnd
 param vaultPrivateEndpointSubnetResourceId string = ''
 @description('Optional. Resource ID of the Azure Backup private DNS zone.')
 param backupPrivateDnsZoneResourceId string = ''
+@description('Optional. Integrate Backup private DNS zones; false requires externally managed DNS.')
+param backupPrivateDnsZoneIntegration bool = true
 @description('Optional. Resource ID of the Azure Blob private DNS zone (needed for backup PE).')
 param blobPrivateDnsZoneResourceId string = ''
 @description('Optional. Resource ID of the Azure Queue private DNS zone (needed for backup PE).')
@@ -136,6 +138,7 @@ module recoveryServicesModule 'modules/recoveryServices.bicep' = if (deployRecov
     privateEndpoint: deployBackupPrivateEndpoints
     privateEndpointSubnetResourceId: vaultPrivateEndpointSubnetResourceId
     backupPrivateDnsZoneResourceId: backupPrivateDnsZoneResourceId
+    privateDnsZoneIntegration: backupPrivateDnsZoneIntegration
     blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
     queuePrivateDnsZoneResourceId: queuePrivateDnsZoneResourceId
     privateEndpointNameConv: privateEndpointNameConv

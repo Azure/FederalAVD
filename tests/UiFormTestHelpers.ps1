@@ -1,7 +1,7 @@
 function ConvertTo-CuiAst {
     param([string] $Expression)
     $text = $Expression.Substring(1, $Expression.Length - 2)
-    $matches = [regex]::Matches($text, '\s*(=>|[(),.{}:]|"(?:[^"\\]|\\.)*"|''(?:[^'']|'''')*''|[A-Za-z_][A-Za-z0-9_]*|\d+)')
+    $matches = [regex]::Matches($text, '\s*(=>|[(),.{}:]|"(?:[^"\\]|\\.)*"|''(?:[^'']|'''')*''|\$?[A-Za-z_][A-Za-z0-9_]*|\d+)')
     if (($matches.Value -join '') -ne $text) { throw "Unrecognized expression token: $Expression" }
     $state = @{ Tokens = @($matches | ForEach-Object { $_.Groups[1].Value }); Position = 0 }
     function Read-CuiNode($State) {

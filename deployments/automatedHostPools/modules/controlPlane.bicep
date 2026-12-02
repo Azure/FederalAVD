@@ -193,13 +193,7 @@ module rbacPropagationWait '../../shared/modules/resourceModules/compute/virtual
     virtualMachineName: deploymentVirtualMachineName
     name: 'RBAC-Propagation-Wait'
     location: deploymentLocation
-    script: loadTextContent('../scripts/Wait-RbacPropagation.ps1')
-    parameters: [
-      {
-        name: 'WaitSeconds'
-        value: '90'
-      }
-    ]
+    script: 'Start-Sleep -Seconds 90'
     timeoutInSeconds: 120
     treatFailureAsDeploymentFailure: true
   }
