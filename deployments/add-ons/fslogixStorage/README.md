@@ -26,7 +26,7 @@ deployment VM's NTFS configuration. The add-on does not create a host pool,
 session host, policy assignment, Key Vault, or Log Analytics workspace. Those shared resources
 are supplied by resource ID. For Azure Files snapshot backup, the add-on can consume an existing
 vault and policy, create a shared regional vault in the operations resource group, or create a
-dedicated vault in the storage resource group. It reuses the same backup vault module as AVD
+dedicated vault in the storage resource group. It reuses the same Recovery Services vault module as AVD
 Shared Services. Office container shares are never enrolled by the shared FSLogix backup module.
 
 ## Deployment
@@ -124,7 +124,7 @@ the selected subscription in any region; the identity need not match the storage
 region. Its resource group and region remain visible in the option description. Required
 Microsoft Graph application permissions must be assigned beforehand; the form does not verify them.
 
-For **Shared** or **Dedicated** backup, choose **New backup vault connectivity** independently
+For **Shared** or **Dedicated** backup, choose **New Recovery Services vault connectivity** independently
 of storage networking. **Public connectivity** remains the default, with public access enabled
 and no vault private endpoint. **Private connectivity** disables public access and deploys an
 endpoint in the selected nondelegated subnet. Select its network subscription, VNet, subnet,
@@ -421,7 +421,7 @@ deployed Azure Files storage independently of `storagePrivateEndpoint` (default 
 `filePrivateDnsZoneResourceId` supplies DNS integration. `storagePermittedIPs` can be staged in Disabled
 mode without enabling public access; restricted mode denies unmatched traffic even with an empty
 list. Existing `AzureServices` exceptions for backup/monitoring remain configured and can still
-apply when public access is Disabled. NetApp Files and existing backup vaults are not reconfigured.
+apply when public access is Disabled. NetApp Files and existing Recovery Services vaults are not reconfigured.
 See the [shared access-mode contract](../../../docs/parameters.md#paas-public-network-access).
 
 ## NTFS and Entra Kerberos Automation

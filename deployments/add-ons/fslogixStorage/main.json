@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "18415553514195576644"
+      "templateHash": "9965493878483560039"
     }
   },
   "definitions": {
@@ -2186,7 +2186,7 @@
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Create a snapshot backup vault and policy when no existing vault ID is supplied. Azure Files only."
+        "description": "Optional. Create a Recovery Services vault and snapshot backup policy when no existing vault ID is supplied. Azure Files only."
       }
     },
     "backupVaultScope": {
@@ -2208,21 +2208,21 @@
         "Private"
       ],
       "metadata": {
-        "description": "Optional. Connectivity for a newly created backup vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged."
+        "description": "Optional. Connectivity for a newly created Recovery Services vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged."
       }
     },
     "backupPrivateEndpointSubnetResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing nondelegated subnet for a new private backup vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region."
+        "description": "Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region."
       }
     },
     "backupPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing Azure Backup private DNS zone ID for a new private backup vault."
+        "description": "Conditional. Existing Azure Backup private DNS zone ID for a new private Recovery Services vault."
       }
     },
     "blobPrivateDnsZoneResourceId": {
@@ -2243,14 +2243,14 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Name override for a newly deployed backup vault."
+        "description": "Optional. Name override for a newly deployed Recovery Services vault."
       }
     },
     "backupResourceGroupName": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Operations resource group name override for a new Shared backup vault. Dedicated always uses the storage resource group."
+        "description": "Optional. Operations resource group name override for a new Shared Recovery Services vault. Dedicated always uses the storage resource group."
       }
     },
     "fslogixBackupRetentionDays": {
@@ -2399,7 +2399,7 @@
     "effectiveBackupResourceGroupName": "[if(equals(parameters('backupVaultScope'), 'Dedicated'), variables('effectiveStorageResourceGroupName'), if(not(empty(parameters('backupResourceGroupName'))), parameters('backupResourceGroupName'), variables('backupNaming').operationsResourceGroupName))]",
     "effectiveBackupVaultName": "[if(not(empty(parameters('backupVaultName'))), parameters('backupVaultName'), if(equals(parameters('backupVaultScope'), 'Shared'), variables('backupNaming').fslogixBackupVaultName, __bicep.resourceNameForType(parameters('namingConvention'), 'Microsoft.RecoveryServices/vaults', format('{0}-backup', parameters('identifier')), createObject('subscriptionId', subscription().subscriptionId, 'resourceGroupName', variables('effectiveStorageResourceGroupName'), 'cloud', environment().name, 'location', parameters('location')))))]",
     "backupConfigurationIsValid": "[if(or(equals(variables('storageSolution'), 'AzureFiles'), and(not(parameters('deployFSLogixBackupVault')), empty(parameters('recoveryServicesVaultResourceId')))), true(), fail('Recovery Services snapshot backup is supported only for Azure Files.'))]",
-    "backupResourceGroupNamesAreDistinct": "[if(or(not(variables('deployDeploymentVirtualMachine')), and(or(not(variables('createFSLogixBackupVault')), not(equals(toLower(variables('effectiveBackupResourceGroupName')), toLower(variables('effectiveDeploymentResourceGroupName'))))), or(empty(parameters('recoveryServicesVaultResourceId')), not(equals(toLower(split(parameters('recoveryServicesVaultResourceId'), '/')[4]), toLower(variables('effectiveDeploymentResourceGroupName'))))))), true(), fail('The backup vault must not reside in the temporary deployment resource group, which cleanup deletes.'))]",
+    "backupResourceGroupNamesAreDistinct": "[if(or(not(variables('deployDeploymentVirtualMachine')), and(or(not(variables('createFSLogixBackupVault')), not(equals(toLower(variables('effectiveBackupResourceGroupName')), toLower(variables('effectiveDeploymentResourceGroupName'))))), or(empty(parameters('recoveryServicesVaultResourceId')), not(equals(toLower(split(parameters('recoveryServicesVaultResourceId'), '/')[4]), toLower(variables('effectiveDeploymentResourceGroupName'))))))), true(), fail('The Recovery Services vault must not reside in the temporary deployment resource group, which cleanup deletes.'))]",
     "effectiveStorageResourceGroupName": "[if(not(empty(parameters('storageResourceGroupName'))), parameters('storageResourceGroupName'), variables('naming').resourceGroupStorage)]",
     "effectiveDeploymentResourceGroupName": "[if(not(empty(parameters('deploymentResourceGroupName'))), parameters('deploymentResourceGroupName'), variables('naming').resourceGroupDeployment)]",
     "effectiveDeploymentVirtualMachineName": "[if(not(empty(parameters('deploymentVirtualMachineName'))), parameters('deploymentVirtualMachineName'), variables('naming').depVirtualMachineName)]",
@@ -5394,9 +5394,9 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "18384378038414754992"
+              "templateHash": "15499534620677939271"
             },
-            "name": "FSLogix Azure Files backup vault",
+            "name": "FSLogix Azure Files Recovery Services vault",
             "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
           },
           "parameters": {
@@ -6366,7 +6366,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "12975015917687682938"
+              "templateHash": "7256615312422191164"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group."
@@ -6893,7 +6893,7 @@
               "$ref": "#/definitions/servicePublicNetworkAccessMode",
               "defaultValue": "Disabled",
               "metadata": {
-                "description": "Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or backup vaults."
+                "description": "Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or Recovery Services vaults."
               }
             },
             "fslogixSoftDeleteRetentionDays": {
@@ -12564,7 +12564,7 @@
     "fslogixBackupVaultResourceId": {
       "type": "string",
       "metadata": {
-        "description": "Selected snapshot backup vault ID; empty when backup is disabled."
+        "description": "Selected snapshot Recovery Services vault ID; empty when backup is disabled."
       },
       "value": "[if(variables('createFSLogixBackupVault'), reference('fslogixBackupVault').outputs.recoveryServicesVaultResourceId.value, parameters('recoveryServicesVaultResourceId'))]"
     },

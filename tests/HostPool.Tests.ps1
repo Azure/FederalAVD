@@ -516,7 +516,7 @@ Describe 'Common host-pool UI form behavior' {
             ($avd.elements | Where-Object name -eq 'enablePrivateDNSIntegration').label |
                 Should -Be 'Enable AVD Private DNS Zone Integration'
             $connection = $avd.elements | Where-Object name -eq $case.Connection
-            $connection.label | Should -Be 'AVD Connection and Feed Private DNS Zone'
+            $connection.label | Should -Be 'Azure Virtual Desktop (connection / feed)'
             $condition = $connection.visible.Substring(1, $connection.visible.Length - 2)
             $case.Output |
                 Should -Be "[if($condition, if(empty(steps('zeroTrust').avdPrivateLink.$($case.Connection)), '', steps('zeroTrust').avdPrivateLink.$($case.Connection)), '')]"

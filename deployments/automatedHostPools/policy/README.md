@@ -228,7 +228,7 @@ are explicit platform boundaries rather than silent policy gaps:
 | IPv6 NIC configuration | The service creates the NIC and its IP configurations; Policy cannot safely add an IPv6 IP configuration. The standard default is disabled. |
 | Hibernation | Automated management supports pooled hosts; the standard option is applicable to personal hosts. |
 | Personal-session-host VM backup | Automated management supports pooled hosts whose lifecycle is service-managed. Protect FSLogix profile storage instead. |
-| Inline FSLogix storage, Key Vault, private endpoints, and backup vaults | Deploy these shared prerequisites before the policy assignment, using `fslogixStorage`, Shared Services, or existing resources. The policy module can create the disk key and DES in an existing Key Vault. |
+| Inline FSLogix storage, Key Vault, private endpoints, and Recovery Services vaults | Deploy these shared prerequisites before the policy assignment, using `fslogixStorage`, Shared Services, or existing resources. The policy module can create the disk key and DES in an existing Key Vault. |
 | GPU extension auto-detection | Bake drivers into the image or include the required driver as an ordered private customization. |
 
 ## Design Rules

@@ -1,7 +1,7 @@
 targetScope = 'subscription'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Recovery Services — per-hostpool VM-backup vault in the Hosts resource group.
+// Recovery Services — per-hostpool VM backup Recovery Services vault in the Hosts resource group.
 //
 // Only deployed for Personal host pools (VM backup). Pooled host pool storage
 // backup uses Azure Files soft delete and snapshots instead.

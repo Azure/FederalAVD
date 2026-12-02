@@ -228,7 +228,7 @@ Describe 'Automated host-pool Private DNS visibility' {
         $globalFeed = $avd.elements | Where-Object name -eq 'globalFeedPrivateDnsZone'
         $checkbox.visible | Should -Be "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]"
         $checkbox.label | Should -Be 'Enable AVD Private DNS Zone Integration'
-        $connection.label | Should -Be 'AVD Connection and Feed Private DNS Zone'
+        $connection.label | Should -Be 'Azure Virtual Desktop (connection / feed)'
         $connection.visible | Should -Be "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration)]"
         $globalFeed.visible | Should -Match "equals\(steps\('zeroTrust'\)\.avdPrivateLink\.privateRoutes, 'All'\)"
         $globalFeed.visible | Should -Match 'enablePrivateDNSIntegration'

@@ -1,4 +1,4 @@
-﻿metadata name = 'FSLogix storage orchestration'
+metadata name = 'FSLogix storage orchestration'
 metadata description = 'Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group.'
 
 targetScope = 'subscription'
@@ -158,7 +158,7 @@ param storagePermittedIPs string[] = []
 @description('Optional. Allowed Azure Files subnet IDs with existing Storage service endpoints. Does not modify subnets or existing storage.')
 param storageServiceEndpointSubnetResourceIds string[] = []
 
-@description('Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or backup vaults.')
+@description('Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or Recovery Services vaults.')
 param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 @description('Optional. Retention interval in days for deleted Azure Files shares.')
 param fslogixSoftDeleteRetentionDays int = 14

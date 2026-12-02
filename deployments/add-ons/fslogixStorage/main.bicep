@@ -237,7 +237,7 @@ param recoveryServicesVaultResourceId string = ''
 @description('Optional. Name of the Azure Files backup policy in the Recovery Services vault.')
 param fileSharePolicyName string = 'filesharepolicy'
 
-@description('Optional. Create a snapshot backup vault and policy when no existing vault ID is supplied. Azure Files only.')
+@description('Optional. Create a Recovery Services vault and snapshot backup policy when no existing vault ID is supplied. Azure Files only.')
 param deployFSLogixBackupVault bool = false
 
 @description('Optional. Shared uses the regional operations resource group; Dedicated uses the storage resource group.')
@@ -247,14 +247,14 @@ param deployFSLogixBackupVault bool = false
 ])
 param backupVaultScope string = 'Shared'
 
-@description('Optional. Connectivity for a newly created backup vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged.')
+@description('Optional. Connectivity for a newly created Recovery Services vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged.')
 @allowed(['Public', 'Private'])
 param backupConnectivity string = 'Public'
 
-@description('Conditional. Existing nondelegated subnet for a new private backup vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
+@description('Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
 param backupPrivateEndpointSubnetResourceId string = ''
 
-@description('Conditional. Existing Azure Backup private DNS zone ID for a new private backup vault.')
+@description('Conditional. Existing Azure Backup private DNS zone ID for a new private Recovery Services vault.')
 param backupPrivateDnsZoneResourceId string = ''
 
 @description('Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration.')
@@ -263,10 +263,10 @@ param blobPrivateDnsZoneResourceId string = ''
 @description('Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration.')
 param queuePrivateDnsZoneResourceId string = ''
 
-@description('Optional. Name override for a newly deployed backup vault.')
+@description('Optional. Name override for a newly deployed Recovery Services vault.')
 param backupVaultName string = ''
 
-@description('Optional. Operations resource group name override for a new Shared backup vault. Dedicated always uses the storage resource group.')
+@description('Optional. Operations resource group name override for a new Shared Recovery Services vault. Dedicated always uses the storage resource group.')
 param backupResourceGroupName string = ''
 
 @description('Optional. Daily snapshot retention for a newly deployed backup policy.')
@@ -358,7 +358,7 @@ var backupConfigurationIsValid = storageSolution == 'AzureFiles' || (!deployFSLo
   : fail('Recovery Services snapshot backup is supported only for Azure Files.')
 var backupResourceGroupNamesAreDistinct = !deployDeploymentVirtualMachine || ((!createFSLogixBackupVault || toLower(effectiveBackupResourceGroupName) != toLower(effectiveDeploymentResourceGroupName)) && (empty(recoveryServicesVaultResourceId) || toLower(split(recoveryServicesVaultResourceId, '/')[4]) != toLower(effectiveDeploymentResourceGroupName)))
   ? true
-  : fail('The backup vault must not reside in the temporary deployment resource group, which cleanup deletes.')
+  : fail('The Recovery Services vault must not reside in the temporary deployment resource group, which cleanup deletes.')
 var effectiveRecoveryServicesVaultResourceId = createFSLogixBackupVault
   ? fslogixBackupVault!.outputs.recoveryServicesVaultResourceId
   : recoveryServicesVaultResourceId
@@ -714,7 +714,7 @@ output netAppVolumeResourceIds array = fslogix.outputs.netAppVolumeResourceIds
 output profileStorageAccountResourceIds array = fslogix.outputs.profileStorageAccountResourceIds
 output officeStorageAccountResourceIds array = fslogix.outputs.officeStorageAccountResourceIds
 
-@description('Selected snapshot backup vault ID; empty when backup is disabled.')
+@description('Selected snapshot Recovery Services vault ID; empty when backup is disabled.')
 output fslogixBackupVaultResourceId string = effectiveRecoveryServicesVaultResourceId
 
 @description('Selected snapshot backup policy name; empty when backup is disabled.')

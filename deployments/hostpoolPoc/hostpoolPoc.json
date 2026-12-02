@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "13464546653830229919"
+      "templateHash": "12385210337231938754"
     }
   },
   "definitions": {
@@ -8903,7 +8903,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "12975015917687682938"
+              "templateHash": "7256615312422191164"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group."
@@ -9430,7 +9430,7 @@
               "$ref": "#/definitions/servicePublicNetworkAccessMode",
               "defaultValue": "Disabled",
               "metadata": {
-                "description": "Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or backup vaults."
+                "description": "Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or Recovery Services vaults."
               }
             },
             "fslogixSoftDeleteRetentionDays": {
@@ -14389,7 +14389,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10745792164166346151"
+              "templateHash": "5538849682757327985"
             }
           },
           "definitions": {
@@ -14770,7 +14770,7 @@
               ],
               "defaultValue": "[if(parameters('deployBackupPrivateEndpoints'), 'Disabled', 'Enabled')]",
               "metadata": {
-                "description": "Optional. Public access for a newly created VM Backup vault, independent of endpoint creation. Omitted values preserve the legacy adapter behavior for existing callers."
+                "description": "Optional. Public access for a newly created VM Recovery Services vault, independent of endpoint creation. Omitted values preserve the legacy adapter behavior for existing callers."
               }
             },
             "vaultPrivateEndpointSubnetResourceId": {

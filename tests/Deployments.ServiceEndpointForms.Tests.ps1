@@ -1098,8 +1098,8 @@ Describe 'FSLogix Storage subnet inventory regression' {
         $operations = $step.elements | Where-Object name -eq operations
         $warning = $operations.elements | Where-Object name -eq newBackupVaultNetworkingInfo
         $warning.options.style | Should -Be 'Warning'
-        $warning.options.text | Should -Match 'Public backup access is enabled'
-        $warning.options.text | Should -Match 'Existing vaults and policies are unchanged'
+        $warning.options.text | Should -Match 'Public Recovery Services vault access is enabled'
+        $warning.options.text | Should -Match 'Existing Recovery Services vaults and policies are unchanged'
         foreach ($mode in @('None', 'Existing', 'Shared', 'Dedicated')) {
             Set-CuiValue $fixture "steps('zeroTrust').operations.backupMode" $mode
             Invoke-CuiExpression $warning.visible $fixture | Should -Be ($mode -in @('Shared', 'Dedicated'))

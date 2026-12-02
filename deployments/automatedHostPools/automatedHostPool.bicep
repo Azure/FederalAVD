@@ -18,7 +18,7 @@ param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 @description('New credential/encryption vault public access, independent of private endpoints.')
 param keyVaultPublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 
-@description('Public access for new Backup vaults; no IP/subnet firewall is supported.')
+@description('Public access for new Recovery Services vaults; no IP/subnet firewall is supported.')
 param backupPublicNetworkAccess 'Disabled' | 'Enabled' = 'Disabled'
 
 @description('Public IPv4 addresses/CIDRs allowed on new Azure Files accounts.')
@@ -484,7 +484,7 @@ param fslogixStorageIndex int = 1
 @maxValue(365)
 param fslogixSoftDeleteRetentionDays int = 14
 
-@description('Existing Azure Files backup vault ID; see README enrollment conditions.')
+@description('Existing Azure Files Recovery Services vault ID; see README enrollment conditions.')
 param existingFilesBackupVaultResourceId string = ''
 
 @description('Enroll new Azure Files shares; Shared Services creates backup resources if needed.')

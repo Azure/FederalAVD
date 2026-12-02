@@ -207,7 +207,7 @@ param globalFeedPrivateDnsZoneResourceId string = ''
 @description('Optional. Deploy a shared Recovery Services vault and Azure Files snapshot backup policy for FSLogix storage. The vault is shared by pooled host pools and standalone FSLogix storage deployments in this subscription and region.')
 param deployFSLogixBackupVault bool = false
 
-@description('Optional. Existing shared FSLogix Recovery Services vault resource ID. When supplied, no backup vault or policy is created.')
+@description('Optional. Existing shared FSLogix Recovery Services vault resource ID. When supplied, no Recovery Services vault or policy is created.')
 param existingFSLogixBackupVaultResourceId string = ''
 
 @description('Optional. Existing Azure Files backup policy name in existingFSLogixBackupVaultResourceId.')
@@ -225,19 +225,19 @@ param fslogixBackupRetentionDays int = 30
 param fslogixBackupTimeZone string = 'UTC'
 
 // Backup inherits the private default; explicit values allow independent connectivity.
-@description('Optional. Deploy a private endpoint for a newly created Backup vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true).')
+@description('Optional. Deploy a private endpoint for a newly created Recovery Services vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true).')
 param backupPrivateEndpoint bool = privateEndpoint
 
-@description('Optional. Public access for a newly created Backup vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists.')
+@description('Optional. Public access for a newly created Recovery Services vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists.')
 param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupPrivateEndpoint ? 'Disabled' : 'Enabled'
 
-@description('Conditional. Resource ID of the Azure Backup private DNS zone used by the FSLogix backup vault private endpoint.')
+@description('Conditional. Resource ID of the Azure Backup private DNS zone used by the FSLogix Recovery Services vault private endpoint.')
 param azureBackupPrivateDnsZoneResourceId string = ''
 
-@description('Conditional. Resource ID of the Azure Blob private DNS zone used by the FSLogix backup vault private endpoint.')
+@description('Conditional. Resource ID of the Azure Blob private DNS zone used by the FSLogix Recovery Services vault private endpoint.')
 param azureBlobPrivateDnsZoneResourceId string = ''
 
-@description('Conditional. Resource ID of the Azure Queue private DNS zone used by the FSLogix backup vault private endpoint.')
+@description('Conditional. Resource ID of the Azure Queue private DNS zone used by the FSLogix Recovery Services vault private endpoint.')
 param azureQueuePrivateDnsZoneResourceId string = ''
 
 // ── Tags ───────────────────────────────────────────────────────────────────────
@@ -453,7 +453,7 @@ module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
   dependsOn: [operationsResourceGroup]
 }
 
-// Shared FSLogix Backup Vault
+// Shared FSLogix Recovery Services vault
 
 module fslogixBackupVault '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep' = if (createFSLogixBackupVault && backupDnsConfigurationIsValid) {
   params: {

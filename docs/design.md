@@ -520,7 +520,7 @@ ARM property.
 The shared FSLogix composer and Azure Files adapter keep separate Storage-prefixed inputs: `storagePublicNetworkAccess`,
 `storagePermittedIPs`, `storageServiceEndpointSubnetResourceIds`,
 `storagePrivateEndpoint`, and `storagePrivateEndpointSubnetResourceId`.
-These settings govern Azure Files, not NetApp Files or backup vaults. No networking
+These settings govern Azure Files, not NetApp Files or Recovery Services vaults. No networking
 object parameter is required.
 
 The Key Vault composer similarly keeps `keyVaultPublicNetworkAccess`,
@@ -566,7 +566,7 @@ The standard host pool uses `deployPrivateEndpoints` for new PaaS endpoints, inc
 Backup and Disk Access. Automated uses it for Key Vault/Backup and `fslogixPrivateEndpoint` for
 new Azure Files. Shared Services uses independent flat Backup controls. Automated has no
 Disk Access endpoint workflow; its managed-disk deny-export policy remains separate.
-Disk Access still requires a Personal pool with backup enabled, including adopted Backup vaults.
+Disk Access still requires a Personal pool with backup enabled, including adopted Recovery Services vaults.
 
 Host-pool forms keep the connectivity preset and its conditional private subnet/DNS controls
 in one **PaaS connectivity** section, without a separate placement section. They populate their
@@ -752,7 +752,7 @@ For capability-level composition, start with the orchestration entry points:
 | Workspace and application-group composition | [AVD workspace](../deployments/shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep) |
 | Customer-managed encryption dependencies | [Customer-managed keys](../deployments/shared/modules/orchestration/customerManagedKeys/customerManagedKeys.bicep) |
 | Profile storage | [FSLogix](../deployments/shared/modules/orchestration/fslogix/fslogix.bicep) |
-| Shared Azure Files backup vault and policy | [FSLogix Backup](../deployments/shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep) |
+| Shared Azure Files Recovery Services vault and policy | [FSLogix Backup](../deployments/shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep) |
 | Credentials and encryption vaults | [Key Vaults](../deployments/shared/modules/orchestration/keyVaults/keyVaults.bicep) |
 | Host monitoring resources | [Monitoring](../deployments/shared/modules/orchestration/monitoring/monitoring.bicep) |
 | Session host deployment | [Session hosts](../deployments/shared/modules/orchestration/sessionHosts/sessionHosts.bicep) |
@@ -1144,7 +1144,7 @@ The diagram illustrates the following resource group distribution. In the table 
 | ------- | :-------: | ------------ | ----- |
 | Global Feed | global feed workspace | rg-avd-global-feed | One per Tenant |
 | Monitoring | Log Analytics Workspace<br>AVD Insights Data Collection Rule<br>Data Collection Endpoint | rg-avd-monitoring-va | One per region |
-| Operations | Secrets Key Vault<br>Encryption Key Vault<br>Recovery Services Vault (Azure Files backup, pooled host pools) | rg-avd-operations-va | One per region. AVD Shared Services, standard host pools, or the FSLogix Storage add-on can create the shared vault and policy through the common backup module. Consuming deployments register profile shares; Office shares are excluded. The FSLogix Storage add-on can alternatively create a dedicated vault in its storage resource group. VM backup vaults for personal host pools are per-host-pool resources in the Hosts resource group. |
+| Operations | Secrets Key Vault<br>Encryption Key Vault<br>Recovery Services Vault (Azure Files backup, pooled host pools) | rg-avd-operations-va | One per region. AVD Shared Services, standard host pools, or the FSLogix Storage add-on can create the shared vault and policy through the common backup module. Consuming deployments register profile shares; Office shares are excluded. The FSLogix Storage add-on can alternatively create a dedicated vault in its storage resource group. VM Recovery Services vaults for personal host pools are per-host-pool resources in the Hosts resource group. |
 | Control Plane | feed workspace<br>application groups<br>hostpools<br>scaling plans | rg-avd-control-plane-va | One per region |
 | Hosts | virtual machines<br>disk encryption set<br>Recovery Services Vault (VM backup, personal host pools only) | rg-hr-01-hosts-va<br>rg-hr-02-hosts-va | One per identifier or per index (if specified). Disk Encryption Set is created here when CMK is used for VM disks. Recovery Services Vault for VM backup is deployed here when `recoveryServices = true` on a personal host pool — one vault per host pool, not shared. |
 | Storage | NetApp Storage Accounts<br>Storage Account(s)<br>function app<br>storage encryption UAI | rg-hr-01-storage-va<br>rg-hr-02-storage-va | One per identifier or per index (if specified). Storage encryption User-Assigned Identity is created here when CMK is used for FSLogix storage. |
@@ -1177,7 +1177,7 @@ deployments before redeployment rather than implicitly creating replacement shar
 For an existing backup configuration, keep supplying the existing vault and policy IDs/names.
 This correction does not move an existing vault or reassign protected storage automatically.
 If changing vaults is required, use an approved operator transition; an Azure Files storage
-account cannot be registered with two backup vaults simultaneously.
+account cannot be registered with two Recovery Services vaults simultaneously.
 
 > **Resource group changes:** Changing the target resource group does not relocate existing
 > resources. A different resource group produces different resource IDs and can create a second

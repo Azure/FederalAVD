@@ -111,7 +111,7 @@ flowchart TD
 **When required:** When using Customer Managed Keys (CMK) before Image Management, a
 pre-provisioned credentials Key Vault, a shared Log Analytics
 Workspace, a shared AVD workspace and feed/global Private Link, or a centrally managed FSLogix
-Azure Files backup vault and policy.
+Azure Files Recovery Services vault and policy.
 The deployment uses the `sharedServices` path and parameter-file name.
 
 ### Key outputs
@@ -137,7 +137,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 - The deploying identity needs **Key Vault Crypto Officer** on the encryption key vault before running any downstream step that creates CMK keys.
 - Key Vaults, the AVD workspace and feed/global networking, monitoring resources, and the FSLogix
-  backup vault and policy are owned by Shared Services so they can be shared across multiple host
+  Recovery Services vault and policy are owned by Shared Services so they can be shared across multiple host
   pools and storage deployments.
 - A separate Step 1 deployment is unnecessary when no resource must preexist and no independent
   ownership boundary is required. The full Step 4 entry orchestrators directly reuse Shared Services
@@ -147,7 +147,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
   by default.
 - Both full Host Pool forms support Private, Restricted with explicit service-endpoint subnet
   allowlists, and unrestricted Public (discouraged). Key Vault client subnets are optional;
-  Restricted with none disables new vault public access. Restricted disables new Backup vault public
+  Restricted with none disables new Key Vault public access. Restricted disables new Recovery Services vault public
   access without creating vault private endpoints. See [presets and Backup guidance](quick-start.md#choose-production-paas-connectivity).
 - For Standard or Automated Host Pools that need PaaS IP/CIDR rules or independent service policies,
   export the form's parameters and edit the entry's service-specific public-access, IP/subnet,
@@ -351,7 +351,7 @@ Example PowerShell invocation:
 | `logAnalyticsWorkspaceResourceId` | Effective Log Analytics workspace ID |
 | `avdInsightsDataCollectionRuleResourceId` | Effective AVD Insights DCR ID |
 | `dataCollectionEndpointResourceId` | Effective Azure Monitor DCE ID |
-| `fslogixBackupVaultResourceId` | Effective pooled FSLogix backup vault ID |
+| `fslogixBackupVaultResourceId` | Effective pooled FSLogix Recovery Services vault ID |
 | `fslogixBackupPolicyName` | Effective pooled FSLogix Azure Files backup policy name |
 | `fslogixBackupPolicyResourceId` | Effective pooled FSLogix backup policy resource ID |
 | `virtualMachineNames` | Array of deployed session host VM names |
@@ -366,7 +366,7 @@ accepted. Republish the session-host Template Spec and update SHR together; see 
 ### Notes
 
 - If `customImageResourceId` is empty, the host pool uses the marketplace image defined by `imagePublisher` / `imageOffer` / `imageSku`.
-- Use `existingFeedWorkspaceResourceId`, `existingLogAnalyticsWorkspaceResourceId`, `existingAVDInsightsDataCollectionRuleResourceId`, and `existingDataCollectionEndpointResourceId` to adopt enterprise Shared Services resources. Use `existingVmBackupVaultResourceId` (personal host pools) or `existingFilesBackupVaultResourceId` (pooled host pools) to reuse existing backup vaults, and `existingEncryptionKeyVaultResourceId` to reference a pre-deployed encryption Key Vault.
+- Use `existingFeedWorkspaceResourceId`, `existingLogAnalyticsWorkspaceResourceId`, `existingAVDInsightsDataCollectionRuleResourceId`, and `existingDataCollectionEndpointResourceId` to adopt enterprise Shared Services resources. Use `existingVmBackupVaultResourceId` (personal host pools) or `existingFilesBackupVaultResourceId` (pooled host pools) to reuse existing Recovery Services vaults, and `existingEncryptionKeyVaultResourceId` to reference a pre-deployed encryption Key Vault.
 - Existing workspace public access and feed/global Private Link are managed only when explicitly selected through the orchestrator's Shared Services inputs. Otherwise those properties are preserved.
 - Serialize host-pool deployments that register application groups to the same workspace. Each orchestrator appends to the current reference list with a read-modify-write update, so parallel deployments can overwrite one another.
 - For repeatable redeployments (e.g., after a new image build), keep your parameter file stable and just update `customImageResourceId` to the new image version.

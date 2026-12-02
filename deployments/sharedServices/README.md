@@ -31,7 +31,7 @@ enterprise resources must exist independently and be reused by one or more consu
 
 - Image Management using customer-managed keys (CMK)
 - Central monitoring required before diagnostic-enabled resources are created
-- Shared FSLogix storage that needs a pre-existing backup vault and policy
+- Shared FSLogix storage that needs a pre-existing Recovery Services vault and policy
 - Multiple deployments that should reuse an AVD workspace, regional security, monitoring, or
   backup resources
 
@@ -94,14 +94,14 @@ Optional monitoring subscription
 
 Vaults and other regional services use the configured Shared Services region. Private endpoints
 use their subnet's parent virtual network region, which can differ from the service region.
-The FSLogix backup vault does not require a private endpoint subnet or virtual network lookup
+The FSLogix Recovery Services vault does not require a private endpoint subnet or virtual network lookup
 when private endpoints are disabled.
 
 ### Resource Conditions
 
 | Resource | Condition | Notes |
 | --- | --- | --- |
-| Operations resource group | When an operations resource is deployed | Contains Key Vaults and the optional FSLogix backup vault |
+| Operations resource group | When an operations resource is deployed | Contains Key Vaults and the optional FSLogix Recovery Services vault |
 | Secrets Key Vault | `deploySecretsKeyVault = true` | Standard SKU; RBAC authorization; ARM template deployment enabled |
 | Encryption Key Vault | `deployEncryptionKeyVault = true` | Premium SKU; soft delete and purge protection enabled |
 | Key Vault private endpoints | `privateEndpoint = true` and the applicable vault is deployed | Uses the supplied subnet; DNS integration is optional in Bicep but normally required operationally |
@@ -110,7 +110,7 @@ when private endpoints are disabled.
 | Workspace feed private endpoint | Shared workspace managed and `workspaceFeedPrivateEndpointSubnetResourceId` supplied | Creates or updates the deterministic endpoint name; arbitrary differently named endpoints are not adopted |
 | Global-feed workspace and private endpoint | `manageGlobalAvdWorkspace = true` | Creates or updates the workspace and creates or updates its deterministic global endpoint |
 | Recovery Services vault and Azure Files policy | `deployFSLogixBackupVault = true` | Snapshot data remains in each storage account; the vault maintains backup policy and metadata |
-| Recovery Services private endpoint | Backup vault created, `backupPrivateEndpoint = true`, and private endpoint/DNS inputs supplied | Requires the Azure Backup, Blob, and Queue private DNS zones for complete DNS integration |
+| Recovery Services private endpoint | Recovery Services vault created, `backupPrivateEndpoint = true`, and private endpoint/DNS inputs supplied | Requires the Azure Backup, Blob, and Queue private DNS zones for complete DNS integration |
 
 ## Deployment Order
 
@@ -133,7 +133,7 @@ Important dependencies:
   through its Shared Services phase.
 - Deploy monitoring before resources subject to `DeployIfNotExists` diagnostic-settings policies
   when those policies require an existing Log Analytics workspace.
-- Deploy the FSLogix backup vault and policy before a host pool or standalone FSLogix Storage
+- Deploy the FSLogix Recovery Services vault and policy before a host pool or standalone FSLogix Storage
   deployment that registers Azure Files shares for backup.
 
 ## Prerequisites
@@ -235,8 +235,8 @@ Do not commit secret values to parameter files.
 | --- | --- | --- |
 | `privateEndpoint` | `true` | Deploy private endpoints for selected Key Vaults; Backup inherits this default |
 | `privateEndpointSubnetResourceId` | Empty | Existing Operations subnet used by selected Key Vault and Backup private endpoints |
-| `backupPrivateEndpoint` | `privateEndpoint` | Independently enable the new Backup vault private endpoint |
-| `backupPublicNetworkAccess` | `Disabled` with a Backup endpoint, otherwise `Enabled` | Independently select new Backup vault public access |
+| `backupPrivateEndpoint` | `privateEndpoint` | Independently enable the new Recovery Services vault private endpoint |
+| `backupPublicNetworkAccess` | `Disabled` with a Backup endpoint, otherwise `Enabled` | Independently select new Recovery Services vault public access |
 | `azureKeyVaultPrivateDnsZoneResourceId` | Empty | Key Vault private DNS zone integration |
 | `azureBackupPrivateDnsZoneResourceId` | Empty | Azure Backup private DNS zone integration |
 | `azureBlobPrivateDnsZoneResourceId` | Empty | Blob private DNS zone integration for Azure Backup |
@@ -278,7 +278,7 @@ The existing trusted-service bypass remains configured and can still apply when 
 Disabled. With explicitly selected `Auto`, private endpoints without IPs disable public access; IPs enable restricted
 access; subnet rules also enable restricted access; without endpoints or rules, all networks are allowed. See the
 [shared access-mode contract](../../docs/parameters.md#paas-public-network-access).
-**Backup Vault Network Access** starts with **Private connectivity** (private endpoint and public
+**Recovery Services vault Network Access** starts with **Private connectivity** (private endpoint and public
 access Disabled) or **Public connectivity** (no private endpoint and public access Enabled).
 Independent endpoint and public-access controls remain parameter-file settings. ARM/CLI Backup endpoint
 defaults still inherit `privateEndpoint`.
@@ -293,13 +293,13 @@ See the [common Portal connectivity model](../../docs/parameters.md#secure-first
 
 **Default change from `main`:** parameter files that omit networking now require
 `privateEndpointSubnetResourceId` whenever new Key Vault or Backup endpoints are created. For a new
-private Backup vault, also supply the Backup, Blob, and Queue DNS IDs. Configure reachable Key Vault
+private Recovery Services vault, also supply the Backup, Blob, and Queue DNS IDs. Configure reachable Key Vault
 DNS for private clients; its DNS zone group remains optional. Existing/adopted resources and
 monitoring-only deployments require no new Operations subnet.
 To retain an explicitly public deployment, set `privateEndpoint: false` and
 `keyVaultPublicNetworkAccess: Enabled` (or `EnabledWithRestrictions` with approved sources).
 Set `backupPrivateEndpoint: false` and `backupPublicNetworkAccess: Enabled` when creating a public
-Backup vault. Use explicit `Auto` only when deliberately retaining legacy inference. Review customer
+Recovery Services vault. Use explicit `Auto` only when deliberately retaining legacy inference. Review customer
 parameter files before redeployment: supplying IP/subnet allowlists alone no longer enables Key Vault
 public access under the new Disabled default.
 

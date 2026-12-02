@@ -102,7 +102,7 @@ param encryptionKeyName string = ''
 param keyExpirationInDays int = 180
 @description('Optional. Whether to deploy a private endpoint for the vault.')
 param deployBackupPrivateEndpoints bool = false
-@description('Optional. Public access for a newly created VM Backup vault, independent of endpoint creation. Omitted values preserve the legacy adapter behavior for existing callers.')
+@description('Optional. Public access for a newly created VM Recovery Services vault, independent of endpoint creation. Omitted values preserve the legacy adapter behavior for existing callers.')
 param vaultPublicNetworkAccess ('Enabled' | 'Disabled') = deployBackupPrivateEndpoints ? 'Disabled' : 'Enabled'
 @description('Optional. Resource ID of the subnet for the vault private endpoint.')
 param vaultPrivateEndpointSubnetResourceId string = ''

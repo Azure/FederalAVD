@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 # Quick Start Guide
 
@@ -96,7 +96,7 @@ The full **AVD Host Pool** and **AVD Automated Host Pool** forms offer the same 
 networking presets as the infrastructure-owner forms. Restricted networking no longer requires
 predeploying Shared Services or FSLogix Storage solely to obtain subnet allowlists.
 
-| Preset | New Storage and Key Vaults | New Backup vaults | New PaaS private endpoints |
+| Preset | New Storage and Key Vaults | New Recovery Services vaults | New PaaS private endpoints |
 | --- | --- | --- | --- |
 | **Private connectivity** (default) | Public access disabled | Public access disabled | Created with your selected subnet and DNS |
 | **Public endpoint - restricted access** | Storage requires allowed service-endpoint subnets; Key Vault public access is disabled unless optional client subnets are supplied | Public access disabled (fail closed) | Not created |
@@ -628,7 +628,7 @@ Also deploy Step 1 first whenever assigned policy requires a Log Analytics Works
 diagnostic-enabled resources are created. See
 [Compliance — Log Analytics Workspace prerequisite](compliance.md#built-in-and-default-security-capabilities).
 Use Step 1 by choice when multiple host pools or supporting components should share an AVD
-workspace, Key Vaults, monitoring, or the FSLogix Azure Files backup vault and policy under a
+workspace, Key Vaults, monitoring, or the FSLogix Azure Files Recovery Services vault and policy under a
 separate lifecycle. Production does not require standalone Step 1 merely because those resources
 are selected: each full Step 4 orchestrator composes the same lower-level Shared Services capability
 modules and can create or reuse them when no earlier dependency exists. The Step 4 templates do not
@@ -649,7 +649,7 @@ embed the standalone Step 1 entry template.
 3. At **Review + create**, select **Create**. After submission, select **Download template and
     parameters** and save them as
     `customer\parameters\sharedServices\<environment>.sharedServices.parameters.json`.
-4. Retain the Key Vault, monitoring, FSLogix backup vault, and policy outputs required
+4. Retain the Key Vault, monitoring, FSLogix Recovery Services vault, and policy outputs required
     by downstream forms.
 
 When updating an existing workspace, feed/global networking and workspace public access are

@@ -1594,9 +1594,9 @@
                 {
                   "name": "keyVault",
                   "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Select Keyvault containing workload secrets",
+                  "label": "Secrets Key Vault",
                   "resourceType": "Microsoft.KeyVault/vaults",
-                  "toolTip": "Select Keyvault which contains the domain join secrets",
+                  "toolTip": "Select the Key Vault containing the domain join secrets.",
                   "constraints": {
                     "required": true
                   },
@@ -4075,9 +4075,9 @@
                 {
                   "name": "recoveryServices",
                   "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable Recovery Services",
+                  "label": "Enable Azure Backup (Recovery Services vault)",
                   "defaultValue": true,
-                  "toolTip": "Enable Azure Backup for this host pool. Personal host pools: backs up virtual machine OS disks. Pooled host pools: backs up FSLogix Azure Files file shares."
+                  "toolTip": "Enable Azure Backup for this host pool. Personal host pools: backs up virtual machine OS disks. Pooled host pools: backs up FSLogix Azure Files file shares. Recovery Services vaults manage backups; Key Vaults store keys and secrets."
                 },
                 {
                   "name": "useExistingRecoveryServicesVault",
@@ -4090,7 +4090,7 @@
                 {
                   "name": "recoveryServicesVaultStorageRedundancy",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Vault Storage Redundancy",
+                  "label": "Recovery Services vault storage redundancy",
                   "defaultValue": "Locally Redundant",
                   "toolTip": "[if(equals(steps('controlPlane').hostPool.type, 'Personal'), 'Controls where VM backup recovery points are physically stored inside the vault. Locally Redundant (LRS): lowest cost, recovery points stored in one datacenter â€” vault is unavailable if that datacenter fails. Zone Redundant (ZRS): recovery points replicated across availability zones â€” vault survives a zone-level failure. Geo Redundant (GRS): recovery points replicated to a paired Azure region â€” enables Cross-Region Restore, allowing you to recover personal VMs to the secondary region even if the primary region is completely unavailable. Recommended for mission-critical personal desktops.', 'Controls where FSLogix backup policy metadata is stored in the vault. Note: for Azure Files backup, the actual share snapshots are stored inside the storage account itself â€” not in the vault â€” so vault redundancy has minimal impact on backup data durability. Locally Redundant (LRS) or Zone Redundant (ZRS) is sufficient for most pooled deployments.')]",
                   "constraints": {
@@ -4369,7 +4369,7 @@
                   "name": "keyManagementRecoveryServicesVault",
                   "type": "Microsoft.Common.DropDown",
                   "visible": "[and(equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))]",
-                  "label": "VM Backup Vault Encryption Key Management",
+                  "label": "VM Recovery Services vault Encryption Key Management",
                   "defaultValue": "[if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'Customer'), if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'HSM'), 'Customer-Managed Keys protected by HSM', 'Customer-Managed Keys'), 'Platform-Managed Keys')]",
                   "toolTip": "Select the key management option for the VM backup Recovery Services Vault. The vault always uses its system-assigned identity for CMK.",
                   "constraints": {
@@ -4458,7 +4458,7 @@
                       },
                       {
                         "label": "Public endpoint - restricted access",
-                        "description": "Storage requires selected service-endpoint subnets. Key Vault subnets are optional; none disables vault public access. No new PaaS private endpoints; new Backup vault public access is disabled.",
+                        "description": "Storage requires selected service-endpoint subnets. Key Vault subnets are optional; none disables Key Vault public access. No new PaaS private endpoints; new Recovery Services vault public access is disabled.",
                         "value": "Restricted"
                       },
                       {
@@ -4509,7 +4509,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Integrate private DNS zones",
                   "defaultValue": true,
-                  "toolTip": "Integrate File, Vault, Backup, Blob and Queue private DNS zones. When unchecked, manage required DNS records externally; private endpoints are still created.",
+                  "toolTip": "Integrate File, Key Vault, Azure Backup, Blob and Queue private DNS zones. When unchecked, manage required DNS records externally; private endpoints are still created.",
                   "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')), or(if(equals(steps('hosts').identity.source, 'manual'), steps('hosts').identity.deploySecretsKeyVault, false), and(or(contains(if(and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged'), contains(if(and(equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)), steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'PlatformManaged'), 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('hosts').diskEncryption.confidentialVMOSDiskEncryption), empty(if(and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'CustomerManaged'))), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), and(steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault), or(equals(steps('controlPlane').hostPool.type, 'Personal'), and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')))), and(equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices)), false)]"
                 },
                 {
@@ -4517,7 +4517,7 @@
                   "type": "Microsoft.Common.DropDown",
                   "label": "Private DNS Zone Subscription",
                   "defaultValue": "[steps('hosts').scope.subscription.displayName]",
-                  "toolTip": "Select the subscription containing your Storage, Key Vault and Backup Private DNS zones.",
+                  "toolTip": "Select the subscription containing your Storage, Key Vault and Azure Backup private DNS zones.",
                   "filter": true,
                   "constraints": {
                     "required": true,
@@ -4540,9 +4540,9 @@
                   "filter": true,
                   "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
                   "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), false)]",
-                  "label": "Azure Files",
+                  "label": "Storage account (file)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Private DNS Zone for Azure Files.",
+                  "toolTip": "Azure Files. Azure Commercial: privatelink.file.core.windows.net; Azure Government: privatelink.file.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "constraints": {
                     "allowedValues": "[if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
                     "required": true
@@ -4552,7 +4552,8 @@
                   "name": "vaultPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
                   "filter": true,
-                  "label": "Key Vault private DNS zone",
+                  "label": "Azure Key Vault (vault)",
+                  "toolTip": "Key Vault. Azure Commercial: privatelink.vaultcore.azure.net; Azure Government: privatelink.vaultcore.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => zone.name))))]",
                   "multiLine": true,
                   "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(or(if(equals(steps('hosts').identity.source, 'manual'), steps('hosts').identity.deploySecretsKeyVault, false), and(or(contains(if(and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged'), contains(if(and(equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)), steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'PlatformManaged'), 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('hosts').diskEncryption.confidentialVMOSDiskEncryption), empty(if(and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'CustomerManaged'))), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), false)]",
@@ -4567,9 +4568,9 @@
                   "filter": true,
                   "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
                   "visible": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault), or(equals(steps('controlPlane').hostPool.type, 'Personal'), and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')))), false), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false)]",
-                  "label": "Azure Backup",
+                  "label": "Azure Backup (AzureBackup)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Geo Specific Private DNS Zone for Azure Backup Storage.",
+                  "toolTip": "Recovery Services vault backup. Azure Commercial: privatelink.{regionCode}.backup.windowsazure.com; Azure Government: privatelink.{regionCode}.backup.windowsazure.us. Select the existing zone for the target cloud.",
                   "constraints": {
                     "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
                     "required": true
@@ -4581,9 +4582,9 @@
                   "filter": true,
                   "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
                   "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(or(and(steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault), or(equals(steps('controlPlane').hostPool.type, 'Personal'), and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')))), and(equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices)), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), false)]",
-                  "label": "Azure Blob Storage",
+                  "label": "Storage account (blob)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Private DNS Zone for Azure Blob Storage.",
+                  "toolTip": "Blob Storage, also used by Azure Backup and Disk Access. Azure Commercial: privatelink.blob.core.windows.net; Azure Government: privatelink.blob.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "constraints": {
                     "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
                     "required": true
@@ -4595,9 +4596,9 @@
                   "filter": true,
                   "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
                   "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault), or(equals(steps('controlPlane').hostPool.type, 'Personal'), and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), false)]",
-                  "label": "Azure Queue Storage",
+                  "label": "Storage account (queue)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Private DNS Zone for Azure Queue Storage.",
+                  "toolTip": "Queue Storage, also used by Azure Backup. Azure Commercial: privatelink.queue.core.windows.net; Azure Government: privatelink.queue.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "constraints": {
                     "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
                     "required": false
@@ -4646,7 +4647,7 @@
                   "filter": true,
                   "multiLine": true,
                   "defaultValue": "[parse('[]')]",
-                  "toolTip": "Optional direct client access through existing Microsoft.KeyVault service endpoints. In Restricted, leaving this empty disables new vault public access; supported trusted-service operations retain access. Does not authorize arbitrary VM/helper or administrator traffic.",
+                  "toolTip": "Optional direct client access through existing Microsoft.KeyVault service endpoints. In Restricted, leaving this empty disables new Key Vault public access; supported trusted-service operations retain access. Does not authorize arbitrary VM/helper or administrator traffic.",
                   "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), or(if(equals(steps('hosts').identity.source, 'manual'), steps('hosts').identity.deploySecretsKeyVault, false), and(or(contains(if(and(not(equals(steps('controlPlane').hostPool.type, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').deployStorage, equals(steps('userProfiles').storageService, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged'), contains(if(and(equals(steps('controlPlane').hostPool.type, 'Personal'), steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)), steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'PlatformManaged'), 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('hosts').diskEncryption.confidentialVMOSDiskEncryption), empty(if(and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementRecoveryServicesVault, 'CustomerManaged'))), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))))]",
                   "constraints": {
                     "required": false,
@@ -4659,7 +4660,7 @@
                   "visible": "[and(equals(steps('controlPlane').hostPool.type, 'Personal'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), steps('operationsAndMonitoring').backup.recoveryServices)]",
                   "options": {
                     "style": "Info",
-                    "text": "Restricted disables public access on new Backup vaults without creating vault private endpoints; existing vault networking is unchanged. Microsoft documents that Azure Files snapshot backup/restore and Azure VM backup/disk restore do not require vault private endpoints. VM file-level recovery needs private connectivity when public access is disabled. See the workload-specific guidance and validate backup and restore for your configuration.",
+                    "text": "Restricted disables public access on new Recovery Services vaults without creating vault private endpoints; existing vault networking is unchanged. Microsoft documents that Azure Files snapshot backup/restore and Azure VM backup/disk restore do not require vault private endpoints. VM file-level recovery needs private connectivity when public access is disabled. See the workload-specific guidance and validate backup and restore for your configuration.",
                     "uri": "https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios"
                   }
                 },
@@ -4669,7 +4670,7 @@
                   "visible": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Public')]",
                   "options": {
                     "style": "Warning",
-                    "text": "Unrestricted public access is not recommended. Use only as an approved last resort; it also enables public access on newly created Backup vaults."
+                    "text": "Unrestricted public access is not recommended. Use only as an approved last resort; it also enables public access on newly created Recovery Services vaults."
                   }
                 }
               ]
@@ -5030,9 +5031,9 @@
                   "filter": true,
                   "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration)]",
                   "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => zone.name))))]",
-                  "label": "AVD Connection and Feed Private DNS Zone",
+                  "label": "Azure Virtual Desktop (connection / feed)",
                   "multiLine": true,
-                  "toolTip": "Used for remote session connections and, when selected, workspace feed downloads. Initial discovery uses the separate Global Feed Private DNS Zone.",
+                  "toolTip": "AVD connection and workspace feed. Azure Commercial: privatelink.wvd.microsoft.com; Azure Government: privatelink.wvd.azure.us. Select the existing zone for the target cloud.",
                   "constraints": {
                     "allowedValues": "[if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
                     "required": true
@@ -5043,10 +5044,10 @@
                   "type": "Microsoft.Common.DropDown",
                   "filter": true,
                   "visible": "[if(and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, equals(steps('zeroTrust').avdPrivateLink.avdPrivateLinkConfig, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false)]",
-                  "label": "Global Feed Private DNS Zone",
+                  "label": "Azure Virtual Desktop (global)",
                   "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => zone.name))))]",
                   "multiLine": true,
-                  "toolTip": "Select the existing Private DNS Zone for the global Feed.",
+                  "toolTip": "AVD initial feed discovery. Azure Commercial: privatelink-global.wvd.microsoft.com; Azure Government: privatelink-global.wvd.azure.us. Select the existing zone for the target cloud.",
                   "constraints": {
                     "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
                     "required": true

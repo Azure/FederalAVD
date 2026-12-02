@@ -57,7 +57,7 @@ This is a Portal preflight check, not a capacity reservation or deployment guara
 deployments must verify availability separately. Publish an updated Template Spec and smoke-test
 the User Profiles step, region/tier/billing changes, and Office inheritance in the live Portal.
 
-The shared Azure Files backup vault retains the flat host-pool networking contract:
+The shared Azure Files Recovery Services vault retains the flat host-pool networking contract:
 `backupPublicNetworkAccess` independently accepts Disabled (default) or Enabled. The form emits
 Disabled for Private/Restricted, Enabled for Public. `backupPrivateEndpoint` defaults to
 `deployPrivateEndpoints` and independently controls new vault endpoints. Existing vault networking remains unchanged.
@@ -115,7 +115,7 @@ prerequisite deployment, Blue Button fallback, and repeatable PowerShell workflo
   provisioning is submitted.
 
 Shared monitoring (Log Analytics, DCR and DCE), credentials/encryption Key Vaults, and the
-Azure Files backup vault follow the FSLogix storage/session-host `location`, not
+Azure Files Recovery Services vault follow the FSLogix storage/session-host `location`, not
 `controlPlaneLocation`. Their shared Monitoring and Operations groups and generated names
 use that same host region, matching Shared Services deployed there. Only AVD control-plane
 resources retain `controlPlaneLocation`. Existing selections do not relocate resources or
@@ -494,7 +494,7 @@ New-AzDeployment `
   -Verbose
 ```
 
-Omit the two backup parameters when the Shared Services backup vault is not deployed. Backup
+Omit the two backup parameters when the Shared Services Recovery Services vault is not deployed. Backup
 registration applies only to newly deployed Azure Files storage; existing storage selected for
 FSLogix configuration is not modified by this deployment.
 
@@ -664,7 +664,7 @@ private endpoints or allowlists; authentication is still required.
 Restricted requires explicit service-endpoint subnet allowlists for new Storage and no new PaaS
 private endpoints. Key Vault client subnets are optional: none disables new vault public access;
 selecting subnets enables deny-by-default restricted access. Supported trusted-service operations
-retain access, not arbitrary VM/helper/administrator traffic. New Backup vault public access
+retain access, not arbitrary VM/helper/administrator traffic. New Recovery Services vault public access
 remains Disabled (fail closed).
 
 `storagePublicNetworkAccess` and `keyVaultPublicNetworkAccess` independently accept Disabled
@@ -703,7 +703,7 @@ including eligible CMK resources, can still be created inline. Automated has no 
 endpoint workflow; `disableManagedDiskPublicNetworkAccess` remains an independent policy setting.
 
 Automated Host Pools do not show the VM-recovery networking InfoBox: their Azure Files snapshot
-backup/restore does not require vault private endpoints, even when a Backup vault is created.
+backup/restore does not require vault private endpoints, even when a Recovery Services vault is created.
 See [Microsoft's workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios).
 Storage networking and authorization requirements still apply. Verify the actual backup and
 restore workflow for your cloud and configuration.

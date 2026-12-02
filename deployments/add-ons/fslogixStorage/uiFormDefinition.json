@@ -1524,7 +1524,8 @@
                   "name": "filePrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
                   "filter": true,
-                  "label": "Azure Files private DNS zone",
+                  "label": "Storage account (file)",
+                  "toolTip": "Azure Files. Azure Commercial: privatelink.file.core.windows.net; Azure Government: privatelink.file.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "defaultValue": "[if(empty(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
                   "multiLine": true,
                   "visible": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private')), and(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'), steps('zeroTrust').storageServiceEndpointAccess.enablePrivateDNSIntegration), false)]",
@@ -1660,15 +1661,15 @@
                         "value": "None"
                       },
                       {
-                        "label": "Use an existing vault and policy",
+                        "label": "Use an existing Recovery Services vault and policy",
                         "value": "Existing"
                       },
                       {
-                        "label": "Create a shared regional vault in the operations resource group",
+                        "label": "Create a shared regional Recovery Services vault in the operations resource group",
                         "value": "Shared"
                       },
                       {
-                        "label": "Create a dedicated vault in the storage resource group",
+                        "label": "Create a dedicated Recovery Services vault in the storage resource group",
                         "value": "Dedicated"
                       }
                     ]
@@ -1677,7 +1678,7 @@
                 {
                   "name": "backupConnectivity",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "New backup vault connectivity",
+                  "label": "New Recovery Services vault connectivity",
                   "defaultValue": "Public connectivity",
                   "visible": "[and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')))]",
                   "multiLine": true,
@@ -1687,7 +1688,7 @@
                       {
                         "label": "Public connectivity",
                         "value": "Public",
-                        "description": "Public access enabled; no vault private endpoint. Storage remains independently configured."
+                        "description": "Public access enabled; no Recovery Services vault private endpoint. Storage remains independently configured."
                       },
                       {
                         "label": "Private connectivity",
@@ -1703,7 +1704,7 @@
                   "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), not(equals(steps('zeroTrust').operations.backupMode, 'None')))]",
                   "options": {
                     "style": "Info",
-                    "text": "Snapshot backup protects profile-containers only; office-containers is excluded. New policies run daily at 23:00. Existing vaults/policies are unchanged; select Existing for later expansion."
+                    "text": "Profile-only snapshot backup; office-containers excluded. New policies: daily at 23:00. Uses a Recovery Services vault, not a Key Vault. Existing vaults/policies unchanged; select Existing to expand."
                   }
                 },
                 {
@@ -1712,7 +1713,7 @@
                   "visible": "[and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), not(equals(steps('zeroTrust').operations.backupConnectivity, 'Private')))]",
                   "options": {
                     "style": "Warning",
-                    "text": "Public backup access is enabled; no private endpoint. Storage networking is independent. Existing vaults and policies are unchanged."
+                    "text": "Public Recovery Services vault access is enabled; no private endpoint. Storage networking is independent. Existing Recovery Services vaults and policies are unchanged."
                   }
                 },
                 {
@@ -1741,7 +1742,7 @@
                 {
                   "name": "backupVaultName",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "New Backup Vault Name Override",
+                  "label": "New Recovery Services vault Name Override",
                   "defaultValue": "",
                   "toolTip": "Optional. Leave blank for the shared regional name or a dedicated identifier-based name.",
                   "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')))]",
@@ -1756,7 +1757,7 @@
                   "type": "Microsoft.Common.TextBox",
                   "label": "Shared Backup Operations Resource Group Override",
                   "defaultValue": "",
-                  "toolTip": "Optional. Leave blank for the shared operations resource group generated by the naming convention. The group is created or reused. Dedicated vaults always use the storage resource group.",
+                  "toolTip": "Optional. Leave blank for the shared operations resource group generated by the naming convention. The group is created or reused. Dedicated Recovery Services vaults always use the storage resource group.",
                   "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), equals(steps('zeroTrust').operations.backupMode, 'Shared'))]",
                   "constraints": {
                     "required": false,
@@ -1792,7 +1793,7 @@
             {
               "name": "backupNetworking",
               "type": "Microsoft.Common.Section",
-              "label": "New Backup Vault Private Networking",
+              "label": "New Recovery Services vault Private Networking",
               "visible": "[and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private'))]",
               "elements": [
                 {
@@ -1800,7 +1801,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Warning",
-                    "text": "Create private endpoints before backup registration. Use a new vault or Existing; do not switch a protected vault. Link DNS zones to the endpoint VNet or use DNS forwarding."
+                    "text": "Create private endpoints before backup registration. Use a new Recovery Services vault or Existing; do not switch a protected Recovery Services vault. Link DNS zones to the endpoint VNet or use DNS forwarding."
                   }
                 },
                 {
@@ -1866,7 +1867,8 @@
                 {
                   "name": "backupPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Azure Backup private DNS zone",
+                  "label": "Azure Backup (AzureBackup)",
+                  "toolTip": "Recovery Services vault backup. Azure Commercial: privatelink.{regionCode}.backup.windowsazure.com; Azure Government: privatelink.{regionCode}.backup.windowsazure.us. Select the existing zone for the target cloud.",
                   "filter": true,
                   "multiLine": true,
                   "defaultValue": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check matching zone availability', if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'Select a DNS subscription or check matching zone availability', first(map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
@@ -1878,7 +1880,8 @@
                 {
                   "name": "blobPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Backup Blob private DNS zone",
+                  "label": "Storage account (blob)",
+                  "toolTip": "Blob Storage, also used by Azure Backup and Disk Access. Azure Commercial: privatelink.blob.core.windows.net; Azure Government: privatelink.blob.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "filter": true,
                   "multiLine": true,
                   "defaultValue": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check matching zone availability', if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select a DNS subscription or check matching zone availability', first(map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
@@ -1890,7 +1893,8 @@
                 {
                   "name": "queuePrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Backup Queue private DNS zone",
+                  "label": "Storage account (queue)",
+                  "toolTip": "Queue Storage, also used by Azure Backup. Azure Commercial: privatelink.queue.core.windows.net; Azure Government: privatelink.queue.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "filter": true,
                   "multiLine": true,
                   "defaultValue": "[if(empty(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value), 'Select a DNS subscription or check matching zone availability', if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'Select a DNS subscription or check matching zone availability', first(map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",

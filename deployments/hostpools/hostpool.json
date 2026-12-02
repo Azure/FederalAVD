@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "12002812277545986471"
+      "templateHash": "2657484248016396204"
     }
   },
   "definitions": {
@@ -3060,7 +3060,7 @@
         "GeoRedundant"
       ],
       "metadata": {
-        "description": "Backup vault redundancy, independent of storage-account redundancy."
+        "description": "Recovery Services vault redundancy, independent of storage-account redundancy."
       }
     },
     "backupRetentionDays": {
@@ -3076,14 +3076,14 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Existing VM backup vault ID; used when recoveryServices is true."
+        "description": "Existing VM Recovery Services vault ID; used when recoveryServices is true."
       }
     },
     "existingFilesBackupVaultResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Existing Azure Files backup vault ID; see README enrollment conditions."
+        "description": "Existing Azure Files Recovery Services vault ID; see README enrollment conditions."
       }
     },
     "existingFilesBackupPolicyName": {
@@ -3196,7 +3196,7 @@
       ],
       "defaultValue": "Disabled",
       "metadata": {
-        "description": "Public access for new Backup vaults; no IP/subnet firewall is supported."
+        "description": "Public access for new Recovery Services vaults; no IP/subnet firewall is supported."
       }
     },
     "storagePermittedIPs": {
@@ -8540,9 +8540,9 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "18384378038414754992"
+              "templateHash": "15499534620677939271"
             },
-            "name": "FSLogix Azure Files backup vault",
+            "name": "FSLogix Azure Files Recovery Services vault",
             "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
           },
           "parameters": {
@@ -16115,7 +16115,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "12975015917687682938"
+              "templateHash": "7256615312422191164"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group."
@@ -16642,7 +16642,7 @@
               "$ref": "#/definitions/servicePublicNetworkAccessMode",
               "defaultValue": "Disabled",
               "metadata": {
-                "description": "Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or backup vaults."
+                "description": "Optional. Explicit Azure Files public-access policy, independent of private endpoints and allowlists. Does not apply to NetApp Files or Recovery Services vaults."
               }
             },
             "fslogixSoftDeleteRetentionDays": {
@@ -21951,7 +21951,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10745792164166346151"
+              "templateHash": "5538849682757327985"
             }
           },
           "definitions": {
@@ -22332,7 +22332,7 @@
               ],
               "defaultValue": "[if(parameters('deployBackupPrivateEndpoints'), 'Disabled', 'Enabled')]",
               "metadata": {
-                "description": "Optional. Public access for a newly created VM Backup vault, independent of endpoint creation. Omitted values preserve the legacy adapter behavior for existing callers."
+                "description": "Optional. Public access for a newly created VM Recovery Services vault, independent of endpoint creation. Omitted values preserve the legacy adapter behavior for existing callers."
               }
             },
             "vaultPrivateEndpointSubnetResourceId": {

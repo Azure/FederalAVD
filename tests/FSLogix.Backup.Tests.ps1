@@ -179,7 +179,7 @@ Describe 'FSLogix Storage backup vault ownership' {
 
     It 'reuses the shared snapshot vault module and wires policy settings' {
         $vault = $template.resources.fslogixBackupVault.properties
-        $vault.template.metadata.name | Should -Be 'FSLogix Azure Files backup vault'
+        $vault.template.metadata.name | Should -Be 'FSLogix Azure Files Recovery Services vault'
         $vault.parameters.createVault.value | Should -Be $true
         $vault.parameters.manageBackupPolicy.value | Should -Be $true
         $template.parameters.backupConnectivity.defaultValue | Should -Be 'Public'

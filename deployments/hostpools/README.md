@@ -636,8 +636,8 @@ co-located Office share cannot be reused by passing its Profile account ID.
 
 The standard and automated forms use separate PaaS and AVD Private DNS integration controls.
 PaaS controls appear only for new private endpoints: File for new pooled Azure Files, Vault for
-new credentials/encryption vaults, Backup/Queue for new backup vaults, and Blob for Backup or
-Personal Disk Access. Disk Access remains applicable with an adopted Backup vault.
+new credentials/encryption vaults, Backup/Queue for new Recovery Services vaults, and Blob for Backup or
+Personal Disk Access. Disk Access remains applicable with an adopted Recovery Services vault.
 
 #### Simplified PaaS networking
 
@@ -647,7 +647,7 @@ subscription. Restricted requires explicit eligible service-endpoint subnets for
 Key Vault client subnets are optional: none disables new vault public access; selecting subnets
 enables deny-by-default restricted access. Supported trusted-service exceptions remain, not
 arbitrary VM/helper/administrator access. Restricted creates no PaaS private endpoints and disables public access on new
-Backup vaults. Public uses enabled public access without
+Recovery Services vaults. Public uses enabled public access without
 private endpoints or allowlists; authentication is still required. Hidden PaaS subnet/DNS values
 export empty strings. Existing resource networking is never overwritten.
 
@@ -680,7 +680,7 @@ inputs; preserve shard order and supply remote arrays separately when using Clou
 Adopting storage does not modify its networking or add host subnets to its allowlists.
 Inline advanced networking and CMK paths remain available.
 
-Restricted fails closed for both Azure Files and Personal VM Backup vaults. The networking InfoBox
+Restricted fails closed for both Azure Files and Personal VM Recovery Services vaults. The networking InfoBox
 appears only for Personal host pools with VM backup enabled and Restricted connectivity; pooled
 Azure Files snapshot backup does not need this VM recovery guidance. The InfoBox
 links [Microsoft's workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios):

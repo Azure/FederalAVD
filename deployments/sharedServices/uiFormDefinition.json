@@ -82,7 +82,7 @@
                 {
                   "name": "deployFSLogixBackupVault",
                   "type": "Microsoft.Common.CheckBox",
-                  "label": "Deploy FSLogix Backup Vault and Policy",
+                  "label": "Deploy FSLogix Recovery Services vault and Policy",
                   "defaultValue": false
                 }
               ]
@@ -92,7 +92,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Optionally deploy one regional Recovery Services vault and Azure Files snapshot backup policy for FSLogix profile storage. The vault is shared by pooled host pools and standalone FSLogix storage deployments. Profile snapshots remain in each storage account; the vault stores backup policy and scheduling metadata."
+                "text": "Optionally deploy one regional Recovery Services vault and Azure Files snapshot backup policy for FSLogix profile storage. The vault is shared by pooled host pools and standalone FSLogix storage deployments. Profile snapshots remain in each storage account; the Recovery Services vault stores backup policy and scheduling metadata. Key Vaults are separate resources for keys and secrets."
               }
             },
             {
@@ -350,7 +350,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Configure private endpoints for deployed Key Vaults and the optional FSLogix backup vault. Recovery Services private endpoints also require the Azure Backup, Blob, and Queue Private DNS zones."
+                "text": "Configure private endpoints for deployed Key Vaults and the optional FSLogix Recovery Services vault. Recovery Services private endpoints also require the Azure Backup, Blob, and Queue Private DNS zones."
               }
             },
             {
@@ -491,7 +491,7 @@
             {
               "name": "backupNetworking",
               "type": "Microsoft.Common.Section",
-              "label": "Backup Vault Network Access",
+              "label": "Recovery Services vault Network Access",
               "visible": "[equals(steps('operations').resources.deployFSLogixBackupVault, true)]",
               "elements": [
                 {
@@ -573,7 +573,7 @@
                   "name": "privateEndpointSubnet",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Private Endpoint Subnet",
-                  "toolTip": "Select the shared subnet for newly deployed Key Vault and Recovery Services private endpoints. Must not have any service delegations.",
+                  "toolTip": "Select the shared subnet for newly deployed Key Vault and Recovery Services vault private endpoints. Must not have any service delegations.",
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(empty(filter(steps('operations').networkSection.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"Select an available subnet\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}'))))]"
@@ -604,11 +604,11 @@
                   "name": "keyVaultPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
                   "visible": "[and(equals(steps('operations').permittedIPsSection.scenario, 'Private'), equals(steps('operations').permittedIPsSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)))]",
-                  "label": "Key Vault Private DNS Zone",
+                  "label": "Azure Key Vault (vault)",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore')), (zone) => zone.name))))]",
-                  "toolTip": "Select the Private DNS Zone for Key Vault (privatelink.vaultcore.azure.net or privatelink.vaultcore.usgovcloudapi.net for Azure Government).",
+                  "toolTip": "Key Vault. Azure Commercial: privatelink.vaultcore.azure.net; Azure Government: privatelink.vaultcore.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
@@ -618,7 +618,8 @@
                   "name": "azureBackupPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
                   "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), equals(steps('operations').backupNetworking.scenario, 'Private'))]",
-                  "label": "Azure Backup Private DNS Zone",
+                  "label": "Azure Backup (AzureBackup)",
+                  "toolTip": "Recovery Services vault backup. Azure Commercial: privatelink.{regionCode}.backup.windowsazure.com; Azure Government: privatelink.{regionCode}.backup.windowsazure.us. Select the existing zone for the target cloud.",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
@@ -631,7 +632,8 @@
                   "name": "azureBlobPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
                   "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), equals(steps('operations').backupNetworking.scenario, 'Private'))]",
-                  "label": "Azure Blob Private DNS Zone",
+                  "label": "Storage account (blob)",
+                  "toolTip": "Blob Storage, also used by Azure Backup and Disk Access. Azure Commercial: privatelink.blob.core.windows.net; Azure Government: privatelink.blob.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
@@ -644,7 +646,8 @@
                   "name": "azureQueuePrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
                   "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), equals(steps('operations').backupNetworking.scenario, 'Private'))]",
-                  "label": "Azure Queue Private DNS Zone",
+                  "label": "Storage account (queue)",
+                  "toolTip": "Queue Storage, also used by Azure Backup. Azure Commercial: privatelink.queue.core.windows.net; Azure Government: privatelink.queue.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
@@ -1158,14 +1161,14 @@
                 {
                   "name": "feedPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Workspace Feed Private DNS Zone",
+                  "label": "Azure Virtual Desktop (feed)",
                   "multiLine": true,
                   "visible": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint)]",
                   "constraints": {
                     "required": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint)]",
                     "allowedValues": "[map(steps('avdControlPlane').privateDns.privateDnsZonesApi.value, (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":{\"id\":\"', zone.id, '\",\"name\":\"', zone.name, '\"}}')))]"
                   },
-                  "toolTip": "Select the private DNS zone used by the workspace feed endpoint."
+                  "toolTip": "AVD workspace feed. Azure Commercial: privatelink.wvd.microsoft.com; Azure Government: privatelink.wvd.azure.us. Select the existing zone for the target cloud."
                 },
                 {
                   "name": "reuseFeedPrivateDnsZoneForGlobalFeed",
@@ -1178,14 +1181,14 @@
                 {
                   "name": "globalPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Global-Feed Private DNS Zone",
+                  "label": "Azure Virtual Desktop (global)",
                   "multiLine": true,
                   "visible": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').globalFeed.manageGlobalWorkspace, not(steps('avdControlPlane').privateDns.reuseFeedPrivateDnsZoneForGlobalFeed))]",
                   "constraints": {
                     "required": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').globalFeed.manageGlobalWorkspace, not(steps('avdControlPlane').privateDns.reuseFeedPrivateDnsZoneForGlobalFeed))]",
                     "allowedValues": "[map(steps('avdControlPlane').privateDns.privateDnsZonesApi.value, (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":{\"id\":\"', zone.id, '\",\"name\":\"', zone.name, '\"}}')))]"
                   },
-                  "toolTip": "Select the private DNS zone used by the global feed discovery endpoint."
+                  "toolTip": "AVD initial feed discovery. Azure Commercial: privatelink-global.wvd.microsoft.com; Azure Government: privatelink-global.wvd.azure.us. Select the existing zone for the target cloud."
                 }
               ]
             }
@@ -1782,7 +1785,7 @@
                   "type": "Microsoft.Common.TextBox",
                   "label": "Recovery Services Vaults abbreviation",
                   "defaultValue": "rsv",
-                  "toolTip": "Abbreviation substituted for the Resource Type component in the shared FSLogix backup vault name.",
+                  "toolTip": "Abbreviation substituted for the Resource Type component in the shared FSLogix Recovery Services vault name.",
                   "visible": "[and(steps('operations').resources.deployFSLogixBackupVault, or(equals(steps('tagsAndNaming').naming.component1, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component2, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component3, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component4, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component5, 'resourceType'), equals(steps('tagsAndNaming').naming.component6, 'resourceType')))))))]",
                   "constraints": {
                     "required": true,

@@ -66,7 +66,7 @@ Describe 'Shared Services resource-oriented networking' {
         $networkingSections = @($operations.elements | Where-Object {
             $_.type -eq 'Microsoft.Common.Section' -and $_.name -in @('permittedIPsSection', 'backupNetworking', 'networkSection')
         })
-        @($networkingSections.label) | Should -Be @('Key Vault Network Access', 'Backup Vault Network Access', 'Shared Private Endpoint Placement')
+        @($networkingSections.label) | Should -Be @('Key Vault Network Access', 'Recovery Services vault Network Access', 'Shared Private Endpoint Placement')
         $operations.elements.name | Should -Not -Contain 'paasConnectivity'
         $operations.elements.name | Should -Not -Contain 'privateDnsSection'
         foreach ($section in @($access, $backup)) {

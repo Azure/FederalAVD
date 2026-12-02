@@ -267,7 +267,7 @@ different subsets.
 | --- | --- | --- |
 | `keyManagementDisks` | Platform-managed, CMK, or supported double-encryption mode | Customer key control, authorization conditions, and enabled disk policies; Confidential VM restrictions apply |
 | `keyManagementStorage` | Platform-managed or CMK, with optional HSM protection | Storage key-control requirements and applicable policies |
-| `keyManagementRecoveryServicesVault` | Platform-managed or CMK, with optional HSM protection | Personal VM backup vault; assess snapshot-tier data and metadata separately |
+| `keyManagementRecoveryServicesVault` | Platform-managed or CMK, with optional HSM protection | Personal VM Recovery Services vault; assess snapshot-tier data and metadata separately |
 | `storagePublicNetworkAccess`, `keyVaultPublicNetworkAccess`, `backupPublicNetworkAccess`, service endpoint flags | Secure default: public access Disabled and new PaaS private endpoints enabled | Advanced restrictions are configured through the same Host Pool entry's independent IP/subnet, endpoint and placement parameters |
 | `operationsPrivateEndpointSubnetResourceId`, `hostPoolResourcesPrivateEndpointSubnetResourceId` | Common placement defaults; the Portal supplies one selection | Each active new endpoint requires its service-specific subnet or common default; AVD placement remains independent |
 | Applicable `azure*PrivateDnsZoneResourceId` inputs | Existing namespace-specific zone IDs | Client resolution, zone links, and resolver configuration; Backup zone required when integration is enabled, otherwise externally managed DNS is required |

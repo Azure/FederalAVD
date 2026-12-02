@@ -626,7 +626,7 @@ param keyManagementRecoveryServicesVault string = 'PlatformManaged'
 @description('Enable Personal VM backup or pooled new Azure Files share snapshot backup.')
 param recoveryServices bool = false
 
-@description('Backup vault redundancy, independent of storage-account redundancy.')
+@description('Recovery Services vault redundancy, independent of storage-account redundancy.')
 @allowed(['LocallyRedundant', 'ZoneRedundant', 'GeoRedundant'])
 param recoveryServicesVaultStorageRedundancy string = 'LocallyRedundant'
 
@@ -635,10 +635,10 @@ param recoveryServicesVaultStorageRedundancy string = 'LocallyRedundant'
 @maxValue(365)
 param backupRetentionDays int = 30
 
-@description('Existing VM backup vault ID; used when recoveryServices is true.')
+@description('Existing VM Recovery Services vault ID; used when recoveryServices is true.')
 param existingVmBackupVaultResourceId string = ''
 
-@description('Existing Azure Files backup vault ID; see README enrollment conditions.')
+@description('Existing Azure Files Recovery Services vault ID; see README enrollment conditions.')
 param existingFilesBackupVaultResourceId string = ''
 
 @description('Name of the Azure Files backup policy in the existing shared Recovery Services vault.')
@@ -694,7 +694,7 @@ param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 @description('New credential/encryption vault public access, independent of private endpoints.')
 param keyVaultPublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 
-@description('Public access for new Backup vaults; no IP/subnet firewall is supported.')
+@description('Public access for new Recovery Services vaults; no IP/subnet firewall is supported.')
 param backupPublicNetworkAccess 'Disabled' | 'Enabled' = 'Disabled'
 
 @description('Public IPv4 addresses/CIDRs allowed on new Azure Files accounts.')

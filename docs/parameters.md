@@ -294,11 +294,25 @@ Keep remote Cloud Cache arrays separate and preserve role/shard ordering. Prepar
 initialization access, and session-host connectivity before consumption; adoption does not
 silently authorize a host subnet.
 
+Recovery Services vaults (`Microsoft.RecoveryServices/vaults`) manage backups. Key Vaults
+(`Microsoft.KeyVault/vaults`) store credentials and encryption keys; they are separate resource
+types. Existing parameter names containing `BackupVault` remain unchanged for compatibility.
+
+Private DNS selectors use the service/subresource names from Microsoft's
+[private endpoint DNS reference](https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns).
+In particular, the Recovery Services vault's DNS service is **Azure Backup (AzureBackup)**, not
+Key Vault. **Azure Key Vault (vault)** uses the separate `privatelink.vaultcore.*` zone.
+Storage `file`, `blob`, and `queue` zones remain distinct; Azure Backup also uses Blob and Queue.
+AVD `connection` and `feed` share one zone, while `global` uses a separate zone. Tooltips show the
+documented Azure Commercial and Government names; the submitted value remains the existing zone's
+resource ID, not its label or a hard-coded suffix. Other clouds retain their existing selection
+and deployment behavior.
+
 | Input | Standard | Automated |
 | --- | --- | --- |
 | Public access for new Storage | `storagePublicNetworkAccess`: `Disabled` (default), `EnabledWithRestrictions`, or `Enabled` | Same |
 | Public access for new Key Vaults | `keyVaultPublicNetworkAccess`: same modes, default `Disabled` | Same |
-| Public access for new Backup vaults | `backupPublicNetworkAccess`: `Disabled` (default) or `Enabled`; no IP/subnet firewall | Same |
+| Public access for new Recovery Services vaults | `backupPublicNetworkAccess`: `Disabled` (default) or `Enabled`; no IP/subnet firewall | Same |
 | Azure Files allowed public IPs/CIDRs | `storagePermittedIPs`: `[]` | Same |
 | Key Vault allowed public IPs/CIDRs | `keyVaultPermittedIPs`: `[]` | Same |
 | Azure Files allowed source subnets | `storageServiceEndpointSubnetResourceIds`: `[]` | Same |
@@ -328,7 +342,7 @@ It also exports `backupPrivateDnsZoneIntegration: false`; Backup private endpoin
 enabled without a DNS zone group. All required DNS records must then be managed externally.
 CLI defaults retain `backupPrivateDnsZoneIntegration: true`, requiring a Backup zone for new
 Backup endpoints unless explicitly opted out. Standard Backup and Disk Access use the same Blob zone input.
-Disk Access retains the Personal-host-pool plus backup workflow, including adopted backup vaults.
+Disk Access retains the Personal-host-pool plus backup workflow, including adopted Recovery Services vaults.
 Automated has no Disk Access endpoint workflow; its managed-disk deny-export policy is separate.
 
 With external DNS, configure and maintain all required records before using the endpoints.
@@ -534,7 +548,7 @@ Both forms select one PaaS VNet/subnet from the Hosts subscription and region wh
 private endpoints need it. The selection populates `operationsPrivateEndpointSubnetResourceId`
 for Key Vault/Backup and the Standard `hostPoolResourcesPrivateEndpointSubnetResourceId` or
 Automated `fslogixPrivateEndpointSubnetResourceId` for Storage. Standard Disk Access also uses
-the host-pool-resource subnet, including when its Backup vault is adopted.
+the host-pool-resource subnet, including when its Recovery Services vault is adopted.
 
 One PaaS DNS subscription serves namespace-specific zone selectors. PaaS DNS integration is
 independent of AVD DNS integration. The checkbox controls all PaaS namespaces, including Backup;
@@ -810,7 +824,7 @@ Backup, AVD connectivity, and adopted resources retain their independent setting
 
 Image Management and FSLogix Storage put the connectivity selector first in one **Storage Network
 Access** section, with conditional private placement, DNS, and service-endpoint subnets beneath
-it. Shared Services separates **Key Vault Network Access**, **Backup Vault Network Access**, and
+it. Shared Services separates **Key Vault Network Access**, **Recovery Services vault Network Access**, and
 **Shared Private Endpoint Placement**. Its Recovery Services vault offers only Private and
 Public choices, not Storage-style IP/subnet allowlists.
 
@@ -992,7 +1006,7 @@ The tables below are a quick developer reference for which parameters to set. Al
 | **CP-6** Alternate Storage Site — personal VM backup | `hostpool.bicep` | `recoveryServicesVaultStorageRedundancy` | `LocallyRedundant` | `GeoRedundant` |
 | **SI-3 / IA-3** Trusted Launch / integrity | `hostpool.bicep` | `securityType` | `TrustedLaunch` | `TrustedLaunch` ✅ *(already default)* |
 
-> **RSV CMK with private endpoints:** CMK on the personal host pool VM backup vault is fully compatible with `deployBackupAndDiskPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) — SC-28 and SC-7 are satisfied simultaneously with no trade-off. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so CMK on that vault has low security value. See [BCDR Guide — Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) for full details.
+> **RSV CMK with private endpoints:** CMK on the personal host pool VM Recovery Services vault is fully compatible with `deployBackupAndDiskPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) — SC-28 and SC-7 are satisfied simultaneously with no trade-off. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so CMK on that vault has low security value. See [BCDR Guide — Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) for full details.
 
 > **Encryption At Host vs. CMK disk encryption:** `encryptionAtHost = true` encrypts the VM's temp disk and OS/data disk caches at the physical host before data reaches Azure Storage. It is a valuable supplemental control but is **not** listed as a compliant path for IL5 storage isolation in the [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#disk-encryption-for-virtual-machines). The IL5-compliant approach is **Server-Side Encryption with Customer-Managed Keys via a Disk Encryption Set**, which is exactly what `keyManagementDisks = 'CustomerManagedHSM'` applies. EAH and SSE+CMK are complementary — use both.
 

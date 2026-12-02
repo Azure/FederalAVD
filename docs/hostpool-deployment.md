@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 > **🔧 Technical Reference:** [Host Pool Template Documentation](../deployments/hostpools/README.md) - Complete parameter catalog and advanced scenarios
 
@@ -29,7 +29,7 @@ Storage/Key Vault/Backup access policies, IP/subnet allowlists and endpoint/plac
 then deploy and redeploy the same template with that file. No standalone predeployment is needed
 solely for advanced networking. The form retains Private, Restricted subnet-only, and discouraged
 unrestricted Public presets.
-Restricted disables new Backup vault public access without adding vault private endpoints; see
+Restricted disables new Recovery Services vault public access without adding vault private endpoints; see
 the [Quick Start presets and Backup guidance](quick-start.md#choose-production-paas-connectivity).
 Use the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) for a separate/shared
 resource lifecycle. For add-on-owned storage, pass its Profile and
@@ -422,7 +422,7 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
 
 #### Zero Trust / Security Configuration
 
-> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription. Restricted requires existing service-endpoint subnets for new Storage; Key Vault client subnets are optional, with public access disabled when none are supplied. It disables new Backup vault public access without creating vault private endpoints. Public is a discouraged last resort. Restricted/Public hide private PaaS placement and DNS. For IP rules or independent service policies, edit the service-specific inputs in the exported parameter file and redeploy this same template. AVD Private Link stays independent. Secrets Key Vault controls remain in **Identity -> Credentials**. See [networking inputs](parameters.md#standard-host-pool-networking).
+> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription. Restricted requires existing service-endpoint subnets for new Storage; Key Vault client subnets are optional, with public access disabled when none are supplied. It disables new Recovery Services vault public access without creating vault private endpoints. Public is a discouraged last resort. Restricted/Public hide private PaaS placement and DNS. For IP rules or independent service policies, edit the service-specific inputs in the exported parameter file and redeploy this same template. AVD Private Link stays independent. Secrets Key Vault controls remain in **Identity -> Credentials**. See [networking inputs](parameters.md#standard-host-pool-networking).
 
 ```json
 {

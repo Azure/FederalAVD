@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "5755296913355146578"
+      "templateHash": "17415566606840551215"
     }
   },
   "definitions": {
@@ -1677,7 +1677,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Existing shared FSLogix Recovery Services vault resource ID. When supplied, no backup vault or policy is created."
+        "description": "Optional. Existing shared FSLogix Recovery Services vault resource ID. When supplied, no Recovery Services vault or policy is created."
       }
     },
     "existingFSLogixBackupPolicyName": {
@@ -1714,7 +1714,7 @@
       "type": "bool",
       "defaultValue": "[parameters('privateEndpoint')]",
       "metadata": {
-        "description": "Optional. Deploy a private endpoint for a newly created Backup vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true)."
+        "description": "Optional. Deploy a private endpoint for a newly created Recovery Services vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true)."
       }
     },
     "backupPublicNetworkAccess": {
@@ -1725,28 +1725,28 @@
       ],
       "defaultValue": "[if(parameters('backupPrivateEndpoint'), 'Disabled', 'Enabled')]",
       "metadata": {
-        "description": "Optional. Public access for a newly created Backup vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists."
+        "description": "Optional. Public access for a newly created Recovery Services vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists."
       }
     },
     "azureBackupPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Resource ID of the Azure Backup private DNS zone used by the FSLogix backup vault private endpoint."
+        "description": "Conditional. Resource ID of the Azure Backup private DNS zone used by the FSLogix Recovery Services vault private endpoint."
       }
     },
     "azureBlobPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Resource ID of the Azure Blob private DNS zone used by the FSLogix backup vault private endpoint."
+        "description": "Conditional. Resource ID of the Azure Blob private DNS zone used by the FSLogix Recovery Services vault private endpoint."
       }
     },
     "azureQueuePrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Resource ID of the Azure Queue private DNS zone used by the FSLogix backup vault private endpoint."
+        "description": "Conditional. Resource ID of the Azure Queue private DNS zone used by the FSLogix Recovery Services vault private endpoint."
       }
     },
     "tags": {
@@ -6838,9 +6838,9 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "18384378038414754992"
+              "templateHash": "15499534620677939271"
             },
-            "name": "FSLogix Azure Files backup vault",
+            "name": "FSLogix Azure Files Recovery Services vault",
             "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
           },
           "parameters": {
