@@ -51,16 +51,35 @@ Downloads and executes an artifact during image or session-host provisioning.
 
 ## FSLogix Storage Configuration
 
+The storage helpers omit routine progress banners, configuration dumps, and success summaries
+to limit embedded template size. Exceptions, contextual failure messages, retry/fallback
+diagnostics, and existing transcript logging remain. This does not change Run Command sequencing.
+
 ### [Configure-StorageAccountforADDS.ps1](Configure-StorageAccountforADDS.ps1)
 
 Configures Azure Files storage accounts for Active Directory Domain Services authentication.
 
 - **Used by:** Shared FSLogix orchestration consumed by host pools and the FSLogix Storage add-on
-- **Parameters:** Domain join credentials and domain information, Kerberos encryption type,
+- **Parameters:** Domain join credentials and domain information, `KerberosEncryptionType` (accepts
+  only `AES256`, also the default),
   storage account naming and indexing values, Azure endpoint values, subscription ID, and managed
   identity client ID
 - **Behavior:** Discovers an AD Web Services-capable domain controller, creates or updates storage
-  account computer objects, and configures Kerberos encryption and service principal names.
+  account computer objects, and configures AES256 Kerberos encryption and service principal names.
+  Direct script callers requesting `RC4` are no longer supported; existing Bicep callers already
+  pass `AES256`.
+
+The helper obtains or creates `kerb1` for the initial computer password, removes any existing
+computer object, creates its replacement in the requested OU (or the domain's default computer
+container), and patches the storage account's AD information. It then enables AES256 on the
+computer, regenerates **both** Kerberos keys, retrieves the new `kerb1`, and resets the computer
+password to that key. The initial key lookup and later rotation are different stages, not redundant
+requests. Preserve their order and failure propagation.
+
+[AD DS lifecycle tests](../../../tests/FSLogix.ADDSAuthentication.Tests.ps1) mock domain and Azure
+operations to check those stages, missing keys, existing accounts, indexed Profile/Office accounts,
+and failures. They do not prove live domain permissions, replication, or Azure Files authentication;
+validate those with a representative AD DS deployment.
 
 ### [Configure-StorageAccountforEntraHybrid.ps1](Configure-StorageAccountforEntraHybrid.ps1)
 
@@ -71,6 +90,7 @@ Configures Azure Files storage accounts for Microsoft Entra Kerberos hybrid auth
   naming and indexing values, Azure endpoint values, subscription ID, and managed identity client ID
 - **Behavior:** Discovers an AD Web Services-capable domain controller and configures Azure Files
   identity-based authentication with domain information.
+  `StorageSuffix` remains accepted for caller compatibility but is not needed by this ARM operation.
 
 ### [Update-StorageAccountApplicationManifest.ps1](Update-StorageAccountApplicationManifest.ps1)
 
@@ -113,7 +133,9 @@ Sets NTFS permissions on Azure Files shares used by FSLogix.
 - **Parameters:** Domain credentials and domain name, shares, sharding settings, storage account
   naming and indexing values, storage suffix, managed identity client ID, and user groups
 - **Behavior:** Resolves AD groups through an explicitly selected domain controller or converts
-  Microsoft Entra object IDs to SIDs for cloud-only identity, mounts each share, and applies ACLs.
+  Microsoft Entra object IDs to SIDs for cloud-only identity, then applies share-root permissions
+  through the Azure Files REST API. The function-local HTTPS endpoint remains the managed-identity
+  token audience and REST base URL; a UNC path is not required.
 
 ### [Set-NtfsPermissionsNetApp.ps1](Set-NtfsPermissionsNetApp.ps1)
 
@@ -123,6 +145,37 @@ Sets NTFS permissions on Azure NetApp Files volumes used by FSLogix.
 - **Parameters:** `AdminGroupNames`, `Shares`, domain join credentials, `NetAppServers`,
   `UserGroupNames`
 - **Behavior:** Mounts the SMB volumes and applies the requested administrator and user ACLs.
+
+### Offline validation
+
+Run from the repository root:
+
+```powershell
+Import-Module Pester -RequiredVersion 5.7.1
+$result = Invoke-Pester -Path tests\FSLogix.ADDSAuthentication.Tests.ps1,tests\FSLogix.StorageHelperScripts.Tests.ps1,tests\FSLogix.StorageApplicationShards.Tests.ps1,tests\FSLogix.ContainerConfiguration.Tests.ps1,tests\FSLogix.RunCommandSequencing.Tests.ps1 -Output Normal -PassThru
+if ($result.Result -ne 'Passed') { throw 'Storage helper regression tests failed.' }
+```
+
+These six storage scripts are embedded in all four entries below. After editing a shared script,
+regenerate and check each consumer; this is generated-only synchronization, not permission to
+change its source contracts or Portal form:
+
+```powershell
+$entries = @(
+    'deployments\hostpools\hostpool.bicep'
+    'deployments\automatedHostPools\automatedHostPool.bicep'
+    'deployments\add-ons\fslogixStorage\main.bicep'
+    'deployments\hostpoolPoc\hostpoolPoc.bicep'
+)
+foreach ($entry in $entries) {
+    az bicep build --file $entry --outfile ([IO.Path]::ChangeExtension($entry, '.json')) --only-show-errors
+    if ($LASTEXITCODE -ne 0) { throw "Build failed: $entry" }
+    & .github\skills\federalavd-bicep-maintenance\scripts\Test-BicepArmSync.ps1 -BicepPath $entry
+}
+$result = Invoke-Pester -Path tests\TemplateSpecs.Tests.ps1,tests\HostPool.OrchestratorSize.Tests.ps1 -Output Normal -PassThru
+if ($result.Result -ne 'Passed') { throw 'Template packaging or size tests failed.' }
+git diff --check
+```
 
 ## Deployment Helper Cleanup
 
