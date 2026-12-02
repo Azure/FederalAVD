@@ -39,7 +39,8 @@ to preserve relative-link origin. Pre-existing relative template links are rejec
 Before any Azure writes, every selected package and eligible retry is serialized and size-checked,
 including the main template, all linked artifacts, Portal form, and location
 envelope. A 16,384-byte safety reserve is included in the 2,000,000-byte budget.
-Exceeding that budget stops publication; output reports savings and headroom.
+Exceeding that budget stops publication. Each result reports the name/version,
+packaging, checked size, and headroom together. Use -Verbose for candidate sizes.
 Offline checks do not prove Azure service acceptance or deployment compatibility.
 
 See docs\design.md, sections Generated-template size budgets and Deduplicated
@@ -609,6 +610,7 @@ function Publish-TemplateSpec {
 
     Invoke-TemplateSpecPut -Path "$($ResourceId)?api-version=2021-05-01" -Payload $ParentPayload
     $versionPath = "$ResourceId/versions/$($Version)?api-version=2021-05-01"
+    $retriedWithDeduplication = $false
     try {
         Invoke-TemplateSpecPut -Path $versionPath -Payload $VersionPayload
     }
@@ -616,12 +618,15 @@ function Publish-TemplateSpec {
         if ([string]::IsNullOrEmpty($DeduplicatedRetryPayload) -or -not (Test-TemplateSpecSizeError -ErrorRecord $_)) {
             throw
         }
-        Write-Warning "Inline publication of '$ResourceId/versions/$Version' exceeded Azure's size limit despite passing offline checks. Retrying once with preflighted linked-artifact deduplication. Original error: $($_.Exception.Message)"
+        Write-Warning "Inline publication of '$($ResourceId.Split('/')[-1])/$Version' exceeded Azure's size limit. Retrying once with preflighted linked-artifact deduplication. Original error: $($_.Exception.Message)"
         Write-Warning 'Linked artifacts can prevent deployment-history Portal Redeploy. Deploy again from the original Template Spec version if needed.'
         Invoke-TemplateSpecPut -Path $versionPath -Payload $DeduplicatedRetryPayload
+        $retriedWithDeduplication = $true
     }
+    return $retriedWithDeduplication
 }
 
+Write-Output "Preparing Template Spec packages for '$Location'..."
 Import-Module Az.Resources -ErrorAction Stop
 $Context = Get-AzContext
 If ($null -eq $Context) {
@@ -679,7 +684,6 @@ $resourceGroupTypeCode = [string](Get-ObjectPropertyValue -InputObject $resource
 $templateSpecTypeCode = [string](Get-ObjectPropertyValue -InputObject $resourceTypeCodes -PropertyName 'templateSpecs' -DefaultValue $resourceAbbreviations.templateSpecs)
 
 if ([string]::IsNullOrWhiteSpace($ResourceGroupName)) {
-    Write-Output 'Resource Group Name not provided. Using naming convention with purpose operations'
     $ResourceGroupName = New-ConventionName `
         -Components $components `
         -Delimiter $delimiter `
@@ -690,8 +694,8 @@ if ([string]::IsNullOrWhiteSpace($ResourceGroupName)) {
         -Environment $environment `
         -Freeform1 $freeform1 `
         -Freeform2 $freeform2
-    Write-Output "Resource Group Name: $ResourceGroupName"
 }
+Write-Verbose "Resource group: $ResourceGroupName"
 
 # Build collection of template specs to create
 $templateSpecs = @()
@@ -808,23 +812,13 @@ foreach ($templateSpec in $templateSpecs) {
     }
     $package = New-DeduplicatedTemplateSpecPackage -TemplateFile $templateSpec.TemplateFile -FormFile $templateSpec.UiFormDefinition -Location $Location
     $publication = Get-TemplateSpecPublicationPlan -Package $package -Location $Location
-    $templateSpec.PublicationPayload = $publication.Payload
-    $templateSpec.DeduplicatedRetryPayload = $publication.DeduplicatedRetryPayload
+    $templateSpec.Publication = $publication
+    $templateSpec.DeduplicatedPayloadBytes = $package.PayloadBytes
+    $templateSpec.DeduplicatedArtifactCount = $package.Artifacts.Count
     $budgetedBytes = $publication.PayloadBytes + 16384
-    Write-Output "$($templateSpec.DisplayName) publication size check:"
-    Write-Output ("  Filtered inline: {0:N0} bytes; deduplicated candidate: {1:N0} bytes; potential savings: {2:N0} bytes." -f $package.OriginalPayloadBytes, $package.PayloadBytes, ($package.OriginalPayloadBytes - $package.PayloadBytes))
-    Write-Output ("  Selected packaging: {0}; linked artifacts: {1}. The measured request includes every artifact and the Portal form." -f $publication.Packaging, $publication.ArtifactCount)
-    Write-Output '  Reserved safety margin: 16,384 bytes (16 KiB; not appended to the template).'
+    Write-Verbose ("{0}: filtered inline {1:N1} KB; deduplicated candidate {2:N1} KB; savings {3:N1} KB." -f $templateSpec.DisplayName, ($package.OriginalPayloadBytes / 1000), ($package.PayloadBytes / 1000), (($package.OriginalPayloadBytes - $package.PayloadBytes) / 1000))
     if ($budgetedBytes -gt 2000000) {
-        throw "$($templateSpec.DisplayName): complete request plus safety reserve is $budgetedBytes bytes, exceeding the 2,000,000-byte budget. Nothing has been published."
-    }
-    if ($publication.Packaging -eq 'Deduplicated') {
-        Write-Warning "$($templateSpec.DisplayName) requires linked-artifact packaging to fit the size budget. Deployment-history Portal Redeploy may not resolve artifacts; deploy again from this Template Spec version if needed."
-    }
-    $remainingBytes = 2000000 - $budgetedBytes
-    Write-Output ("  Total checked: {0:N0} / 2,000,000 bytes; remaining headroom: {1:N0} bytes." -f $budgetedBytes, $remainingBytes)
-    if ($remainingBytes -le 200000) {
-        Write-Warning ("{0} is approaching the Template Spec size limit: {1:N0} / 2,000,000 bytes checked; {2:N0} bytes remaining ({3:N1}%). Includes the 16,384-byte safety reserve." -f $templateSpec.DisplayName, $budgetedBytes, $remainingBytes, ($remainingBytes / 2000000 * 100))
+        throw ("{0}: complete request plus safety reserve is {1:N3} KB, exceeding the 2,000 KB budget. Nothing has been published." -f $templateSpec.DisplayName, ($budgetedBytes / 1000))
     }
     $templateSpecWorkload = if (-not $namingConventionSupplied -and $templateSpec.PreserveLegacyWithoutWorkload) { '' } else { $workload }
     $templateSpec.Name = New-ConventionName `
@@ -886,17 +880,37 @@ foreach ($templateSpec in $templateSpecs) {
     }
     $resourceId = '/subscriptions/{0}/resourceGroups/{1}/providers/Microsoft.Resources/templateSpecs/{2}' -f `
         $Context.Subscription.Id, [Uri]::EscapeDataString($ResourceGroupName), [Uri]::EscapeDataString($templateSpec.Name)
+    $publication = $templateSpec.Publication
+    if ($publication.Packaging -eq 'Deduplicated') {
+        Write-Warning "$($templateSpec.Name)/$version requires linked-artifact packaging. Deployment-history Portal Redeploy may not resolve artifacts; deploy again from this Template Spec version if needed."
+    }
+    $status = if ($WhatIfPreference) { 'Preview' } else { 'Skipped' }
     if ($PSCmdlet.ShouldProcess("$($templateSpec.Name)/$version", "Publish Template Spec in $cloud")) {
-        Publish-TemplateSpec -ResourceId $resourceId -Version $version `
-            -ParentPayload (ConvertTo-Json -InputObject $parent -Depth 100) -VersionPayload $templateSpec.PublicationPayload `
-            -DeduplicatedRetryPayload $templateSpec.DeduplicatedRetryPayload
+        $retriedWithDeduplication = Publish-TemplateSpec -ResourceId $resourceId -Version $version `
+            -ParentPayload (ConvertTo-Json -InputObject $parent -Depth 100) -VersionPayload $publication.Payload `
+            -DeduplicatedRetryPayload $publication.DeduplicatedRetryPayload
+        if ($retriedWithDeduplication) {
+            $publication.Packaging = 'Deduplicated'
+            $publication.PayloadBytes = $templateSpec.DeduplicatedPayloadBytes
+            $publication.ArtifactCount = $templateSpec.DeduplicatedArtifactCount
+        }
         $publishedCount++
-        Write-Output "Published $($templateSpec.DisplayName): $resourceId/versions/$version"
+        $status = 'Published'
+    }
+    $budgetedBytes = $publication.PayloadBytes + 16384
+    $remainingBytes = 2000000 - $budgetedBytes
+    $packaging = $publication.Packaging
+    if ($publication.ArtifactCount -gt 0) {
+        $packaging += " ($($publication.ArtifactCount) linked)"
+    }
+    Write-Output ("{0} {1}/{2} | {3} | {4:N1}/2,000 KB checked; {5:N1} KB free." -f $status, $templateSpec.Name, $version, $packaging, ($budgetedBytes / 1000), ($remainingBytes / 1000))
+    if ($remainingBytes -le 200000) {
+        Write-Warning "$($templateSpec.Name)/$version is approaching the Template Spec size limit (10% headroom or less)."
     }
 }
 if ($WhatIfPreference) {
     Write-Output 'WhatIf complete. No resources were created or published.'
 }
 else {
-    Write-Output "Published $publishedCount Template Spec version(s) in '$ResourceGroupName'. Test Portal rendering and actual deployments before production use."
+    Write-Output "Published $publishedCount Template Spec version(s) in '$ResourceGroupName'."
 }

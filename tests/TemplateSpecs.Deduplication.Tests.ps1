@@ -349,8 +349,9 @@ Describe 'Explicit cloud-context Template Spec publication' {
             -TemplateFile (Join-Path $repoRoot 'deployments\hostpools\hostpool.json') `
             -FormFile (Join-Path $repoRoot 'deployments\hostpools\uiFormDefinition.json') -Location usgovvirginia
         $payload = Get-DeduplicatedTemplateSpecPayload $package usgovvirginia
-        Publish-TemplateSpec -ResourceId '/subscriptions/test/resourceGroups/rg/providers/Microsoft.Resources/templateSpecs/spec' `
+        $retried = Publish-TemplateSpec -ResourceId '/subscriptions/test/resourceGroups/rg/providers/Microsoft.Resources/templateSpecs/spec' `
             -Version '2.0.0' -ParentPayload '{}' -VersionPayload $payload
+        $retried | Should -BeFalse
         $script:putCalls.Count | Should -Be 2
         $script:putCalls[1].Payload | Should -Be $payload
         $script:putCalls[1].Path | Should -Be '/subscriptions/test/resourceGroups/rg/providers/Microsoft.Resources/templateSpecs/spec/versions/2.0.0?api-version=2021-05-01'
@@ -414,8 +415,9 @@ Describe 'Explicit cloud-context Template Spec publication' {
             [pscustomobject]@{ StatusCode = 201; Content = '{}' }
         }
         $warnings = @()
-        Publish-TemplateSpec -ResourceId '/subscriptions/test/spec' -Version '2.0.0' -ParentPayload '{}' `
+        $retried = Publish-TemplateSpec -ResourceId '/subscriptions/test/spec' -Version '2.0.0' -ParentPayload '{}' `
             -VersionPayload '{"inline":true}' -DeduplicatedRetryPayload '{"linked":true}' -WarningVariable warnings
+        $retried | Should -BeTrue
         $script:putCalls.Count | Should -Be 3
         $script:putCalls[1].Payload | Should -Be '{"inline":true}'
         $script:putCalls[2].Payload | Should -Be '{"linked":true}'
@@ -519,6 +521,7 @@ $global:RestCalls = [System.Collections.Generic.List[object]]::new()
 $global:ResourceGroupCreates = 0
 $global:CreatedResourceGroup = $null
 $global:SpecReads = 0
+$global:OpeningMessageSeen = $false
 $root = Split-Path -Parent (Split-Path -Parent $PublisherPath)
 $abbreviations = Get-Content -Raw (Join-Path $root 'deployments\shared\data\resourceAbbreviations.json') | ConvertFrom-Json
 $global:SpecName = "$($abbreviations.templateSpecs)-avd-hostpool-va-dedup-test"
@@ -532,6 +535,7 @@ if ($Mode -eq 'CustomConvention') {
 }
 function global:Get-AzContext {
     [CmdletBinding()]param()
+    if (-not $global:OpeningMessageSeen) { throw 'Opening message missing before Azure initialization' }
     [pscustomobject]@{
         Environment = [pscustomobject]@{ Name = 'AzureUSGovernment' }
         Subscription = [pscustomobject]@{ Id = '00000000-0000-0000-0000-000000000000' }
@@ -610,7 +614,7 @@ function global:Invoke-AzRestMethod {
     [pscustomobject]@{ StatusCode = $status; Content = 'fixture response' }
 }
 $failure = $null
-$output = @()
+$output = [System.Collections.Generic.List[string]]::new()
 try {
     $arguments = @{
         ResourceGroupName = 'rg-test'
@@ -655,7 +659,12 @@ try {
             'SelectNull' { $arguments.AddOns = $null }
         }
     }
-    $output = @(& $PublisherPath @arguments)
+    & $PublisherPath @arguments | ForEach-Object {
+        $output.Add([string]$_)
+        if ($_ -eq "Preparing Template Spec packages for 'usgovvirginia'...") {
+            $global:OpeningMessageSeen = $true
+        }
+    }
 }
 catch {
     $failure = $_.Exception.Message
@@ -696,20 +705,23 @@ Write-Output ('RESULT:' + (ConvertTo-Json -InputObject $result -Depth 100 -Compr
         }
         else {
             $result.Failure | Should -BeNullOrEmpty
+            $result.Output[0] | Should -BeExactly "Preparing Template Spec packages for 'usgovvirginia'..."
         }
         @($result.RestCalls).Count | Should -Be ($ExpectedPurposes.Count * 2)
         $result.ResourceGroupCreates | Should -Be 0
+        @($result.Output | Where-Object { $_ -like 'Published * | *' }).Count | Should -Be $ExpectedPurposes.Count
         for ($i = 0; $i -lt $ExpectedPurposes.Count; $i++) {
             $result.RestCalls[$i * 2].Path | Should -Match "-$($ExpectedPurposes[$i])-va-dedup-test\?"
             $result.RestCalls[$i * 2 + 1].Path | Should -Match "-$($ExpectedPurposes[$i])-va-dedup-test/versions/"
             $payload = $result.RestCalls[$i * 2 + 1].Payload | ConvertFrom-Json -Depth 100
             $payload.properties.mainTemplate | Should -Not -BeNullOrEmpty
             $payload.properties.uiFormDefinition | Should -Not -BeNullOrEmpty
+            $result.Output[$i + 1] | Should -Match "^Published [^/]+-$($ExpectedPurposes[$i])-va-dedup-test/1\.0\.0 \| .+ \| [\d,]+\.\d/2,000 KB checked; [\d,]+\.\d KB free\.$"
         }
         if ($Mode -eq 'SelectWhatIf') {
             ($result.Output -join "`n") | Should -Match 'WhatIf complete. No resources were created or published.'
-            ($result.Output -join "`n") | Should -Match 'AVD Session Host Replacer publication size check'
-            ($result.Output -join "`n") | Should -Not -Match 'AVD Alerts publication size check'
+            ($result.Output -join "`n") | Should -Match 'Preview [^/]+-session-host-replacer-va-dedup-test/1\.0\.0 \|'
+            ($result.Output -join "`n") | Should -Not -Match 'Preview [^/]+-alerts-'
         }
     }
 
@@ -773,6 +785,19 @@ Write-Output ('RESULT:' + (ConvertTo-Json -InputObject $result -Depth 100 -Compr
         }
         else {
             $result.Failure | Should -BeNullOrEmpty
+            $result.Output[0] | Should -BeExactly "Preparing Template Spec packages for 'usgovvirginia'..."
+        }
+        ($result.Output -join "`n") | Should -Not -Match '/subscriptions/|publication size check|Reserved safety margin|Filtered inline:'
+        if (-not $result.Failure -and $ExpectedPuts -gt 0) {
+            $lastPut = $result.RestCalls[-1]
+            $segments = ($lastPut.Path -replace '\?.*$', '') -split '/'
+            $checkedBytes = [Text.Encoding]::UTF8.GetByteCount($lastPut.Payload) + 16384
+            $artifactCount = ($lastPut.Payload | ConvertFrom-Json -Depth 100).properties.linkedTemplates.Count
+            $packaging = if ($artifactCount -gt 0) { "Deduplicated ($artifactCount linked)" } else { 'Inline' }
+            $expected = "Published {0}/{1} | {2} | {3:N1}/2,000 KB checked; {4:N1} KB free." -f $segments[-3], $segments[-1], $packaging, ($checkedBytes / 1000), ((2000000 - $checkedBytes) / 1000)
+            $summaries = @($result.Output | Where-Object { $_ -like 'Published * | *' })
+            $summaries.Count | Should -Be 1
+            $summaries[0] | Should -BeExactly $expected
         }
         if ($ExpectedPuts -eq 2) {
             $parent = $result.RestCalls[0].Payload | ConvertFrom-Json
@@ -808,6 +833,8 @@ Write-Output ('RESULT:' + (ConvertTo-Json -InputObject $result -Depth 100 -Compr
         }
         if ($Mode -like 'WhatIf*') {
             ($result.Output -join "`n") | Should -Match 'WhatIf complete. No resources were created or published.'
+            ($result.Output -join "`n") | Should -Match 'Preview [^/]+/1\.0\.0 \| Inline \| [\d,]+\.\d/2,000 KB checked; [\d,]+\.\d KB free\.'
+            ($result.Output -join "`n") | Should -Not -Match '(?m)^Published '
         }
         if ($Mode -eq 'WhatIfMissing') {
             $result.SpecReads | Should -Be 0

@@ -826,9 +826,15 @@ Before any resource creation or publication, every selected package is measured
 using the installed Az.Resources SDK's normal version-request serializer, including
 the main template, linked artifacts, Portal form, and location envelope. A
 16,384-byte (16 KiB) safety margin reserves room for additional publishing metadata;
-it is not data appended to the template. Output separates the measured request,
-reserved margin, total checked, and remaining headroom against the 2,000,000-byte
-budget. A warning highlights each package with 200,000 bytes (10%) or less
+it is not data appended to the template. Each publication result reports the
+Template Spec name/version, actual packaging, total checked size (including the
+reserve), and remaining headroom together on one line. Sizes use decimal kilobytes
+(KB; 1 KB = 1,000 bytes), rounded for display only; all budget checks remain byte-exact.
+An opening message appears before Azure module loading and package preparation.
+Preview results use the same
+format with `-WhatIf`; full resource IDs and repeated reserve explanations are
+omitted. Use `-Verbose` for inline/deduplicated candidate sizes and potential savings.
+A warning highlights each package with 200,000 bytes (10%) or less
 remaining after the safety reserve. If inline content exceeds the budget, the
 publisher selects the deduplicated candidate; if that also exceeds the budget,
 publication stops before any Azure writes. Publication packaging is performed in memory.
