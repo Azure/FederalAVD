@@ -35,6 +35,128 @@ Describe 'Image Management main-style Portal resource selection' {
         }
     }
 
+    It 'places the optional checked private endpoint checkbox immediately before the virtual network selector' {
+        $network = $storage.elements | Where-Object name -eq paasConnectivity
+        $checkbox = $network.elements | Where-Object name -eq storagePrivateEndpoint
+        $checkbox.type | Should -Be 'Microsoft.Common.CheckBox'
+        $checkbox.defaultValue | Should -BeTrue
+        $checkbox.ContainsKey('constraints') | Should -BeFalse
+        $names = @($network.elements.name)
+        $names.IndexOf('storagePrivateEndpoint') | Should -Be ($names.IndexOf('virtualNetwork') - 1)
+        foreach ($private in @($false, $true)) {
+            $state = @{
+                storageAccounts = @{
+                    deployArtifactsStorageAccount = $true
+                    deployBuildLogsStorageAccount = $false
+                    paasConnectivity = @{
+                        scenario = 'Custom'
+                        storagePrivateEndpoint = $private
+                        privateEndpointSubnet = '/private/subnet'
+                    }
+                }
+            }
+            Invoke-CuiExpression $checkbox.visible $state | Should -BeTrue
+            $selector = $network.elements | Where-Object name -eq virtualNetwork
+            Invoke-CuiExpression $selector.visible $state | Should -Be $private
+            Invoke-CuiExpression $parameters.storageNetworkAccess $state |
+                Should -Be $(if ($private) { 'PrivateEndpoint' } else { 'PublicEndpoint' })
+            Invoke-CuiExpression $parameters.privateEndpointSubnetResourceId $state |
+                Should -Be $(if ($private) { '/private/subnet' } else { '' })
+            foreach ($scenario in @('Private', 'Restricted', 'Public')) {
+                $state.storageAccounts.paasConnectivity.scenario = $scenario
+                Invoke-CuiExpression $checkbox.visible $state | Should -BeFalse
+            }
+        }
+    }
+
+    It 'orders private endpoint and DNS controls before public access and subnet allowances before IP ranges' {
+        $network = $storage.elements | Where-Object name -eq paasConnectivity
+        $names = @($network.elements.name)
+        $names[0] | Should -Be 'scenario'
+        foreach ($name in @('storagePrivateEndpoint', 'virtualNetwork', 'privateEndpointSubnet',
+                'enablePrivateDNSIntegration', 'privateDNSZonesSubscription', 'blobPrivateDnsZone')) {
+            $names.IndexOf($name) | Should -BeGreaterThan 0
+            $names.IndexOf($name) | Should -BeLessThan $names.IndexOf('paasPublicNetworkAccess')
+        }
+        $names.IndexOf('serviceEndpointSubnets') | Should -BeGreaterThan $names.IndexOf('paasPublicNetworkAccess')
+        $names.IndexOf('storagePermittedIPs') | Should -Be ($names.IndexOf('serviceEndpointSubnets') + 1)
+        $names.IndexOf('emptyAllowlistWarning') | Should -BeGreaterThan $names.IndexOf('storagePermittedIPs')
+    }
+
+    It 'limits the optional public IP and CIDR grid to five entries' {
+        $network = $storage.elements | Where-Object name -eq paasConnectivity
+        $grid = $network.elements | Where-Object name -eq storagePermittedIPs
+        $grid.type | Should -Be 'Microsoft.Common.EditableGrid'
+        $grid.constraints.rows.count.min | Should -Be 0
+        $grid.constraints.rows.count.max | Should -Be 5
+    }
+
+    It 'places restricted-access help above the subnet selector and other notices below the allowlist inputs' {
+        $network = $storage.elements | Where-Object name -eq paasConnectivity
+        $names = @($network.elements.name)
+        $names.IndexOf('permittedIPsRestrictedInfo') | Should -Be ($names.IndexOf('paasPublicNetworkAccess') + 1)
+        $names.IndexOf('serviceEndpointSubnets') | Should -Be ($names.IndexOf('permittedIPsRestrictedInfo') + 1)
+        $names.IndexOf('storagePermittedIPs') | Should -Be ($names.IndexOf('serviceEndpointSubnets') + 1)
+        $help = $network.elements | Where-Object name -eq permittedIPsRestrictedInfo
+        $subnets = $network.elements | Where-Object name -eq serviceEndpointSubnets
+        $help.visible | Should -Be $subnets.visible
+        $help.options.text | Should -Be 'Configured IP/CIDR and subnet rules limit public traffic, subject to existing trusted-service exceptions.'
+        foreach ($name in @('permittedIPsDisabledInfo', 'permittedIPsEnabledInfo',
+                'inventoryStatus', 'inventoryPageWarning', 'noEligibleSubnetsInfo')) {
+            $names.IndexOf($name) | Should -BeGreaterThan $names.IndexOf('storagePermittedIPs')
+        }
+    }
+
+    It 'requires Advanced restrictions for either private endpoint choice without changing explicit public-access modes' {
+        $network = $storage.elements | Where-Object name -eq paasConnectivity
+        $public = $network.elements | Where-Object name -eq paasPublicNetworkAccess
+        @($public.constraints.allowedValues.value) | Should -Be @('Disabled', 'EnabledWithRestrictions', 'Enabled')
+        foreach ($private in @($false, $true)) {
+            foreach ($mode in $public.constraints.allowedValues.value) {
+                $state = @{
+                    storageAccounts = @{
+                        deployArtifactsStorageAccount = $true
+                        deployBuildLogsStorageAccount = $false
+                        paasConnectivity = @{
+                            scenario = 'Custom'
+                            storagePrivateEndpoint = $private
+                            paasPublicNetworkAccess = $mode
+                            storagePermittedIPs = @()
+                            serviceEndpointSubnets = @()
+                        }
+                    }
+                }
+                $subnets = $network.elements | Where-Object name -eq serviceEndpointSubnets
+                $warning = $network.elements | Where-Object name -eq emptyAllowlistWarning
+                $restricted = $mode -eq 'EnabledWithRestrictions'
+                foreach ($rulesCase in @(
+                        @{ IPs = $false; Subnets = $false }
+                        @{ IPs = $true; Subnets = $false }
+                        @{ IPs = $false; Subnets = $true }
+                        @{ IPs = $true; Subnets = $true }
+                    )) {
+                    $state.storageAccounts.paasConnectivity.storagePermittedIPs =
+                        if ($rulesCase.IPs) { @(@{ ipAddress = '203.0.113.10' }) } else { @(@{ ipAddress = '' }) }
+                    $state.storageAccounts.paasConnectivity.serviceEndpointSubnets =
+                        if ($rulesCase.Subnets) { @('/allowed/subnet') } else { @('') }
+                    Invoke-CuiExpression $subnets.constraints.required $state -PortalLambdaScope |
+                        Should -Be ($restricted -and -not $rulesCase.IPs)
+                    Invoke-CuiExpression $warning.visible $state -PortalLambdaScope |
+                        Should -Be ($restricted -and -not ($rulesCase.IPs -or $rulesCase.Subnets))
+                    foreach ($name in @('storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
+                        $rules = Invoke-CuiExpression $parameters[$name] $state -PortalLambdaScope
+                        ,$rules | Should -BeOfType [array]
+                        $hasRule = if ($name -eq 'storagePermittedIPs') { $rulesCase.IPs } else { $rulesCase.Subnets }
+                        $rules.Count | Should -Be ([int]($restricted -and $hasRule))
+                    }
+                }
+                Invoke-CuiExpression $parameters.storagePublicNetworkAccess $state | Should -Be $mode
+                Invoke-CuiExpression $parameters.storageNetworkAccess $state |
+                    Should -Be $(if ($private) { 'PrivateEndpoint' } else { 'PublicEndpoint' })
+            }
+        }
+    }
+
     It 'groups public access sources without a separate subnet section and hides inactive inventory controls' {
         $settings = $storage.elements | Where-Object name -eq paasConnectivity
         $settings.label | Should -Be 'Storage Network Access'
@@ -42,10 +164,10 @@ Describe 'Image Management main-style Portal resource selection' {
         $settings.elements[0].name | Should -Be 'scenario'
         @($settings.elements | Where-Object type -eq Microsoft.Common.Section).Count | Should -Be 0
         $names = @($settings.elements.name)
-        $names | Should -Not -Contain 'storagePermittedIPs'
+        $names | Should -Contain 'storagePermittedIPs'
         $names | Should -Contain 'serviceEndpointSubnets'
-        $names | Should -Not -Contain 'paasPublicNetworkAccess'
-        $names | Should -Not -Contain 'storagePrivateEndpoint'
+        $names | Should -Contain 'paasPublicNetworkAccess'
+        $names | Should -Contain 'storagePrivateEndpoint'
         $storage.elements.name | Should -Not -Contain 'serviceEndpointSection'
         foreach ($scenario in @('Private', 'Restricted', 'Public')) {
             foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {

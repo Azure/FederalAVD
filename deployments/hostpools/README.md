@@ -795,7 +795,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `domainJoinUserPassword` | Optional. The password of the privileged account to domain join the AVD session hosts to your domain. Required when "identitySolution" contains "DomainServices". |
 | `domainJoinUserPrincipalName` | Conditional. The UPN of the privileged account to domain join the AVD session hosts to your domain.<br>This should be an account the resides within the domain you are joining. Required when "identitySolution" contains "DomainServices". |
 | `domainName` | Optional. The name of the domain that provides ADDS to the AVD session hosts and is synchronized with Azure AD |
-| `enableIPv6` | Optional. Enable IPv6 for session hosts. Requires explicit IPv6 routing; without it, outbound IPv6 communication will not work properly. |
+| `enableIPv6` | Optional. Enable IPv6 NIC configuration and configure Windows to prefer IPv4 while retaining IPv6. The Windows preference requires a restart; initialization does not restart the VM. Requires explicit IPv6 routing for outbound IPv6 traffic. When false, Windows protocol preferences are unchanged. See [initialization behavior](../shared/scripts/README.md#initialize-sessionhostps1). |
 | `enableMonitoring` | Optional. Deploys the required monitoring resources to enable AVD Insights and monitor features in the automation account. |
 | `encryptionAtHost` | Optional. Enable host-level encryption for temporary/ephemeral disks and disk caches, using the applicable platform or configured disk encryption keys. |
 | `encryptionKeyVaultNameOverride` | Optional. Complete name override for the inline-created Encryption Key Vault. When empty, the name is generated from namingConvention. |

@@ -61,6 +61,12 @@ Backup, and their networking; **Monitoring** owns workspace and AMPLS settings; 
 owns shared/global workspaces and their independent endpoint subnets and DNS. Both Key Vaults are
 selected by default; Backup, monitoring, and AVD workspace management remain opt-in.
 
+Operations networking groups connectivity scenarios, private-endpoint enablement, public access,
+eligible client subnets, IP/CIDR rules, and access messages under **Key Vault Network Access**.
+The optional **Recovery Services vault Network Access** section follows with its independent
+connectivity settings. **Shared Private Endpoint Placement and DNS** comes last, with the shared
+endpoint subnet, optional Key Vault DNS integration, and the applicable private DNS zones.
+
 The entry point is `sharedServices.bicep` and its target scope is the subscription.
 
 ```text
@@ -252,17 +258,18 @@ or enables deny-by-default restricted access when either has rules. Enabled allo
 Explicit Auto retains legacy inference.
 The Portal defaults to **Private connectivity**, followed by **Public endpoint - restricted access**,
 and **Public endpoint - unrestricted access** (last resort, not recommended) for new Key Vaults.
-The Portal requires at least one Key Vault client subnet in Restricted; selected subnets must have
-Microsoft.KeyVault service endpoints. It never silently substitutes disabled public access for an
-empty Restricted selection. Parameter files still support IP-only rules or disabled public access
-without private endpoints; the entry adapter retains its fail-closed handling for empty allowances.
+Restricted accepts IP/CIDR rules, eligible Key Vault client subnets, or both. Without an IP rule,
+the form requires a subnet; selected subnets must have Microsoft.KeyVault service endpoints.
+**Advanced configuration** (`Custom`) independently selects Key Vault private endpoints and public
+access. The entry adapter retains its fail-closed handling for empty restricted allowances.
 Supported trusted-service operations retain access through the existing AzureServices bypass,
 including when public access is disabled. This does not authorize arbitrary VM/helper or
 administrator access; direct key/secret management still needs an authorized network path.
 See [Microsoft's trusted-service guidance](https://learn.microsoft.com/en-us/azure/key-vault/general/overview-vnet-service-endpoints#grant-access-to-trusted-azure-services).
-IP/CIDR rules and independent public/private settings remain available through parameter files.
-Export and edit parameters before the first deployment; keep the edited file for future updates
-instead of resubmitting the simplified form, which emits its preset again.
+The Recovery Services vault also offers **Advanced configuration** for independent private-endpoint
+and public-access settings, but has no IP/subnet firewall. Key Vault and backup choices remain
+independent. Export the configured parameters for repeatable deployments; parameter files retain
+the other advanced inputs.
 **Key Vault Network Access** starts with that connectivity selector and keeps the conditional
 service-endpoint subnet and optional Key Vault DNS integration controls together.
 The form maps these choices to the existing `privateEndpoint` and public-access parameters;

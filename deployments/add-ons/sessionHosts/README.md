@@ -203,7 +203,7 @@ New-AzResourceGroupDeployment `
 | Parameter | Type | Default | Description |
 | --------- | :--: | :-----: | ----------- |
 | `enableAcceleratedNetworking` | bool | `true` | Enable accelerated networking on session host NICs |
-| `enableIPv6` | bool | `false` | Enable IPv6 dual-stack on session host NICs |
+| `enableIPv6` | bool | `false` | Enable IPv6 dual-stack NICs and configure Windows to prefer IPv4 while retaining IPv6. Restart required; initialization does not restart the VM. False leaves Windows preferences unchanged. See [initialization behavior](../../shared/scripts/README.md#initialize-sessionhostps1). |
 
 ### FSLogix
 

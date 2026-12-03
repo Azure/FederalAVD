@@ -686,7 +686,9 @@ CLI defaults remain solution-specific: Image Management retains `Auto`, and Shar
 accepts explicit `Auto` for legacy inference. Consult each entry's contract before omitting inputs.
 Existing resources are not presented as editable ACLs.
 
-The simplified forms have no IP/CIDR grids and emit empty IP arrays. Inactive service-endpoint
+The simplified Host Pool forms have no IP/CIDR grids and emit empty IP arrays. Image Management,
+Shared Services, and FSLogix Storage expose IP/CIDR grids for restricted public access and Custom
+mode for independent public/private choices. Inactive service-endpoint
 allowlists and private placement/DNS outputs are cleared when the selected preset makes them
 inapplicable. Advanced owner-template parameter files can retain independent public/private
 settings, IP rules and subnet rules where supported. Stored rules do not enable a Disabled
@@ -798,20 +800,29 @@ and FSLogix Storage (new Azure Files accounts) use the same ordered choices:
 | Public endpoint - restricted access | Disabled | Enabled with restrictions for selected service-endpoint subnets |
 | Public endpoint - unrestricted access | Disabled | Enabled |
 
-Restricted requires at least one selected eligible Storage service-endpoint subnet.
-Shared Services requires at least one eligible Key Vault client subnet in Restricted.
+Host Pool Restricted requires at least one selected eligible Storage service-endpoint subnet.
+Image Management, Shared Services, and FSLogix Storage instead accept IP/CIDR rules, eligible
+service-endpoint subnets, or both; a subnet is required when no IP rule supplies an allowance.
+Image Management also enforces that allowance requirement in Advanced configuration, independently
+of private endpoints. Select Disabled to turn off public access instead of leaving restricted access empty.
 Host Pool Key Vault client subnets are optional: an empty list disables new vault public access,
 while nonempty lists enable subnet-restricted access. Disabled public access without private
-endpoints remains available through applicable owner-template parameter files. These preset-based
-forms have no IP/CIDR grids, independent public/private switches, or Custom networking mode.
+endpoints remains available through Host Pool parameter files. Host Pool forms have no IP/CIDR
+grids, independent public/private switches, or Custom networking mode.
+The three infrastructure-owner forms expose **Advanced configuration** (`Custom`) for independent
+private endpoints and public access, retaining `storagePublicNetworkAccess` or
+`keyVaultPublicNetworkAccess` as their entry contracts.
+Image Management offers only explicit public-access modes in the form; `Auto` remains a
+parameter-file compatibility option, not a Portal choice.
 Public is available as a last resort, is not recommended, and shows a warning.
-Inactive subnet allowlists export empty arrays; IP allowlists always export empty arrays.
+Inactive public-access allowlists export empty arrays. Host Pool IP allowlists always export empty
+arrays; the owner forms export configured nonblank IP rules in Restricted or restricted Custom mode.
 Owner-template parameter files retain independent endpoint/public policies, including IP-only
 or mixed rules where supported. Parameter renames and default changes are documented in the
 solution-specific migration sections above. Shared Services maps explicit Restricted with no usable
 subnet/IP rules to Disabled; explicit Auto retains legacy inference. Other owner entries retain
 their explicit deny-unmatched configurations with empty CLI allowlists.
-For advanced networking, export the Portal parameters, edit the existing advanced inputs, then
+For advanced Host Pool networking, export the Portal parameters, edit the existing advanced inputs, then
 deploy using that file before creating resources. Both full Host Pool entries accept the
 service-specific inputs documented above; no separate owner deployment is needed merely for
 advanced networking. Advanced policies include IP-only or
@@ -825,8 +836,8 @@ Backup, AVD connectivity, and adopted resources retain their independent setting
 Image Management and FSLogix Storage put the connectivity selector first in one **Storage Network
 Access** section, with conditional private placement, DNS, and service-endpoint subnets beneath
 it. Shared Services separates **Key Vault Network Access**, **Recovery Services vault Network Access**, and
-**Shared Private Endpoint Placement**. Its Recovery Services vault offers only Private and
-Public choices, not Storage-style IP/subnet allowlists.
+**Shared Private Endpoint Placement**. Its Recovery Services vault offers Private, Public, and
+Custom choices for independent endpoint/public access, not Storage-style IP/subnet allowlists.
 
 SHR instead starts with **Function App Network Access**: public access Off by default, or On
 with selected operator subnets or all networks. Its optional app private endpoint is offered
@@ -842,7 +853,8 @@ The searchable subnet list covers the selected workload subscription and only li
 enabled, service-compatible endpoints. Storage accepts `Microsoft.Storage` in the storage region
 or `Microsoft.Storage.Global` across regions; Key Vault accepts `Microsoft.KeyVault` across
 regions. Function App inbound access accepts `Microsoft.Web` only when its private endpoint
-is disabled. Combining private endpoints with restricted public IP rules requires a parameter file;
+is disabled. The owner-form Custom mode supports private endpoints combined with restricted public
+IP rules; Host Pool forms require a parameter file for that combination.
 Function App private endpoints cannot be combined with service-endpoint access restrictions. See
 [App Service limitations](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
 Outbound VNet integration and runtime Storage access remain separate from inbound app/SCM rules.

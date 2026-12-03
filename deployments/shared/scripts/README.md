@@ -19,12 +19,23 @@ Initializes directly managed session hosts and installs the AVD agent in one Run
 
 - **Used by:** Shared standard session-host orchestration
 - **Parameters:** `ApiVersion`, `StorageSuffix`, `RegistrationToken`, `AgentBootLoaderUrl`,
-  `AgentUrl`, `AADJoin`, `MdmId`, `UserAssignedIdentityClientId`, `TimeZone`, GPU flags, and
+  `AgentUrl`, `AADJoin`, `MdmId`, `UserAssignedIdentityClientId`, `TimeZone`, `EnableIPv6`, GPU flags, and
   FSLogix storage settings
 - **Behavior:**
   - Configures time zone, GPU settings, FSLogix Profile and ODFC containers, Cloud Cache, Object
     Specific Settings, Defender exclusions, and Entra Kerberos policy as selected.
   - Resizes the OS partition to the available disk size.
+  - When `EnableIPv6` is `'true'`, prefers IPv4 while keeping IPv6 enabled using the
+    [Microsoft-documented non-ADMX machine setting](https://learn.microsoft.com/troubleshoot/windows-server/networking/configure-ipv6-in-windows):
+    `HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\DisabledComponents`
+    (`REG_DWORD`, `0x20`). This replaces any existing value, including IPv6-disabling bits.
+    A restart is required; initialization logs that requirement but does not restart the VM.
+    The default `'false'` leaves the existing Windows preference untouched and does not disable
+    IPv6 in the OS. Domain or device-management configuration can override this setting.
+    The existing deployment `enableIPv6` input supplies this argument for standard host pools,
+    standalone session hosts, and Session Host Replacer deployments, independently of image
+    optimization, FSLogix, or cloud. Automated host pools do not expose this NIC option and use
+    their separate initializer unchanged.
   - Downloads and installs the AVD agent and boot loader, then waits for the service to start.
     MSI exit codes `0` and `3010` are accepted; `1618` is retried up to 20 total attempts.
     Other MSI failures stop initialization and fail the deployment, with the installer name,

@@ -1,11 +1,14 @@
+---
+name: getting-started
+description: getting-started
+disable-model-invocation: true
+---
 ﻿---
 mode: ask
 description: Guide me through getting started with FederalAVD — deployment path, prerequisites, and first steps.
 ---
 
-I am new to this repo and want to deploy Azure Virtual Desktop using FederalAVD. For a first
-deployment, guide me through the Template Spec portal forms so I can use their dynamic validation,
-deploy successfully, and retain the generated parameter files for later PowerShell or CI/CD use.
+I am new to this repo and want to deploy Azure Virtual Desktop using FederalAVD. For a first deployment, guide me through the Template Spec portal forms so I can use their dynamic validation, deploy successfully, and retain the generated parameter files for later PowerShell or CI/CD use.
 
 **Before giving me a plan, ask me these five questions and wait for all my answers:**
 

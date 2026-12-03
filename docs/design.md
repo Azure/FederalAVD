@@ -397,9 +397,9 @@ placement and DNS remain independent. Existing/adopted resource networking stays
 subnet arrays to existing shared composers, rather than duplicating firewall implementation.
 Selectors and outputs are gated by actual resource ownership; adopted resources are not changed.
 Key Vault client subnet selection is optional in Host Pool forms. The standalone Shared Services
-form requires at least one eligible Key Vault client subnet in Restricted, so that preset always
-requests a subnet-restricted client path. Disabled public access without private endpoints and
-IP-only rules remain available through Host Pool and Shared Services parameter files. The Host
+form accepts IP/CIDR rules, eligible Key Vault client subnets, or both in Restricted; it requires a
+subnet when no IP rule supplies a client path. Its Custom mode also permits independent endpoint
+and public-access policies. Host Pool advanced settings remain available through parameter files. The Host
 Pool forms emit Disabled when no Key Vault client subnet is selected; the Host Pool entry
 templates pass explicit policies and IP/subnet arrays through without preset inference.
 Shared Services' entry adapter honors nonblank parameter-file IP rules and maps Restricted
@@ -409,8 +409,8 @@ a substitute for a direct key/secret management network path.
 Shared Services names its public-access input `keyVaultPublicNetworkAccess` because it applies
 only to newly created Key Vaults, not Backup, monitoring or AVD resources. Its effective-mode
 adapter retains the same fail-closed handling; no generic PaaS input or compatibility alias is exposed.
-IP rules, independent service policies and endpoint placement belong in parameter files, not
-additional advanced Portal controls. Both Host Pool entry templates expose these settings directly
+For Host Pools, IP rules, independent service policies and endpoint placement belong in parameter
+files, not additional advanced Portal controls. Both Host Pool entry templates expose these settings directly
 and reuse existing shared module contracts; the generic `paasPublicNetworkAccess` input is removed.
 The form-only preset exports separate Storage, Key Vault and Backup policies. Existing common
 endpoint/subnet inputs remain defaults, while per-service overrides take precedence.
@@ -429,13 +429,18 @@ Focused infrastructure-owner forms use progressive disclosure without removing a
 contracts. Shared Services keeps capability choices beside their settings in Operations,
 Monitoring, and AVD Control Plane (both Key Vaults remain the default).
 Image Management derives component flags from its deployment pattern rather than relying on
-hidden checkbox defaults to refresh. Shared Services Key Vaults, Image Management, FSLogix Storage,
-and Session Host Replacer offer three networking presets: Private (default), Restricted using
-existing service-endpoint subnets only, and unrestricted Public as a last resort. Independent
-public/private overrides and IP/CIDR rules remain in the template parameter contracts, not the
-forms. Export and edit parameters before the first deployment when advanced networking is needed;
-do not deploy permissively first and tighten access afterward. Reusing the simplified form later
-re-emits its preset, so retain the advanced parameter file as the deployment source of truth.
+hidden checkbox defaults to refresh. Shared Services Key Vaults, Image Management, and FSLogix Storage
+offer Private (default), Restricted with IP/CIDR and/or existing service-endpoint subnet rules,
+and unrestricted Public as a last resort. Advanced configuration (`Custom`) restores independent
+private-endpoint and public-access controls in these infrastructure-owner forms. Shared Services
+also offers Custom for its Recovery Services vault, without IP/subnet firewall controls.
+Image Management Custom requires an IP/CIDR or eligible subnet for restricted public access,
+independently of private endpoints, and exposes only explicit public-access modes. Its parameter-file
+`Auto` behavior remains for compatibility; it is not offered in the form.
+The forms retain the service-specific entry parameters and current DNS/ownership guards; no shared
+module or resource contract changes are needed. Host Pool forms remain simplified. Export configured
+parameters for repeatable deployments; use parameter files for advanced inputs not exposed in a form.
+Do not deploy permissively first and tighten access afterward.
 Recovery Services has no service-endpoint subnet firewall. Host Pool Restricted maps new vault
 public access to Disabled without creating vault private endpoints; only the Public preset enables
 vault public access. Both Azure Files and Personal VM backup use that fail-closed mapping.

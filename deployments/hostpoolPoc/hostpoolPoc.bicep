@@ -5,8 +5,6 @@ import { hostPoolNames } from '../shared/modules/orchestration/naming/naming.bic
 import { namingPolicy, resourceName } from '../shared/modules/orchestration/naming/internal.bicep'
 import { servicePublicNetworkAccessMode } from '../shared/modules/orchestration/networking/functions.bicep'
 
-
-
 @description('Optional. Additional allowed subnet IDs with existing Storage service endpoints. Restricted storage also enables the endpoint on the new PoC host subnet and allows it; existing subnets are not modified.')
 param storageServiceEndpointSubnetResourceIds string[] = []
 

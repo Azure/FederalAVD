@@ -164,13 +164,22 @@ with a private endpoint and no rules, Auto disables public access. Prefer explic
 
 The form defaults to **Private connectivity**. Its next choices are **Public endpoint - restricted
 access** and **Public endpoint - unrestricted access** (last resort, not recommended).
-Restricted access requires at least one eligible service-endpoint subnet; the form does not expose
-IP rules or independent public/private overrides. Those advanced settings remain supported by
-the template parameters. Export and edit parameters before the first deployment, then deploy
-and maintain the advanced configuration from that file rather than resubmitting a UI preset.
+The Restricted preset accepts IP/CIDR rules, eligible service-endpoint subnets, or both; at least one
+allowance is required. **Advanced configuration** (`Custom`) independently selects private
+endpoints and public access, including private endpoints combined with restricted public access.
+Advanced offers explicit Disabled, Enabled with restrictions, and Enabled public access, not Auto.
+Enabled with restrictions requires at least one IP/CIDR or eligible subnet, even with private
+endpoints. Select Disabled to turn off public access rather than leaving its restricted allowlist empty.
+The **Deploy private endpoints** checkbox defaults to checked and appears directly above the
+virtual network selector in Advanced configuration.
+The form exports the existing `storagePublicNetworkAccess` contract. Export the configured
+parameters for repeatable deployments; parameter files remain available for other advanced inputs.
 All storage networking controls share one **Storage Network Access** section. The connectivity
-selector appears first and controls the visibility of allowed subnets, private-endpoint
-placement, and DNS integration below it.
+selector appears first, followed by private-endpoint placement and DNS integration, then public
+access settings. Restricted public access lists eligible subnets before the IP/CIDR grid, which
+allows up to five entries. The connectivity selection controls which settings are visible.
+Restricted-access explanatory text appears directly above the subnet selector. Other conditional
+public-access notices and subnet inventory messages follow the subnet/IP controls.
 The subscription-wide searchable subnet list is sorted by VNet name and shows the resource group
 and parent VNet region. It lists existing `Microsoft.Storage` endpoints in the storage region and
 `Microsoft.Storage.Global` endpoints across regions. No subnet is changed or automatically added.

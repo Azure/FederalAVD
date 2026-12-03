@@ -335,8 +335,8 @@ Describe 'PaaS connectivity scenario presentation: <Folder>' -ForEach $paasScena
         $scenario.multiLine | Should -BeTrue
         $scenario.defaultValue | Should -Be 'Private connectivity'
         $scenario.constraints.required | Should -BeTrue
-        $expectedValues = 'Private,Restricted,Public'
-        $expectedLabels = 'Private connectivity,Public endpoint - restricted access,Public endpoint - unrestricted access'
+        $expectedValues = 'Private,Restricted,Public,Custom'
+        $expectedLabels = 'Private connectivity,Public endpoint - restricted access,Public endpoint - unrestricted access,Advanced configuration'
         ($scenario.constraints.allowedValues.value -join ',') | Should -Be $expectedValues
         ($scenario.constraints.allowedValues.label -join ',') | Should -Be $expectedLabels
         foreach ($option in $scenario.constraints.allowedValues) {
@@ -862,7 +862,7 @@ Describe 'Shared Services Key Vault service-endpoint subnet selector' {
         $sharedInventory = $fixture.operations.serviceEndpointVirtualNetworksApi
     }
 
-    It 'uses a required searchable multi-select in Restricted without authorizing all subnets by default' {
+    It 'requires selected subnets in Restricted when no IP rules are supplied' {
         $sharedControl.type | Should -Be 'Microsoft.Common.DropDown'
         $sharedControl.multiselect | Should -BeTrue
         $sharedControl.selectAll | Should -BeFalse
@@ -993,10 +993,10 @@ Describe 'FSLogix Storage subnet inventory regression' {
         $section.label | Should -Be 'Storage Network Access'
         $section.elements[0].name | Should -Be 'scenario'
         [array]::IndexOf($names, 'storageServiceEndpointAccess') | Should -BeLessThan ([array]::IndexOf($names, 'operations'))
-        $section.elements.name | Should -Not -Contain 'storagePermittedIPs'
+        $section.elements.name | Should -Contain 'storagePermittedIPs'
         $section.elements.name | Should -Contain 'storageServiceEndpointSubnets'
-        $section.elements.name | Should -Not -Contain 'storagePrivateEndpoint'
-        $section.elements.name | Should -Not -Contain 'storagePublicNetworkAccess'
+        $section.elements.name | Should -Contain 'storagePrivateEndpoint'
+        $section.elements.name | Should -Contain 'storagePublicNetworkAccess'
         $section.elements.name | Should -Contain 'privateEndpointSubnet'
         $section.elements.name | Should -Contain 'filePrivateDnsZone'
         foreach ($rootSection in ($form.view.properties.steps.elements | Where-Object type -eq 'Microsoft.Common.Section')) {
@@ -1004,7 +1004,52 @@ Describe 'FSLogix Storage subnet inventory regression' {
         }
     }
 
-    It 'derives networking from three presets and never exports retained IP rules' {
+    It 'matches the Image Management private, DNS, public, subnet and IP input order' {
+        $names = @($section.elements.name)
+        $names[0] | Should -Be 'scenario'
+        foreach ($name in @('storagePrivateEndpoint', 'enablePrivateDNSIntegration')) {
+            $checkbox = $section.elements | Where-Object name -eq $name
+            $checkbox.type | Should -Be 'Microsoft.Common.CheckBox'
+            $checkbox.defaultValue | Should -BeTrue
+            $checkbox.ContainsKey('constraints') | Should -BeFalse
+        }
+        $names.IndexOf('privateEndpointVirtualNetwork') | Should -Be ($names.IndexOf('storagePrivateEndpoint') + 1)
+        foreach ($name in @('storagePrivateEndpoint', 'privateEndpointVirtualNetwork', 'privateEndpointSubnet',
+                'enablePrivateDNSIntegration', 'privateDnsSubscription', 'filePrivateDnsZone')) {
+            $names.IndexOf($name) | Should -BeGreaterThan 0
+            $names.IndexOf($name) | Should -BeLessThan $names.IndexOf('storagePublicNetworkAccess')
+        }
+        $names.IndexOf('publicAccessEnabledWithRestrictionsInfo') | Should -Be ($names.IndexOf('storagePublicNetworkAccess') + 1)
+        $names.IndexOf('storageServiceEndpointSubnets') | Should -Be ($names.IndexOf('publicAccessEnabledWithRestrictionsInfo') + 1)
+        $names.IndexOf('storagePermittedIPs') | Should -Be ($names.IndexOf('storageServiceEndpointSubnets') + 1)
+        $grid = $section.elements | Where-Object name -eq storagePermittedIPs
+        $grid.constraints.rows.count.min | Should -Be 0
+        $grid.constraints.rows.count.max | Should -Be 5
+        foreach ($name in @('privateEndpointInfo', 'externalDnsInfo', 'publicAccessDisabledInfo', 'publicAccessEnabledInfo',
+                'noPrivateConnectivityWarning', 'storageUnrestrictedPublicWarning', 'requirements',
+                'inventoryStatus', 'inventoryPageWarning', 'noEligibleSubnetsInfo', 'emptyAllowlistWarning')) {
+            $names.IndexOf($name) | Should -BeGreaterThan $names.IndexOf('storagePermittedIPs')
+        }
+        $public = $section.elements | Where-Object name -eq storagePublicNetworkAccess
+        @($public.constraints.allowedValues.value) | Should -Be @('Disabled', 'EnabledWithRestrictions', 'Enabled')
+    }
+
+    It 'keeps restricted-access help visible with its subnet selector in presets and Custom' {
+        $help = $section.elements | Where-Object name -eq publicAccessEnabledWithRestrictionsInfo
+        $subnets = $section.elements | Where-Object name -eq storageServiceEndpointSubnets
+        $help.options.text | Should -Be 'Configured IP/CIDR and subnet rules limit public traffic, subject to existing trusted-service exceptions.'
+        foreach ($scenario in @('Private', 'Restricted', 'Public', 'Custom')) {
+            foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
+                Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.scenario" $scenario
+                Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess" $mode
+                $expected = $scenario -eq 'Restricted' -or ($scenario -eq 'Custom' -and $mode -eq 'EnabledWithRestrictions')
+                Invoke-CuiExpression $help.visible $fixture | Should -Be $expected
+                Invoke-CuiExpression $subnets.visible $fixture | Should -Be $expected
+            }
+        }
+    }
+
+    It 'derives preset endpoints and exports IP rules only for restricted public access' {
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs" @(@{ value = '203.0.113.10' })
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('/selected/subnet')
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id" '/private/subnet'
@@ -1018,7 +1063,7 @@ Describe 'FSLogix Storage subnet inventory regression' {
                 (Invoke-CuiExpression $form.view.outputs.parameters.storagePublicNetworkAccess $fixture) | Should -Be $mode
                 (Invoke-CuiExpression $form.view.outputs.parameters.storagePrivateEndpoint $fixture) | Should -Be $case.Private
                 (Invoke-CuiExpression $section.visible $fixture) | Should -BeTrue
-                (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture).Count | Should -Be 0
+                (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture).Count | Should -Be ([int]($mode -eq 'EnabledWithRestrictions'))
                 (Invoke-CuiExpression $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds $fixture) -join ',' | Should -Be $(if ($mode -eq 'EnabledWithRestrictions') { '/selected/subnet' } else { '' })
         }
     }
@@ -1081,8 +1126,8 @@ Describe 'FSLogix Storage subnet inventory regression' {
                         Should -Be $(if ($scenario -eq 'Private') { '/private/subnet' } else { '' })
                     Invoke-CuiExpression $form.view.outputs.parameters.filePrivateDnsZoneResourceId $fixture |
                         Should -Be $(if ($scenario -eq 'Private') { '/dns/file' } else { '' })
-                    $publicSection.elements.name | Should -Not -Contain 'storagePublicNetworkAccess'
-                    $privateSection.elements.name | Should -Not -Contain 'storagePrivateEndpoint'
+                    Invoke-CuiExpression ($publicSection.elements | Where-Object name -eq storagePublicNetworkAccess).visible $fixture | Should -BeFalse
+                    Invoke-CuiExpression $endpointChoice.visible $fixture | Should -BeFalse
                     Invoke-CuiExpression $section.visible $fixture | Should -BeTrue
                 }
             }
@@ -1108,7 +1153,7 @@ Describe 'FSLogix Storage subnet inventory regression' {
         Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
     }
 
-    It 'requires selected subnets for Restricted even when stale IP rules exist' {
+    It 'accepts IP rules, subnet rules or both for Restricted' {
         $emptyWarning = $section.elements | Where-Object name -eq emptyAllowlistWarning
         Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint" $false
         foreach ($hasIPs in @($false, $true)) {
@@ -1120,9 +1165,9 @@ Describe 'FSLogix Storage subnet inventory regression' {
                 Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs" $ips
                 Set-CuiValue $fixture "steps('zeroTrust').storageServiceEndpointAccess.storageServiceEndpointSubnets" $subnets
                 (Invoke-CuiExpression $section.visible $fixture) | Should -BeTrue
-                (Invoke-CuiExpression $emptyWarning.visible $fixture) | Should -Be (-not $hasSubnets)
-                (Invoke-CuiExpression $control.constraints.required $fixture) | Should -BeTrue
-                (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture).Count | Should -Be 0
+                (Invoke-CuiExpression $emptyWarning.visible $fixture) | Should -Be (-not ($hasSubnets -or $hasIPs))
+                (Invoke-CuiExpression $control.constraints.required $fixture) | Should -Be (-not $hasIPs)
+                (Invoke-CuiExpression $form.view.outputs.parameters.storagePermittedIPs $fixture).Count | Should -Be ([int]$hasIPs)
                 (Invoke-CuiExpression $form.view.outputs.parameters.storageServiceEndpointSubnetResourceIds $fixture).Count | Should -Be ([int]$hasSubnets)
             }
         }

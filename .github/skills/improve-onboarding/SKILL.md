@@ -1,3 +1,8 @@
+---
+name: improve-onboarding
+description: improve-onboarding
+disable-model-invocation: true
+---
 ﻿# Copilot Task Brief — Make First Deployment Mistake-Proof (FederalAVD)
 
 > **Use:** Run in GitHub Copilot **agent mode** (VS Code or the coding agent), or save as `.github/prompts/improve-onboarding.prompt.md`. This updates **docs and prompts only** — no deployment templates. One PR per task group.
