@@ -294,6 +294,18 @@ Describe 'AVD workspace ownership contract' {
         }
     }
 
+    It 'uses an empty-safe vault collection dependency for <ModuleName>' -TestCases @(
+        @{ ModuleName = 'cvmDiskCmk' }
+        @{ ModuleName = 'fslogix' }
+        @{ ModuleName = 'sessionHosts' }
+    ) {
+        param($ModuleName)
+
+        $dependencies = $standardTemplate.resources.$ModuleName.dependsOn
+        $dependencies | Should -Contain 'existingKeyVaults'
+        ($dependencies -join "`n") | Should -Not -Match 'existingKeyVaults\['
+    }
+
     It 'keeps shared workspace and feed endpoint deployment out of both cores' {
         $standardControlPlane | Should -Not -Match 'module feedWorkspace_pe'
         $standardControlPlane | Should -Not -Match 'module globalWorkspace'

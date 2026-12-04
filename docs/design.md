@@ -24,6 +24,16 @@ customizations must still avoid printing credentials into stdout, stderr, or dia
 Template updates protect future deployments; previously exposed values require credential rotation
 and deployment-history remediation through the approved operator process.
 
+## Optional existing Key Vault dependencies
+
+The standard host-pool template deduplicates existing credential and encryption vault IDs into
+one resource collection. Modules consuming the encryption vault URI explicitly depend on the
+whole collection. Without that dependency, Bicep emits an unconditional dependency on the last
+collection element, even though the URI lookup is conditional. With no existing vault IDs,
+that dependency becomes `existingKeyVaults[-1]` and ARM rejects the deployment. Keep the
+collection-level dependencies on the confidential disk CMK, FSLogix and session-host modules;
+they remain valid for an empty collection and preserve selection when vaults are supplied.
+
 ## FSLogix storage-key credentials
 
 ### Separate Profile and Office Azure Files accounts

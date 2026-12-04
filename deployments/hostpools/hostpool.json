@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "5752925604802118597"
+      "templateHash": "3143504786239792973"
     }
   },
   "definitions": {
@@ -12491,7 +12491,7 @@
       },
       "dependsOn": [
         "deploymentHelper",
-        "[format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))]",
+        "existingKeyVaults",
         "hostsResourceGroup",
         "sharedKeyVaults"
       ]
@@ -21187,7 +21187,7 @@
       "dependsOn": [
         "controlPlane",
         "deploymentHelper",
-        "[format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))]",
+        "existingKeyVaults",
         "sharedFilesBackup",
         "sharedKeyVaults",
         "sharedMonitoring",
@@ -27012,7 +27012,7 @@
         "controlPlane",
         "cvmDiskCmk",
         "diskAccess",
-        "[format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))]",
+        "existingKeyVaults",
         "fslogix",
         "hostsResourceGroup",
         "sharedKeyVaults",

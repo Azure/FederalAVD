@@ -1629,6 +1629,7 @@ module cvmDiskCmk 'modules/cmk/cvmDiskCmk.bicep' = if (deployCvmDiskCmk) {
   }
   dependsOn: [
     hostsResourceGroup
+    existingKeyVaults
   ]
 }
 
@@ -1801,6 +1802,7 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
   }
   dependsOn: [
     storageResourceGroup
+    existingKeyVaults
   ]
 }
 
@@ -1936,6 +1938,7 @@ module sessionHosts 'modules/hosts/hosts.bicep' = {
   }
   dependsOn: [
     hostsResourceGroup
+    existingKeyVaults
   ]
 }
 
