@@ -1425,7 +1425,7 @@
                       {
                         "label": "Advanced configuration",
                         "value": "Custom",
-                        "description": "Configure each service independently. Starts with private endpoints and restricted public access."
+                        "description": "Configure private endpoints and public access independently. Starts with private endpoints and disabled public access."
                       }
                     ]
                   }
@@ -1512,7 +1512,7 @@
                   "name": "storagePublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Public network access",
-                  "defaultValue": "Enabled with restrictions",
+                  "defaultValue": "Disabled",
                   "toolTip": "Applies to all newly created Profile and Office Azure Files accounts. NetApp Files and existing backup/encryption resources are unchanged.",
                   "constraints": {
                     "required": true,
@@ -1734,7 +1734,7 @@
                   "name": "backupConnectivity",
                   "type": "Microsoft.Common.DropDown",
                   "label": "New Recovery Services vault connectivity",
-                  "defaultValue": "Public connectivity",
+                  "defaultValue": "Private connectivity",
                   "visible": "[and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')))]",
                   "multiLine": true,
                   "constraints": {
@@ -1749,9 +1749,42 @@
                         "label": "Private connectivity",
                         "value": "Private",
                         "description": "Public access disabled; select an existing private-endpoint subnet and private DNS zones."
+                      },
+                      {
+                        "label": "Advanced configuration",
+                        "value": "Custom",
+                        "description": "Configure private endpoints and public access independently. Starts with private connectivity."
                       }
                     ]
                   }
+                },
+                {
+                  "name": "backupPrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy Backup private endpoint",
+                  "defaultValue": true,
+                  "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')), equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'))]"
+                },
+                {
+                  "name": "backupPublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Backup public network access",
+                  "defaultValue": "Disabled",
+                  "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')), equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Disabled",
+                        "value": "Disabled"
+                      },
+                      {
+                        "label": "Enabled",
+                        "value": "Enabled"
+                      }
+                    ]
+                  },
+                  "toolTip": "Independent of private endpoints. Recovery Services vaults do not support IP or subnet allowlists."
                 },
                 {
                   "name": "backupInfo",
@@ -1765,7 +1798,7 @@
                 {
                   "name": "newBackupVaultNetworkingInfo",
                   "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), not(equals(steps('zeroTrust').operations.backupConnectivity, 'Private')))]",
+                  "visible": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')), equals(if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), steps('zeroTrust').operations.backupPublicNetworkAccess, if(equals(steps('zeroTrust').operations.backupConnectivity, 'Public'), 'Enabled', 'Disabled')), 'Enabled'))]",
                   "options": {
                     "style": "Warning",
                     "text": "Public Recovery Services vault access is enabled; no private endpoint. Storage networking is independent. Existing Recovery Services vaults and policies are unchanged."
@@ -1849,14 +1882,30 @@
               "name": "backupNetworking",
               "type": "Microsoft.Common.Section",
               "label": "New Recovery Services vault Private Networking",
-              "visible": "[and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private'))]",
+              "visible": "[and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')))]",
               "elements": [
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate Backup private DNS zones",
+                  "defaultValue": true,
+                  "toolTip": "Clear only when the networking platform or Azure Policy registers the required DNS records. Private endpoints are still created."
+                },
+                {
+                  "name": "externalDnsWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[not(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration)]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "External Backup DNS must work before registration and restore."
+                  }
+                },
                 {
                   "name": "privateBackupInfo",
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Warning",
-                    "text": "Create private endpoints before backup registration. Use a new Recovery Services vault or Existing; do not switch a protected Recovery Services vault. Link DNS zones to the endpoint VNet or use DNS forwarding."
+                    "text": "Create endpoints before backup registration. Use a new vault or Existing; do not switch a protected vault. Link DNS to the endpoint VNet or forward queries."
                   }
                 },
                 {
@@ -1869,7 +1918,7 @@
                 {
                   "name": "virtualNetworksApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), not(empty(steps('zeroTrust').backupNetworking.networkSubscription.subscriptionId)))]",
+                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private'))), not(empty(steps('zeroTrust').backupNetworking.networkSubscription.subscriptionId)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat('/subscriptions/', steps('zeroTrust').backupNetworking.networkSubscription.subscriptionId, '/providers/Microsoft.Network/virtualNetworks?api-version=2024-05-01')]"
@@ -1888,7 +1937,7 @@
                 {
                   "name": "subnetsApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), not(empty(steps('zeroTrust').backupNetworking.virtualNetwork.id)))]",
+                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private'))), not(empty(steps('zeroTrust').backupNetworking.virtualNetwork.id)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('zeroTrust').backupNetworking.virtualNetwork.id, '/subnets?api-version=2024-05-01')]"
@@ -1908,16 +1957,18 @@
                   "type": "Microsoft.Common.SubscriptionSelector",
                   "resourceProviders": [
                     "Microsoft.Network"
-                  ]
+                  ],
+                  "visible": "[equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true)]"
                 },
                 {
                   "name": "privateDnsZonesApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), not(empty(steps('zeroTrust').backupNetworking.dnsSubscription.subscriptionId)))]",
+                  "condition": "[and(and(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private'))), not(empty(steps('zeroTrust').backupNetworking.dnsSubscription.subscriptionId))), equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat('/subscriptions/', steps('zeroTrust').backupNetworking.dnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-                  }
+                  },
+                  "visible": "[equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true)]"
                 },
                 {
                   "name": "backupPrivateDnsZone",
@@ -1930,7 +1981,8 @@
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
-                  }
+                  },
+                  "visible": "[equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true)]"
                 },
                 {
                   "name": "blobPrivateDnsZone",
@@ -1943,7 +1995,8 @@
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
-                  }
+                  },
+                  "visible": "[equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true)]"
                 },
                 {
                   "name": "queuePrivateDnsZone",
@@ -1956,7 +2009,8 @@
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(empty(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"Select a DNS subscription or check matching zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').backupNetworking.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
-                  }
+                  },
+                  "visible": "[equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true)]"
                 },
                 {
                   "name": "inventoryPageWarning",
@@ -2483,11 +2537,14 @@
                       "storagePrivateEndpointSubnetResourceId": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), equals(steps('zeroTrust').storageServiceEndpointAccess.storagePrivateEndpoint, true), equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Private'))), if(empty(steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id), '', steps('zeroTrust').storageServiceEndpointAccess.privateEndpointSubnet.id), '')]",
                       "storagePermittedIPs": "[if(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), equals(if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').storageServiceEndpointAccess.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))]",
                       "storagePublicNetworkAccess": "[if(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Custom'), steps('zeroTrust').storageServiceEndpointAccess.storagePublicNetworkAccess, if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('zeroTrust').storageServiceEndpointAccess.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
-                      "backupConnectivity": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), 'Private', 'Public')]",
-                      "backupPrivateEndpointSubnetResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.subnet.id), '', steps('zeroTrust').backupNetworking.subnet.id), '')]",
-                      "backupPrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '', steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '')]",
-                      "blobPrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.blobPrivateDnsZone), '', steps('zeroTrust').backupNetworking.blobPrivateDnsZone), '')]",
-                      "queuePrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), if(empty(steps('zeroTrust').backupNetworking.queuePrivateDnsZone), '', steps('zeroTrust').backupNetworking.queuePrivateDnsZone), '')]"
+                      "backupConnectivity": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), steps('zeroTrust').operations.backupConnectivity, 'Private')]",
+                      "backupPrivateEndpointSubnetResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private'))), if(empty(steps('zeroTrust').backupNetworking.subnet.id), '', steps('zeroTrust').backupNetworking.subnet.id), '')]",
+                      "backupPrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), and(if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true))), if(empty(steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '', steps('zeroTrust').backupNetworking.backupPrivateDnsZone), '')]",
+                      "blobPrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), and(if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true))), if(empty(steps('zeroTrust').backupNetworking.blobPrivateDnsZone), '', steps('zeroTrust').backupNetworking.blobPrivateDnsZone), '')]",
+                      "queuePrivateDnsZoneResourceId": "[if(and(and(startsWith(if(empty(steps('storage').storageService), '', steps('storage').storageService), 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated'))), and(if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')), equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true))), if(empty(steps('zeroTrust').backupNetworking.queuePrivateDnsZone), '', steps('zeroTrust').backupNetworking.queuePrivateDnsZone), '')]",
+                      "backupPrivateEndpoint": "[and(startsWith(steps('storage').storageService, 'AzureFiles'), or(equals(steps('zeroTrust').operations.backupMode, 'Shared'), equals(steps('zeroTrust').operations.backupMode, 'Dedicated')), if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), equals(steps('zeroTrust').operations.backupPrivateEndpoint, true), equals(steps('zeroTrust').operations.backupConnectivity, 'Private')))]",
+                      "backupPublicNetworkAccess": "[if(equals(steps('zeroTrust').operations.backupConnectivity, 'Custom'), steps('zeroTrust').operations.backupPublicNetworkAccess, if(equals(steps('zeroTrust').operations.backupConnectivity, 'Public'), 'Enabled', 'Disabled'))]",
+                      "backupPrivateDnsZoneIntegration": "[equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true)]"
                     },
       "kind": "Subscription",
       "subscriptionId": "[steps('scope').resourceScope.subscription.id]",

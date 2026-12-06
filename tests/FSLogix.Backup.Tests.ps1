@@ -31,6 +31,7 @@ Describe 'FSLogix Storage independent backup networking form' {
                 operations = @{ backupMode = 'Shared'; backupConnectivity = 'Private' }
                 storageServiceEndpointAccess = @{ scenario = 'Restricted' }
                 backupNetworking = @{
+                    enablePrivateDNSIntegration = $true
                     subnet = @{ id = '/backup/subnet' }
                     backupPrivateDnsZone = '/dns/backup'
                     blobPrivateDnsZone = '/dns/blob'
@@ -40,8 +41,8 @@ Describe 'FSLogix Storage independent backup networking form' {
         }
     }
 
-    It 'defaults to Public and ignores private inputs outside new private backup vaults' {
-        $choice.defaultValue | Should -Be 'Public connectivity'
+    It 'defaults to Private and ignores private inputs outside new private backup vaults' {
+        $choice.defaultValue | Should -Be 'Private connectivity'
         $choice.defaultValue | Should -BeIn $choice.constraints.allowedValues.label
         foreach ($mode in @('None', 'Existing', 'Shared', 'Dedicated')) {
             foreach ($connectivity in @('Public', 'Private')) {
@@ -50,7 +51,7 @@ Describe 'FSLogix Storage independent backup networking form' {
                 $isPrivate = $mode -in @('Shared', 'Dedicated') -and $connectivity -eq 'Private'
                 Invoke-CuiExpression $section.visible $steps | Should -Be $isPrivate
                 Invoke-CuiExpression $outputs.backupConnectivity $steps |
-                    Should -Be $(if ($isPrivate) { 'Private' } else { 'Public' })
+                    Should -Be $(if ($mode -in @('Shared', 'Dedicated')) { $connectivity } else { 'Private' })
                 foreach ($parameter in $privateOutputs.Keys) {
                     $value = Invoke-CuiExpression "[steps('zeroTrust').backupNetworking.$($privateOutputs[$parameter])]" $steps
                     Invoke-CuiExpression $outputs.$parameter $steps |
@@ -117,11 +118,13 @@ Describe 'FSLogix Storage private backup input validation' {
         $subnet = [regex]::Match($vault, '(?m)^\s+privateEndpointSubnetResourceId: ([^\r\n]+)').Groups[1].Value
         if (-not $publicAccess -or -not $privateEndpoint -or -not $subnet) { throw 'Missing backup networking module bindings.' }
 
-        function Invoke-BackupNetworkValidation([bool]$Create, [string]$Connectivity, [string]$Missing = '', [switch]$EmptyInputs) {
+        function Invoke-BackupNetworkValidation([bool]$Create, [string]$Connectivity, [string]$Missing = '', [switch]$EmptyInputs, [switch]$ExternalDns) {
             $lines = @(
                 "targetScope = 'local'"
                 "var createFSLogixBackupVault = $($Create.ToString().ToLowerInvariant())"
-                "var backupConnectivity = '$Connectivity'"
+            "var backupPrivateEndpoint = $(($Connectivity -ne 'Public').ToString().ToLowerInvariant())"
+            "var backupPublicNetworkAccess = '$(if ($Connectivity -eq 'Public') { 'Enabled' } else { 'Disabled' })'"
+            "var backupPrivateDnsZoneIntegration = $((!$ExternalDns).ToString().ToLowerInvariant())"
             )
             foreach ($name in @('backupPrivateEndpointSubnetResourceId', 'backupPrivateDnsZoneResourceId', 'blobPrivateDnsZoneResourceId', 'queuePrivateDnsZoneResourceId')) {
                 $value = if ($EmptyInputs -or $Missing -eq $name) { '' } else { '/selected/resource' }
@@ -148,8 +151,14 @@ Describe 'FSLogix Storage private backup input validation' {
         (Invoke-BackupNetworkValidation $false 'Private' -EmptyInputs).valid.value | Should -BeTrue
         foreach ($missing in @('backupPrivateEndpointSubnetResourceId', 'backupPrivateDnsZoneResourceId', 'blobPrivateDnsZoneResourceId', 'queuePrivateDnsZoneResourceId')) {
             { Invoke-BackupNetworkValidation $true 'Private' $missing } |
-                Should -Throw '*Private*backup*connectivity*requires*a*subnet*'
+                Should -Throw '*Backup*private endpoints require a subnet*'
         }
+    }
+
+    It 'allows externally managed DNS but still requires endpoint placement' {
+        (Invoke-BackupNetworkValidation $true 'Private' 'backupPrivateDnsZoneResourceId' -ExternalDns).valid.value | Should -BeTrue
+        { Invoke-BackupNetworkValidation $true 'Private' 'backupPrivateEndpointSubnetResourceId' -ExternalDns } |
+            Should -Throw '*Backup*private endpoints require a subnet*'
     }
 
     AfterAll {
@@ -182,11 +191,12 @@ Describe 'FSLogix Storage backup vault ownership' {
         $vault.template.metadata.name | Should -Be 'FSLogix Azure Files Recovery Services vault'
         $vault.parameters.createVault.value | Should -Be $true
         $vault.parameters.manageBackupPolicy.value | Should -Be $true
-        $template.parameters.backupConnectivity.defaultValue | Should -Be 'Public'
-        $template.parameters.backupConnectivity.allowedValues | Should -Be @('Public', 'Private')
-        $vault.parameters.publicNetworkAccess | Should -Be "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]"
+        $template.parameters.backupConnectivity.defaultValue | Should -Be 'Private'
+        $template.parameters.backupConnectivity.allowedValues | Should -Be @('Public', 'Private', 'Custom')
+        $vault.parameters.publicNetworkAccess.value | Should -Be "[parameters('backupPublicNetworkAccess')]"
         $vault.parameters.privateEndpoint.value | Should -Match "backupPrivateNetworkingIsValid"
-        $vault.parameters.privateEndpointSubnetResourceId | Should -Be "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('backupPrivateEndpointSubnetResourceId')), createObject('value', ''))]"
+        $vault.parameters.privateEndpointSubnetResourceId | Should -Be "[if(parameters('backupPrivateEndpoint'), createObject('value', parameters('backupPrivateEndpointSubnetResourceId')), createObject('value', ''))]"
+        $vault.parameters.privateDnsZoneIntegration.value | Should -Be "[parameters('backupPrivateDnsZoneIntegration')]"
         $vault.parameters.timeZone.value | Should -Be "[parameters('fslogixBackupTimeZone')]"
         $vault.parameters.backupRetentionDays.value | Should -Be "[parameters('fslogixBackupRetentionDays')]"
         $vault.parameters.fileSharePolicyName.value | Should -Be "[parameters('fileSharePolicyName')]"

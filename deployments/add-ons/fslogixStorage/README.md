@@ -4,13 +4,11 @@ This add-on provisions FSLogix storage independently of a FederalAVD host pool d
 the same `deployments/shared/modules/orchestration/fslogix/fslogix.bicep` module as the standard
 and automated host-pool deployments; neither host-pool entry embeds this standalone add-on template.
 
-**Advanced Azure Files networking requires this add-on, even for a single host pool.** Deploy it
-first for restricted public access, IP/CIDR or service-endpoint allowlists, or private-endpoint
-placement independent of other host-pool PaaS resources. Then select **existing storage** in the
+Use this add-on when storage needs a separate or shared lifecycle. Both full host-pool forms
+also support Restricted and Advanced Azure Files networking inline. Select **existing storage** in the
 [standard](../../hostpools/README.md#simplified-paas-networking) or
 [automated](../../automatedHostPools/README.md) host-pool deployment instead of creating FSLogix
-storage inline. Inline host-pool provisioning offers only simple Private or unrestricted Public
-networking. Adoption preserves the storage owner's networking; it does not add or replace ACLs.
+storage inline. Adoption preserves the storage owner's networking; it does not add or replace ACLs.
 
 The Portal emits empty strings for unselected private endpoint subnet and DNS IDs, never placeholder
 labels or null strings. Required private-network inputs still block submission or fail deployment validation.
@@ -129,12 +127,14 @@ region. Its resource group and region remain visible in the option description. 
 Microsoft Graph application permissions must be assigned beforehand; the form does not verify them.
 
 For **Shared** or **Dedicated** backup, choose **New Recovery Services vault connectivity** independently
-of storage networking. **Public connectivity** remains the default, with public access enabled
-and no vault private endpoint. **Private connectivity** disables public access and deploys an
+of storage networking. **Private connectivity** is the default, disables public access and deploys an
 endpoint in the selected nondelegated subnet. Select its network subscription, VNet, subnet,
 and DNS subscription with existing Azure Backup, Blob, and Queue zones. Link those zones to the
 endpoint VNet or configure equivalent DNS forwarding; this add-on does not create VNet links.
 The endpoint uses its VNet's region, which may differ from the storage/vault region.
+Public connectivity enables public access without a vault endpoint. Advanced independently
+controls endpoint deployment and public access, initially private. Clear Backup DNS integration
+only when the platform supplies working external DNS before registration and restore.
 
 Private endpoints must be created before registering protected items. Do not switch a vault
 already protecting items to Private; use **Existing** or supply a new vault name. Adopted vaults
@@ -150,13 +150,16 @@ Direct deployments use these optional inputs:
 
 | Parameter | Default | Private connectivity |
 | --- | --- | --- |
-| `backupConnectivity` | `Public` | `Private` |
+| `backupConnectivity` | `Private` | `Private`; `Public` or `Custom` are explicit alternatives |
+| `backupPrivateEndpoint` | Not Public | Independent override in Advanced |
+| `backupPublicNetworkAccess` | Disabled unless Public | Independent override in Advanced |
+| `backupPrivateDnsZoneIntegration` | `true` | `false` requires external DNS |
 | `backupPrivateEndpointSubnetResourceId` | Empty | Existing nondelegated subnet ID |
 | `backupPrivateDnsZoneResourceId` | Empty | Azure Backup private DNS zone ID |
 | `blobPrivateDnsZoneResourceId` | Empty | Blob private DNS zone ID |
 | `queuePrivateDnsZoneResourceId` | Empty | Queue private DNS zone ID |
 
-Private mode rejects missing subnet or DNS inputs for newly created vaults; Existing mode ignores
+Private mode rejects missing subnet or, with integration enabled, DNS inputs for newly created vaults; Existing mode ignores
 these inputs. The existing storage connectivity and backup creation defaults are unchanged.
 
 Redundancy dropdowns list only available SKUs, with an inline warning when the selected

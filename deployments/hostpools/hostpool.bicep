@@ -785,7 +785,7 @@ param azureMonitorPrivateLinkScopeResourceId string = ''
   'All'
 ])
 @description('AVD routes using Private Link; None disables AVD endpoint deployment.')
-param avdPrivateLinkPrivateRoutes string = 'None'
+param avdPrivateLinkPrivateRoutes string = empty(existingFeedWorkspaceResourceId) ? 'FeedAndHostPool' : 'HostPool'
 
 
 
@@ -800,7 +800,7 @@ param avdPrivateLinkPrivateRoutes string = 'None'
 //   "Disabled" allows this resource to only be accessed via private endpoints.
 //   "EnabledForClientsOnly" allows this resource to be accessed only when the session hosts are configured to use private routes.
 @description('Host-pool public-access mode when AVD Private Link routes are selected.')
-param hostPoolPublicNetworkAccess string = 'Enabled'
+param hostPoolPublicNetworkAccess string = avdPrivateLinkPrivateRoutes == 'None' ? 'Enabled' : 'Disabled'
 
 
 @allowed([
@@ -812,7 +812,7 @@ param hostPoolPublicNetworkAccess string = 'Enabled'
 //   "Enabled" allows the AVD workspace to be accessed from both public and private networks.
 //   "Disabled" allows this resource to only be accessed via private endpoints.
 @description('Feed public access for FeedAndHostPool/All; Disabled requires endpoints.')
-param workspaceFeedPublicNetworkAccess string = 'Enabled'
+param workspaceFeedPublicNetworkAccess string = contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes) ? 'Disabled' : 'Enabled'
 
 @description('Existing global-feed workspace ID; prevents creating another workspace/endpoint.')
 param existingGlobalFeedResourceId string = ''
@@ -1221,18 +1221,10 @@ var beginAvSetRange = sessionHostIndex / maxAvSetMembers // This determines the 
 var endAvSetRange = (sessionHostCount + sessionHostIndex) / maxAvSetMembers // This determines the availability set to end with.
 var availabilitySetsCount = length(range(beginAvSetRange, (endAvSetRange - beginAvSetRange) + 1))
 
-// Credentials stay first and encryption last; a shared vault has one ARM resource identity.
-var existingKeyVaultResourceIds = union(
-  empty(existingCredentialsKeyVaultResourceId) ? [] : [toLower(existingCredentialsKeyVaultResourceId)],
-  empty(existingEncryptionKeyVaultResourceId) ? [] : [toLower(existingEncryptionKeyVaultResourceId)]
-)
-
-resource existingKeyVaults 'Microsoft.KeyVault/vaults@2023-07-01' existing = [
-  for id in existingKeyVaultResourceIds: {
-    name: last(split(id, '/'))
-    scope: resourceGroup(split(id, '/')[2], split(id, '/')[4])
-  }
-]
+resource existingCredentialsKeyVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = if (!empty(existingCredentialsKeyVaultResourceId)) {
+  name: last(split(existingCredentialsKeyVaultResourceId, '/'))!
+  scope: resourceGroup(split(existingCredentialsKeyVaultResourceId, '/')[2], split(existingCredentialsKeyVaultResourceId, '/')[4])
+}
 
 // Deployments
 
@@ -1548,13 +1540,13 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     domainJoinUserPassword: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
       ? !empty(domainJoinUserPassword)
           ? domainJoinUserPassword
-          : !empty(existingCredentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPassword') : ''
+          : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPassword') : ''
       : ''
     #disable-next-line BCP422
     domainJoinUserPrincipalName: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
       ? !empty(domainJoinUserPrincipalName)
           ? domainJoinUserPrincipalName
-          : !empty(existingCredentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPrincipalName') : ''
+          : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPrincipalName') : ''
       : ''
     domainName: domainName
     domainJoinDeploymentVirtualMachine: domainJoinDeploymentVirtualMachine || fslogixStorageService == 'AzureNetAppFiles'
@@ -1591,12 +1583,9 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
 
 var effectiveEncryptionKeyVaultResourceId = sharedEncryptionKeyVaultResourceId
 var effectiveCredentialsKeyVaultResourceId = sharedCredentialsKeyVaultResourceId
-#disable-next-line BCP318
-var effectiveEncryptionKeyVaultUri = deploySharedEncryptionKeyVault
-  ? sharedKeyVaults!.outputs.encryptionKeyVaultUri
-  : !empty(existingEncryptionKeyVaultResourceId)
-      ? existingKeyVaults[length(existingKeyVaultResourceIds) - 1].properties.vaultUri
-      : ''
+var effectiveEncryptionKeyVaultUri = !empty(effectiveEncryptionKeyVaultResourceId)
+  ? 'https://${last(split(effectiveEncryptionKeyVaultResourceId, '/'))}${environment().suffixes.keyvaultDns}/'
+  : ''
 
 // Disk CMK: DES + key + role assignment — runs in parallel with monitoring/controlPlane,
 // giving sufficient RBAC propagation buffer before sessionHosts needs the DES.
@@ -1756,13 +1745,13 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
     domainJoinUserPassword: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
       ? !empty(domainJoinUserPassword)
           ? domainJoinUserPassword
-          : !empty(existingCredentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPassword') : ''
+          : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPassword') : ''
       : ''
     #disable-next-line BCP422
     domainJoinUserPrincipalName: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
       ? !empty(domainJoinUserPrincipalName)
           ? domainJoinUserPrincipalName
-          : !empty(existingCredentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPrincipalName') : ''
+          : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPrincipalName') : ''
       : ''
     domainName: domainName
     encryptionKeyVaultUri: effectiveEncryptionKeyVaultUri
@@ -1862,13 +1851,13 @@ module sessionHosts 'modules/hosts/hosts.bicep' = {
     domainJoinUserPassword: contains(identitySolution, 'DomainServices')
       ? !empty(domainJoinUserPassword)
           ? domainJoinUserPassword
-          : !empty(existingCredentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPassword') : ''
+          : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPassword') : ''
       : ''
     #disable-next-line BCP422
     domainJoinUserPrincipalName: contains(identitySolution, 'DomainServices')
       ? !empty(domainJoinUserPrincipalName)
           ? domainJoinUserPrincipalName
-          : !empty(existingCredentialsKeyVaultResourceId) ? existingKeyVaults[0].getSecret('DomainJoinUserPrincipalName') : ''
+          : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPrincipalName') : ''
       : ''
     domainName: domainName
     enableAcceleratedNetworking: enableAcceleratedNetworking
@@ -1918,11 +1907,11 @@ module sessionHosts 'modules/hosts/hosts.bicep' = {
     timeZone: virtualMachinesTimeZone
     #disable-next-line BCP422
     virtualMachineAdminPassword: !empty(existingCredentialsKeyVaultResourceId)
-      ? existingKeyVaults[0].getSecret('VirtualMachineAdminPassword')
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminPassword')
       : virtualMachineAdminPassword
     #disable-next-line BCP422
     virtualMachineAdminUserName: !empty(existingCredentialsKeyVaultResourceId)
-      ? existingKeyVaults[0].getSecret('VirtualMachineAdminUserName')
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminUserName')
       : virtualMachineAdminUserName
     virtualMachineNameConv: naming.virtualMachineNameConv
     virtualMachineNamePrefix: virtualMachineNamePrefix

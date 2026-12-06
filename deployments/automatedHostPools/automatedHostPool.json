@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "244925532411823817"
+      "templateHash": "18298708586366972936"
     }
   },
   "definitions": {
@@ -2655,7 +2655,7 @@
     },
     "avdPrivateLinkPrivateRoutes": {
       "type": "string",
-      "defaultValue": "None",
+      "defaultValue": "[if(empty(parameters('existingFeedWorkspaceResourceId')), 'FeedAndHostPool', 'HostPool')]",
       "allowedValues": [
         "None",
         "HostPool",
@@ -2673,7 +2673,7 @@
         "Enabled",
         "EnabledForClientsOnly"
       ],
-      "defaultValue": "Enabled",
+      "defaultValue": "[if(equals(parameters('avdPrivateLinkPrivateRoutes'), 'None'), 'Enabled', 'Disabled')]",
       "metadata": {
         "description": "Public network access mode for remote session connections."
       }
@@ -2684,7 +2684,7 @@
         "Disabled",
         "Enabled"
       ],
-      "defaultValue": "Enabled",
+      "defaultValue": "[if(contains(createArray('FeedAndHostPool', 'All'), parameters('avdPrivateLinkPrivateRoutes')), 'Disabled', 'Enabled')]",
       "metadata": {
         "description": "Public network access mode for workspace feed requests."
       }
@@ -2726,6 +2726,13 @@
       "defaultValue": "",
       "metadata": {
         "description": "Existing Log Analytics workspace resource ID used for AVD and storage diagnostics."
+      }
+    },
+    "azureMonitorPrivateLinkScopeResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Existing AMPLS resource ID for newly created monitoring resources. Empty selects public monitoring; adopted resources retain their networking."
       }
     },
     "dataCollectionRuleResourceId": {
@@ -4275,7 +4282,7 @@
             "value": "[parameters('location')]"
           },
           "azureMonitorPrivateLinkScopeResourceId": {
-            "value": ""
+            "value": "[parameters('azureMonitorPrivateLinkScopeResourceId')]"
           },
           "dataCollectionEndpointName": {
             "value": "[variables('naming').sharedDataCollectionEndpointName]"
@@ -4298,7 +4305,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10072681946756026613"
+              "templateHash": "15657003407725632522"
             },
             "name": "AVD monitoring orchestration",
             "description": "Creates a Log Analytics workspace, data collection endpoint, and AVD Insights data collection rule in an existing monitoring resource group, optionally adding them to an existing Azure Monitor Private Link Scope."
@@ -4382,6 +4389,8 @@
                   "retentionInDays": {
                     "value": "[parameters('logAnalyticsWorkspaceRetention')]"
                   },
+                  "publicNetworkAccessForIngestion": "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]",
+                  "publicNetworkAccessForQuery": "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]",
                   "builtInTableNames": {
                     "value": [
                       "Perf",
@@ -4397,7 +4406,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15815859330126784059"
+                      "templateHash": "3128710877620743372"
                     },
                     "name": "Log Analytics workspace",
                     "description": "Deploys a Log Analytics workspace with caller-selected pricing, retention and optional diagnostics; data collection rules and resource diagnostic sources are configured separately."
@@ -4545,6 +4554,28 @@
                         "description": "Data retention in days (30–730)."
                       }
                     },
+                    "publicNetworkAccessForIngestion": {
+                      "type": "string",
+                      "allowedValues": [
+                        "Disabled",
+                        "Enabled"
+                      ],
+                      "defaultValue": "Enabled",
+                      "metadata": {
+                        "description": "Optional. Public network access for log ingestion. Disable when the workspace is attached to an AMPLS with reachable private endpoints."
+                      }
+                    },
+                    "publicNetworkAccessForQuery": {
+                      "type": "string",
+                      "allowedValues": [
+                        "Disabled",
+                        "Enabled"
+                      ],
+                      "defaultValue": "Enabled",
+                      "metadata": {
+                        "description": "Optional. Public network access for log queries. Disable when querying clients can reach the workspace through an AMPLS."
+                      }
+                    },
                     "builtInTableNames": {
                       "type": "array",
                       "items": {
@@ -4578,7 +4609,9 @@
                         "sku": {
                           "name": "[parameters('sku')]"
                         },
-                        "retentionInDays": "[parameters('retentionInDays')]"
+                        "retentionInDays": "[parameters('retentionInDays')]",
+                        "publicNetworkAccessForIngestion": "[parameters('publicNetworkAccessForIngestion')]",
+                        "publicNetworkAccessForQuery": "[parameters('publicNetworkAccessForQuery')]"
                       }
                     },
                     "builtInTables": {

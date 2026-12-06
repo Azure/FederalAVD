@@ -281,17 +281,27 @@ Describe 'AVD workspace ownership contract' {
 
     It 'keeps module outputs out of existing Key Vault resource identities' {
         $standardBicep |
-            Should -Match 'var existingKeyVaultResourceIds = union\('
-        $standardBicep |
-            Should -Match "resource existingKeyVaults '.+' existing = \["
+            Should -Match "resource existingCredentialsKeyVault '.+' existing = if \(!empty\(existingCredentialsKeyVaultResourceId\)\)"
 
-        foreach ($resourceName in @('existingKeyVaults')) {
+        foreach ($resourceName in @('existingCredentialsKeyVault')) {
             $resource = $standardTemplate.resources.$resourceName
             ($resource.condition | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
             ($resource.subscriptionId | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
             ($resource.resourceGroup | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
             ($resource.name | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
         }
+    }
+
+    It 'does not emit indexed vault dependencies for <ModuleName>' -TestCases @(
+        @{ ModuleName = 'cvmDiskCmk' }
+        @{ ModuleName = 'fslogix' }
+        @{ ModuleName = 'sessionHosts' }
+    ) {
+        param($ModuleName)
+
+        $dependencies = $standardTemplate.resources.$ModuleName.dependsOn
+        ($dependencies -join "`n") | Should -Not -Match 'existingKeyVaults'
+        $dependencies | Should -Contain 'sharedKeyVaults'
     }
 
     It 'keeps shared workspace and feed endpoint deployment out of both cores' {
@@ -793,17 +803,18 @@ Describe 'Host-pool workspace-dependent Private Link defaults' {
 
         It 'uses exact display labels for existing and new workspace defaults' {
             $routes.defaultValue | Should -Be "[if(equals(steps('controlPlane').workspace.createOption, 'update'), '$($case.ExistingRouteLabel)', '$($case.NewRouteLabel)')]"
-            $access.defaultValue | Should -Be "[if(equals(steps('controlPlane').workspace.createOption, 'update'), '$($case.ExistingAccessLabel)', '$($case.NewAccessLabel)')]"
+            $access.defaultValue | Should -Be ($access.constraints.allowedValues | Where-Object value -eq Disabled).label
+            ($privateLink.elements | Where-Object name -eq enablePrivateLink).defaultValue | Should -BeTrue
         }
 
-        It 'maps existing workspace defaults to remote sessions and clients-only access' {
+        It 'maps existing workspace routes to remote sessions and retains clients-only access as an explicit choice' {
             @($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingRouteLabel }).Count | Should -Be 1
             @($access.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingAccessLabel }).Count | Should -Be 1
             ($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingRouteLabel }).value | Should -Be 'HostPool'
             ($access.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingAccessLabel }).value | Should -Be 'EnabledForClientsOnly'
         }
 
-        It 'maps new workspace defaults to feed and remote sessions with unchanged public access' {
+        It 'maps new workspace routes to feed and remote sessions and retains public access as an explicit choice' {
             @($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.NewRouteLabel }).Count | Should -Be 1
             @($access.constraints.allowedValues | Where-Object { $_.label -ceq $case.NewAccessLabel }).Count | Should -Be 1
             ($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.NewRouteLabel }).value | Should -Be 'FeedAndHostPool'

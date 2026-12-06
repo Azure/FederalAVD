@@ -188,7 +188,7 @@ Describe 'Automated host-pool Private DNS visibility' {
         $keyVault = $networking.elements | Where-Object name -eq 'vaultPrivateDnsZone'
         $keyVault.visible | Should -Match 'paasConnectivity\.scenario'
         $keyVault.visible | Should -Match 'paasConnectivity\.enablePrivateDNSIntegration'
-        $keyVault.visible | Should -Match ([regex]::Escape("if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))"))
+        $keyVault.visible | Should -Match ([regex]::Escape("and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))"))
         $keyVault.visible | Should -Not -Match 'deployBackupPrivateEndpoints'
     }
 

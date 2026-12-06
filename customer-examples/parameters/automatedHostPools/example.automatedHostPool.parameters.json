@@ -32,7 +32,17 @@
         "azureFilePrivateDnsZoneResourceId": {
             "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.windows.net"
         },
-        // AVD uses independent hostPool/workspaceFeed/globalFeedPrivateEndpointSubnetResourceId inputs.
+        // Private AVD is now the default. Host and feed endpoints have independent placement.
+        "avdPrivateLinkPrivateRoutes": { "value": "FeedAndHostPool" },
+        "hostPoolPrivateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints"
+        },
+        "workspaceFeedPrivateEndpointSubnetResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-privateendpoints"
+        },
+        "avdPrivateDnsZoneResourceId": {
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/privatelink.wvd.microsoft.com"
+        },
 
         "identifier": {
             "value": "autodev"

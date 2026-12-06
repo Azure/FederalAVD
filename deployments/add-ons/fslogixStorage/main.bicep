@@ -247,9 +247,18 @@ param deployFSLogixBackupVault bool = false
 ])
 param backupVaultScope string = 'Shared'
 
-@description('Optional. Connectivity for a newly created Recovery Services vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged.')
-@allowed(['Public', 'Private'])
-param backupConnectivity string = 'Public'
+@description('Optional. New Backup vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged.')
+@allowed(['Public', 'Private', 'Custom'])
+param backupConnectivity string = 'Private'
+
+@description('Optional. Deploy a new Backup vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access.')
+param backupPrivateEndpoint bool = backupConnectivity != 'Public'
+
+@description('Optional. New Backup vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported.')
+param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupConnectivity == 'Public' ? 'Enabled' : 'Disabled'
+
+@description('Optional. Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created.')
+param backupPrivateDnsZoneIntegration bool = true
 
 @description('Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
 param backupPrivateEndpointSubnetResourceId string = ''
@@ -337,9 +346,9 @@ var effectiveOfficeStorageTier = fslogixOfficeStorageTier == 'Inherit' ? effecti
 var effectiveOfficeStorageRedundancy = fslogixOfficeStorageRedundancy == 'Inherit' ? fslogixProfileStorageRedundancy : fslogixOfficeStorageRedundancy
 var effectiveOfficeShareSizeInGB = fslogixOfficeShareSizeInGB == 0 ? fslogixProfileShareSizeInGB : fslogixOfficeShareSizeInGB
 var createFSLogixBackupVault = storageSolution == 'AzureFiles' && deployFSLogixBackupVault && empty(recoveryServicesVaultResourceId)
-var backupPrivateNetworkingIsValid = !createFSLogixBackupVault || backupConnectivity != 'Private' || (!empty(backupPrivateEndpointSubnetResourceId) && !empty(backupPrivateDnsZoneResourceId) && !empty(blobPrivateDnsZoneResourceId) && !empty(queuePrivateDnsZoneResourceId))
+var backupPrivateNetworkingIsValid = !createFSLogixBackupVault || !backupPrivateEndpoint || (!empty(backupPrivateEndpointSubnetResourceId) && (!backupPrivateDnsZoneIntegration || (!empty(backupPrivateDnsZoneResourceId) && !empty(blobPrivateDnsZoneResourceId) && !empty(queuePrivateDnsZoneResourceId))))
   ? true
-  : fail('Private backup connectivity requires a subnet and Azure Backup, Blob, and Queue private DNS zone resource IDs.')
+  : fail('Backup private endpoints require a subnet and, when DNS integration is enabled, Azure Backup, Blob, and Queue private DNS zone resource IDs.')
 var effectiveBackupResourceGroupName = backupVaultScope == 'Dedicated'
   ? effectiveStorageResourceGroupName
   : !empty(backupResourceGroupName) ? backupResourceGroupName : backupNaming.operationsResourceGroupName
@@ -563,12 +572,13 @@ module fslogixBackupVault '../../shared/modules/orchestration/recoveryServices/f
     resourceGroupOperations: effectiveBackupResourceGroupName
     location: location
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
-    publicNetworkAccess: backupConnectivity == 'Private' ? 'Disabled' : 'Enabled'
-    privateEndpoint: backupPrivateNetworkingIsValid && backupConnectivity == 'Private'
-    privateEndpointSubnetResourceId: backupConnectivity == 'Private' ? backupPrivateEndpointSubnetResourceId : ''
-    backupPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? backupPrivateDnsZoneResourceId : ''
-    blobPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? blobPrivateDnsZoneResourceId : ''
-    queuePrivateDnsZoneResourceId: backupConnectivity == 'Private' ? queuePrivateDnsZoneResourceId : ''
+    publicNetworkAccess: backupPublicNetworkAccess
+    privateEndpoint: backupPrivateNetworkingIsValid && backupPrivateEndpoint
+    privateEndpointSubnetResourceId: backupPrivateEndpoint ? backupPrivateEndpointSubnetResourceId : ''
+    privateDnsZoneIntegration: backupPrivateDnsZoneIntegration
+    backupPrivateDnsZoneResourceId: backupPrivateEndpoint && backupPrivateDnsZoneIntegration ? backupPrivateDnsZoneResourceId : ''
+    blobPrivateDnsZoneResourceId: backupPrivateEndpoint && backupPrivateDnsZoneIntegration ? blobPrivateDnsZoneResourceId : ''
+    queuePrivateDnsZoneResourceId: backupPrivateEndpoint && backupPrivateDnsZoneIntegration ? queuePrivateDnsZoneResourceId : ''
     privateEndpointNameConv: effectivePrivateEndpointNameConvention
     privateEndpointNICNameConv: effectivePrivateEndpointNicNameConvention
     tags: union(tags, {

@@ -136,7 +136,7 @@ Describe 'Shared Services AVD workspace ownership' {
     It 'uses the subnet virtual network region only inside the conditional backup private endpoint' {
         $endpointStart = $backupVaultModule.IndexOf('module vaultPrivateEndpoint ')
         $endpointBlock = $backupVaultModule.Substring($endpointStart)
-        $endpointBlock | Should -Match 'if \(createVault && privateEndpoint && !empty\(privateEndpointSubnetResourceId\) && !empty\(backupPrivateDnsZoneResourceId\)\)'
+        $endpointBlock | Should -Match 'if \(createVault && privateEndpoint && !empty\(privateEndpointSubnetResourceId\) && \(!privateDnsZoneIntegration \|\| !empty\(backupPrivateDnsZoneResourceId\)\)\)'
         $endpointBlock | Should -Match 'location: privateEndpointVirtualNetwork!\.location'
     }
 

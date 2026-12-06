@@ -317,7 +317,7 @@ module templateSpec '../../shared/modules/resourceModules/resources/templateSpec
   scope: rg
   params: {
     description: 'Deploys a virtual machine to validate a new image version.'
-    displayName: 'Image Validation for ${split(imageVersionResourceId, '/')[10]}'
+    displayName: take('Image Validation for ${split(imageVersionResourceId, '/')[10]}', 64)
     location: location
     mainTemplate: loadJsonContent('modules/validationVirtualMachine.json')
     name: templateSpecName

@@ -402,7 +402,7 @@
                       {
                         "label": "Advanced configuration",
                         "value": "Custom",
-                        "description": "Configure each service independently. Starts with private endpoints and restricted public access."
+                        "description": "Configure each service independently. Starts with private endpoints and disabled public access."
                       }
                     ]
                   }
@@ -431,7 +431,7 @@
                   "name": "paasPublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Key Vault public network access",
-                  "defaultValue": "Enabled with restrictions",
+                  "defaultValue": "Disabled",
                   "toolTip": "Applies to newly deployed Key Vaults independently of private endpoints. Existing vaults and backup/monitoring access are unchanged.",
                   "constraints": {
                     "required": true,
@@ -610,12 +610,29 @@
                         "value": true
                       },
                       {
-                        "label": "Public Endpoint",
+                        "label": "Do not deploy private endpoint",
                         "value": false
                       }
                     ]
                   },
                   "visible": "[equals(steps('operations').backupNetworking.scenario, 'Custom')]"
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate Backup private DNS zones",
+                  "defaultValue": true,
+                  "visible": "[if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))]",
+                  "toolTip": "Clear only when the networking platform or Azure Policy registers the required DNS records. Private endpoints are still created."
+                },
+                {
+                  "name": "externalDnsWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')), not(steps('operations').backupNetworking.enablePrivateDNSIntegration))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Provide working Backup endpoint DNS through the networking platform or Azure Policy before backup registration and restore."
+                  }
                 },
                 {
                   "name": "backupPublicNetworkAccess",
@@ -705,7 +722,7 @@
                 {
                   "name": "privateDNSZonesSubscription",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').networkSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))))]",
+                  "visible": "[or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').networkSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true))), and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)))]",
                   "label": "Private DNS Zone Subscription",
                   "defaultValue": "[steps('basics').subscription.displayName]",
                   "toolTip": "Select the subscription that contains your Private DNS Zones. In hub-and-spoke topologies this is typically the hub/connectivity subscription.",
@@ -717,7 +734,7 @@
                 {
                   "name": "privateDNSZonesApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').networkSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), not(empty(steps('operations').networkSection.privateDNSZonesSubscription.id)))]",
+                  "condition": "[and(or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').networkSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true))), and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))), not(empty(steps('operations').networkSection.privateDNSZonesSubscription.id)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('operations').networkSection.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
@@ -740,7 +757,7 @@
                 {
                   "name": "azureBackupPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
+                  "visible": "[and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))]",
                   "label": "Azure Backup (AzureBackup)",
                   "multiLine": true,
                   "filter": true,
@@ -754,7 +771,7 @@
                 {
                   "name": "azureBlobPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
+                  "visible": "[and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))]",
                   "label": "Storage account (blob)",
                   "multiLine": true,
                   "filter": true,
@@ -768,7 +785,7 @@
                 {
                   "name": "azureQueuePrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
+                  "visible": "[and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))]",
                   "label": "Storage account (queue)",
                   "multiLine": true,
                   "filter": true,
@@ -818,7 +835,7 @@
               "type": "Microsoft.Common.TextBlock",
               "visible": "[steps('monitoring').deployMonitoring]",
               "options": {
-                "text": "An Azure Monitor Private Link Scope (AMPLS) defines the monitoring boundary for networks that share DNS. The AMPLS, private endpoint, access modes, and private DNS configuration must be deployed and managed by your networking platform.",
+                "text": "Your networking platform must manage the existing AMPLS, its private endpoints, DNS, and access modes.",
                 "link": {
                   "label": "Design Azure Monitor Private Link configuration | Microsoft Learn",
                   "uri": "https://learn.microsoft.com/en-us/azure/azure-monitor/logs/private-link-design"
@@ -829,7 +846,7 @@
               "name": "attachToAzureMonitorPrivateLinkScope",
               "type": "Microsoft.Common.CheckBox",
               "label": "Attach monitoring resources to an existing Azure Monitor Private Link Scope (AMPLS)",
-              "defaultValue": false,
+              "defaultValue": true,
               "visible": "[steps('monitoring').deployMonitoring]",
               "toolTip": "Attach the deployed Log Analytics Workspace and Data Collection Endpoint to an existing AMPLS. Public network access is disabled on those resources when they are attached."
             },
@@ -1031,7 +1048,7 @@
                   "name": "manageFeedEndpoint",
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Manage the Workspace Feed Private Endpoint",
-                  "defaultValue": false,
+                  "defaultValue": "[equals(steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Create')]",
                   "visible": "[steps('avdControlPlane').sharedWorkspace.manageWorkspace]",
                   "toolTip": "Shared Services creates or updates the endpoint name derived from the workspace and VNet. It does not adopt an arbitrary differently named private endpoint by resource ID."
                 },
@@ -1039,7 +1056,7 @@
                   "name": "workspacePublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Workspace Public Network Access",
-                  "defaultValue": "Enabled",
+                  "defaultValue": "Disabled",
                   "visible": "[steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint]",
                   "constraints": {
                     "required": true,
@@ -2032,13 +2049,14 @@
                       "fslogixBackupPolicyName": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.policyName, 'filesharepolicy')]",
                       "fslogixBackupRetentionDays": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.retentionDays, 30)]",
                       "fslogixBackupTimeZone": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.timeZone, 'UTC')]",
-                      "azureBackupPrivateDnsZoneResourceId": "[if(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), if(empty(steps('operations').networkSection.azureBackupPrivateDnsZone), '', steps('operations').networkSection.azureBackupPrivateDnsZone), '')]",
-                      "azureBlobPrivateDnsZoneResourceId": "[if(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), if(empty(steps('operations').networkSection.azureBlobPrivateDnsZone), '', steps('operations').networkSection.azureBlobPrivateDnsZone), '')]",
-                      "azureQueuePrivateDnsZoneResourceId": "[if(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), if(empty(steps('operations').networkSection.azureQueuePrivateDnsZone), '', steps('operations').networkSection.azureQueuePrivateDnsZone), '')]",
+                      "azureBackupPrivateDnsZoneResourceId": "[if(and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)), if(empty(steps('operations').networkSection.azureBackupPrivateDnsZone), '', steps('operations').networkSection.azureBackupPrivateDnsZone), '')]",
+                      "azureBlobPrivateDnsZoneResourceId": "[if(and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)), if(empty(steps('operations').networkSection.azureBlobPrivateDnsZone), '', steps('operations').networkSection.azureBlobPrivateDnsZone), '')]",
+                      "azureQueuePrivateDnsZoneResourceId": "[if(and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)), if(empty(steps('operations').networkSection.azureQueuePrivateDnsZone), '', steps('operations').networkSection.azureQueuePrivateDnsZone), '')]",
                       "secretsKeyVaultNameOverride": "[if(empty(steps('tagsAndNaming').naming.secretsKeyVaultNameOverride),'',steps('tagsAndNaming').naming.secretsKeyVaultNameOverride)]",
                       "encryptionKeyVaultNameOverride": "[if(empty(steps('tagsAndNaming').naming.encryptionKeyVaultNameOverride),'',steps('tagsAndNaming').naming.encryptionKeyVaultNameOverride)]",
                       "namingConvention": "[parse(concat('{\"components\":[\"', steps('tagsAndNaming').naming.component1, '\",\"', if(empty(steps('tagsAndNaming').naming.component2),'none',steps('tagsAndNaming').naming.component2), '\",\"', if(empty(steps('tagsAndNaming').naming.component3),'none',steps('tagsAndNaming').naming.component3), '\",\"', if(empty(steps('tagsAndNaming').naming.component4),'none',steps('tagsAndNaming').naming.component4), '\",\"', if(empty(steps('tagsAndNaming').naming.component5),'none',steps('tagsAndNaming').naming.component5), '\",\"', if(empty(steps('tagsAndNaming').naming.component6),'none',steps('tagsAndNaming').naming.component6), '\"],\"delimiter\":\"', steps('tagsAndNaming').naming.delimiter, '\",\"freeform1\":\"', if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value), '\",\"environment\":\"', if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue), '\",\"freeform2\":\"', if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value), '\",\"workload\":\"', if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue), '\",\"locationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride),'',steps('tagsAndNaming').naming.locationAbbreviationOverride), '\",\"resourceTypeCodes\":{\"resourceGroups\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeRg),'rg',steps('tagsAndNaming').naming.rtCodeRg), '\",\"keyVaults\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv), '\",\"recoveryServicesVaults\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeRsv),'rsv',steps('tagsAndNaming').naming.rtCodeRsv), '\",\"workspaces\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeWorkspace),'vdws',steps('tagsAndNaming').naming.rtCodeWorkspace), '\",\"privateEndpoints\":\"', if(empty(steps('tagsAndNaming').naming.rtCodePe),'pe',steps('tagsAndNaming').naming.rtCodePe), '\",\"networkInterfaces\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeNic),'nic',steps('tagsAndNaming').naming.rtCodeNic), '\"}}'))]",
-                      "tags": "[steps('tagsAndNaming').tags.resourceTags]"
+                      "tags": "[steps('tagsAndNaming').tags.resourceTags]",
+                      "backupPrivateDnsZoneIntegration": "[equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)]"
                     }
     }
   }

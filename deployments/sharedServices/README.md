@@ -36,11 +36,9 @@ enterprise resources must exist independently and be reused by one or more consu
   backup resources
 
 Shared Services configures advanced Key Vault networking, not FSLogix storage access.
-For restricted public Azure Files access, IP/CIDR or service-endpoint allowlists, or independent
-storage endpoint placement, deploy the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md)
-before the host pool, then select the existing storage in the standard or automated host-pool
-deployment. Inline host-pool FSLogix provisioning exposes only simple Private or unrestricted
-Public networking and does not change adopted storage ACLs.
+Both full host-pool forms support Restricted and Advanced Azure Files networking inline.
+Use the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md) when storage needs its own
+lifecycle, then select existing storage in the host pool. Adoption does not change storage ACLs.
 
 When Shared Services manages an AVD workspace, pass its `avdWorkspaceResourceId` output to
 `existingFeedWorkspaceResourceId` on every standard or automated host-pool deployment that shares
@@ -239,9 +237,10 @@ Do not commit secret values to parameter files.
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
-| `privateEndpoint` | `true` | Deploy private endpoints for selected Key Vaults; Backup inherits this default |
+| `privateEndpoint` | `true` | Deploy private endpoints for selected Key Vaults |
 | `privateEndpointSubnetResourceId` | Empty | Existing Operations subnet used by selected Key Vault and Backup private endpoints |
-| `backupPrivateEndpoint` | `privateEndpoint` | Independently enable the new Recovery Services vault private endpoint |
+| `backupPrivateEndpoint` | `true` | Independently enable the new Recovery Services vault private endpoint |
+| `backupPrivateDnsZoneIntegration` | `true` | Set false only with externally managed Backup/Blob/Queue DNS |
 | `backupPublicNetworkAccess` | `Disabled` with a Backup endpoint, otherwise `Enabled` | Independently select new Recovery Services vault public access |
 | `azureKeyVaultPrivateDnsZoneResourceId` | Empty | Key Vault private DNS zone integration |
 | `azureBackupPrivateDnsZoneResourceId` | Empty | Azure Backup private DNS zone integration |
@@ -324,11 +323,14 @@ or fail deployment validation when missing. Subnet-only restrictions do not requ
 | `logAnalyticsWorkspaceRetentionInDays` | `30` | Workspace retention; allowed range is 30-730 days |
 | `azureMonitorPrivateLinkScopeResourceId` | Empty | Existing AMPLS to which the new workspace and DCE are added |
 
-Supplying AMPLS disables public network access on the DCE and adds the workspace and DCE as scoped
+The form defaults new monitoring to AMPLS attachment; clear the choice for public monitoring.
+Supplying AMPLS disables workspace ingestion/query and DCE public access and adds both as scoped
 resources. The networking platform must manage the AMPLS access modes, private endpoint, private DNS
 zones, and name resolution. The general `privateEndpoint` setting does not create Azure Monitor
 private endpoints. Shared Services does not deploy an identity for Azure Monitor Agent; each
 session host uses its own system-assigned managed identity.
+New AVD workspaces default to managed private feed endpoints with public access Disabled in the
+form; updating an existing workspace keeps feed management opt-in.
 
 ### FSLogix Azure Files Backup
 

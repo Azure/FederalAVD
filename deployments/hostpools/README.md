@@ -642,14 +642,15 @@ Personal Disk Access. Disk Access remains applicable with an adopted Recovery Se
 #### Simplified PaaS networking
 
 The Portal offers **Private connectivity** (default), **Public endpoint - restricted access**,
-and **Unrestricted public connectivity** (not recommended). Private uses one PaaS subnet and DNS
+**Unrestricted public connectivity** (not recommended), and **Advanced configuration**. Private uses one PaaS subnet and DNS
 subscription. Restricted requires explicit eligible service-endpoint subnets for new Azure Files.
-Key Vault client subnets are optional: none disables new vault public access; selecting subnets
-enables deny-by-default restricted access. Supported trusted-service exceptions remain, not
-arbitrary VM/helper/administrator access. Restricted creates no PaaS private endpoints and disables public access on new
-Recovery Services vaults. Public uses enabled public access without
+Key Vault Restricted also requires a client path. Advanced permits IP/CIDR rules instead of or
+alongside subnets, and independent service endpoint/public-access choices, initially private.
+Restricted creates no Storage/Key Vault private endpoints. Public uses enabled access without
 private endpoints or allowlists; authentication is still required. Hidden PaaS subnet/DNS values
 export empty strings. Existing resource networking is never overwritten.
+Backup has its own Private/Public/Advanced choice, defaulting to private independently of
+Storage and Key Vault. Personal Disk Access retains its own Advanced endpoint flag.
 
 The form-only preset exports independent `storagePublicNetworkAccess`,
 `keyVaultPublicNetworkAccess` and `backupPublicNetworkAccess` policies. The entry retains `deployPrivateEndpoints`,
@@ -672,6 +673,10 @@ defaults; explicit service inputs win. Export the simple form's parameters, edit
 deploy/redeploy this same template. No predeployment is required just for IP-only/mixed rules,
 combined public/private access or independent service placement. See the
 [advanced inputs and migration example](../../docs/parameters.md#standard-host-pool-networking).
+AVD defaults to private host/feed routes for a new feed workspace, or host-only private routes
+for an adopted feed. Parameter-file public deployments must explicitly select
+`avdPrivateLinkPrivateRoutes: None`. New monitoring defaults to existing AMPLS attachment in the
+form, disabling workspace ingestion/query and DCE public access; clear it for public monitoring.
 
 Use [Shared Services](../sharedServices/README.md) or the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md)
 when a separate/shared owner lifecycle is wanted. For adopted storage, pass its Profile and

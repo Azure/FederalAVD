@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "5927952045418527807"
+      "templateHash": "9169524772334941752"
     }
   },
   "definitions": {
@@ -3402,7 +3402,7 @@
     },
     "avdPrivateLinkPrivateRoutes": {
       "type": "string",
-      "defaultValue": "None",
+      "defaultValue": "[if(empty(parameters('existingFeedWorkspaceResourceId')), 'FeedAndHostPool', 'HostPool')]",
       "allowedValues": [
         "None",
         "HostPool",
@@ -3415,7 +3415,7 @@
     },
     "hostPoolPublicNetworkAccess": {
       "type": "string",
-      "defaultValue": "Enabled",
+      "defaultValue": "[if(equals(parameters('avdPrivateLinkPrivateRoutes'), 'None'), 'Enabled', 'Disabled')]",
       "allowedValues": [
         "Disabled",
         "Enabled",
@@ -3427,7 +3427,7 @@
     },
     "workspaceFeedPublicNetworkAccess": {
       "type": "string",
-      "defaultValue": "Enabled",
+      "defaultValue": "[if(contains(createArray('FeedAndHostPool', 'All'), parameters('avdPrivateLinkPrivateRoutes')), 'Disabled', 'Enabled')]",
       "allowedValues": [
         "Disabled",
         "Enabled"
@@ -3620,7 +3620,6 @@
     "beginAvSetRange": "[div(parameters('sessionHostIndex'), variables('maxAvSetMembers'))]",
     "endAvSetRange": "[div(add(parameters('sessionHostCount'), parameters('sessionHostIndex')), variables('maxAvSetMembers'))]",
     "availabilitySetsCount": "[length(range(variables('beginAvSetRange'), add(sub(variables('endAvSetRange'), variables('beginAvSetRange')), 1)))]",
-    "existingKeyVaultResourceIds": "[union(if(empty(parameters('existingCredentialsKeyVaultResourceId')), createArray(), createArray(toLower(parameters('existingCredentialsKeyVaultResourceId')))), if(empty(parameters('existingEncryptionKeyVaultResourceId')), createArray(), createArray(toLower(parameters('existingEncryptionKeyVaultResourceId')))))]",
     "hpBaseName": "[toLower(parameters('identifier'))]",
     "effectiveNamingConvention": "[union(parameters('namingConvention'), if(not(empty(parameters('namingResourceTypeCodes'))), createObject('resourceTypeCodes', parameters('namingResourceTypeCodes')), createObject()), if(not(empty(parameters('secretsKeyVaultNameOverride'))), createObject('secretsKeyVaultNameOverride', parameters('secretsKeyVaultNameOverride')), createObject()), if(not(empty(parameters('encryptionKeyVaultNameOverride'))), createObject('encryptionKeyVaultNameOverride', parameters('encryptionKeyVaultNameOverride')), createObject()))]",
     "naming": "[__bicep.hostPoolNames(variables('effectiveNamingConvention'), variables('hpBaseName'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'virtualMachinesLocation', parameters('virtualMachinesLocation'), 'controlPlaneLocation', parameters('controlPlaneLocation'), 'globalFeedLocation', if(equals(parameters('avdPrivateLinkPrivateRoutes'), 'All'), parameters('controlPlaneLocation'), ''), 'existingFeedWorkspaceResourceId', parameters('existingFeedWorkspaceResourceId'), 'sharedServicesSubscriptionId', variables('effectiveControlPlaneSubscription')))]",
@@ -4533,17 +4532,14 @@
     "_1.resourceAbbreviations": "[variables('_1._2')]"
   },
   "resources": {
-    "existingKeyVaults": {
-      "copy": {
-        "name": "existingKeyVaults",
-        "count": "[length(variables('existingKeyVaultResourceIds'))]"
-      },
+    "existingCredentialsKeyVault": {
+      "condition": "[not(empty(parameters('existingCredentialsKeyVaultResourceId')))]",
       "existing": true,
       "type": "Microsoft.KeyVault/vaults",
       "apiVersion": "2023-07-01",
-      "subscriptionId": "[split(variables('existingKeyVaultResourceIds')[copyIndex()], '/')[2]]",
-      "resourceGroup": "[split(variables('existingKeyVaultResourceIds')[copyIndex()], '/')[4]]",
-      "name": "[last(split(variables('existingKeyVaultResourceIds')[copyIndex()], '/'))]"
+      "subscriptionId": "[split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2]]",
+      "resourceGroup": "[split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]]",
+      "name": "[last(split(parameters('existingCredentialsKeyVaultResourceId'), '/'))]"
     },
     "sharedMonitoring": {
       "condition": "[variables('deploySharedMonitoring')]",
@@ -4585,7 +4581,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10072681946756026613"
+              "templateHash": "15657003407725632522"
             },
             "name": "AVD monitoring orchestration",
             "description": "Creates a Log Analytics workspace, data collection endpoint, and AVD Insights data collection rule in an existing monitoring resource group, optionally adding them to an existing Azure Monitor Private Link Scope."
@@ -4669,6 +4665,8 @@
                   "retentionInDays": {
                     "value": "[parameters('logAnalyticsWorkspaceRetention')]"
                   },
+                  "publicNetworkAccessForIngestion": "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]",
+                  "publicNetworkAccessForQuery": "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]",
                   "builtInTableNames": {
                     "value": [
                       "Perf",
@@ -4684,7 +4682,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15815859330126784059"
+                      "templateHash": "3128710877620743372"
                     },
                     "name": "Log Analytics workspace",
                     "description": "Deploys a Log Analytics workspace with caller-selected pricing, retention and optional diagnostics; data collection rules and resource diagnostic sources are configured separately."
@@ -4832,6 +4830,28 @@
                         "description": "Data retention in days (30–730)."
                       }
                     },
+                    "publicNetworkAccessForIngestion": {
+                      "type": "string",
+                      "allowedValues": [
+                        "Disabled",
+                        "Enabled"
+                      ],
+                      "defaultValue": "Enabled",
+                      "metadata": {
+                        "description": "Optional. Public network access for log ingestion. Disable when the workspace is attached to an AMPLS with reachable private endpoints."
+                      }
+                    },
+                    "publicNetworkAccessForQuery": {
+                      "type": "string",
+                      "allowedValues": [
+                        "Disabled",
+                        "Enabled"
+                      ],
+                      "defaultValue": "Enabled",
+                      "metadata": {
+                        "description": "Optional. Public network access for log queries. Disable when querying clients can reach the workspace through an AMPLS."
+                      }
+                    },
                     "builtInTableNames": {
                       "type": "array",
                       "items": {
@@ -4865,7 +4885,9 @@
                         "sku": {
                           "name": "[parameters('sku')]"
                         },
-                        "retentionInDays": "[parameters('retentionInDays')]"
+                        "retentionInDays": "[parameters('retentionInDays')]",
+                        "publicNetworkAccessForIngestion": "[parameters('publicNetworkAccessForIngestion')]",
+                        "publicNetworkAccessForQuery": "[parameters('publicNetworkAccessForQuery')]"
                       }
                     },
                     "builtInTables": {
@@ -10116,8 +10138,8 @@
             "value": "[parameters('desktopFriendlyName')]"
           },
           "diskEncryptionSetResourceId": "[if(variables('deployDiskCmk'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', ''))]",
-          "domainJoinUserPassword": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPassword'))), createObject('value', parameters('domainJoinUserPassword')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'DomainJoinUserPassword')), createObject('value', ''))), createObject('value', ''))]",
-          "domainJoinUserPrincipalName": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPrincipalName'))), createObject('value', parameters('domainJoinUserPrincipalName')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'DomainJoinUserPrincipalName')), createObject('value', ''))), createObject('value', ''))]",
+          "domainJoinUserPassword": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPassword'))), createObject('value', parameters('domainJoinUserPassword')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'DomainJoinUserPassword')), createObject('value', ''))), createObject('value', ''))]",
+          "domainJoinUserPrincipalName": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPrincipalName'))), createObject('value', parameters('domainJoinUserPrincipalName')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'DomainJoinUserPrincipalName')), createObject('value', ''))), createObject('value', ''))]",
           "domainName": {
             "value": "[parameters('domainName')]"
           },
@@ -11945,7 +11967,7 @@
             "value": "[variables('naming').resourceGroupDeployment]"
           },
           "keyVaultResourceId": "[if(variables('deploySharedEncryptionKeyVault'), createObject('value', reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value), createObject('value', parameters('existingEncryptionKeyVaultResourceId')))]",
-          "keyVaultUri": "[if(variables('deploySharedEncryptionKeyVault'), createObject('value', reference('sharedKeyVaults').outputs.encryptionKeyVaultUri.value), if(not(empty(parameters('existingEncryptionKeyVaultResourceId'))), createObject('value', reference(format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))).vaultUri), createObject('value', '')))]",
+          "keyVaultUri": "[if(not(empty(if(variables('deploySharedEncryptionKeyVault'), reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value, parameters('existingEncryptionKeyVaultResourceId')))), createObject('value', format('https://{0}{1}/', last(split(if(variables('deploySharedEncryptionKeyVault'), reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value, parameters('existingEncryptionKeyVaultResourceId')), '/')), environment().suffixes.keyvaultDns)), createObject('value', ''))]",
           "keyName": {
             "value": "[variables('naming').encryptionKeyNameConfidentialVMs]"
           },
@@ -12631,7 +12653,6 @@
       },
       "dependsOn": [
         "deploymentHelper",
-        "[format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))]",
         "hostsResourceGroup",
         "sharedKeyVaults"
       ]
@@ -15968,12 +15989,12 @@
           },
           "deploymentUserAssignedIdentityClientId": "[if(variables('createDeploymentVm'), createObject('value', reference('deploymentHelper').outputs.deploymentUserAssignedIdentityClientId.value), createObject('value', ''))]",
           "deploymentVirtualMachineName": "[if(variables('createDeploymentVm'), createObject('value', reference('deploymentHelper').outputs.virtualMachineName.value), createObject('value', ''))]",
-          "domainJoinUserPassword": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPassword'))), createObject('value', parameters('domainJoinUserPassword')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'DomainJoinUserPassword')), createObject('value', ''))), createObject('value', ''))]",
-          "domainJoinUserPrincipalName": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPrincipalName'))), createObject('value', parameters('domainJoinUserPrincipalName')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'DomainJoinUserPrincipalName')), createObject('value', ''))), createObject('value', ''))]",
+          "domainJoinUserPassword": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPassword'))), createObject('value', parameters('domainJoinUserPassword')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'DomainJoinUserPassword')), createObject('value', ''))), createObject('value', ''))]",
+          "domainJoinUserPrincipalName": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hybridDomainCredentialsRequired')), if(not(empty(parameters('domainJoinUserPrincipalName'))), createObject('value', parameters('domainJoinUserPrincipalName')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'DomainJoinUserPrincipalName')), createObject('value', ''))), createObject('value', ''))]",
           "domainName": {
             "value": "[parameters('domainName')]"
           },
-          "encryptionKeyVaultUri": "[if(variables('deploySharedEncryptionKeyVault'), createObject('value', reference('sharedKeyVaults').outputs.encryptionKeyVaultUri.value), if(not(empty(parameters('existingEncryptionKeyVaultResourceId'))), createObject('value', reference(format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))).vaultUri), createObject('value', '')))]",
+          "encryptionKeyVaultUri": "[if(not(empty(if(variables('deploySharedEncryptionKeyVault'), reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value, parameters('existingEncryptionKeyVaultResourceId')))), createObject('value', format('https://{0}{1}/', last(split(if(variables('deploySharedEncryptionKeyVault'), reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value, parameters('existingEncryptionKeyVaultResourceId')), '/')), environment().suffixes.keyvaultDns)), createObject('value', ''))]",
           "fslogixAdminGroups": {
             "value": "[parameters('fslogixAdminGroups')]"
           },
@@ -21333,7 +21354,6 @@
       "dependsOn": [
         "controlPlane",
         "deploymentHelper",
-        "[format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))]",
         "sharedFilesBackup",
         "sharedKeyVaults",
         "sharedMonitoring",
@@ -21767,8 +21787,8 @@
           "diskSku": {
             "value": "[parameters('diskSku')]"
           },
-          "domainJoinUserPassword": "[if(contains(parameters('identitySolution'), 'DomainServices'), if(not(empty(parameters('domainJoinUserPassword'))), createObject('value', parameters('domainJoinUserPassword')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'DomainJoinUserPassword')), createObject('value', ''))), createObject('value', ''))]",
-          "domainJoinUserPrincipalName": "[if(contains(parameters('identitySolution'), 'DomainServices'), if(not(empty(parameters('domainJoinUserPrincipalName'))), createObject('value', parameters('domainJoinUserPrincipalName')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'DomainJoinUserPrincipalName')), createObject('value', ''))), createObject('value', ''))]",
+          "domainJoinUserPassword": "[if(contains(parameters('identitySolution'), 'DomainServices'), if(not(empty(parameters('domainJoinUserPassword'))), createObject('value', parameters('domainJoinUserPassword')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'DomainJoinUserPassword')), createObject('value', ''))), createObject('value', ''))]",
+          "domainJoinUserPrincipalName": "[if(contains(parameters('identitySolution'), 'DomainServices'), if(not(empty(parameters('domainJoinUserPrincipalName'))), createObject('value', parameters('domainJoinUserPrincipalName')), if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'DomainJoinUserPrincipalName')), createObject('value', ''))), createObject('value', ''))]",
           "domainName": {
             "value": "[parameters('domainName')]"
           },
@@ -21871,8 +21891,8 @@
           "timeZone": {
             "value": "[parameters('virtualMachinesTimeZone')]"
           },
-          "virtualMachineAdminPassword": "[if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'VirtualMachineAdminPassword')), createObject('value', parameters('virtualMachineAdminPassword')))]",
-          "virtualMachineAdminUserName": "[if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'VirtualMachineAdminUserName')), createObject('value', parameters('virtualMachineAdminUserName')))]",
+          "virtualMachineAdminPassword": "[if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'VirtualMachineAdminPassword')), createObject('value', parameters('virtualMachineAdminPassword')))]",
+          "virtualMachineAdminUserName": "[if(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('existingCredentialsKeyVaultResourceId'), '/')[2], split(parameters('existingCredentialsKeyVaultResourceId'), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(parameters('existingCredentialsKeyVaultResourceId'), '/')))), 'secretName', 'VirtualMachineAdminUserName')), createObject('value', parameters('virtualMachineAdminUserName')))]",
           "virtualMachineNameConv": {
             "value": "[variables('naming').virtualMachineNameConv]"
           },
@@ -21910,7 +21930,7 @@
             "value": "[parameters('keyExpirationInDays')]"
           },
           "encryptionKeyVaultResourceId": "[if(variables('deploySharedEncryptionKeyVault'), createObject('value', reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value), createObject('value', parameters('existingEncryptionKeyVaultResourceId')))]",
-          "encryptionKeyVaultUri": "[if(variables('deploySharedEncryptionKeyVault'), createObject('value', reference('sharedKeyVaults').outputs.encryptionKeyVaultUri.value), if(not(empty(parameters('existingEncryptionKeyVaultResourceId'))), createObject('value', reference(format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))).vaultUri), createObject('value', '')))]",
+          "encryptionKeyVaultUri": "[if(not(empty(if(variables('deploySharedEncryptionKeyVault'), reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value, parameters('existingEncryptionKeyVaultResourceId')))), createObject('value', format('https://{0}{1}/', last(split(if(variables('deploySharedEncryptionKeyVault'), reference('sharedKeyVaults').outputs.encryptionKeyVaultResourceId.value, parameters('existingEncryptionKeyVaultResourceId')), '/')), environment().suffixes.keyvaultDns)), createObject('value', ''))]",
           "encryptionKeyName": {
             "value": "[variables('naming').encryptionKeyNameRecoveryServices]"
           },
@@ -27180,7 +27200,6 @@
         "controlPlane",
         "cvmDiskCmk",
         "diskAccess",
-        "[format('existingKeyVaults[{0}]', sub(length(variables('existingKeyVaultResourceIds')), 1))]",
         "fslogix",
         "hostsResourceGroup",
         "sharedKeyVaults",

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "17415566606840551215"
+      "templateHash": "1758427944074200844"
     }
   },
   "definitions": {
@@ -1594,7 +1594,7 @@
         "Disabled",
         "Enabled"
       ],
-      "defaultValue": "Enabled",
+      "defaultValue": "[if(empty(parameters('workspaceFeedPrivateEndpointSubnetResourceId')), 'Enabled', 'Disabled')]",
       "metadata": {
         "description": "Optional. Public network access mode managed on the shared AVD workspace."
       }
@@ -1712,9 +1712,9 @@
     },
     "backupPrivateEndpoint": {
       "type": "bool",
-      "defaultValue": "[parameters('privateEndpoint')]",
+      "defaultValue": true,
       "metadata": {
-        "description": "Optional. Deploy a private endpoint for a newly created Recovery Services vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true)."
+        "description": "Optional. Deploy a private endpoint for a newly created Recovery Services vault. Enabled by default, independently of Key Vault endpoints."
       }
     },
     "backupPublicNetworkAccess": {
@@ -1726,6 +1726,13 @@
       "defaultValue": "[if(parameters('backupPrivateEndpoint'), 'Disabled', 'Enabled')]",
       "metadata": {
         "description": "Optional. Public access for a newly created Recovery Services vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists."
+      }
+    },
+    "backupPrivateDnsZoneIntegration": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Optional. Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created."
       }
     },
     "azureBackupPrivateDnsZoneResourceId": {
@@ -1798,7 +1805,7 @@
     "keyVaultNetworkAccess": "[__bicep.resolveNetworkAccess(parameters('keyVaultPublicNetworkAccess'), parameters('privateEndpoint'), or(not(empty(filter(parameters('permittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip')))))))), not(empty(parameters('keyVaultServiceEndpointSubnetResourceIds')))))]",
     "effectiveKeyVaultPublicNetworkAccess": "[if(or(and(and(equals(parameters('keyVaultPublicNetworkAccess'), 'EnabledWithRestrictions'), empty(parameters('keyVaultServiceEndpointSubnetResourceIds'))), empty(filter(parameters('permittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip')))))))), equals(variables('keyVaultNetworkAccess').publicNetworkAccess, 'Disabled')), 'Disabled', if(equals(variables('keyVaultNetworkAccess').defaultAction, 'Deny'), 'EnabledWithRestrictions', 'Enabled'))]",
     "operationsPrivateEndpointSubnetResourceId": "[__bicep.requireSubnetResourceId(parameters('privateEndpointSubnetResourceId'), or(and(or(variables('createSecretsKeyVault'), variables('createEncryptionKeyVault')), parameters('privateEndpoint')), and(variables('createFSLogixBackupVault'), parameters('backupPrivateEndpoint'))), 'privateEndpointSubnetResourceId')]",
-    "backupDnsConfigurationIsValid": "[if(or(or(not(variables('createFSLogixBackupVault')), not(parameters('backupPrivateEndpoint'))), and(and(not(empty(trim(parameters('azureBackupPrivateDnsZoneResourceId')))), not(empty(trim(parameters('azureBlobPrivateDnsZoneResourceId'))))), not(empty(trim(parameters('azureQueuePrivateDnsZoneResourceId')))))), true(), fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.'))]",
+    "backupDnsConfigurationIsValid": "[if(or(or(or(not(variables('createFSLogixBackupVault')), not(parameters('backupPrivateEndpoint'))), not(parameters('backupPrivateDnsZoneIntegration'))), and(and(not(empty(trim(parameters('azureBackupPrivateDnsZoneResourceId')))), not(empty(trim(parameters('azureBlobPrivateDnsZoneResourceId'))))), not(empty(trim(parameters('azureQueuePrivateDnsZoneResourceId')))))), true(), fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.'))]",
     "naming": "[__bicep.sharedServicesNames(parameters('namingConvention'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'location', parameters('location')), createObject('consolidatedResourceGroupName', parameters('consolidatedResourceGroupName'), 'secretsKeyVaultName', parameters('secretsKeyVaultNameOverride'), 'encryptionKeyVaultName', parameters('encryptionKeyVaultNameOverride'), 'controlPlaneResourceGroupName', parameters('avdControlPlaneResourceGroupNameOverride'), 'workspaceName', parameters('avdWorkspaceNameOverride'), 'globalFeedResourceGroupName', parameters('globalFeedResourceGroupNameOverride'), 'globalFeedWorkspaceName', parameters('globalFeedWorkspaceNameOverride')))]",
     "operationsResourceGroupName": "[variables('naming').operationsResourceGroupName]",
     "monitoringResourceGroupName": "[variables('naming').monitoringResourceGroupName]",
@@ -2887,7 +2894,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "10072681946756026613"
+              "templateHash": "15657003407725632522"
             },
             "name": "AVD monitoring orchestration",
             "description": "Creates a Log Analytics workspace, data collection endpoint, and AVD Insights data collection rule in an existing monitoring resource group, optionally adding them to an existing Azure Monitor Private Link Scope."
@@ -2971,6 +2978,8 @@
                   "retentionInDays": {
                     "value": "[parameters('logAnalyticsWorkspaceRetention')]"
                   },
+                  "publicNetworkAccessForIngestion": "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]",
+                  "publicNetworkAccessForQuery": "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]",
                   "builtInTableNames": {
                     "value": [
                       "Perf",
@@ -2986,7 +2995,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15815859330126784059"
+                      "templateHash": "3128710877620743372"
                     },
                     "name": "Log Analytics workspace",
                     "description": "Deploys a Log Analytics workspace with caller-selected pricing, retention and optional diagnostics; data collection rules and resource diagnostic sources are configured separately."
@@ -3134,6 +3143,28 @@
                         "description": "Data retention in days (30–730)."
                       }
                     },
+                    "publicNetworkAccessForIngestion": {
+                      "type": "string",
+                      "allowedValues": [
+                        "Disabled",
+                        "Enabled"
+                      ],
+                      "defaultValue": "Enabled",
+                      "metadata": {
+                        "description": "Optional. Public network access for log ingestion. Disable when the workspace is attached to an AMPLS with reachable private endpoints."
+                      }
+                    },
+                    "publicNetworkAccessForQuery": {
+                      "type": "string",
+                      "allowedValues": [
+                        "Disabled",
+                        "Enabled"
+                      ],
+                      "defaultValue": "Enabled",
+                      "metadata": {
+                        "description": "Optional. Public network access for log queries. Disable when querying clients can reach the workspace through an AMPLS."
+                      }
+                    },
                     "builtInTableNames": {
                       "type": "array",
                       "items": {
@@ -3167,7 +3198,9 @@
                         "sku": {
                           "name": "[parameters('sku')]"
                         },
-                        "retentionInDays": "[parameters('retentionInDays')]"
+                        "retentionInDays": "[parameters('retentionInDays')]",
+                        "publicNetworkAccessForIngestion": "[parameters('publicNetworkAccessForIngestion')]",
+                        "publicNetworkAccessForQuery": "[parameters('publicNetworkAccessForQuery')]"
                       }
                     },
                     "builtInTables": {
@@ -6798,6 +6831,9 @@
           },
           "privateEndpoint": {
             "value": "[parameters('backupPrivateEndpoint')]"
+          },
+          "privateDnsZoneIntegration": {
+            "value": "[parameters('backupPrivateDnsZoneIntegration')]"
           },
           "privateEndpointSubnetResourceId": {
             "value": "[variables('operationsPrivateEndpointSubnetResourceId')]"

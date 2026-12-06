@@ -169,7 +169,7 @@ param avdControlPlaneResourceGroupNameOverride string = ''
 param avdWorkspaceNameOverride string = ''
 
 @description('Optional. Public network access mode managed on the shared AVD workspace.')
-param avdWorkspacePublicNetworkAccess 'Disabled' | 'Enabled' = 'Enabled'
+param avdWorkspacePublicNetworkAccess 'Disabled' | 'Enabled' = empty(workspaceFeedPrivateEndpointSubnetResourceId) ? 'Enabled' : 'Disabled'
 
 @description('Optional. Subnet resource ID for the deterministically named workspace feed private endpoint. Empty disables feed endpoint management.')
 param workspaceFeedPrivateEndpointSubnetResourceId string = ''
@@ -225,11 +225,14 @@ param fslogixBackupRetentionDays int = 30
 param fslogixBackupTimeZone string = 'UTC'
 
 // Backup inherits the private default; explicit values allow independent connectivity.
-@description('Optional. Deploy a private endpoint for a newly created Recovery Services vault, independently of Key Vault endpoints. Defaults to privateEndpoint (true).')
-param backupPrivateEndpoint bool = privateEndpoint
+@description('Optional. Deploy a private endpoint for a newly created Recovery Services vault. Enabled by default, independently of Key Vault endpoints.')
+param backupPrivateEndpoint bool = true
 
 @description('Optional. Public access for a newly created Recovery Services vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists.')
 param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupPrivateEndpoint ? 'Disabled' : 'Enabled'
+
+@description('Optional. Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created.')
+param backupPrivateDnsZoneIntegration bool = true
 
 @description('Conditional. Resource ID of the Azure Backup private DNS zone used by the FSLogix Recovery Services vault private endpoint.')
 param azureBackupPrivateDnsZoneResourceId string = ''
@@ -299,7 +302,7 @@ var effectiveKeyVaultPublicNetworkAccess = (keyVaultPublicNetworkAccess == 'Enab
   ? 'Disabled'
   : keyVaultNetworkAccess.defaultAction == 'Deny' ? 'EnabledWithRestrictions' : 'Enabled'
 var operationsPrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, ((createSecretsKeyVault || createEncryptionKeyVault) && privateEndpoint) || (createFSLogixBackupVault && backupPrivateEndpoint), 'privateEndpointSubnetResourceId')
-var backupDnsConfigurationIsValid = !createFSLogixBackupVault || !backupPrivateEndpoint || (!empty(trim(azureBackupPrivateDnsZoneResourceId)) && !empty(trim(azureBlobPrivateDnsZoneResourceId)) && !empty(trim(azureQueuePrivateDnsZoneResourceId)))
+var backupDnsConfigurationIsValid = !createFSLogixBackupVault || !backupPrivateEndpoint || !backupPrivateDnsZoneIntegration || (!empty(trim(azureBackupPrivateDnsZoneResourceId)) && !empty(trim(azureBlobPrivateDnsZoneResourceId)) && !empty(trim(azureQueuePrivateDnsZoneResourceId)))
   ? true
   : fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.')
 
@@ -465,6 +468,7 @@ module fslogixBackupVault '../shared/modules/orchestration/recoveryServices/fslo
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     publicNetworkAccess: backupPublicNetworkAccess
     privateEndpoint: backupPrivateEndpoint
+    privateDnsZoneIntegration: backupPrivateDnsZoneIntegration
     privateEndpointSubnetResourceId: operationsPrivateEndpointSubnetResourceId
     backupPrivateDnsZoneResourceId: azureBackupPrivateDnsZoneResourceId
     blobPrivateDnsZoneResourceId: azureBlobPrivateDnsZoneResourceId

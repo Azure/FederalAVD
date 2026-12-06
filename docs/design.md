@@ -24,6 +24,26 @@ customizations must still avoid printing credentials into stdout, stderr, or dia
 Template updates protect future deployments; previously exposed values require credential rotation
 and deployment-history remediation through the approved operator process.
 
+## Existing and newly created Key Vaults
+
+The standard host-pool entry declares one conditional existing credentials vault for secure
+`getSecret()` parameter references. Encryption vault IDs are passed to separately scoped CMK
+modules; the encryption URI is constructed from the effective vault name and
+`environment().suffixes.keyvaultDns`, matching the automated host-pool approach. The same existing
+vault can serve both roles without duplicate vault declarations in the entry template.
+
+No deduplicated vault collection or indexed dependency is needed. The former collection caused
+Bicep to emit `existingKeyVaults[-1]` dependencies when no existing vault IDs were supplied.
+References to shared-module outputs still establish implicit dependencies for newly created vaults.
+
+Both host-pool entries can reuse existing vaults, create only the missing credentials or encryption
+vault, or create two separate new vaults. Standard host pools explicitly select credential-vault
+creation with `deploySecretsKeyVault`; automated host pools create it when
+`credentialsKeyVaultResourceId` is empty. Encryption-vault creation is conditional on requested
+customer-managed encryption and the absence of an applicable existing vault ID. Neither entry
+requires a standalone Shared Services deployment unless an upstream consumer needs its resources
+first or shared resources have a separately owned lifecycle.
+
 ## FSLogix storage-key credentials
 
 ### Separate Profile and Office Azure Files accounts
@@ -387,8 +407,8 @@ any remaining DCR validation error rather than masking it with a fixed delay.
 
 ### Service-family PaaS networking
 
-Standard and Automated Host Pools offer three simple PaaS presets: Private (default), Restricted
-using explicit service-endpoint subnets, or unrestricted Public as a discouraged last resort,
+Standard and Automated Host Pools offer Private (default), Restricted using explicit
+service-endpoint subnets, unrestricted Public as a discouraged last resort, and Advanced,
 using established flat parameter names. Private selects one PaaS subnet
 and one DNS subscription with namespace-specific zones. AVD routing, public access, subnet
 placement and DNS remain independent. Existing/adopted resource networking stays owner-managed.
@@ -396,11 +416,12 @@ placement and DNS remain independent. Existing/adopted resource networking stays
 **Architectural decision:** host pools forward independent Storage/Key Vault service-endpoint
 subnet arrays to existing shared composers, rather than duplicating firewall implementation.
 Selectors and outputs are gated by actual resource ownership; adopted resources are not changed.
-Key Vault client subnet selection is optional in Host Pool forms. The standalone Shared Services
+Key Vault client subnet selection is required in Restricted when no IP rule supplies a client path.
+The standalone Shared Services
 form accepts IP/CIDR rules, eligible Key Vault client subnets, or both in Restricted; it requires a
 subnet when no IP rule supplies a client path. Its Custom mode also permits independent endpoint
-and public-access policies. Host Pool advanced settings remain available through parameter files. The Host
-Pool forms emit Disabled when no Key Vault client subnet is selected; the Host Pool entry
+and public-access policies. Host Pool Advanced exposes the same independent service flags and
+IP/CIDR rules in the form, initially private. The Host Pool entry
 templates pass explicit policies and IP/subnet arrays through without preset inference.
 Shared Services' entry adapter honors nonblank parameter-file IP rules and maps Restricted
 with no client allowances to Disabled. Explicit Private/Public and legacy Auto semantics
@@ -409,10 +430,10 @@ a substitute for a direct key/secret management network path.
 Shared Services names its public-access input `keyVaultPublicNetworkAccess` because it applies
 only to newly created Key Vaults, not Backup, monitoring or AVD resources. Its effective-mode
 adapter retains the same fail-closed handling; no generic PaaS input or compatibility alias is exposed.
-For Host Pools, IP rules, independent service policies and endpoint placement belong in parameter
-files, not additional advanced Portal controls. Both Host Pool entry templates expose these settings directly
+Both Host Pool entry templates expose independent policies and endpoint placement directly
 and reuse existing shared module contracts; the generic `paasPublicNetworkAccess` input is removed.
-The form-only preset exports separate Storage, Key Vault and Backup policies. Existing common
+Storage and Key Vault presets export separate policies; Backup has its own Private/Public/Advanced
+choice and defaults to private regardless of the other services. Existing common
 endpoint/subnet inputs remain defaults, while per-service overrides take precedence.
 Operators can export, edit and redeploy the same Host Pool template without predeploying owners.
 Use standalone [Shared Services](../deployments/sharedServices/README.md) or
@@ -437,22 +458,74 @@ also offers Custom for its Recovery Services vault, without IP/subnet firewall c
 Image Management Custom requires an IP/CIDR or eligible subnet for restricted public access,
 independently of private endpoints, and exposes only explicit public-access modes. Its parameter-file
 `Auto` behavior remains for compatibility; it is not offered in the form.
-The forms retain the service-specific entry parameters and current DNS/ownership guards; no shared
-module or resource contract changes are needed. Host Pool forms remain simplified. Export configured
+The forms retain service-specific entry parameters and DNS/ownership guards. Export configured
 parameters for repeatable deployments; use parameter files for advanced inputs not exposed in a form.
 Do not deploy permissively first and tighten access afterward.
-Recovery Services has no service-endpoint subnet firewall. Host Pool Restricted maps new vault
-public access to Disabled without creating vault private endpoints; only the Public preset enables
-vault public access. Both Azure Files and Personal VM backup use that fail-closed mapping.
-The forms link Microsoft's workload-specific guidance: Azure Files snapshot backup/restore and
-VM backup/disk restore do not require vault private endpoints, while VM file-level recovery needs
-private connectivity when public access is disabled. See the [networking reference](parameters.md#standard-host-pool-networking)
-for caveats and required live restore checks. Standalone owner forms retain separate Backup choices.
+Recovery Services has no service-endpoint subnet firewall. All new vault forms default to
+private endpoints with public access disabled, retaining deliberate Public and Advanced choices.
+Azure Files snapshots remain in Storage; the vault endpoint is a security boundary, not their
+data path. This default does not claim every workload requires an endpoint. Validate registration,
+scheduled backup, and individual file/share restore in the target cloud. See the
+[networking reference](parameters.md#standard-host-pool-networking).
+Shared Services and standalone FSLogix Storage now also permit external Backup DNS through an
+explicit integration flag; their Backup endpoint defaults are independent of Key Vault/Storage.
 The Host Pool PaaS DNS checkbox controls all zone selectors, including Backup, independently
 of AVD DNS integration. Unchecking clears zone outputs but retains endpoints and requires external
 DNS. An explicit `backupPrivateDnsZoneIntegration` flag defaults true throughout the adapters,
 preserving existing standalone and PoC behavior. Opt-out does not remove existing zone groups
 on incremental redeployment; see the [external DNS requirements](parameters.md#standard-host-pool-networking).
+
+New monitoring in Shared Services and both full host-pool forms defaults to an existing AMPLS.
+Attachment disables workspace ingestion/query and DCE public access; clearing the choice selects
+public monitoring. Adopted monitoring remains owner-managed. The platform owns AMPLS endpoints,
+DNS, access modes and reachability. PoC monitoring retains its explicit public path.
+New AVD host pools default to private connections and feeds; adopted feed workspaces are not
+managed unless selected. Global discovery retains Microsoft's public-access exception.
+
+#### Private-first parity validation
+
+Offline validation covered 573 tests in the affected suites below. The combined run passed
+572; its remaining old Shared Services feed-default assertion was corrected and that entire
+20-test suite passed on rerun. The 27-test owner-form suite also passed after aligning Image
+Management Advanced defaults. Bicep compilation and ARM synchronization passed for all five
+affected entries. Inline Template Spec headroom, including the 16 KiB envelope allowance, was
+1,341 bytes for Standard Host Pools and 7,881 bytes for Automated Host Pools: both are tight.
+
+```powershell
+$suites = @(
+  'HostPool.ScenarioForms', 'Monitoring', 'FSLogix.Backup', 'SharedServices.Networking',
+  'Deployments.AdvancedNetworkingForms', 'SharedServices', 'Backup.Orchestration',
+  'HostPool.Networking', 'AutomatedHostPool.Networking', 'FSLogix.Networking',
+  'HostPool', 'AutomatedHostPool', 'KeyVault.Reuse', 'TemplateSpecs', 'HostPool.OrchestratorSize'
+)
+Invoke-Pester -Path @($suites | ForEach-Object { "tests/$_.Tests.ps1" }) -Output Normal
+Invoke-Pester -Path tests/SharedServices.Networking.Tests.ps1 -Output Normal
+Invoke-Pester -Path tests/Deployments.AdvancedNetworkingForms.Tests.ps1 -Output Normal
+$entries = @(
+  'deployments/hostpools/hostpool', 'deployments/automatedHostPools/automatedHostPool',
+  'deployments/sharedServices/sharedServices', 'deployments/add-ons/fslogixStorage/main',
+  'deployments/hostpoolPoc/hostpoolPoc'
+)
+foreach ($entry in $entries) {
+  az bicep build --file "$entry.bicep" --outfile "$entry.json"
+  & .github/skills/federalavd-bicep-maintenance/scripts/Test-BicepArmSync.ps1 -BicepPath "$entry.bicep"
+}
+git diff --check
+```
+
+The separate `Deployments.ServiceEndpointForms.Tests.ps1` run retains an unchanged FSLogix
+inventory assertion failure (`uses only explicit transformed inventory, including pagination`);
+its changed copy-budget and Backup-warning cases passed in a focused rerun.
+JSON parsing and output contracts passed. Strict `Test-Json` against the published Form View
+schema rejects existing form conventions, including checkbox defaults and other established
+controls; it is not a clean verification gate. Shared Services' editor also refuses the schema
+URL as untrusted. These limitations were not bypassed by changing source behavior or editor trust.
+
+No live Portal or Azure writes were performed. Required live checks remain: publish/render the
+affected forms in each target cloud, switch all scenarios and resource-ownership choices,
+verify private DNS/reachability and public denial, register Backup before protection, run
+scheduled snapshots and individual file/share restores, and validate Personal VM recovery,
+AVD feed/session access, and AMPLS ingestion/query. Offline checks do not prove these workflows.
 FSLogix Storage retains opt-in Office/performance overrides. Hidden overrides must not affect
 emitted values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
 Detail settings stay within the existing tabs; the Form View schema does not support step visibility.
@@ -587,9 +660,8 @@ Shared Services retains main's flat, resource-oriented contract. Operations shar
 `privateEndpointSubnetResourceId` between selected Key Vault and Backup endpoints; AVD keeps
 independent workspace-feed and global-feed subnet inputs beside its workspace settings.
 Key Vault IP and service-endpoint subnet allowlists do not authorize private endpoint placement.
-Backup public access and endpoint enablement are independent; omitted controls preserve main's
-inheritance but now default private: Key Vault endpoints are enabled and public access is Disabled,
-with Backup inheriting private endpoints and Disabled public access. The Portal uses the same
+Backup public access and endpoint enablement are independent; omitted controls default private:
+Key Vault and Backup endpoints are enabled independently, with public access Disabled. The Portal uses the same
 defaults; explicit public deployments must opt in. Existing/adopted resources are unchanged.
 See [migration guidance](parameters.md#shared-services-subnet-placement-by-ownership).
 Monitoring's existing AMPLS endpoint remains owned by the networking platform.

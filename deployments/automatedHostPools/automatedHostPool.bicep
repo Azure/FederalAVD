@@ -329,15 +329,15 @@ param existingFeedWorkspaceResourceId string = ''
   'All'
 ])
 @description('AVD routes using Private Link; None disables AVD endpoint deployment.')
-param avdPrivateLinkPrivateRoutes string = 'None'
+param avdPrivateLinkPrivateRoutes string = empty(existingFeedWorkspaceResourceId) ? 'FeedAndHostPool' : 'HostPool'
 
 
 @description('Public network access mode for remote session connections.')
-param hostPoolPublicNetworkAccess 'Disabled' | 'Enabled' | 'EnabledForClientsOnly' = 'Enabled'
+param hostPoolPublicNetworkAccess 'Disabled' | 'Enabled' | 'EnabledForClientsOnly' = avdPrivateLinkPrivateRoutes == 'None' ? 'Enabled' : 'Disabled'
 
 
 @description('Public network access mode for workspace feed requests.')
-param workspaceFeedPublicNetworkAccess 'Disabled' | 'Enabled' = 'Enabled'
+param workspaceFeedPublicNetworkAccess 'Disabled' | 'Enabled' = contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes) ? 'Disabled' : 'Enabled'
 
 @description('Existing global-feed workspace ID; prevents creating another workspace/endpoint.')
 param existingGlobalFeedResourceId string = ''
@@ -355,6 +355,9 @@ param appGroupSecurityGroupIds string[] = []
 
 @description('Existing Log Analytics workspace resource ID used for AVD and storage diagnostics.')
 param logAnalyticsWorkspaceResourceId string = ''
+
+@description('Existing AMPLS resource ID for newly created monitoring resources. Empty selects public monitoring; adopted resources retain their networking.')
+param azureMonitorPrivateLinkScopeResourceId string = ''
 
 @description('Existing Data Collection Rule resource ID. Required when enableMonitoring is true.')
 param dataCollectionRuleResourceId string = ''
@@ -693,7 +696,7 @@ var deploySharedOperationsResourceGroup = deploySharedKeyVaults || deploySharedF
 module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep' = if (deploySharedMonitoring) {
   params: {
     location: location
-    azureMonitorPrivateLinkScopeResourceId: ''
+    azureMonitorPrivateLinkScopeResourceId: azureMonitorPrivateLinkScopeResourceId
     dataCollectionEndpointName: naming.sharedDataCollectionEndpointName
     logAnalyticsWorkspaceName: naming.sharedLogAnalyticsWorkspaceName
     resourceGroupMonitoring: naming.sharedResourceGroupMonitoring

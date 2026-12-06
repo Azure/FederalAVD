@@ -49,10 +49,12 @@ and [FSLogix Storage guidance](../deployments/add-ons/fslogixStorage/README.md#d
 The [FSLogix Storage backup contract](../deployments/add-ons/fslogixStorage/README.md#azure-files-snapshot-backup)
 supports existing vaults or opt-in shared/dedicated vault creation with `deployFSLogixBackupVault`,
 `backupVaultScope`, name overrides, `fslogixBackupRetentionDays`, and `fslogixBackupTimeZone`.
-New add-on vaults also accept `backupConnectivity` (`Public` by default, or `Private`).
+New add-on vaults accept `backupConnectivity` (`Private` by default, `Public`, or `Custom`),
+`backupPrivateEndpoint`, and `backupPublicNetworkAccess` for independent Advanced choices.
 Private connectivity requires `backupPrivateEndpointSubnetResourceId` and the existing
 `backupPrivateDnsZoneResourceId`, `blobPrivateDnsZoneResourceId`, and `queuePrivateDnsZoneResourceId`
-zones. It is independent of storage networking; existing vaults are never reconfigured.
+zones when `backupPrivateDnsZoneIntegration` is true (default). Set it false only with working
+external DNS. It is independent of storage networking; existing vaults are never reconfigured.
 All shared FSLogix backup registration excludes `office-containers`; previously enrolled Office
 shares require explicit operator removal from protection.
 
@@ -262,19 +264,22 @@ resources whose networking is managed by their owner. Their Portal forms offer:
 - **Private connectivity** (default): private endpoints and disabled public access, with one PaaS
   subnet and one DNS subscription. Namespace-specific DNS zones remain selectable.
 - **Public endpoint - restricted access**: explicit, separate service-endpoint subnet allowlists
-  for newly created Azure Files and optional Key Vault client access, with no new PaaS private endpoints. New Backup
-  vaults disable public access rather than falling back to unrestricted access.
-- **Unrestricted public connectivity**: enabled public access with no PaaS private endpoints or
+  for newly created Azure Files and Key Vaults, without their private endpoints.
+- **Unrestricted public connectivity**: enabled Storage/Key Vault public access without their private endpoints or
   network allowlists. Authentication and authorization are still required. Hidden PaaS subnet
   and DNS selections export empty strings.
+- **Advanced configuration** (`Custom`): independent Storage/Key Vault endpoint flags, public
+  modes, and IP/CIDR rules, initially private. Standard Personal backup also exposes Disk Access.
+
+Backup has its own Private (default), Public, and Advanced choice. It remains private when
+Storage/Key Vault use Restricted or Public. Recovery Services does not support IP/subnet allowlists.
 
 The host-pool entry templates expose independent public-access policies and optional IP/subnet
 allowlists. The form's Restricted preset uses two empty-default string arrays:
 `storageServiceEndpointSubnetResourceIds` and `keyVaultServiceEndpointSubnetResourceIds`.
 They forward those arrays to the existing shared composers without adding the VM/helper subnet
-or changing existing service endpoints. The Portal requires a source selection for new Azure Files;
-Key Vault client subnet selection is optional. Restricted with an empty Key Vault subnet array
-disables public access on newly created vaults; nonempty arrays enable subnet-restricted access.
+or changing existing service endpoints. The Portal requires an IP/CIDR or eligible source subnet
+for each newly created service using restricted public access; it does not silently change the mode.
 Hidden/stale allowlists are cleared when the resource is adopted or the preset changes. Storage accepts
 regional `Microsoft.Storage` or cross-region `Microsoft.Storage.Global`; Key Vault requires
 `Microsoft.KeyVault`.
@@ -356,10 +361,9 @@ The checkboxes retain the sandbox's checked default, matching the existing AVD D
 The published Form View schema does not declare `CheckBox.defaultValue`; verify the initial
 checked state and unchecked visibility/output behavior in the live Portal before publication.
 
-The form exports `backupPublicNetworkAccess: Enabled` only for unrestricted Public; Private
-and Restricted export Disabled. Parameter files can override Backup independently of Storage
-and Key Vault. This applies to pooled Azure Files and Personal VM vaults. The Restricted form
-preset does not create vault private endpoints.
+The separate Backup Private choice requests an endpoint and exports Disabled public access;
+Public exports Enabled without an endpoint, and Advanced controls both independently.
+This applies to pooled Azure Files and Personal VM vaults.
 Microsoft's [workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios)
 states that Azure Files snapshot backup/restore and VM backup/disk restore do not require vault
 private endpoints; VM file-level recovery needs private connectivity when public access is
@@ -367,9 +371,20 @@ disabled. Verify backup and restore for the target workload/cloud. No adopted va
 Incremental deployments do not delete previously created private endpoints when flags are disabled.
 
 AVD routing, public access, three independent subnet selections, and AVD DNS integration remain
-separate from PaaS. AMPLS linkage is unchanged. See [host-pool placement](#host-pool-subnet-placement).
+separate from PaaS. New monitoring defaults to existing AMPLS attachment in the forms, with
+workspace ingestion/query and DCE public access disabled. Opt out for public monitoring.
+Both entries accept `azureMonitorPrivateLinkScopeResourceId`; adopted monitoring is unchanged.
+The platform must supply working AMPLS endpoints and DNS. See [host-pool placement](#host-pool-subnet-placement).
 
 #### Migrating host-pool parameter files
+
+AVD route defaults are now `FeedAndHostPool` for new feed workspaces and `HostPool` for adopted
+feeds. Supply the applicable AVD endpoint subnet/DNS inputs, or explicitly set
+`avdPrivateLinkPrivateRoutes: None` to retain public routes. Selected private routes default to
+Disabled public access; explicit public-access overrides remain supported. Adopted feeds retain
+their owner-controlled networking unless feed management is selected.
+New FSLogix add-on Backup vaults now default to private connectivity; supply subnet/DNS inputs
+or explicitly select `backupConnectivity: Public` for the previous public behavior.
 
 The established flat subnet and DNS names are retained. Remove experimental `paasNetworking`,
 `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` root inputs from host-pool

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "9965493878483560039"
+      "templateHash": "11479155595982013402"
     }
   },
   "definitions": {
@@ -2202,13 +2202,39 @@
     },
     "backupConnectivity": {
       "type": "string",
-      "defaultValue": "Public",
+      "defaultValue": "Private",
       "allowedValues": [
         "Public",
-        "Private"
+        "Private",
+        "Custom"
       ],
       "metadata": {
-        "description": "Optional. Connectivity for a newly created Recovery Services vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged."
+        "description": "Optional. New Backup vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged."
+      }
+    },
+    "backupPrivateEndpoint": {
+      "type": "bool",
+      "defaultValue": "[not(equals(parameters('backupConnectivity'), 'Public'))]",
+      "metadata": {
+        "description": "Optional. Deploy a new Backup vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access."
+      }
+    },
+    "backupPublicNetworkAccess": {
+      "type": "string",
+      "allowedValues": [
+        "Disabled",
+        "Enabled"
+      ],
+      "defaultValue": "[if(equals(parameters('backupConnectivity'), 'Public'), 'Enabled', 'Disabled')]",
+      "metadata": {
+        "description": "Optional. New Backup vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported."
+      }
+    },
+    "backupPrivateDnsZoneIntegration": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Optional. Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created."
       }
     },
     "backupPrivateEndpointSubnetResourceId": {
@@ -2395,7 +2421,7 @@
     "effectiveOfficeStorageRedundancy": "[if(equals(parameters('fslogixOfficeStorageRedundancy'), 'Inherit'), parameters('fslogixProfileStorageRedundancy'), parameters('fslogixOfficeStorageRedundancy'))]",
     "effectiveOfficeShareSizeInGB": "[if(equals(parameters('fslogixOfficeShareSizeInGB'), 0), parameters('fslogixProfileShareSizeInGB'), parameters('fslogixOfficeShareSizeInGB'))]",
     "createFSLogixBackupVault": "[and(and(equals(variables('storageSolution'), 'AzureFiles'), parameters('deployFSLogixBackupVault')), empty(parameters('recoveryServicesVaultResourceId')))]",
-    "backupPrivateNetworkingIsValid": "[if(or(or(not(variables('createFSLogixBackupVault')), not(equals(parameters('backupConnectivity'), 'Private'))), and(and(and(not(empty(parameters('backupPrivateEndpointSubnetResourceId'))), not(empty(parameters('backupPrivateDnsZoneResourceId')))), not(empty(parameters('blobPrivateDnsZoneResourceId')))), not(empty(parameters('queuePrivateDnsZoneResourceId'))))), true(), fail('Private backup connectivity requires a subnet and Azure Backup, Blob, and Queue private DNS zone resource IDs.'))]",
+    "backupPrivateNetworkingIsValid": "[if(or(or(not(variables('createFSLogixBackupVault')), not(parameters('backupPrivateEndpoint'))), and(not(empty(parameters('backupPrivateEndpointSubnetResourceId'))), or(not(parameters('backupPrivateDnsZoneIntegration')), and(and(not(empty(parameters('backupPrivateDnsZoneResourceId'))), not(empty(parameters('blobPrivateDnsZoneResourceId')))), not(empty(parameters('queuePrivateDnsZoneResourceId'))))))), true(), fail('Backup private endpoints require a subnet and, when DNS integration is enabled, Azure Backup, Blob, and Queue private DNS zone resource IDs.'))]",
     "effectiveBackupResourceGroupName": "[if(equals(parameters('backupVaultScope'), 'Dedicated'), variables('effectiveStorageResourceGroupName'), if(not(empty(parameters('backupResourceGroupName'))), parameters('backupResourceGroupName'), variables('backupNaming').operationsResourceGroupName))]",
     "effectiveBackupVaultName": "[if(not(empty(parameters('backupVaultName'))), parameters('backupVaultName'), if(equals(parameters('backupVaultScope'), 'Shared'), variables('backupNaming').fslogixBackupVaultName, __bicep.resourceNameForType(parameters('namingConvention'), 'Microsoft.RecoveryServices/vaults', format('{0}-backup', parameters('identifier')), createObject('subscriptionId', subscription().subscriptionId, 'resourceGroupName', variables('effectiveStorageResourceGroupName'), 'cloud', environment().name, 'location', parameters('location')))))]",
     "backupConfigurationIsValid": "[if(or(equals(variables('storageSolution'), 'AzureFiles'), and(not(parameters('deployFSLogixBackupVault')), empty(parameters('recoveryServicesVaultResourceId')))), true(), fail('Recovery Services snapshot backup is supported only for Azure Files.'))]",
@@ -5359,14 +5385,19 @@
           "logAnalyticsWorkspaceResourceId": {
             "value": "[parameters('logAnalyticsWorkspaceResourceId')]"
           },
-          "publicNetworkAccess": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]",
-          "privateEndpoint": {
-            "value": "[and(variables('backupPrivateNetworkingIsValid'), equals(parameters('backupConnectivity'), 'Private'))]"
+          "publicNetworkAccess": {
+            "value": "[parameters('backupPublicNetworkAccess')]"
           },
-          "privateEndpointSubnetResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('backupPrivateEndpointSubnetResourceId')), createObject('value', ''))]",
-          "backupPrivateDnsZoneResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('backupPrivateDnsZoneResourceId')), createObject('value', ''))]",
-          "blobPrivateDnsZoneResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('blobPrivateDnsZoneResourceId')), createObject('value', ''))]",
-          "queuePrivateDnsZoneResourceId": "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('queuePrivateDnsZoneResourceId')), createObject('value', ''))]",
+          "privateEndpoint": {
+            "value": "[and(variables('backupPrivateNetworkingIsValid'), parameters('backupPrivateEndpoint'))]"
+          },
+          "privateEndpointSubnetResourceId": "[if(parameters('backupPrivateEndpoint'), createObject('value', parameters('backupPrivateEndpointSubnetResourceId')), createObject('value', ''))]",
+          "privateDnsZoneIntegration": {
+            "value": "[parameters('backupPrivateDnsZoneIntegration')]"
+          },
+          "backupPrivateDnsZoneResourceId": "[if(and(parameters('backupPrivateEndpoint'), parameters('backupPrivateDnsZoneIntegration')), createObject('value', parameters('backupPrivateDnsZoneResourceId')), createObject('value', ''))]",
+          "blobPrivateDnsZoneResourceId": "[if(and(parameters('backupPrivateEndpoint'), parameters('backupPrivateDnsZoneIntegration')), createObject('value', parameters('blobPrivateDnsZoneResourceId')), createObject('value', ''))]",
+          "queuePrivateDnsZoneResourceId": "[if(and(parameters('backupPrivateEndpoint'), parameters('backupPrivateDnsZoneIntegration')), createObject('value', parameters('queuePrivateDnsZoneResourceId')), createObject('value', ''))]",
           "privateEndpointNameConv": {
             "value": "[variables('effectivePrivateEndpointNameConvention')]"
           },

@@ -5,10 +5,6 @@ BeforeAll {
 
 Describe 'Existing Key Vault reuse in <Entry>' -ForEach @(
     @{
-        Entry = 'hostpools\hostpool'
-        CredentialsParameter = 'existingCredentialsKeyVaultResourceId'
-    }
-    @{
         Entry = 'add-ons\fslogixStorage\main'
         CredentialsParameter = 'credentialsKeyVaultResourceId'
     }
@@ -82,6 +78,96 @@ output encodedResults string = base64(string({
         $template.resources.existingKeyVaults.name | Should -Match "variables\('existingKeyVaultResourceIds'\)\[copyIndex\(\)\]"
         $template.resources.existingKeyVaults.subscriptionId | Should -Not -Match 'reference\('
         $template.resources.existingKeyVaults.resourceGroup | Should -Not -Match 'reference\('
+    }
+}
+
+Describe 'Standard host-pool named Key Vault references' {
+    BeforeAll {
+        $source = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\hostpool.bicep') -Raw
+        $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\hostpool.json') -Raw | ConvertFrom-Json
+        $createEncryptionExpression = [regex]::Match($source, '(?m)^var deploySharedEncryptionKeyVault = (.+)$').Groups[1].Value.Trim()
+        $credentialsExpression = [regex]::Match($source, '(?ms)^var sharedCredentialsKeyVaultResourceId = (.*?)\r?\nvar ').Groups[1].Value.Trim().Replace('sharedKeyVaults!.outputs.secretsKeyVaultResourceId', "'new-credentials'")
+        $encryptionExpression = [regex]::Match($source, '(?ms)^var sharedEncryptionKeyVaultResourceId = (.*?)\r?\n\r?\n').Groups[1].Value.Trim().Replace('sharedKeyVaults!.outputs.encryptionKeyVaultResourceId', "'new-encryption'").Replace('deploySharedEncryptionKeyVault', 'createEncryptionVault(cmkIsRequested, existingEncryptionKeyVaultResourceId)')
+        $uriExpression = [regex]::Match($source, '(?ms)^var effectiveEncryptionKeyVaultUri = (.*?)\r?\n\r?\n').Groups[1].Value.Trim().Replace('environment().suffixes.keyvaultDns', 'keyvaultDns')
+        foreach ($expression in @($createEncryptionExpression, $credentialsExpression, $encryptionExpression, $uriExpression)) {
+            if (!$expression) { throw 'Missing host-pool vault selection expression.' }
+        }
+        $vault = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/operations/providers/Microsoft.KeyVault/vaults/kv-shared'
+        $otherVault = $vault.Replace('kv-shared', 'kv-encryption')
+        $otherScope = $otherVault.Replace('/operations/', '/other-operations/').Replace('000000000001', '000000000002')
+        $fixture = @"
+targetScope = 'local'
+func createEncryptionVault(cmkIsRequested bool, existingEncryptionKeyVaultResourceId string) bool => $createEncryptionExpression
+func credentialsId(deploySecretsKeyVault bool, existingCredentialsKeyVaultResourceId string) string => $credentialsExpression
+func encryptionId(cmkIsRequested bool, existingEncryptionKeyVaultResourceId string) string => $encryptionExpression
+func encryptionUri(effectiveEncryptionKeyVaultResourceId string, keyvaultDns string) string => $uriExpression
+func selection(credentials string, encryption string, createCredentials bool, cmk bool) object => {
+  credentials: credentialsId(createCredentials, credentials)
+  encryption: encryptionId(cmk, encryption)
+}
+output encodedResults string = base64(string({
+  neither: selection('', '', false, false)
+  credentialsOnly: selection('$vault', '', false, false)
+  encryptionOnly: selection('', '$vault', false, true)
+  shared: selection('$vault', '$vault', false, true)
+  distinct: selection('$vault', '$otherVault', false, true)
+  crossSubscription: selection('$vault', '$otherScope', false, true)
+  newCredentials: selection('', '$vault', true, true)
+  newEncryption: selection('$vault', '', false, true)
+  bothNew: selection('', '', true, true)
+  newCredentialsOnly: selection('', '', true, false)
+  newEncryptionOnly: selection('', '', false, true)
+    #disable-next-line no-hardcoded-env-urls
+  commercialUri: encryptionUri('$vault', '.vault.azure.net')
+  governmentUri: encryptionUri('$vault', '.vault.usgovcloudapi.net')
+    #disable-next-line no-hardcoded-env-urls
+  emptyUri: encryptionUri('', '.vault.azure.net')
+}))
+"@
+        $fixturePath = Join-Path $TestDrive 'HostPoolVaultSelection.bicep'
+        [IO.File]::WriteAllText($fixturePath, $fixture, [Text.Encoding]::ASCII)
+        $results = Invoke-TestNamingVectors -TemplateFile $fixturePath
+    }
+
+    It 'preserves credential and encryption vault selection for <Case>' -TestCases @(
+        @{ Case = 'neither'; Credentials = ''; Encryption = '' }
+        @{ Case = 'credentialsOnly'; Credentials = 'shared'; Encryption = '' }
+        @{ Case = 'encryptionOnly'; Credentials = ''; Encryption = 'shared' }
+        @{ Case = 'shared'; Credentials = 'shared'; Encryption = 'shared' }
+        @{ Case = 'distinct'; Credentials = 'shared'; Encryption = 'distinct' }
+        @{ Case = 'crossSubscription'; Credentials = 'shared'; Encryption = 'crossSubscription' }
+        @{ Case = 'newCredentials'; Credentials = 'new-credentials'; Encryption = 'shared' }
+        @{ Case = 'newEncryption'; Credentials = 'shared'; Encryption = 'new-encryption' }
+        @{ Case = 'bothNew'; Credentials = 'new-credentials'; Encryption = 'new-encryption' }
+        @{ Case = 'newCredentialsOnly'; Credentials = 'new-credentials'; Encryption = '' }
+        @{ Case = 'newEncryptionOnly'; Credentials = ''; Encryption = 'new-encryption' }
+    ) {
+        param($Case, $Credentials, $Encryption)
+        $expectedIds = @{ shared = $vault; distinct = $otherVault; crossSubscription = $otherScope }
+        $expectedCredentials = if ($expectedIds.ContainsKey($Credentials)) { $expectedIds[$Credentials] } else { $Credentials }
+        $expectedEncryption = if ($expectedIds.ContainsKey($Encryption)) { $expectedIds[$Encryption] } else { $Encryption }
+        $results.$Case.value.credentials | Should -BeExactly $expectedCredentials
+        $results.$Case.value.encryption | Should -BeExactly $expectedEncryption
+    }
+
+    It 'constructs encryption URIs with the supplied cloud suffix and handles no vault' {
+        $results.commercialUri.value | Should -BeExactly 'https://kv-shared.vault.azure.net/'
+        $results.governmentUri.value | Should -BeExactly 'https://kv-shared.vault.usgovcloudapi.net/'
+        $results.emptyUri.value | Should -BeExactly ''
+    }
+
+    It 'uses one conditional credentials vault without an encryption vault collection' {
+        $vaults = @($template.resources.PSObject.Properties.Value | Where-Object { $_.type -eq 'Microsoft.KeyVault/vaults' -and $_.existing })
+        $vaults.Count | Should -Be 1
+        $template.resources.existingCredentialsKeyVault.condition | Should -Be "[not(empty(parameters('existingCredentialsKeyVaultResourceId')))]"
+        $template.resources.existingCredentialsKeyVault.PSObject.Properties.Name | Should -Not -Contain 'copy'
+        $source | Should -Not -Match 'existingKeyVaults|existingKeyVaultResourceIds|\.properties\.vaultUri'
+        [regex]::Matches($source, 'existingCredentialsKeyVault!\.getSecret\(').Count | Should -Be 8
+        $adminPassword = $template.resources.sessionHosts.properties.parameters.virtualMachineAdminPassword
+        $adminPassword | Should -Match "parameters\('existingCredentialsKeyVaultResourceId'\)"
+        $adminPassword | Should -Match "createObject\('reference', createObject\('keyVault'"
+        $adminPassword | Should -Match "'secretName', 'VirtualMachineAdminPassword'"
+        $adminPassword | Should -Match "createObject\('value', parameters\('virtualMachineAdminPassword'\)\)"
     }
 }
 

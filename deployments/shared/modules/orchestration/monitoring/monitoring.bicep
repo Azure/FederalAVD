@@ -29,6 +29,8 @@ module logAnalyticsWorkspace '../../resourceModules/operationalInsights/workspac
     tags: tags[?'Microsoft.OperationalInsights/workspaces'] ?? {}
     sku: logAnalyticsWorkspaceSku
     retentionInDays: logAnalyticsWorkspaceRetention
+    publicNetworkAccessForIngestion: empty(azureMonitorPrivateLinkScopeResourceId) ? 'Enabled' : 'Disabled'
+    publicNetworkAccessForQuery: empty(azureMonitorPrivateLinkScopeResourceId) ? 'Enabled' : 'Disabled'
     builtInTableNames: [
       'Perf'
       'Event'

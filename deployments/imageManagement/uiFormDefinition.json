@@ -195,7 +195,7 @@
                   "name": "paasPublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Public network access",
-                  "defaultValue": "Enabled with restrictions",
+                  "defaultValue": "Disabled",
                   "toolTip": "Shared by artifacts and logs storage, independently of private endpoints. Service endpoints require Enabled with restrictions for subnet rules to limit public access.",
                   "constraints": {
                     "required": true,

@@ -223,10 +223,10 @@ Describe 'Backup orchestration callers and relocation' {
             $parameters.privateEndpoint.value | Should -Be "[parameters('backupPrivateEndpoint')]"
         }
         elseif ($Path -eq 'deployments\add-ons\fslogixStorage\main.json') {
-            $parameters.publicNetworkAccess |
-                Should -Be "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]"
+            $parameters.publicNetworkAccess.value |
+                Should -Be "[parameters('backupPublicNetworkAccess')]"
             $parameters.privateEndpoint.value |
-                Should -Be "[and(variables('backupPrivateNetworkingIsValid'), equals(parameters('backupConnectivity'), 'Private'))]"
+                Should -Be "[and(variables('backupPrivateNetworkingIsValid'), parameters('backupPrivateEndpoint'))]"
         }
         elseif ($parameters.privateEndpoint.value -is [bool]) {
             $parameters.privateEndpoint.value | Should -Be $false

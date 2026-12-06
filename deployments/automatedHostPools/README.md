@@ -59,7 +59,9 @@ the User Profiles step, region/tier/billing changes, and Office inheritance in t
 
 The shared Azure Files Recovery Services vault retains the flat host-pool networking contract:
 `backupPublicNetworkAccess` independently accepts Disabled (default) or Enabled. The form emits
-Disabled for Private/Restricted, Enabled for Public. `backupPrivateEndpoint` defaults to
+Disabled for its separate Private choice, Enabled for Public, with independent Advanced controls.
+Backup remains private by default even when Storage/Key Vault are public or restricted.
+`backupPrivateEndpoint` defaults to
 `deployPrivateEndpoints` and independently controls new vault endpoints. Existing vault networking remains unchanged.
 
 The recommended first-deployment workflow is:
@@ -656,16 +658,16 @@ orchestrator or select an existing Shared Services vault. An existing Disk Encry
 still be supplied with `diskEncryptionSetResourceId` through Bicep or a parameter file.
 
 The entry uses simplified flat networking inputs and offers **Private connectivity** (default),
-**Public endpoint - restricted access**, and **Unrestricted public connectivity** (not recommended).
+**Public endpoint - restricted access**, **Unrestricted public connectivity** (not recommended),
+and **Advanced configuration** with independent service controls, initially private.
 Private creates new PaaS endpoints with public access
 Disabled, using one common subnet and DNS subscription. Public enables public access without
 private endpoints or allowlists; authentication is still required.
 
-Restricted requires explicit service-endpoint subnet allowlists for new Storage and no new PaaS
-private endpoints. Key Vault client subnets are optional: none disables new vault public access;
-selecting subnets enables deny-by-default restricted access. Supported trusted-service operations
-retain access, not arbitrary VM/helper/administrator traffic. New Recovery Services vault public access
-remains Disabled (fail closed).
+Restricted requires explicit service-endpoint subnet allowlists for new Storage and Key Vaults,
+without their private endpoints. Advanced also supports IP/CIDR allowlists or mixed rules.
+Backup has a separate Private/Public/Advanced choice and defaults to private endpoints with
+public access Disabled, regardless of Storage/Key Vault connectivity.
 
 `storagePublicNetworkAccess` and `keyVaultPublicNetworkAccess` independently accept Disabled
 (default), EnabledWithRestrictions, or Enabled; `backupPublicNetworkAccess` accepts Disabled/Enabled.
@@ -682,6 +684,11 @@ all namespaces, including Backup. Unchecked hides and clears the subscription/zo
 and exports `backupPrivateDnsZoneIntegration: false`; endpoints remain enabled and require
 external DNS. The parameter defaults true, retaining the Backup zone requirement unless opted out.
 Hidden/inactive PaaS subnet and zone values export empty strings.
+AVD defaults to private host/feed routes for new feed workspaces and host-only private routes
+for adopted feeds. Set `avdPrivateLinkPrivateRoutes: None` explicitly for public parameter-file
+deployments. New monitoring defaults to existing AMPLS attachment in the form; the entry accepts
+`azureMonitorPrivateLinkScopeResourceId` and disables workspace ingestion/query and DCE public
+access when supplied. Adopted monitoring remains owner-managed.
 
 `storageServiceEndpointSubnetResourceIds` and `keyVaultServiceEndpointSubnetResourceIds` are
 optional empty-default string arrays forwarded to existing shared modules. Applicable service

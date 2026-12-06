@@ -68,6 +68,8 @@ Describe 'Advanced owner-form networking: <Folder>' -ForEach $ownerCases {
         $scenario = $network.elements | Where-Object name -eq scenario
         $scenario.defaultValue | Should -Be 'Private connectivity'
         @($scenario.constraints.allowedValues.value) | Should -Be @('Private', 'Restricted', 'Public', 'Custom')
+        ($network.elements | Where-Object name -eq $PrivateControl).defaultValue | Should -BeTrue
+        ($network.elements | Where-Object name -eq $PublicControl).defaultValue | Should -Be 'Disabled'
         $outputs.Keys | Should -Not -Contain 'paasPublicNetworkAccess'
         foreach ($name in $outputs.Keys) { $template.parameters.ContainsKey($name) | Should -BeTrue }
         $gridControl = $network.elements | Where-Object name -eq $Grid
