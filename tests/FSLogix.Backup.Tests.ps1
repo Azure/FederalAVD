@@ -31,6 +31,7 @@ Describe 'FSLogix Storage independent backup networking form' {
                 operations = @{ backupMode = 'Shared'; backupConnectivity = 'Private' }
                 storageServiceEndpointAccess = @{ scenario = 'Restricted' }
                 backupNetworking = @{
+                    enablePrivateDNSIntegration = $true
                     subnet = @{ id = '/backup/subnet' }
                     backupPrivateDnsZone = '/dns/backup'
                     blobPrivateDnsZone = '/dns/blob'
@@ -40,8 +41,8 @@ Describe 'FSLogix Storage independent backup networking form' {
         }
     }
 
-    It 'defaults to Public and ignores private inputs outside new private backup vaults' {
-        $choice.defaultValue | Should -Be 'Public connectivity'
+    It 'defaults to Private and ignores private inputs outside new private backup vaults' {
+        $choice.defaultValue | Should -Be 'Private connectivity'
         $choice.defaultValue | Should -BeIn $choice.constraints.allowedValues.label
         foreach ($mode in @('None', 'Existing', 'Shared', 'Dedicated')) {
             foreach ($connectivity in @('Public', 'Private')) {
@@ -50,7 +51,7 @@ Describe 'FSLogix Storage independent backup networking form' {
                 $isPrivate = $mode -in @('Shared', 'Dedicated') -and $connectivity -eq 'Private'
                 Invoke-CuiExpression $section.visible $steps | Should -Be $isPrivate
                 Invoke-CuiExpression $outputs.backupConnectivity $steps |
-                    Should -Be $(if ($isPrivate) { 'Private' } else { 'Public' })
+                    Should -Be $(if ($mode -in @('Shared', 'Dedicated')) { $connectivity } else { 'Private' })
                 foreach ($parameter in $privateOutputs.Keys) {
                     $value = Invoke-CuiExpression "[steps('zeroTrust').backupNetworking.$($privateOutputs[$parameter])]" $steps
                     Invoke-CuiExpression $outputs.$parameter $steps |
@@ -117,11 +118,13 @@ Describe 'FSLogix Storage private backup input validation' {
         $subnet = [regex]::Match($vault, '(?m)^\s+privateEndpointSubnetResourceId: ([^\r\n]+)').Groups[1].Value
         if (-not $publicAccess -or -not $privateEndpoint -or -not $subnet) { throw 'Missing backup networking module bindings.' }
 
-        function Invoke-BackupNetworkValidation([bool]$Create, [string]$Connectivity, [string]$Missing = '', [switch]$EmptyInputs) {
+        function Invoke-BackupNetworkValidation([bool]$Create, [string]$Connectivity, [string]$Missing = '', [switch]$EmptyInputs, [switch]$ExternalDns) {
             $lines = @(
                 "targetScope = 'local'"
                 "var createFSLogixBackupVault = $($Create.ToString().ToLowerInvariant())"
-                "var backupConnectivity = '$Connectivity'"
+            "var backupPrivateEndpoint = $(($Connectivity -ne 'Public').ToString().ToLowerInvariant())"
+            "var backupPublicNetworkAccess = '$(if ($Connectivity -eq 'Public') { 'Enabled' } else { 'Disabled' })'"
+            "var backupPrivateDnsZoneIntegration = $((!$ExternalDns).ToString().ToLowerInvariant())"
             )
             foreach ($name in @('backupPrivateEndpointSubnetResourceId', 'backupPrivateDnsZoneResourceId', 'blobPrivateDnsZoneResourceId', 'queuePrivateDnsZoneResourceId')) {
                 $value = if ($EmptyInputs -or $Missing -eq $name) { '' } else { '/selected/resource' }
@@ -148,8 +151,14 @@ Describe 'FSLogix Storage private backup input validation' {
         (Invoke-BackupNetworkValidation $false 'Private' -EmptyInputs).valid.value | Should -BeTrue
         foreach ($missing in @('backupPrivateEndpointSubnetResourceId', 'backupPrivateDnsZoneResourceId', 'blobPrivateDnsZoneResourceId', 'queuePrivateDnsZoneResourceId')) {
             { Invoke-BackupNetworkValidation $true 'Private' $missing } |
-                Should -Throw '*Private*backup*connectivity*requires*a*subnet*'
+                Should -Throw '*Backup*private endpoints require a subnet*'
         }
+    }
+
+    It 'allows externally managed DNS but still requires endpoint placement' {
+        (Invoke-BackupNetworkValidation $true 'Private' 'backupPrivateDnsZoneResourceId' -ExternalDns).valid.value | Should -BeTrue
+        { Invoke-BackupNetworkValidation $true 'Private' 'backupPrivateEndpointSubnetResourceId' -ExternalDns } |
+            Should -Throw '*Backup*private endpoints require a subnet*'
     }
 
     AfterAll {
@@ -179,14 +188,15 @@ Describe 'FSLogix Storage backup vault ownership' {
 
     It 'reuses the shared snapshot vault module and wires policy settings' {
         $vault = $template.resources.fslogixBackupVault.properties
-        $vault.template.metadata.name | Should -Be 'FSLogix Azure Files backup vault'
+        $vault.template.metadata.name | Should -Be 'FSLogix Azure Files Recovery Services vault'
         $vault.parameters.createVault.value | Should -Be $true
         $vault.parameters.manageBackupPolicy.value | Should -Be $true
-        $template.parameters.backupConnectivity.defaultValue | Should -Be 'Public'
-        $template.parameters.backupConnectivity.allowedValues | Should -Be @('Public', 'Private')
-        $vault.parameters.publicNetworkAccess | Should -Be "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]"
+        $template.parameters.backupConnectivity.defaultValue | Should -Be 'Private'
+        $template.parameters.backupConnectivity.allowedValues | Should -Be @('Public', 'Private', 'Custom')
+        $vault.parameters.publicNetworkAccess.value | Should -Be "[parameters('backupPublicNetworkAccess')]"
         $vault.parameters.privateEndpoint.value | Should -Match "backupPrivateNetworkingIsValid"
-        $vault.parameters.privateEndpointSubnetResourceId | Should -Be "[if(equals(parameters('backupConnectivity'), 'Private'), createObject('value', parameters('backupPrivateEndpointSubnetResourceId')), createObject('value', ''))]"
+        $vault.parameters.privateEndpointSubnetResourceId | Should -Be "[if(parameters('backupPrivateEndpoint'), createObject('value', parameters('backupPrivateEndpointSubnetResourceId')), createObject('value', ''))]"
+        $vault.parameters.privateDnsZoneIntegration.value | Should -Be "[parameters('backupPrivateDnsZoneIntegration')]"
         $vault.parameters.timeZone.value | Should -Be "[parameters('fslogixBackupTimeZone')]"
         $vault.parameters.backupRetentionDays.value | Should -Be "[parameters('fslogixBackupRetentionDays')]"
         $vault.parameters.fileSharePolicyName.value | Should -Be "[parameters('fileSharePolicyName')]"
@@ -339,6 +349,73 @@ Describe 'FSLogix Storage backup Portal choices' {
         foreach ($name in $outputs.PSObject.Properties.Name) {
             $name | Should -BeIn $template.parameters.PSObject.Properties.Name
         }
+    }
+}
+
+Describe 'FSLogix backup shared-key requirements' {
+    BeforeAll {
+        $testDirectory = Join-Path ([IO.Path]::GetTempPath()) ('FederalAVD-BackupSharedKey-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $testDirectory -ErrorAction Stop | Out-Null
+        $filesSource = Get-Content (Join-Path $repoRoot 'deployments\shared\modules\orchestration\fslogix\modules\azureFiles.bicep') -Raw
+        $parentSource = Get-Content (Join-Path $repoRoot 'deployments\shared\modules\orchestration\fslogix\fslogix.bicep') -Raw
+        $keyExpression = [regex]::Match($filesSource, '(?m)^\s+allowSharedKeyAccess: ([^\r\n]+)').Groups[1].Value
+        $backupExpression = [regex]::Match($parentSource, '(?m)^\s+enableProfileBackup: ([^\r\n]+)').Groups[1].Value
+        if (-not $keyExpression -or -not $backupExpression) { throw 'Missing shared-key or backup enablement expression.' }
+        $lines = @("targetScope = 'local'", 'var evaluations = {')
+        $cases = @()
+        foreach ($identity in @('EntraId', 'ActiveDirectoryDomainServices', 'EntraDomainServices', 'EntraKerberos-Hybrid', 'EntraKerberos-CloudOnly')) {
+            foreach ($vaultId in @('', '/subscriptions/test/resourceGroups/backup/providers/Microsoft.RecoveryServices/vaults/profiles')) {
+                foreach ($role in @('Profile', 'Office')) {
+                    $caseName = 'case{0}' -f $cases.Count
+                    $boundBackup = $backupExpression.Replace('recoveryServicesVaultResourceId', "'$vaultId'")
+                    $expression = $keyExpression.Replace('identitySolution', "'$identity'").
+                        Replace('enableProfileBackup', "($boundBackup)").Replace('account.roleName', "'$role'")
+                    $lines += "  ${caseName}: ($expression)"
+                    $cases += @{
+                        Name = $caseName
+                        Identity = $identity
+                        Backup = -not [string]::IsNullOrEmpty($vaultId)
+                        Role = $role
+                        Expected = $identity -eq 'EntraId' -or ($vaultId -ne '' -and $role -eq 'Profile')
+                    }
+                }
+            }
+        }
+        $lines += '}', 'output encodedResults string = base64(string(evaluations))'
+        $fixture = Join-Path $testDirectory 'shared-key.bicep'
+        [IO.File]::WriteAllLines($fixture, $lines)
+        $evaluations = Invoke-TestNamingVectors -TemplateFile $fixture
+    }
+
+    AfterAll {
+        if ($testDirectory -and (Test-Path -LiteralPath $testDirectory)) {
+            Remove-Item -LiteralPath $testDirectory -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'evaluates all identity, backup, and account-role combinations without broadening Office access' {
+        $cases.Count | Should -Be 20
+        foreach ($case in $cases) {
+            $actual = $evaluations.($case.Name).value
+            $actual | Should -BeOfType ([bool])
+            $actual | Should -Be $case.Expected -Because "identity=$($case.Identity), backup=$($case.Backup), role=$($case.Role)"
+        }
+    }
+
+    It 'embeds the backup-derived Profile key exception in <Entry>' -TestCases @(
+        @{ Entry = 'deployments\add-ons\fslogixStorage\main.json'; Module = 'fslogix' }
+        @{ Entry = 'deployments\hostpools\hostpool.json'; Module = 'fslogix' }
+        @{ Entry = 'deployments\automatedHostPools\automatedHostPool.json'; Module = 'fslogixStorage' }
+        @{ Entry = 'deployments\hostpoolPoc\hostpoolPoc.json'; Module = 'fslogix' }
+    ) {
+        param($Entry, $Module)
+        $entryTemplate = Get-Content -LiteralPath (Join-Path $repoRoot $Entry) -Raw | ConvertFrom-Json -Depth 100
+        $files = $entryTemplate.resources.$Module.properties.template.resources.azureFiles.properties
+        $files.parameters.enableProfileBackup.value |
+            Should -BeExactly "[not(empty(parameters('recoveryServicesVaultResourceId')))]"
+        $files.template.parameters.enableProfileBackup.defaultValue | Should -BeFalse
+        $files.template.resources.storageAccounts.properties.parameters.allowSharedKeyAccess.value |
+            Should -BeExactly "[or(equals(parameters('identitySolution'), 'EntraId'), and(parameters('enableProfileBackup'), equals(variables('accountConfigurations')[copyIndex()].roleName, 'Profile')))]"
     }
 }
 

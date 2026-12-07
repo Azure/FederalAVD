@@ -48,7 +48,7 @@ Describe 'Direct centralized naming bundles' {
         foreach ($scenario in $profiles) {
             $result = @($actual | Where-Object name -eq $scenario.name)
             $result.Count | Should -Be 1
-            @($result[0].hostPool.PSObject.Properties).Count | Should -Be 49
+            @($result[0].hostPool.PSObject.Properties).Count | Should -Be 48
         }
     }
 
@@ -88,8 +88,7 @@ Describe 'Direct centralized naming bundles' {
         $adopted.hostPool.resourceGroupControlPlane | Should -Be 'Existing-Feed-RG'
         $adopted.hostPool.workspaceName | Should -Be 'Existing-Feed'
         $explicit = $actual | Where-Object name -eq 'explicit-overrides'
-        $explicit.hostPool.sharedKeyVaultNameSecrets | Should -Be 'kv-explicit-secrets'
-        $explicit.hostPool.sharedKeyVaultNameEncryption | Should -Be 'kv-explicit-encryption'
+        $explicit.hostPool.sharedKeyVaultName | Should -Be 'kv-explicit'
         $east = $actual | Where-Object name -eq 'no-location-east'
         $west = $actual | Where-Object name -eq 'no-location-west'
         $east.fslogix.fslogixProfileStorageAccountNamePrefix | Should -Not -Be $west.fslogix.fslogixProfileStorageAccountNamePrefix
@@ -122,18 +121,16 @@ Describe 'Direct centralized naming bundles' {
 
     It 'keeps Shared Services and host-pool parity with one scope hash across all four clouds' {
         foreach ($case in $actual) {
-            @($case.sharedServices.PSObject.Properties).Count | Should -Be 13
+            @($case.sharedServices.PSObject.Properties).Count | Should -Be 12
             $case.sharedServices.privateEndpointNameConv | Should -Be $case.fslogix.privateEndpointNameConv
             $case.sharedServices.privateEndpointNICNameConv | Should -Be $case.fslogix.privateEndpointNICNameConv
             if ($case.name -ne 'explicit-overrides') {
-                $case.sharedServices.secretsKeyVaultName | Should -Match $case.expectedVaultSeed
-                $case.sharedServices.encryptionKeyVaultName | Should -Match $case.expectedVaultSeed
+                $case.sharedServices.keyVaultName | Should -Match $case.expectedVaultSeed
             }
             $sharedMapping = @{
                 operationsResourceGroupName = 'sharedResourceGroupOperations'
                 monitoringResourceGroupName = 'sharedResourceGroupMonitoring'
-                secretsKeyVaultName = 'sharedKeyVaultNameSecrets'
-                encryptionKeyVaultName = 'sharedKeyVaultNameEncryption'
+                keyVaultName = 'sharedKeyVaultName'
                 fslogixBackupVaultName = 'sharedRecoveryServicesVaultNameFSLogix'
                 logAnalyticsWorkspaceName = 'sharedLogAnalyticsWorkspaceName'
                 dataCollectionEndpointName = 'sharedDataCollectionEndpointName'
@@ -151,8 +148,7 @@ Describe 'Direct centralized naming bundles' {
                     controlPlaneResourceGroupName = 'sharedResourceGroupControlPlane'
                     avdWorkspaceName = 'sharedWorkspaceName'
                     globalFeedWorkspaceName = 'globalFeedWorkspaceName'
-                    secretsKeyVaultName = 'sharedKeyVaultNameSecrets'
-                    encryptionKeyVaultName = 'sharedKeyVaultNameEncryption'
+                    keyVaultName = 'sharedKeyVaultName'
                     fslogixBackupVaultName = 'sharedRecoveryServicesVaultNameFSLogix'
                     logAnalyticsWorkspaceName = 'sharedLogAnalyticsWorkspaceName'
                     dataCollectionEndpointName = 'sharedDataCollectionEndpointName'
@@ -164,7 +160,7 @@ Describe 'Direct centralized naming bundles' {
         }
         $east = $actual | Where-Object name -eq 'no-location-east'
         $west = $actual | Where-Object name -eq 'no-location-west'
-        $east.sharedServices.secretsKeyVaultName | Should -Not -Be $west.sharedServices.secretsKeyVaultName
+        $east.sharedServices.keyVaultName | Should -Not -Be $west.sharedServices.keyVaultName
         $east.imageManagement.artifactsStorageAccountName | Should -Not -Be $west.imageManagement.artifactsStorageAccountName
     }
 
@@ -186,7 +182,7 @@ Describe 'Direct centralized naming bundles' {
         $foundation.alternateHostPool.sharedRecoveryServicesVaultNameFSLogix |
             Should -Be $default.hostPool.sharedRecoveryServicesVaultNameFSLogix
         $foundation.alternateHostPool.resourceGroupOperations | Should -Be $default.hostPool.resourceGroupOperations
-        foreach ($name in @('sharedKeyVaultNameSecrets', 'sharedKeyVaultNameEncryption', 'sharedLogAnalyticsWorkspaceName', 'sharedDataCollectionEndpointName')) {
+        foreach ($name in @('sharedKeyVaultName', 'sharedLogAnalyticsWorkspaceName', 'sharedDataCollectionEndpointName')) {
             $split.hostPool.$name | Should -Be $default.hostPool.$name
             $foundation.alternateHostPool.$name | Should -Be $default.hostPool.$name
         }
@@ -194,27 +190,22 @@ Describe 'Direct centralized naming bundles' {
         $override.hostPool.sharedRecoveryServicesVaultNameFSLogix | Should -Match '-vmx$'
         $override.hostPool.sharedResourceGroupOperations | Should -Be $override.hostPool.resourceGroupOperations
         $override.hostPool.sharedLogAnalyticsWorkspaceName | Should -Match '-vmx$'
-        $override.hostPool.sharedKeyVaultNameSecrets | Should -Match '-vmx$'
-        $override.hostPool.sharedKeyVaultNameEncryption | Should -Match '-vmx$'
+        $override.hostPool.sharedKeyVaultName | Should -Match '-vmx$'
         $sharedSubscription = $actual | Where-Object name -eq 'shared-subscription'
-        $sharedSubscription.hostPool.sharedKeyVaultNameSecrets |
-            Should -Be "kv-avd-sec-$($foundation.scopeCases[1].hash)-use"
-        $sharedSubscription.hostPool.sharedKeyVaultNameEncryption |
-            Should -Be "kv-avd-enc-$($foundation.scopeCases[1].hash)-use"
+        $sharedSubscription.hostPool.sharedKeyVaultName |
+            Should -Be "kv-avd-$($foundation.scopeCases[1].hash)-use"
     }
 
     It 'honors consolidated scope and explicit overrides before evaluating overlength defaults' {
         $foundation.explicitShared.operationsResourceGroupName | Should -Be 'Existing-Operations'
         $foundation.explicitShared.monitoringResourceGroupName | Should -Be 'Existing-Operations'
         $foundation.explicitShared.controlPlaneResourceGroupName | Should -Be 'Existing-Operations'
-        $foundation.explicitShared.secretsKeyVaultName | Should -Be 'explicit-secrets'
-        $foundation.explicitShared.encryptionKeyVaultName | Should -Be 'explicit-encryption'
+        $foundation.explicitShared.keyVaultName | Should -Be 'explicit-vault'
         $foundation.explicitShared.avdWorkspaceName | Should -Be 'explicit-workspace'
         $foundation.explicitShared.globalFeedResourceGroupName | Should -Be 'explicit-feed-group'
         $foundation.explicitShared.globalFeedWorkspaceName | Should -Be 'explicit-feed'
-        $foundation.consolidatedShared.secretsKeyVaultName | Should -Be "kv-avd-sec-$($foundation.consolidatedSeed)-use"
-        $foundation.consolidatedShared.encryptionKeyVaultName | Should -Be "kv-avd-enc-$($foundation.consolidatedSeed)-use"
-        ($actual | Where-Object name -eq 'explicit-overrides').sharedServices.secretsKeyVaultName | Should -Be 'kv-explicit-secrets'
+        $foundation.consolidatedShared.keyVaultName | Should -Be "kv-avd-$($foundation.consolidatedSeed)-use"
+        ($actual | Where-Object name -eq 'explicit-overrides').sharedServices.keyVaultName | Should -Be 'kv-explicit'
     }
 
     It 'shares the image scope hash across purposes and prefix choices while retaining double-encryption selection' {
@@ -241,31 +232,26 @@ Describe 'Direct centralized naming bundles' {
         }
     }
 
-    It 'uses the same shared vault names for different host pools and the direct type API' {
+    It 'uses the same shared vault names for different host pools and the combined-vault API' {
         $default = $actual | Where-Object name -eq 'default'
         $foundation.alternateHostPool.hostPoolName | Should -Not -Be $default.hostPool.hostPoolName
-        $foundation.alternateHostPool.sharedKeyVaultNameSecrets | Should -Be $foundation.shared.secretsKeyVaultName
-        $foundation.alternateHostPool.sharedKeyVaultNameEncryption | Should -Be $foundation.shared.encryptionKeyVaultName
-        $foundation.directVaults.secrets | Should -Be $foundation.shared.secretsKeyVaultName
-        $foundation.directVaults.encryption | Should -Be $foundation.shared.encryptionKeyVaultName
-        $foundation.caseOnlyVault | Should -Be $foundation.shared.secretsKeyVaultName
-        $foundation.noLocationVault | Should -Be "kv-avd-sec-$($foundation.scopeCases[0].hash)"
+        $foundation.alternateHostPool.sharedKeyVaultName | Should -Be $foundation.shared.keyVaultName
+        $foundation.directVaultName | Should -Be $foundation.shared.keyVaultName
+        $foundation.caseOnlyVault | Should -Be $foundation.shared.keyVaultName
+        $foundation.noLocationVault | Should -Be "kv-avd-$($foundation.scopeCases[0].hash)"
     }
 
-    It 'shares a suffix across vault purposes and changes it for subscription group or region but not cloud' {
+    It 'changes the combined-vault scope hash for subscription group or region but not cloud' {
         @($foundation.scopeCases.hash | Select-Object -Unique).Count | Should -Be 4
-        $foundation.scopeCases[4].secrets | Should -Be $foundation.scopeCases[0].secrets
-        $foundation.scopeCases[4].encryption | Should -Be $foundation.scopeCases[0].encryption
+        $foundation.scopeCases[4].vaultName | Should -Be $foundation.scopeCases[0].vaultName
         foreach ($scope in $foundation.scopeCases) {
-            $scope.secrets | Should -Be "kv-avd-sec-$($scope.hash)-e1"
-            $scope.encryption | Should -Be "kv-avd-enc-$($scope.hash)-e1"
+            $scope.vaultName | Should -Be "kv-avd-$($scope.hash)-e1"
         }
     }
 
     It 'accepts full Key Vault names exactly at the 24-character boundary without shortening' {
-        $foundation.sharedAtLimit.secretsKeyVaultName.Length | Should -Be 24
-        $foundation.sharedAtLimit.secretsKeyVaultName | Should -Match '^kv-avdxxx-sec-[a-z0-9]{6}-use$'
-        $foundation.sharedAtLimit.encryptionKeyVaultName.Length | Should -Be 24
+        $foundation.sharedAtLimit.keyVaultName.Length | Should -Be 24
+        $foundation.sharedAtLimit.keyVaultName | Should -Match '^kv-avdxxxxxxx-[a-z0-9]{6}-use$'
     }
 
     It 'treats new custom tokens legacy freeform keys and mixed aliases identically in all deployment adapters' {
@@ -279,8 +265,8 @@ Describe 'Direct centralized naming bundles' {
 
     It 'rejects overlength role and bundle names or invalid image prefixes explicitly: <Name>' -TestCases @(
         @{ Name = 'role vault'; Expression = "resourceName({ resourceTypeCodes: { keyVaults: 'abcdefghijklmnopqrstuvwxy' } }, 'secretsKeyVault', 'use', '', 'abc123')"; ExpectedError = 'Generated name exceeds the 24-character limit' }
-        @{ Name = 'Shared Services vault'; Expression = "sharedServicesNames({ workload: 'avdxxxx' }, context, {})"; ExpectedError = 'Generated name exceeds the 24-character limit' }
-        @{ Name = 'host-pool vault'; Expression = "hostPoolNames({ workload: 'avdxxxx' }, 'finance', { subscriptionId: context.subscriptionId, cloud: context.cloud, virtualMachinesLocation: context.location, controlPlaneLocation: context.location, globalFeedLocation: '', existingFeedWorkspaceResourceId: '', sharedServicesSubscriptionId: context.subscriptionId })"; ExpectedError = 'Generated name exceeds the 24-character limit' }
+        @{ Name = 'Shared Services vault'; Expression = "sharedServicesNames({ workload: 'avdxxxxxxxx' }, context, {})"; ExpectedError = 'Generated name exceeds the 24-character limit' }
+        @{ Name = 'host-pool vault'; Expression = "hostPoolNames({ workload: 'avdxxxxxxxx' }, 'finance', { subscriptionId: context.subscriptionId, cloud: context.cloud, virtualMachinesLocation: context.location, controlPlaneLocation: context.location, globalFeedLocation: '', existingFeedWorkspaceResourceId: '', sharedServicesSubscriptionId: context.subscriptionId })"; ExpectedError = 'Generated name exceeds the 24-character limit' }
         @{ Name = 'image storage prefix'; Expression = "imageManagementNames({ imageManagementStoragePrefix: 'toolong' }, context, 'CustomerManaged')"; ExpectedError = 'imageManagementStoragePrefix must contain no more than 5' }
         @{ Name = 'image location budget'; Expression = "imageManagementNames({ imageManagementStoragePrefix: 'cont1', locationAbbreviation: 'toolong' }, context, 'CustomerManaged')"; ExpectedError = 'location abbreviation must contain no more than 4' }
         @{ Name = 'role unknown component'; Expression = "resourceName({ components: ['purpose', 'unknown'] }, 'hostPool', 'use', 'finance', '')"; ExpectedError = 'unsupported naming-convention component' }

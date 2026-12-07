@@ -1,44 +1,79 @@
 targetScope = 'subscription'
 
 import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
+import { servicePublicNetworkAccessMode } from '../shared/modules/orchestration/networking/functions.bicep'
 import { artifactCustomizationType } from '../shared/modules/orchestration/customizations/types.bicep'
 import { vmApplicationAssignmentType } from '../shared/modules/orchestration/sessionHostPolicy/vmApplicationTypes.bicep'
 import { entraGroupType } from '../shared/modules/resourceModules/types/identityTypes.bicep'
 import { scalingDayType } from '../shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep'
 import { hostPoolNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
+import { resolveKeyVaultDeployment, selectKeyVaultResourceId } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
 import { fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
-// Advanced networking is configured by the Shared Services and FSLogix Storage owners.
-// Existing resources are adopted without changing their firewall or endpoint configuration.
-@allowed(['Disabled', 'Enabled'])
-@description('Optional. Public access for newly created PaaS resources. Disabled by default. Restricted access requires predeployed Shared Services or FSLogix Storage.')
-param paasPublicNetworkAccess string = 'Disabled'
+// Portal presets emit independent access policies. Parameter files can override each policy,
+// firewall allowlist and endpoint without changing the preset UI or predeploying resource owners.
+// Common endpoint/subnet inputs remain defaults; explicit service inputs take precedence.
+@description('Public access for new Azure Files accounts, independent of endpoints and allowlists.')
+param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 
-@description('Optional. Deploy private endpoints for newly created Key Vault and Backup resources. Independent of AVD Private Link.')
+@description('New credential/encryption vault public access, independent of private endpoints.')
+param keyVaultPublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
+
+@description('Public access for new Recovery Services vaults; no IP/subnet firewall is supported.')
+param backupPublicNetworkAccess 'Disabled' | 'Enabled' = 'Disabled'
+
+@description('Public IPv4 addresses/CIDRs allowed on new Azure Files accounts.')
+param storagePermittedIPs string[] = []
+
+@description('Public IPv4 addresses/CIDRs allowed on new credential/encryption vaults.')
+param keyVaultPermittedIPs string[] = []
+
+@description('Existing Storage endpoint subnet allowlist for new accounts; adopted resources unchanged.')
+param storageServiceEndpointSubnetResourceIds string[] = []
+
+@description('Existing Microsoft.KeyVault endpoint subnet allowlist for new vaults.')
+param keyVaultServiceEndpointSubnetResourceIds string[] = []
+
+@description('Default private endpoint flag for new Key Vault/Backup resources; independent of AVD.')
 param deployPrivateEndpoints bool = true
 
-@description('Optional. Deploy private endpoints for newly created Azure Files resources. The Portal Private scenario enables this and disables public access.')
+@description('Create Key Vault endpoints independently of public access.')
+param keyVaultPrivateEndpoint bool = deployPrivateEndpoints
+
+@description('Create Backup endpoints independently of public access.')
+param backupPrivateEndpoint bool = deployPrivateEndpoints
+
+@description('Create new Azure Files endpoints independently of public access.')
 param fslogixPrivateEndpoint bool = true
 
-@description('Conditional. Subnet for newly created Key Vault and Backup private endpoints. The Portal uses the common PaaS subnet.')
+@description('Default subnet for new Key Vault/Backup endpoints; Portal uses one PaaS subnet.')
 param operationsPrivateEndpointSubnetResourceId string = ''
 
-@description('Conditional. Subnet for newly created Azure Files private endpoints. The Portal uses the common PaaS subnet; no session-host subnet fallback.')
+@description('Override the common operations subnet for Key Vault endpoints.')
+param keyVaultPrivateEndpointSubnetResourceId string = operationsPrivateEndpointSubnetResourceId
+
+@description('Override the common operations subnet for Backup endpoints.')
+param backupPrivateEndpointSubnetResourceId string = operationsPrivateEndpointSubnetResourceId
+
+@description('New Azure Files endpoint subnet; no session-host subnet fallback.')
 param fslogixPrivateEndpointSubnetResourceId string = ''
 
-@description('Conditional. Existing Backup private DNS zone ID; required for newly created Backup private endpoints.')
+@description('Integrate Backup DNS; false requires external DNS and retains endpoints.')
+param backupPrivateDnsZoneIntegration bool = true
+
+@description('Conditional. Existing Backup private DNS zone ID; required when Backup DNS integration is enabled.')
 param azureBackupPrivateDnsZoneResourceId string = ''
 
-@description('Optional. Existing Blob private DNS zone ID for Backup private endpoint integration.')
+@description('Existing Blob private DNS zone ID for Backup private endpoint integration.')
 param azureBlobPrivateDnsZoneResourceId string = ''
 
-@description('Optional. Existing File private DNS zone ID for newly created Azure Files private endpoints.')
+@description('Existing File private DNS zone ID for newly created Azure Files private endpoints.')
 param azureFilePrivateDnsZoneResourceId string = ''
 
-@description('Optional. Existing Vault private DNS zone ID for newly created Key Vault private endpoints.')
+@description('Existing Vault private DNS zone ID for newly created Key Vault private endpoints.')
 param azureKeyVaultPrivateDnsZoneResourceId string = ''
 
-@description('Optional. Existing Queue private DNS zone ID for Backup private endpoint integration.')
+@description('Existing Queue private DNS zone ID for Backup private endpoint integration.')
 param azureQueuePrivateDnsZoneResourceId string = ''
 
 @description('Conditional. Independent subnet for the AVD host-pool connection private endpoint.')
@@ -50,10 +85,10 @@ param workspaceFeedPrivateEndpointSubnetResourceId string = ''
 @description('Conditional. Independent subnet for a newly created AVD global-feed private endpoint.')
 param globalFeedPrivateEndpointSubnetResourceId string = ''
 
-@description('Optional. Existing AVD feed private DNS zone ID.')
+@description('Existing AVD feed private DNS zone ID.')
 param avdPrivateDnsZoneResourceId string = ''
 
-@description('Optional. Existing AVD global-feed private DNS zone ID.')
+@description('Existing AVD global-feed private DNS zone ID.')
 param globalFeedPrivateDnsZoneResourceId string = ''
 
 type scalingTimeType = {
@@ -87,70 +122,60 @@ type dynamicScalingScheduleInputType = {
 }
 
 @maxLength(16)
-@description('Required. Short identifier used to name resources for this automated host pool.')
+@description('Short identifier used to name resources for this automated host pool.')
 param identifier string
 
-@description('Required. Azure region for session hosts and supporting resources. Automated host pools are supported only in Azure Commercial.')
+@description('Session-host/supporting-resource region; Azure Commercial only.')
 param location string
 
-@description('Optional. Azure region for AVD control-plane resources.')
+@description('Azure region for AVD control-plane resources.')
 param controlPlaneLocation string = location
 
-@description('Optional. Naming convention shared with the standard host-pool deployment.')
+@description('Naming convention shared with the standard host-pool deployment.')
 param namingConvention namingConventionConfig = {
   components: ['resourceType', 'workload', 'purpose', 'location']
   delimiter: '-'
   workload: 'avd'
 }
 
-@description('Required. Resource ID of the subnet used by automated session hosts.')
+@description('Resource ID of the subnet used by automated session hosts.')
 param virtualMachineSubnetResourceId string
 
-@description('Optional. Existing Key Vault resource ID containing the VM administrator and optional domain-join credentials. When empty, the orchestrator creates the Shared Services secrets Key Vault.')
+@description('Existing credentials vault ID; empty creates a Shared Services secrets vault.')
 param credentialsKeyVaultResourceId string = ''
 
 @secure()
-@description('Conditional. Local administrator username stored in a newly created Shared Services secrets Key Vault.')
+@description('Local administrator username for a new Shared Services secrets vault.')
 param virtualMachineAdminUserName string = ''
 
 @secure()
-@description('Conditional. Local administrator password stored in a newly created Shared Services secrets Key Vault.')
+@description('Local administrator password for a new Shared Services secrets vault.')
 param virtualMachineAdminPassword string = ''
 
 @secure()
-@description('Conditional. Domain-join user principal name stored in a newly created Shared Services secrets Key Vault.')
+@description('Domain-join UPN for a new Shared Services secrets vault.')
 param domainJoinUserPrincipalName string = ''
 
 @secure()
 @description('Conditional. Domain-join password stored in a newly created Shared Services secrets Key Vault.')
 param domainJoinUserPassword string = ''
 
-@description('Optional. Enable purge protection on a newly created Shared Services secrets Key Vault.')
-param secretsKeyVaultEnablePurgeProtection bool = true
+@description('Enable purge protection on the new AVD vault. CMK use always enables it.')
+param keyVaultEnablePurgeProtection bool = true
 
-@description('Optional. Soft-delete retention in days for a newly created Shared Services secrets Key Vault.')
+@description('Soft-delete retention in days for the new AVD vault.')
 @minValue(7)
 @maxValue(90)
-param secretsKeyVaultRetentionInDays int = 90
+param keyVaultRetentionInDays int = 90
 
-@description('Optional. Complete name override for a newly created Shared Services secrets Key Vault.')
+@description('Optional. Complete name override for the new combined Premium AVD vault.')
 @maxLength(24)
-#disable-next-line secure-secrets-in-params
-param secretsKeyVaultNameOverride string = ''
+param keyVaultNameOverride string = ''
 
-@description('Optional. Soft-delete retention in days for a newly created Shared Services encryption Key Vault.')
-@minValue(7)
-@maxValue(90)
-param encryptionKeyVaultRetentionInDays int = 90
-
-@description('Optional. Complete name override for a newly created Shared Services encryption Key Vault.')
-@maxLength(24)
-param encryptionKeyVaultNameOverride string = ''
-
-@description('Optional. Versionless Key Vault secret URI containing the local VM administrator username. Defaults to VirtualMachineAdminUserName in credentialsKeyVaultResourceId.')
+@description('Versionless administrator username secret URI; empty uses the default vault secret.')
 param vmAdministratorUsernameSecretUri string = ''
 
-@description('Optional. Versionless Key Vault secret URI containing the local VM administrator password. Defaults to VirtualMachineAdminPassword in credentialsKeyVaultResourceId.')
+@description('Versionless administrator password secret URI; empty uses the default vault secret.')
 param vmAdministratorPasswordSecretUri string = ''
 
 @allowed([
@@ -159,48 +184,48 @@ param vmAdministratorPasswordSecretUri string = ''
   'EntraKerberos-Hybrid'
   'EntraKerberos-CloudOnly'
 ])
-@description('Required. Identity model used by the automated session hosts and FSLogix.')
+@description('Identity model used by the automated session hosts and FSLogix.')
 param identitySolution string
 
-@description('Optional. AD DS domain name. Required for domain-joined session hosts.')
+@description('AD DS domain name. Required for domain-joined session hosts.')
 param domainName string = ''
 
-@description('Optional. AD DS organizational unit path.')
+@description('AD DS organizational unit path.')
 param organizationalUnitPath string = ''
 
-@description('Optional. Versionless Key Vault secret URI containing the domain-join username. Defaults to DomainJoinUserPrincipalName in credentialsKeyVaultResourceId.')
+@description('Versionless domain-join username secret URI; empty uses the default vault secret.')
 param domainJoinUsernameSecretUri string = ''
 
-@description('Optional. Versionless Key Vault secret URI containing the domain-join password. Defaults to DomainJoinUserPassword in credentialsKeyVaultResourceId.')
+@description('Versionless domain-join password secret URI; empty uses the default vault secret.')
 param domainJoinPasswordSecretUri string = ''
 
-@description('Optional. Enroll Entra-joined session hosts in Microsoft Intune.')
+@description('Enroll Entra-joined session hosts in Microsoft Intune.')
 param intuneEnrollment bool = false
 
-@description('Required. Prefix used by Azure Virtual Desktop when naming session-host VMs. Maximum 10 characters.')
+@description('Prefix used by Azure Virtual Desktop when naming session-host VMs. Maximum 10 characters.')
 @maxLength(10)
 param virtualMachineNamePrefix string
 
-@description('Optional. VM size used by automated session hosts.')
+@description('VM size used by automated session hosts.')
 param virtualMachineSize string = 'Standard_D4ads_v5'
 
-@description('Optional. Number of session hosts provisioned when dynamic scaling is disabled. Dynamic scaling schedules own initial and ongoing capacity when enabled.')
+@description('Session-host count; review quota and dynamic-scaling ownership in the README.')
 @minValue(1)
 param sessionHostCount int = 1
 
-@description('Optional. Marketplace image publisher. Ignored when customImageResourceId is supplied.')
+@description('Marketplace image publisher. Ignored when customImageResourceId is supplied.')
 param imagePublisher string = 'MicrosoftWindowsDesktop'
 
-@description('Optional. Marketplace image offer. Ignored when customImageResourceId is supplied.')
+@description('Marketplace image offer. Ignored when customImageResourceId is supplied.')
 param imageOffer string = 'office-365'
 
-@description('Optional. Marketplace image SKU. Ignored when customImageResourceId is supplied.')
+@description('Marketplace image SKU. Ignored when customImageResourceId is supplied.')
 param imageSku string = 'win11-25h2-avd-m365'
 
-@description('Optional. Exact marketplace image version. Session Host Configuration does not support the latest sentinel.')
+@description('Exact marketplace image version; latest is not supported.')
 param imageVersion string = ''
 
-@description('Optional. Resource ID of a Compute Gallery image version. When supplied, the marketplace image parameters are ignored.')
+@description('Compute Gallery image-version ID; use instead of marketplace image inputs.')
 param customImageResourceId string = ''
 
 @allowed([
@@ -208,21 +233,21 @@ param customImageResourceId string = ''
   'StandardSSD_LRS'
   'Premium_LRS'
 ])
-@description('Optional. Managed OS disk SKU.')
+@description('Managed OS disk SKU.')
 param diskSku string = 'Premium_LRS'
 
 @minValue(0)
-@description('Optional. OS disk size in GB. Set to zero to preserve the image default.')
+@description('OS disk size in GB. Set to zero to preserve the image default.')
 param diskSizeGB int = 0
 
-@description('Optional. Use an ephemeral OS disk. The selected VM size must support the requested placement and have sufficient cache or resource disk capacity for the image.')
+@description('Use ephemeral OS disk; VM size/placement must support the image capacity.')
 param useEphemeralOsDisk bool = false
 
 @allowed([
   'CacheDisk'
   'TempDisk'
 ])
-@description('Optional. Local storage used for the ephemeral OS disk. Use TempDisk for VM resource-disk placement.')
+@description('Local storage used for the ephemeral OS disk. Use TempDisk for VM resource-disk placement.')
 param ephemeralOsDiskPlacement string = 'TempDisk'
 
 @allowed([
@@ -230,13 +255,13 @@ param ephemeralOsDiskPlacement string = 'TempDisk'
   'TrustedLaunch'
   'ConfidentialVM'
 ])
-@description('Optional. Session-host security type.')
+@description('Session-host security type.')
 param securityType string = 'TrustedLaunch'
 
-@description('Optional. Enable Secure Boot.')
+@description('Enable Secure Boot.')
 param secureBootEnabled bool = true
 
-@description('Optional. Enable virtual TPM.')
+@description('Enable virtual TPM.')
 param vTpmEnabled bool = true
 
 @allowed([
@@ -244,13 +269,13 @@ param vTpmEnabled bool = true
   'AvailabilitySets'
   'None'
 ])
-@description('Optional. Infrastructure redundancy for session hosts. AvailabilitySets creates one managed Availability Set and requires update headroom within its 200-VM limit.')
+@description('Session-host redundancy; see the README for dedicated-host and capacity constraints.')
 param availability string = !empty(availabilityZones) ? 'AvailabilityZones' : 'None'
 
-@description('Optional. Availability zones used for new session hosts when availability is AvailabilityZones.')
+@description('Availability zones used for new session hosts when availability is AvailabilityZones.')
 param availabilityZones int[] = []
 
-@description('Optional. Maximum concurrent sessions per session host.')
+@description('Maximum concurrent sessions per session host.')
 @minValue(1)
 param hostPoolMaxSessionLimit int = 4
 
@@ -258,34 +283,34 @@ param hostPoolMaxSessionLimit int = 4
   'BreadthFirst'
   'DepthFirst'
 ])
-@description('Optional. Pooled host load-balancing algorithm.')
+@description('Pooled host load-balancing algorithm.')
 param loadBalancerType string = 'DepthFirst'
 
-@description('Optional. Custom RDP properties applied to the host pool.')
+@description('Custom RDP properties applied to the host pool.')
 param hostPoolRDPProperties string = ''
 
-@description('Optional. Deploy the host pool in the validation environment.')
+@description('Deploy the host pool in the validation environment.')
 param hostPoolValidationEnvironment bool = false
 
-@description('Optional. Allow session hosts to start when a user connects.')
+@description('Allow session hosts to start when a user connects.')
 param startVMOnConnect bool = true
 
-@description('Optional. Deploy an AVD dynamic scaling plan that can create, delete, start, and stop session hosts.')
+@description('Deploy an AVD dynamic scaling plan that can create, delete, start, and stop session hosts.')
 param deployDynamicScalingPlan bool = false
 
-@description('Optional. Object ID of the Azure Virtual Desktop service principal. Required when Start VM on Connect or dynamic scaling is enabled.')
+@description('AVD service principal object ID; required for Start VM on Connect or dynamic scaling.')
 param avdServicePrincipalObjectId string = ''
 
-@description('Optional. Tag name that excludes a session host from dynamic scaling operations.')
+@description('Tag name that excludes a session host from dynamic scaling operations.')
 param scalingPlanExclusionTag string = 'ScalingPlanExclusion'
 
-@description('Optional. Time zone used by the dynamic scaling schedule.')
+@description('Time zone used by the dynamic scaling schedule.')
 param scalingPlanTimeZone string = 'Eastern Standard Time'
 
-@description('Required when deployDynamicScalingPlan is true. Complete named dynamic scaling schedules. Days may be grouped when they share a schedule.')
+@description('Complete named schedules; required when deployDynamicScalingPlan is true.')
 param dynamicScalingSchedules dynamicScalingScheduleInputType[] = []
 
-@description('Optional. Existing AVD workspace resource ID. When empty, a workspace is created.')
+@description('Existing AVD workspace resource ID. When empty, a workspace is created.')
 param existingFeedWorkspaceResourceId string = ''
 
 @allowed([
@@ -294,41 +319,44 @@ param existingFeedWorkspaceResourceId string = ''
   'FeedAndHostPool'
   'All'
 ])
-@description('Optional. AVD traffic routed through Private Link. All includes initial feed discovery, feed download, and remote session connections.')
-param avdPrivateLinkPrivateRoutes string = 'None'
+@description('AVD routes using Private Link; None disables AVD endpoint deployment.')
+param avdPrivateLinkPrivateRoutes string = empty(existingFeedWorkspaceResourceId) ? 'FeedAndHostPool' : 'HostPool'
 
 
-@description('Optional. Public network access mode for remote session connections.')
-param hostPoolPublicNetworkAccess 'Disabled' | 'Enabled' | 'EnabledForClientsOnly' = 'Enabled'
+@description('Public network access mode for remote session connections.')
+param hostPoolPublicNetworkAccess 'Disabled' | 'Enabled' | 'EnabledForClientsOnly' = avdPrivateLinkPrivateRoutes == 'None' ? 'Enabled' : 'EnabledForClientsOnly'
 
 
-@description('Optional. Public network access mode for workspace feed requests.')
+@description('Public network access mode for workspace feed requests.')
 param workspaceFeedPublicNetworkAccess 'Disabled' | 'Enabled' = 'Enabled'
 
-@description('Optional. Existing global-feed workspace resource ID. When supplied, the deployment does not create another global-feed workspace or endpoint.')
+@description('Existing global-feed workspace ID; prevents creating another workspace/endpoint.')
 param existingGlobalFeedResourceId string = ''
 
 
-@description('Optional. Friendly name shown for a newly created workspace.')
+@description('Friendly name shown for a newly created workspace.')
 param workspaceFriendlyName string = ''
 
 @maxLength(20)
-@description('Optional. Desktop friendly name. Leave empty to skip renaming the session desktop.')
+@description('Desktop friendly name. Leave empty to skip renaming the session desktop.')
 param desktopFriendlyName string = ''
 
-@description('Optional. Entra group object IDs assigned access to the desktop application group.')
+@description('Entra group object IDs assigned access to the desktop application group.')
 param appGroupSecurityGroupIds string[] = []
 
-@description('Optional. Existing Log Analytics workspace resource ID used for AVD and storage diagnostics.')
+@description('Existing Log Analytics workspace resource ID used for AVD and storage diagnostics.')
 param logAnalyticsWorkspaceResourceId string = ''
 
-@description('Optional. Existing Data Collection Rule resource ID. Required when enableMonitoring is true.')
+@description('Existing AMPLS resource ID for newly created monitoring resources. Empty selects public monitoring; adopted resources retain their networking.')
+param azureMonitorPrivateLinkScopeResourceId string = ''
+
+@description('Existing Data Collection Rule resource ID. Required when enableMonitoring is true.')
 param dataCollectionRuleResourceId string = ''
 
-@description('Optional. Existing Data Collection Endpoint resource ID.')
+@description('Existing Data Collection Endpoint resource ID.')
 param dataCollectionEndpointResourceId string = ''
 
-@description('Optional. Deploy Azure Monitor Agent policy assignments for automated session hosts.')
+@description('Deploy Azure Monitor Agent policy assignments for automated session hosts.')
 param enableMonitoring bool = false
 
 @description('Deprecated. Azure Monitor Agent now uses each session host system-assigned identity. Leave empty.')
@@ -337,64 +365,64 @@ param enableMonitoring bool = false
 })
 param monitoringUserAssignedIdentityResourceId string = ''
 
-@description('Optional. Deploy and configure FSLogix storage before provisioning session hosts.')
+@description('Deploy and configure FSLogix storage before provisioning session hosts.')
 param deployFSLogixStorage bool = true
 
-@description('Optional. Configure FSLogix registry settings on automated session hosts.')
+@description('Configure FSLogix registry settings on automated session hosts.')
 param fslogixConfigureSessionHosts bool = deployFSLogixStorage
 
 @allowed([
   'AzureFiles'
   'AzureNetAppFiles'
 ])
-@description('Optional. FSLogix storage backend. Azure Files media and NetApp service level are selected separately.')
+@description('FSLogix backend; select Azure Files media and NetApp service level separately.')
 param fslogixStorageService string = 'AzureFiles'
 
 @allowed([
   'LocallyRedundant'
   'ZoneRedundant'
 ])
-@description('Optional. Profile Azure Files redundancy.')
+@description('Profile Azure Files redundancy.')
 param fslogixProfileStorageRedundancy string = 'LocallyRedundant'
 
 @allowed(['Standard', 'Premium'])
-@description('Optional. Profile Azure Files media: Standard (HDD) or Premium (SSD). Unused with NetApp.')
+@description('Profile Azure Files media: Standard (HDD) or Premium (SSD). Unused with NetApp.')
 param fslogixProfileStorageTier string = 'Premium'
 
 @allowed(['Standard', 'Premium'])
-@description('Optional. NetApp capacity-pool and volume service level. Unused with Azure Files.')
+@description('NetApp capacity-pool and volume service level. Unused with Azure Files.')
 param fslogixNetAppServiceLevel string = 'Premium'
 
 @maxLength(13)
-@description('Optional. Profile Azure Files account prefix. Blank uses the naming convention; unused with NetApp.')
+@description('Profile Azure Files account prefix. Blank uses the naming convention; unused with NetApp.')
 param fslogixProfileStorageAccountNamePrefix string = ''
 
 @maxLength(13)
-@description('Optional. Office Azure Files account prefix. Blank uses the naming convention; must differ from the Profile prefix.')
+@description('Office account prefix; blank uses naming defaults. Must differ from Profile.')
 param fslogixOfficeStorageAccountNamePrefix string = ''
 
 @allowed(['Legacy', 'ProvisionedV2'])
-@description('Optional. Profile Azure Files billing model. Existing accounts are not converted.')
+@description('Profile Azure Files billing model. Existing accounts are not converted.')
 param fslogixProfileStorageBillingModel string = 'Legacy'
 
 @allowed(['Inherit', 'Legacy', 'ProvisionedV2'])
-@description('Optional. Office Azure Files billing model. Inherit uses the Profile billing model.')
+@description('Office Azure Files billing model. Inherit uses the Profile billing model.')
 param fslogixOfficeStorageBillingModel string = 'Inherit'
 
 @minValue(0)
-@description('Optional. Profile provisioned v2 IOPS. Zero calculates recommended sizing from the Profile quota.')
+@description('Profile provisioned v2 IOPS. Zero calculates recommended sizing from the Profile quota.')
 param fslogixProfileProvisionedIops int = 0
 
 @minValue(0)
-@description('Optional. Profile provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Profile quota.')
+@description('Profile v2 throughput in MiB/s; 0 calculates sizing from quota.')
 param fslogixProfileProvisionedThroughputMiBps int = 0
 
 @minValue(0)
-@description('Optional. Office provisioned v2 IOPS. Zero calculates recommended sizing from the Office quota.')
+@description('Office provisioned v2 IOPS. Zero calculates recommended sizing from the Office quota.')
 param fslogixOfficeProvisionedIops int = 0
 
 @minValue(0)
-@description('Optional. Office provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Office quota.')
+@description('Office v2 throughput in MiB/s; 0 calculates sizing from quota.')
 param fslogixOfficeProvisionedThroughputMiBps int = 0
 
 @allowed([
@@ -402,7 +430,7 @@ param fslogixOfficeProvisionedThroughputMiBps int = 0
   'Standard'
   'Premium'
 ])
-@description('Optional. Office Azure Files tier. Inherit uses the Profile tier; existing accounts are not changed.')
+@description('Office Azure Files tier. Inherit uses the Profile tier; existing accounts are not changed.')
 param fslogixOfficeStorageTier string = 'Inherit'
 
 @allowed([
@@ -410,11 +438,11 @@ param fslogixOfficeStorageTier string = 'Inherit'
   'LocallyRedundant'
   'ZoneRedundant'
 ])
-@description('Optional. Office Azure Files redundancy. Inherit uses the Profile redundancy.')
+@description('Office Azure Files redundancy. Inherit uses the Profile redundancy.')
 param fslogixOfficeStorageRedundancy string = 'Inherit'
 
 @minValue(0)
-@description('Optional. Office Azure Files share quota in GB. Zero inherits the Profile share quota.')
+@description('Office Azure Files share quota in GB. Zero inherits the Profile share quota.')
 param fslogixOfficeShareSizeInGB int = 0
 
 @allowed([
@@ -423,45 +451,45 @@ param fslogixOfficeShareSizeInGB int = 0
   'ProfileContainer'
   'ProfileOfficeContainer'
 ])
-@description('Optional. FSLogix container layout.')
+@description('FSLogix container layout.')
 param fslogixContainerType string = 'ProfileContainer'
 
 @minValue(1)
-@description('Optional. Profile share or NetApp volume quota in GiB. Office inherits this quota unless overridden for Azure Files.')
+@description('Profile quota in GiB; Office inherits unless separately overridden for Azure Files.')
 param fslogixProfileShareSizeInGB int = 100
 
-@description('Optional. FSLogix profile size configured on session hosts, in MB.')
+@description('FSLogix profile size configured on session hosts, in MB.')
 @minValue(1)
 param fslogixProfileSizeInMBs int = 30000
 
-@description('Optional. OU path for FSLogix storage computer objects. Defaults to the session-host OU path.')
+@description('OU path for FSLogix storage computer objects. Defaults to the session-host OU path.')
 param fslogixOUPath string = ''
 
-@description('Optional. Existing user-assigned identity that automates Entra Kerberos application updates and consent.')
+@description('Identity ID for Entra Kerberos app updates/consent; Graph permissions required.')
 param fslogixAppUpdateUserAssignedIdentityResourceId string = ''
 
-@description('Optional. Starting index appended to newly created Azure Files storage account names.')
+@description('Starting index appended to newly created Azure Files storage account names.')
 @minValue(0)
 @maxValue(99)
 param fslogixStorageIndex int = 1
 
-@description('Optional. Number of days to retain deleted FSLogix Azure file shares.')
+@description('Number of days to retain deleted FSLogix Azure file shares.')
 @minValue(1)
 @maxValue(365)
 param fslogixSoftDeleteRetentionDays int = 14
 
-@description('Optional. Resource ID of an existing Recovery Services vault used to register newly deployed FSLogix Azure Files shares for snapshot backup.')
+@description('Existing Azure Files Recovery Services vault ID; see README enrollment conditions.')
 param existingFilesBackupVaultResourceId string = ''
 
-@description('Optional. Register newly deployed FSLogix Azure Files shares for snapshot backup. When no existing vault is supplied, Shared Services creates the vault and policy.')
+@description('Enroll new Azure Files shares; Shared Services creates backup resources if needed.')
 param enableFSLogixBackup bool = false
 
-@description('Optional. Name of the Azure Files snapshot backup policy in the existing Recovery Services vault.')
+@description('Name of the Azure Files snapshot backup policy in the existing Recovery Services vault.')
 param existingFilesBackupPolicyName string = 'filesharepolicy'
 
 @minValue(1)
 @maxValue(200)
-@description('Optional. Number of daily Azure Files snapshot recovery points retained when Shared Services creates the backup policy.')
+@description('Daily backup retention; see README workload-specific limits and ownership.')
 param backupRetentionDays int = 30
 
 @allowed([
@@ -469,13 +497,13 @@ param backupRetentionDays int = 30
   'CustomerManaged'
   'CustomerManagedHSM'
 ])
-@description('Optional. Key management mode for newly created FSLogix Azure Files storage accounts.')
+@description('Key management mode for newly created FSLogix Azure Files storage accounts.')
 param fslogixKeyManagementStorage string = 'PlatformManaged'
 
-@description('Optional. Existing Key Vault resource ID used for FSLogix Azure Files customer-managed keys.')
+@description('Existing Key Vault resource ID used for FSLogix Azure Files customer-managed keys.')
 param fslogixEncryptionKeyVaultResourceId string = ''
 
-@description('Optional. Number of days before FSLogix Azure Files customer-managed keys expire and rotate.')
+@description('Number of days before FSLogix Azure Files customer-managed keys expire and rotate.')
 @minValue(7)
 param fslogixKeyExpirationInDays int = 180
 
@@ -484,57 +512,57 @@ param fslogixKeyExpirationInDays int = 180
   'ShardOSS'
   'ShardPerms'
 ])
-@description('Optional. FSLogix sharding and permission model.')
+@description('FSLogix sharding and permission model.')
 param fslogixShardOptions string = 'None'
 
-@description('Optional. Groups granted administrative access to FSLogix storage.')
+@description('Groups granted administrative access to FSLogix storage.')
 param fslogixAdminGroups entraGroupType[] = []
 
-@description('Optional. Groups granted user access to FSLogix storage and used for sharding.')
+@description('Groups granted user access to FSLogix storage and used for sharding.')
 param fslogixUserGroups entraGroupType[] = []
 
-@description('Optional. Existing local Azure Files storage account resource IDs used to configure FSLogix without deploying storage.')
+@description('Existing local Profile account IDs; see README conditions and account ordering.')
 param fslogixExistingLocalProfileStorageAccountResourceIds string[] = []
 
-@description('Optional. Existing remote Azure Files storage account resource IDs used by FSLogix Cloud Cache.')
+@description('Existing remote Azure Files storage account resource IDs used by FSLogix Cloud Cache.')
 param fslogixExistingRemoteProfileStorageAccountResourceIds string[] = []
 
-@description('Optional. Existing local Office Azure Files account IDs paired with Profile accounts in the same shard order. Required for Office when storage is not deployed; accounts must be distinct from all Profile accounts.')
+@description('Existing local Office IDs paired by shard with Profile; accounts must not overlap.')
 param fslogixExistingLocalOfficeStorageAccountResourceIds string[] = []
 
-@description('Optional. Existing remote Office Azure Files account IDs paired with remote Profile accounts in the same shard order for Cloud Cache.')
+@description('Existing remote Office IDs paired by shard; required with remote Profile and Office.')
 param fslogixExistingRemoteOfficeStorageAccountResourceIds string[] = []
 
-@description('Optional. Existing local Azure NetApp Files volume resource IDs used to configure FSLogix without deploying storage. Provide one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order.')
+@description('Existing local NetApp IDs: one Profile volume, or Profile then Office.')
 param fslogixExistingLocalNetAppVolumeResourceIds string[] = []
 
-@description('Optional. Existing remote Azure NetApp Files volume resource IDs used by FSLogix Cloud Cache. Provide none, one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order.')
+@description('Cloud Cache remote NetApp IDs: none, one Profile, or Profile then Office.')
 param fslogixExistingRemoteNetAppVolumeResourceIds string[] = []
 
-@description('Optional. Resource ID of the subnet delegated to Microsoft.NetApp/volumes.')
+@description('Resource ID of the subnet delegated to Microsoft.NetApp/volumes.')
 param netAppVolumesSubnetResourceId string = ''
 
-@description('Optional. Indicates that the Azure NetApp Files account already has the required shared Active Directory connection.')
+@description('Whether NetApp already has the required shared Active Directory connection.')
 param existingSharedActiveDirectoryConnection bool = false
 
 
 
-@description('Optional. VM size used by the temporary FSLogix deployment virtual machine. Select an available 2-vCPU SKU in the deployment region.')
+@description('Temporary FSLogix helper VM size; choose an available 2-vCPU SKU.')
 param deploymentVirtualMachineSize string = 'Standard_D2ads_v5'
 
-@description('Optional. Join the deployment VM using the session-host domain, OU, and credentials. Requires AD DS or Entra Domain Services. Azure NetApp Files retains its automatic domain join.')
+@description('Join helper VM with session-host credentials; requires DomainServices. NetApp auto-joins.')
 param domainJoinDeploymentVirtualMachine bool = false
 
 
 
 
-@description('Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts.')
+@description('Create a DES for helper/session-host OS disks with session-host policy enforcement.')
 param deployDiskEncryptionSet bool = false
 
-@description('Optional. Existing Disk Encryption Set resource ID used by the deployment helper and session-host policy.')
+@description('Existing DES ID for the helper and session-host policy.')
 param diskEncryptionSetResourceId string = ''
 
-@description('Optional. Existing Key Vault resource ID used when creating the Disk Encryption Set.')
+@description('Existing Key Vault resource ID used when creating the Disk Encryption Set.')
 param encryptionKeyVaultResourceId string = ''
 
 @allowed([
@@ -543,51 +571,51 @@ param encryptionKeyVaultResourceId string = ''
   'PlatformManagedAndCustomerManaged'
   'PlatformManagedAndCustomerManagedHSM'
 ])
-@description('Optional. Customer-managed encryption mode used when creating the Disk Encryption Set.')
+@description('Customer-managed encryption mode used when creating the Disk Encryption Set.')
 param keyManagementDisks string = 'CustomerManagedHSM'
 
-@description('Optional. Disable public network access for managed disks through policy.')
+@description('Disable public network access for managed disks through policy.')
 param disableManagedDiskPublicNetworkAccess bool = true
 
-@description('Optional. Enable Guest Attestation policy for Trusted Launch and Confidential VM session hosts.')
+@description('Enable Guest Attestation policy for Trusted Launch and Confidential VM session hosts.')
 param integrityMonitoring bool = true
 
-@description('Optional. Enable encryption at host through policy.')
+@description('Enable encryption at host through policy.')
 param encryptionAtHost bool = true
 
-@description('Optional. Enable accelerated networking through policy.')
+@description('Enable accelerated networking through policy.')
 param enableAcceleratedNetworking bool = true
 
-@description('Optional. Windows time zone for automated session hosts and update scheduling.')
+@description('Windows time zone for automated session hosts and update scheduling.')
 param virtualMachinesTimeZone string = 'Eastern Standard Time'
 
-@description('Optional. HTTPS URI of the private artifact container used by policy customizations.')
+@description('HTTPS URI of the private artifact container used by policy customizations.')
 param artifactsContainerUri string = ''
 
-@description('Optional. Resource ID of the managed identity that can read customization artifacts.')
+@description('Resource ID of the managed identity that can read customization artifacts.')
 param artifactsUserAssignedIdentityResourceId string = ''
 
-@description('Optional. Ordered, idempotent policy-based session-host customizations.')
+@description('Ordered, idempotent policy-based session-host customizations.')
 param sessionHostCustomizations artifactCustomizationType[] = []
 
 @minLength(0)
 @maxLength(25)
-@description('Optional. Authoritative ordered list of Azure Compute Gallery application version references assigned to automated session hosts through Azure Policy. References may select a specific version or use /versions/latest. Azure supports at most 25 VM Applications per VM.')
+@description('Ordered Gallery application versions; exact or latest versions, maximum 25 per VM.')
 param sessionHostVmApplications vmApplicationAssignmentType[] = []
 
-@description('Optional. Maximum VMs replaced concurrently during a Session Host Configuration update.')
+@description('Maximum VMs replaced concurrently during a Session Host Configuration update.')
 @minValue(1)
 param updateMaxVmsRemoved int = 1
 
-@description('Optional. Minutes users have to sign out before an updated host is removed. Must be between 0 and 60 minutes.')
+@description('User sign-out grace period before host removal, in minutes (0-60).')
 @minValue(0)
 @maxValue(60)
 param updateLogOffDelayMinutes int = 30
 
-@description('Optional. Message shown to users before an updated host is removed.')
+@description('Message shown to users before an updated host is removed.')
 param updateLogOffMessage string = 'This session host is being updated. Save your work and sign out.'
 
-@description('Optional. Delete the original VM after a successful update.')
+@description('Delete the original VM after a successful update.')
 param deleteOriginalVm bool = true
 
 @allowed([
@@ -595,13 +623,12 @@ param deleteOriginalVm bool = true
   'KeepOne'
   'KeepNone'
 ])
-@description('Optional. Cleanup behavior for failed session-host provisioning.')
+@description('Cleanup behavior for failed session-host provisioning.')
 param failedSessionHostCleanupPolicy string = 'KeepOne'
 
-@description('Optional. Tags keyed by Azure resource type.')
+@description('Tags keyed by Azure resource type.')
 param tags object = {}
 
-var deploySharedSecretsKeyVault = empty(credentialsKeyVaultResourceId)
 var encryptionKeyVaultIsRequired = deployDiskEncryptionSet && empty(diskEncryptionSetResourceId) || contains(
   fslogixKeyManagementStorage,
   'CustomerManaged'
@@ -609,20 +636,19 @@ var encryptionKeyVaultIsRequired = deployDiskEncryptionSet && empty(diskEncrypti
 var existingSharedEncryptionKeyVaultResourceId = !empty(encryptionKeyVaultResourceId)
   ? encryptionKeyVaultResourceId
   : fslogixEncryptionKeyVaultResourceId
-var deploySharedEncryptionKeyVault = encryptionKeyVaultIsRequired && empty(existingSharedEncryptionKeyVaultResourceId)
-var deploySharedKeyVaults = deploySharedSecretsKeyVault || deploySharedEncryptionKeyVault
+var keyVaultDeployment = resolveKeyVaultDeployment(true, credentialsKeyVaultResourceId, existingSharedEncryptionKeyVaultResourceId, encryptionKeyVaultIsRequired)
+var createKeyVault = keyVaultDeployment.createKeyVault
 var fslogixBackupIsRequested = enableFSLogixBackup || !empty(existingFilesBackupVaultResourceId)
 var deploySharedFilesBackup = fslogixBackupIsRequested && deployFSLogixStorage && startsWith(
   fslogixStorageService,
   'AzureFiles'
 ) && empty(existingFilesBackupVaultResourceId)
 var deployAzureFilesStorage = deployFSLogixStorage && fslogixStorageService == 'AzureFiles'
-var storagePublicNetworkAccess = paasPublicNetworkAccess
 var storagePrivateEndpoint = deployAzureFilesStorage && fslogixPrivateEndpoint
-var keyVaultPublicNetworkAccess = paasPublicNetworkAccess
-var keyVaultPrivateEndpoint = deploySharedKeyVaults && deployPrivateEndpoints
-var backupPrivateEndpoint = deploySharedFilesBackup && deployPrivateEndpoints
-var operationsPrivateEndpointSubnet = requireSubnetResourceId(operationsPrivateEndpointSubnetResourceId, keyVaultPrivateEndpoint || backupPrivateEndpoint, 'operationsPrivateEndpointSubnetResourceId')
+var effectiveKeyVaultPrivateEndpoint = createKeyVault && keyVaultPrivateEndpoint
+var effectiveBackupPrivateEndpoint = deploySharedFilesBackup && backupPrivateEndpoint
+var keyVaultPrivateEndpointSubnet = requireSubnetResourceId(keyVaultPrivateEndpointSubnetResourceId, effectiveKeyVaultPrivateEndpoint, 'keyVaultPrivateEndpointSubnetResourceId')
+var backupPrivateEndpointSubnet = requireSubnetResourceId(backupPrivateEndpointSubnetResourceId, effectiveBackupPrivateEndpoint, 'backupPrivateEndpointSubnetResourceId')
 var fslogixPrivateEndpointSubnet = requireSubnetResourceId(fslogixPrivateEndpointSubnetResourceId, storagePrivateEndpoint, 'fslogixPrivateEndpointSubnetResourceId')
 var avdPrivateEndpointSubnets = {
   avdHostPool: requireSubnetResourceId(hostPoolPrivateEndpointSubnetResourceId, avdPrivateLinkPrivateRoutes != 'None', 'hostPoolPrivateEndpointSubnetResourceId')
@@ -630,18 +656,17 @@ var avdPrivateEndpointSubnets = {
   avdGlobalFeed: requireSubnetResourceId(globalFeedPrivateEndpointSubnetResourceId, avdPrivateLinkPrivateRoutes == 'All' && empty(existingGlobalFeedResourceId), 'globalFeedPrivateEndpointSubnetResourceId')
 }
 var filePrivateDnsZoneResourceId = storagePrivateEndpoint ? azureFilePrivateDnsZoneResourceId : ''
-var vaultPrivateDnsZoneResourceId = keyVaultPrivateEndpoint ? azureKeyVaultPrivateDnsZoneResourceId : ''
-var backupPrivateDnsZoneResourceId = backupPrivateEndpoint
+var vaultPrivateDnsZoneResourceId = effectiveKeyVaultPrivateEndpoint ? azureKeyVaultPrivateDnsZoneResourceId : ''
+var backupPrivateDnsZoneResourceId = effectiveBackupPrivateEndpoint && backupPrivateDnsZoneIntegration
   ? (!empty(trim(azureBackupPrivateDnsZoneResourceId)) ? azureBackupPrivateDnsZoneResourceId : fail('azureBackupPrivateDnsZoneResourceId is required for newly created Backup private endpoints.'))
   : ''
-var blobPrivateDnsZoneResourceId = backupPrivateEndpoint ? azureBlobPrivateDnsZoneResourceId : ''
-var queuePrivateDnsZoneResourceId = backupPrivateEndpoint ? azureQueuePrivateDnsZoneResourceId : ''
+var blobPrivateDnsZoneResourceId = effectiveBackupPrivateEndpoint ? azureBlobPrivateDnsZoneResourceId : ''
+var queuePrivateDnsZoneResourceId = effectiveBackupPrivateEndpoint ? azureQueuePrivateDnsZoneResourceId : ''
 var createFeedWorkspace = empty(existingFeedWorkspaceResourceId)
 var manageFeedWorkspace = createFeedWorkspace || contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes)
 var effectiveNamingConvention = union(
   namingConvention,
-  !empty(secretsKeyVaultNameOverride) ? { secretsKeyVaultNameOverride: secretsKeyVaultNameOverride } : {},
-  !empty(encryptionKeyVaultNameOverride) ? { encryptionKeyVaultNameOverride: encryptionKeyVaultNameOverride } : {}
+  !empty(keyVaultNameOverride) ? { keyVaultNameOverride: keyVaultNameOverride } : {}
 )
 
 var naming = hostPoolNames(effectiveNamingConvention, toLower(identifier), {
@@ -655,12 +680,12 @@ var naming = hostPoolNames(effectiveNamingConvention, toLower(identifier), {
 })
 
 var deploySharedMonitoring = enableMonitoring && empty(logAnalyticsWorkspaceResourceId)
-var deploySharedOperationsResourceGroup = deploySharedKeyVaults || deploySharedFilesBackup
+var deploySharedOperationsResourceGroup = createKeyVault || deploySharedFilesBackup
 
 module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep' = if (deploySharedMonitoring) {
   params: {
     location: location
-    azureMonitorPrivateLinkScopeResourceId: ''
+    azureMonitorPrivateLinkScopeResourceId: azureMonitorPrivateLinkScopeResourceId
     dataCollectionEndpointName: naming.sharedDataCollectionEndpointName
     logAnalyticsWorkspaceName: naming.sharedLogAnalyticsWorkspaceName
     resourceGroupMonitoring: naming.sharedResourceGroupMonitoring
@@ -679,40 +704,37 @@ var effectiveDataCollectionEndpointResourceId = enableMonitoring
   ? (deploySharedMonitoring ? sharedMonitoring!.outputs.dataCollectionEndpointResourceId : dataCollectionEndpointResourceId)
   : ''
 
-module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = if (deploySharedKeyVaults) {
+module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = if (createKeyVault) {
   params: {
     resourceGroupName: naming.sharedResourceGroupOperations
     location: location
-    deploySecretsKeyVault: deploySharedSecretsKeyVault
-    secretsKeyVaultName: naming.sharedKeyVaultNameSecrets
-    secretsKeyVaultEnableSoftDelete: true
-    secretsKeyVaultEnablePurgeProtection: secretsKeyVaultEnablePurgeProtection
-    secretsKeyVaultRetentionInDays: secretsKeyVaultRetentionInDays
+    createKeyVault: createKeyVault
+    keyVaultName: naming.sharedKeyVaultName
+    keyVaultEnableSoftDelete: true
+    keyVaultEnablePurgeProtection: keyVaultEnablePurgeProtection
+    keyVaultRetentionInDays: keyVaultRetentionInDays
+    requireCmkProtection: keyVaultDeployment.requireCmkProtection
     domainJoinUserPassword: domainJoinUserPassword
     domainJoinUserPrincipalName: domainJoinUserPrincipalName
     virtualMachineAdminPassword: virtualMachineAdminPassword
     virtualMachineAdminUserName: virtualMachineAdminUserName
-    deployEncryptionKeyVault: deploySharedEncryptionKeyVault
-    encryptionKeyVaultName: naming.sharedKeyVaultNameEncryption
-    encryptionKeyVaultRetentionInDays: encryptionKeyVaultRetentionInDays
-    keyVaultPrivateEndpoint: keyVaultPrivateEndpoint
-    keyVaultPrivateEndpointSubnetResourceId: operationsPrivateEndpointSubnet
+    keyVaultPrivateEndpoint: effectiveKeyVaultPrivateEndpoint
+    keyVaultPrivateEndpointSubnetResourceId: keyVaultPrivateEndpointSubnet
     vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
     keyVaultPublicNetworkAccess: keyVaultPublicNetworkAccess
+    keyVaultPermittedIPs: keyVaultPermittedIPs
+    keyVaultServiceEndpointSubnetResourceIds: keyVaultServiceEndpointSubnetResourceIds
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
     tags: tags
   }
   dependsOn: [sharedOperationsResourceGroup]
 }
 
-var effectiveCredentialsKeyVaultResourceId = deploySharedSecretsKeyVault
-  ? sharedKeyVaults!.outputs.secretsKeyVaultResourceId
-  : credentialsKeyVaultResourceId
-var effectiveEncryptionKeyVaultResourceId = deploySharedEncryptionKeyVault
-  ? sharedKeyVaults!.outputs.encryptionKeyVaultResourceId
-  : existingSharedEncryptionKeyVaultResourceId
+var createdKeyVaultResourceId = createKeyVault ? sharedKeyVault!.outputs.keyVaultResourceId : ''
+var effectiveCredentialsKeyVaultResourceId = selectKeyVaultResourceId(credentialsKeyVaultResourceId, createdKeyVaultResourceId)
+var effectiveEncryptionKeyVaultResourceId = selectKeyVaultResourceId(existingSharedEncryptionKeyVaultResourceId, createdKeyVaultResourceId)
 var effectiveDiskEncryptionKeyVaultResourceId = deployDiskEncryptionSet
   ? (!empty(encryptionKeyVaultResourceId) ? encryptionKeyVaultResourceId : effectiveEncryptionKeyVaultResourceId)
   : ''
@@ -761,9 +783,10 @@ module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslog
     resourceGroupOperations: naming.sharedResourceGroupOperations
     location: location
     logAnalyticsWorkspaceResourceId: effectiveLogAnalyticsWorkspaceResourceId
-    publicNetworkAccess: paasPublicNetworkAccess
-    privateEndpoint: backupPrivateEndpoint
-    privateEndpointSubnetResourceId: operationsPrivateEndpointSubnet
+    publicNetworkAccess: backupPublicNetworkAccess
+    privateEndpoint: effectiveBackupPrivateEndpoint
+    privateDnsZoneIntegration: backupPrivateDnsZoneIntegration
+    privateEndpointSubnetResourceId: backupPrivateEndpointSubnet
     backupPrivateDnsZoneResourceId: backupPrivateDnsZoneResourceId
     blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
     queuePrivateDnsZoneResourceId: queuePrivateDnsZoneResourceId
@@ -936,10 +959,10 @@ var fslogixExistingNetAppConfigurationIsValid = fslogixExistingLocalNetAppConfig
 var fslogixStorageIdentityConfigurationIsValid = !deployFSLogixStorage || fslogixStorageSolution != 'AzureNetAppFiles' || contains(identitySolution, 'DomainServices')
   ? true
   : fail('Azure NetApp Files requires ActiveDirectoryDomainServices or EntraDomainServices.')
-var fslogixStorageCmkConfigurationIsValid = !deployFslogixStorageCmk || !empty(existingSharedEncryptionKeyVaultResourceId) || deploySharedEncryptionKeyVault
+var fslogixStorageCmkConfigurationIsValid = !deployFslogixStorageCmk || !empty(existingSharedEncryptionKeyVaultResourceId) || createKeyVault
   ? true
   : fail('fslogixEncryptionKeyVaultResourceId is required when Azure Files uses customer-managed keys.')
-var diskEncryptionSetConfigurationIsValid = !deployDiskEncryptionSet || (empty(diskEncryptionSetResourceId) && (!empty(existingSharedEncryptionKeyVaultResourceId) || deploySharedEncryptionKeyVault))
+var diskEncryptionSetConfigurationIsValid = !deployDiskEncryptionSet || (empty(diskEncryptionSetResourceId) && (!empty(existingSharedEncryptionKeyVaultResourceId) || createKeyVault))
   ? true
   : fail('When deployDiskEncryptionSet is true, encryptionKeyVaultResourceId is required and diskEncryptionSetResourceId must be empty.')
 var effectiveDiskEncryptionSetName = contains(keyManagementDisks, 'PlatformManagedAndCustomerManaged')
@@ -1295,6 +1318,8 @@ module fslogixStorage '../shared/modules/orchestration/fslogix/fslogix.bicep' = 
     netAppVolumesSubnetResourceId: netAppVolumesSubnetResourceId
     ouPath: empty(fslogixOUPath) ? organizationalUnitPath : fslogixOUPath
     storagePublicNetworkAccess: storagePublicNetworkAccess
+    storagePermittedIPs: storagePermittedIPs
+    storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
     storagePrivateEndpoint: storagePrivateEndpoint
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv

@@ -205,9 +205,8 @@
     "identifier": "finance",
     "convention": {
       "virtualMachineDiskNameConvOverride": "disk-SHNAME",
-      "secretsKeyVaultNameOverride": "kv-explicit-secrets",
+      "keyVaultNameOverride": "kv-explicit",
       "virtualMachineNicNameConvOverride": "nic-SHNAME",
-      "encryptionKeyVaultNameOverride": "kv-explicit-encryption",
       "virtualMachineNameConvOverride": "explicit-SHNAME"
     },
     "context": {

@@ -1,7 +1,7 @@
 metadata name = 'Central naming bundle regression vectors'
 metadata description = 'Evaluates current centralized host-pool and FSLogix functions across cloud and convention scenarios.'
 
-import { hostPoolNames, fslogixNames, sharedServicesNames, imageManagementNames, resourceNameForType } from '../../deployments/shared/modules/orchestration/naming/naming.bicep'
+import { hostPoolNames, fslogixNames, sharedServicesNames, imageManagementNames, resourceNameForType, avdKeyVaultName } from '../../deployments/shared/modules/orchestration/naming/naming.bicep'
 import { resourceName, imageStorageName, regionAbbreviation } from '../../deployments/shared/modules/orchestration/naming/internal.bicep'
 
 @description('Optional. Selects an invalid workspace-subscription case for local runtime validation.')
@@ -52,12 +52,10 @@ var cases = map(profiles, profile => {
 var context = foundationContext(profiles[0].context)
 var explicitShared = sharedServicesNames({
   workload: 'overlength-workload'
-  secretsKeyVaultNameOverride: 'convention-secrets'
-  encryptionKeyVaultNameOverride: 'convention-encryption'
+  keyVaultNameOverride: 'convention-vault'
 }, context, {
   consolidatedResourceGroupName: 'Existing-Operations'
-  secretsKeyVaultName: 'explicit-secrets'
-  encryptionKeyVaultName: 'explicit-encryption'
+  keyVaultName: 'explicit-vault'
   controlPlaneResourceGroupName: 'ignored-control-plane'
   workspaceName: 'explicit-workspace'
   globalFeedResourceGroupName: 'explicit-feed-group'
@@ -65,7 +63,7 @@ var explicitShared = sharedServicesNames({
 })
 var customImage = imageManagementNames({ imageManagementStoragePrefix: 'cont1', locationAbbreviation: 'e1' }, context, 'PlatformManagedAndCustomerManaged')
 var lastImage = imageManagementNames({ components: ['workload', 'purpose', 'location', 'resourceType'], locationAbbreviation: 'e1' }, context, 'CustomerManaged')
-var sharedAtLimit = sharedServicesNames({ workload: 'avdxxx' }, context, {})
+var sharedAtLimit = sharedServicesNames({ workload: 'avdxxxxxxx' }, context, {})
 var shared = sharedServicesNames({}, context, {})
 var vaultContext = union(context, { resourceGroupName: shared.operationsResourceGroupName })
 var scopeCases = [
@@ -101,22 +99,18 @@ output encodedFoundation string = base64(string({
   consolidatedShared: sharedServicesNames({}, context, { consolidatedResourceGroupName: 'Existing-Operations' })
   shared: shared
   alternateHostPool: hostPoolNames({}, 'hr', profiles[0].context)
-  directVaults: {
-    secrets: resourceNameForType({}, 'Microsoft.KeyVault/vaults', 'sec', vaultContext)
-    encryption: resourceNameForType({}, 'Microsoft.KeyVault/vaults', 'enc', vaultContext)
-  }
+  directVaultName: avdKeyVaultName({}, vaultContext)
   scopeCases: map(scopeCases, target => {
     hash: take(uniqueString(toLower(target.subscriptionId), toLower(target.resourceGroupName), toLower(target.location)), 6)
-    secrets: resourceNameForType({ locationAbbreviation: 'e1' }, 'Microsoft.KeyVault/vaults', 'sec', target)
-    encryption: resourceNameForType({ locationAbbreviation: 'e1' }, 'Microsoft.KeyVault/vaults', 'enc', target)
+    vaultName: avdKeyVaultName({ locationAbbreviation: 'e1' }, target)
   })
-  caseOnlyVault: resourceNameForType({}, 'Microsoft.KeyVault/vaults', 'SEC', {
+  caseOnlyVault: avdKeyVaultName({}, {
     subscriptionId: toUpper(vaultContext.subscriptionId)
     resourceGroupName: toUpper(vaultContext.resourceGroupName)
     location: toUpper(vaultContext.location)
     cloud: toLower(vaultContext.cloud)
   })
-  noLocationVault: resourceNameForType({ components: ['resourceType', 'workload', 'purpose'] }, 'Microsoft.KeyVault/vaults', 'sec', vaultContext)
+  noLocationVault: avdKeyVaultName({ components: ['resourceType', 'workload', 'purpose'] }, vaultContext)
   defaultImage: imageManagementNames({ locationAbbreviation: 'e1' }, context, 'CustomerManaged')
   aliasBundles: map(aliasConventions, convention => {
     hostPool: hostPoolNames(convention, 'finance', profiles[0].context)

@@ -645,10 +645,10 @@ Complete name overrides must independently satisfy Azure's rules.
 
 Generated Key Vault names must fit within **24 characters**; overlength names fail deployment instead of being shortened. The unique suffix is **embedded in the `purpose` slot** rather than appended after assembly. This guarantees a consistent position for the unique token in the final name regardless of the component ordering:
 
-- RT-first default: `kv-avd-sec-d527e9-use` (unique is the 3rd component, before location)
-- RT-last: `avd-sec-d527e9-use2-kv` (unique is part of the 2nd component, before location and RT)
+- RT-first default: `kv-avd-d527e9-use` (unique is the 3rd component, before location)
+- RT-last: `avd-d527e9-use2-kv` (unique is the 2nd component, before location and RT)
 
-The purpose joins `sec` or `enc` with the unique token using the configured delimiter (`sec-{unique}` or `enc-{unique}` with the default `-`). The full name is assembled, normalized for Key Vault, then checked against the 24-character limit. Conventions that previously depended on silent truncation must be shortened or given explicit names before redeployment; generated names are not automatically migrated. When a portal naming convention would exceed 24 characters, the form requires complete Secrets and Encryption Key Vault name overrides for the vaults being deployed. ARM/Bicep deployments can set `secretsKeyVaultNameOverride` and `encryptionKeyVaultNameOverride` directly. Overrides are applied before generating the vault name, so they bypass an overlength default. The portal validates override syntax and global availability with the Key Vault `checkNameAvailability` API. An existing name fails validation; select the existing Key Vault instead of deploying a new one.
+The combined Premium AVD vault uses only the six-character uniqueness hash in the `purpose` slot, without a `sec`, `enc`, or `core` role token. The full name is assembled, normalized for Key Vault, then checked against the 24-character limit. Set `keyVaultNameOverride` to bypass an overlength generated name. This single input replaces the former role-specific name overrides; update existing parameter files to use one chosen name. Existing vault selections remain independent resource-ID inputs and existing resources are not renamed or consolidated automatically. Select existing vault IDs before redeploying a deployment that previously created separate vaults.
 
 Both purposes use the same scope hash:
 
@@ -776,7 +776,7 @@ When CP and VMs are in different regions, both locations appear in the name:
 
 - Control plane resources (Host Pool, DAG, Workspace, Scaling Plan, CP RG) use `cpLocationAbbreviation`.
 - VMs, disks, storage, shared Operations/Monitoring RGs, Key Vaults, Log Analytics,
-  DCR/DCE and backup vaults use `vmsLocationAbbreviation`.
+  DCR/DCE and Recovery Services vaults use `vmsLocationAbbreviation`.
 
 The hash always uses the full target region, not its display abbreviation.
 Changing `vmsLocationAbbreviation` or `cpLocationAbbreviation` does not replace
@@ -864,7 +864,7 @@ avd-sec-75d05c-use2-kv
 SHNAME  →  avdhost001
 ```
 
-### Example 4 — Organisation token with explicit vault names
+### Example 4 — Organisation token with an explicit vault name
 
 ```json
 {
@@ -873,8 +873,7 @@ SHNAME  →  avdhost001
   "customToken1": "contoso",
   "workload": "avd",
   "environment": "",
-  "secretsKeyVaultNameOverride": "contoso-sec-use",
-  "encryptionKeyVaultNameOverride": "contoso-enc-use"
+  "keyVaultNameOverride": "contoso-avd-use"
 }
 ```
 
@@ -883,11 +882,11 @@ Results (identifier = `avd`, region = `eastus`):
 ```text
 contoso-avd-avd-use-vdpool
 contoso-avd-control-plane-use-rg
-contoso-sec-use
+contoso-avd-use
 SHNAME  →  avdhost001
 ```
 
-> **Note:** The generated vault name exceeds 24 characters (`contoso-avd-sec-{unique}-use-kv` = 29 chars). This example supplies complete overrides; generated names are never shortened. Replace illustrative explicit names with globally available names.
+> **Note:** The generated vault name exceeds 24 characters (`contoso-avd-{unique}-use-kv` = 25 chars). This example supplies a complete override; generated names are never shortened. Replace illustrative explicit names with globally available names.
 
 ### Example 5 — Underscore delimiter with resource-specific exceptions
 

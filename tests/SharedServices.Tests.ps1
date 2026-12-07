@@ -44,10 +44,16 @@ Describe 'Shared Services AVD workspace ownership' {
         $bicep | Should -Match 'output logAnalyticsWorkspaceResourceId string'
         $bicep | Should -Match 'output avdInsightsDataCollectionRuleResourceId string'
         $bicep | Should -Match 'output dataCollectionEndpointResourceId string'
-        $bicep | Should -Match 'output secretsKeyVaultResourceId string'
-        $bicep | Should -Match 'output encryptionKeyVaultResourceId string'
+        $bicep | Should -Match 'output keyVaultResourceId string = createdKeyVaultResourceId'
         $bicep | Should -Match 'output fslogixBackupVaultResourceId string'
         $bicep | Should -Match 'output fslogixBackupPolicyResourceId string'
+    }
+
+    It 'emits only the created vault resource ID, not role-specific IDs, names or URIs' {
+        $arm = Get-Content $armPath -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+        @($arm.outputs.Keys | Where-Object { $_ -match 'KeyVault' }) | Should -Be @('keyVaultResourceId')
+        $arm.outputs.keyVaultResourceId.type | Should -Be 'string'
+        $arm.outputs.keyVaultResourceId.value | Should -Be "[if(variables('createKeyVault'), reference('keyVault').outputs.keyVaultResourceId.value, '')]"
     }
 
     It 'supports host-pool-specific PoC naming without duplicating shared-resource orchestration' {
@@ -58,7 +64,7 @@ Describe 'Shared Services AVD workspace ownership' {
     }
 
     It 'does not create the operations resource group when every operations resource is adopted' {
-        $bicep | Should -Match 'var deployOperationsResourceGroup = createSecretsKeyVault \|\| createEncryptionKeyVault \|\| createFSLogixBackupVault'
+        $bicep | Should -Match 'var deployOperationsResourceGroup = createKeyVault \|\| createFSLogixBackupVault'
         $bicep | Should -Match "module operationsResourceGroup '.+' = if \(deployOperationsResourceGroup && empty\(consolidatedResourceGroupName\)\)"
     }
 
@@ -136,7 +142,7 @@ Describe 'Shared Services AVD workspace ownership' {
     It 'uses the subnet virtual network region only inside the conditional backup private endpoint' {
         $endpointStart = $backupVaultModule.IndexOf('module vaultPrivateEndpoint ')
         $endpointBlock = $backupVaultModule.Substring($endpointStart)
-        $endpointBlock | Should -Match 'if \(createVault && privateEndpoint && !empty\(privateEndpointSubnetResourceId\) && !empty\(backupPrivateDnsZoneResourceId\)\)'
+        $endpointBlock | Should -Match 'if \(createVault && privateEndpoint && !empty\(privateEndpointSubnetResourceId\) && \(!privateDnsZoneIntegration \|\| !empty\(backupPrivateDnsZoneResourceId\)\)\)'
         $endpointBlock | Should -Match 'location: privateEndpointVirtualNetwork!\.location'
     }
 

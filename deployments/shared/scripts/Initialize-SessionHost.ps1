@@ -31,6 +31,10 @@ param (
     [string]$TimeZone,
 
     [Parameter(Mandatory = $false)]
+    [ValidateSet('true', 'false')]
+    [string]$EnableIPv6 = 'false',
+
+    [Parameter(Mandatory = $false)]
     [string]$AmdVmSize = 'false',
 
     [Parameter(Mandatory = $false)]
@@ -698,6 +702,15 @@ try {
     # Configure Time Zone
     Set-TimeZone -Id "$TimeZone"
     Write-Log -Message "Time Zone set to: $TimeZone"
+
+    if ($EnableIPv6 -eq 'true') {
+        # Non-ADMX machine setting: 0x20 prefers IPv4 without disabling IPv6; restart required.
+        # https://learn.microsoft.com/troubleshoot/windows-server/networking/configure-ipv6-in-windows
+        $ipv6ParametersPath = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'
+        New-Item -Path $ipv6ParametersPath -Force -ErrorAction Stop | Out-Null
+        New-ItemProperty -Path $ipv6ParametersPath -Name 'DisabledComponents' -PropertyType DWord -Value 0x20 -Force -ErrorAction Stop | Out-Null
+        Write-Log -Message 'IPv4 preference configured with IPv6 enabled (DisabledComponents=0x20). Restart the session host for this setting to take effect; initialization does not restart it.'
+    }
     
     # Initialize registry settings array
     $RegSettings = New-Object System.Collections.ArrayList

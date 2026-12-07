@@ -1,7 +1,7 @@
 function ConvertTo-CuiAst {
     param([string] $Expression)
     $text = $Expression.Substring(1, $Expression.Length - 2)
-    $matches = [regex]::Matches($text, '\s*(=>|[(),.{}:]|"(?:[^"\\]|\\.)*"|''(?:[^'']|'''')*''|[A-Za-z_][A-Za-z0-9_]*|\d+)')
+    $matches = [regex]::Matches($text, '\s*(=>|[(),.{}:\[\]]|"(?:[^"\\]|\\.)*"|''(?:[^'']|'''')*''|\$?[A-Za-z_][A-Za-z0-9_]*|\d+)')
     if (($matches.Value -join '') -ne $text) { throw "Unrecognized expression token: $Expression" }
     $state = @{ Tokens = @($matches | ForEach-Object { $_.Groups[1].Value }); Position = 0 }
     function Read-CuiNode($State) {
@@ -48,8 +48,14 @@ function ConvertTo-CuiAst {
         } else {
             $node = @{ Kind = 'variable'; Name = $token }
         }
-        while ($State.Position -lt $State.Tokens.Count -and $State.Tokens[$State.Position] -eq '.') {
-            $State.Position++
+        while ($State.Position -lt $State.Tokens.Count -and $State.Tokens[$State.Position] -in @('.', '[')) {
+            $accessor = $State.Tokens[$State.Position++]
+            if ($accessor -eq '[') {
+                $index = Read-CuiNode $State
+                if ($State.Tokens[$State.Position++] -ne ']') { throw 'Expected index closing bracket' }
+                $node = @{ Kind = 'index'; Object = $node; Index = $index }
+                continue
+            }
             $node = @{ Kind = 'member'; Object = $node; Name = $State.Tokens[$State.Position++] }
         }
         return $node
@@ -84,6 +90,11 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
             if ($null -eq $value) { return $null }
             return ,$value.($Node.Name)
         }
+        index {
+            $value = Invoke-CuiAst $Node.Object $Variables $Steps $PortalLambdaScope
+            $index = Invoke-CuiAst $Node.Index $Variables $Steps $PortalLambdaScope
+            return ,$value[$index]
+        }
         call {
             if ($Node.Name -eq 'if') {
                 $condition = Invoke-CuiAst $Node.Arguments[0] $Variables $Steps $PortalLambdaScope
@@ -116,6 +127,10 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
                     return (ConvertTo-Json -InputObject $arguments[0] -Depth 100 -Compress)
                 }
                 empty { return (Test-CuiEmpty $arguments[0]) }
+                length {
+                    if ($arguments[0] -is [string]) { return $arguments[0].Length }
+                    return $arguments[0].Count
+                }
                 coalesce {
                     foreach ($argument in $arguments) {
                         if ($null -ne $argument) { return ,$argument }
@@ -157,6 +172,7 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
                 div { return [long][math]::Truncate($arguments[0] / $arguments[1]) }
                 join { return ($arguments[0] -join $arguments[1]) }
                 replace { return $arguments[0].Replace([string] $arguments[1], [string] $arguments[2]) }
+                substring { return $arguments[0].Substring([int] $arguments[1], [int] $arguments[2]) }
                 decodeUriComponent { return [System.Uri]::UnescapeDataString([string] $arguments[0]) }
                 split { return ,$arguments[0].Split([string] $arguments[1]) }
                 skip { return ,@($arguments[0] | Select-Object -Skip $arguments[1]) }
@@ -192,6 +208,7 @@ function ConvertFrom-CuiAst($Node) {
             return ([string] $Node.Value).ToLowerInvariant()
         }
         member { return "$(ConvertFrom-CuiAst $Node.Object).$($Node.Name)" }
+        index { return "$(ConvertFrom-CuiAst $Node.Object)[$(ConvertFrom-CuiAst $Node.Index)]" }
         object {
             $properties = foreach ($key in $Node.Properties.Keys) {
                 "$(ConvertTo-Json -InputObject $key -Compress): $(ConvertFrom-CuiAst $Node.Properties[$key])"

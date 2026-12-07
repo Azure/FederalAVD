@@ -79,13 +79,20 @@ BeforeAll {
     }
     function Update-ACL {
         param($AdminGroups, $Credential, $FileShare, $UserGroups)
-        $script:containerAclCalls.Add([pscustomobject]@{ Share = $FileShare })
+        $script:containerAclCalls.Add([pscustomobject]@{
+            Share = $FileShare; AdminGroups = $AdminGroups; UserGroups = $UserGroups; Credential = $Credential
+        })
     }
     function Get-ContainerAclScript([string]$Path) {
         $ast = Get-ContainerTestAst $Path
         $main = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TryStatementAst] })
-        if ($main.Count -ne 1) { throw "ACL main block not found in $Path" }
-        [scriptblock]::Create($ast.ParamBlock.Extent.Text + "`n" + ($main[0].Body.Statements.Extent.Text -join "`n"))
+        $statements = if ($main.Count -eq 1) {
+            $main[0].Body.Statements
+        }
+        else {
+            $ast.EndBlock.Statements | Where-Object { $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst] }
+        }
+        [scriptblock]::Create($ast.ParamBlock.Extent.Text + "`n" + ($statements.Extent.Text -join "`n"))
     }
     $azureAclScript = Get-ContainerAclScript 'deployments\shared\scripts\Set-NtfsPermissionsAzureFiles.ps1'
     $netAppAclScript = Get-ContainerAclScript 'deployments\shared\scripts\Set-NtfsPermissionsNetApp.ps1'
@@ -231,5 +238,34 @@ Describe 'FSLogix per-role NTFS targets' {
         $script:containerAclCalls.Count | Should -Be $(if ($Office) { 2 } else { 1 })
         $script:containerAclCalls[0].Share | Should -Be '\\profile.example\profile-containers'
         if ($Office) { $script:containerAclCalls[1].Share | Should -Be '\\office.example\office-containers' }
+    }
+
+    It 'forwards <AdminGroupNames> without changing group order or credentials' -TestCases @(
+        @{ AdminGroupNames = '[]'; ExpectedAdmins = @() }
+        @{ AdminGroupNames = '["EXAMPLE\\Admins","EXAMPLE\\StorageAdmins"]'; ExpectedAdmins = @('EXAMPLE\Admins', 'EXAMPLE\StorageAdmins') }
+    ) {
+        param($AdminGroupNames, $ExpectedAdmins)
+        $null = & $netAppAclScript -ContainerType 'ProfileOfficeContainer' -NetAppServers '["profile.example","office.example"]' `
+            -DomainJoinUserPrincipalName 'fixture@example.test' -DomainJoinUserPwd 'fixture-password' `
+            -AdminGroupNames $AdminGroupNames -UserGroupNames '["EXAMPLE\\Users","EXAMPLE\\Staff"]'
+        $script:containerAclCalls.Count | Should -Be 2
+        foreach ($call in $script:containerAclCalls) {
+            @($call.AdminGroups).Count | Should -Be $ExpectedAdmins.Count
+            if ($ExpectedAdmins.Count) { $call.AdminGroups | Should -Be $ExpectedAdmins }
+            $call.UserGroups | Should -Be @('EXAMPLE\Users', 'EXAMPLE\Staff')
+            $call.Credential.UserName | Should -Be 'fixture'
+            $call.Credential.GetNetworkCredential().Password | Should -Be 'fixture-password'
+        }
+    }
+
+    It 'stops before Office when Profile permission configuration fails' {
+        Mock Update-ACL { throw 'Profile ACL failed' }
+        {
+            & $netAppAclScript -ContainerType 'ProfileOfficeContainer' -NetAppServers '["profile.example","office.example"]' `
+                -DomainJoinUserPrincipalName 'fixture@example.test' -DomainJoinUserPwd 'fixture-password' `
+                -AdminGroupNames '[]' -UserGroupNames '[]'
+        } | Should -Throw '*Profile ACL failed*'
+        Should -Invoke Update-ACL -Times 1 -Exactly -ParameterFilter { $FileShare -eq '\\profile.example\profile-containers' }
+        Should -Invoke Update-ACL -Times 0 -Exactly -ParameterFilter { $FileShare -like '*office-containers' }
     }
 }

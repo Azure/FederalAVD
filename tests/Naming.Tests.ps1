@@ -123,14 +123,14 @@ Describe 'Shared naming and module metadata contracts' {
         $app.resources.privateDnsZoneGroups_storage.name | Should -Match "variables\('storagePrivateEndpointNames'\)"
     }
 
-    It 'exposes six documented public naming functions and one shared convention type without policy internals' {
+    It 'exposes seven documented public naming functions and one shared convention type without policy internals' {
         $source = Get-Content -LiteralPath (Join-Path $repoRoot $modulePaths.NamingFunctions) -Raw
         $documentedExports = [regex]::Matches($source, "(?m)^@export\(\)\r?\n@description\('[^\r\n]+'\)\r?\n(?:func|var|type) (\w+)")
         @($documentedExports).Count | Should -Be ([regex]::Matches($source, '(?m)^@export\(\)').Count)
-        @($documentedExports).Count | Should -Be 7
-        [regex]::Matches($source, '(?m)^func ').Count | Should -Be 6
+        @($documentedExports).Count | Should -Be 8
+        [regex]::Matches($source, '(?m)^func ').Count | Should -Be 7
         @($documentedExports | Where-Object { $_.Groups[1].Value -eq 'namingConventionConfig' }).Count | Should -Be 1
-        foreach ($name in @('resourceNameForType', 'functionAppNames', 'hostPoolNames', 'fslogixNames', 'sharedServicesNames', 'imageManagementNames')) {
+        foreach ($name in @('resourceNameForType', 'avdKeyVaultName', 'functionAppNames', 'hostPoolNames', 'fslogixNames', 'sharedServicesNames', 'imageManagementNames')) {
             @($documentedExports | Where-Object { $_.Groups[1].Value -eq $name }).Count | Should -Be 1
         }
         foreach ($name in @('resourceName', 'namingPolicy', 'resolveConvention', 'regionAbbreviation', 'shortScopedUnique', 'imageStorageName', 'namePattern', 'buildCustomName', 'cnv', 'stripSeps', 'kvSanitize', 'deploymentVmName', 'scopedUnique', 'privateEndpointVnetToken', 'fslogixProfileStoragePrefix')) {
@@ -660,7 +660,7 @@ Describe 'Shared naming and module metadata contracts' {
             "var userAssignedIdentityName = ''"
             "var userAssignedIdentityNameConv = 'uai-TOKEN-va'"
             "var context = { subscriptionId: '00000000-1111-2222-3333-444444444444', cloud: 'AzureUSGovernment', location: 'usgovvirginia' }"
-            "var sharedNames = sharedServicesNames(namingConvention, context, { secretsKeyVaultName: 'explicit-secrets', encryptionKeyVaultName: 'explicit-encryption' })"
+            "var sharedNames = sharedServicesNames(namingConvention, context, { keyVaultName: 'explicit-vault' })"
             "var imageNames = imageManagementNames(namingConvention, context, 'PlatformManaged')"
             'var sharedServices = sharedNames.operationsResourceGroupName'
             'var imageManagement = imageNames.resourceGroupName'
@@ -847,13 +847,15 @@ Describe 'Portal naming without resource-name previews' {
 
         $source = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw
         $source | Should -Match '"name": "kvNameTruncationWarning"'
-        $source | Should -Match '"name": "secretsKeyVaultNameOverride"'
-        $source | Should -Match '"name": "encryptionKeyVaultNameOverride"'
+        $source | Should -Match '"name": "keyVaultNameOverride"'
+        $source | Should -Not -Match 'secretsKeyVaultNameOverride|encryptionKeyVaultNameOverride'
         $source | Should -Match 'checkNameAvailability'
         $form = $source | ConvertFrom-Json
+        $form.view.outputs.parameters.keyVaultNameOverride | Should -Not -BeNullOrEmpty
         $warning = Get-TestFormElement -Elements $form.view.properties.steps.elements |
             Where-Object name -eq 'kvNameTruncationWarning'
         $warning.options.text | Should -Not -Match '^\['
-        $warning.options.text | Should -Match 'Overlength generated names fail deployment; they are not truncated'
+        $warning.options.text | Should -Match '24 characters'
+        $warning.visible | Should -Not -Match 'sec-xxxxxx|enc-xxxxxx|core-xxxxxx'
     }
 }

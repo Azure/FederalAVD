@@ -112,8 +112,8 @@ Describe 'Published host-pool orchestrator payload sizes' {
         $publisher = Get-Content -LiteralPath $publisherPath -Raw
 
         $publisher | Should -Match 'Publish-TemplateSpec -ResourceId'
-        $publisher | Should -Match '-VersionPayload \$templateSpec\.PublicationPayload'
-        $publisher | Should -Match '-DeduplicatedRetryPayload \$templateSpec\.DeduplicatedRetryPayload'
+        $publisher | Should -Match '-VersionPayload \$publication\.Payload'
+        $publisher | Should -Match '-DeduplicatedRetryPayload \$publication\.DeduplicatedRetryPayload'
         $publisher | Should -Match 'Invoke-AzRestMethod -Path'
         $publisher | Should -Not -Match 'ConvertTo-MinifiedJson'
         $publisher | Should -Not -Match 'SerializationSettings\.Formatting\s*='
@@ -138,25 +138,54 @@ Describe 'Template Spec publication size messages' {
         $start = $body.IndexOf('$budgetedBytes =')
         $end = $body.IndexOf('$templateSpecWorkload =')
         $sizeCheck = [scriptblock]::Create($body.Substring($start, $end - $start))
+        $publicationLoop = $publisherAst.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.ForEachStatementAst] -and
+            $node.Body.Extent.Text.Contains('$packaging = $publication.Packaging')
+        }, $true)
+        $body = $publicationLoop.Body.Extent.Text
+        $start = $body.LastIndexOf('$budgetedBytes =')
+        $sizeSummary = [scriptblock]::Create($body.Substring($start, $body.LastIndexOf('}') - $start))
     }
 
-    It 'separates measured bytes, the reserved margin, and remaining headroom for <Bytes> bytes' -TestCases @(
+    It 'combines confirmation and KB sizes while counting the reserve for <Bytes> bytes' -TestCases @(
         @{ Bytes = 0 }
         @{ Bytes = 1895575 }
         @{ Bytes = 1983616 }
     ) {
         param($Bytes)
 
-        $package = @{ PayloadBytes = $Bytes; OriginalPayloadBytes = $Bytes; Artifacts = @() }
         $publication = @{ PayloadBytes = $Bytes; Packaging = 'Inline'; ArtifactCount = 0 }
+        $templateSpec = @{ Name = 'ts-test' }
+        $version = '1.0.0'
+        $status = 'Published'
+        $messages = @(& $sizeSummary)
+        $messages.Count | Should -Be 1
+        $messages[0] | Should -BeExactly ("Published ts-test/1.0.0 | Inline | {0:N1}/2,000 KB checked; {1:N1} KB free." -f (($Bytes + 16384) / 1000), ((2000000 - $Bytes - 16384) / 1000))
+    }
+
+    It 'reports verbose candidate sizes and savings in KB' {
+        $package = @{ OriginalPayloadBytes = 1500000; PayloadBytes = 1000000 }
+        $publication = @{ PayloadBytes = 1500000 }
         $templateSpec = @{ DisplayName = 'Test template' }
-        $messages = @(& $sizeCheck)
-        $messages.Count | Should -Be 5
-        $messages[0] | Should -Be 'Test template publication size check:'
-        $messages[1] | Should -Be ("  Filtered inline: {0:N0} bytes; deduplicated candidate: {0:N0} bytes; potential savings: 0 bytes." -f $Bytes)
-        $messages[2] | Should -Be '  Selected packaging: Inline; linked artifacts: 0. The measured request includes every artifact and the Portal form.'
-        $messages[3] | Should -Be '  Reserved safety margin: 16,384 bytes (16 KiB; not appended to the template).'
-        $messages[4] | Should -Be ("  Total checked: {0:N0} / 2,000,000 bytes; remaining headroom: {1:N0} bytes." -f ($Bytes + 16384), (2000000 - $Bytes - 16384))
+        $VerbosePreference = 'Continue'
+        $records = @(& $sizeCheck 4>&1)
+        $records.Count | Should -Be 1
+        $records[0].Message | Should -BeExactly 'Test template: filtered inline 1,500.0 KB; deduplicated candidate 1,000.0 KB; savings 500.0 KB.'
+    }
+
+    It 'does not claim publication for <Status> results' -TestCases @(
+        @{ Status = 'Preview' }
+        @{ Status = 'Skipped' }
+    ) {
+        param($Status)
+
+        $publication = @{ PayloadBytes = 0; Packaging = 'Deduplicated'; ArtifactCount = 4 }
+        $templateSpec = @{ Name = 'ts-test' }
+        $version = '2.0.0'
+        $messages = @(& $sizeSummary)
+        $messages.Count | Should -Be 1
+        $messages[0] | Should -BeExactly "$Status ts-test/2.0.0 | Deduplicated (4 linked) | 16.4/2,000 KB checked; 1,983.6 KB free."
     }
 
     It 'warns only at or below 200,000 bytes of headroom for <Headroom> bytes remaining' -TestCases @(
@@ -168,14 +197,15 @@ Describe 'Template Spec publication size messages' {
         param($Headroom, $ExpectedWarnings)
 
         $bytes = 2000000 - 16384 - $Headroom
-        $package = @{ PayloadBytes = $bytes; OriginalPayloadBytes = $bytes; Artifacts = @() }
         $publication = @{ PayloadBytes = $bytes; Packaging = 'Inline'; ArtifactCount = 0 }
-        $templateSpec = @{ DisplayName = 'Test template' }
-        $records = @(& $sizeCheck 3>&1)
+        $templateSpec = @{ Name = 'ts-test' }
+        $version = '1.0.0'
+        $status = 'Published'
+        $records = @(& $sizeSummary 3>&1)
         $warnings = @($records | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
         $warnings.Count | Should -Be $ExpectedWarnings
         if ($ExpectedWarnings -gt 0) {
-            $warnings[0].Message | Should -Be ("Test template is approaching the Template Spec size limit: {0:N0} / 2,000,000 bytes checked; {1:N0} bytes remaining ({2:N1}%). Includes the 16,384-byte safety reserve." -f (2000000 - $Headroom), $Headroom, ($Headroom / 2000000 * 100))
+            $warnings[0].Message | Should -BeExactly 'ts-test/1.0.0 is approaching the Template Spec size limit (10% headroom or less).'
         }
     }
 
@@ -184,6 +214,7 @@ Describe 'Template Spec publication size messages' {
         $publication = @{ PayloadBytes = 1983617; Packaging = 'Deduplicated'; ArtifactCount = 0 }
         $templateSpec = @{ DisplayName = 'Test template' }
         { & $sizeCheck } | Should -Throw -ExpectedMessage '*exceeding*'
+        { & $sizeCheck } | Should -Throw -ExpectedMessage '*2,000.001 KB*'
         { & $sizeCheck } | Should -Throw -ExpectedMessage '*Nothing has been published*'
     }
 }

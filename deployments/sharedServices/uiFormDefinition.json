@@ -14,7 +14,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Deploy shared AVD services: Secrets and Encryption Key Vaults, Log Analytics and AVD Insights resources, and an FSLogix Recovery Services vault with an Azure Files snapshot backup policy. Run this deployment before host pools, image management, or add-ons that consume these shared resources."
+                "text": "Deploy shared AVD services: one Premium Key Vault for credentials and encryption keys, Log Analytics and AVD Insights resources, and an FSLogix Recovery Services vault with an Azure Files snapshot backup policy. Deploy selected resources before host pools, image management, or add-ons that consume them."
               }
             },
             {
@@ -68,21 +68,16 @@
               "label": "Resources",
               "elements": [
                 {
-                  "name": "deploySecretsKeyVault",
+                  "name": "deployKeyVault",
                   "type": "Microsoft.Common.CheckBox",
-                  "label": "Deploy Secrets Key Vault",
-                  "defaultValue": true
-                },
-                {
-                  "name": "deployEncryptionKeyVault",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Deploy Encryption Key Vault",
+                  "label": "Create Shared AVD Key Vault",
+                  "toolTip": "Create one Premium vault for shared AVD credentials and encryption keys.",
                   "defaultValue": true
                 },
                 {
                   "name": "deployFSLogixBackupVault",
                   "type": "Microsoft.Common.CheckBox",
-                  "label": "Deploy FSLogix Backup Vault and Policy",
+                  "label": "Deploy FSLogix Recovery Services vault and Policy",
                   "defaultValue": false
                 }
               ]
@@ -92,7 +87,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Optionally deploy one regional Recovery Services vault and Azure Files snapshot backup policy for FSLogix profile storage. The vault is shared by pooled host pools and standalone FSLogix storage deployments. Profile snapshots remain in each storage account; the vault stores backup policy and scheduling metadata."
+                "text": "Optionally deploy one regional Recovery Services vault and Azure Files snapshot backup policy for FSLogix profile storage. The vault is shared by pooled host pools and standalone FSLogix storage deployments. Profile snapshots remain in each storage account; the Recovery Services vault stores backup policy and scheduling metadata. Key Vaults are separate resources for keys and secrets."
               }
             },
             {
@@ -221,28 +216,61 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "The Secrets Key Vault (Standard SKU) stores AVD credentials: VM local administrator and domain join account. Downstream deployers reference this vault by resource ID only — they do not need read access to the secrets themselves. To read secrets at deployment time (e.g., for getSecret() ARM references), the deploying identity needs the 'Key Vault Secrets User' role."
+                "text": "New credential and encryption roles share one Premium AVD vault. ARM secret references require Key Vault Secrets User; key creation requires Key Vault Crypto Officer."
               }
             },
             {
               "name": "kvSettings",
               "type": "Microsoft.Common.Section",
               "label": "Key Vault Settings",
-              "visible": "[steps('operations').resources.deploySecretsKeyVault]",
+              "visible": "[steps('operations').resources.deployKeyVault]",
               "elements": [
                 {
+                  "name": "supportsCustomerManagedKeys",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Will this Key Vault support customer-managed keys?",
+                  "defaultValue": "Yes",
+                  "toolTip": "Select Yes for current or planned customer-managed encryption keys. Soft delete and purge protection are required for CMK use.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Yes",
+                        "value": true
+                      },
+                      {
+                        "label": "No",
+                        "value": false
+                      }
+                    ]
+                  }
+                },
+                {
                   "name": "enableSoftDelete",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable Soft Delete",
-                  "defaultValue": true,
-                  "toolTip": "Allow recovery of deleted Key Vault objects within the retention period."
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Soft Delete",
+                  "defaultValue": "Enabled",
+                  "toolTip": "New Key Vaults have soft delete enabled. Once enabled, it cannot be disabled.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Enabled",
+                        "value": true
+                      }
+                    ]
+                  }
                 },
                 {
                   "name": "enablePurgeProtection",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable Purge Protection",
-                  "defaultValue": true,
-                  "toolTip": "Prevent permanent deletion of the Key Vault and its objects during the retention period. Strongly recommended for production environments."
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Purge Protection",
+                  "defaultValue": "Enabled",
+                  "toolTip": "Required for CMK use. Once enabled, purge protection cannot be disabled; deleted objects remain protected for the retention period.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(steps('operations').kvSettings.supportsCustomerManagedKeys, parse('[{\"label\":\"Enabled\",\"value\":true}]'), parse('[{\"label\":\"Enabled\",\"value\":true},{\"label\":\"Disabled\",\"value\":false}]'))]"
+                  }
                 },
                 {
                   "name": "retentionDays",
@@ -260,13 +288,13 @@
               "name": "credentials",
               "type": "Microsoft.Common.Section",
               "label": "AVD Credentials",
-              "visible": "[steps('operations').resources.deploySecretsKeyVault]",
+              "visible": "[steps('operations').resources.deployKeyVault]",
               "elements": [
                 {
                   "name": "credentialsInfoBox",
                   "type": "Microsoft.Common.TextBlock",
                   "options": {
-                    "text": "Provide the AVD session host credentials to store in the Secrets Key Vault. All fields are optional — you can store credentials later by re-running this deployment. Domain join credentials are only required for ADDS or Entra Kerberos hybrid environments."
+                    "text": "Optional credentials are written to the newly created shared AVD vault. Select existing vaults directly in the consuming deployments."
                   }
                 },
                 {
@@ -331,32 +359,21 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "The Encryption Key Vault (Premium SKU) stores RSA-4096 keys for Customer-Managed Key (CMK) encryption of VM disks, FSLogix storage, image management storage, image build storage, and function app storage. Required when any AVD solution uses CMK. The deploying identity requires the 'Key Vault Crypto Officer' role on this vault at deployment time to create encryption keys."
+                "text": "The combined AVD vault can hold credentials and CMKs. The same vault can be reused when moving from platform-managed encryption to CMK."
               }
-            },
-            {
-              "name": "encKvRetentionInDays",
-              "type": "Microsoft.Common.Slider",
-              "label": "Encryption Key Vault Soft Delete Retention (Days)",
-              "defaultValue": 90,
-              "showStepMarkers": false,
-              "toolTip": "Number of days the Encryption Key Vault and its objects are retained after deletion before permanent removal.",
-              "min": 7,
-              "max": 90,
-              "visible": "[steps('operations').resources.deployEncryptionKeyVault]"
             },
             {
               "name": "networkingInfoBox",
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "Configure private endpoints for deployed Key Vaults and the optional FSLogix backup vault. Recovery Services private endpoints also require the Azure Backup, Blob, and Queue Private DNS zones."
+                "text": "Configure private endpoints for deployed Key Vaults and the optional FSLogix Recovery Services vault. Recovery Services private endpoints also require the Azure Backup, Blob, and Queue Private DNS zones."
               }
             },
             {
               "name": "serviceEndpointVirtualNetworksApi",
               "type": "Microsoft.Solutions.ArmApiControl",
-              "condition": "[and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(empty(steps('basics').subscription.id)))]",
+              "condition": "[and(steps('operations').resources.deployKeyVault, equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(empty(steps('basics').subscription.id)))]",
               "request": {
                 "method": "GET",
                 "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]",
@@ -373,7 +390,7 @@
               "name": "permittedIPsSection",
               "type": "Microsoft.Common.Section",
               "label": "Key Vault Network Access",
-              "visible": "[or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true))]",
+              "visible": "[steps('operations').resources.deployKeyVault]",
               "elements": [
                 {
                   "name": "scenario",
@@ -402,7 +419,7 @@
                       {
                         "label": "Advanced configuration",
                         "value": "Custom",
-                        "description": "Configure each service independently. Starts with private endpoints and restricted public access."
+                        "description": "Configure each service independently. Starts with private endpoints and disabled public access."
                       }
                     ]
                   }
@@ -431,7 +448,7 @@
                   "name": "paasPublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Key Vault public network access",
-                  "defaultValue": "Enabled with restrictions",
+                  "defaultValue": "Disabled",
                   "toolTip": "Applies to newly deployed Key Vaults independently of private endpoints. Existing vaults and backup/monitoring access are unchanged.",
                   "constraints": {
                     "required": true,
@@ -453,14 +470,6 @@
                   "visible": "[equals(steps('operations').permittedIPsSection.scenario, 'Custom')]"
                 },
                 {
-                  "name": "permittedIPsDisabledInfo",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
-                  "options": {
-                    "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
-                  }
-                },
-                {
                   "name": "permittedIPsRestrictedInfo",
                   "type": "Microsoft.Common.TextBlock",
                   "visible": "[equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
@@ -469,12 +478,19 @@
                   }
                 },
                 {
-                  "name": "permittedIPsEnabledInfo",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled')]",
-                  "options": {
-                    "text": "Public network access is allowed from all networks. Authentication and authorization still apply.",
-                    "style": "Warning"
+                  "name": "keyVaultServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Allowed Key Vault client subnets",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Required for Restricted: select at least one existing client subnet with Microsoft.KeyVault service endpoints. This deployment does not enable service endpoints or change subnets. Supported trusted-service exceptions remain; other clients need an approved network path and authorization.",
+                  "visible": "[equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
+                  "constraints": {
+                    "required": "[and(steps('operations').resources.deployKeyVault, equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('operations').permittedIPsSection.permittedIPs), parse('[]'), filter(map(steps('operations').permittedIPsSection.permittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))))]",
+                    "allowedValues": "[map(filter(steps('operations').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.KeyVault')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('operations').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('operations').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))]"
                   }
                 },
                 {
@@ -510,6 +526,32 @@
                   }
                 },
                 {
+                  "name": "emptyAllowlistWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('operations').permittedIPsSection.permittedIPs), parse('[]'), filter(map(steps('operations').permittedIPsSection.permittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))), empty(if(empty(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets), parse('[]'), filter(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets, (id) => not(empty(id))))))]",
+                  "options": {
+                    "style": "Error",
+                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
+                  }
+                },
+                {
+                  "name": "permittedIPsDisabledInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
+                  "options": {
+                    "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
+                  }
+                },
+                {
+                  "name": "permittedIPsEnabledInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled')]",
+                  "options": {
+                    "text": "Public network access is allowed from all networks. Authentication and authorization still apply.",
+                    "style": "Warning"
+                  }
+                },
+                {
                   "name": "serviceEndpointInventoryStatus",
                   "type": "Microsoft.Common.InfoBox",
                   "visible": "[and(equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(equals(steps('operations').serviceEndpointVirtualNetworksApi.transformed.loaded, true)))]",
@@ -535,46 +577,13 @@
                     "style": "Info",
                     "text": "No eligible service-endpoint subnets were returned. Check the endpoint configuration and region, or use approved IP/CIDR rules."
                   }
-                },
-                {
-                  "name": "keyVaultServiceEndpointSubnets",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Allowed Key Vault Service Endpoint Subnets",
-                  "multiselect": true,
-                  "selectAll": false,
-                  "filter": true,
-                  "multiLine": true,
-                  "defaultValue": "[parse('[]')]",
-                  "toolTip": "Select existing subnets with Microsoft.KeyVault service endpoints in the selected workload subscription, in any region. Does not enable endpoints or modify subnets.",
-                  "visible": "[equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
-                  "constraints": {
-                    "required": "[and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('operations').permittedIPsSection.permittedIPs), parse('[]'), filter(map(steps('operations').permittedIPsSection.permittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))))]",
-                    "allowedValues": "[if(or(not(equals(steps('operations').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('operations').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('operations').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('operations').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.KeyVault')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('operations').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('operations').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
-                  }
-                },
-                {
-                  "name": "emptyAllowlistWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('operations').permittedIPsSection.permittedIPs), parse('[]'), filter(map(steps('operations').permittedIPsSection.permittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))), empty(if(empty(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets), parse('[]'), filter(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets, (id) => not(empty(id))))))]",
-                  "options": {
-                    "style": "Error",
-                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
-                  }
-                },
-                {
-                  "name": "enablePrivateDNSIntegration",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable Key Vault Private DNS Zone Integration",
-                  "defaultValue": true,
-                  "visible": "[and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')))]",
-                  "toolTip": "Automatically register Key Vault private endpoints with an Azure Private DNS Zone for proper name resolution."
                 }
               ]
             },
             {
               "name": "backupNetworking",
               "type": "Microsoft.Common.Section",
-              "label": "Backup Vault Network Access",
+              "label": "Recovery Services vault Network Access",
               "visible": "[equals(steps('operations').resources.deployFSLogixBackupVault, true)]",
               "elements": [
                 {
@@ -618,12 +627,29 @@
                         "value": true
                       },
                       {
-                        "label": "Public Endpoint",
+                        "label": "Do not deploy private endpoint",
                         "value": false
                       }
                     ]
                   },
                   "visible": "[equals(steps('operations').backupNetworking.scenario, 'Custom')]"
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate Backup private DNS zones",
+                  "defaultValue": true,
+                  "visible": "[if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))]",
+                  "toolTip": "Clear only when the networking platform or Azure Policy registers the required DNS records. Private endpoints are still created."
+                },
+                {
+                  "name": "externalDnsWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')), not(steps('operations').backupNetworking.enablePrivateDNSIntegration))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Provide working Backup endpoint DNS through the networking platform or Azure Policy before backup registration and restore."
+                  }
                 },
                 {
                   "name": "backupPublicNetworkAccess",
@@ -660,13 +686,13 @@
             {
               "name": "networkSection",
               "type": "Microsoft.Common.Section",
-              "label": "Shared Private Endpoint Placement",
-              "visible": "[or(and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))))]",
+              "label": "Shared Private Endpoint Placement and DNS",
+              "visible": "[or(and(steps('operations').resources.deployKeyVault, if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))))]",
               "elements": [
                 {
                   "name": "virtualNetworksApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(or(and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), not(empty(steps('basics').subscription.id)))]",
+                  "condition": "[and(or(and(steps('operations').resources.deployKeyVault, if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), not(empty(steps('basics').subscription.id)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]"
@@ -680,13 +706,13 @@
                   "toolTip": "Select the virtual network containing the private endpoint subnet. Only virtual networks in the selected region are shown.",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('operations').networkSection.virtualNetworksApi.value), parse('[{\"label\":\"Select an available virtual network\",\"value\":{\"name\":\"\",\"id\":\"\"}}]'), if(empty(filter(steps('operations').networkSection.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name))), parse('[{\"label\":\"Select an available virtual network\",\"value\":{\"name\":\"\",\"id\":\"\"}}]'), map(filter(steps('operations').networkSection.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}')))))]"
+                    "allowedValues": "[if(empty(filter(steps('operations').networkSection.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name))), parse('[{\"label\":\"Select an available virtual network\",\"value\":{\"name\":\"\",\"id\":\"\"}}]'), map(filter(steps('operations').networkSection.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]"
                   }
                 },
                 {
                   "name": "subnetsApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(or(and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), not(empty(steps('operations').networkSection.virtualNetwork.id)))]",
+                  "condition": "[and(or(and(steps('operations').resources.deployKeyVault, if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), not(empty(steps('operations').networkSection.virtualNetwork.id)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('operations').networkSection.virtualNetwork.id, '/subnets?api-version=2022-05-01')]"
@@ -696,16 +722,24 @@
                   "name": "privateEndpointSubnet",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Private Endpoint Subnet",
-                  "toolTip": "Select the shared subnet for newly deployed Key Vault and Recovery Services private endpoints. Must not have any service delegations.",
+                  "toolTip": "Select the shared subnet for newly deployed Key Vault and Recovery Services vault private endpoints. Must not have any service delegations.",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('operations').networkSection.subnetsApi.value), parse('[{\"label\":\"Select an available subnet\",\"value\":\"\"}]'), if(empty(filter(steps('operations').networkSection.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"Select an available subnet\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}')))))]"
+                    "allowedValues": "[if(empty(filter(steps('operations').networkSection.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"Select an available subnet\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}'))))]"
                   }
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Key Vault Private DNS Zone Integration",
+                  "defaultValue": true,
+                  "visible": "[and(steps('operations').resources.deployKeyVault, if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')))]",
+                  "toolTip": "Automatically register Key Vault private endpoints with an Azure Private DNS Zone for proper name resolution."
                 },
                 {
                   "name": "privateDNSZonesSubscription",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').permittedIPsSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))))]",
+                  "visible": "[or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').networkSection.enablePrivateDNSIntegration, true), steps('operations').resources.deployKeyVault), and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)))]",
                   "label": "Private DNS Zone Subscription",
                   "defaultValue": "[steps('basics').subscription.displayName]",
                   "toolTip": "Select the subscription that contains your Private DNS Zones. In hub-and-spoke topologies this is typically the hub/connectivity subscription.",
@@ -717,7 +751,7 @@
                 {
                   "name": "privateDNSZonesApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').permittedIPsSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), not(empty(steps('operations').networkSection.privateDNSZonesSubscription.id)))]",
+                  "condition": "[and(or(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').networkSection.enablePrivateDNSIntegration, true), steps('operations').resources.deployKeyVault), and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))), not(empty(steps('operations').networkSection.privateDNSZonesSubscription.id)))]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('operations').networkSection.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
@@ -726,55 +760,58 @@
                 {
                   "name": "keyVaultPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').permittedIPsSection.enablePrivateDNSIntegration, true), or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)))]",
-                  "label": "Key Vault Private DNS Zone",
+                  "visible": "[and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), equals(steps('operations').networkSection.enablePrivateDNSIntegration, true), steps('operations').resources.deployKeyVault)]",
+                  "label": "Azure Key Vault (vault)",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore')), (zone) => zone.name))))]",
-                  "toolTip": "Select the Private DNS Zone for Key Vault (privatelink.vaultcore.azure.net or privatelink.vaultcore.usgovcloudapi.net for Azure Government).",
+                  "toolTip": "Key Vault. Azure Commercial: privatelink.vaultcore.azure.net; Azure Government: privatelink.vaultcore.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                    "allowedValues": "[if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'vaultcore')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
                   }
                 },
                 {
                   "name": "azureBackupPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
-                  "label": "Azure Backup Private DNS Zone",
+                  "visible": "[and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))]",
+                  "label": "Azure Backup (AzureBackup)",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
-                  }
+                    "allowedValues": "[if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
+                  },
+                  "toolTip": "Recovery Services vault backup. Azure Commercial: privatelink.{regionCode}.backup.windowsazure.com; Azure Government: privatelink.{regionCode}.backup.windowsazure.us. Select the existing zone for the target cloud."
                 },
                 {
                   "name": "azureBlobPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
-                  "label": "Azure Blob Private DNS Zone",
+                  "visible": "[and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))]",
+                  "label": "Storage account (blob)",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
-                  }
+                    "allowedValues": "[if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
+                  },
+                  "toolTip": "Blob Storage, also used by Azure Backup and Disk Access. Azure Commercial: privatelink.blob.core.windows.net; Azure Government: privatelink.blob.core.usgovcloudapi.net. Select the existing zone for the target cloud."
                 },
                 {
                   "name": "azureQueuePrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
-                  "label": "Azure Queue Private DNS Zone",
+                  "visible": "[and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true))]",
+                  "label": "Storage account (queue)",
                   "multiLine": true,
                   "filter": true,
                   "defaultValue": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), 'Select an available zone', if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'Select an available zone', first(map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('operations').networkSection.privateDNSZonesApi.value), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
-                  }
+                    "allowedValues": "[if(empty(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"Select an available zone\",\"value\":\"\"}]'), map(filter(steps('operations').networkSection.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
+                  },
+                  "toolTip": "Queue Storage, also used by Azure Backup. Azure Commercial: privatelink.queue.core.windows.net; Azure Government: privatelink.queue.core.usgovcloudapi.net. Select the existing zone for the target cloud."
                 }
               ]
             }
@@ -815,7 +852,7 @@
               "type": "Microsoft.Common.TextBlock",
               "visible": "[steps('monitoring').deployMonitoring]",
               "options": {
-                "text": "An Azure Monitor Private Link Scope (AMPLS) defines the monitoring boundary for networks that share DNS. The AMPLS, private endpoint, access modes, and private DNS configuration must be deployed and managed by your networking platform.",
+                "text": "Your networking platform must manage the existing AMPLS, its private endpoints, DNS, and access modes.",
                 "link": {
                   "label": "Design Azure Monitor Private Link configuration | Microsoft Learn",
                   "uri": "https://learn.microsoft.com/en-us/azure/azure-monitor/logs/private-link-design"
@@ -826,7 +863,7 @@
               "name": "attachToAzureMonitorPrivateLinkScope",
               "type": "Microsoft.Common.CheckBox",
               "label": "Attach monitoring resources to an existing Azure Monitor Private Link Scope (AMPLS)",
-              "defaultValue": false,
+              "defaultValue": true,
               "visible": "[steps('monitoring').deployMonitoring]",
               "toolTip": "Attach the deployed Log Analytics Workspace and Data Collection Endpoint to an existing AMPLS. Public network access is disabled on those resources when they are attached."
             },
@@ -1028,7 +1065,7 @@
                   "name": "manageFeedEndpoint",
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Manage the Workspace Feed Private Endpoint",
-                  "defaultValue": false,
+                  "defaultValue": "[equals(steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Create')]",
                   "visible": "[steps('avdControlPlane').sharedWorkspace.manageWorkspace]",
                   "toolTip": "Shared Services creates or updates the endpoint name derived from the workspace and VNet. It does not adopt an arbitrary differently named private endpoint by resource ID."
                 },
@@ -1036,7 +1073,7 @@
                   "name": "workspacePublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Workspace Public Network Access",
-                  "defaultValue": "Enabled",
+                  "defaultValue": "Disabled",
                   "visible": "[steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint]",
                   "constraints": {
                     "required": true,
@@ -1281,14 +1318,14 @@
                 {
                   "name": "feedPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Workspace Feed Private DNS Zone",
+                  "label": "Azure Virtual Desktop (feed)",
                   "multiLine": true,
                   "visible": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint)]",
                   "constraints": {
                     "required": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint)]",
                     "allowedValues": "[map(steps('avdControlPlane').privateDns.privateDnsZonesApi.value, (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":{\"id\":\"', zone.id, '\",\"name\":\"', zone.name, '\"}}')))]"
                   },
-                  "toolTip": "Select the private DNS zone used by the workspace feed endpoint."
+                  "toolTip": "AVD workspace feed. Azure Commercial: privatelink.wvd.microsoft.com; Azure Government: privatelink.wvd.azure.us. Select the existing zone for the target cloud."
                 },
                 {
                   "name": "reuseFeedPrivateDnsZoneForGlobalFeed",
@@ -1301,14 +1338,14 @@
                 {
                   "name": "globalPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Global-Feed Private DNS Zone",
+                  "label": "Azure Virtual Desktop (global)",
                   "multiLine": true,
                   "visible": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').globalFeed.manageGlobalWorkspace, not(steps('avdControlPlane').privateDns.reuseFeedPrivateDnsZoneForGlobalFeed))]",
                   "constraints": {
                     "required": "[and(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, steps('avdControlPlane').globalFeed.manageGlobalWorkspace, not(steps('avdControlPlane').privateDns.reuseFeedPrivateDnsZoneForGlobalFeed))]",
                     "allowedValues": "[map(steps('avdControlPlane').privateDns.privateDnsZonesApi.value, (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":{\"id\":\"', zone.id, '\",\"name\":\"', zone.name, '\"}}')))]"
                   },
-                  "toolTip": "Select the private DNS zone used by the global feed discovery endpoint."
+                  "toolTip": "AVD initial feed discovery. Azure Commercial: privatelink-global.wvd.microsoft.com; Azure Government: privatelink-global.wvd.azure.us. Select the existing zone for the target cloud."
                 }
               ]
             }
@@ -1325,19 +1362,7 @@
                 "method": "POST",
                 "path": "[concat(steps('basics').subscription.id,'/providers/Microsoft.KeyVault/checknameavailability?api-version=2022-07-01')]",
                 "body": {
-                  "name": "[steps('tagsAndNaming').naming.secretsKeyVaultNameOverride]",
-                  "type": "Microsoft.KeyVault/vaults"
-                }
-              }
-            },
-            {
-              "name": "encryptionKeyVaultName_checkNameAvailability",
-              "type": "Microsoft.Solutions.ArmApiControl",
-              "request": {
-                "method": "POST",
-                "path": "[concat(steps('basics').subscription.id,'/providers/Microsoft.KeyVault/checknameavailability?api-version=2022-07-01')]",
-                "body": {
-                  "name": "[steps('tagsAndNaming').naming.encryptionKeyVaultNameOverride]",
+                  "name": "[steps('tagsAndNaming').naming.keyVaultNameOverride]",
                   "type": "Microsoft.KeyVault/vaults"
                 }
               }
@@ -1359,35 +1384,18 @@
                   }
                 },
                 {
-                  "name": "secretsKeyVaultNameOverride",
+                  "name": "keyVaultNameOverride",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "Secrets Key Vault Name Override",
-                  "placeholder": "e.g. cxcti-sec-a1b2c3-use2",
-                  "toolTip": "Enter a shortened complete name for the Secrets Key Vault. It must be globally unique and no more than 24 characters; do not paste the overlength generated name.",
-                  "visible": "[steps('operations').resources.deploySecretsKeyVault]",
+                  "label": "AVD Key Vault Name Override",
+                  "placeholder": "e.g. kv-avd-a1b2c3-use2",
+                  "toolTip": "Complete name for the new combined Premium AVD vault. Must be globally unique and 3-24 characters.",
+                  "visible": "[steps('operations').resources.deployKeyVault]",
                   "constraints": {
                     "required": false,
                     "validations": [
                       {
-                        "isValid": "[or(empty(steps('tagsAndNaming').naming.secretsKeyVaultNameOverride),steps('tagsAndNaming').secretsKeyVaultName_checkNameAvailability.nameAvailable)]",
+                        "isValid": "[or(empty(steps('tagsAndNaming').naming.keyVaultNameOverride),steps('tagsAndNaming').secretsKeyVaultName_checkNameAvailability.nameAvailable)]",
                         "message": "[steps('tagsAndNaming').secretsKeyVaultName_checkNameAvailability.message]"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "encryptionKeyVaultNameOverride",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Encryption Key Vault Name Override",
-                  "placeholder": "e.g. cxcti-enc-a1b2c3-use2",
-                  "toolTip": "Enter a shortened complete name for the Encryption Key Vault. It must be globally unique and no more than 24 characters; do not paste the overlength generated name.",
-                  "visible": "[steps('operations').resources.deployEncryptionKeyVault]",
-                  "constraints": {
-                    "required": false,
-                    "validations": [
-                      {
-                        "isValid": "[or(empty(steps('tagsAndNaming').naming.encryptionKeyVaultNameOverride),steps('tagsAndNaming').encryptionKeyVaultName_checkNameAvailability.nameAvailable)]",
-                        "message": "[steps('tagsAndNaming').encryptionKeyVaultName_checkNameAvailability.message]"
                       }
                     ]
                   }
@@ -1859,10 +1867,10 @@
                 {
                   "name": "kvNameTruncationWarning",
                   "type": "Microsoft.Common.InfoBox",
-                  "visible": "[greater(length(concat(if(equals(steps('tagsAndNaming').naming.component1,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component1,'purpose'),'sec-xxxxxx',if(equals(steps('tagsAndNaming').naming.component1,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component1,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component1,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component1,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue))))))),if(and(not(equals(steps('tagsAndNaming').naming.component2,'none')),not(empty(steps('tagsAndNaming').naming.component2))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component2,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component2,'purpose'),'sec-xxxxxx',if(equals(steps('tagsAndNaming').naming.component2,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component2,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component2,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component2,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component3,'none')),not(empty(steps('tagsAndNaming').naming.component3))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component3,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component3,'purpose'),'sec-xxxxxx',if(equals(steps('tagsAndNaming').naming.component3,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component3,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component3,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component3,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component4,'none')),not(empty(steps('tagsAndNaming').naming.component4))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component4,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component4,'purpose'),'sec-xxxxxx',if(equals(steps('tagsAndNaming').naming.component4,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component4,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component4,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component4,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component5,'none')),not(empty(steps('tagsAndNaming').naming.component5))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component5,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component5,'purpose'),'sec-xxxxxx',if(equals(steps('tagsAndNaming').naming.component5,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component5,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component5,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component5,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component6,'none')),not(empty(steps('tagsAndNaming').naming.component6))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component6,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component6,'purpose'),'sec-xxxxxx',if(equals(steps('tagsAndNaming').naming.component6,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component6,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component6,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component6,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''))),24)]",
+                  "visible": "[greater(length(concat(if(equals(steps('tagsAndNaming').naming.component1,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component1,'purpose'),'xxxxxx',if(equals(steps('tagsAndNaming').naming.component1,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component1,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component1,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component1,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue))))))),if(and(not(equals(steps('tagsAndNaming').naming.component2,'none')),not(empty(steps('tagsAndNaming').naming.component2))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component2,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component2,'purpose'),'xxxxxx',if(equals(steps('tagsAndNaming').naming.component2,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component2,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component2,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component2,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component3,'none')),not(empty(steps('tagsAndNaming').naming.component3))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component3,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component3,'purpose'),'xxxxxx',if(equals(steps('tagsAndNaming').naming.component3,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component3,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component3,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component3,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component4,'none')),not(empty(steps('tagsAndNaming').naming.component4))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component4,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component4,'purpose'),'xxxxxx',if(equals(steps('tagsAndNaming').naming.component4,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component4,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component4,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component4,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component5,'none')),not(empty(steps('tagsAndNaming').naming.component5))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component5,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component5,'purpose'),'xxxxxx',if(equals(steps('tagsAndNaming').naming.component5,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component5,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component5,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component5,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''),if(and(not(equals(steps('tagsAndNaming').naming.component6,'none')),not(empty(steps('tagsAndNaming').naming.component6))),concat(steps('tagsAndNaming').naming.delimiter,if(equals(steps('tagsAndNaming').naming.component6,'resourceType'),if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv),if(equals(steps('tagsAndNaming').naming.component6,'purpose'),'xxxxxx',if(equals(steps('tagsAndNaming').naming.component6,'location'),if(not(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride)),steps('tagsAndNaming').naming.locationAbbreviationOverride,'xxxx'),if(equals(steps('tagsAndNaming').naming.component6,'freeform1'),if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value),if(equals(steps('tagsAndNaming').naming.component6,'environment'),if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue),if(equals(steps('tagsAndNaming').naming.component6,'freeform2'),if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value),if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue)))))))),''))),24)]",
                   "options": {
                     "style": "Warning",
-                    "text": "Generated Key Vault names must not exceed 24 characters. Shorten the naming convention or enter complete Secrets and Encryption Key Vault name overrides for the vaults being deployed. Overlength generated names fail deployment; they are not truncated."
+                    "text": "Generated AVD vault names must not exceed 24 characters. Shorten the naming convention or specify a complete AVD vault name override. Overlength generated names fail deployment; they are not truncated."
                   }
                 },
                 {
@@ -1905,7 +1913,7 @@
                   "type": "Microsoft.Common.TextBox",
                   "label": "Recovery Services Vaults abbreviation",
                   "defaultValue": "rsv",
-                  "toolTip": "Abbreviation substituted for the Resource Type component in the shared FSLogix backup vault name.",
+                  "toolTip": "Abbreviation substituted for the Resource Type component in the shared FSLogix Recovery Services vault name.",
                   "visible": "[and(steps('operations').resources.deployFSLogixBackupVault, or(equals(steps('tagsAndNaming').naming.component1, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component2, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component3, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component4, 'resourceType'), or(equals(steps('tagsAndNaming').naming.component5, 'resourceType'), equals(steps('tagsAndNaming').naming.component6, 'resourceType')))))))]",
                   "constraints": {
                     "required": true,
@@ -1988,55 +1996,54 @@
       "location": "[steps('basics').location.name]",
       "subscriptionId": "[steps('basics').subscription.id]",
       "parameters": {
-        "location": "[steps('basics').location.name]",
-        "deploySecretsKeyVault": "[steps('operations').resources.deploySecretsKeyVault]",
-        "secretsKeyVaultEnableSoftDelete": "[if(steps('operations').resources.deploySecretsKeyVault, steps('operations').kvSettings.enableSoftDelete, true)]",
-        "secretsKeyVaultEnablePurgeProtection": "[if(steps('operations').resources.deploySecretsKeyVault, steps('operations').kvSettings.enablePurgeProtection, true)]",
-        "secretsKeyVaultRetentionInDays": "[if(steps('operations').resources.deploySecretsKeyVault, steps('operations').kvSettings.retentionDays, 90)]",
-        "virtualMachineAdminUserName": "[if(and(equals(steps('operations').resources.deploySecretsKeyVault, true), not(empty(steps('operations').credentials.virtualMachineAdminUserName))), steps('operations').credentials.virtualMachineAdminUserName, '')]",
-        "virtualMachineAdminPassword": "[if(and(equals(steps('operations').resources.deploySecretsKeyVault, true), not(empty(steps('operations').credentials.virtualMachineAdminPassword))), steps('operations').credentials.virtualMachineAdminPassword, '')]",
-        "domainJoinUserPrincipalName": "[if(and(equals(steps('operations').resources.deploySecretsKeyVault, true), not(empty(steps('operations').credentials.domainJoinUserPrincipalName))), steps('operations').credentials.domainJoinUserPrincipalName, '')]",
-        "domainJoinUserPassword": "[if(and(equals(steps('operations').resources.deploySecretsKeyVault, true), not(empty(steps('operations').credentials.domainJoinUserPassword))), steps('operations').credentials.domainJoinUserPassword, '')]",
-        "deployEncryptionKeyVault": "[steps('operations').resources.deployEncryptionKeyVault]",
-        "encryptionKeyVaultRetentionInDays": "[if(steps('operations').resources.deployEncryptionKeyVault, steps('operations').encKvRetentionInDays, 90)]",
-        "privateEndpoint": "[and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')))]",
-        "privateEndpointSubnetResourceId": "[if(or(and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), if(empty(steps('operations').networkSection.privateEndpointSubnet), '', steps('operations').networkSection.privateEndpointSubnet), '')]",
-        "azureKeyVaultPrivateDnsZoneResourceId": "[if(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), steps('operations').permittedIPsSection.enablePrivateDNSIntegration, or(steps('operations').resources.deploySecretsKeyVault, steps('operations').resources.deployEncryptionKeyVault)), if(empty(steps('operations').networkSection.keyVaultPrivateDnsZone), '', steps('operations').networkSection.keyVaultPrivateDnsZone), '')]",
-        "permittedIPs": "[if(and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('operations').permittedIPsSection.permittedIPs), parse('[]'), filter(map(steps('operations').permittedIPsSection.permittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]'))]",
-        "keyVaultServiceEndpointSubnetResourceIds": "[if(and(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets), parse('[]'), filter(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
-        "paasPublicNetworkAccess": "[if(or(equals(steps('operations').resources.deploySecretsKeyVault, true), equals(steps('operations').resources.deployEncryptionKeyVault, true)), if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
-        "deployMonitoring": "[steps('monitoring').deployMonitoring]",
-        "logAnalyticsWorkspaceSubscriptionId": "[if(steps('monitoring').deployMonitoring, steps('monitoring').subscription.subscriptionId, '')]",
-        "logAnalyticsWorkspaceSku": "[if(steps('monitoring').deployMonitoring, steps('monitoring').settings.sku, 'PerGB2018')]",
-        "logAnalyticsWorkspaceRetentionInDays": "[if(steps('monitoring').deployMonitoring, steps('monitoring').settings.retentionDays, 30)]",
-        "azureMonitorPrivateLinkScopeResourceId": "[if(and(steps('monitoring').deployMonitoring, steps('monitoring').attachToAzureMonitorPrivateLinkScope, not(empty(steps('monitoring').azureMonitorPrivateLinkScopeResourceId))), steps('monitoring').azureMonitorPrivateLinkScopeResourceId.id, '')]",
-        "existingLogAnalyticsWorkspaceResourceId": "[if(steps('monitoring').deployMonitoring, '', if(and(equals(steps('monitoring').enableMonitoring, true), not(empty(steps('monitoring').logAnalyticsWorkspace))), steps('monitoring').logAnalyticsWorkspace, ''))]",
-        "manageAvdWorkspace": "[steps('avdControlPlane').sharedWorkspace.manageWorkspace]",
-        "avdWorkspaceMode": "[if(steps('avdControlPlane').sharedWorkspace.manageWorkspace, steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Create')]",
-        "existingAvdWorkspaceResourceId": "[if(and(steps('avdControlPlane').sharedWorkspace.manageWorkspace, equals(steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Update')), if(empty(steps('avdControlPlane').sharedWorkspace.existingWorkspace.id), '', steps('avdControlPlane').sharedWorkspace.existingWorkspace.id), '')]",
-        "avdWorkspaceFriendlyName": "[if(and(steps('avdControlPlane').sharedWorkspace.manageWorkspace, equals(steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Create')), if(empty(steps('avdControlPlane').sharedWorkspace.workspaceFriendlyName), '', steps('avdControlPlane').sharedWorkspace.workspaceFriendlyName), '')]",
-        "avdWorkspacePublicNetworkAccess": "[if(and(equals(steps('avdControlPlane').sharedWorkspace.manageWorkspace, true), equals(steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint, true)), steps('avdControlPlane').workspaceFeedEndpoint.workspacePublicNetworkAccess, 'Enabled')]",
-        "workspaceFeedPrivateEndpointSubnetResourceId": "[if(and(equals(steps('avdControlPlane').sharedWorkspace.manageWorkspace, true), equals(steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint, true)), if(empty(steps('avdControlPlane').workspaceFeedEndpoint.feedSubnet.id), '', steps('avdControlPlane').workspaceFeedEndpoint.feedSubnet.id), '')]",
-        "avdPrivateDnsZoneResourceId": "[if(and(equals(steps('avdControlPlane').sharedWorkspace.manageWorkspace, true), equals(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, true), equals(steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint, true)), if(empty(steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), '', steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), '')]",
-        "manageGlobalAvdWorkspace": "[steps('avdControlPlane').globalFeed.manageGlobalWorkspace]",
-        "globalAvdWorkspaceMode": "[if(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, steps('avdControlPlane').globalFeed.globalWorkspaceMode, 'Create')]",
-        "existingGlobalAvdWorkspaceResourceId": "[if(and(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, equals(steps('avdControlPlane').globalFeed.globalWorkspaceMode, 'Update')), if(empty(steps('avdControlPlane').globalFeed.existingGlobalWorkspace.id), '', steps('avdControlPlane').globalFeed.existingGlobalWorkspace.id), '')]",
-        "globalFeedPrivateEndpointSubnetResourceId": "[if(equals(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, true), if(empty(steps('avdControlPlane').globalFeed.globalSubnet.id), '', steps('avdControlPlane').globalFeed.globalSubnet.id), '')]",
-        "globalFeedPrivateDnsZoneResourceId": "[if(and(equals(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, true), equals(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, true)), if(equals(steps('avdControlPlane').privateDns.reuseFeedPrivateDnsZoneForGlobalFeed, true), if(empty(steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), '', steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), if(empty(steps('avdControlPlane').privateDns.globalPrivateDnsZone.id), '', steps('avdControlPlane').privateDns.globalPrivateDnsZone.id)), '')]",
-        "deployFSLogixBackupVault": "[steps('operations').resources.deployFSLogixBackupVault]",
-        "backupPrivateEndpoint": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
-        "backupPublicNetworkAccess": "[if(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), steps('operations').backupNetworking.backupPublicNetworkAccess, if(equals(steps('operations').backupNetworking.scenario, 'Private'), 'Disabled', 'Enabled')), 'Enabled')]",
-        "fslogixBackupPolicyName": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.policyName, 'filesharepolicy')]",
-        "fslogixBackupRetentionDays": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.retentionDays, 30)]",
-        "fslogixBackupTimeZone": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.timeZone, 'UTC')]",
-        "azureBackupPrivateDnsZoneResourceId": "[if(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), if(empty(steps('operations').networkSection.azureBackupPrivateDnsZone), '', steps('operations').networkSection.azureBackupPrivateDnsZone), '')]",
-        "azureBlobPrivateDnsZoneResourceId": "[if(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), if(empty(steps('operations').networkSection.azureBlobPrivateDnsZone), '', steps('operations').networkSection.azureBlobPrivateDnsZone), '')]",
-        "azureQueuePrivateDnsZoneResourceId": "[if(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), if(empty(steps('operations').networkSection.azureQueuePrivateDnsZone), '', steps('operations').networkSection.azureQueuePrivateDnsZone), '')]",
-        "secretsKeyVaultNameOverride": "[if(empty(steps('tagsAndNaming').naming.secretsKeyVaultNameOverride),'',steps('tagsAndNaming').naming.secretsKeyVaultNameOverride)]",
-        "encryptionKeyVaultNameOverride": "[if(empty(steps('tagsAndNaming').naming.encryptionKeyVaultNameOverride),'',steps('tagsAndNaming').naming.encryptionKeyVaultNameOverride)]",
-        "namingConvention": "[parse(concat('{\"components\":[\"', steps('tagsAndNaming').naming.component1, '\",\"', if(empty(steps('tagsAndNaming').naming.component2),'none',steps('tagsAndNaming').naming.component2), '\",\"', if(empty(steps('tagsAndNaming').naming.component3),'none',steps('tagsAndNaming').naming.component3), '\",\"', if(empty(steps('tagsAndNaming').naming.component4),'none',steps('tagsAndNaming').naming.component4), '\",\"', if(empty(steps('tagsAndNaming').naming.component5),'none',steps('tagsAndNaming').naming.component5), '\",\"', if(empty(steps('tagsAndNaming').naming.component6),'none',steps('tagsAndNaming').naming.component6), '\"],\"delimiter\":\"', steps('tagsAndNaming').naming.delimiter, '\",\"freeform1\":\"', if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value), '\",\"environment\":\"', if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue), '\",\"freeform2\":\"', if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value), '\",\"workload\":\"', if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue), '\",\"locationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride),'',steps('tagsAndNaming').naming.locationAbbreviationOverride), '\",\"resourceTypeCodes\":{\"resourceGroups\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeRg),'rg',steps('tagsAndNaming').naming.rtCodeRg), '\",\"keyVaults\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv), '\",\"recoveryServicesVaults\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeRsv),'rsv',steps('tagsAndNaming').naming.rtCodeRsv), '\",\"workspaces\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeWorkspace),'vdws',steps('tagsAndNaming').naming.rtCodeWorkspace), '\",\"privateEndpoints\":\"', if(empty(steps('tagsAndNaming').naming.rtCodePe),'pe',steps('tagsAndNaming').naming.rtCodePe), '\",\"networkInterfaces\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeNic),'nic',steps('tagsAndNaming').naming.rtCodeNic), '\"}}'))]",
-        "tags": "[steps('tagsAndNaming').tags.resourceTags]"
-      }
+                      "location": "[steps('basics').location.name]",
+                      "deployKeyVault": "[steps('operations').resources.deployKeyVault]",
+                      "keyVaultSupportsCustomerManagedKeys": "[if(steps('operations').resources.deployKeyVault, steps('operations').kvSettings.supportsCustomerManagedKeys, true)]",
+                      "keyVaultEnableSoftDelete": "[true]",
+                      "keyVaultEnablePurgeProtection": "[if(and(steps('operations').resources.deployKeyVault, not(steps('operations').kvSettings.supportsCustomerManagedKeys)), steps('operations').kvSettings.enablePurgeProtection, true)]",
+                      "keyVaultRetentionInDays": "[if(steps('operations').resources.deployKeyVault, steps('operations').kvSettings.retentionDays, 90)]",
+                      "virtualMachineAdminUserName": "[if(and(equals(steps('operations').resources.deployKeyVault, true), not(empty(steps('operations').credentials.virtualMachineAdminUserName))), steps('operations').credentials.virtualMachineAdminUserName, '')]",
+                      "virtualMachineAdminPassword": "[if(and(equals(steps('operations').resources.deployKeyVault, true), not(empty(steps('operations').credentials.virtualMachineAdminPassword))), steps('operations').credentials.virtualMachineAdminPassword, '')]",
+                      "domainJoinUserPrincipalName": "[if(and(equals(steps('operations').resources.deployKeyVault, true), not(empty(steps('operations').credentials.domainJoinUserPrincipalName))), steps('operations').credentials.domainJoinUserPrincipalName, '')]",
+                      "domainJoinUserPassword": "[if(and(equals(steps('operations').resources.deployKeyVault, true), not(empty(steps('operations').credentials.domainJoinUserPassword))), steps('operations').credentials.domainJoinUserPassword, '')]",
+                      "privateEndpoint": "[and(steps('operations').resources.deployKeyVault, if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')))]",
+                      "privateEndpointSubnetResourceId": "[if(or(and(steps('operations').resources.deployKeyVault, if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private'))), and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))), if(empty(steps('operations').networkSection.privateEndpointSubnet), '', steps('operations').networkSection.privateEndpointSubnet), '')]",
+                      "azureKeyVaultPrivateDnsZoneResourceId": "[if(and(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), equals(steps('operations').permittedIPsSection.keyVaultPrivateEndpoint, true), equals(steps('operations').permittedIPsSection.scenario, 'Private')), steps('operations').networkSection.enablePrivateDNSIntegration, steps('operations').resources.deployKeyVault), if(empty(steps('operations').networkSection.keyVaultPrivateDnsZone), '', steps('operations').networkSection.keyVaultPrivateDnsZone), '')]",
+                      "permittedIPs": "[if(and(steps('operations').resources.deployKeyVault, equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('operations').permittedIPsSection.permittedIPs), parse('[]'), filter(map(steps('operations').permittedIPsSection.permittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]'))]",
+                      "keyVaultServiceEndpointSubnetResourceIds": "[if(and(steps('operations').resources.deployKeyVault, equals(if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets), parse('[]'), filter(steps('operations').permittedIPsSection.keyVaultServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
+                      "keyVaultPublicNetworkAccess": "[if(steps('operations').resources.deployKeyVault, if(equals(steps('operations').permittedIPsSection.scenario, 'Custom'), steps('operations').permittedIPsSection.paasPublicNetworkAccess, if(equals(steps('operations').permittedIPsSection.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('operations').permittedIPsSection.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
+                      "deployMonitoring": "[steps('monitoring').deployMonitoring]",
+                      "logAnalyticsWorkspaceSubscriptionId": "[if(steps('monitoring').deployMonitoring, steps('monitoring').subscription.subscriptionId, '')]",
+                      "logAnalyticsWorkspaceSku": "[if(steps('monitoring').deployMonitoring, steps('monitoring').settings.sku, 'PerGB2018')]",
+                      "logAnalyticsWorkspaceRetentionInDays": "[if(steps('monitoring').deployMonitoring, steps('monitoring').settings.retentionDays, 30)]",
+                      "azureMonitorPrivateLinkScopeResourceId": "[if(and(steps('monitoring').deployMonitoring, steps('monitoring').attachToAzureMonitorPrivateLinkScope, not(empty(steps('monitoring').azureMonitorPrivateLinkScopeResourceId))), steps('monitoring').azureMonitorPrivateLinkScopeResourceId.id, '')]",
+                      "existingLogAnalyticsWorkspaceResourceId": "[if(steps('monitoring').deployMonitoring, '', if(and(equals(steps('monitoring').enableMonitoring, true), not(empty(steps('monitoring').logAnalyticsWorkspace))), steps('monitoring').logAnalyticsWorkspace, ''))]",
+                      "manageAvdWorkspace": "[steps('avdControlPlane').sharedWorkspace.manageWorkspace]",
+                      "avdWorkspaceMode": "[if(steps('avdControlPlane').sharedWorkspace.manageWorkspace, steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Create')]",
+                      "existingAvdWorkspaceResourceId": "[if(and(steps('avdControlPlane').sharedWorkspace.manageWorkspace, equals(steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Update')), if(empty(steps('avdControlPlane').sharedWorkspace.existingWorkspace.id), '', steps('avdControlPlane').sharedWorkspace.existingWorkspace.id), '')]",
+                      "avdWorkspaceFriendlyName": "[if(and(steps('avdControlPlane').sharedWorkspace.manageWorkspace, equals(steps('avdControlPlane').sharedWorkspace.workspaceMode, 'Create')), if(empty(steps('avdControlPlane').sharedWorkspace.workspaceFriendlyName), '', steps('avdControlPlane').sharedWorkspace.workspaceFriendlyName), '')]",
+                      "avdWorkspacePublicNetworkAccess": "[if(and(equals(steps('avdControlPlane').sharedWorkspace.manageWorkspace, true), equals(steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint, true)), steps('avdControlPlane').workspaceFeedEndpoint.workspacePublicNetworkAccess, 'Enabled')]",
+                      "workspaceFeedPrivateEndpointSubnetResourceId": "[if(and(equals(steps('avdControlPlane').sharedWorkspace.manageWorkspace, true), equals(steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint, true)), if(empty(steps('avdControlPlane').workspaceFeedEndpoint.feedSubnet.id), '', steps('avdControlPlane').workspaceFeedEndpoint.feedSubnet.id), '')]",
+                      "avdPrivateDnsZoneResourceId": "[if(and(equals(steps('avdControlPlane').sharedWorkspace.manageWorkspace, true), equals(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, true), equals(steps('avdControlPlane').workspaceFeedEndpoint.manageFeedEndpoint, true)), if(empty(steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), '', steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), '')]",
+                      "manageGlobalAvdWorkspace": "[steps('avdControlPlane').globalFeed.manageGlobalWorkspace]",
+                      "globalAvdWorkspaceMode": "[if(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, steps('avdControlPlane').globalFeed.globalWorkspaceMode, 'Create')]",
+                      "existingGlobalAvdWorkspaceResourceId": "[if(and(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, equals(steps('avdControlPlane').globalFeed.globalWorkspaceMode, 'Update')), if(empty(steps('avdControlPlane').globalFeed.existingGlobalWorkspace.id), '', steps('avdControlPlane').globalFeed.existingGlobalWorkspace.id), '')]",
+                      "globalFeedPrivateEndpointSubnetResourceId": "[if(equals(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, true), if(empty(steps('avdControlPlane').globalFeed.globalSubnet.id), '', steps('avdControlPlane').globalFeed.globalSubnet.id), '')]",
+                      "globalFeedPrivateDnsZoneResourceId": "[if(and(equals(steps('avdControlPlane').privateDns.enablePrivateDNSIntegration, true), equals(steps('avdControlPlane').globalFeed.manageGlobalWorkspace, true)), if(equals(steps('avdControlPlane').privateDns.reuseFeedPrivateDnsZoneForGlobalFeed, true), if(empty(steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), '', steps('avdControlPlane').privateDns.feedPrivateDnsZone.id), if(empty(steps('avdControlPlane').privateDns.globalPrivateDnsZone.id), '', steps('avdControlPlane').privateDns.globalPrivateDnsZone.id)), '')]",
+                      "deployFSLogixBackupVault": "[steps('operations').resources.deployFSLogixBackupVault]",
+                      "backupPrivateEndpoint": "[and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private')))]",
+                      "backupPublicNetworkAccess": "[if(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), steps('operations').backupNetworking.backupPublicNetworkAccess, if(equals(steps('operations').backupNetworking.scenario, 'Private'), 'Disabled', 'Enabled')), 'Enabled')]",
+                      "fslogixBackupPolicyName": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.policyName, 'filesharepolicy')]",
+                      "fslogixBackupRetentionDays": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.retentionDays, 30)]",
+                      "fslogixBackupTimeZone": "[if(steps('operations').resources.deployFSLogixBackupVault, steps('operations').policySettings.timeZone, 'UTC')]",
+                      "azureBackupPrivateDnsZoneResourceId": "[if(and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)), if(empty(steps('operations').networkSection.azureBackupPrivateDnsZone), '', steps('operations').networkSection.azureBackupPrivateDnsZone), '')]",
+                      "azureBlobPrivateDnsZoneResourceId": "[if(and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)), if(empty(steps('operations').networkSection.azureBlobPrivateDnsZone), '', steps('operations').networkSection.azureBlobPrivateDnsZone), '')]",
+                      "azureQueuePrivateDnsZoneResourceId": "[if(and(and(equals(steps('operations').resources.deployFSLogixBackupVault, true), if(equals(steps('operations').backupNetworking.scenario, 'Custom'), equals(steps('operations').backupNetworking.backupPrivateEndpoint, true), equals(steps('operations').backupNetworking.scenario, 'Private'))), equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)), if(empty(steps('operations').networkSection.azureQueuePrivateDnsZone), '', steps('operations').networkSection.azureQueuePrivateDnsZone), '')]",
+                      "keyVaultNameOverride": "[if(empty(steps('tagsAndNaming').naming.keyVaultNameOverride),'',steps('tagsAndNaming').naming.keyVaultNameOverride)]",
+                      "namingConvention": "[parse(concat('{\"components\":[\"', steps('tagsAndNaming').naming.component1, '\",\"', if(empty(steps('tagsAndNaming').naming.component2),'none',steps('tagsAndNaming').naming.component2), '\",\"', if(empty(steps('tagsAndNaming').naming.component3),'none',steps('tagsAndNaming').naming.component3), '\",\"', if(empty(steps('tagsAndNaming').naming.component4),'none',steps('tagsAndNaming').naming.component4), '\",\"', if(empty(steps('tagsAndNaming').naming.component5),'none',steps('tagsAndNaming').naming.component5), '\",\"', if(empty(steps('tagsAndNaming').naming.component6),'none',steps('tagsAndNaming').naming.component6), '\"],\"delimiter\":\"', steps('tagsAndNaming').naming.delimiter, '\",\"freeform1\":\"', if(empty(steps('tagsAndNaming').naming.freeform1Value),'',steps('tagsAndNaming').naming.freeform1Value), '\",\"environment\":\"', if(empty(steps('tagsAndNaming').naming.environmentValue),'',steps('tagsAndNaming').naming.environmentValue), '\",\"freeform2\":\"', if(empty(steps('tagsAndNaming').naming.freeform2Value),'',steps('tagsAndNaming').naming.freeform2Value), '\",\"workload\":\"', if(empty(steps('tagsAndNaming').naming.workloadValue),'',steps('tagsAndNaming').naming.workloadValue), '\",\"locationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.locationAbbreviationOverride),'',steps('tagsAndNaming').naming.locationAbbreviationOverride), '\",\"resourceTypeCodes\":{\"resourceGroups\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeRg),'rg',steps('tagsAndNaming').naming.rtCodeRg), '\",\"keyVaults\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeKv),'kv',steps('tagsAndNaming').naming.rtCodeKv), '\",\"recoveryServicesVaults\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeRsv),'rsv',steps('tagsAndNaming').naming.rtCodeRsv), '\",\"workspaces\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeWorkspace),'vdws',steps('tagsAndNaming').naming.rtCodeWorkspace), '\",\"privateEndpoints\":\"', if(empty(steps('tagsAndNaming').naming.rtCodePe),'pe',steps('tagsAndNaming').naming.rtCodePe), '\",\"networkInterfaces\":\"', if(empty(steps('tagsAndNaming').naming.rtCodeNic),'nic',steps('tagsAndNaming').naming.rtCodeNic), '\"}}'))]",
+                      "tags": "[steps('tagsAndNaming').tags.resourceTags]",
+                      "backupPrivateDnsZoneIntegration": "[equals(steps('operations').backupNetworking.enablePrivateDNSIntegration, true)]"
+                    }
     }
   }
 }

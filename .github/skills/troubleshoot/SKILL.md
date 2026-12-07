@@ -1,3 +1,8 @@
+---
+name: troubleshoot
+description: troubleshoot
+disable-model-invocation: true
+---
 ﻿---
 mode: ask
 description: Help me diagnose and fix a FederalAVD deployment error or unexpected behavior.

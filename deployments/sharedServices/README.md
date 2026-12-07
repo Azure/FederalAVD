@@ -31,16 +31,14 @@ enterprise resources must exist independently and be reused by one or more consu
 
 - Image Management using customer-managed keys (CMK)
 - Central monitoring required before diagnostic-enabled resources are created
-- Shared FSLogix storage that needs a pre-existing backup vault and policy
+- Shared FSLogix storage that needs a pre-existing Recovery Services vault and policy
 - Multiple deployments that should reuse an AVD workspace, regional security, monitoring, or
   backup resources
 
 Shared Services configures advanced Key Vault networking, not FSLogix storage access.
-For restricted public Azure Files access, IP/CIDR or service-endpoint allowlists, or independent
-storage endpoint placement, deploy the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md)
-before the host pool, then select the existing storage in the standard or automated host-pool
-deployment. Inline host-pool FSLogix provisioning exposes only simple Private or unrestricted
-Public networking and does not change adopted storage ACLs.
+Both full host-pool forms support Restricted and Advanced Azure Files networking inline.
+Use the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md) when storage needs its own
+lifecycle, then select existing storage in the host pool. Adoption does not change storage ACLs.
 
 When Shared Services manages an AVD workspace, pass its `avdWorkspaceResourceId` output to
 `existingFeedWorkspaceResourceId` on every standard or automated host-pool deployment that shares
@@ -58,19 +56,24 @@ Services. Otherwise, updating preserves the existing workspace settings.
 
 Resource choices and settings stay together: **Operations Resources** owns Key Vaults, credentials,
 Backup, and their networking; **Monitoring** owns workspace and AMPLS settings; **AVD Control Plane**
-owns shared/global workspaces and their independent endpoint subnets and DNS. Both Key Vaults are
-selected by default; Backup, monitoring, and AVD workspace management remain opt-in.
+owns shared/global workspaces and their independent endpoint subnets and DNS. One Premium AVD
+Key Vault is selected for creation by default. Select existing credentials or encryption vaults
+directly in consuming deployments, not in this form. Backup, monitoring, and AVD workspace management remain opt-in.
+
+Operations networking groups connectivity scenarios, private-endpoint enablement, public access,
+eligible client subnets, IP/CIDR rules, and access messages under **Key Vault Network Access**.
+The optional **Recovery Services vault Network Access** section follows with its independent
+connectivity settings. **Shared Private Endpoint Placement and DNS** comes last, with the shared
+endpoint subnet, optional Key Vault DNS integration, and the applicable private DNS zones.
 
 The entry point is `sharedServices.bicep` and its target scope is the subscription.
 
 ```text
 Operations subscription
 ├── Operations resource group (when an operations resource is deployed)
-│   ├── Secrets Key Vault (optional, enabled by default)
+│   ├── Premium AVD Key Vault (optional, enabled by default)
 │   │   ├── VM administrator secrets (when supplied)
 │   │   ├── Domain join secrets (when supplied)
-│   │   └── Private endpoint (optional)
-│   ├── Encryption Key Vault (optional, enabled by default)
 │   │   └── Private endpoint (optional)
 │   └── FSLogix Recovery Services vault and backup policy (optional)
 │       └── Private endpoint (optional)
@@ -94,23 +97,22 @@ Optional monitoring subscription
 
 Vaults and other regional services use the configured Shared Services region. Private endpoints
 use their subnet's parent virtual network region, which can differ from the service region.
-The FSLogix backup vault does not require a private endpoint subnet or virtual network lookup
+The FSLogix Recovery Services vault does not require a private endpoint subnet or virtual network lookup
 when private endpoints are disabled.
 
 ### Resource Conditions
 
 | Resource | Condition | Notes |
 | --- | --- | --- |
-| Operations resource group | When an operations resource is deployed | Contains Key Vaults and the optional FSLogix backup vault |
-| Secrets Key Vault | `deploySecretsKeyVault = true` | Standard SKU; RBAC authorization; ARM template deployment enabled |
-| Encryption Key Vault | `deployEncryptionKeyVault = true` | Premium SKU; soft delete and purge protection enabled |
-| Key Vault private endpoints | `privateEndpoint = true` and the applicable vault is deployed | Uses the supplied subnet; DNS integration is optional in Bicep but normally required operationally |
+| Operations resource group | When an operations resource is deployed | Contains Key Vaults and the optional FSLogix Recovery Services vault |
+| AVD Key Vault | `deployKeyVault = true` and at least one role has no existing vault ID | One Premium vault; RBAC authorization; ARM template deployment enabled; CMK protection enforced for a new encryption role |
+| Key Vault private endpoint | `privateEndpoint = true` and a new vault is deployed | One endpoint using the supplied subnet; DNS integration is optional in Bicep but normally required operationally |
 | Monitoring resource group, workspace, DCR, and DCE | `deployMonitoring = true` | Can be placed in the operations subscription or another selected subscription |
 | Shared AVD workspace | `manageAvdWorkspace = true` | Creates a workspace in a dedicated control-plane resource group or updates any selected existing workspace |
 | Workspace feed private endpoint | Shared workspace managed and `workspaceFeedPrivateEndpointSubnetResourceId` supplied | Creates or updates the deterministic endpoint name; arbitrary differently named endpoints are not adopted |
 | Global-feed workspace and private endpoint | `manageGlobalAvdWorkspace = true` | Creates or updates the workspace and creates or updates its deterministic global endpoint |
 | Recovery Services vault and Azure Files policy | `deployFSLogixBackupVault = true` | Snapshot data remains in each storage account; the vault maintains backup policy and metadata |
-| Recovery Services private endpoint | Backup vault created, `backupPrivateEndpoint = true`, and private endpoint/DNS inputs supplied | Requires the Azure Backup, Blob, and Queue private DNS zones for complete DNS integration |
+| Recovery Services private endpoint | Recovery Services vault created, `backupPrivateEndpoint = true`, and private endpoint/DNS inputs supplied | Requires the Azure Backup, Blob, and Queue private DNS zones for complete DNS integration |
 
 ## Deployment Order
 
@@ -133,7 +135,7 @@ Important dependencies:
   through its Shared Services phase.
 - Deploy monitoring before resources subject to `DeployIfNotExists` diagnostic-settings policies
   when those policies require an existing Log Analytics workspace.
-- Deploy the FSLogix backup vault and policy before a host pool or standalone FSLogix Storage
+- Deploy the FSLogix Recovery Services vault and policy before a host pool or standalone FSLogix Storage
   deployment that registers Azure Files shares for backup.
 
 ## Prerequisites
@@ -214,46 +216,70 @@ regional workspace is owned elsewhere.
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
-| `deploySecretsKeyVault` | `true` | Deploy the Standard Secrets Key Vault |
-| `secretsKeyVaultEnableSoftDelete` | `true` | Enable recoverable deletion on the Secrets Key Vault |
-| `secretsKeyVaultEnablePurgeProtection` | `true` | Prevent purge during the retention period |
-| `secretsKeyVaultRetentionInDays` | `90` | Secrets Key Vault retention; allowed range is 7-90 days |
+| `deployKeyVault` | `true` | Create one Premium shared vault; false creates no vault |
+| `keyVaultSupportsCustomerManagedKeys` | `true` | Current or planned CMK use; enforces soft delete and purge protection on the new vault |
+| `existingSecretsKeyVaultResourceId` | Empty | Legacy parameter for creation gating; not exposed in the form or returned |
+| `existingEncryptionKeyVaultResourceId` | Empty | Legacy parameter for creation gating; not exposed in the form or returned |
+| `keyVaultEnableSoftDelete` | `true` | Enable recoverable deletion; enforced for CMK use; the form always enables it for new vaults |
+| `keyVaultEnablePurgeProtection` | `true` | Prevent purge during retention; enforced for CMK use; configurable in the form only for non-CMK use |
+| `keyVaultRetentionInDays` | `90` | Retention for the single new vault; allowed range is 7-90 days |
 | `virtualMachineAdminUserName` | Empty | Secure value stored as `VirtualMachineAdminUserName` |
 | `virtualMachineAdminPassword` | Empty | Secure value stored as `VirtualMachineAdminPassword` |
 | `domainJoinUserPrincipalName` | Empty | Secure value stored as `DomainJoinUserPrincipalName` |
 | `domainJoinUserPassword` | Empty | Secure value stored as `DomainJoinUserPassword` |
-| `deployEncryptionKeyVault` | `true` | Deploy the Premium Encryption Key Vault used by downstream CMK deployments |
-| `encryptionKeyVaultRetentionInDays` | `90` | Encryption Key Vault retention; allowed range is 7-90 days |
 
-Credential inputs are optional. Omitted values do not create empty secrets. Supply credentials as
+The single `keyVaultResourceId` output identifies the newly created combined vault.
+Existing vaults are selected in consuming deployments. The two legacy existing-vault parameters
+remain accepted for compatibility and can suppress creation, but are not returned or modified. See the
+[unified contract and parameter migration](../../docs/design.md#existing-and-newly-created-key-vaults).
+
+Credential inputs are optional and written only to a newly created vault. Omitted values do not create empty secrets. Supply credentials as
 secure deployment parameters or populate the vault through an approved secrets-management process.
 Do not commit secret values to parameter files.
+
+The form asks whether the new vault will support current or planned customer-managed keys.
+Yes restricts soft delete and purge protection to Enabled and forces both submitted values to true,
+including after switching from a non-CMK selection. No allows purge protection to be Enabled or
+Disabled. Soft delete remains Enabled for new vaults. Once enabled, neither protection can be disabled.
 
 ### Networking and Diagnostics
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
-| `privateEndpoint` | `true` | Deploy private endpoints for selected Key Vaults; Backup inherits this default |
+| `privateEndpoint` | `true` | Deploy private endpoints for selected Key Vaults |
 | `privateEndpointSubnetResourceId` | Empty | Existing Operations subnet used by selected Key Vault and Backup private endpoints |
-| `backupPrivateEndpoint` | `privateEndpoint` | Independently enable the new Backup vault private endpoint |
-| `backupPublicNetworkAccess` | `Disabled` with a Backup endpoint, otherwise `Enabled` | Independently select new Backup vault public access |
+| `backupPrivateEndpoint` | `true` | Independently enable the new Recovery Services vault private endpoint |
+| `backupPrivateDnsZoneIntegration` | `true` | Set false only with externally managed Backup/Blob/Queue DNS |
+| `backupPublicNetworkAccess` | `Disabled` with a Backup endpoint, otherwise `Enabled` | Independently select new Recovery Services vault public access |
 | `azureKeyVaultPrivateDnsZoneResourceId` | Empty | Key Vault private DNS zone integration |
 | `azureBackupPrivateDnsZoneResourceId` | Empty | Azure Backup private DNS zone integration |
 | `azureBlobPrivateDnsZoneResourceId` | Empty | Blob private DNS zone integration for Azure Backup |
 | `azureQueuePrivateDnsZoneResourceId` | Empty | Queue private DNS zone integration for Azure Backup |
 | `permittedIPs` | `[]` | Public IP/CIDR allowlist applied to both Key Vaults |
 | `keyVaultServiceEndpointSubnetResourceIds` | `[]` | Allowed existing subnets with Microsoft.KeyVault service endpoints; does not enable endpoints or modify subnets |
-| `paasPublicNetworkAccess` | `Disabled` | Key Vault public-access mode: `Disabled`, `EnabledWithRestrictions`, or `Enabled`; explicit `Auto` opts into legacy endpoint/firewall inference |
+| `keyVaultPublicNetworkAccess` | `Disabled` | Public-access mode for both new Key Vaults only: `Disabled`, `EnabledWithRestrictions`, or `Enabled`; explicit `Auto` opts into legacy endpoint/firewall inference |
 | `existingLogAnalyticsWorkspaceResourceId` | Empty | Existing workspace used only for Key Vault and backup-vault diagnostics when new monitoring is not deployed |
 
-Select public access independently of private endpoints. Disabled retains supplied IP rules;
-restricted mode denies unmatched traffic even with an empty list; Enabled allows all networks.
+Parameter files can select public access independently of private endpoints. Disabled retains supplied IP rules;
+Restricted disables public access when both the subnet list and nonblank IP allowances are empty,
+or enables deny-by-default restricted access when either has rules. Enabled allows all networks.
+Explicit Auto retains legacy inference.
 The Portal defaults to **Private connectivity**, followed by **Public endpoint - restricted access**,
-**Public endpoint - unrestricted access**, and **Advanced configuration** for new Key Vaults.
-Advanced starts with private endpoints and restricted public access and exposes independent
-controls. Restricted public access requires at least one IP/CIDR or eligible subnet.
+and **Public endpoint - unrestricted access** (last resort, not recommended) for new Key Vaults.
+Restricted accepts IP/CIDR rules, eligible Key Vault client subnets, or both. Without an IP rule,
+the form requires a subnet; selected subnets must have Microsoft.KeyVault service endpoints.
+**Advanced configuration** (`Custom`) independently selects Key Vault private endpoints and public
+access. The entry adapter retains its fail-closed handling for empty restricted allowances.
+Supported trusted-service operations retain access through the existing AzureServices bypass,
+including when public access is disabled. This does not authorize arbitrary VM/helper or
+administrator access; direct key/secret management still needs an authorized network path.
+See [Microsoft's trusted-service guidance](https://learn.microsoft.com/en-us/azure/key-vault/general/overview-vnet-service-endpoints#grant-access-to-trusted-azure-services).
+The Recovery Services vault also offers **Advanced configuration** for independent private-endpoint
+and public-access settings, but has no IP/subnet firewall. Key Vault and backup choices remain
+independent. Export the configured parameters for repeatable deployments; parameter files retain
+the other advanced inputs.
 **Key Vault Network Access** starts with that connectivity selector and keeps the conditional
-endpoint, public-access, allowed-source, and optional Key Vault DNS integration controls together.
+service-endpoint subnet and optional Key Vault DNS integration controls together.
 The form maps these choices to the existing `privateEndpoint` and public-access parameters;
 omitted ARM/CLI parameters remain private with public access Disabled.
 Service-endpoint access uses a searchable multi-select dropdown populated
@@ -267,10 +293,9 @@ The existing trusted-service bypass remains configured and can still apply when 
 Disabled. With explicitly selected `Auto`, private endpoints without IPs disable public access; IPs enable restricted
 access; subnet rules also enable restricted access; without endpoints or rules, all networks are allowed. See the
 [shared access-mode contract](../../docs/parameters.md#paas-public-network-access).
-**Backup Vault Network Access** starts with **Private connectivity** (private endpoint and public
-access Disabled), **Public connectivity** (no private endpoint and public access Enabled), or
-**Advanced configuration** (independent endpoint and public-access controls, initially private
-with public access Disabled). Presets ignore hidden Advanced values. ARM/CLI Backup endpoint
+**Recovery Services vault Network Access** starts with **Private connectivity** (private endpoint and public
+access Disabled) or **Public connectivity** (no private endpoint and public access Enabled).
+Independent endpoint and public-access controls remain parameter-file settings. ARM/CLI Backup endpoint
 defaults still inherit `privateEndpoint`.
 Recovery Services supports only Enabled/Disabled public access, not IP/subnet allowlists.
 **Shared Private Endpoint Placement** contains one VNet/subnet selection and one DNS subscription
@@ -283,13 +308,13 @@ See the [common Portal connectivity model](../../docs/parameters.md#secure-first
 
 **Default change from `main`:** parameter files that omit networking now require
 `privateEndpointSubnetResourceId` whenever new Key Vault or Backup endpoints are created. For a new
-private Backup vault, also supply the Backup, Blob, and Queue DNS IDs. Configure reachable Key Vault
+private Recovery Services vault, also supply the Backup, Blob, and Queue DNS IDs. Configure reachable Key Vault
 DNS for private clients; its DNS zone group remains optional. Existing/adopted resources and
 monitoring-only deployments require no new Operations subnet.
 To retain an explicitly public deployment, set `privateEndpoint: false` and
-`paasPublicNetworkAccess: Enabled` (or `EnabledWithRestrictions` with approved sources).
+`keyVaultPublicNetworkAccess: Enabled` (or `EnabledWithRestrictions` with approved sources).
 Set `backupPrivateEndpoint: false` and `backupPublicNetworkAccess: Enabled` when creating a public
-Backup vault. Use explicit `Auto` only when deliberately retaining legacy inference. Review customer
+Recovery Services vault. Use explicit `Auto` only when deliberately retaining legacy inference. Review customer
 parameter files before redeployment: supplying IP/subnet allowlists alone no longer enables Key Vault
 public access under the new Disabled default.
 
@@ -307,11 +332,14 @@ or fail deployment validation when missing. Subnet-only restrictions do not requ
 | `logAnalyticsWorkspaceRetentionInDays` | `30` | Workspace retention; allowed range is 30-730 days |
 | `azureMonitorPrivateLinkScopeResourceId` | Empty | Existing AMPLS to which the new workspace and DCE are added |
 
-Supplying AMPLS disables public network access on the DCE and adds the workspace and DCE as scoped
+The form defaults new monitoring to AMPLS attachment; clear the choice for public monitoring.
+Supplying AMPLS disables workspace ingestion/query and DCE public access and adds both as scoped
 resources. The networking platform must manage the AMPLS access modes, private endpoint, private DNS
 zones, and name resolution. The general `privateEndpoint` setting does not create Azure Monitor
 private endpoints. Shared Services does not deploy an identity for Azure Monitor Agent; each
 session host uses its own system-assigned managed identity.
+New AVD workspaces default to managed private feed endpoints with public access Disabled in the
+form; updating an existing workspace keeps feed management opt-in.
 
 ### FSLogix Azure Files Backup
 
@@ -334,8 +362,7 @@ the approved backup-management process; incremental deployments do not remove th
 | Parameter | Default | Purpose |
 | --- | --- | --- |
 | `namingConvention` | CAF-aligned object | Controls resource names across the deployment |
-| `secretsKeyVaultNameOverride` | Empty | Complete Secrets Key Vault name override, maximum 24 characters |
-| `encryptionKeyVaultNameOverride` | Empty | Complete Encryption Key Vault name override, maximum 24 characters |
+| `keyVaultNameOverride` | Empty | Complete combined Premium AVD vault name override, maximum 24 characters |
 | `tags` | `{}` | Resource-type-keyed tag object |
 
 Use the same `namingConvention` object across FederalAVD deployments for consistent names. See the
@@ -415,10 +442,10 @@ Outputs for resources that were not selected are empty strings.
 
 | Output | Downstream parameter |
 | --- | --- |
-| `secretsKeyVaultResourceId` | Standard host pool: `existingCredentialsKeyVaultResourceId` |
-| `secretsKeyVaultResourceId` | Automated host pool, Session Hosts, or Session Host Replacer: `credentialsKeyVaultResourceId` |
-| `encryptionKeyVaultResourceId` | Image Management or FSLogix Storage: `encryptionKeyVaultResourceId` |
-| `encryptionKeyVaultResourceId` | Standard host pool: `existingEncryptionKeyVaultResourceId` |
+| `keyVaultResourceId` | Standard host pool: `existingCredentialsKeyVaultResourceId` |
+| `keyVaultResourceId` | Automated host pool, Session Hosts, or Session Host Replacer: `credentialsKeyVaultResourceId` |
+| `keyVaultResourceId` | Image Management or FSLogix Storage: `encryptionKeyVaultResourceId` |
+| `keyVaultResourceId` | Standard host pool: `existingEncryptionKeyVaultResourceId` |
 | `logAnalyticsWorkspaceResourceId` | Image Management: `logAnalyticsWorkspaceResourceId` |
 | `logAnalyticsWorkspaceResourceId` | Host pool: `existingLogAnalyticsWorkspaceResourceId` |
 | `avdInsightsDataCollectionRuleResourceId` | Host pool: `existingAVDInsightsDataCollectionRuleResourceId` |
@@ -434,8 +461,11 @@ Outputs for resources that were not selected are empty strings.
 | `fslogixBackupVaultResourceId` | FSLogix Storage: `recoveryServicesVaultResourceId` |
 | `fslogixBackupPolicyName` | FSLogix Storage: `fileSharePolicyName` |
 
-Additional outputs provide generated resource names, the Encryption Key Vault URI, monitoring
-resource-group name, and FSLogix backup policy resource ID.
+`keyVaultResourceId` is the only Key Vault output and is empty when no vault is created.
+It replaces `secretsKeyVaultResourceId`, `encryptionKeyVaultResourceId`, the two vault-name
+outputs, and `encryptionKeyVaultUri`; update output-consuming automation accordingly.
+Additional outputs provide monitoring resource names and resource-group name, and the FSLogix
+backup policy resource ID.
 
 ## Security and Operational Notes
 

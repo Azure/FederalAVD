@@ -4,8 +4,7 @@
 | --- | --- | --- |
 | Networking | `subnetResourceIds` | Host Pool and add-on subnet parameters, selected by the output record's `purpose` property |
 | Networking | `privateDnsZoneResourceIds` (`blob`, `file`, `queue`, `table`, `vault`, `websites`, `backup`) | Matching namespace-based `*PrivateDnsZoneResourceId` inputs in AVD Shared Services, Image Management, Host Pool, and add-ons; AVD feed/global-feed keys remain separate |
-| AVD Shared Services (`sharedServices`) | `secretsKeyVaultResourceId` | Standard Host Pool `existingCredentialsKeyVaultResourceId`; Automated Host Pool `credentialsKeyVaultResourceId` (required) |
-| AVD Shared Services (`sharedServices`) | `encryptionKeyVaultResourceId` | Image Management `encryptionKeyVaultResourceId`; Host Pool `existingEncryptionKeyVaultResourceId` |
+| AVD Shared Services (`sharedServices`) | `keyVaultResourceId` | Standard Host Pool `existingCredentialsKeyVaultResourceId`; Automated Host Pool `credentialsKeyVaultResourceId` (required); Image Management `encryptionKeyVaultResourceId`; Host Pool `existingEncryptionKeyVaultResourceId` |
 | AVD Shared Services (`sharedServices`) | `logAnalyticsWorkspaceResourceId` | Image Management `logAnalyticsWorkspaceResourceId`; Host Pool `existingLogAnalyticsWorkspaceResourceId` |
 | AVD Shared Services (`sharedServices`) | `avdInsightsDataCollectionRuleResourceId` | Host Pool `existingAVDInsightsDataCollectionRuleResourceId` |
 | AVD Shared Services (`sharedServices`) | `dataCollectionEndpointResourceId` | Host Pool `existingDataCollectionEndpointResourceId` |

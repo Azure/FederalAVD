@@ -185,8 +185,7 @@ type namingConventionConfig = {
   fslogixProfileStoragePrefix: string?
   fslogixOfficeStoragePrefix: string?
   imageManagementStoragePrefix: string?
-  secretsKeyVaultNameOverride: string?
-  encryptionKeyVaultNameOverride: string?
+  keyVaultNameOverride: string?
   virtualMachineNameConvOverride: string?
   virtualMachineDiskNameConvOverride: string?
   virtualMachineNicNameConvOverride: string?
@@ -414,6 +413,17 @@ func resourceNameForType(convention object, resourceType string, identifier stri
   scopedTypeName(validateConvention(resolveConvention(convention), true), azureResourceTypeKey(resourceType, context.?namingVariant ?? ''), identifier, validateNamingContext(context, resourceType))
 
 @export()
+@description('Names the combined AVD vault without a role token, retaining the owning-scope hash and Key Vault name validation.')
+func avdKeyVaultName(convention object, context namingContext) string =>
+  !empty(convention.?keyVaultNameOverride ?? '') ? convention.keyVaultNameOverride : toLower(resolvedResourceName(
+    resolveConvention(convention),
+    { type: 'keyVaults', purpose: ['{unique}'] },
+    typeLocationAbbreviation(resolveConvention(convention), validateNamingContext(context, 'Microsoft.KeyVault/vaults')),
+    '',
+    take(scopeUnique(validateNamingContext(context, 'Microsoft.KeyVault/vaults')), namingPolicy.resourceTypes.keyVaults.uniqueLength)
+  ))
+
+@export()
 @description('Names per-application infrastructure with explicit overrides. Valid names retain the scope hash. Overlength generated Storage identifiers are compacted; app and Storage then share a full-identifier-aware hash. Other names remain unchanged.')
 func functionAppNames(convention object, identifier string, context namingContext, overrides functionAppNameOverrides) functionAppNamingResult => union(
   functionAppGlobalNames(validateConvention(resolveConvention(convention), true), requireNamingToken(identifier, 'Add-on identifier'), validateNamingContext(context, 'Microsoft.Web/sites'), overrides),
@@ -633,8 +643,7 @@ func fslogixNames(convention object, identifier string, context fslogixNamingCon
 @description('Internal Shared Services override contract. Empty values retain generated defaults or convention-level vault overrides.')
 type sharedServicesNameOverrides = {
   consolidatedResourceGroupName: string?
-  secretsKeyVaultName: string?
-  encryptionKeyVaultName: string?
+  keyVaultName: string?
   controlPlaneResourceGroupName: string?
   workspaceName: string?
   globalFeedResourceGroupName: string?
@@ -650,8 +659,7 @@ type sharedServicesNamingResult = {
   avdWorkspaceName: string
   globalFeedResourceGroupName: string
   globalFeedWorkspaceName: string
-  secretsKeyVaultName: string
-  encryptionKeyVaultName: string
+  keyVaultName: string
   fslogixBackupVaultName: string
   logAnalyticsWorkspaceName: string
   dataCollectionEndpointName: string
@@ -666,8 +674,7 @@ func sharedServicesNamesForScope(convention object, context fslogixNamingContext
   avdWorkspaceName: !empty(overrides.?workspaceName ?? '') ? overrides.workspaceName! : resourceName(convention, 'workspace', abbreviation, '', '')
   globalFeedResourceGroupName: !empty(overrides.?globalFeedResourceGroupName ?? '') ? overrides.globalFeedResourceGroupName! : resourceName(convention, 'globalFeedResourceGroup', '', '', '')
   globalFeedWorkspaceName: !empty(overrides.?globalFeedWorkspaceName ?? '') ? overrides.globalFeedWorkspaceName! : resourceName(convention, 'globalFeedWorkspace', '', '', '')
-  secretsKeyVaultName: !empty(overrides.?secretsKeyVaultName ?? '') ? overrides.secretsKeyVaultName! : sharedVaultName(convention, 'secretsKeyVault', abbreviation, union(context, { resourceGroupName: operationsGroup }))
-  encryptionKeyVaultName: !empty(overrides.?encryptionKeyVaultName ?? '') ? overrides.encryptionKeyVaultName! : sharedVaultName(convention, 'encryptionKeyVault', abbreviation, union(context, { resourceGroupName: operationsGroup }))
+  keyVaultName: !empty(overrides.?keyVaultName ?? '') ? overrides.keyVaultName! : sharedVaultName(convention, abbreviation, union(context, { resourceGroupName: operationsGroup }))
   fslogixBackupVaultName: resourceName(convention, 'filesBackupVault', abbreviation, '', '')
   logAnalyticsWorkspaceName: resourceName(convention, 'logAnalyticsWorkspace', abbreviation, '', '')
   dataCollectionEndpointName: resourceName(convention, 'dataCollectionEndpoint', abbreviation, '', '')
@@ -765,8 +772,7 @@ type hostPoolNamingResult = {
   sharedResourceGroupOperations: string
   sharedResourceGroupMonitoring: string
   sharedResourceGroupControlPlane: string
-  sharedKeyVaultNameSecrets: string
-  sharedKeyVaultNameEncryption: string
+  sharedKeyVaultName: string
   sharedRecoveryServicesVaultNameFSLogix: string
   sharedDataCollectionEndpointName: string
   sharedLogAnalyticsWorkspaceName: string
@@ -801,10 +807,8 @@ func hostPoolControlPlaneGroup(convention object, identifier string, context hos
       ? split(context.existingFeedWorkspaceResourceId, '/')[4]
       : fail('The existing feed workspace subscription must match the target control-plane subscription.')
 
-func sharedVaultName(convention object, role string, abbreviation string, context namingContext) string =>
-  !empty(role == 'secretsKeyVault' ? convention.?secretsKeyVaultNameOverride ?? '' : convention.?encryptionKeyVaultNameOverride ?? '')
-    ? (role == 'secretsKeyVault' ? convention.secretsKeyVaultNameOverride : convention.encryptionKeyVaultNameOverride)
-    : resourceNameForType(union(convention, { locationAbbreviation: abbreviation }), 'Microsoft.KeyVault/vaults', first(namingPolicy.resources[role].purpose), context)
+func sharedVaultName(convention object, abbreviation string, context namingContext) string =>
+  avdKeyVaultName(union(convention, { locationAbbreviation: abbreviation }), context)
 
 func hostPoolNamesWithScopes(convention object, identifier string, context hostPoolNamingContext, storage fslogixNamingResult, abbreviation string, operationsGroup string, diskEncryptionPattern string) hostPoolNamingResult =>
   union(storage, {
@@ -813,8 +817,7 @@ func hostPoolNamesWithScopes(convention object, identifier string, context hostP
     sharedResourceGroupOperations: operationsGroup
     sharedResourceGroupMonitoring: resourceName(convention, 'monitoringResourceGroup', storage.vmLocationAbbreviation, identifier, '')
     sharedResourceGroupControlPlane: hostPoolControlPlaneGroup(convention, identifier, context, abbreviation)
-    sharedKeyVaultNameSecrets: sharedVaultName(convention, 'secretsKeyVault', storage.vmLocationAbbreviation, { subscriptionId: context.sharedServicesSubscriptionId, resourceGroupName: operationsGroup, location: context.virtualMachinesLocation, cloud: context.cloud })
-    sharedKeyVaultNameEncryption: sharedVaultName(convention, 'encryptionKeyVault', storage.vmLocationAbbreviation, { subscriptionId: context.sharedServicesSubscriptionId, resourceGroupName: operationsGroup, location: context.virtualMachinesLocation, cloud: context.cloud })
+    sharedKeyVaultName: sharedVaultName(convention, storage.vmLocationAbbreviation, { subscriptionId: context.sharedServicesSubscriptionId, resourceGroupName: operationsGroup, location: context.virtualMachinesLocation, cloud: context.cloud })
     sharedRecoveryServicesVaultNameFSLogix: resourceName(convention, 'filesBackupVault', storage.vmLocationAbbreviation, identifier, '')
     sharedDataCollectionEndpointName: resourceName(convention, 'dataCollectionEndpoint', storage.vmLocationAbbreviation, identifier, '')
     sharedLogAnalyticsWorkspaceName: resourceName(convention, 'logAnalyticsWorkspace', storage.vmLocationAbbreviation, identifier, '')

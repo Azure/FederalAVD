@@ -17,6 +17,12 @@ param sku string = 'PerGB2018'
 @description('Data retention in days (30–730).')
 param retentionInDays int = 30
 
+@description('Optional. Public network access for log ingestion. Disable when the workspace is attached to an AMPLS with reachable private endpoints.')
+param publicNetworkAccessForIngestion 'Enabled' | 'Disabled' = 'Enabled'
+
+@description('Optional. Public network access for log queries. Disable when querying clients can reach the workspace through an AMPLS.')
+param publicNetworkAccessForQuery 'Enabled' | 'Disabled' = 'Enabled'
+
 @description('Optional. Built-in Microsoft table names to provision with their standard schemas before this module completes. Empty skips table provisioning.')
 param builtInTableNames string[] = []
 
@@ -31,6 +37,8 @@ resource logAnalyticsWorkspace 'Microsoft.OperationalInsights/workspaces@2022-10
   properties: {
     sku: { name: sku }
     retentionInDays: retentionInDays
+    publicNetworkAccessForIngestion: publicNetworkAccessForIngestion
+    publicNetworkAccessForQuery: publicNetworkAccessForQuery
   }
 }
 

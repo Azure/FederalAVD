@@ -22,7 +22,7 @@ The FSLogix Storage Quota Manager is a timer-triggered PowerShell Function App t
 
 - Existing Function App resource group in the deployment subscription and a compatible Windows App Service Plan, or permission to create a plan
 - One or more resource groups containing supported Azure Files SMB shares
-- For default private networking: delegated outbound integration subnet, separate private endpoint subnet, and Blob/Table/websites DNS resolution
+- For default private networking: delegated outbound integration subnet, separate private endpoint subnet, and Blob/websites DNS resolution; Table Storage is not used
 - Permission to perform subscription-scoped deployment and resource-group-scoped resource/RBAC writes
 
 ## Deployment
@@ -84,14 +84,21 @@ See the [workbook guide](../deployments/add-ons/storageQuotaManager/README.md#de
 | `existingStorageQuotaManagerRoleDefinitionId` | `''` | Empty creates the minimal custom role; otherwise reuse a built-in GUID or full custom-role ID |
 | `timerSchedule` | `0 */15 * * * *` | Six-field NCRONTAB schedule in UTC |
 | `existingAppServicePlanResourceId` | `''` | Adopt a compatible Windows plan in the Function App region |
-| `functionAppNetworkingConfig` | `{}` | SHR's runtime-storage and inbound app networking; private by default |
-| `functionAppDelegatedSubnetResourceId` | `''` | Outbound integration subnet required for private runtime storage |
+| `infrastructureNetworkingConfig` | `{}` | SHR's runtime-storage and inbound app networking; private by default |
+| `functionAppDelegatedSubnetResourceId` | `''` | Outbound integration subnet required for private or subnet-restricted runtime storage |
+| `privateEndpointSubnetResourceIds` | `{}` | Independent `storage` and `functionApp` subnet IDs, separate from outbound integration |
 | `storageQuotaManagerUserAssignedIdentityResourceId` | `''` | Optional same-region app identity; empty uses system-assigned identity |
 | `logAnalyticsWorkspaceResourceId` | `''` | Application Insights workspace |
 | `deployWorkbook` | `true` | Deploy the workbook in the hosting RG when a workspace is selected |
 | `enableDetailedLogging` | `true` | Per-share quota/usage snapshots; requires a workspace for workbook retention |
 
 ## Zero Trust Alignment
+
+The form matches [SHR connectivity](../deployments/add-ons/storageQuotaManager/README.md#connectivity-form):
+independent app public inbound access, app private endpoints, outbound integration, and runtime
+Storage connectivity. Turning outbound integration Off limits Storage to Public and suppresses
+stale Storage endpoint and DNS selections. Export a new parameter file for the updated contract;
+the previous networking parameter and `sharedResources` endpoint key are not supported.
 
 | Control | Implementation |
 | --- | --- |

@@ -869,12 +869,12 @@
                   "name": "source",
                   "type": "Microsoft.Common.OptionsGroup",
                   "label": "Credential Source",
-                  "defaultValue": "Create a Shared Services Key Vault",
+                  "defaultValue": "Create the Shared AVD Service Key Vault and Create the Following Secrets",
                   "constraints": {
                     "required": true,
                     "allowedValues": [
                       {
-                        "label": "Create a Shared Services Key Vault",
+                        "label": "Create the Shared AVD Service Key Vault and Create the Following Secrets",
                         "value": "create"
                       },
                       {
@@ -890,7 +890,7 @@
                   "visible": "[equals(steps('hosts').credentials.source, 'create')]",
                   "options": {
                     "style": "Info",
-                    "text": "Create an RBAC-enabled credentials Key Vault and store the credentials entered below."
+                    "text": "Create one Premium shared AVD service vault and store the credentials entered below as secrets. New CMKs can use the same vault. Soft delete and purge protection are enabled by default."
                   }
                 },
                 {
@@ -966,12 +966,23 @@
                   }
                 },
                 {
+                  "name": "credentialsKeyVaultSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Credentials Key Vault Subscription",
+                  "defaultValue": "[steps('basics').subscription.displayName]",
+                  "visible": "[equals(steps('hosts').credentials.source, 'existing')]",
+                  "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":\"', sub.subscriptionId, '\"}')))]",
+                    "required": true
+                  }
+                },
+                {
                   "name": "keyVault",
                   "type": "Microsoft.Solutions.ResourceSelector",
                   "label": "Credentials Key Vault",
                   "resourceType": "Microsoft.KeyVault/vaults",
                   "scope": {
-                    "subscriptionId": "[steps('basics').subscription.subscriptionId]"
+                    "subscriptionId": "[steps('hosts').credentials.credentialsKeyVaultSubscription]"
                   },
                   "visible": "[equals(steps('hosts').credentials.source, 'existing')]",
                   "constraints": {
@@ -981,7 +992,7 @@
                 {
                   "name": "credentialsKeyVaultApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[not(empty(steps('hosts').credentials.keyVault.id))]",
+                  "condition": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), false)]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('hosts').credentials.keyVault.id, '?api-version=2023-07-01')]"
@@ -1011,7 +1022,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -1041,7 +1052,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -1071,7 +1082,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -1101,7 +1112,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -2298,19 +2309,19 @@
                   "constraints": {
                     "required": true,
                     "validations": [
-                                     {
-                                       "regex": "^[1-9][0-9]*$",
-                                       "message": "Enter a positive whole number."
-                                     },
-                                     {
-                                       "isValid": "[if(contains(steps('profiles').storage.service, 'AzureFiles'), and(greaterOrEquals(int(steps('profiles').storage.shareSizeInGB), if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 32, if(equals(steps('profiles').storage.profileStorageTier, 'Premium'), 100, 1))), lessOrEquals(int(steps('profiles').storage.shareSizeInGB), if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 262144, 102400))), and(greaterOrEquals(int(steps('profiles').storage.shareSizeInGB), 100), lessOrEquals(int(steps('profiles').storage.shareSizeInGB), 100000)))]",
-                                       "message": "Azure Files v2 requires 32-262144 GiB; legacy up to 102400 GiB (Premium minimum 100 GiB). ANF retains the 100-100000 GiB form range."
-                                     },
-                                     {
-                                       "isValid": "[if(and(not(empty(steps('basics').subscription.id)), not(empty(steps('hosts').location.name)), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(if(empty(steps('profiles').storage.service), '', steps('profiles').storage.service), 'AzureFiles')), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(steps('profiles').storage.profileStorageTier, if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 'V2', ''), '_', if(equals(steps('profiles').storage.storageRedundancy, 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), equals(steps('profiles').storage.profileStorageTier, 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), true)]",
-                                       "message": "Profile SKU unavailable. Wait for inventory or change tier, redundancy, or billing."
-                                     }
-                                   ]
+                      {
+                        "regex": "^[1-9][0-9]*$",
+                        "message": "Enter a positive whole number."
+                      },
+                      {
+                        "isValid": "[if(contains(steps('profiles').storage.service, 'AzureFiles'), and(greaterOrEquals(int(steps('profiles').storage.shareSizeInGB), if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 32, if(equals(steps('profiles').storage.profileStorageTier, 'Premium'), 100, 1))), lessOrEquals(int(steps('profiles').storage.shareSizeInGB), if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 262144, 102400))), and(greaterOrEquals(int(steps('profiles').storage.shareSizeInGB), 100), lessOrEquals(int(steps('profiles').storage.shareSizeInGB), 100000)))]",
+                        "message": "Azure Files v2 requires 32-262144 GiB; legacy up to 102400 GiB (Premium minimum 100 GiB). ANF retains the 100-100000 GiB form range."
+                      },
+                      {
+                        "isValid": "[if(and(not(empty(steps('basics').subscription.id)), not(empty(steps('hosts').location.name)), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(if(empty(steps('profiles').storage.service), '', steps('profiles').storage.service), 'AzureFiles')), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(steps('profiles').storage.profileStorageTier, if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 'V2', ''), '_', if(equals(steps('profiles').storage.storageRedundancy, 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), equals(steps('profiles').storage.profileStorageTier, 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), true)]",
+                        "message": "Profile SKU unavailable. Wait for inventory or change tier, redundancy, or billing."
+                      }
+                    ]
                   }
                 },
                 {
@@ -2353,7 +2364,7 @@
                   "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('profiles').storage.containerType, 'Office'))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[filter(parse('[{\"label\":\"Select an available SKU\",\"value\":\"\"},{\"label\":\"Inherit Profile redundancy\",\"value\":\"Inherit\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), (choice) => if(equals(choice.value, ''), true, if(equals(choice.value, 'Inherit'), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals(steps('profiles').storage.storageRedundancy, 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), if(equals(choice.value, 'ZoneRedundant'), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals('ZoneRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals('LocallyRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false)))))))))))]"
+                    "allowedValues": "[filter(parse('[{\"label\":\"Select an available SKU\",\"value\":\"\"},{\"label\":\"Inherit Profile redundancy\",\"value\":\"Inherit\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), (choice) => if(equals(choice.value, ''), true, if(equals(choice.value, 'Inherit'), not(empty(filter(steps('profiles').storageSkusApi.transformed.skus, (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals(steps('profiles').storage.storageRedundancy, 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), if(equals(choice.value, 'ZoneRedundant'), not(empty(filter(steps('profiles').storageSkusApi.transformed.skus, (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals('ZoneRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), not(empty(filter(steps('profiles').storageSkusApi.transformed.skus, (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals('LocallyRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false)))))))))))]"
                   }
                 },
                 {
@@ -2365,19 +2376,19 @@
                   "constraints": {
                     "required": true,
                     "validations": [
-                                     {
-                                       "regex": "^(0|[1-9][0-9]*)$",
-                                       "message": "Use 0 to inherit Profile quota, or a positive whole number."
-                                     },
-                                     {
-                                       "isValid": "[and(greaterOrEquals(if(equals(int(steps('profiles').storage.officeShareSizeInGB), 0), int(steps('profiles').storage.shareSizeInGB), int(steps('profiles').storage.officeShareSizeInGB)), if(or(equals(steps('profiles').storage.officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'))), 32, if(or(equals(steps('profiles').storage.officeStorageTier, 'Premium'), and(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), equals(steps('profiles').storage.profileStorageTier, 'Premium'))), 100, 1))), lessOrEquals(if(equals(int(steps('profiles').storage.officeShareSizeInGB), 0), int(steps('profiles').storage.shareSizeInGB), int(steps('profiles').storage.officeShareSizeInGB)), if(or(equals(steps('profiles').storage.officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'))), 262144, 102400)))]",
-                                       "message": "The effective Office quota (including inherited quota) must be valid for Office billing: v2 32-262144 GiB; legacy up to 102400 GiB (Premium minimum 100 GiB)."
-                                     },
-                                     {
-                                       "isValid": "[if(and(and(not(empty(steps('basics').subscription.id)), not(empty(steps('hosts').location.name)), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(if(empty(steps('profiles').storage.service), '', steps('profiles').storage.service), 'AzureFiles')), contains(if(empty(steps('profiles').storage.containerType), '', steps('profiles').storage.containerType), 'Office')), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals(if(equals(steps('profiles').storage.officeStorageRedundancy, 'Inherit'), steps('profiles').storage.storageRedundancy, steps('profiles').storage.officeStorageRedundancy), 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), true)]",
-                                       "message": "Office SKU unavailable, including inherited settings. Wait or change tier, redundancy, or billing."
-                                     }
-                                   ]
+                      {
+                        "regex": "^(0|[1-9][0-9]*)$",
+                        "message": "Use 0 to inherit Profile quota, or a positive whole number."
+                      },
+                      {
+                        "isValid": "[and(greaterOrEquals(if(equals(int(steps('profiles').storage.officeShareSizeInGB), 0), int(steps('profiles').storage.shareSizeInGB), int(steps('profiles').storage.officeShareSizeInGB)), if(or(equals(steps('profiles').storage.officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'))), 32, if(or(equals(steps('profiles').storage.officeStorageTier, 'Premium'), and(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), equals(steps('profiles').storage.profileStorageTier, 'Premium'))), 100, 1))), lessOrEquals(if(equals(int(steps('profiles').storage.officeShareSizeInGB), 0), int(steps('profiles').storage.shareSizeInGB), int(steps('profiles').storage.officeShareSizeInGB)), if(or(equals(steps('profiles').storage.officeStorageBillingModel, 'ProvisionedV2'), and(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'))), 262144, 102400)))]",
+                        "message": "The effective Office quota (including inherited quota) must be valid for Office billing: v2 32-262144 GiB; legacy up to 102400 GiB (Premium minimum 100 GiB)."
+                      },
+                      {
+                        "isValid": "[if(and(and(not(empty(steps('basics').subscription.id)), not(empty(steps('hosts').location.name)), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(if(empty(steps('profiles').storage.service), '', steps('profiles').storage.service), 'AzureFiles')), contains(if(empty(steps('profiles').storage.containerType), '', steps('profiles').storage.containerType), 'Office')), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), if(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), 'V2', ''), '_', if(equals(if(equals(steps('profiles').storage.officeStorageRedundancy, 'Inherit'), steps('profiles').storage.storageRedundancy, steps('profiles').storage.officeStorageRedundancy), 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(if(equals(steps('profiles').storage.officeStorageBillingModel, 'Inherit'), steps('profiles').storage.profileStorageBillingModel, steps('profiles').storage.officeStorageBillingModel), 'ProvisionedV2'), equals(if(equals(steps('profiles').storage.officeStorageTier, 'Inherit'), steps('profiles').storage.profileStorageTier, steps('profiles').storage.officeStorageTier), 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), true)]",
+                        "message": "Office SKU unavailable, including inherited settings. Wait or change tier, redundancy, or billing."
+                      }
+                    ]
                   }
                 },
                 {
@@ -2551,7 +2562,7 @@
                   "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[filter(parse('[{\"label\":\"Select an available SKU\",\"value\":\"\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), (choice) => if(equals(choice.value, ''), true, if(equals(choice.value, 'ZoneRedundant'), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(steps('profiles').storage.profileStorageTier, if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 'V2', ''), '_', if(equals('ZoneRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), equals(steps('profiles').storage.profileStorageTier, 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), not(empty(filter(if(empty(steps('profiles').storageSkusApi.transformed.skus), parse('[]'), steps('profiles').storageSkusApi.transformed.skus), (sku) => and(equals(sku.name, concat(steps('profiles').storage.profileStorageTier, if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 'V2', ''), '_', if(equals('LocallyRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), equals(steps('profiles').storage.profileStorageTier, 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))))))]"
+                    "allowedValues": "[filter(parse('[{\"label\":\"Select an available SKU\",\"value\":\"\"},{\"label\":\"Locally Redundant\",\"value\":\"LocallyRedundant\"},{\"label\":\"Zone Redundant\",\"value\":\"ZoneRedundant\"}]'), (choice) => if(equals(choice.value, ''), true, if(equals(choice.value, 'ZoneRedundant'), not(empty(filter(steps('profiles').storageSkusApi.transformed.skus, (sku) => and(equals(sku.name, concat(steps('profiles').storage.profileStorageTier, if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 'V2', ''), '_', if(equals('ZoneRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), equals(steps('profiles').storage.profileStorageTier, 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))), not(empty(filter(steps('profiles').storageSkusApi.transformed.skus, (sku) => and(equals(sku.name, concat(steps('profiles').storage.profileStorageTier, if(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), 'V2', ''), '_', if(equals('LocallyRedundant', 'ZoneRedundant'), 'ZRS', 'LRS'))), equals(sku.kind, if(or(equals(steps('profiles').storage.profileStorageBillingModel, 'ProvisionedV2'), equals(steps('profiles').storage.profileStorageTier, 'Premium')), 'FileStorage', 'StorageV2')), contains(if(empty(sku.locations), parse('[]'), sku.locations), steps('hosts').location.name), empty(filter(if(empty(sku.restrictions), parse('[]'), sku.restrictions), (restriction) => if(equals(toLower(if(empty(restriction.type), '', restriction.type)), 'location'), if(empty(restriction.values), true, contains(restriction.values, steps('hosts').location.name)), false))))))))))]"
                   }
                 },
                 {
@@ -2578,7 +2589,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enable FSLogix Profile Azure Files Backup",
                   "defaultValue": false,
-                  "toolTip": "Registers only newly deployed Profile Azure Files accounts and Profile shares with snapshot backup. Office accounts and shares are never enrolled.",
+                  "toolTip": "Registers only newly deployed Profile Azure Files accounts and Profile shares with snapshot backup. Office accounts and shares are never enrolled. Backups use a Recovery Services vault, not a Key Vault.",
                   "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]"
                 },
                 {
@@ -2586,7 +2597,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Use Existing Recovery Services Vault",
                   "defaultValue": false,
-                  "toolTip": "Select an existing Shared Services vault instead of creating a new vault and Azure Files backup policy.",
+                  "toolTip": "Select an existing Recovery Services vault from Shared Services instead of creating a new Recovery Services vault and Azure Files backup policy.",
                   "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup)]"
                 },
                 {
@@ -3024,16 +3035,39 @@
           "label": "Zero Trust Configuration",
           "elements": [
             {
+              "name": "zeroTrusttextBlock1",
+              "type": "Microsoft.Common.TextBlock",
+              "options": {
+                "text": "Configure encryption and private connectivity.",
+                "link": {
+                  "label": "Microsoft Learn | Zero Trust Security",
+                  "uri": "https://learn.microsoft.com/en-us/azure/security/fundamentals/zero-trust"
+                }
+              }
+            },
+            {
               "name": "keyManagement",
               "type": "Microsoft.Common.Section",
               "label": "Encryption Key Management",
               "elements": [
                 {
-                  "name": "keyManagementInfobox",
+                  "name": "keyManagementInfobox1",
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
-                    "style": "Info",
-                    "text": "Choose encryption keys for host disks and new Azure Files accounts. CMK can use a new RBAC-enabled Encryption Key Vault or an existing vault."
+                    "text": "Encryption at rest is enabled by default. Choose CMK, double encryption, or HSM protection only as required by your authorization and policies; NIST does not universally mandate them. Defender findings depend on assigned policies.",
+                    "uri": "https://learn.microsoft.com/en-us/azure/defender-for-cloud/recommendations-reference-data",
+                    "style": "Info"
+                  }
+                },
+                {
+                  "name": "keyManagementSessionHostsTextBlock1",
+                  "type": "Microsoft.Common.TextBlock",
+                  "options": {
+                    "text": "Choose customer-managed keys when your requirements call for disk keys managed in Key Vault.",
+                    "link": {
+                      "label": "Microsoft Learn | Managed disk key management",
+                      "uri": "https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption#about-encryption-key-management"
+                    }
                   }
                 },
                 {
@@ -3044,6 +3078,19 @@
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(equals(steps('hosts').security.securityType, 'ConfidentialVM'), parse('[{\"label\":\"Platform-Managed Keys\",\"value\":\"PlatformManaged\"},{\"label\":\"Customer-Managed Keys protected by HSM\",\"value\":\"CustomerManagedHSM\"}]'), parse('[{\"label\":\"Platform-Managed Keys\",\"value\":\"PlatformManaged\"},{\"label\":\"Customer-Managed Keys\",\"value\":\"CustomerManaged\"},{\"label\":\"Customer-Managed Keys protected by HSM\",\"value\":\"CustomerManagedHSM\"},{\"label\":\"Platform-Managed and Customer-Managed Keys\",\"value\":\"PlatformManagedAndCustomerManaged\"},{\"label\":\"Platform-Managed and Customer-Managed Keys protected by HSM\",\"value\":\"PlatformManagedAndCustomerManagedHSM\"}]'))]"
+                  },
+                  "toolTip": "Platform-managed keys are key encryption keys that are generated, stored, and managed entirely by Azure. Choose Platform Managed for the best balance of security and ease of use. Customer-managed keys are key encryption keys that are generated, stored, and managed by you, the customer, in your Azure Key Vault. Choose Customer Managed if you need to meet specific compliance requirements. Platform-Managed and Customer-Managed Keys provide double encryption with an infrastructure encryption layer using platform-managed keys and a disk encryption layer using customer-managed keys."
+                },
+                {
+                  "name": "keyManagementStorageTextBlock1",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]",
+                  "options": {
+                    "text": "Storage uses platform-managed keys by default. Choose customer-managed keys when you need control of key lifecycle and protection.",
+                    "link": {
+                      "label": "Microsoft Learn | Azure Storage customer-managed keys",
+                      "uri": "https://learn.microsoft.com/en-us/azure/storage/common/customer-managed-keys-overview"
+                    }
                   }
                 },
                 {
@@ -3068,62 +3115,97 @@
                         "value": "CustomerManagedHSM"
                       }
                     ]
-                  }
+                  },
+                  "toolTip": "Select the key management option for FSLogix Azure Files storage accounts."
                 },
                 {
                   "name": "useExistingEncryptionKv",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Use Existing Encryption Key Vault",
-                  "defaultValue": false,
-                  "toolTip": "Select an existing Encryption Key Vault instead of creating one through Shared Services.",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Key Vault for Encryption Keys",
+                  "defaultValue": "Create a new shared AVD Key Vault",
+                  "toolTip": "Create one Premium vault for new encryption keys and any credentials being stored in a new vault, or select an existing encryption vault. CMK requires one of these choices.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Create a new shared AVD Key Vault",
+                        "value": false
+                      },
+                      {
+                        "label": "Use an existing Key Vault",
+                        "value": true
+                      }
+                    ]
+                  },
                   "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]"
+                },
+                {
+                  "name": "encryptionKeyVaultSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Encryption Key Vault Subscription",
+                  "defaultValue": "[steps('basics').subscription.displayName]",
+                  "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
+                  "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":\"', sub.subscriptionId, '\"}')))]",
+                    "required": true
+                  }
                 },
                 {
                   "name": "existingEncryptionKeyVault",
                   "type": "Microsoft.Solutions.ResourceSelector",
                   "label": "Existing Encryption Key Vault",
                   "resourceType": "Microsoft.KeyVault/vaults",
-                  "toolTip": "Select the existing RBAC-enabled Key Vault used for customer-managed disk and storage encryption keys.",
+                  "toolTip": "Disk CMKs require a vault in the session host region. Storage-only CMKs can use a vault in another region or subscription. HSM-backed keys require Premium.",
                   "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
                   "scope": {
-                    "subscriptionId": "[steps('basics').subscription.subscriptionId]",
-                    "location": "[steps('hosts').location.name]"
+                    "subscriptionId": "[steps('zeroTrust').keyManagement.encryptionKeyVaultSubscription]",
+                    "location": "[if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('hosts').location.name, '')]"
                   },
                   "constraints": {
                     "required": "[steps('zeroTrust').keyManagement.useExistingEncryptionKv]"
                   }
                 },
                 {
-                  "name": "encKvRetentionInDays",
+                  "name": "keyVaultEnablePurgeProtection",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Key Vault Purge Protection",
+                  "defaultValue": true,
+                  "toolTip": "Prevent permanent deletion during retention. Always enabled for a new CMK vault.",
+                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]"
+                },
+                {
+                  "name": "keyVaultRetentionInDays",
                   "type": "Microsoft.Common.Slider",
-                  "label": "Encryption Key Vault Soft Delete Retention (Days)",
+                  "label": "Key Vault Soft Delete Retention (Days)",
                   "defaultValue": 90,
                   "min": 7,
                   "max": 90,
                   "showStepMarkers": false,
-                  "visible": "[and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]"
+                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]",
+                  "toolTip": "Days to retain deleted objects in the new combined vault. Existing vault settings are unchanged."
                 },
                 {
                   "name": "keyExpirationInDays",
                   "type": "Microsoft.Common.Slider",
-                  "label": "Encryption Key Rotation (Days)",
+                  "label": "Encryption Key Rotation (in Days)",
                   "defaultValue": 180,
                   "min": 7,
                   "max": 365,
                   "showStepMarkers": false,
-                  "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]"
+                  "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]",
+                  "toolTip": "Days before a new key version is automatically generated in the Azure Key Vault."
                 }
               ]
             },
             {
               "name": "paasConnectivity",
               "type": "Microsoft.Common.Section",
-              "label": "Deployment-owned PaaS connectivity",
+              "label": "PaaS connectivity",
               "elements": [
                 {
                   "name": "scenario",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Connectivity scenario",
+                  "label": "Storage and Key Vault connectivity scenario",
                   "multiLine": true,
                   "defaultValue": "Private connectivity",
                   "constraints": {
@@ -3135,107 +3217,236 @@
                         "value": "Private"
                       },
                       {
+                        "label": "Public endpoint - restricted access",
+                        "description": "Storage requires selected service-endpoint subnets. Key Vault subnets are optional; none disables Key Vault public access. No new PaaS private endpoints; Backup connectivity is configured separately.",
+                        "value": "Restricted"
+                      },
+                      {
                         "label": "Unrestricted public connectivity",
-                        "description": "Create PaaS resources with unrestricted public access and no private endpoints. Authentication is still required. AVD Private Link is separate.",
+                        "description": "Last resort, not recommended. Enables unrestricted public access on new PaaS resources,  with no Storage or Key Vault private endpoints. Authentication is still required. AVD Private Link is separate.",
                         "value": "Public"
+                      },
+                      {
+                        "value": "Custom",
+                        "description": "Configure Storage, Key Vault, and disk endpoints independently. Starts with private endpoints and disabled public access. Backup and AVD have separate settings.",
+                        "label": "Advanced configuration"
                       }
                     ]
                   }
-                }
-              ]
-            },
-            {
-              "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false)]",
-              "label": "PaaS private endpoint placement",
-              "type": "Microsoft.Common.Section",
-              "elements": [
+                },
+                {
+                  "name": "storagePrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy Storage private endpoints",
+                  "defaultValue": true,
+                  "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')))]"
+                },
+                {
+                  "name": "storagePublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage public network access",
+                  "defaultValue": "Disabled",
+                  "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "value": "Disabled",
+                        "label": "Disabled"
+                      },
+                      {
+                        "value": "EnabledWithRestrictions",
+                        "label": "Enabled with restrictions"
+                      },
+                      {
+                        "value": "Enabled",
+                        "label": "Enabled"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "keyVaultPrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy Key Vault private endpoints",
+                  "defaultValue": true,
+                  "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))]"
+                },
+                {
+                  "name": "keyVaultPublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Key Vault public network access",
+                  "defaultValue": "Disabled",
+                  "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "value": "Disabled",
+                        "label": "Disabled"
+                      },
+                      {
+                        "value": "EnabledWithRestrictions",
+                        "label": "Enabled with restrictions"
+                      },
+                      {
+                        "value": "Enabled",
+                        "label": "Enabled"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "storagePermittedIPs",
+                  "type": "Microsoft.Common.EditableGrid",
+                  "label": "storage permitted IP addresses / CIDRs",
+                  "ariaLabel": "storage permitted IP addresses / CIDRs",
+                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')))]",
+                  "constraints": {
+                    "columns": [
+                      {
+                        "element": {
+                          "type": "Microsoft.Common.TextBox",
+                          "constraints": {
+                            "required": true
+                          }
+                        },
+                        "id": "value",
+                        "header": "IP address or CIDR",
+                        "width": "1fr"
+                      }
+                    ],
+                    "rows": {
+                      "count": {
+                        "min": 0,
+                        "max": 50
+                      }
+                    },
+                    "width": "Full"
+                  }
+                },
+                {
+                  "options": {
+                    "style": "Error",
+                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
+                  },
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), empty(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), if(empty(steps('zeroTrust').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').paasConnectivity.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))), empty(if(empty(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets, (id) => not(empty(id))))))]",
+                  "name": "storageEmptyAllowlistWarning"
+                },
+                {
+                  "name": "keyVaultPermittedIPs",
+                  "type": "Microsoft.Common.EditableGrid",
+                  "label": "keyVault permitted IP addresses / CIDRs",
+                  "ariaLabel": "keyVault permitted IP addresses / CIDRs",
+                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))]",
+                  "constraints": {
+                    "columns": [
+                      {
+                        "element": {
+                          "type": "Microsoft.Common.TextBox",
+                          "constraints": {
+                            "required": true
+                          }
+                        },
+                        "id": "value",
+                        "header": "IP address or CIDR",
+                        "width": "1fr"
+                      }
+                    ],
+                    "rows": {
+                      "count": {
+                        "min": 0,
+                        "max": 50
+                      }
+                    },
+                    "width": "Full"
+                  }
+                },
+                {
+                  "options": {
+                    "style": "Error",
+                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
+                  },
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), empty(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), if(empty(steps('zeroTrust').paasConnectivity.keyVaultPermittedIPs), parse('[]'), filter(map(steps('zeroTrust').paasConnectivity.keyVaultPermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))), empty(if(empty(steps('zeroTrust').paasConnectivity.keyVaultServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').paasConnectivity.keyVaultServiceEndpointSubnets, (id) => not(empty(id))))))]",
+                  "name": "keyVaultEmptyAllowlistWarning"
+                },
                 {
                   "name": "virtualNetwork",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": true,
+                  "visible": "[or(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))))]",
                   "label": "PaaS private endpoint virtual network",
                   "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the Hosts subscription and region', if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name))), 'No virtual networks available in the Hosts subscription and region', if(empty(filter(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => equals(vnet.id, steps('hosts').network.virtualNetwork.id))), first(map(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.name)), steps('hosts').network.virtualNetwork.name)))]",
                   "multiLine": true,
                   "toolTip": "Select a virtual network in the Hosts subscription and region containing the private endpoint subnet.",
                   "constraints": {
-                    "allowedValues": "[if(empty(steps('hosts').network.virtualNetworksApi.value), parse('[{\"label\":\"No virtual networks available in the Hosts subscription and region\",\"value\":{\"id\":\"\",\"name\":\"\"}}]'), if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name))), parse('[{\"label\":\"No virtual networks available in the Hosts subscription and region\",\"value\":{\"id\":\"\",\"name\":\"\"}}]'), map(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}')))))]",
+                    "allowedValues": "[if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name))), parse('[{\"label\":\"No virtual networks available in the Hosts subscription and region\",\"value\":{\"id\":\"\",\"name\":\"\"}}]'), map(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
                     "required": true
                   },
                   "filter": true
                 },
                 {
                   "name": "subnetsApi",
-                  "condition": "[and(or(and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), not(empty(steps('zeroTrust').paasPlacement.virtualNetwork.id)))]",
+                  "condition": "[and(or(and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')))), and(or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))), or(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')))), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), or(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private'))))), not(empty(steps('zeroTrust').paasConnectivity.virtualNetwork.id)))]",
                   "type": "Microsoft.Solutions.ArmApiControl",
                   "request": {
                     "method": "GET",
-                    "path": "[concat(steps('zeroTrust').paasPlacement.virtualNetwork.id, '/subnets?api-version=2022-11-01')]"
+                    "path": "[concat(steps('zeroTrust').paasConnectivity.virtualNetwork.id, '/subnets?api-version=2022-11-01')]"
                   }
                 },
                 {
                   "name": "subnet",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": true,
+                  "visible": "[or(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))))]",
                   "label": "PaaS private endpoint subnet",
                   "toolTip": "Select an existing nondelegated private endpoint subnet.",
                   "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasPlacement.subnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasPlacement.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasPlacement.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.subnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
                     "required": true
                   },
                   "filter": true
                 },
                 {
                   "name": "enablePrivateDNSIntegration",
-                  "type": "Microsoft.Common.OptionsGroup",
+                  "type": "Microsoft.Common.CheckBox",
                   "label": "Integrate private DNS zones",
-                  "defaultValue": "Yes",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Yes",
-                        "value": true
-                      },
-                      {
-                        "label": "No",
-                        "value": false
-                      }
-                    ]
-                  },
-                  "toolTip": "Integrate File, Vault, Blob and Queue zones. Backup private endpoints always require their Backup zone. If disabled, configure the other DNS records through your approved DNS process."
+                  "defaultValue": true,
+                  "toolTip": "Integrate File, Key Vault, Azure Backup, Blob and Queue private DNS zones. When unchecked, manage required DNS records externally; private endpoints are still created.",
+                  "visible": "[or(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))))]"
                 },
                 {
                   "name": "privateDNSZonesSubscription",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Private DNS Zone Subscription",
                   "defaultValue": "[steps('basics').subscription.displayName]",
-                  "toolTip": "Select the subscription containing your Storage, Key Vault and Backup Private DNS zones.",
+                  "toolTip": "Select the subscription containing your Storage, Key Vault and Azure Backup private DNS zones.",
                   "filter": true,
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(empty(steps('basics').subscriptionsApi.value), parse('[{\"label\":\"Select an accessible DNS subscription\",\"value\":\"\"}]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
                   },
-                  "visible": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), or(equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false)]"
+                  "visible": "[if(or(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false)]"
                 },
                 {
                   "name": "privateDNSZonesApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[if(if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), or(equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), not(empty(steps('zeroTrust').paasPlacement.privateDNSZonesSubscription.id)), false)]",
+                  "condition": "[if(if(or(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false), not(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.id)), false)]",
                   "request": {
                     "method": "GET",
-                    "path": "[concat(steps('zeroTrust').paasPlacement.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                    "path": "[concat(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
                   }
                 },
                 {
                   "name": "filePrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false)]",
-                  "label": "Azure Files",
+                  "visible": "[and(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "label": "Storage account (file)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Private DNS Zone for Azure Files.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
+                  "toolTip": "Azure Files. Azure Commercial: privatelink.file.core.windows.net; Azure Government: privatelink.file.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
                   "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "allowedValues": "[if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
                     "required": true
                   },
                   "filter": true
@@ -3243,26 +3454,27 @@
                 {
                   "name": "vaultPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Key Vault private DNS zone",
+                  "label": "Azure Key Vault (vault)",
+                  "toolTip": "Key Vault. Azure Commercial: privatelink.vaultcore.azure.net; Azure Government: privatelink.vaultcore.usgovcloudapi.net. Select the existing zone for the target cloud.",
                   "multiLine": true,
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false)]",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => zone.name))))]",
+                  "visible": "[and(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => zone.name))))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                    "allowedValues": "[if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
                   },
                   "filter": true
                 },
                 {
                   "name": "backupPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), false)]",
-                  "label": "Azure Backup",
+                  "visible": "[and(and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "label": "Azure Backup (AzureBackup)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Geo Specific Private DNS Zone for Azure Backup Storage.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
+                  "toolTip": "Recovery Services vault backup. Azure Commercial: privatelink.{regionCode}.backup.windowsazure.com; Azure Government: privatelink.{regionCode}.backup.windowsazure.us. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
                   "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
                     "required": true
                   },
                   "filter": true
@@ -3270,13 +3482,13 @@
                 {
                   "name": "blobPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false)]",
-                  "label": "Azure Blob Storage",
+                  "visible": "[and(and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "label": "Storage account (blob)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Private DNS Zone for Azure Blob Storage.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
+                  "toolTip": "Blob Storage, also used by Azure Backup and Disk Access. Azure Commercial: privatelink.blob.core.windows.net; Azure Government: privatelink.blob.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
                   "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
                     "required": true
                   },
                   "filter": true
@@ -3284,19 +3496,170 @@
                 {
                   "name": "queuePrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "visible": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false)]",
-                  "label": "Azure Queue Storage",
+                  "visible": "[and(and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "label": "Storage account (queue)",
                   "multiLine": true,
-                  "toolTip": "Select the existing Private DNS Zone for Azure Queue Storage.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
+                  "toolTip": "Queue Storage, also used by Azure Backup. Azure Commercial: privatelink.queue.core.windows.net; Azure Government: privatelink.queue.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
                   "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasPlacement.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
                     "required": false
                   },
                   "filter": true
+                },
+                {
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "loading",
+                  "options": {
+                    "text": "Subnet inventory has not loaded. Check Microsoft.Network read permissions.",
+                    "style": "Warning"
+                  },
+                  "visible": "[and(and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))), not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)))]"
+                },
+                {
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "partial",
+                  "options": {
+                    "text": "Partial subnet inventory. Use a parameter file for later pages or other subscriptions.",
+                    "style": "Warning"
+                  },
+                  "visible": "[and(and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))), not(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.nextLink)))]"
+                },
+                {
+                  "name": "storageServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage access subnets",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Select existing eligible service-endpoint subnets. Required for restricted public access when no IP/CIDR is supplied; this deployment does not modify subnets.",
+                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')))]",
+                  "constraints": {
+                    "required": "[and(and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), empty(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), if(empty(steps('zeroTrust').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').paasConnectivity.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))))]",
+                    "allowedValues": "[map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))]"
+                  }
+                },
+                {
+                  "name": "keyVaultServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Allowed Key Vault client subnets - optional",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Select existing eligible service-endpoint subnets. Required for restricted public access when no IP/CIDR is supplied; this deployment does not modify subnets.",
+                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))]",
+                  "constraints": {
+                    "required": "[and(and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), empty(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), if(empty(steps('zeroTrust').paasConnectivity.keyVaultPermittedIPs), parse('[]'), filter(map(steps('zeroTrust').paasConnectivity.keyVaultPermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]'))))]",
+                    "allowedValues": "[map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.KeyVault')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))]"
+                  }
+                },
+                {
+                  "name": "publicAccessWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Public')]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Unrestricted Storage or Key Vault public access is not recommended. Backup and AVD connectivity are configured separately."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "backupConnectivity",
+              "type": "Microsoft.Common.Section",
+              "label": "Backup connectivity",
+              "elements": [
+                {
+                  "name": "scenario",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Backup connectivity scenario",
+                  "defaultValue": "Private connectivity",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "value": "Private",
+                        "description": "Private endpoint with public access disabled.",
+                        "label": "Private connectivity"
+                      },
+                      {
+                        "value": "Public",
+                        "description": "Public access enabled without a private endpoint; no IP or subnet allowlists are supported.",
+                        "label": "Public connectivity"
+                      },
+                      {
+                        "value": "Custom",
+                        "description": "Independent endpoint and public access settings, initially private.",
+                        "label": "Advanced configuration"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "backupPrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy Backup private endpoint",
+                  "defaultValue": true,
+                  "visible": "[equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom')]"
+                },
+                {
+                  "name": "backupPublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Backup public network access",
+                  "defaultValue": "Disabled",
+                  "visible": "[equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom')]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "value": "Disabled",
+                        "label": "Disabled"
+                      },
+                      {
+                        "value": "Enabled",
+                        "label": "Enabled"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "options": {
+                    "style": "Warning",
+                    "text": "Backup public access is enabled. Recovery Services vaults do not support IP or subnet allowlists. Authentication and authorization still apply."
+                  },
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[equals(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), steps('zeroTrust').backupConnectivity.backupPublicNetworkAccess, if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Public'), 'Enabled', 'Disabled')), 'Enabled')]",
+                  "name": "publicAccessWarning"
                 }
               ],
-              "name": "paasPlacement"
+              "visible": "[and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, equals(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))]"
+            },
+            {
+              "name": "azureMonitor",
+              "type": "Microsoft.Common.Section",
+              "label": "Azure Monitor",
+              "visible": "[and(steps('operationsAndMonitoring').monitoring.enableMonitoring, equals(steps('operationsAndMonitoring').monitoring.source, 'create'))]",
+              "elements": [
+                {
+                  "name": "privateLink",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Attach AVD monitoring resources to an existing Azure Monitor Private Link Scope",
+                  "defaultValue": true,
+                  "toolTip": "The platform must manage AMPLS endpoints, DNS and access modes. Attachment disables workspace ingestion/query and DCE public access. Clear to use public monitoring."
+                },
+                {
+                  "name": "azureMonitorPrivateLinkScope",
+                  "type": "Microsoft.Solutions.ResourceSelector",
+                  "label": "Azure Monitor Private Link Scope",
+                  "resourceType": "Microsoft.Insights/privateLinkScopes",
+                  "visible": "[steps('zeroTrust').azureMonitor.privateLink]",
+                  "constraints": { "required": true }
+                }
+              ]
             },
             {
               "name": "avdPrivateLink",
@@ -3307,7 +3670,7 @@
                   "name": "enablePrivateLink",
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enable AVD Private Link",
-                  "defaultValue": false
+                  "defaultValue": true
                 },
                 {
                   "name": "privateRoutes",
@@ -3389,7 +3752,7 @@
                   "name": "hostPoolPublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Remote Session Connection Public Access",
-                  "defaultValue": "[if(equals(steps('controlPlane').workspace.createOption, 'update'), 'Enabled for clients only', 'Enabled for private and public routes')]",
+                  "defaultValue": "Enabled for clients only",
                   "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
                   "constraints": {
                     "required": true,
@@ -3571,7 +3934,7 @@
                   "name": "privateDNSZonesSubscription",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Private DNS Zone Subscription",
-                  "defaultValue": "[if(if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), or(equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), if(empty(steps('zeroTrust').paasPlacement.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName, steps('zeroTrust').paasPlacement.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName)]",
+                  "defaultValue": "[if(if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false), if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName, steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName)]",
                   "toolTip": "Select the subscription containing your AVD Private Link Private DNS zones. Defaults to the PaaS DNS subscription.",
                   "filter": true,
                   "constraints": {
@@ -3592,11 +3955,11 @@
                 {
                   "name": "avdPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "AVD Connection and Feed Private DNS Zone",
-                  "toolTip": "Used for remote session connections and, when selected, workspace feed downloads. Initial discovery uses the separate Global Feed Private DNS Zone.",
+                  "label": "Azure Virtual Desktop (connection / feed)",
+                  "toolTip": "AVD connection and workspace feed. Azure Commercial: privatelink.wvd.microsoft.com; Azure Government: privatelink.wvd.azure.us. Select the existing zone for the target cloud.",
                   "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => zone.name))))]",
                   "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "allowedValues": "[if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
                     "required": true
                   },
                   "filter": true,
@@ -3605,7 +3968,8 @@
                 {
                   "name": "globalFeedPrivateDnsZone",
                   "type": "Microsoft.Common.DropDown",
-                  "label": "Global Feed Private DNS Zone",
+                  "label": "Azure Virtual Desktop (global)",
+                  "toolTip": "AVD initial feed discovery. Azure Commercial: privatelink-global.wvd.microsoft.com; Azure Government: privatelink-global.wvd.azure.us. Select the existing zone for the target cloud.",
                   "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => zone.name))))]",
                   "constraints": {
                     "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
@@ -3629,6 +3993,22 @@
                   "defaultValue": true
                 }
               ]
+            },
+            {
+              "name": "serviceEndpointVirtualNetworksApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2024-05-01')]",
+                "transforms": {
+                  "loaded": "`true`",
+                  "vnets": "sort_by(value, &name)",
+                  "subnets": "sort_by(value, &name)[].properties.subnets[]",
+                  "vnetRegions": "join('|', value[].join('=', [id, location]))",
+                  "nextLink": "nextLink"
+                }
+              }
             }
           ]
         },
@@ -3963,6 +4343,22 @@
               "type": "Microsoft.Common.Section",
               "label": "Naming Convention",
               "elements": [
+                {
+                  "name": "keyVaultNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "AVD Key Vault Name Override",
+                  "placeholder": "e.g. kv-avd-a1b2c3-use2",
+                  "toolTip": "Complete name for the new combined Premium AVD vault. Empty uses the naming convention.",
+                  "constraints": {
+                    "required": false,
+                    "validations": [
+                      {
+                        "regex": "^(?!.*--)[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$",
+                        "message": "Use 3-24 letters, digits, or hyphens, starting with a letter and ending with a letter or digit; no consecutive hyphens."
+                      }
+                    ]
+                  }
+                },
                 {
                   "name": "description",
                   "type": "Microsoft.Common.TextBlock",
@@ -4688,13 +5084,15 @@
         "deploymentVirtualMachineSize": "[steps('operationsAndMonitoring').deploymentVm.size]",
         "domainJoinDeploymentVirtualMachine": "[and(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, startsWith(steps('profiles').storage.service, 'AzureNetAppFiles')), true, steps('operationsAndMonitoring').deploymentVm.domainJoin))]",
         "enableMonitoring": "[steps('operationsAndMonitoring').monitoring.enableMonitoring]",
+        "azureMonitorPrivateLinkScopeResourceId": "[if(and(steps('operationsAndMonitoring').monitoring.enableMonitoring, equals(steps('operationsAndMonitoring').monitoring.source, 'create'), steps('zeroTrust').azureMonitor.privateLink), steps('zeroTrust').azureMonitor.azureMonitorPrivateLinkScope.id, '')]",
         "logAnalyticsWorkspaceResourceId": "[if(and(steps('operationsAndMonitoring').monitoring.enableMonitoring, equals(steps('operationsAndMonitoring').monitoring.source, 'existing'), not(empty(steps('operationsAndMonitoring').monitoring.logAnalyticsWorkspace))), steps('operationsAndMonitoring').monitoring.logAnalyticsWorkspace.id, '')]",
         "dataCollectionRuleResourceId": "[if(and(steps('operationsAndMonitoring').monitoring.enableMonitoring, equals(steps('operationsAndMonitoring').monitoring.source, 'existing')), steps('operationsAndMonitoring').monitoring.dataCollectionRule, '')]",
         "dataCollectionEndpointResourceId": "[if(and(steps('operationsAndMonitoring').monitoring.enableMonitoring, equals(steps('operationsAndMonitoring').monitoring.source, 'existing'), not(empty(steps('operationsAndMonitoring').monitoring.dataCollectionEndpoint))), steps('operationsAndMonitoring').monitoring.dataCollectionEndpoint, '')]",
         "deployDiskEncryptionSet": "[contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged')]",
         "diskEncryptionSetResourceId": "",
         "encryptionKeyVaultResourceId": "[if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')]",
-        "encryptionKeyVaultRetentionInDays": "[if(and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))), steps('zeroTrust').keyManagement.encKvRetentionInDays, 90)]",
+        "keyVaultEnablePurgeProtection": "[steps('zeroTrust').keyManagement.keyVaultEnablePurgeProtection]",
+        "keyVaultRetentionInDays": "[steps('zeroTrust').keyManagement.keyVaultRetentionInDays]",
         "keyManagementDisks": "[if(equals(steps('hosts').security.securityType, 'ConfidentialVM'), 'CustomerManagedHSM', if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManagedHSM'))]",
         "disableManagedDiskPublicNetworkAccess": "[steps('zeroTrust').managedDiskNetworkAccess.disablePublicNetworkAccess]",
         "artifactsContainerUri": "[if(steps('hosts').customizations.enableCustomizations, concat(steps('hosts').customizations.storageAccount.blobEndpoint, steps('hosts').customizations.container), '')]",
@@ -4707,22 +5105,32 @@
         "deleteOriginalVm": "[if(equals(steps('hosts').availability.option, 'AvailabilitySets'), true, steps('operationsAndMonitoring').updates.deleteOriginalVm)]",
         "failedSessionHostCleanupPolicy": "[steps('operationsAndMonitoring').updates.failedSessionHostCleanupPolicy]",
         "namingConvention": "[parse(concat('{\"components\":[\"', steps('tagsAndNaming').naming.component1, '\",\"', if(empty(steps('tagsAndNaming').naming.component2), 'none', steps('tagsAndNaming').naming.component2), '\",\"', if(empty(steps('tagsAndNaming').naming.component3), 'none', steps('tagsAndNaming').naming.component3), '\",\"', if(empty(steps('tagsAndNaming').naming.component4), 'none', steps('tagsAndNaming').naming.component4), '\",\"', if(empty(steps('tagsAndNaming').naming.component5), 'none', steps('tagsAndNaming').naming.component5), '\",\"', if(empty(steps('tagsAndNaming').naming.component6), 'none', steps('tagsAndNaming').naming.component6), '\"],\"delimiter\":\"', steps('tagsAndNaming').naming.delimiter, '\",\"freeform1\":\"', if(empty(steps('tagsAndNaming').naming.freeform1Value), '', steps('tagsAndNaming').naming.freeform1Value), '\",\"environment\":\"', if(empty(steps('tagsAndNaming').naming.environmentValue), '', steps('tagsAndNaming').naming.environmentValue), '\",\"freeform2\":\"', if(empty(steps('tagsAndNaming').naming.freeform2Value), '', steps('tagsAndNaming').naming.freeform2Value), '\",\"workload\":\"', if(empty(steps('tagsAndNaming').naming.workloadValue), '', steps('tagsAndNaming').naming.workloadValue), '\",\"vmsLocationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.vmsLocationAbbreviationOverride), '', steps('tagsAndNaming').naming.vmsLocationAbbreviationOverride), '\",\"cpLocationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.cpLocationAbbreviationOverride), '', steps('tagsAndNaming').naming.cpLocationAbbreviationOverride), '\",\"resourceTypeCodes\":', if(steps('tagsAndNaming').naming.customizeAbbreviations, concat('{\"resourceGroups\":\"', steps('tagsAndNaming').naming.rtCodeRg, '\",\"hostPools\":\"', steps('tagsAndNaming').naming.rtCodeHp, '\",\"desktopApplicationGroups\":\"', steps('tagsAndNaming').naming.rtCodeDag, '\",\"workspaces\":\"', steps('tagsAndNaming').naming.rtCodeWs, '\",\"scalingPlans\":\"', steps('tagsAndNaming').naming.rtCodeSp, '\",\"diskEncryptionSets\":\"', steps('tagsAndNaming').naming.rtCodeDes, '\",\"storageAccounts\":\"', steps('tagsAndNaming').naming.rtCodeSa, '\",\"netAppAccounts\":\"', steps('tagsAndNaming').naming.rtCodeNaa, '\",\"netAppCapacityPools\":\"', steps('tagsAndNaming').naming.rtCodeNacp, '\",\"userAssignedIdentities\":\"', steps('tagsAndNaming').naming.rtCodeUai, '\",\"privateEndpoints\":\"', steps('tagsAndNaming').naming.rtCodePe, '\",\"networkInterfaces\":\"', steps('tagsAndNaming').naming.rtCodeNic, '\"}'), '{}'), '}'))]",
+        "keyVaultNameOverride": "[if(empty(steps('tagsAndNaming').naming.keyVaultNameOverride), '', steps('tagsAndNaming').naming.keyVaultNameOverride)]",
         "tags": "[steps('tagsAndNaming').tags.tags]",
-        "paasPublicNetworkAccess": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled')]",
+        "storagePublicNetworkAccess": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')))]",
+        "keyVaultPublicNetworkAccess": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')))]",
+        "backupPublicNetworkAccess": "[if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), steps('zeroTrust').backupConnectivity.backupPublicNetworkAccess, if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))]",
+        "storagePermittedIPs": "[if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), if(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions')), if(empty(steps('zeroTrust').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('zeroTrust').paasConnectivity.storagePermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]')), parse('[]'))]",
+        "keyVaultPermittedIPs": "[if(or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))), if(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions')), if(empty(steps('zeroTrust').paasConnectivity.keyVaultPermittedIPs), parse('[]'), filter(map(steps('zeroTrust').paasConnectivity.keyVaultPermittedIPs, (item) => item.value), (ip) => not(empty(ip)))), parse('[]')), parse('[]'))]",
         "deployPrivateEndpoints": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')]",
-        "fslogixPrivateEndpoint": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')]",
-        "operationsPrivateEndpointSubnetResourceId": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), if(empty(steps('zeroTrust').paasPlacement.subnet.id), '', steps('zeroTrust').paasPlacement.subnet.id), '')]",
-        "fslogixPrivateEndpointSubnetResourceId": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), false), if(empty(steps('zeroTrust').paasPlacement.subnet.id), '', steps('zeroTrust').paasPlacement.subnet.id), '')]",
-        "azureFilePrivateDnsZoneResourceId": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false), if(empty(steps('zeroTrust').paasPlacement.filePrivateDnsZone), '', steps('zeroTrust').paasPlacement.filePrivateDnsZone), '')]",
-        "azureKeyVaultPrivateDnsZoneResourceId": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(or(empty(if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')), and(or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged'), 'CustomerManaged')), empty(if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')), empty(if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')))), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false), if(empty(steps('zeroTrust').paasPlacement.vaultPrivateDnsZone), '', steps('zeroTrust').paasPlacement.vaultPrivateDnsZone), '')]",
-        "azureBackupPrivateDnsZoneResourceId": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), false), if(empty(steps('zeroTrust').paasPlacement.backupPrivateDnsZone), '', steps('zeroTrust').paasPlacement.backupPrivateDnsZone), '')]",
-        "azureBlobPrivateDnsZoneResourceId": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false), if(empty(steps('zeroTrust').paasPlacement.blobPrivateDnsZone), '', steps('zeroTrust').paasPlacement.blobPrivateDnsZone), '')]",
-        "azureQueuePrivateDnsZoneResourceId": "[if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), equals(steps('zeroTrust').paasPlacement.enablePrivateDNSIntegration, true)), false), if(empty(steps('zeroTrust').paasPlacement.queuePrivateDnsZone), '', steps('zeroTrust').paasPlacement.queuePrivateDnsZone), '')]",
+        "fslogixPrivateEndpoint": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]",
+        "operationsPrivateEndpointSubnetResourceId": "[if(or(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)))), if(empty(steps('zeroTrust').paasConnectivity.subnet.id), '', steps('zeroTrust').paasConnectivity.subnet.id), '')]",
+        "fslogixPrivateEndpointSubnetResourceId": "[if(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), if(empty(steps('zeroTrust').paasConnectivity.subnet.id), '', steps('zeroTrust').paasConnectivity.subnet.id), '')]",
+        "azureFilePrivateDnsZoneResourceId": "[if(and(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.storagePrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.filePrivateDnsZone), '', steps('zeroTrust').paasConnectivity.filePrivateDnsZone), '')]",
+        "azureKeyVaultPrivateDnsZoneResourceId": "[if(and(and(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.vaultPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.vaultPrivateDnsZone), '')]",
+        "azureBackupPrivateDnsZoneResourceId": "[if(and(and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.backupPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.backupPrivateDnsZone), '')]",
+        "backupPrivateDnsZoneIntegration": "[equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)]",
+        "azureBlobPrivateDnsZoneResourceId": "[if(and(and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.blobPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.blobPrivateDnsZone), '')]",
+        "azureQueuePrivateDnsZoneResourceId": "[if(and(and(if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private')), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.queuePrivateDnsZone), '', steps('zeroTrust').paasConnectivity.queuePrivateDnsZone), '')]",
         "hostPoolPrivateEndpointSubnetResourceId": "[if(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), if(empty(steps('zeroTrust').avdPrivateLink.hostpoolSubnet.id), '', steps('zeroTrust').avdPrivateLink.hostpoolSubnet.id), '')]",
         "workspaceFeedPrivateEndpointSubnetResourceId": "[if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool'))), if(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnet.id), '', steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnet.id), '')]",
         "globalFeedPrivateEndpointSubnetResourceId": "[if(if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false), if(empty(steps('zeroTrust').avdPrivateLink.globalFeedSubnet.id), '', steps('zeroTrust').avdPrivateLink.globalFeedSubnet.id), '')]",
         "avdPrivateDnsZoneResourceId": "[if(and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration), if(empty(steps('zeroTrust').avdPrivateLink.avdPrivateDnsZone), '', steps('zeroTrust').avdPrivateLink.avdPrivateDnsZone), '')]",
-        "globalFeedPrivateDnsZoneResourceId": "[if(if(and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false), if(empty(steps('zeroTrust').avdPrivateLink.globalFeedPrivateDnsZone), '', steps('zeroTrust').avdPrivateLink.globalFeedPrivateDnsZone), '')]"
+        "globalFeedPrivateDnsZoneResourceId": "[if(if(and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false), if(empty(steps('zeroTrust').avdPrivateLink.globalFeedPrivateDnsZone), '', steps('zeroTrust').avdPrivateLink.globalFeedPrivateDnsZone), '')]",
+        "storageServiceEndpointSubnetResourceIds": "[if(and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), if(empty(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
+        "keyVaultServiceEndpointSubnetResourceIds": "[if(and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled'))), 'EnabledWithRestrictions'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), if(empty(steps('zeroTrust').paasConnectivity.keyVaultServiceEndpointSubnets), parse('[]'), filter(steps('zeroTrust').paasConnectivity.keyVaultServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
+        "keyVaultPrivateEndpoint": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').paasConnectivity.keyVaultPrivateEndpoint, true), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))]",
+        "backupPrivateEndpoint": "[if(equals(steps('zeroTrust').backupConnectivity.scenario, 'Custom'), equals(steps('zeroTrust').backupConnectivity.backupPrivateEndpoint, true), equals(steps('zeroTrust').backupConnectivity.scenario, 'Private'))]"
       },
       "kind": "Subscription",
       "location": "[steps('hosts').location.name]",

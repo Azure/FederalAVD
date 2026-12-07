@@ -228,14 +228,14 @@ Describe 'AVD workspace ownership contract' {
         $standardBicep | Should -Not -Match 'hostPoolCore\.bicep'
         $standardBicep | Should -Match "module controlPlane 'modules/control-plane/controlPlane.bicep'"
         $standardBicep | Should -Match "module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep'"
-        $standardBicep | Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
+        $standardBicep | Should -Match "module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
         $standardBicep | Should -Match "module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep'"
         $standardBicep | Should -Match "module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep'"
         $automatedBicep | Should -Not -Match "module sharedServices '../sharedServices/sharedServices.bicep'"
         $automatedBicep | Should -Not -Match 'automatedHostPoolCore\.bicep'
         $automatedBicep | Should -Match "module controlPlane 'modules/controlPlane.bicep'"
         $automatedBicep | Should -Match "module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep'"
-        $automatedBicep | Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
+        $automatedBicep | Should -Match "module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
         $automatedBicep | Should -Match "module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep'"
         $automatedBicep | Should -Match "module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep'"
     }
@@ -257,44 +257,39 @@ Describe 'AVD workspace ownership contract' {
 
     It 'keeps Shared Services backup PEs independent of new Key Vault PEs' {
         $standardBicep | Should -Match 'var sharedPrivateEndpoint = backupPrivateEndpoint && deploySharedFilesBackup'
-        $automatedBicep | Should -Match 'var backupPrivateEndpoint = deploySharedFilesBackup && deployPrivateEndpoints'
+        $automatedBicep | Should -Match 'var effectiveBackupPrivateEndpoint = deploySharedFilesBackup && backupPrivateEndpoint'
         $standardBicep | Should -Match 'privateEndpoint: sharedPrivateEndpoint'
-        $automatedBicep | Should -Match 'privateEndpoint: backupPrivateEndpoint'
+        $automatedBicep | Should -Match 'privateEndpoint: effectiveBackupPrivateEndpoint'
         $standardBicep | Should -Match 'privateEndpoint: keyVaultPrivateEndpoint'
-        $automatedBicep | Should -Match 'privateEndpoint: keyVaultPrivateEndpoint'
+        $automatedBicep | Should -Match 'keyVaultPrivateEndpoint: effectiveKeyVaultPrivateEndpoint'
     }
 
     It 'skips the shared Key Vault orchestration when both vaults are existing or unnecessary' {
-        $standardBicep |
-            Should -Match 'var deploySharedKeyVaults = deploySecretsKeyVault \|\| deploySharedEncryptionKeyVault'
-        $automatedBicep |
-            Should -Match 'var deploySharedKeyVaults = deploySharedSecretsKeyVault \|\| deploySharedEncryptionKeyVault'
         foreach ($orchestrator in @($standardBicep, $automatedBicep)) {
             $orchestrator |
-                Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults\.bicep' = if \(deploySharedKeyVaults\)"
+                Should -Match 'var keyVaultDeployment = resolveKeyVaultDeployment\('
             $orchestrator |
-                Should -Match 'sharedKeyVaults!\.outputs\.secretsKeyVaultResourceId'
+                Should -Match "module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults\.bicep' = if \(createKeyVault\)"
             $orchestrator |
-                Should -Match 'sharedKeyVaults!\.outputs\.encryptionKeyVaultResourceId'
+                Should -Match 'sharedKeyVault!\.outputs\.keyVaultResourceId'
+            $orchestrator | Should -Match 'var createKeyVault = keyVaultDeployment\.createKeyVault'
         }
     }
 
     It 'keeps module outputs out of existing Key Vault resource identities' {
         $standardBicep |
-            Should -Match 'var existingKeyVaultResourceIds = union\('
-        $standardBicep |
-            Should -Match "resource existingKeyVaults '.+' existing = \["
+            Should -Match "resource existingCredentialsKeyVault '.+' existing = if \(!empty\(existingCredentialsKeyVaultResourceId\)\)"
 
-        foreach ($resourceName in @('existingKeyVaults')) {
+        foreach ($resourceName in @('existingCredentialsKeyVault')) {
             $resource = $standardTemplate.resources.$resourceName
-            ($resource.condition | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
-            ($resource.subscriptionId | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
-            ($resource.resourceGroup | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
-            ($resource.name | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
+            ($resource.condition | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
+            ($resource.subscriptionId | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
+            ($resource.resourceGroup | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
+            ($resource.name | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
         }
     }
 
-    It 'uses an empty-safe vault collection dependency for <ModuleName>' -TestCases @(
+    It 'does not emit indexed vault dependencies for <ModuleName>' -TestCases @(
         @{ ModuleName = 'cvmDiskCmk' }
         @{ ModuleName = 'fslogix' }
         @{ ModuleName = 'sessionHosts' }
@@ -302,8 +297,8 @@ Describe 'AVD workspace ownership contract' {
         param($ModuleName)
 
         $dependencies = $standardTemplate.resources.$ModuleName.dependsOn
-        $dependencies | Should -Contain 'existingKeyVaults'
-        ($dependencies -join "`n") | Should -Not -Match 'existingKeyVaults\['
+        ($dependencies -join "`n") | Should -Not -Match 'existingKeyVaults'
+        $dependencies | Should -Contain 'sharedKeyVault'
     }
 
     It 'keeps shared workspace and feed endpoint deployment out of both cores' {
@@ -428,26 +423,26 @@ Describe 'Standard host-pool Private DNS visibility' {
             @{ Zone = 'blobPrivateDnsZone'; Key = 'azureBlobPrivateDnsZoneResourceId' }
             @{ Zone = 'queuePrivateDnsZone'; Key = 'azureQueuePrivateDnsZoneResourceId' }
         )) {
-            $section = $zeroTrust.elements | Where-Object name -eq paasPlacement
+            $section = $zeroTrust.elements | Where-Object name -eq paasConnectivity
             @($section.elements | Where-Object name -eq $pair.Zone).Count | Should -Be 1
             $form.view.outputs.parameters.($pair.Key) |
-                Should -Match "paasPlacement\.$($pair.Zone)"
+                Should -Match "paasConnectivity\.$($pair.Zone)"
             $section.visible | Should -Not -Match 'avdPrivateLink'
         }
     }
 
-    It 'keeps mandatory Backup DNS and optional Queue separate from optional shared Blob integration' {
-        $backup = $zeroTrust.elements | Where-Object name -eq paasPlacement
+    It 'gates Backup, Queue and Blob DNS with the shared integration checkbox' {
+        $backup = $zeroTrust.elements | Where-Object name -eq paasConnectivity
         $mandatory = $backup.elements | Where-Object name -eq backupPrivateDnsZone
         $mandatory.constraints.required | Should -BeTrue
-        $mandatory.visible | Should -Not -Match 'enablePrivateDNSIntegration'
-        ($backup.elements | Where-Object name -eq queuePrivateDnsZone).visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
-        ($backup.elements | Where-Object name -eq blobPrivateDnsZone).visible | Should -Match 'paasPlacement\.enablePrivateDNSIntegration'
+        $mandatory.visible | Should -Match 'enablePrivateDNSIntegration'
+        ($backup.elements | Where-Object name -eq queuePrivateDnsZone).visible | Should -Match 'paasConnectivity\.enablePrivateDNSIntegration'
+        ($backup.elements | Where-Object name -eq blobPrivateDnsZone).visible | Should -Match 'paasConnectivity\.enablePrivateDNSIntegration'
         Get-Content -LiteralPath $standardBicepPath -Raw | Should -Match 'var blobPrivateDnsZoneResourceId = azureBlobPrivateDnsZoneResourceId'
     }
 
     It 'keeps placement sections flat and rejects removed topology references' {
-        foreach ($section in $zeroTrust.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+        foreach ($section in $zeroTrust.elements | Where-Object name -match 'Networking$|^paasConnectivity$') {
             $section.elements.type | Should -Not -Contain 'Microsoft.Common.Section'
         }
         $raw = $form | ConvertTo-Json -Depth 100
@@ -506,11 +501,12 @@ Describe 'Common host-pool UI form behavior' {
     It 'groups common PaaS placement before independent AVD Private Link in both forms' {
     foreach ($current in @($standardForm, $automatedForm)) {
         $names = @(($current.view.properties.steps | Where-Object name -eq zeroTrust).elements.name)
-        foreach ($section in @('paasConnectivity', 'paasPlacement')) {
+        foreach ($section in @('paasConnectivity')) {
             $index = [array]::IndexOf($names, $section)
             $index | Should -BeGreaterOrEqual 0
             $index | Should -BeLessThan ([array]::IndexOf($names, 'avdPrivateLink'))
         }
+        $names | Should -Not -Contain 'paasPlacement'
     }
 }
 
@@ -520,14 +516,14 @@ Describe 'Common host-pool UI form behavior' {
             @{ Form = $automatedForm; Connection = 'avdPrivateDnsZone'; PaaSDnsLabel = 'Integrate private DNS zones'; Output = $automatedForm.view.outputs.parameters.avdPrivateDnsZoneResourceId; SubscriptionStep = 'zeroTrust'; SubscriptionControls = @('avdPrivateLink', 'privateDNSZonesSubscription') }
         )) {
             $zeroTrust = $case.Form.view.properties.steps | Where-Object name -eq 'zeroTrust'
-            $paas = $zeroTrust.elements | Where-Object name -eq 'paasPlacement'
+            $paas = $zeroTrust.elements | Where-Object name -eq 'paasConnectivity'
             $avd = $zeroTrust.elements | Where-Object name -eq 'avdPrivateLink'
             ($paas.elements | Where-Object name -eq 'enablePrivateDNSIntegration').label |
                 Should -Be $case.PaaSDnsLabel
             ($avd.elements | Where-Object name -eq 'enablePrivateDNSIntegration').label |
                 Should -Be 'Enable AVD Private DNS Zone Integration'
             $connection = $avd.elements | Where-Object name -eq $case.Connection
-            $connection.label | Should -Be 'AVD Connection and Feed Private DNS Zone'
+            $connection.label | Should -Be 'Azure Virtual Desktop (connection / feed)'
             $condition = $connection.visible.Substring(1, $connection.visible.Length - 2)
             $case.Output |
                 Should -Be "[if($condition, if(empty(steps('zeroTrust').avdPrivateLink.$($case.Connection)), '', steps('zeroTrust').avdPrivateLink.$($case.Connection)), '')]"
@@ -548,7 +544,7 @@ Describe 'Common host-pool UI form behavior' {
     It 'gates subnet discovery together with each placement selector' {
     $formToCheck = if ($standardForm) { $standardForm } else { $form }
     $zero = $formToCheck.view.properties.steps | Where-Object name -eq zeroTrust
-    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasPlacement$') {
+    foreach ($section in $zero.elements | Where-Object name -match 'Networking$|^paasConnectivity$') {
         $api = $section.elements | Where-Object name -eq subnetsApi
         $selector = $section.elements | Where-Object name -eq virtualNetwork
         $api | Should -Not -BeNullOrEmpty
@@ -804,17 +800,22 @@ Describe 'Host-pool workspace-dependent Private Link defaults' {
 
         It 'uses exact display labels for existing and new workspace defaults' {
             $routes.defaultValue | Should -Be "[if(equals(steps('controlPlane').workspace.createOption, 'update'), '$($case.ExistingRouteLabel)', '$($case.NewRouteLabel)')]"
-            $access.defaultValue | Should -Be "[if(equals(steps('controlPlane').workspace.createOption, 'update'), '$($case.ExistingAccessLabel)', '$($case.NewAccessLabel)')]"
+            $access.defaultValue | Should -Be $case.ExistingAccessLabel
+            ($access.constraints.allowedValues | Where-Object label -CEQ $access.defaultValue).value | Should -Be 'EnabledForClientsOnly'
+            $feedAccessName = if ($case.Directory -eq 'hostpools') { 'feedWorkspacePublicNetworkAccess' } else { 'workspacePublicNetworkAccess' }
+            $feedAccess = $privateLink.elements | Where-Object name -eq $feedAccessName
+            ($feedAccess.constraints.allowedValues | Where-Object label -CEQ $feedAccess.defaultValue).value | Should -Be 'Enabled'
+            ($privateLink.elements | Where-Object name -eq enablePrivateLink).defaultValue | Should -BeTrue
         }
 
-        It 'maps existing workspace defaults to remote sessions and clients-only access' {
+        It 'maps existing workspace routes to remote sessions and retains clients-only access as an explicit choice' {
             @($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingRouteLabel }).Count | Should -Be 1
             @($access.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingAccessLabel }).Count | Should -Be 1
             ($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingRouteLabel }).value | Should -Be 'HostPool'
             ($access.constraints.allowedValues | Where-Object { $_.label -ceq $case.ExistingAccessLabel }).value | Should -Be 'EnabledForClientsOnly'
         }
 
-        It 'maps new workspace defaults to feed and remote sessions with unchanged public access' {
+        It 'maps new workspace routes to feed and remote sessions and retains public access as an explicit choice' {
             @($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.NewRouteLabel }).Count | Should -Be 1
             @($access.constraints.allowedValues | Where-Object { $_.label -ceq $case.NewAccessLabel }).Count | Should -Be 1
             ($routes.constraints.allowedValues | Where-Object { $_.label -ceq $case.NewRouteLabel }).value | Should -Be 'FeedAndHostPool'
@@ -826,6 +827,14 @@ Describe 'Host-pool workspace-dependent Private Link defaults' {
             ($routes.constraints.allowedValues.value | Sort-Object) -join ',' | Should -Be 'All,FeedAndHostPool,HostPool'
             @($access.constraints.allowedValues).Count | Should -Be 3
             ($access.constraints.allowedValues.value | Sort-Object) -join ',' | Should -Be 'Disabled,Enabled,EnabledForClientsOnly'
+        }
+
+        It 'keeps parameter-file defaults aligned with public clients and private session hosts' {
+            $entryName = if ($case.Directory -eq 'hostpools') { 'hostpool' } else { 'automatedHostPool' }
+            $templatePath = Join-Path (Split-Path -Parent $formPath) "$entryName.json"
+            $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
+            $template.parameters.hostPoolPublicNetworkAccess.defaultValue | Should -Be "[if(equals(parameters('avdPrivateLinkPrivateRoutes'), 'None'), 'Enabled', 'EnabledForClientsOnly')]"
+            $template.parameters.workspaceFeedPublicNetworkAccess.defaultValue | Should -Be 'Enabled'
         }
 
         It 'preserves explicit selections and the Private Link-disabled output behavior' {

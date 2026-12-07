@@ -261,7 +261,7 @@ request.
 ### Scaling Plan Exclusion Contract
 
 If autoscale is enabled for the host pool, its scaling plan's **Exclusion tag** must match
-SHR's `tagScalingPlanExclusionTag` (Function App setting `Tag_ScalingPlanExclusionTag`).
+SHR's `tagScalingPlanExclusion` (Function App setting `Tag_ScalingPlanExclusionTag`).
 The default tag name is `ScalingPlanExclusion`; `SessionHostReplacer` is the VM tag's
 ownership value, not the name to enter in the scaling plan.
 
@@ -559,111 +559,220 @@ Microsoft documents that [PowerShell 7.6 requires .NET 10](https://learn.microso
 
 Networking intent uses three sealed object parameters, each defaulting to `{}`:
 
-- `functionAppNetworkingConfig`: common `publicNetworkAccess` and `privateEndpoint` defaults, with
+- `infrastructureNetworkingConfig`: common `publicNetworkAccess` and `privateEndpoint` defaults, with
   independent `storage` and `functionApp` overrides. Each family supports its own
   `permittedIPs` and `serviceEndpointSubnetResourceIds`; lists are never merged.
-- `privateEndpointSubnetResourceIds.sharedResources`: one existing nondelegated subnet
-  for all selected runtime Storage and app private endpoints.
+- `privateEndpointSubnetResourceIds.storage` and `.functionApp`: independent existing
+  nondelegated subnets for runtime Storage and app private endpoints.
 - `privateDnsZoneResourceIds`: only `blob`, `table`, and `websites` are supported. Queue
   storage is disabled. Empty DNS IDs require approved external DNS, not public fallback.
 
-**Parameter-name migration:** replace `paasNetworking` with
-`functionAppNetworkingConfig` in ARM/Bicep parameter files and module calls. Preserve
-the entire grouped value; the subnet and DNS object names, defaults, and networking
-behavior are unchanged. The old parameter name is not accepted. This deployment-input
+**Parameter-name migration:** replace `paasNetworking` or `functionAppNetworkingConfig` with
+`infrastructureNetworkingConfig` in ARM/Bicep parameter files and module calls. Preserve
+the entire grouped value; the outer subnet and DNS object parameter names are unchanged.
+The endpoint placement keys have changed as described below. The old parameter name is not accepted. This deployment-input
 rename does not change runtime app settings or continuation/recovery state.
 
-The Portal provides four scenarios:
+Other SHR deployment inputs now identify their resource or purpose explicitly:
 
-The main-style networking layout uses one VNet selector, separate delegated outbound
-and nondelegated private-endpoint subnet selectors, and one Private DNS block for
-Blob, Table, and Function App zones. The DNS integration switch and subscription are
-shared by selected private endpoints. Native Boolean checkboxes replace Yes/No
-option groups; unchecking DNS integration shows the external-DNS warning.
-Private runtime Storage always requires the outbound subnet, even when the optional
-integration switch is off. Required selectors and backend validation replace
-read-only prerequisite fields. Custom retains independent Storage and app public/PE
-choices; existing API/CLI inputs still support separately owned VNet and DNS resources.
-Each family's public IP and subnet selectors appear immediately after its public-access
-controls, rather than below the private DNS block.
-
-**Checkbox schema/runtime discrepancy:** the four networking switches intentionally
-retain `defaultValue: true`, matching the main-branch layout. Microsoft's published
-[CheckBox reference](https://learn.microsoft.com/azure/azure-resource-manager/managed-applications/microsoft-common-checkbox)
-and Form View schema do not declare this property, so strict schema validation rejects
-these defaults. The live Portal sandbox honors the checked default; DNS integration
-was verified checked initially, with its warning hidden, and unchecking it hid the DNS
-selectors and displayed the warning. This is an intentional compatibility exception,
-not a schema-validation pass. Recheck defaults and toggles after Portal changes.
-
-Grouped networking, subnet, and DNS outputs use `parse(concat(...))` with serialized
-JSON values. Object-literal lambda bodies (`=> {...}`) are rejected by the Portal
-sandbox even when an offline expression evaluator accepts them. Reload the current
-form or republish the Template Spec after updating it; verify all four scenarios
-and the exported parameter objects in the live sandbox.
-
-| Scenario | Runtime Storage | Function App and SCM |
+| Previous parameter | Current parameter | Scope |
 | --- | --- | --- |
-| Private connectivity (default) | Public disabled, private endpoints | Public disabled, private endpoint |
-| Public endpoint - restricted access | Public restricted, no private endpoints; explicit runtime sources | Public restricted, no private endpoint; explicit operator sources |
-| Public endpoint - unrestricted access | Public enabled, no private endpoints | Public enabled, no private endpoint |
-| Advanced configuration | Initially private endpoints plus restricted public access; independent settings | Initially private endpoint plus restricted public IP/CIDR access; independent settings |
+| `zoneRedundant` | `appServicePlanZoneRedundant` | New App Service plan only |
+| `privateLinkScopeResourceId` | `azureMonitorPrivateLinkScopeResourceId` | Azure Monitor Private Link Scope for Application Insights |
+| `tagScalingPlanExclusionTag` | `tagScalingPlanExclusion` | Scaling-plan exclusion tag name; the runtime setting remains `Tag_ScalingPlanExclusionTag` |
 
-Omitted backend defaults are public access `Disabled` and private endpoints `true`.
-The shared connectivity selector appears first, followed by outbound integration, the VNet,
-and applicable outbound/private-endpoint subnet and DNS selections. Private connectivity
-requires outbound integration; public scenarios retain the default-enabled optional integration
-choice. Network placement is selected before configuring service access.
-**Runtime Storage Network Access** and
-**Function App Network Access** each combine the conditional private-endpoint choice,
-public-access mode, and allowed IP/subnet sources without separate Private/Public/Source headings.
-Outbound integration remains separate. **Shared Private Endpoint Placement** combines the
-single private-endpoint subnet and DNS controls; the same VNet also supplies the distinct
-outbound integration subnet.
-Portal restricted access requires at least one usable IP/CIDR or service-endpoint subnet per
-family, including in Advanced. Function App private endpoints cannot be combined with
-`Microsoft.Web` service-endpoint access restrictions; with a private endpoint, its restricted
-public-access grid requires at least one IP/CIDR and exports no subnet rules.
-Storage private endpoints can coexist with restricted public IP/subnet rules.
+These are input renames only, with unchanged types, defaults and behavior; old names are not
+accepted. Shared-module input names and runtime settings are unchanged.
+`sessionHostTemplateSpecResourceId` keeps its name: it accepts either a parent Template Spec ID
+or a pinned version ID. The Portal selects the parent resource; the runtime resolves its version.
+
+The Portal form has a dedicated **Networking** page after **Infrastructure**, separating
+network access from Storage encryption. It starts with **Enable public access** (unchecked)
+and **Enable virtual network integration** (checked). Binary networking settings use
+checkboxes; scope and Storage access choices use dropdowns with descriptions.
+The sections follow independent Function App networking decisions rather than one global
+connectivity preset:
+
+1. **Function App public access** - Off by default. When On, choose selected operator
+   subnets or explicitly allow all networks. Selected subnet access requires eligible
+   `Microsoft.Web` sources; an empty selection fails closed. All networks also exposes
+   the public SCM support path and displays a warning.
+  The checkbox is at the top of the page; public scope and subnet choices are in **Inbound Access**.
+  Scope and subnet tooltips carry routine guidance; required dropdown validation rejects
+  empty selections. Unrestricted-public-access and partial-inventory warnings remain.
+2. **Enable virtual network integration** - On by default. This single top-level switch
+  reveals a **Virtual Network** section with one existing same-region selector for all placement subnets.
+  Selecting a VNet scopes subnet choices; it does not connect the app without the delegated
+  outbound subnet. Service-endpoint allowlists remain subscription-wide.
+3. **Inbound Access** - Public scope and subnet choices appear when public access is On.
+  The Function App private endpoint checkbox appears when integration is On and app public access is Off.
+   On by default, with its own subnet and
+   optional private DNS integration. It is not required for timers: public access Off
+   and app private endpoint Off is a valid headless configuration, but removes direct
+   app/SCM access. Plan the deployment and support paths before choosing it.
+4. **Outbound Access** - Shown when integration is On. Select the delegated outbound subnet in the shared VNet.
+  There is no second integration toggle or VNet selector. The delegated subnet must be
+  separate from every active private endpoint subnet.
+5. **Connected Storage Network Access** - Availability follows the top-level integration toggle,
+   independently of app inbound access. With integration On, all three choices are available:
+   - **Public - all networks:** public access Enabled, no Storage private endpoints.
+   - **Public restricted - service endpoints:** restricted public access, no private
+     endpoints, and an explicit eligible Storage subnet list that includes the outbound
+     integration subnet. The selector defaults to that previously selected outbound
+     subnet once the subscription-wide inventory confirms a compatible Storage service
+     endpoint. Storage choices display **VNet | subnet** and retain full subnet IDs.
+     Approved operator and recovery subnets from other VNets can be added in the same
+     selector. Regional Microsoft.Storage endpoints must match the Storage region;
+     Microsoft.Storage.Global endpoints permit cross-region choices where supported.
+     If the outbound subnet is
+     ineligible, no invalid default is selected and the missing-outbound error remains.
+   - **Private - private endpoints (default):** public access Disabled and Blob/Table
+     private endpoints, with their subnet and optional DNS configuration.
+   With integration Off, only **Public - all networks** is available and selected by
+   default. Outputs also enforce Public and clear Storage private endpoint placement,
+  DNS bindings, and subnet allowlists if an old Private or Restricted selection remains.
+  App private endpoint placement and DNS bindings are also cleared while integration is Off.
+   A visible warning explains this change; integration does not depend on first changing Storage.
+
+The grouping follows the Function App creation walkthrough and the
+[FunctionApps Template Spec reference](https://github.com/shawntmeyer/templateSpecs/tree/main/Solutions/FunctionApps),
+without copying its separate master networking switch or advanced mixed Storage controls.
+Storage has no independent private-endpoint toggle in this form. Exported or authored
+parameter files retain the advanced mixed-policy capabilities of the entry template.
+
+The shared selector uses an existing same-region VNet and filters endpoint placement to
+nondelegated subnets. App and Storage private endpoints have independent subnet
+selectors and independent DNS integration/subscription choices. The two endpoint
+families may share one nondelegated subnet or use separate ones. Blob and Table DNS
+belong to Storage; websites DNS belongs to the app. No Queue endpoint is required.
+Each DNS subscription and zone selector is shown only when its resource has an active
+private endpoint and Azure Private DNS integration is enabled.
+The Storage DNS subscription dropdown reuses the Host Pool subscription inventory and
+defaults to the subscription selected on Deployment Basics. It permits another listed
+subscription for existing Blob/Table private DNS zones. Names include the subscription
+ID to distinguish duplicate display names. A partial-inventory warning directs operators
+to parameter files when the required subscription is not listed.
+App and Storage private-endpoint placement and outbound integration use one subnet inventory
+from the selected VNet. Restricted public service-endpoint sources retain their separate
+subscription-wide inventory and may include other VNets. Filtering a returned inventory does
+not prevent API paging; partial inventories retain a warning. Parameter files still support
+independent placement and advanced policies outside this guided flow.
+
+**Entry contract change:** `privateEndpointSubnetResourceIds` now accepts sealed
+`storage` and `functionApp` keys instead of `sharedResources`. For the former shared
+placement, put the same subnet ID in both keys. There is no legacy alias. Each active
+endpoint family requires its own valid subnet ARM ID; inactive families need no ID.
+`infrastructureNetworkingConfig.storage` and `.functionApp` retain independent public
+access, private endpoint, IP rule, and service-endpoint subnet settings.
+
+The Portal offers only valid dependency choices, and entry-template guards reject
+disabled Storage without a private endpoint, missing integration for private or
+subnet-restricted Storage, and an integration subnet reused for private endpoints.
+These checks do not prove DNS, routes, firewall rules, or runtime connectivity.
+The form requires Storage subnet sources for its Selected option; advanced IP-only
+Storage policies can still be authored in parameter files without VNet integration.
+
+App Service permits public access alongside an app private endpoint, but
+[`Microsoft.Web` service-endpoint access restrictions cannot be combined with app
+private endpoints](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
+To match the Azure Portal creation wizard, enabling any app public access makes the
+app private endpoint unavailable, including the All networks option. Inbound private-endpoint
+controls are hidden while public access is On. App private endpoint
+placement and DNS outputs are cleared even if an old hidden selection remains.
+Turning public access Off makes the optional app private endpoint available again.
+The dependency-limited Storage connectivity choice uses a DropDown because Form View's
+schema supports expression-valued allowed lists there, but not on OptionsGroup radio controls.
+Azure supports some combined public/private configurations after provisioning, but
+these are advanced parameter-file choices, not options in this creation walkthrough.
+The entry template rejects the unsupported Microsoft.Web subnet-rule combination;
+IP-based public restrictions alongside an app endpoint remain supported through
+parameter files, not a Portal IP grid.
+
+Use exported or authored parameter files for advanced IP policies, endpoint placement
+outside the form's selected VNet, or finer mixed policies. The shared networking
+modules, runtime scripts, timer schedule, and hosting model are unchanged.
+Keep the edited file as the source of truth for later deployments: re-exporting the simplified
+form emits its selected policies, not prior advanced edits. Disabling private endpoints in an
+incremental deployment does not delete endpoints created by an earlier deployment.
+
+### Outbound dependency and support checks
+
+Private endpoint placement is inbound connectivity, not outbound integration.
+Whether integration is enabled or not, the replacer must reach runtime Storage
+(Blob and Table), ARM, Microsoft Graph, authentication endpoints, and enabled monitoring
+services. Integration alone does not grant those paths: validate DNS, NSGs, UDRs,
+firewalls/NAT, and any route-all policy in the target cloud. The template does not
+silently create egress rules or repair customer networks.
+
+Before production, render the form in the Portal and test cold load, dependency
+toggle transitions, subnet filtering, DNS selections, and exported parameters.
+Deploy and verify timer execution, ARM/Graph/authentication access, runtime Storage,
+monitoring, the chosen app/SCM operator path, and Table access for recovery.
+Offline expression/build tests are not proof of those live outcomes.
+
 Storage retains `AzureServices` bypass, and app/SCM
 retains the existing `AzureCloud` allowance; these service exceptions mean the explicit
 operator list is not the sole possible network source. Authentication remains required.
-Consumed credentials/encryption Key Vaults and monitoring are not reconfigured.
-Subnet options are sorted by VNet name and show the resource group and parent VNet region.
+Consumed credentials/encryption Key Vault networking remains owner-managed. Credentials are
+resolved by ARM template secret references; Storage CMK uses its dedicated encryption identity.
+Do not assume arbitrary Function traffic is a trusted-service exception, or add mandatory
+Key Vault subnet rules just because a vault is selected. Verify the existing vault's
+template-deployment, authorization and applicable trusted-service prerequisites.
+Function App operator and Restricted Storage source selectors reuse the subscription-wide
+VNet inventory, sorted by VNet name. The outbound integration and private endpoint subnet
+selectors remain scoped to their respective selected VNets.
 See the [common Portal connectivity model](../../../docs/parameters.md#secure-first-portal-connectivity)
 and [Microsoft's App Service restriction limitation](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
 
-Outbound integration remains the separate `functionAppDelegatedSubnetResourceId` input.
-It is required when runtime Storage has private endpoints, with a subnet delegated to
-`Microsoft.Web/serverFarms`; private endpoint placement does not configure that route.
-For Storage service endpoints, explicitly authorize the integration subnet in the
-Storage source list and enable the required endpoint before deployment. When runtime
-Storage is restricted public without a private endpoint and outbound integration is
-configured, the form flags a missing outbound subnet rule and the template rejects
-it, even if Storage IP rules or other subnet rules exist. Private Storage paths and
-deployments without outbound integration retain their existing behavior. No PE,
-session-host, or integration subnet is implicitly added to an allowlist; the Function
-App inbound source list remains independent.
+Backend resolution never implicitly adds private endpoint, session-host, or integration subnets
+to allowlists. The form defaults Restricted Storage to the eligible outbound subnet after inventory
+loading; review that selection and add any operator/recovery sources. The Function App inbound
+source list remains independent.
 
-**Operator access:** timer triggers do not require inbound requests, but SCM/Kudu,
+**Outbound prerequisites:** integration routes all Function outbound traffic through the selected
+subnet. Its DNS, NSGs, UDRs and firewall must allow runtime Storage, the target-cloud ARM and
+authentication endpoints, Microsoft Graph when device cleanup is enabled, and configured
+monitoring. Selecting a subnet neither configures nor validates those dependencies.
+
+**Monitoring:** Disabling app or Storage public access does not make Application Insights private. Without
+AMPLS, new Application Insights uses public ingestion and query endpoints. Selecting AMPLS
+associates the component and disables its public ingestion/query access, but does not create
+an AMPLS private endpoint, configure DNS, or change the existing workspace's networking.
+The networking owner must provide connectivity for both the Function and query clients.
+If publicly accessible infrastructure still needs private monitoring, enable outbound integration
+in the form or a parameter file. See [Azure Monitor Private Link configuration](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/private-link-configure).
+
+**Recovery access:** tools that inspect or recover SHR state need a separate approved path to
+runtime Table Storage and appropriate Table data permissions. App/SCM operator access does
+not authorize Storage access. Private Storage requires private routing/DNS; restricted public Storage needs an
+allowed Storage source. Plan these operator sources separately from the Function's own
+integration subnet.
+
+**Operator access:** [timer triggers](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-timer)
+do not require inbound requests for scheduled execution, but SCM/Kudu,
 code/file editing, and runtime-backed Portal operations still need a reachable app/SCM
-path. In the Restricted scenario, allow the operator browser's public egress IP/CIDR
-or an eligible operator subnet with `Microsoft.Web`. Portal sign-in/RBAC alone does
+path. Selected operator-subnet public access requires eligible `Microsoft.Web` sources.
+An empty selection blocks form completion and exports disabled public access as a safety guard.
+Scheduled execution still depends on reachable runtime Storage and other outbound dependencies.
+For an operator public egress IP/CIDR instead, export and edit a parameter file before deploying.
+Portal sign-in/RBAC alone does
 not grant network access. Main app and SCM restrictions are shared, not separately
 configurable. With private access, the operator needs private routing and DNS for both
 app and SCM hostnames. Azure Private DNS zone groups create both records; external DNS
 must provide both. See [Microsoft's SCM DNS guidance](https://learn.microsoft.com/azure/app-service/overview-private-endpoint#kuduscm-endpoint).
 ARM-backed configuration may load without data-plane access; that does not guarantee
 code editing or every Integration operation works. Validate these paths in the target
-cloud. Custom `functionApp: { publicNetworkAccess: 'Disabled', privateEndpoint: false }`
+cloud. Choosing public access Off and the app private endpoint Off, or an explicit
+parameter-file `functionApp: { publicNetworkAccess: 'Disabled', privateEndpoint: false }`,
 is a headless choice for a new app: it provides no direct inbound app/SCM path,
 while timer execution remains separate. A false PE flag does not delete an existing
 private endpoint during incremental redeployment; cleanup is an explicit operator action.
 
 **Breaking migration:** the former ten Storage/Function App scalar policy, allowlist,
 and placement inputs and three DNS inputs are removed (118 to 108 root parameters).
-Move policy and source fields into their family objects, choose one shared placement
-subnet, and move DNS IDs into the namespace object. Explicitly retain former false PE
+Move policy and source fields into their family objects, choose endpoint placement
+under both `storage` and `functionApp` keys, and move DNS IDs into the namespace object.
+Both keys may use the same subnet. Explicitly retain former false PE
 defaults if needed; an omitted value now means true. Regenerate Portal exports or
 migrate a copy of customer parameters; no customer files are automatically changed.
 The shared Function App composer keeps its existing native interface.
@@ -715,6 +824,17 @@ In the Azure portal, open **Template Specs**, select **AVD Session Host Replacer
 **Deploy**. On **Review + create**, select **Create**. After the deployment is submitted, select
 **Download template and parameters** and retain the working parameter file for subsequent
 PowerShell or CI/CD deployments.
+
+On **Infrastructure**, **Session Host Replacer Resource Group** defaults to the session-host
+resource-group name. Select another existing group in the deployment subscription if the
+dedicated replacer resources should be separate. When redeploying SHR into an existing
+dedicated group, select that same group; changing this selection does not migrate resources
+or their operation/recovery state.
+
+The Function App **Managed Identity Type** and **User-Assigned Managed Identity** controls
+are also on **Infrastructure**. Their existing device-cleanup visibility and permission
+requirements are unchanged. Session-host identity and artifact-access identity settings
+remain with their respective Session Hosts controls.
 
 ### Blue Button (Azure Commercial / Government Alternative)
 
@@ -1725,7 +1845,7 @@ Replacement capacity policy: minimum online healthy hosts=1, effective percentag
 | `tagDeployTimestamp` | `AutoReplaceDeployTimestamp` | Tag name for deployment timestamp (ISO 8601 format) |
 | `tagPendingDrainTimestamp` | `AutoReplacePendingDrainTimestamp` | Tag name for drain start timestamp |
 | `tagShutdownTimestamp` | `AutoReplaceShutdownTimestamp` | Tag name for shutdown timestamp (SideBySide with retention) |
-| `tagScalingPlanExclusionTag` | `ScalingPlanExclusion` | Protects new, draining and retained hosts from autoscale. Only SHR-owned values are released, after exact-image health validation on non-draining, non-retained hosts. Cycle completion alone does not authorize removal |
+| `tagScalingPlanExclusion` | `ScalingPlanExclusion` | Protects new, draining and retained hosts from autoscale. Only SHR-owned values are released, after exact-image health validation on non-draining, non-retained hosts. Cycle completion alone does not authorize removal |
 | `tagValidatedImage` | `AutoReplaceValidatedImage` | Tag name for exact-image AVD health validation evidence. Allows a confirmed stopped, unexcluded host to count as scaling-plan-managed ready capacity. |
 
 ### Device Cleanup Parameters

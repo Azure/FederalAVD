@@ -3,7 +3,7 @@
 
 targetScope = 'subscription'
 
-import { functionAppPaasNetworkingType, sharedPrivateEndpointSubnetResourceIdsType, sessionHostReplacerPrivateDnsZoneResourceIdsType, resolveFunctionAppNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
+import { functionAppPaasNetworkingType, sessionHostReplacerPrivateDnsZoneResourceIdsType, resolveFunctionAppNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
 import { artifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
 import { functionAppNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
 import { namingPolicy, namePattern, scopeIdUnique } from '../../shared/modules/orchestration/naming/internal.bicep'
@@ -143,7 +143,7 @@ param appServicePlanResourceGroupName string = ''
 param appServicePlanSku string = 'PremiumV3_P0v3'
 
 @description('Optional. Whether to deploy the App Service Plan with zone redundancy. Only applies if existingAppServicePlanResourceId is not provided. Default is false.')
-param zoneRedundant bool = false
+param appServicePlanZoneRedundant bool = false
 
 
 
@@ -153,10 +153,16 @@ param zoneRedundant bool = false
 param functionAppDelegatedSubnetResourceId string = ''
 
 @description('Optional. Runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access. Each family has independent IP and service-endpoint subnet lists.')
-param functionAppNetworkingConfig functionAppPaasNetworkingType = {}
+param infrastructureNetworkingConfig functionAppPaasNetworkingType = {}
 
-@description('Conditional. One existing sharedResources subnet for all selected private endpoints; separate from delegated outbound integration.')
-param privateEndpointSubnetResourceIds sharedPrivateEndpointSubnetResourceIdsType = {}
+@sealed()
+type replacerPrivateEndpointSubnetResourceIdsType = {
+  storage: string?
+  functionApp: string?
+}
+
+@description('Conditional. Independent existing storage and functionApp private endpoint subnet IDs. They may share a nondelegated subnet, but must be separate from outbound integration.')
+param privateEndpointSubnetResourceIds replacerPrivateEndpointSubnetResourceIdsType = {}
 
 @description('Optional. Blob, Table and websites private DNS zone IDs. Empty values require approved external DNS; Queue is not used by this timer-only add-on.')
 param privateDnsZoneResourceIds sessionHostReplacerPrivateDnsZoneResourceIdsType = {}
@@ -176,7 +182,7 @@ param keyManagementStorageAccounts string = 'PlatformManaged'
 param logAnalyticsWorkspaceResourceId string = ''
 
 @description('Optional. Private Link Scope resource ID for Application Insights.')
-param privateLinkScopeResourceId string = ''
+param azureMonitorPrivateLinkScopeResourceId string = ''
 
 // ================================================================================================
 // Function App Runtime/Execution Parameters
@@ -193,7 +199,7 @@ param powerShellVersion string = '7.6'
 @description('Required. The resource ID of the Key Vault containing session host credential secrets (VirtualMachineAdminPassword, VirtualMachineAdminUserName, DomainJoinUserPassword, DomainJoinUserPrincipalName).')
 param credentialsKeyVaultResourceId string
 
-@description('Optional. The resource ID of the Template Spec version for session host deployments. If not provided, a new template spec will be created.')
+@description('Optional. Existing session-host Template Spec resource ID or pinned version resource ID. A parent ID resolves a version at runtime. Empty creates a new Template Spec.')
 param sessionHostTemplateSpecResourceId string = ''
 
 @description('Optional. Complete Template Spec name to create; otherwise uses the shared session-hosts purpose.')
@@ -318,7 +324,7 @@ param tagPendingDrainTimestamp string = 'AutoReplacePendingDrainTimestamp'
 param tagShutdownTimestamp string = 'AutoReplaceShutdownTimestamp'
 
 @description('Optional. Tag name for scaling plan exclusion. Default is ScalingPlanExclusion.')
-param tagScalingPlanExclusionTag string = 'ScalingPlanExclusion'
+param tagScalingPlanExclusion string = 'ScalingPlanExclusion'
 
 @description('Optional. Tag name used to record successful AVD health validation for the exact deployed image. Default is AutoReplaceValidatedImage.')
 param tagValidatedImage string = 'AutoReplaceValidatedImage'
@@ -578,26 +584,33 @@ param sessionHostCustomizations artifactCustomizationType[] = []
 // Variables  //
 // ========== //
 
-var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfig)
-var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess
-var storagePermittedIPs = resolvedNetworking.storage.permittedIPs
+var resolvedNetworking = resolveFunctionAppNetworking(infrastructureNetworkingConfig)
+var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess == 'Disabled' && !storagePrivateEndpoint
+  ? fail('Runtime Storage with public access Disabled requires storage private endpoints. Enable infrastructureNetworkingConfig.storage.privateEndpoint or select an approved public Storage access policy.')
+  : resolvedNetworking.storage.publicNetworkAccess
 var storageServiceEndpointSubnetResourceIds = storagePublicNetworkAccess == 'EnabledWithRestrictions' && !storagePrivateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(map(resolvedNetworking.storage.serviceEndpointSubnetResourceIds, id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
-  ? fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
+  ? fail('infrastructureNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
   : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
 var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
 var functionAppPublicNetworkAccess = resolvedNetworking.functionApp.publicNetworkAccess
-var functionAppPermittedIPs = resolvedNetworking.functionApp.permittedIPs
-var functionAppServiceEndpointSubnetResourceIds = resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
+var functionAppServiceEndpointSubnetResourceIds = functionAppPrivateEndpoint && functionAppPublicNetworkAccess == 'EnabledWithRestrictions' && !empty(resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds)
+  ? fail('Function App Microsoft.Web service-endpoint access restrictions cannot be combined with a Function App private endpoint. Disable the app private endpoint or use an approved IP-based parameter-file policy.')
+  : resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
 var functionAppPrivateEndpoint = resolvedNetworking.functionApp.privateEndpoint
-var sharedPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?sharedResources ?? '', storagePrivateEndpoint || functionAppPrivateEndpoint, 'sharedResources')
-var storagePrivateEndpointSubnetResourceId = storagePrivateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
-var functionAppPrivateEndpointSubnetResourceId = functionAppPrivateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
+var storagePrivateEndpointSubnetResourceId = storagePrivateEndpoint
+  ? requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?storage ?? '', true, 'storage')
+  : ''
+var functionAppPrivateEndpointSubnetResourceId = functionAppPrivateEndpoint
+  ? requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?functionApp ?? '', true, 'functionApp')
+  : ''
 var blobPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?blob ?? ''
 var tablePrivateDnsZoneResourceId = privateDnsZoneResourceIds.?table ?? ''
 var websitesPrivateDnsZoneResourceId = privateDnsZoneResourceIds.?websites ?? ''
-var functionAppOutboundSubnetResourceId = storagePrivateEndpoint && empty(trim(functionAppDelegatedSubnetResourceId))
-  ? fail('functionAppDelegatedSubnetResourceId is required to reach private runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
-  : functionAppDelegatedSubnetResourceId
+var functionAppOutboundSubnetResourceId = (storagePrivateEndpoint || (storagePublicNetworkAccess == 'EnabledWithRestrictions' && !empty(resolvedNetworking.storage.serviceEndpointSubnetResourceIds))) && empty(trim(functionAppDelegatedSubnetResourceId))
+  ? fail('functionAppDelegatedSubnetResourceId is required to reach private or subnet-restricted runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
+  : !empty(trim(functionAppDelegatedSubnetResourceId)) && contains(map([storagePrivateEndpointSubnetResourceId, functionAppPrivateEndpointSubnetResourceId], id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
+    ? fail('Function outbound integration must use a separate delegated subnet from all selected private endpoints.')
+    : functionAppDelegatedSubnetResourceId
 
 var aspResourceGroupName = empty(appServicePlanResourceGroupName) ? functionAppResourceGroupName : appServicePlanResourceGroupName
 var hostPoolName = last(split(hostPoolResourceId, '/'))
@@ -650,9 +663,6 @@ var appServicePlanName = !empty(existingAppServicePlanResourceId)
     : resourceNameForType(effectiveNamingConvention, 'Microsoft.Web/serverfarms', namingPolicy.identifiers.sessionHostReplacer, union(namingContext, {
       resourceGroupName: aspResourceGroupName
     }))
-var privateEndpointNameConv = naming.privateEndpointNameConv
-var privateEndpointNICNameConv = naming.privateEndpointNICNameConv
-
 // Enterprise workbook - one deterministic workbook per selected Log Analytics workspace.
 // The guarded fallbacks keep expressions valid when monitoring and workbook deployment are disabled.
 var workbookSubscriptionId = !empty(logAnalyticsWorkspaceResourceId)
@@ -663,9 +673,6 @@ var workbookResourceGroupName = !empty(logAnalyticsWorkspaceResourceId)
   : functionAppResourceGroupName
 var workbookName = guid(toLower(logAnalyticsWorkspaceResourceId), 'session-host-replacer-workbook')
 
-var functionAppName = naming.functionAppName
-var appInsightsName = naming.applicationInsightsName
-var storageAccountName = naming.storageAccountName
 var storageEncryptionIdentityName = naming.storageEncryptionIdentityName
 var templateSpecNameFinal = !empty(sessionHostTemplateSpecResourceId)
   ? last(split(sessionHostTemplateSpecResourceId, '/'))
@@ -823,7 +830,7 @@ module hostingPlan '../../shared/modules/resourceModules/web/serverfarms/deploy.
     name: appServicePlanName
     planPricing: appServicePlanSku
     tags: tags
-    zoneRedundant: zoneRedundant
+    zoneRedundant: appServicePlanZoneRedundant
   }
 }
 
@@ -966,7 +973,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
   scope: resourceGroup(functionAppResourceGroupName)
   params: {
     location: location
-    applicationInsightsName: appInsightsName
+    applicationInsightsName: naming.applicationInsightsName
     blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
     websitesPrivateDnsZoneResourceId: websitesPrivateDnsZoneResourceId
     tablePrivateDnsZoneResourceId: tablePrivateDnsZoneResourceId
@@ -1174,7 +1181,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
         }
         {
           name: 'Tag_ScalingPlanExclusionTag'
-          value: tagScalingPlanExclusionTag
+          value: tagScalingPlanExclusion
         }
         {
           name: 'Tag_ValidatedImage'
@@ -1199,27 +1206,27 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
       ]
     )
     functionAppDelegatedSubnetResourceId: functionAppOutboundSubnetResourceId
-    functionAppName: functionAppName
+    functionAppName: naming.functionAppName
     functionAppUserAssignedIdentityResourceId: sessionHostReplacerUserAssignedIdentityResourceId
     hostPoolResourceId: hostPoolResourceId
     keyManagementStorageAccounts: keyManagementStorageAccounts
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
     storagePrivateEndpoint: storagePrivateEndpoint
     functionAppPrivateEndpoint: functionAppPrivateEndpoint
-    privateEndpointNameConv: privateEndpointNameConv
-    privateEndpointNICNameConv: privateEndpointNICNameConv
+    privateEndpointNameConv: naming.privateEndpointNameConv
+    privateEndpointNICNameConv: naming.privateEndpointNICNameConv
     storagePrivateEndpointSubnetResourceId: storagePrivateEndpointSubnetResourceId
     functionAppPrivateEndpointSubnetResourceId: functionAppPrivateEndpointSubnetResourceId
-    privateLinkScopeResourceId: privateLinkScopeResourceId
+    privateLinkScopeResourceId: azureMonitorPrivateLinkScopeResourceId
     powerShellVersion: powerShellVersion
     serverFarmId: !empty(existingAppServicePlanResourceId) ? existingAppServicePlanResourceId : hostingPlan!.outputs.hostingPlanId
-    storageAccountName: storageAccountName
+    storageAccountName: naming.storageAccountName
     storageAccountRoleDefinitionIds: [
       '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3' // Storage Table Data Contributor (for deployment state management)
     ]
     storageEncryptionIdentityName: storageEncryptionIdentityName
-    storagePermittedIPs: storagePermittedIPs
-    functionAppPermittedIPs: functionAppPermittedIPs
+    storagePermittedIPs: resolvedNetworking.storage.permittedIPs
+    functionAppPermittedIPs: resolvedNetworking.functionApp.permittedIPs
     storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
     functionAppServiceEndpointSubnetResourceIds: functionAppServiceEndpointSubnetResourceIds
     storagePublicNetworkAccess: storagePublicNetworkAccess

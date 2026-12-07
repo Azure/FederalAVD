@@ -63,14 +63,15 @@ offline checks do not demonstrate SMB access, profile attachment, or Cloud Cache
 
 ## Deployment Sequencing
 
-### [Wait-PolicyPropagation.ps1](Wait-PolicyPropagation.ps1)
+Propagation delays are inline `Start-Sleep` commands, not separate logging scripts:
 
-Introduces an explicit delay after policy and role assignment deployment so Azure control-plane
-propagation can complete before dependent automated host pool resources are created.
+- [Control plane](../modules/controlPlane.bicep) waits 90 seconds after host-pool RBAC
+  assignments, before session-host configuration and desktop-name updates.
+- [Policy propagation](../modules/waitForPolicyPropagation.bicep) waits 300 seconds after
+  policy/role assignment deployment, before dependent resources proceed.
 
-- **Used by:** `modules/waitForPolicyPropagation.bicep`
-- **Parameters:** `WaitSeconds`, an integer from 1 through 600
-- **Behavior:** Writes the selected wait interval, waits once, and reports completion.
+These are fixed propagation buffers, not readiness checks. Their existing Run Command
+timeouts, failure handling and deployment dependencies are unchanged.
 
 ## Conventions
 

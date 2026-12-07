@@ -193,8 +193,6 @@ param storageIndex int = 1
 @description('Optional. Resource ID recorded as the Cost Management parent tag on deployed resources.')
 param parentResourceId string = ''
 
-
-
 @description('Optional. Resource ID of the Azure Files private DNS zone.')
 param filePrivateDnsZoneResourceId string = ''
 
@@ -204,10 +202,8 @@ param privateEndpointNameConvention string = ''
 @description('Required when privateEndpoint is true. Naming convention for private endpoint NICs. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
 param privateEndpointNicNameConvention string = ''
 
-
 @description('Optional. Allowed subnet IDs for new Azure Files accounts with existing Storage service endpoints. Does not modify existing storage or subnets.')
 param storageServiceEndpointSubnetResourceIds string[] = []
-
 
 @description('Optional. Resource ID of an existing Log Analytics workspace for storage diagnostics.')
 param logAnalyticsWorkspaceResourceId string = ''
@@ -241,7 +237,7 @@ param recoveryServicesVaultResourceId string = ''
 @description('Optional. Name of the Azure Files backup policy in the Recovery Services vault.')
 param fileSharePolicyName string = 'filesharepolicy'
 
-@description('Optional. Create a snapshot backup vault and policy when no existing vault ID is supplied. Azure Files only.')
+@description('Optional. Create a Recovery Services vault and snapshot backup policy when no existing vault ID is supplied. Azure Files only.')
 param deployFSLogixBackupVault bool = false
 
 @description('Optional. Shared uses the regional operations resource group; Dedicated uses the storage resource group.')
@@ -251,14 +247,23 @@ param deployFSLogixBackupVault bool = false
 ])
 param backupVaultScope string = 'Shared'
 
-@description('Optional. Connectivity for a newly created backup vault, independent of storage. Public retains existing behavior; Private disables public access and creates a private endpoint. Existing vaults are unchanged.')
-@allowed(['Public', 'Private'])
-param backupConnectivity string = 'Public'
+@description('Optional. New Backup vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged.')
+@allowed(['Public', 'Private', 'Custom'])
+param backupConnectivity string = 'Private'
 
-@description('Conditional. Existing nondelegated subnet for a new private backup vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
+@description('Optional. Deploy a new Backup vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access.')
+param backupPrivateEndpoint bool = backupConnectivity != 'Public'
+
+@description('Optional. New Backup vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported.')
+param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupConnectivity == 'Public' ? 'Enabled' : 'Disabled'
+
+@description('Optional. Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created.')
+param backupPrivateDnsZoneIntegration bool = true
+
+@description('Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
 param backupPrivateEndpointSubnetResourceId string = ''
 
-@description('Conditional. Existing Azure Backup private DNS zone ID for a new private backup vault.')
+@description('Conditional. Existing Azure Backup private DNS zone ID for a new private Recovery Services vault.')
 param backupPrivateDnsZoneResourceId string = ''
 
 @description('Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration.')
@@ -267,10 +272,10 @@ param blobPrivateDnsZoneResourceId string = ''
 @description('Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration.')
 param queuePrivateDnsZoneResourceId string = ''
 
-@description('Optional. Name override for a newly deployed backup vault.')
+@description('Optional. Name override for a newly deployed Recovery Services vault.')
 param backupVaultName string = ''
 
-@description('Optional. Operations resource group name override for a new Shared backup vault. Dedicated always uses the storage resource group.')
+@description('Optional. Operations resource group name override for a new Shared Recovery Services vault. Dedicated always uses the storage resource group.')
 param backupResourceGroupName string = ''
 
 @description('Optional. Daily snapshot retention for a newly deployed backup policy.')
@@ -341,9 +346,9 @@ var effectiveOfficeStorageTier = fslogixOfficeStorageTier == 'Inherit' ? effecti
 var effectiveOfficeStorageRedundancy = fslogixOfficeStorageRedundancy == 'Inherit' ? fslogixProfileStorageRedundancy : fslogixOfficeStorageRedundancy
 var effectiveOfficeShareSizeInGB = fslogixOfficeShareSizeInGB == 0 ? fslogixProfileShareSizeInGB : fslogixOfficeShareSizeInGB
 var createFSLogixBackupVault = storageSolution == 'AzureFiles' && deployFSLogixBackupVault && empty(recoveryServicesVaultResourceId)
-var backupPrivateNetworkingIsValid = !createFSLogixBackupVault || backupConnectivity != 'Private' || (!empty(backupPrivateEndpointSubnetResourceId) && !empty(backupPrivateDnsZoneResourceId) && !empty(blobPrivateDnsZoneResourceId) && !empty(queuePrivateDnsZoneResourceId))
+var backupPrivateNetworkingIsValid = !createFSLogixBackupVault || !backupPrivateEndpoint || (!empty(backupPrivateEndpointSubnetResourceId) && (!backupPrivateDnsZoneIntegration || (!empty(backupPrivateDnsZoneResourceId) && !empty(blobPrivateDnsZoneResourceId) && !empty(queuePrivateDnsZoneResourceId))))
   ? true
-  : fail('Private backup connectivity requires a subnet and Azure Backup, Blob, and Queue private DNS zone resource IDs.')
+  : fail('Backup private endpoints require a subnet and, when DNS integration is enabled, Azure Backup, Blob, and Queue private DNS zone resource IDs.')
 var effectiveBackupResourceGroupName = backupVaultScope == 'Dedicated'
   ? effectiveStorageResourceGroupName
   : !empty(backupResourceGroupName) ? backupResourceGroupName : backupNaming.operationsResourceGroupName
@@ -362,7 +367,7 @@ var backupConfigurationIsValid = storageSolution == 'AzureFiles' || (!deployFSLo
   : fail('Recovery Services snapshot backup is supported only for Azure Files.')
 var backupResourceGroupNamesAreDistinct = !deployDeploymentVirtualMachine || ((!createFSLogixBackupVault || toLower(effectiveBackupResourceGroupName) != toLower(effectiveDeploymentResourceGroupName)) && (empty(recoveryServicesVaultResourceId) || toLower(split(recoveryServicesVaultResourceId, '/')[4]) != toLower(effectiveDeploymentResourceGroupName)))
   ? true
-  : fail('The backup vault must not reside in the temporary deployment resource group, which cleanup deletes.')
+  : fail('The Recovery Services vault must not reside in the temporary deployment resource group, which cleanup deletes.')
 var effectiveRecoveryServicesVaultResourceId = createFSLogixBackupVault
   ? fslogixBackupVault!.outputs.recoveryServicesVaultResourceId
   : recoveryServicesVaultResourceId
@@ -567,12 +572,13 @@ module fslogixBackupVault '../../shared/modules/orchestration/recoveryServices/f
     resourceGroupOperations: effectiveBackupResourceGroupName
     location: location
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
-    publicNetworkAccess: backupConnectivity == 'Private' ? 'Disabled' : 'Enabled'
-    privateEndpoint: backupPrivateNetworkingIsValid && backupConnectivity == 'Private'
-    privateEndpointSubnetResourceId: backupConnectivity == 'Private' ? backupPrivateEndpointSubnetResourceId : ''
-    backupPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? backupPrivateDnsZoneResourceId : ''
-    blobPrivateDnsZoneResourceId: backupConnectivity == 'Private' ? blobPrivateDnsZoneResourceId : ''
-    queuePrivateDnsZoneResourceId: backupConnectivity == 'Private' ? queuePrivateDnsZoneResourceId : ''
+    publicNetworkAccess: backupPublicNetworkAccess
+    privateEndpoint: backupPrivateNetworkingIsValid && backupPrivateEndpoint
+    privateEndpointSubnetResourceId: backupPrivateEndpoint ? backupPrivateEndpointSubnetResourceId : ''
+    privateDnsZoneIntegration: backupPrivateDnsZoneIntegration
+    backupPrivateDnsZoneResourceId: backupPrivateEndpoint && backupPrivateDnsZoneIntegration ? backupPrivateDnsZoneResourceId : ''
+    blobPrivateDnsZoneResourceId: backupPrivateEndpoint && backupPrivateDnsZoneIntegration ? blobPrivateDnsZoneResourceId : ''
+    queuePrivateDnsZoneResourceId: backupPrivateEndpoint && backupPrivateDnsZoneIntegration ? queuePrivateDnsZoneResourceId : ''
     privateEndpointNameConv: effectivePrivateEndpointNameConvention
     privateEndpointNICNameConv: effectivePrivateEndpointNicNameConvention
     tags: union(tags, {
@@ -718,7 +724,7 @@ output netAppVolumeResourceIds array = fslogix.outputs.netAppVolumeResourceIds
 output profileStorageAccountResourceIds array = fslogix.outputs.profileStorageAccountResourceIds
 output officeStorageAccountResourceIds array = fslogix.outputs.officeStorageAccountResourceIds
 
-@description('Selected snapshot backup vault ID; empty when backup is disabled.')
+@description('Selected snapshot Recovery Services vault ID; empty when backup is disabled.')
 output fslogixBackupVaultResourceId string = effectiveRecoveryServicesVaultResourceId
 
 @description('Selected snapshot backup policy name; empty when backup is disabled.')

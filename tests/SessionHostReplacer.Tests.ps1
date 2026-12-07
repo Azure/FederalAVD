@@ -1,6 +1,7 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
+    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     $formPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\uiFormDefinition.json'
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $formPath = Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\uiFormDefinition.json'
@@ -31,19 +32,29 @@ Describe 'Session Host Replacer Portal initialization' {
             Should -Be ($policy.defaults | ConvertTo-Json -Compress)
     }
 
-    It 'keeps networking bound to the required scenario and independent custom selections' {
-        $infrastructure = $form.view.properties.steps | Where-Object name -eq 'infrastructure'
-        $scenario = ($infrastructure.elements | Where-Object name -eq paasConnectivity).elements |
-            Where-Object name -eq scenario
-        $scenario.constraints.required | Should -BeTrue
-        $scenario.defaultValue | Should -Be 'Private connectivity'
+    It 'uses top-level app access and integration choices with connected Storage controls' {
+        $networking = $form.view.properties.steps | Where-Object name -eq 'networking'
+        $networking.elements.name | Should -Not -Contain 'paasConnectivity'
+        $networking.elements.name | Should -Not -Contain 'functionAppAccess'
+        $networking.elements.name | Should -Contain 'enablePublicAccess'
+        $networking.elements.name | Should -Contain 'enableVnetIntegration'
+        $networking.elements.name | Should -Contain 'virtualNetworkSelection'
+        $networking.elements.name | Should -Contain 'inboundAccess'
+        $networking.elements.name | Should -Contain 'outboundAccess'
         $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasPublicNetworkAccess'
-        $form.view.outputs.parameters.functionAppNetworkingConfig | Should -Match 'paasConnectivity\.scenario'
+        $form.view.outputs.parameters.infrastructureNetworkingConfig | Should -Match '\.enablePublicAccess'
+        $form.view.outputs.parameters.infrastructureNetworkingConfig | Should -Match 'storageServiceEndpointAccess\.scenario'
         foreach ($family in @('storage', 'functionApp')) {
-            $mode = ($infrastructure.elements | Where-Object name -eq "${family}ServiceEndpointAccess").elements |
-                Where-Object name -eq "${family}PublicNetworkAccess"
-            $mode.constraints.required | Should -BeTrue
-            $form.view.outputs.parameters.functionAppNetworkingConfig | Should -Match "${family}ServiceEndpointAccess\.${family}PublicNetworkAccess"
+            $sectionName = if ($family -eq 'functionApp') { 'inboundAccess' } else { 'storageServiceEndpointAccess' }
+            $section = $networking.elements | Where-Object name -eq $sectionName
+            ($section.elements | Where-Object name -eq "${family}PublicNetworkAccess") | Should -BeNullOrEmpty
+            $subnets = $section.elements | Where-Object name -eq "${family}ServiceEndpointSubnets"
+            if ($family -eq 'storage') {
+                $subnets.constraints.required | Should -Match 'storageServiceEndpointAccess\.scenario'
+            } else {
+                $subnets.constraints.required | Should -Match '\.restrictPublicAccess'
+            }
+            $form.view.outputs.parameters.infrastructureNetworkingConfig | Should -Match "$sectionName\.${family}ServiceEndpointSubnets"
         }
     }
 }
@@ -114,7 +125,7 @@ param allowedSubnets = [$subnets]
         param($Name, $Allowed)
         $result = Invoke-ReplacerOutboundParameters 'EnabledWithRestrictions' $false '/outbound' $Allowed
         $result.ExitCode | Should -Not -Be 0
-        ($result.Output -replace '\s+', ' ') | Should -Match 'functionAppNetworkingConfig\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
+        ($result.Output -replace '\s+', ' ') | Should -Match 'infrastructureNetworkingConfig\.storage\.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId'
     }
 
     It 'passes validated Storage rules while leaving Function App inbound rules independent' {
@@ -122,8 +133,9 @@ param allowedSubnets = [$subnets]
         $arm.resources.functionApp.properties.parameters.storageServiceEndpointSubnetResourceIds.value |
             Should -BeExactly "[variables('storageServiceEndpointSubnetResourceIds')]"
         $arm.variables.storageServiceEndpointSubnetResourceIds | Should -Match 'must include functionAppDelegatedSubnetResourceId'
+        $arm.variables.functionAppServiceEndpointSubnetResourceIds | Should -Match 'Microsoft.Web service-endpoint access restrictions cannot be combined'
         $arm.variables.functionAppServiceEndpointSubnetResourceIds |
-            Should -BeExactly "[variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds]"
+            Should -Match "variables\('resolvedNetworking'\)\.functionApp\.serviceEndpointSubnetResourceIds\)\]$"
     }
 }
 
@@ -190,6 +202,68 @@ Describe 'Session Host Replacer App Service Plan resource-group selection' {
     }
 }
 
+Describe 'Session Host Replacer Infrastructure identity controls' {
+    BeforeAll {
+        $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
+        $infrastructure = $form.view.properties.steps | Where-Object name -eq infrastructure
+        $configuration = $form.view.properties.steps | Where-Object name -eq replacerConfig
+        $identityType = $infrastructure.elements | Where-Object name -eq identityType
+        $selector = $infrastructure.elements | Where-Object name -eq sessionHostReplacerUserAssignedIdentity
+        $api = $infrastructure.elements | Where-Object name -eq sessionHostReplacerUserAssignedIdentitiesApi
+    }
+
+    It 'places the controller identity controls only on Infrastructure with the same submitted choices' {
+        foreach ($name in @('identityTypeHeader', 'identityTypeInfoBox', 'identityType', 'sessionHostReplacerUserAssignedIdentitiesApi', 'sessionHostReplacerUserAssignedIdentity')) {
+            @($infrastructure.elements | Where-Object name -eq $name).Count | Should -Be 1
+            $configuration.elements.name | Should -Not -Contain $name
+        }
+        $identityType.constraints.allowedValues.value | Should -Be @('SystemAssigned', 'UserAssigned')
+        $identityType.defaultValue | Should -Be 'System-Assigned (Automatic)'
+        $identityType.defaultValue | Should -BeIn $identityType.constraints.allowedValues.label
+        ($form | ConvertTo-Json -Depth 100) | Should -Not -Match "steps\('replacerConfig'\)\.(identityType|sessionHostReplacerUserAssigned)"
+    }
+
+    It 'retains cleanup gating and suppresses a hidden user-assigned identity' {
+        foreach ($scenario in @(
+            @{ machineIdentity = 'ActiveDirectoryDomainServices'; entra = $false; intune = $false; required = $false }
+            @{ machineIdentity = 'ActiveDirectoryDomainServices'; entra = $true; intune = $false; required = $true }
+            @{ machineIdentity = 'ActiveDirectoryDomainServices'; entra = $false; intune = $true; required = $true }
+            @{ machineIdentity = 'EntraID'; entra = $false; intune = $false; required = $true }
+        )) {
+            foreach ($mode in @('SystemAssigned', 'UserAssigned')) {
+                $state = @{
+                    basics = @{ subscription = @{ id = '/subscriptions/test' }; location = @{ name = 'eastus' } }
+                    hosts = @{ identity = @{ machineIdentity = $scenario.machineIdentity } }
+                    replacerConfig = @{ removeEntraDevice = $scenario.entra; removeIntuneDevice = $scenario.intune }
+                    infrastructure = @{ identityType = $mode; sessionHostReplacerUserAssignedIdentity = '/identity/chosen' }
+                }
+                $requiresSelection = $scenario.required -and $mode -eq 'UserAssigned'
+                Invoke-CuiExpression $identityType.visible $state | Should -Be $scenario.required
+                Invoke-CuiExpression $selector.visible $state | Should -Be $requiresSelection
+                Invoke-CuiExpression $selector.constraints.required $state | Should -Be $requiresSelection
+                Invoke-CuiExpression $api.condition $state | Should -Be $requiresSelection
+                $expected = if ($requiresSelection) { '/identity/chosen' } else { '' }
+                Invoke-CuiExpression $form.view.outputs.parameters.sessionHostReplacerUserAssignedIdentityResourceId $state | Should -Be $expected
+            }
+        }
+    }
+
+    It 'reads identity inventory from Infrastructure and retains same-region eligibility' {
+        $state = @{
+            basics = @{ subscription = @{ id = '/subscriptions/test' }; location = @{ name = 'eastus' } }
+            infrastructure = @{ sessionHostReplacerUserAssignedIdentitiesApi = @{ value = @(
+                @{ name = 'local'; id = '/subscriptions/test/resourceGroups/security/providers/Microsoft.ManagedIdentity/userAssignedIdentities/local'; location = 'EastUS' }
+                @{ name = 'remote'; id = '/subscriptions/test/resourceGroups/security/providers/Microsoft.ManagedIdentity/userAssignedIdentities/remote'; location = 'westus' }
+            ) } }
+        }
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state -PortalLambdaScope
+        $choices.Count | Should -Be 1
+        $choices[0].label | Should -Be 'local'
+        $choices[0].value | Should -Be $state.infrastructure.sessionHostReplacerUserAssignedIdentitiesApi.value[0].id
+        Invoke-CuiExpression $api.request.path $state | Should -Be '/subscriptions/test/providers/Microsoft.ManagedIdentity/userAssignedIdentities?api-version=2023-01-31'
+    }
+}
+
 Describe 'Session Host Replacer dedicated resource-group selection' {
     BeforeAll {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
@@ -206,7 +280,12 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         $selector.type | Should -Be 'Microsoft.Common.DropDown'
         $selector.label | Should -Be 'Session Host Replacer Resource Group'
         $selector.defaultValue | Should -Be "[if(empty(steps('hosts').scope.resourceGroup), '', steps('hosts').scope.resourceGroup.name)]"
-        $selector.constraints.required | Should -Be $true
+        $infrastructure.elements.name | Should -Not -Contain 'customizeFunctionAppResourceGroup'
+        $selector.visible | Should -BeNullOrEmpty
+        $selector.constraints.required | Should -BeTrue
+        Invoke-CuiExpression $selector.defaultValue @{} | Should -Be ''
+        $state = @{ hosts = @{ scope = @{ resourceGroup = @{ name = 'hosts' } } } }
+        Invoke-CuiExpression $selector.defaultValue $state | Should -Be 'hosts'
     }
 
     It 'keeps RG lookup before its selector and places VNet integration with networking' {
@@ -216,10 +295,17 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         })
         $visibleControls[0].name | Should -Be 'functionAppResourceGroup'
         $visibleControls[1].name | Should -Be 'functionAppResourceGroupInfo'
-        $visibleControls[2].name | Should -Be 'powerShellVersion'
-        $names = @($infrastructure.elements.name)
-        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeGreaterThan ([array]::IndexOf($names, 'paasConnectivity'))
-        [array]::IndexOf($names, 'enableVnetIntegration') | Should -BeLessThan ([array]::IndexOf($names, 'virtualNetwork'))
+        $visibleControls[2].name | Should -Be 'identityTypeHeader'
+        $infrastructure.elements.name | Should -Not -Contain 'enableVnetIntegration'
+        $networking = $form.view.properties.steps | Where-Object name -eq networking
+        $names = @($networking.elements.name)
+        $names | Should -Contain 'enableVnetIntegration'
+        $names | Should -Contain 'virtualNetworkSelection'
+        [array]::IndexOf($names, 'outboundAccess') | Should -BeGreaterThan ([array]::IndexOf($names, 'enableVnetIntegration'))
+        $outbound = $networking.elements | Where-Object name -eq outboundAccess
+        $outbound.elements.name | Should -Not -Contain 'enableVnetIntegration'
+        $outbound.elements.name | Should -Not -Contain 'virtualNetwork'
+        $outbound.elements[0].name | Should -Be 'functionAppOutboundSubnet'
     }
 
     It 'offers existing deployment-subscription groups without constraining their metadata location' {
@@ -232,7 +318,15 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
         $selector.constraints.allowedValues | Should -Match 'rg\.id'
     }
 
-    It 'exports the chosen group through the existing string parameter without changing the hosts scope' {
+    It 'exports the selected group directly without changing the hosts scope' {
+        $state = @{
+            hosts = @{ scope = @{ resourceGroup = @{ name = 'hosts' } } }
+            infrastructure = @{ functionAppResourceGroup = @{ name = 'custom' } }
+        }
+        foreach ($selectedGroup in @('hosts', 'custom')) {
+            $state.infrastructure.functionAppResourceGroup.name = $selectedGroup
+            Invoke-CuiExpression $form.view.outputs.parameters.functionAppResourceGroupName $state | Should -Be $selectedGroup
+        }
         $form.view.outputs.parameters.functionAppResourceGroupName | Should -Be "[steps('infrastructure').functionAppResourceGroup.name]"
         $template.parameters.functionAppResourceGroupName.type | Should -Be 'string'
         $template.parameters.functionAppResourceGroupName.defaultValue | Should -Be "[last(split(parameters('virtualMachinesResourceGroupId'), '/'))]"
@@ -258,23 +352,46 @@ Describe 'Session Host Replacer dedicated resource-group selection' {
     }
 
     It 'waits for the selected group before reading an existing custom-named Function App' {
-        $lookup.condition | Should -Match ([regex]::Escape("not(empty(steps('infrastructure').functionAppResourceGroup.id))"))
-        $lookup.request.path |
-            Should -Be "[concat(steps('infrastructure').functionAppResourceGroup.id, '/providers/Microsoft.Web/sites/', steps('advanced').infrastructureNaming.functionAppNameOverride, '?api-version=2022-03-01')]"
-        $lookup.request.path | Should -Not -Match "steps\('hosts'\)"
+        $state = @{
+            basics = @{ subscription = @{ id = '/subscriptions/deployment' } }
+            hosts = @{ scope = @{ resourceGroup = @{ name = 'hosts'; id = '/subscriptions/other/resourceGroups/hosts' } } }
+            infrastructure = @{ functionAppResourceGroup = @{ name = 'custom'; id = '/subscriptions/deployment/resourceGroups/custom' } }
+            advanced = @{ infrastructureNaming = @{ enableCustomNames = $true; functionAppNameOverride = 'test-shr' } }
+        }
+        foreach ($selectedGroup in @('hosts', 'custom')) {
+            $state.infrastructure.functionAppResourceGroup = @{ name = $selectedGroup; id = "/subscriptions/deployment/resourceGroups/$selectedGroup" }
+            Invoke-CuiExpression $lookup.condition $state | Should -BeTrue
+            Invoke-CuiExpression $lookup.request.path $state | Should -Be "/subscriptions/deployment/resourceGroups/$selectedGroup/providers/Microsoft.Web/sites/test-shr?api-version=2022-03-01"
+        }
+        [void]$state.infrastructure.Remove('functionAppResourceGroup')
+        Invoke-CuiExpression $lookup.condition $state | Should -BeFalse
     }
 
     It 'accepts an existing custom name only at the selected replacer scope' {
         $existingNameValidation = @($nameOverride.constraints.validations | Where-Object { $_.isValid -match 'functionAppName_rePUT' })
         $existingNameValidation.Count | Should -Be 1
-        $existingNameValidation[0].isValid |
-            Should -Match ([regex]::Escape("concat(steps('infrastructure').functionAppResourceGroup.id, '/providers/Microsoft.Web/sites/'"))
-        $existingNameValidation[0].isValid | Should -Not -Match "steps\('hosts'\)"
+        $state = @{
+            basics = @{ subscription = @{ id = '/subscriptions/deployment' } }
+            hosts = @{ scope = @{ resourceGroup = @{ name = 'hosts' } } }
+            infrastructure = @{ functionAppResourceGroup = @{ id = '/subscriptions/deployment/resourceGroups/custom' } }
+            advanced = @{
+                infrastructureNaming = @{ functionAppNameOverride = 'test-shr' }
+                functionApp_checkNameAvailability = @{ nameAvailable = $false; reason = 'AlreadyExists' }
+            }
+        }
+        foreach ($selectedGroup in @('hosts', 'custom')) {
+            $state.infrastructure.functionAppResourceGroup.id = "/subscriptions/deployment/resourceGroups/$selectedGroup"
+            $state.advanced.functionAppName_rePUT = @{ id = "/subscriptions/deployment/resourceGroups/$selectedGroup/providers/Microsoft.Web/sites/test-shr" }
+            Invoke-CuiExpression $existingNameValidation[0].isValid $state | Should -BeTrue
+            $state.advanced.functionAppName_rePUT = @{ id = '/subscriptions/other/resourceGroups/hosts/providers/Microsoft.Web/sites/test-shr' }
+            Invoke-CuiExpression $existingNameValidation[0].isValid $state | Should -BeFalse
+        }
     }
 
     It 'warns about the state-loss and migration boundary using literal text' {
         $notice = $infrastructure.elements | Where-Object name -eq 'functionAppResourceGroupInfo'
         $notice.type | Should -Be 'Microsoft.Common.InfoBox'
+        $notice.visible | Should -BeNullOrEmpty
         $notice.options.style | Should -Be 'Warning'
         $notice.options.text | Should -Not -Match '^\['
         $notice.options.text | Should -Match 'does not move an existing deployment'
@@ -2267,7 +2384,10 @@ Describe 'Session Host Replacer Application Insights isolation' {
         Get-Content -LiteralPath $namingPath -Raw |
             Should -Match "applicationInsightsName: resourceNameForType\(convention, 'Microsoft\.Insights/components', identifier, context\)"
         Get-Content -LiteralPath $bicepPath -Raw |
-            Should -Match 'var appInsightsName = naming.applicationInsightsName'
+            Should -Match 'applicationInsightsName: naming\.applicationInsightsName'
+        $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
+        $template.resources.functionApp.properties.parameters.applicationInsightsName.value |
+            Should -BeExactly "[variables('naming').applicationInsightsName]"
         $policy = Get-TestNamingPolicy
         $policy.patterns.functionInsightsOverride | Should -BeNullOrEmpty
     }

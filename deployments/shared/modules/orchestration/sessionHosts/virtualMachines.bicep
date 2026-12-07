@@ -49,7 +49,7 @@ param domainJoinUserPrincipalName string
 param domainName string
 @description('Required. Whether to enable accelerated networking on each session-host NIC.')
 param enableAcceleratedNetworking bool
-@description('Required. Whether to add an IPv6 configuration alongside IPv4 on each session-host NIC.')
+@description('Required. Whether to add IPv6 alongside IPv4 on each NIC and configure Windows to prefer IPv4 after restart.')
 param enableIPv6 bool
 @description('Required. Whether to deploy Azure Monitor Agent and any supplied data collection associations.')
 param enableMonitoring bool
@@ -593,6 +593,7 @@ resource runCommand_InitializeSessionHost 'Microsoft.Compute/virtualMachines/run
         { name: 'MdmId', value: intuneEnrollment ? '0000000a-0000-0000-c000-000000000000' : '' }
         { name: 'UserAssignedIdentityClientId', value: artifactsUserAssignedIdentityClientId }
         { name: 'TimeZone', value: timeZone }
+        { name: 'EnableIPv6', value: enableIPv6 ? 'true' : 'false' }
         { name: 'AmdVmSize', value: hasAmdGpu ? 'true' : 'false' }
         { name: 'NvidiaVmSize', value: hasNvidiaGpu ? 'true' : 'false' }
         { name: 'ConfigureFSLogix', value: objectSpecificSettingsAreValid && fslogixConfigureSessionHosts ? 'true' : 'false' }

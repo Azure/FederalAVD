@@ -1,4 +1,4 @@
-metadata name = 'FSLogix Azure Files backup vault'
+metadata name = 'FSLogix Azure Files Recovery Services vault'
 metadata description = 'Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy.'
 
 // Composes vault, Azure Files snapshot policy, and private-endpoint resource modules.
@@ -45,6 +45,9 @@ param privateEndpointSubnetResourceId string = ''
 
 @description('Optional. Resource ID of the Azure Backup private DNS zone.')
 param backupPrivateDnsZoneResourceId string = ''
+
+@description('Optional. Register endpoint DNS zones. False requires externally managed DNS.')
+param privateDnsZoneIntegration bool = true
 
 @description('Optional. Resource ID of the Azure Blob private DNS zone required by the backup private endpoint.')
 param blobPrivateDnsZoneResourceId string = ''
@@ -142,7 +145,7 @@ module fileShareBackupPolicy '../../resourceModules/recoveryServices/vaults/back
   dependsOn: [recoveryServicesVault]
 }
 
-module vaultPrivateEndpoint '../../resourceModules/network/privateEndpoints/deploy.bicep' = if (createVault && privateEndpoint && !empty(privateEndpointSubnetResourceId) && !empty(backupPrivateDnsZoneResourceId)) {
+module vaultPrivateEndpoint '../../resourceModules/network/privateEndpoints/deploy.bicep' = if (createVault && privateEndpoint && !empty(privateEndpointSubnetResourceId) && (!privateDnsZoneIntegration || !empty(backupPrivateDnsZoneResourceId))) {
   scope: resourceGroup(resourceGroupOperations)
   params: {
     name: replace(
@@ -159,7 +162,7 @@ module vaultPrivateEndpoint '../../resourceModules/network/privateEndpoints/depl
     subnetResourceId: privateEndpointSubnetResourceId
     privateLinkServiceId: recoveryServicesVault!.outputs.resourceId
     groupId: 'AzureBackup'
-    privateDNSZoneIds: backupPrivateDnsZoneResourceIds
+    privateDNSZoneIds: privateDnsZoneIntegration ? backupPrivateDnsZoneResourceIds : []
     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
 }

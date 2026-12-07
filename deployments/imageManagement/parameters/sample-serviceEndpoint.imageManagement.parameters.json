@@ -11,7 +11,7 @@
     "storageNetworkAccess": {
       "value": "ServiceEndpoint"
     },
-    "paasPublicNetworkAccess": {
+    "storagePublicNetworkAccess": {
       "value": "EnabledWithRestrictions"
     },
     "storageServiceEndpointSubnetResourceIds": {

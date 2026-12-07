@@ -70,6 +70,27 @@ Describe 'AVD monitoring destination table prerequisites' {
             $arm.parameters.PSObject.Properties.Name | Should -Not -Contain 'builtInTableNames'
         }
 
+        It 'disables workspace ingestion/query and DCE public access when attaching to AMPLS' {
+            foreach ($name in @('publicNetworkAccessForIngestion', 'publicNetworkAccessForQuery')) {
+                $workspace.properties.parameters.$name |
+                    Should -Be "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]"
+                $workspaceTemplate.resources.logAnalyticsWorkspace.properties.$name |
+                    Should -Be "[parameters('$name')]"
+            }
+            $template.resources.dataCollectionEndpoint.properties.parameters.publicNetworkAccess |
+                Should -Be "[if(empty(parameters('azureMonitorPrivateLinkScopeResourceId')), createObject('value', 'Enabled'), createObject('value', 'Disabled'))]"
+        }
+
+        It 'forwards the selected AMPLS from each entry' {
+            $expected = switch ($case.Name) {
+                'Shared Services' { "[variables('effectiveAzureMonitorPrivateLinkScopeResourceId')]" }
+                'PoC host pool' { '' }
+                default { "[parameters('azureMonitorPrivateLinkScopeResourceId')]" }
+            }
+            $monitoring.properties.parameters.azureMonitorPrivateLinkScopeResourceId.value |
+                Should -Be $expected
+        }
+
         It 'retains the monitoring creation condition and requires no script or fixed delay' {
             $monitoring.condition | Should -Not -BeNullOrEmpty
             $monitoringJson = $template | ConvertTo-Json -Depth 100 -Compress
@@ -77,3 +98,25 @@ Describe 'AVD monitoring destination table prerequisites' {
     }
 }
 }
+
+    Describe 'Monitoring private form defaults and ownership' {
+        It 'defaults new monitoring to private and clears attachment for adopted or inactive monitoring in <Folder>' -TestCases @(
+            @{ Folder = 'hostpools'; Source = 'useExistingMonitoring' }
+            @{ Folder = 'automatedHostPools'; Source = 'source' }
+        ) {
+            param($Folder, $Source)
+            . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+            $form = Get-Content (Join-Path $repoRoot "deployments\$Folder\uiFormDefinition.json") -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+            $section = ($form.view.properties.steps | Where-Object name -eq zeroTrust).elements | Where-Object name -eq azureMonitor
+            ($section.elements | Where-Object name -eq privateLink).defaultValue | Should -BeTrue
+            foreach ($create in @($true, $false)) {
+                foreach ($enabled in @($true, $false)) {
+                    $monitoringState = @{ enableMonitoring = $enabled; useExistingMonitoring = !$create; source = $(if ($create) { 'create' } else { 'existing' }) }
+                    $steps = @{ operationsAndMonitoring = @{ monitoring = $monitoringState }; zeroTrust = @{ azureMonitor = @{ privateLink = $true; azureMonitorPrivateLinkScope = @{ id = '/scope/selected' } } } }
+                    Invoke-CuiExpression $section.visible $steps | Should -Be ($enabled -and $create)
+                    Invoke-CuiExpression $form.view.outputs.parameters.azureMonitorPrivateLinkScopeResourceId $steps |
+                        Should -Be $(if ($enabled -and $create) { '/scope/selected' } else { '' })
+                }
+            }
+        }
+    }

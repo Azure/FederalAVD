@@ -6,6 +6,7 @@ import {
   fslogixNames as internalFslogixNames
   functionAppNames as internalFunctionAppNames
   resourceNameForType as internalResourceNameForType
+  avdKeyVaultName as internalAvdKeyVaultName
   sharedServicesNames as internalSharedServicesNames
   imageManagementNames as internalImageManagementNames
   namingConventionConfig as internalNamingConventionConfig
@@ -44,6 +45,11 @@ func functionAppNames(convention namingConventionConfig, identifier string, cont
 @description('Names an official Azure resource type without an API version. Ambiguous types require context.namingVariant. Retains the complete identifier and fails on overlength names.')
 func resourceNameForType(convention namingConventionConfig, resourceType string, identifier string, context namingContext) string =>
   internalResourceNameForType(convention, resourceType, identifier, context)
+
+@export()
+@description('Names the combined AVD vault without a role token, retaining the owning-scope hash.')
+func avdKeyVaultName(convention namingConventionConfig, context namingContext) string =>
+  internalAvdKeyVaultName(convention, context)
 
 @export()
 @description('Names Shared Services resources using the effective owning scope and explicit name overrides. Shared vaults never depend on a host-pool identifier.')

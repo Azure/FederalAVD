@@ -30,14 +30,13 @@ Each subgraph shows a deployment step and its outputs (rounded nodes). Arrows be
 flowchart TD
     subgraph KV["🔒 Step 1 · AVD Shared Services  (enterprise sharing or upstream prerequisites)"]
         KV_RUN["sharedServices.json"]
-        KV_O1(["secretsKeyVaultResourceId"])
-        KV_O2(["encryptionKeyVaultResourceId"])
+        KV_O1(["keyVaultResourceId"])
         KV_O3(["logAnalyticsWorkspaceResourceId"])
         KV_O4(["fslogixBackupVaultResourceId"])
         KV_O5(["fslogixBackupPolicyName"])
         KV_O6(["azureMonitorPrivateLinkScopeResourceId"])
         KV_O7(["avdWorkspaceResourceId"])
-        KV_RUN --> KV_O1 & KV_O2 & KV_O3 & KV_O4 & KV_O5 & KV_O6 & KV_O7
+        KV_RUN --> KV_O1 & KV_O3 & KV_O4 & KV_O5 & KV_O6 & KV_O7
     end
 
     subgraph IM["📦 Step 2 · Image Management"]
@@ -73,12 +72,12 @@ flowchart TD
     end
 
     %% AVD Shared Services → Image Management (CMK / diagnostics)
-    KV_O2 -->|"→ encryptionKeyVaultResourceId"| IM_RUN
+    KV_O1 -->|"→ encryptionKeyVaultResourceId"| IM_RUN
     KV_O3 -->|"→ logAnalyticsWorkspaceResourceId"| IM_RUN
 
     %% AVD Shared Services → Host Pool
     KV_O1 -->|"→ existingCredentialsKeyVaultResourceId (standard) or credentialsKeyVaultResourceId (automated)"| HP_RUN
-    KV_O2 -->|"→ existingEncryptionKeyVaultResourceId"| HP_RUN
+    KV_O1 -->|"→ existingEncryptionKeyVaultResourceId"| HP_RUN
     KV_O3 -->|"→ existingLogAnalyticsWorkspaceResourceId"| HP_RUN
     KV_O4 -->|"→ existingFilesBackupVaultResourceId"| HP_RUN
     KV_O5 -->|"→ existingFilesBackupPolicyName"| HP_RUN
@@ -111,16 +110,14 @@ flowchart TD
 **When required:** When using Customer Managed Keys (CMK) before Image Management, a
 pre-provisioned credentials Key Vault, a shared Log Analytics
 Workspace, a shared AVD workspace and feed/global Private Link, or a centrally managed FSLogix
-Azure Files backup vault and policy.
+Azure Files Recovery Services vault and policy.
 The deployment uses the `sharedServices` path and parameter-file name.
 
 ### Key outputs
 
 | Output | Used by |
 | --- | --- |
-| `secretsKeyVaultResourceId` | Standard host pool — `existingCredentialsKeyVaultResourceId`; automated host pool, Session Host Replacer, and Session Hosts add-on — `credentialsKeyVaultResourceId` |
-| `encryptionKeyVaultResourceId` | Image Management — `encryptionKeyVaultResourceId`; Host Pool — `existingEncryptionKeyVaultResourceId` |
-| `encryptionKeyVaultUri` | Available if needed for manual key references |
+| `keyVaultResourceId` | Credentials: standard host pool `existingCredentialsKeyVaultResourceId`; automated host pool and session-host add-ons `credentialsKeyVaultResourceId`. Encryption: Image Management `encryptionKeyVaultResourceId`; Host Pool `existingEncryptionKeyVaultResourceId`. Empty when no vault is created. |
 | `logAnalyticsWorkspaceResourceId` | Image Management — `logAnalyticsWorkspaceResourceId`; Host Pool — `existingLogAnalyticsWorkspaceResourceId`. Only present when `deployMonitoring` was `true`. |
 | `avdInsightsDataCollectionRuleResourceId` | Host Pool — `existingAVDInsightsDataCollectionRuleResourceId`. Only present when `deployMonitoring` was `true`. |
 | `dataCollectionEndpointResourceId` | Host Pool — `existingDataCollectionEndpointResourceId`. Only present when `deployMonitoring` was `true`. |
@@ -137,7 +134,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 - The deploying identity needs **Key Vault Crypto Officer** on the encryption key vault before running any downstream step that creates CMK keys.
 - Key Vaults, the AVD workspace and feed/global networking, monitoring resources, and the FSLogix
-  backup vault and policy are owned by Shared Services so they can be shared across multiple host
+  Recovery Services vault and policy are owned by Shared Services so they can be shared across multiple host
   pools and storage deployments.
 - A separate Step 1 deployment is unnecessary when no resource must preexist and no independent
   ownership boundary is required. The full Step 4 entry orchestrators directly reuse Shared Services
@@ -145,16 +142,19 @@ The deployment uses the `sharedServices` path and parameter-file name.
   dedicated Standard PoC entry instead composes only the shared modules needed for its constrained,
   host-pool-specific, NAT-backed evaluation environment; full production forms use shared naming
   by default.
-- For Standard or Automated Host Pools that need PaaS IP/CIDR or service-endpoint allowlists,
-  predeploy the affected Key Vaults through Shared Services and Azure Files through the
-  [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md), then adopt their output
-  IDs in the host pool. Host-pool forms create only simple Private or unrestricted Public PaaS
-  networking and do not modify adopted resource ACLs. Prepare service endpoints, DNS and an
-  authorized deployment/session-host access path before consuming those resources.
-- Advanced FSLogix Azure Files networking requires the Storage add-on before Step 4 even for a
-  single pool. Do not create FSLogix storage inline in the host pool when restricted public access,
-  IP/CIDR or service-endpoint allowlists, or independent storage endpoint placement are needed.
-  Select existing storage and map the add-on's Profile and applicable Office account outputs to
+- Both full Host Pool forms support Private, Restricted with explicit service-endpoint subnet
+  allowlists, and unrestricted Public (discouraged). Key Vault client subnets are optional;
+  Restricted with none disables new Key Vault public access. Restricted disables new Recovery Services vault public
+  access without creating vault private endpoints. See [presets and Backup guidance](quick-start.md#choose-production-paas-connectivity).
+- For Standard or Automated Host Pools that need PaaS IP/CIDR rules or independent service policies,
+  export the form's parameters and edit the entry's service-specific public-access, IP/subnet,
+  endpoint and placement inputs. Deploy the same Host Pool template with that file; standalone
+  predeployment is not required merely for advanced networking. Retain the edited file for
+  redeployment because the simplified form re-emits its preset.
+- Use Shared Services or the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md)
+  before Step 4 when resources need a separate/shared owner lifecycle. Adopt their outputs;
+  Host Pool deployment does not modify existing resource ACLs. Prepare service endpoints, DNS
+  and authorized deployment/session-host paths. Map the add-on's Profile and Office outputs to
   the host pool's corresponding local/remote role arrays, preserving shard order.
 - Shared Services owns the FSLogix vault and policy settings. Each host pool or FSLogix Storage
   add-on owns registration of its storage accounts and shares as protected items.
@@ -323,9 +323,9 @@ Inputs from Step 4:
   imageDefinitionId + /versions/latest  →  hostpool parameter: customImageResourceId
 
 Inputs from Step 1:
-  secretsKeyVaultResourceId     →  standard hostpool: existingCredentialsKeyVaultResourceId (when pre-provisioned)
-  secretsKeyVaultResourceId     →  automated hostpool: credentialsKeyVaultResourceId (always required)
-  encryptionKeyVaultResourceId  →  hostpool parameter: existingEncryptionKeyVaultResourceId
+  keyVaultResourceId  ->  standard hostpool: existingCredentialsKeyVaultResourceId (when pre-provisioned)
+  keyVaultResourceId  ->  automated hostpool: credentialsKeyVaultResourceId (when using this vault)
+  keyVaultResourceId  ->  hostpool parameter: existingEncryptionKeyVaultResourceId
 
 Example PowerShell invocation:
   $paramFile = "prod.hostpool.parameters.json"
@@ -348,7 +348,7 @@ Example PowerShell invocation:
 | `logAnalyticsWorkspaceResourceId` | Effective Log Analytics workspace ID |
 | `avdInsightsDataCollectionRuleResourceId` | Effective AVD Insights DCR ID |
 | `dataCollectionEndpointResourceId` | Effective Azure Monitor DCE ID |
-| `fslogixBackupVaultResourceId` | Effective pooled FSLogix backup vault ID |
+| `fslogixBackupVaultResourceId` | Effective pooled FSLogix Recovery Services vault ID |
 | `fslogixBackupPolicyName` | Effective pooled FSLogix Azure Files backup policy name |
 | `fslogixBackupPolicyResourceId` | Effective pooled FSLogix backup policy resource ID |
 | `virtualMachineNames` | Array of deployed session host VM names |
@@ -363,7 +363,7 @@ accepted. Republish the session-host Template Spec and update SHR together; see 
 ### Notes
 
 - If `customImageResourceId` is empty, the host pool uses the marketplace image defined by `imagePublisher` / `imageOffer` / `imageSku`.
-- Use `existingFeedWorkspaceResourceId`, `existingLogAnalyticsWorkspaceResourceId`, `existingAVDInsightsDataCollectionRuleResourceId`, and `existingDataCollectionEndpointResourceId` to adopt enterprise Shared Services resources. Use `existingVmBackupVaultResourceId` (personal host pools) or `existingFilesBackupVaultResourceId` (pooled host pools) to reuse existing backup vaults, and `existingEncryptionKeyVaultResourceId` to reference a pre-deployed encryption Key Vault.
+- Use `existingFeedWorkspaceResourceId`, `existingLogAnalyticsWorkspaceResourceId`, `existingAVDInsightsDataCollectionRuleResourceId`, and `existingDataCollectionEndpointResourceId` to adopt enterprise Shared Services resources. Use `existingVmBackupVaultResourceId` (personal host pools) or `existingFilesBackupVaultResourceId` (pooled host pools) to reuse existing Recovery Services vaults, and `existingEncryptionKeyVaultResourceId` to reference a pre-deployed encryption Key Vault.
 - Existing workspace public access and feed/global Private Link are managed only when explicitly selected through the orchestrator's Shared Services inputs. Otherwise those properties are preserved.
 - Serialize host-pool deployments that register application groups to the same workspace. Each orchestrator appends to the current reference list with a read-modify-write update, so parallel deployments can overwrite one another.
 - For repeatable redeployments (e.g., after a new image build), keep your parameter file stable and just update `customImageResourceId` to the new image version.

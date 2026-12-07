@@ -147,7 +147,7 @@
             ]
         },
 
-        // Private connectivity is the default for the new Azure Files account and Backup vault.
+        // Private connectivity is the default for the new Azure Files account and Recovery Services vault.
         // Replace <geo> with the region code of your existing Azure Backup private DNS zone.
         "operationsPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/virtualNetworks/vnet-avd-eus2/subnets/snet-avd-privateendpoints" },
         "hostPoolResourcesPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-eus2/providers/Microsoft.Network/virtualNetworks/vnet-avd-eus2/subnets/snet-avd-privateendpoints" },

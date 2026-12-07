@@ -124,8 +124,12 @@ Describe 'FSLogix Storage Portal progressive disclosure' {
                 $steps.scope = @{
                     resourceScope = @{ location = @{ name = 'eastus' } }
                     storageSkusApi = @{ transformed = @{
-                        premiumV2Lrs = $(if ($lrs) { @(@{ locations = @('eastus') }) } else { @() })
-                        premiumV2Zrs = $(if ($zrs) { @(@{ locations = @('eastus') }) } else { @() })
+                        premiumV2Lrs = @(if ($lrs) { @{ locations = @('eastus') } })
+                        premiumV2Zrs = @(if ($zrs) { @{ locations = @('eastus') } })
+                        standardV2Lrs = @()
+                        standardV2Zrs = @()
+                        premiumZrs = @()
+                        standardZrs = @()
                     } }
                 }
                 $choices = Invoke-CuiExpression $profile.constraints.allowedValues $steps -PortalLambdaScope

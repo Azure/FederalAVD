@@ -150,7 +150,7 @@ Image Management uses the flat networking parameter names from `main`:
 | Parameter | Default | Purpose |
 | --- | --- | --- |
 | `storageNetworkAccess` | `PublicEndpoint` | `PublicEndpoint`, `PrivateEndpoint`, or `ServiceEndpoint`; only `PrivateEndpoint` creates private endpoints |
-| `paasPublicNetworkAccess` | `Auto` | `Auto`, `Disabled`, `EnabledWithRestrictions`, or `Enabled`; controls public access independently of private endpoints |
+| `storagePublicNetworkAccess` | `Auto` | `Auto`, `Disabled`, `EnabledWithRestrictions`, or `Enabled`; controls public access for both new Storage accounts independently of private endpoints |
 | `storagePermittedIPs` | `[]` | IP/CIDR allowlist for both created accounts |
 | `storageServiceEndpointSubnetResourceIds` | `[]` | Existing service-endpoint subnet allowlist for both created accounts |
 | `privateEndpointSubnetResourceId` | `''` | One existing subnet for both private endpoints; required when either account is created with `PrivateEndpoint` |
@@ -163,12 +163,23 @@ with a private endpoint and no rules, Auto disables public access. Prefer explic
 `EnabledWithRestrictions` for that pattern.
 
 The form defaults to **Private connectivity**. Its next choices are **Public endpoint - restricted
-access**, **Public endpoint - unrestricted access**, and **Advanced configuration**. Advanced
-starts with private endpoints and restricted public access, then exposes independent settings.
-Restricted access requires at least one IP/CIDR or eligible subnet, including in Advanced.
+access** and **Public endpoint - unrestricted access** (last resort, not recommended).
+The Restricted preset accepts IP/CIDR rules, eligible service-endpoint subnets, or both; at least one
+allowance is required. **Advanced configuration** (`Custom`) independently selects private
+endpoints and public access, including private endpoints combined with restricted public access.
+Advanced offers explicit Disabled, Enabled with restrictions, and Enabled public access, not Auto.
+Enabled with restrictions requires at least one IP/CIDR or eligible subnet, even with private
+endpoints. Select Disabled to turn off public access rather than leaving its restricted allowlist empty.
+The **Deploy private endpoints** checkbox defaults to checked and appears directly above the
+virtual network selector in Advanced configuration.
+The form exports the existing `storagePublicNetworkAccess` contract. Export the configured
+parameters for repeatable deployments; parameter files remain available for other advanced inputs.
 All storage networking controls share one **Storage Network Access** section. The connectivity
-selector appears first and controls the visibility of public access, IP/CIDR rules, allowed
-subnets, private-endpoint placement, and DNS integration below it.
+selector appears first, followed by private-endpoint placement and DNS integration, then public
+access settings. Restricted public access lists eligible subnets before the IP/CIDR grid, which
+allows up to five entries. The connectivity selection controls which settings are visible.
+Restricted-access explanatory text appears directly above the subnet selector. Other conditional
+public-access notices and subnet inventory messages follow the subnet/IP controls.
 The subscription-wide searchable subnet list is sorted by VNet name and shows the resource group
 and parent VNet region. It lists existing `Microsoft.Storage` endpoints in the storage region and
 `Microsoft.Storage.Global` endpoints across regions. No subnet is changed or automatically added.
@@ -459,7 +470,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
     "contentVersion": "1.0.0.0",
     "parameters": {
         "storageNetworkAccess": { "value": "PrivateEndpoint" },
-        "paasPublicNetworkAccess": { "value": "Disabled" },
+        "storagePublicNetworkAccess": { "value": "Disabled" },
         "privateEndpointSubnetResourceId": {
             "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
         },
@@ -479,7 +490,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
     "contentVersion": "1.0.0.0",
     "parameters": {
         "storageNetworkAccess": { "value": "ServiceEndpoint" },
-        "paasPublicNetworkAccess": { "value": "EnabledWithRestrictions" },
+        "storagePublicNetworkAccess": { "value": "EnabledWithRestrictions" },
         "storageServiceEndpointSubnetResourceIds": {
             "value": [
                 "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
@@ -498,7 +509,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
     "contentVersion": "1.0.0.0",
     "parameters": {
         "storageNetworkAccess": { "value": "PrivateEndpoint" },
-        "paasPublicNetworkAccess": { "value": "Disabled" },
+        "storagePublicNetworkAccess": { "value": "Disabled" },
         "privateEndpointSubnetResourceId": {
             "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
         },
@@ -527,20 +538,20 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 
 **Restricted Public Access (Explicit Choice)**
 
-- Set `paasPublicNetworkAccess = EnabledWithRestrictions` and use `storagePermittedIPs` to permit approved public IPs
+- Set `storagePublicNetworkAccess = EnabledWithRestrictions` and use `storagePermittedIPs` to permit approved public IPs
 - In restricted mode, use `storageServiceEndpointSubnetResourceIds` to permit specific subnets with service endpoints already enabled
 - Shared key access is disabled by default (`storageAllowSharedKeyAccess = false`)
 
 **Private Endpoint (Portal Default)**
 
-- Set `storageNetworkAccess = PrivateEndpoint` and `paasPublicNetworkAccess = Disabled`; entered IP/subnet rules do not enable public access with this explicit policy
+- Set `storageNetworkAccess = PrivateEndpoint` and `storagePublicNetworkAccess = Disabled`; entered IP/subnet rules do not enable public access with this explicit policy
 - Supply `privateEndpointSubnetResourceId`
 - Link the private DNS zone with `azureBlobPrivateDnsZoneResourceId`
 - The Portal defaults to this private policy; omitted CLI parameters retain PublicEndpoint/Auto compatibility
 
 **Private Endpoint + Public IP Allow-list**
 
-- Set `storageNetworkAccess = PrivateEndpoint`, `paasPublicNetworkAccess = EnabledWithRestrictions`, and populate `storagePermittedIPs`
+- Set `storageNetworkAccess = PrivateEndpoint`, `storagePublicNetworkAccess = EnabledWithRestrictions`, and populate `storagePermittedIPs`
 - Internal traffic uses the private endpoint; configured public rules and existing trusted-service exceptions remain allowed
 
 ### Identity-Based Access

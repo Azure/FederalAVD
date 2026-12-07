@@ -147,7 +147,9 @@
         // ── Zero Trust / Private Endpoints ─────────────────────────────────────
         //    All management and storage resources communicate over private endpoints.
         //    DNS zones must be linked to your hub VNet and pre-created.
-        "paasPublicNetworkAccess": { "value": "Disabled" },
+        "storagePublicNetworkAccess": { "value": "Disabled" },
+        "keyVaultPublicNetworkAccess": { "value": "Disabled" },
+        "backupPublicNetworkAccess": { "value": "Disabled" },
         "deployPrivateEndpoints": { "value": true },
         "operationsPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints" },
         "hostPoolResourcesPrivateEndpointSubnetResourceId": { "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-usgva/providers/Microsoft.Network/virtualNetworks/vnet-avd-usgva/subnets/snet-avd-privateendpoints" },

@@ -49,10 +49,12 @@ and [FSLogix Storage guidance](../deployments/add-ons/fslogixStorage/README.md#d
 The [FSLogix Storage backup contract](../deployments/add-ons/fslogixStorage/README.md#azure-files-snapshot-backup)
 supports existing vaults or opt-in shared/dedicated vault creation with `deployFSLogixBackupVault`,
 `backupVaultScope`, name overrides, `fslogixBackupRetentionDays`, and `fslogixBackupTimeZone`.
-New add-on vaults also accept `backupConnectivity` (`Public` by default, or `Private`).
+New add-on vaults accept `backupConnectivity` (`Private` by default, `Public`, or `Custom`),
+`backupPrivateEndpoint`, and `backupPublicNetworkAccess` for independent Advanced choices.
 Private connectivity requires `backupPrivateEndpointSubnetResourceId` and the existing
 `backupPrivateDnsZoneResourceId`, `blobPrivateDnsZoneResourceId`, and `queuePrivateDnsZoneResourceId`
-zones. It is independent of storage networking; existing vaults are never reconfigured.
+zones when `backupPrivateDnsZoneIntegration` is true (default). Set it false only with working
+external DNS. It is independent of storage networking; existing vaults are never reconfigured.
 All shared FSLogix backup registration excludes `office-containers`; previously enrolled Office
 shares require explicit operator removal from protection.
 
@@ -257,86 +259,210 @@ all newly created credentials/encryption vaults. There are no per-instance overr
 ### Standard Host Pool networking
 
 Standard and Automated Host Pools create PaaS resources with simple networking or consume existing
-resources whose networking is managed by their owner. Their Portal forms offer only:
+resources whose networking is managed by their owner. Their Portal forms offer:
 
 - **Private connectivity** (default): private endpoints and disabled public access, with one PaaS
   subnet and one DNS subscription. Namespace-specific DNS zones remain selectable.
-- **Unrestricted public connectivity**: enabled public access with no PaaS private endpoints or
+- **Public endpoint - restricted access**: explicit, separate service-endpoint subnet allowlists
+  for newly created Azure Files and Key Vaults, without their private endpoints.
+- **Unrestricted public connectivity**: enabled Storage/Key Vault public access without their private endpoints or
   network allowlists. Authentication and authorization are still required. Hidden PaaS subnet
   and DNS selections export empty strings.
+- **Advanced configuration** (`Custom`): independent Storage/Key Vault endpoint flags, public
+  modes, and IP/CIDR rules, initially private. Standard Personal backup also exposes Disk Access.
 
-The host-pool entry templates do not accept IP/CIDR or service-endpoint allowlists, Restricted
-public mode, or per-resource networking objects. Advanced firewall configuration and separate
-PaaS placement belong to standalone Shared Services and FSLogix Storage deployments. Predeploy
-only the resources that need those capabilities and select their existing IDs in the host pool.
-Shared Services is not a universal prerequisite; simple host pools can still create resources
-inline, including CMK resources. Adoption does not overwrite the owner's networking.
+Backup has its own Private (default), Public, and Advanced choice. It remains private when
+Storage/Key Vault use Restricted or Public. Recovery Services does not support IP/subnet allowlists.
 
-For advanced **FSLogix Azure Files storage networking**, deploy the
-[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) before either host-pool
-solution, even when only one pool will use the storage. Do not use inline host-pool FSLogix
-provisioning for restricted public access, IP/CIDR or service-endpoint allowlists, or independent
-storage private-endpoint placement. Select existing storage and pass the add-on's Profile and
+The host-pool entry templates expose independent public-access policies and optional IP/subnet
+allowlists. The form's Restricted preset uses two empty-default string arrays:
+`storageServiceEndpointSubnetResourceIds` and `keyVaultServiceEndpointSubnetResourceIds`.
+They forward those arrays to the existing shared composers without adding the VM/helper subnet
+or changing existing service endpoints. The Portal requires an IP/CIDR or eligible source subnet
+for each newly created service using restricted public access; it does not silently change the mode.
+Hidden/stale allowlists are cleared when the resource is adopted or the preset changes. Storage accepts
+regional `Microsoft.Storage` or cross-region `Microsoft.Storage.Global`; Key Vault requires
+`Microsoft.KeyVault`.
+
+IP/CIDR rules, independent service policies, combined public/private access and independent endpoint
+placement are supported directly by both Host Pool entry templates. Export the simple form's
+parameters, edit the service-specific inputs, and deploy the same entry template. No standalone
+predeployment is required solely for advanced networking. Subnet rules do not enable service
+endpoints on existing subnets. Public policies and private endpoint flags are independent.
+
+Use [Shared Services](../deployments/sharedServices/README.md) or the
+[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) when resources need a
+separate/shared ownership lifecycle, not merely to obtain IP rules or independent policies.
+For add-on-owned storage, select existing storage and pass its Profile and
 applicable Office outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds` inputs.
 Keep remote Cloud Cache arrays separate and preserve role/shard ordering. Prepare DNS, authorized
 initialization access, and session-host connectivity before consumption; adoption does not
 silently authorize a host subnet.
 
+Recovery Services vaults (`Microsoft.RecoveryServices/vaults`) manage backups. Key Vaults
+(`Microsoft.KeyVault/vaults`) store credentials and encryption keys; they are separate resource
+types. Existing parameter names containing `BackupVault` remain unchanged for compatibility.
+
+Private DNS selectors use the service/subresource names from Microsoft's
+[private endpoint DNS reference](https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns).
+In particular, the Recovery Services vault's DNS service is **Azure Backup (AzureBackup)**, not
+Key Vault. **Azure Key Vault (vault)** uses the separate `privatelink.vaultcore.*` zone.
+Storage `file`, `blob`, and `queue` zones remain distinct; Azure Backup also uses Blob and Queue.
+AVD `connection` and `feed` share one zone, while `global` uses a separate zone. Tooltips show the
+documented Azure Commercial and Government names; the submitted value remains the existing zone's
+resource ID, not its label or a hard-coded suffix. Other clouds retain their existing selection
+and deployment behavior.
+
 | Input | Standard | Automated |
 | --- | --- | --- |
-| Public access for new PaaS | `paasPublicNetworkAccess`: `Disabled` (default) or `Enabled` | Same |
-| New Key Vault/Backup endpoints | `deployPrivateEndpoints`, default `true` | Same |
-| New Azure Files endpoints | `deployPrivateEndpoints` | `fslogixPrivateEndpoint`, default `true` |
-| Key Vault/Backup subnet | `operationsPrivateEndpointSubnetResourceId` | Same |
-| Storage subnet | `hostPoolResourcesPrivateEndpointSubnetResourceId` (also Disk Access) | `fslogixPrivateEndpointSubnetResourceId` |
+| Public access for new Storage | `storagePublicNetworkAccess`: `Disabled` (default), `EnabledWithRestrictions`, or `Enabled` | Same |
+| Public access for new Key Vaults | `keyVaultPublicNetworkAccess`: same modes, default `Disabled` | Same |
+| Public access for new Recovery Services vaults | `backupPublicNetworkAccess`: `Disabled` (default) or `Enabled`; no IP/subnet firewall | Same |
+| Azure Files allowed public IPs/CIDRs | `storagePermittedIPs`: `[]` | Same |
+| Key Vault allowed public IPs/CIDRs | `keyVaultPermittedIPs`: `[]` | Same |
+| Azure Files allowed source subnets | `storageServiceEndpointSubnetResourceIds`: `[]` | Same |
+| Key Vault allowed source subnets | `keyVaultServiceEndpointSubnetResourceIds`: `[]` | Same |
+| Common endpoint default | `deployPrivateEndpoints`, default `true`; explicit service flags override it | Same, for Key Vault/Backup only |
+| Key Vault/Backup endpoint overrides | `keyVaultPrivateEndpoint`, `backupPrivateEndpoint`, default to `deployPrivateEndpoints` | Same |
+| New Azure Files endpoints | `storagePrivateEndpoint`, defaults to `deployPrivateEndpoints` | `fslogixPrivateEndpoint`, default `true` |
+| Disk Access endpoint override | `diskPrivateEndpoint`, defaults to `deployPrivateEndpoints`; Personal backup only | Not applicable |
+| Common Key Vault/Backup subnet default | `operationsPrivateEndpointSubnetResourceId` | Same |
+| Key Vault/Backup subnet overrides | `keyVaultPrivateEndpointSubnetResourceId`, `backupPrivateEndpointSubnetResourceId`, default to the common operations subnet | Same |
+| Storage subnet | `storagePrivateEndpointSubnetResourceId`, defaults to `hostPoolResourcesPrivateEndpointSubnetResourceId` | `fslogixPrivateEndpointSubnetResourceId` |
+| Disk Access subnet | `diskPrivateEndpointSubnetResourceId`, defaults to `hostPoolResourcesPrivateEndpointSubnetResourceId` | Not applicable |
 | File zone | `azureFilesPrivateDnsZoneResourceId` | `azureFilePrivateDnsZoneResourceId` |
 | Other PaaS zones | `azureKeyVaultPrivateDnsZoneResourceId`, `azureBackupPrivateDnsZoneResourceId`, `azureBlobPrivateDnsZoneResourceId`, `azureQueuePrivateDnsZoneResourceId` | Same |
+| Backup zone integration | `backupPrivateDnsZoneIntegration`: `true` (default); `false` requires external DNS | Same |
 
-The Portal populates applicable PaaS subnet inputs from one selection. CLI private endpoint flags
+The Portal puts connectivity first, followed by conditional private subnet/DNS controls and
+Restricted service-endpoint selectors in the same **PaaS connectivity** section; there is no
+separate private endpoint placement heading. It populates applicable PaaS subnet inputs from
+one selection. CLI private endpoint flags
 and public-access modes remain explicit and independent; disabling endpoints does not enable public
-access. Required subnet inputs have no implicit default and never fall back to the session-host subnet.
-New Backup private endpoints always require the Backup zone, including when optional PaaS DNS
-integration is disabled. File, Vault, Blob and Queue integration can be disabled only with an
-approved alternative DNS process. Standard Backup and Disk Access use the same Blob zone input.
-Disk Access retains the Personal-host-pool plus backup workflow, including adopted backup vaults.
+access. Each active endpoint requires an explicit service subnet or its common subnet default;
+neither falls back to the session-host subnet.
+Both forms use an **Integrate private DNS zones** checkbox. Unchecking it hides the DNS
+subscription and every zone selector, stops DNS discovery, and exports empty zone IDs.
+It also exports `backupPrivateDnsZoneIntegration: false`; Backup private endpoints remain
+enabled without a DNS zone group. All required DNS records must then be managed externally.
+CLI defaults retain `backupPrivateDnsZoneIntegration: true`, requiring a Backup zone for new
+Backup endpoints unless explicitly opted out. Standard Backup and Disk Access use the same Blob zone input.
+Disk Access retains the Personal-host-pool plus backup workflow, including adopted Recovery Services vaults.
 Automated has no Disk Access endpoint workflow; its managed-disk deny-export policy is separate.
 
+With external DNS, configure and maintain all required records before using the endpoints.
+[Azure Backup custom DNS guidance](https://learn.microsoft.com/en-us/azure/backup/private-endpoints)
+also requires records for Blob/Queue endpoints that can appear after registration and initial backup.
+The checkbox does not configure or validate external DNS. Incremental redeployment with integration
+off does not delete existing DNS zone groups or endpoints; review existing registrations separately.
+Standalone Shared Services, FSLogix Storage and PoC callers retain DNS integration by default.
+
+The checkboxes retain the sandbox's checked default, matching the existing AVD DNS controls.
+The published Form View schema does not declare `CheckBox.defaultValue`; verify the initial
+checked state and unchecked visibility/output behavior in the live Portal before publication.
+
+The separate Backup Private choice requests an endpoint and exports Disabled public access;
+Public exports Enabled without an endpoint, and Advanced controls both independently.
+This applies to pooled Azure Files and Personal VM vaults.
+Microsoft's [workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios)
+states that Azure Files snapshot backup/restore and VM backup/disk restore do not require vault
+private endpoints; VM file-level recovery needs private connectivity when public access is
+disabled. Verify backup and restore for the target workload/cloud. No adopted vault ACLs change.
+Incremental deployments do not delete previously created private endpoints when flags are disabled.
+
 AVD routing, public access, three independent subnet selections, and AVD DNS integration remain
-separate from PaaS. AMPLS linkage is unchanged. See [host-pool placement](#host-pool-subnet-placement).
+separate from PaaS. New monitoring defaults to existing AMPLS attachment in the forms, with
+workspace ingestion/query and DCE public access disabled. Opt out for public monitoring.
+Both entries accept `azureMonitorPrivateLinkScopeResourceId`; adopted monitoring is unchanged.
+The platform must supply working AMPLS endpoints and DNS. See [host-pool placement](#host-pool-subnet-placement).
 
 #### Migrating host-pool parameter files
+
+AVD route defaults are now `FeedAndHostPool` for new feed workspaces and `HostPool` for adopted
+feeds. Supply the applicable AVD endpoint subnet/DNS inputs, or explicitly set
+`avdPrivateLinkPrivateRoutes: None` to retain public routes. Selected private routes default to
+Disabled public access; explicit public-access overrides remain supported. Adopted feeds retain
+their owner-controlled networking unless feed management is selected.
+New FSLogix add-on Backup vaults now default to private connectivity; supply subnet/DNS inputs
+or explicitly select `backupConnectivity: Public` for the previous public behavior.
 
 The established flat subnet and DNS names are retained. Remove experimental `paasNetworking`,
 `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` root inputs from host-pool
 files; they are not accepted. Move PaaS settings into the flat inputs above, and AVD subnet/DNS
-IDs into the inputs below. There are no compatibility aliases or automatic customer-file changes.
+IDs into the inputs below. Customer files are not changed automatically.
 
-Remove `permittedIPs`, `fslogixPermittedIPs`, service-specific IP/subnet arrays, and
-`EnabledWithRestrictions` from host-pool files. To preserve advanced networking, predeploy and
-adopt the appropriate resources rather than discarding their firewall requirements. The former
-`Auto` public-access mode is not accepted. Review omitted defaults: public access is Disabled,
+Replace `paasPublicNetworkAccess` with all three service policies. To preserve the previous presets:
+`Disabled` becomes Disabled for all three; `Enabled` becomes Enabled for all three;
+`EnabledWithRestrictions` becomes Restricted Storage, Disabled Backup, and Restricted Key Vault
+only when its subnet list is nonempty (otherwise Disabled). Use `EnabledWithRestrictions`, not
+the UI label Restricted, in parameter files. The generic PaaS input has no compatibility alias.
+
+Move former generic `permittedIPs`/`fslogixPermittedIPs` rules into the appropriate
+`storagePermittedIPs` and/or `keyVaultPermittedIPs` arrays. Rules can be IP-only, subnet-only,
+or mixed. Keep explicit service endpoint flags/placement overrides when using different topologies;
+common endpoint/subnet inputs remain defaults rather than mandatory shared placement.
+The former `Auto` public-access mode is not accepted. Review omitted defaults: public access is Disabled,
 endpoints default on, and Automated FSLogix placement no longer falls back to the VM subnet.
 Regenerate/export parameters from the simplified form or migrate a customer-owned copy.
+
+For example, this **Standard** parameter fragment keeps Key Vault private while allowing only
+approved public IPs to reach Storage. Merge it into the exported parameters before deployment:
+
+```json
+{
+  "storagePublicNetworkAccess": { "value": "EnabledWithRestrictions" },
+  "storagePermittedIPs": { "value": ["203.0.113.10"] },
+  "storageServiceEndpointSubnetResourceIds": { "value": [] },
+  "keyVaultPublicNetworkAccess": { "value": "Disabled" },
+  "backupPublicNetworkAccess": { "value": "Disabled" },
+  "deployPrivateEndpoints": { "value": false },
+  "storagePrivateEndpoint": { "value": false },
+  "keyVaultPrivateEndpoint": { "value": true },
+  "backupPrivateEndpoint": { "value": false },
+  "keyVaultPrivateEndpointSubnetResourceId": {
+    "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/vault/subnets/endpoints"
+  }
+}
+```
+
+For **Automated**, replace `storagePrivateEndpoint` with `fslogixPrivateEndpoint`.
+Replace illustrative IDs/IPs, supply the existing Vault DNS zone or working external DNS,
+and authorize both deployment/helper and session-host access paths. Use individual IPv4 addresses,
+not /31 or /32 CIDRs, for single-host Storage rules; see [Storage firewall limits](https://learn.microsoft.com/en-us/azure/storage/common/storage-network-security-limitations).
+IP rules do not authorize
+private-address or same-region Storage traffic; use suitable service-endpoint subnets or private
+connectivity for those paths. Existing Key Vault trusted-service exceptions are unchanged.
+Do not resubmit the simplified form to preserve an advanced configuration; redeploy the edited file.
 
 ### Typed networking solution rollout
 
 Session Host Replacer uses sealed
-`functionAppNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` objects.
-Its form retains Private, Restricted, Public and Custom networking. Host Pools, Shared Services, and
+`infrastructureNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` objects.
+Its form separates app inbound access, outbound VNet integration, and runtime Storage connectivity.
+Storage offers Private, Restricted and Public when outbound integration is enabled; without
+integration, the form allows only unrestricted Public Storage. Advanced policies remain available
+through parameter files, not a Custom UI mode. Host Pools, Shared Services, and
 Image Management use flat networking contracts.
 
-**SHR parameter-name migration:** rename `parameters.paasNetworking` to
-`parameters.functionAppNetworkingConfig` in existing ARM parameter files, retaining
+**SHR parameter-name migration:** rename `parameters.functionAppNetworkingConfig` (or the earlier
+`parameters.paasNetworking`) to `parameters.infrastructureNetworkingConfig` in ARM parameter files, retaining
 the complete `value` object unchanged. For Bicep parameter files or module calls,
-rename the parameter/argument to `functionAppNetworkingConfig`. The old name is no
-longer accepted. Do not rename the subnet or DNS objects, change their values, or
-modify runtime Function App settings or continuation state for this interface-only change.
+rename the parameter/argument to `infrastructureNetworkingConfig`. Old names are not
+accepted. The outer subnet and DNS object parameter names remain unchanged, but replace
+`privateEndpointSubnetResourceIds.sharedResources` with separate `storage` and `functionApp`
+members. To preserve shared placement, copy the former subnet ID into both members.
+Only active endpoint families require subnet IDs. DNS namespace keys remain unchanged.
+Also rename `privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`,
+`zoneRedundant` to `appServicePlanZoneRedundant`, and `tagScalingPlanExclusionTag` to
+`tagScalingPlanExclusion`; their types, defaults and runtime behavior are unchanged.
+See the [SHR migration reference](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
+Do not modify runtime Function App settings or continuation state for these deployment-input changes.
 The object configures this add-on's runtime Storage and Function App inbound access,
 not existing FSLogix storage accounts.
 
 | Solution | Families | Endpoint placement | DNS namespaces |
 | --- | --- | --- | --- |
-| Session Host Replacer | `storage`, `functionApp` | `sharedResources` | `blob`, `table`, `websites` |
+| Session Host Replacer | `storage`, `functionApp` | `storage`, `functionApp` | `blob`, `table`, `websites` |
 
 Each object defaults to `{}`; omitted fields normalize to private endpoints and disabled public
 access. Family overrides preserve explicit false and independent IP/subnet arrays. Restricted
@@ -344,25 +470,30 @@ connectivity without a private endpoint requires usable allowed sources for each
 applicable family. Recovery Services has no IP/subnet firewall equivalent.
 Existing/adopted resources remain owner-managed. Native resource-module inputs are unchanged.
 
-For these typed entries, move former service public/private settings and allowlists into the
-corresponding family object, subnet placement into `privateEndpointSubnetResourceIds.sharedResources`,
+For this typed entry, move former service public/private settings and allowlists into the
+corresponding family object, subnet placement into the matching `privateEndpointSubnetResourceIds` member,
 and zone IDs into the supported namespace members. Select only applicable keys from Networking
 outputs rather than passing the entire object into a narrower sealed parameter.
 
 Session Host Replacer keeps runtime Storage and operator app/SCM sources independent. Private
-Storage also requires separate `functionAppDelegatedSubnetResourceId` outbound integration;
-integration never implicitly authorizes that subnet in Storage. See
+or subnet-restricted Storage requires separate `functionAppDelegatedSubnetResourceId` outbound integration.
+For Restricted Storage, the form defaults its allowlist to the eligible selected outbound subnet;
+the submitted allowlist must include it. Parameter files receive no implicit subnet authorization. See
 [Replacer networking](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
 Offline checks do not prove Portal rendering, DNS resolution, or client connectivity.
 
 ### Image Management networking
 
-Image Management restores `main`'s flat parameter names and CLI defaults:
+Image Management uses flat resource-specific networking parameters with unchanged CLI defaults:
+
+**Public-access parameter migration:** rename the former `paasPublicNetworkAccess` to
+`storagePublicNetworkAccess` in Image Management parameter files and module calls.
+The `Auto` default and allowed modes are unchanged; there is no legacy-name alias.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `storageNetworkAccess` | `PublicEndpoint` | `PublicEndpoint`, `PrivateEndpoint`, or `ServiceEndpoint`; selects whether private endpoints are created |
-| `paasPublicNetworkAccess` | `Auto` | Public-access mode: `Auto`, `Disabled`, `EnabledWithRestrictions`, or `Enabled` |
+| `storagePublicNetworkAccess` | `Auto` | Public-access mode for both new artifacts and build-log Storage accounts: `Auto`, `Disabled`, `EnabledWithRestrictions`, or `Enabled` |
 | `storagePermittedIPs` | `[]` | Independent IP/CIDR allowlist for both created Storage accounts |
 | `storageServiceEndpointSubnetResourceIds` | `[]` | Independent allowlist of existing service-endpoint subnet IDs |
 | `privateEndpointSubnetResourceId` | `''` | Existing subnet shared by both private endpoints; required only for created accounts using `PrivateEndpoint` |
@@ -374,7 +505,7 @@ For explicit policy, Disabled retains rules but disables public access; Enabled 
 endpoint; EnabledWithRestrictions denies sources not in the allowlists, subject to the existing
 `AzureServices` bypass. `ServiceEndpoint` does not configure subnets or independently override Auto.
 
-The form keeps its Private default and emits explicit policy, with Restricted and Custom options.
+The form keeps its Private default and emits explicit policy, with Restricted and Public options.
 It clears inapplicable fields when no Storage accounts are created. Existing encryption Key Vault
 and Compute Gallery networking remain unchanged.
 
@@ -395,9 +526,10 @@ The shared FSLogix composer and its Azure Files adapter use Storage-prefixed inp
 Host Pool callers map their flat Storage placement input into the Storage subnet input;
 single-service callers keep Storage-prefixed subnet parameters. This breaks the former internal module contract;
 shared composer inputs remain separate parameters with unchanged types and defaults.
-Standard and Automated Host Pools map their simple flat inputs into those existing module inputs and do not supply allowlists.
+Standard and Automated Host Pools map their flat inputs into those existing module inputs and
+forward independent Storage public-access policies, IP arrays and service-endpoint subnet arrays.
 
-| Former module input | Entry, FSLogix composer, and Azure Files adapter input | Resource-level destination |
+| Former module input | FSLogix Storage entry, composer, and Azure Files adapter input | Resource-level destination |
 | --- | --- | --- |
 | `paasPublicNetworkAccess` | `storagePublicNetworkAccess` | `publicNetworkAccess` and `networkAcls.defaultAction` |
 | `permittedIPs` | `storagePermittedIPs` | `networkAcls.ipRules` |
@@ -431,12 +563,14 @@ Both forms select one PaaS VNet/subnet from the Hosts subscription and region wh
 private endpoints need it. The selection populates `operationsPrivateEndpointSubnetResourceId`
 for Key Vault/Backup and the Standard `hostPoolResourcesPrivateEndpointSubnetResourceId` or
 Automated `fslogixPrivateEndpointSubnetResourceId` for Storage. Standard Disk Access also uses
-the host-pool-resource subnet, including when its Backup vault is adopted.
+the host-pool-resource subnet, including when its Recovery Services vault is adopted.
 
 One PaaS DNS subscription serves namespace-specific zone selectors. PaaS DNS integration is
-independent of AVD DNS integration. Backup DNS is mandatory whenever a new Backup endpoint is
-created; optional namespace integration does not suppress it. Missing required placement/DNS
-fails explicitly. Public and entirely adopted PaaS paths export no new PaaS placement or zone IDs.
+independent of AVD DNS integration. The checkbox controls all PaaS namespaces, including Backup;
+unchecked hides DNS selectors and requires external DNS without disabling endpoints.
+`backupPrivateDnsZoneIntegration` defaults to true for parameter-file deployments, preserving
+the Backup zone requirement unless explicitly false. Missing required placement/DNS fails
+explicitly. Public and entirely adopted PaaS paths export no new PaaS placement or zone IDs.
 Existing endpoints, firewall rules, and subnet service endpoints are not reconfigured.
 
 | AVD input | Consumer |
@@ -460,16 +594,34 @@ default. AVD enablement, route/public-access choices and existing-workspace beha
 ### Shared Services subnet placement by ownership
 
 Shared Services retains main's flat parameters and resource-oriented Portal layout.
+
+The Key Vault Settings form asks whether the newly deployed vault will support current or
+planned customer-managed keys, mapped to `keyVaultSupportsCustomerManagedKeys` (default `true`).
+CMK use forces soft delete and purge protection to Enabled in the form and deployment.
+Non-CMK use permits disabling purge protection; soft delete remains Enabled for new vaults.
+See [Shared Services vault parameters](../deployments/sharedServices/README.md#key-vaults-and-credentials).
 Operations selects `privateEndpointSubnetResourceId` for Key Vault and Backup endpoints.
 AVD Control Plane selects independent `workspaceFeedPrivateEndpointSubnetResourceId` and
 `globalFeedPrivateEndpointSubnetResourceId` values; those networks may differ from Operations
 and from each other. Monitoring's AMPLS connectivity remains platform-owned.
 
 `privateEndpoint` controls Key Vault endpoints and now defaults to `true` in ARM/CLI and the Portal.
-`paasPublicNetworkAccess` defaults to `Disabled`; explicit `Auto` remains available for legacy inference.
+`keyVaultPublicNetworkAccess` controls both new Key Vaults only and defaults to `Disabled`;
+explicit `Auto` remains available for legacy inference. Backup, monitoring and AVD networking
+are independent.
+Rename the former Shared Services `paasPublicNetworkAccess` input to
+`keyVaultPublicNetworkAccess` in parameter files and module calls; the old name is not accepted.
 `permittedIPs` retains its empty-array default; `keyVaultServiceEndpointSubnetResourceIds`
 adds an independent allowlist of existing Microsoft.KeyVault-enabled subnets. Subnets are never
-modified. `backupPrivateEndpoint` defaults to `privateEndpoint`, and
+modified. Restricted (`EnabledWithRestrictions`) with neither subnet allowances nor nonblank IP
+rules disables new vault public access. Selected subnet allowances or parameter-file IP rules
+enable deny-by-default restricted public access. The Shared Services Portal form requires at least
+one eligible Key Vault client subnet in Restricted and emits no IP rules. For disabled public
+access without private endpoints or IP-only rules, use a parameter file. Explicit Disabled,
+Enabled, and legacy Auto behavior is unchanged.
+The existing AzureServices bypass supports documented trusted-service operations even when public
+access is disabled; arbitrary VM/helper/administrator access still needs an authorized path.
+`backupPrivateEndpoint` defaults to `privateEndpoint`, and
 `backupPublicNetworkAccess` defaults to Disabled with a Backup endpoint, otherwise Enabled.
 The Portal likewise defaults Backup to Private Endpoint with public access Disabled.
 Explicit Backup values allow independent connectivity.
@@ -480,7 +632,7 @@ DNS integration is disabled. Adopted resources are not reconfigured.
 omitting networking now requires `privateEndpointSubnetResourceId`; private Backup also requires
 all three DNS IDs. Monitoring-only and entirely adopted resource paths require no new Operations
 subnet. To preserve public Key Vault deployments, explicitly set `privateEndpoint: false` and
-`paasPublicNetworkAccess: Enabled` or `EnabledWithRestrictions`. For public Backup, explicitly set
+`keyVaultPublicNetworkAccess: Enabled` or `EnabledWithRestrictions`. For public Backup, explicitly set
 `backupPrivateEndpoint: false` and `backupPublicNetworkAccess: Enabled`. Existing IP/subnet rules
 do not turn on public access under the new Disabled default. AVD workspace/feed defaults remain unchanged.
 
@@ -523,7 +675,7 @@ AVD feed/global-feed contracts and DNS creation switches are unchanged.
 Private DNS zone dropdowns are searchable and automatically default to the first
 matching namespace in the selected DNS subscription, using its display label rather
 than its resource ID. The submitted value remains the full zone resource ID.
-Cold or empty inventories show an empty-value availability option rather than
+Loaded-empty inventories show an empty-value availability option rather than
 evaluating `first()` on an empty list. When multiple zones match, review the selected
 zone and resource group before deployment; no zone is created by this selection.
 
@@ -538,8 +690,10 @@ private endpoint inputs, and Function add-ons separate Storage/Function networki
 Validation uses `virtualMachineSubnetResourceId` for its VM; Profile Management's outbound
 integration, inbound restrictions and private placement remain independent.
 
-The following public-mode and source-list guidance applies to advanced service-family entries,
-not Standard or Automated Host Pools. Host Pools accept only Disabled and Enabled.
+The following table describes explicit public-access modes. Standard and Automated Host Pools
+accept all three through independent `storagePublicNetworkAccess` and
+`keyVaultPublicNetworkAccess` inputs, with separate IP and subnet arrays. Their Backup policy
+accepts only Disabled/Enabled and is independent of those firewall-capable services.
 
 | Value | Public endpoint | Firewall default action |
 | --- | --- | --- |
@@ -547,24 +701,20 @@ not Standard or Automated Host Pools. Host Pools accept only Disabled and Enable
 | `EnabledWithRestrictions` | Enabled alongside any private endpoints | Deny unmatched traffic, including with empty rule lists |
 | `Enabled` | Enabled alongside any private endpoints | Allow all networks, regardless of stored allow rules |
 
-New entry-template and Portal public modes default to `Disabled`, independently
-of private endpoint deployment. Select an explicit public mode for each service.
-For example, Storage can allow service-endpoint subnets while Key Vault's public
-access is Disabled. A Disabled mode without a reachable private path requires operator
-attention; the Portal displays a warning rather than silently enabling public access.
+The simplified forms default to Private connectivity; SHR separately defaults app public
+access Off, its app private endpoint On, outbound integration On, and Storage Private.
+CLI defaults remain solution-specific: Image Management retains `Auto`, and Shared Services
+accepts explicit `Auto` for legacy inference. Consult each entry's contract before omitting inputs.
+Existing resources are not presented as editable ACLs.
 
-The Portal groups each service into three sibling sections: private endpoints,
-public endpoint access, and allowed public-endpoint sources. Sections are never
-nested. Allowlists appear only in restricted mode, before monitoring where the
-step has monitoring controls. Existing resources are not presented as editable ACLs.
-
-IP rules remain configured in Disabled mode and do not turn public access back on.
-The Portal shows IP-rule entry only for **Enabled with restrictions**, with a short
-explanation for the selected mode. Switching to Disabled or Enabled hides the grid
-without explicitly clearing entered rules; the rule outputs are not gated on the
-access mode. Parameter files can still supply rules in any mode.
-Supplied subnet rules are retained as well. Service endpoints use the **public**
-PaaS endpoint and do not provide connectivity when public access is Disabled.
+The simplified Host Pool forms have no IP/CIDR grids and emit empty IP arrays. Image Management,
+Shared Services, and FSLogix Storage expose IP/CIDR grids for restricted public access and Custom
+mode for independent public/private choices. Inactive service-endpoint
+allowlists and private placement/DNS outputs are cleared when the selected preset makes them
+inapplicable. Advanced owner-template parameter files can retain independent public/private
+settings, IP rules and subnet rules where supported. Stored rules do not enable a Disabled
+public endpoint or restrict an unrestricted Enabled endpoint. Service endpoints use the
+**public** PaaS endpoint and do not provide connectivity when public access is Disabled.
 
 Purpose-specific exceptions apply: Storage/Key Vault use
 `AzureServices` bypass; restricted Function App and SCM access use the
@@ -579,14 +729,15 @@ ordinary IP sources; it does not inherit another service's list.
 ### Service endpoint subnet allowlists
 
 Use separate allowlists for the services created by advanced entries such as Shared Services and
-FSLogix Storage. Standard and Automated Host Pools do not expose these arrays; predeploy and adopt
-resources when source restrictions are required:
+FSLogix Storage. Standard and Automated Host Pools expose the same Storage/Key Vault subnet
+and IP arrays directly, with independent public-access and private endpoint settings.
+Predeployment/adoption is needed only for a separately owned resource lifecycle:
 
 | Parameter | Applies to | Required endpoint on each existing subnet |
 | --- | --- | --- |
-| `storageServiceEndpointSubnetResourceIds` | New FSLogix Azure Files accounts, artifacts/logs storage, or Function runtime storage | `Microsoft.Storage` for compatible regional access, or `Microsoft.Storage.Global` for cross-region access where supported |
-| `keyVaultServiceEndpointSubnetResourceIds` | New credential/encryption Key Vaults | `Microsoft.KeyVault` |
-| `functionAppServiceEndpointSubnetResourceIds` | Function App inbound access restrictions, including SCM's main-rule setting | `Microsoft.Web` |
+| `storageServiceEndpointSubnetResourceIds` | New FSLogix Azure Files accounts or artifacts/logs storage; SHR uses `infrastructureNetworkingConfig.storage.serviceEndpointSubnetResourceIds` for runtime storage | `Microsoft.Storage` for compatible regional access, or `Microsoft.Storage.Global` for cross-region access where supported |
+| `keyVaultServiceEndpointSubnetResourceIds` | New credential/encryption Key Vaults, including inline Host Pool resources | `Microsoft.KeyVault` |
+| `infrastructureNetworkingConfig.functionApp.serviceEndpointSubnetResourceIds` | SHR Function App inbound access restrictions, including SCM's main-rule setting | `Microsoft.Web` |
 
 The arrays default to empty. Full subnet resource IDs can span subscriptions and
 VNets; IDs are trimmed, validated, and deduplicated case-insensitively. A VNet ID
@@ -614,6 +765,10 @@ in the storage allowlist. Select outbound VNet
 integration independently of the Function's inbound public mode and private
 endpoints. Selecting integration does not implicitly authorize its subnet in the
 runtime Storage allowlist.
+SHR's form offers the eligible outbound subnet as the Restricted Storage default after inventory
+loading; review the resulting selection and add any operator/recovery sources. Those sources
+may be in other VNets. Advanced parameter files must explicitly include the outbound subnet
+when using subnet-restricted Storage without a private endpoint.
 
 FSLogix Profile Management and Image Validation are legacy-interface exceptions: their `service` mode
 explicitly passes both selected subnets to the shared runtime Storage and inbound
@@ -648,7 +803,7 @@ The multi-VNet inventory uses schema-supported `ArmApiControl.request.transforms
 with a JMESPath flatten projection and named `loaded`, `vnets`, `subnets`, and
 `nextLink` results. Readiness uses `.transformed.loaded`, not the bare transformed
 container. Service-endpoint subnet labels use `VNETName | SubnetName`, with
-`Resource Group: ResourceGroupName` on the description line. The four forms described below also
+`Resource Group: ResourceGroupName` on the description line. The affected networking forms also
 display the parent VNet region and sort the inventory by VNet name before flattening.
 Region checks do not capture an outer subnet
 variable inside a nested VNet lambda. The Microsoft Learn ArmApiControl page does
@@ -657,41 +812,82 @@ population and cold-load reactivity during that Portal smoke test.
 
 #### Secure-first Portal connectivity
 
-Image Management, Shared Services (new Key Vaults), FSLogix Storage (new Azure Files accounts),
-and Session Host Replacer use the same ordered choices:
+Standard and Automated Host Pools, Image Management, Shared Services (new Key Vaults),
+and FSLogix Storage (new Azure Files accounts) use the same ordered choices:
 
 | Choice | Private endpoints | Public access |
 | --- | --- | --- |
 | Private connectivity (default) | Enabled | Disabled |
-| Public endpoint - restricted access | Disabled | Enabled with restrictions |
+| Public endpoint - restricted access | Disabled | Enabled with restrictions for selected service-endpoint subnets |
 | Public endpoint - unrestricted access | Disabled | Enabled |
-| Advanced configuration | Independently configurable; initially enabled | Independently configurable; initially restricted |
 
-Restricted public access requires at least one IP/CIDR or eligible subnet per service, even
-when a private endpoint is also enabled. An IP-only configuration does not require a subnet.
-The restriction checks ignore blank rows and empty selections. Unrestricted public access
-shows a warning. Hidden Advanced selections do not override a preset, and inactive allowlists
-export empty arrays. These are Portal choices; existing backend contracts and CLI defaults
-remain unchanged, including explicit deny-unmatched configurations with empty CLI allowlists.
+Host Pool Restricted requires at least one selected eligible Storage service-endpoint subnet.
+Image Management, Shared Services, and FSLogix Storage instead accept IP/CIDR rules, eligible
+service-endpoint subnets, or both; a subnet is required when no IP rule supplies an allowance.
+Image Management also enforces that allowance requirement in Advanced configuration, independently
+of private endpoints. Select Disabled to turn off public access instead of leaving restricted access empty.
+Host Pool Key Vault client subnets are optional: an empty list disables new vault public access,
+while nonempty lists enable subnet-restricted access. Disabled public access without private
+endpoints remains available through Host Pool parameter files. Host Pool forms have no IP/CIDR
+grids, independent public/private switches, or Custom networking mode.
+The three infrastructure-owner forms expose **Advanced configuration** (`Custom`) for independent
+private endpoints and public access, retaining `storagePublicNetworkAccess` or
+`keyVaultPublicNetworkAccess` as their entry contracts.
+Image Management offers only explicit public-access modes in the form; `Auto` remains a
+parameter-file compatibility option, not a Portal choice.
+Public is available as a last resort, is not recommended, and shows a warning.
+Inactive public-access allowlists export empty arrays. Host Pool IP allowlists always export empty
+arrays; the owner forms export configured nonblank IP rules in Restricted or restricted Custom mode.
+Owner-template parameter files retain independent endpoint/public policies, including IP-only
+or mixed rules where supported. Parameter renames and default changes are documented in the
+solution-specific migration sections above. Shared Services maps explicit Restricted with no usable
+subnet/IP rules to Disabled; explicit Auto retains legacy inference. Other owner entries retain
+their explicit deny-unmatched configurations with empty CLI allowlists.
+For advanced Host Pool networking, export the Portal parameters, edit the existing advanced inputs, then
+deploy using that file before creating resources. Both full Host Pool entries accept the
+service-specific inputs documented above; no separate owner deployment is needed merely for
+advanced networking. Advanced policies include IP-only or
+IP-plus-subnet lists, combined public access/private endpoints where supported, independent service
+policies/placement, and source subnet IDs omitted from Portal inventory.
+Retain the edited file for subsequent deployments:
+resubmitting the simplified form emits its preset again, not the advanced settings. An incremental
+deployment with private endpoints disabled does not delete previously created private endpoints.
 Backup, AVD connectivity, and adopted resources retain their independent settings.
 
 Image Management and FSLogix Storage put the connectivity selector first in one **Storage Network
-Access** section, with conditional private placement, DNS, public mode, and IP/subnet rules beneath
-it. Shared Services separates **Key Vault Network Access**, **Backup Vault Network Access**, and
+Access** section, with conditional private placement, DNS, and service-endpoint subnets beneath
+it. Shared Services separates **Key Vault Network Access**, **Recovery Services vault Network Access**, and
 **Shared Private Endpoint Placement**. Its Recovery Services vault offers Private, Public, and
-Advanced choices, not Storage-style IP/subnet allowlists. Replacer keeps one common connectivity
-selector, separate **Runtime Storage Network Access** and **Function App Network Access** sections,
-and shared private-endpoint placement/DNS; outbound integration remains independent.
+Custom choices for independent endpoint/public access, not Storage-style IP/subnet allowlists.
+
+SHR instead starts with **Function App Network Access**: public access Off by default, or On
+with selected operator subnets or all networks. Its optional app private endpoint is offered
+only while app public access is Off; both may be Off for timer-only operation without direct
+app/SCM access. Next, **Outbound VNet Integration** starts with an On/Off switch. On reveals its
+regional VNet and delegated subnet. **Connected Storage Network Access** then offers Public,
+Restricted, and Private (default); Off limits Storage to Public-all and clears incompatible
+Storage outputs. App and Storage private endpoints have independent subnet/DNS choices, and
+the app inbound VNet is independent of the outbound VNet. The Storage DNS subscription dropdown
+defaults to the earlier Host Pool subscription and allows another listed subscription.
 
 The searchable subnet list covers the selected workload subscription and only lists already
 enabled, service-compatible endpoints. Storage accepts `Microsoft.Storage` in the storage region
 or `Microsoft.Storage.Global` across regions; Key Vault accepts `Microsoft.KeyVault` across
 regions. Function App inbound access accepts `Microsoft.Web` only when its private endpoint
-is disabled. With a Function App private endpoint, restricted public access requires an IP/CIDR
-row and exports no service-endpoint subnet rules. See
+is disabled. The owner-form Custom mode supports private endpoints combined with restricted public
+IP rules; Host Pool forms require a parameter file for that combination.
+Function App private endpoints cannot be combined with service-endpoint access restrictions. See
 [App Service limitations](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
 Outbound VNet integration and runtime Storage access remain separate from inbound app/SCM rules.
-Selected integration subnets are never silently added to an allowlist.
+SHR defaults Restricted Storage to the previously selected outbound subnet only after inventory
+confirms eligibility; operators can add other-VNet sources. No backend adds subnet rules implicitly.
+SHR's Function inbound rules retain the existing AzureCloud exception when restricted access
+is enabled; selected operator subnets are not the sole allowed sources. Selected operator scope
+requires a nonempty eligible list; stale or empty output fails closed to Disabled public access.
+Scheduled timers need no inbound requests, but direct app/SCM operations require a reachable path.
+Private monitoring remains an independent AMPLS choice with platform-owned endpoints/DNS,
+and recovery tools require separately authorized Table Storage access. See
+[SHR prerequisites](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
 
 The ARM API transform sorts VNets before flattening their subnets. A named `vnetRegions`
 transform also supplies `VNetId=Region` pairs separated by `|`; these delimiters cannot occur
@@ -705,7 +901,7 @@ descriptions, mandatory restrictions, and exported parameters in the target-clou
 Run the offline networking/form checks from the repository root:
 
 ```powershell
-Invoke-Pester -Path tests\Deployments.Connectivity.Tests.ps1,tests\Deployments.ServiceEndpointForms.Tests.ps1,tests\Deployments.PublicNetworkAccess.Tests.ps1,tests\Deployments.Networking.Tests.ps1,tests\ImageManagement.Tests.ps1,tests\Deployments.ServiceEndpointContracts.Tests.ps1,tests\TemplateSpecs.Tests.ps1
+Invoke-Pester -Path tests\Deployments.NetworkingPresets.Tests.ps1,tests\Deployments.Connectivity.Tests.ps1,tests\Deployments.ServiceEndpointForms.Tests.ps1,tests\Deployments.PublicNetworkAccess.Tests.ps1,tests\Deployments.Networking.Tests.ps1,tests\ImageManagement.Tests.ps1,tests\Deployments.ServiceEndpointContracts.Tests.ps1,tests\TemplateSpecs.Tests.ps1
 ```
 
 For example, deploy private endpoints while permitting approved public addresses:
@@ -792,10 +988,10 @@ preserved.
 
 | Source | Output | Destination | Parameter |
 | --- | --- | --- | --- |
-| **sharedServices** | `secretsKeyVaultResourceId` | **hostpool** | `existingCredentialsKeyVaultResourceId` |
-| **sharedServices** | `secretsKeyVaultResourceId` | **automatedHostPool** | `credentialsKeyVaultResourceId` (required) |
-| **sharedServices** | `encryptionKeyVaultResourceId` | **imageManagement** | `encryptionKeyVaultResourceId` |
-| **sharedServices** | `encryptionKeyVaultResourceId` | **hostpool** | `existingEncryptionKeyVaultResourceId` |
+| **sharedServices** | `keyVaultResourceId` | **hostpool** | `existingCredentialsKeyVaultResourceId` |
+| **sharedServices** | `keyVaultResourceId` | **automatedHostPool** | `credentialsKeyVaultResourceId` (required) |
+| **sharedServices** | `keyVaultResourceId` | **imageManagement** | `encryptionKeyVaultResourceId` |
+| **sharedServices** | `keyVaultResourceId` | **hostpool** | `existingEncryptionKeyVaultResourceId` |
 | **sharedServices** | `logAnalyticsWorkspaceResourceId` | **imageManagement** | `logAnalyticsWorkspaceResourceId` |
 | **sharedServices** | `logAnalyticsWorkspaceResourceId` | **hostpool** | `existingLogAnalyticsWorkspaceResourceId` |
 | **sharedServices** | `avdInsightsDataCollectionRuleResourceId` | **hostpool** | `existingAVDInsightsDataCollectionRuleResourceId` |
@@ -843,7 +1039,7 @@ The tables below are a quick developer reference for which parameters to set. Al
 | **CP-6** Alternate Storage Site — personal VM backup | `hostpool.bicep` | `recoveryServicesVaultStorageRedundancy` | `LocallyRedundant` | `GeoRedundant` |
 | **SI-3 / IA-3** Trusted Launch / integrity | `hostpool.bicep` | `securityType` | `TrustedLaunch` | `TrustedLaunch` ✅ *(already default)* |
 
-> **RSV CMK with private endpoints:** CMK on the personal host pool VM backup vault is fully compatible with `deployBackupAndDiskPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) — SC-28 and SC-7 are satisfied simultaneously with no trade-off. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so CMK on that vault has low security value. See [BCDR Guide — Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) for full details.
+> **RSV CMK with private endpoints:** CMK on the personal host pool VM Recovery Services vault is fully compatible with `deployBackupAndDiskPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) — SC-28 and SC-7 are satisfied simultaneously with no trade-off. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so CMK on that vault has low security value. See [BCDR Guide — Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) for full details.
 
 > **Encryption At Host vs. CMK disk encryption:** `encryptionAtHost = true` encrypts the VM's temp disk and OS/data disk caches at the physical host before data reaches Azure Storage. It is a valuable supplemental control but is **not** listed as a compliant path for IL5 storage isolation in the [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#disk-encryption-for-virtual-machines). The IL5-compliant approach is **Server-Side Encryption with Customer-Managed Keys via a Disk Encryption Set**, which is exactly what `keyManagementDisks = 'CustomerManagedHSM'` applies. EAH and SSE+CMK are complementary — use both.
 

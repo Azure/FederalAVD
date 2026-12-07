@@ -1,4 +1,4 @@
-param 
+param
 (
     [String]$DomainJoinUserPrincipalName,
 
@@ -10,7 +10,7 @@ param
     [ValidateSet('profile-containers', 'office-containers')]
     [String]$ShareName,
 
-    [string]$ShardAzureFilesStorage,    
+    [string]$ShardAzureFilesStorage,
 
     [String]$StorageAccountPrefix,
 
@@ -21,15 +21,12 @@ param
     [String]$StorageSuffix,
 
     [string]$UserAssignedIdentityClientId,
-    
+
     [String]$UserGroups
 )
 
-# Configure error handling and output preferences
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
-
-#region Functions
 
 function Convert-EntraIdObjectIdToSid {
     [CmdletBinding()]
@@ -65,7 +62,7 @@ Function Convert-DomainGroupToSid {
     Catch {
         throw "Failed to resolve group '$GroupName' in domain '$DomainName' through '$Server'."
     }
-}    
+}
 
 Function Invoke-WithRetry {
     [CmdletBinding()]
@@ -101,7 +98,7 @@ Function Invoke-WithRetry {
 
 Function Set-AzureFileSharePermissions {
     param(
-        [string]$ClientId,    
+        [string]$ClientId,
         [string]$FileShareName,
         [string]$StorageAccountName,
         [string]$StorageSuffix,
@@ -109,17 +106,11 @@ Function Set-AzureFileSharePermissions {
     )
 
     try {
-        Write-Output "[Set-AzureFileSharePermissions]: Setting NTFS permissions on Azure File Share: $FileShareName"        
         $ResourceUrl = 'https://' + $StorageAccountName + '.file.' + $StorageSuffix + '/'
-        Write-Output "[Set-AzureFileSharePermissions]: Resource URL: $ResourceUrl"
-        # Get access token for Azure Files
-        Write-Output "[Set-AzureFileSharePermissions]: Getting access token for Azure File Storage Account"
         $AccessToken = (Invoke-WithRetry -OperationName 'ManagedIdentityTokenRequest' -ScriptBlock {
             Invoke-RestMethod -Headers @{ Metadata = 'true' } -Uri $('http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=' + $ResourceUrl + '&client_id=' + $ClientId)
         }).access_token
 
-        # Step 1: Create Permission - Convert SDDL to permission key
-        Write-Output "[Set-AzureFileSharePermissions]: Creating permission key from SDDL"
         $Headers = @{
             'Authorization'            = 'Bearer ' + $AccessToken
             'Content-Type'             = 'application/json'
@@ -127,48 +118,40 @@ Function Set-AzureFileSharePermissions {
             'x-ms-version'             = '2024-11-04'
             'x-ms-file-request-intent' = 'backup'
         }
-        
+
         $Body = @{
             permission = $SDDLString
             format     = 'sddl'
         } | ConvertTo-Json
-        
+
         $Uri = $($ResourceUrl + $FileShareName + '?restype=share&comp=filepermission')
-        Write-Output "[Set-AzureFileSharePermissions]: Creating permission with URI: $Uri"
 
         $Response = Invoke-WithRetry -OperationName 'CreateFileSharePermission' -ScriptBlock {
             Invoke-WebRequest -Body $Body -Headers $Headers -Method 'PUT' -Uri $Uri -UseBasicParsing
         }
         $PermissionKey = $Response.Headers["x-ms-file-permission-key"]
-        
+
         if (-not $PermissionKey) {
             throw "Failed to create permission key. Response Headers: $($Response.Headers | ConvertTo-Json -Depth 3)"
         }
-        
-        Write-Output "[Set-AzureFileSharePermissions]: Permission key created: $PermissionKey"
 
-        # Step 2: Get Directory Properties to ensure directory exists
-        Write-Output "[Set-AzureFileSharePermissions]: Getting directory properties"
         $Headers = @{
             'Authorization'            = 'Bearer ' + $AccessToken
             'x-ms-version'             = '2024-11-04'
             'x-ms-date'                = (Get-Date).ToUniversalTime().ToString('R')
             'x-ms-file-request-intent' = 'backup'
         }
-        
+
         $GetUri = $($ResourceUrl + $FileShareName + '?restype=directory')
         try {
             Invoke-WithRetry -OperationName 'GetDirectoryProperties' -ScriptBlock {
                 Invoke-WebRequest -Headers $Headers -Method 'GET' -Uri $GetUri -UseBasicParsing | Out-Null
             }
-            Write-Output "[Set-AzureFileSharePermissions]: Directory properties retrieved successfully"
         }
         catch {
             Write-Output "[Set-AzureFileSharePermissions]: Directory may not exist or error getting properties: $($_.Exception.Message)"
         }
 
-        # Step 3: Set Directory Properties with the permission key
-        Write-Output "[Set-AzureFileSharePermissions]: Setting directory properties with permission key"
         $Headers = @{
             'Authorization'             = 'Bearer ' + $AccessToken
             'x-ms-date'                 = (Get-Date).ToUniversalTime().ToString('R')
@@ -179,13 +162,11 @@ Function Set-AzureFileSharePermissions {
             'x-ms-file-change-time'     = 'now'
             'x-ms-file-permission-key'  = $PermissionKey
         }
-        
+
         $SetUri = $($ResourceUrl + $FileShareName + '?restype=directory&comp=properties')
-        Write-Output "[Set-AzureFileSharePermissions]: Setting properties with URI: $SetUri"        
         Invoke-WithRetry -OperationName 'SetDirectoryProperties' -ScriptBlock {
             Invoke-WebRequest -Headers $Headers -Method 'PUT' -Uri $SetUri -UseBasicParsing | Out-Null
         }
-        Write-Output "[Set-AzureFileSharePermissions]: Successfully set NTFS permissions on file share root"
     }
     catch {
         Write-Error "[Set-AzureFileSharePermissions]: Failed to set NTFS permissions: $($_.Exception.Message)"
@@ -194,21 +175,16 @@ Function Set-AzureFileSharePermissions {
     }
 }
 
-#endregion Functions
-
-#region Main Script
 Start-Transcript -Path "c:\Windows\Logs\Set-NtfsPermissionsAzureFiles-$(Get-Date -Format 'yyyyMMdd-HHmm').log" -Force
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $DomainName = $DomainName.Replace('\"', '"').Trim()
     $DomainControllerHostName = ''
     $DomainCredential = $null
-   
-    # Convert User Groups to SIDs if provided
+
     [array]$UserGroupSids = @()
     if ($UserGroups -and $UserGroups -ne '[]') {
         [array]$UserGroupsArray = $UserGroups.replace('\"', '"') | ConvertFrom-Json
-        Write-Output "Processing User Groups..."
         $DomainGroups = @($UserGroupsArray | Where-Object { -not [guid]::TryParse($_, [ref]([guid]::Empty)) })
         if ($DomainGroups.Count -gt 0) {
             if ([string]::IsNullOrWhiteSpace($DomainName) -or [string]::IsNullOrWhiteSpace($DomainJoinUserPrincipalName) -or [string]::IsNullOrWhiteSpace($DomainJoinUserPwd)) {
@@ -228,17 +204,13 @@ try {
             Write-Output "Using domain controller '$DomainControllerHostName' to resolve domain groups."
         }
         ForEach ($UserGroup in $UserGroupsArray) {
-            Write-Output "User Group: $UserGroup"
             $output = [guid]::Empty
             if ([guid]::TryParse($UserGroup, [ref]$output)) {
-                # It's a valid GUID, convert to SID
                 $sid = Convert-EntraIdObjectIdToSid -ObjectId $UserGroup
-                Write-Output "Converted User Group with ObjectId '$UserGroup' to SID '$sid'"
                 $UserGroupSids += $sid
             }
             Else {
                 $sid = Convert-DomainGroupToSID -DomainName $DomainName -Credential $DomainCredential -GroupName $UserGroup -Server $DomainControllerHostName
-                Write-Output "Converted User Group with GroupName '$UserGroup' to SID '$sid'"
                 $UserGroupSids += $sid
             }
         }
@@ -254,56 +226,36 @@ try {
     $SDDLStartString = 'O:BAG:SYD:PAI(A;OICIIO;0x1301bf;;;CO)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
     $SDDLAuthenticatedUsersString = '(A;;0x1301bf;;;AU)'
 
-    # Build SDDL entries for user groups if provided
     if ($UserGroupSids.Count -gt 0) {
         $SDDLUserGroupsString = @()
-        ForEach ($GroupSid in $UserGroupSids) {    
-            # Add ACE (Access Control Entry) for user group with Modify permissions
+        ForEach ($GroupSid in $UserGroupSids) {
             # (A;;0x1301bf;;;SID) = Allow, Modify rights (0x1301bf), for specific SID
             $SDDLUserGroupsString += '(A;;0x1301bf;;;' + $GroupSid + ')'
         }
     }
-   
-    # Parse and clean configuration parameters
-    [int]$StCount = $StorageCount.replace('\"', '"')  # Number of storage accounts to process
-    [int]$StIndex = $StorageIndex.replace('\"', '"')  # Starting index for storage account naming
-    $StorageAccountPrefix = $StorageAccountPrefix.ToLower().replace('\"', '"')  # Storage account name prefix     
-    $UserAssignedIdentityClientId = $UserAssignedIdentityClientId.replace('\"', '"')  # Managed identity for Azure API calls    
-    # Build Azure Files endpoint suffix
-    $FilesSuffix = ".file.$($StorageSuffix.Replace('\"', '"'))" 
-    # Process each storage account in the range
+
+    [int]$StCount = $StorageCount.replace('\"', '"')
+    [int]$StIndex = $StorageIndex.replace('\"', '"')
+    $StorageAccountPrefix = $StorageAccountPrefix.ToLower().replace('\"', '"')
+    $UserAssignedIdentityClientId = $UserAssignedIdentityClientId.replace('\"', '"')
     for ($i = 0; $i -lt $StCount; $i++) {
-        # Generate storage account name with zero-padded index (e.g., "stavd01", "stavd02")
         $StorageAccountName = $StorageAccountPrefix + ($i + $StIndex).ToString().PadLeft(2, '0')
-        Write-Output "Processing Storage Account Name: $StorageAccountName"
-        
-        # Build UNC path and HTTPS URL for the storage account
-        $FileServer = '\\' + $StorageAccountName + $FilesSuffix  # UNC: \\stavd01.file.core.windows.net
-        $ResourceUrl = 'https://' + $StorageAccountName + $FilesSuffix  # HTTPS: https://stavd01.file.core.windows.net
+
         if ($UserGroupSids.Count -eq 0) {
-            Write-Output "No User Groups provided, Setting default permissions for $StorageAccountName"
             $SDDLString = ($SDDLStartString + $SDDLAuthenticatedUsersString) -replace ' ', ''
         }
         Elseif ($ShardAzureFilesStorage -eq 'true') {
-            # Check if storage is sharded (different user groups per storage account)
             # SHARDED MODE: Each storage account gets a specific user group
-            Write-Output "Building SDDL with group for this share."
             $SDDLString = ($SDDLStartString + $SDDLUserGroupsString[$i]) -replace ' ', ''
         }
         Else {
             # NON-SHARDED MODE: All storage accounts get the same user groups
-            $FileShare = $FileServer + '\' + $ShareName
-            Write-Output "Processing File Share: $FileShare"
-            Write-Output "Building SDDL with user groups."
             $SDDLString = ($SDDLStartString + $SDDLUserGroupsString) -replace ' ', ''
         }
         Set-AzureFileSharePermissions -FileShareName $ShareName -StorageAccountName $StorageAccountName -StorageSuffix $StorageSuffix -SDDLString $SDDLString -ClientId $UserAssignedIdentityClientId
-        Write-Output "Successfully set NTFS permissions on file share '$ShareName' in storage account '$StorageAccountName'"
     }
-    Write-Output "Completed setting NTFS permissions on all specified Azure File Shares."
     Stop-Transcript
-}       
+}
 catch {
     throw
 }
-#endregion Main Script

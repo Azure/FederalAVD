@@ -30,7 +30,7 @@ param privateEndpointSubnetResourceId string = ''
 param storagePermittedIPs string[] = []
 
 @description('Optional. Public-access mode for artifacts and build logs. Auto preserves main-branch private-endpoint/firewall inference; explicit modes retain independent allowlists.')
-param paasPublicNetworkAccess publicNetworkAccessMode = 'Auto'
+param storagePublicNetworkAccess publicNetworkAccessMode = 'Auto'
 
 @description('Optional. Existing service-endpoint subnet resource IDs allowed through the storage public endpoint. This deployment never enables endpoints or modifies subnets.')
 param storageServiceEndpointSubnetResourceIds string[] = []
@@ -142,7 +142,6 @@ param namingConvention namingConventionConfig = {
 }
 
 var storageCreated = deployArtifactsStorageAccount || deployBuildLogsStorageAccount
-var storagePublicNetworkAccess = paasPublicNetworkAccess
 var storagePrivateEndpoint = storageNetworkAccess == 'PrivateEndpoint'
 var storagePrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, storageCreated && storagePrivateEndpoint, 'privateEndpointSubnetResourceId')
 var blobPrivateDnsZoneResourceId = azureBlobPrivateDnsZoneResourceId

@@ -102,164 +102,6 @@
                   }
                 },
                 {
-                  "name": "storagePrivateEndpoint",
-                  "type": "Microsoft.Common.OptionsGroup",
-                  "label": "Deploy private endpoints",
-                  "defaultValue": "Yes",
-                  "visible": "[equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom')]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Yes",
-                        "value": true
-                      },
-                      {
-                        "label": "No",
-                        "value": false
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "paasPublicNetworkAccess",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Public network access",
-                  "defaultValue": "Enabled with restrictions",
-                  "toolTip": "Shared by artifacts and logs storage, independently of private endpoints. Service endpoints require Enabled with restrictions for subnet rules to limit public access.",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Disabled",
-                        "value": "Disabled"
-                      },
-                      {
-                        "label": "Enabled with restrictions",
-                        "value": "EnabledWithRestrictions"
-                      },
-                      {
-                        "label": "Enabled",
-                        "value": "Enabled"
-                      }
-                    ]
-                  },
-                  "visible": "[equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom')]"
-                },
-                {
-                  "name": "permittedIPsDisabledInfo",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
-                  "options": {
-                    "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
-                  }
-                },
-                {
-                  "name": "permittedIPsRestrictedInfo",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
-                  "options": {
-                    "text": "Allow the public IPv4 addresses or CIDR ranges below and configured subnet rules. Other public traffic is denied, subject to existing trusted-service exceptions."
-                  }
-                },
-                {
-                  "name": "permittedIPsEnabledInfo",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled')]",
-                  "options": {
-                    "text": "Public network access is allowed from all networks. Authentication and authorization still apply.",
-                    "style": "Warning"
-                  }
-                },
-                {
-                  "name": "storagePermittedIPs",
-                  "type": "Microsoft.Common.EditableGrid",
-                  "label": "Permitted IP Addresses / CIDR Ranges",
-                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
-                  "ariaLabel": "Permitted IP Addresses or CIDR Ranges",
-                  "constraints": {
-                    "width": "Full",
-                    "rows": {
-                      "count": {
-                        "min": 0,
-                        "max": 5
-                      }
-                    },
-                    "columns": [
-                      {
-                        "id": "ipAddress",
-                        "header": "IP Address or CIDR Range",
-                        "width": "1fr",
-                        "element": {
-                          "type": "Microsoft.Common.TextBox",
-                          "placeholder": "e.g. 203.0.113.10 or 203.0.113.0/24",
-                          "constraints": {
-                            "required": true,
-                            "validations": [
-                              {
-                                "regex": "^(\\d{1,3}\\.){3}\\d{1,3}(\\/\\d{1,2})?$",
-                                "message": "Must be a valid IPv4 address or CIDR range (e.g. 10.0.0.1 or 10.0.0.0/24)."
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "inventoryStatus",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true)))]",
-                  "options": {
-                    "style": "Info",
-                    "text": "Subnet inventory has not loaded. Check the subscription and Microsoft.Network read permissions if this persists."
-                  }
-                },
-                {
-                  "name": "inventoryPageWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.nextLink)))]",
-                  "options": {
-                    "style": "Warning",
-                    "text": "The API returned a partial inventory. Use a parameter-file deployment for subnets on later pages."
-                  }
-                },
-                {
-                  "name": "noEligibleSubnetsInfo",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true), empty(if(or(not(equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))))]",
-                  "options": {
-                    "style": "Info",
-                    "text": "No eligible service-endpoint subnets were returned. Check the endpoint configuration and region, or use approved IP/CIDR rules."
-                  }
-                },
-                {
-                  "name": "serviceEndpointSubnets",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Storage access subnets",
-                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
-                  "constraints": {
-                    "required": "[and(or(equals(steps('storageAccounts').deployArtifactsStorageAccount, true), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true)), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('storageAccounts').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').paasConnectivity.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))))]",
-                    "allowedValues": "[if(or(not(equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
-                  },
-                  "multiselect": true,
-                  "selectAll": false,
-                  "filter": true,
-                  "multiLine": true,
-                  "defaultValue": "[parse('[]')]",
-                  "toolTip": "Select existing Microsoft.Storage endpoints in the storage region, or Microsoft.Storage.Global across regions. Subnets are not changed."
-                },
-                {
-                  "name": "emptyAllowlistWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('storageAccounts').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').paasConnectivity.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))), empty(if(empty(steps('storageAccounts').paasConnectivity.serviceEndpointSubnets), parse('[]'), filter(steps('storageAccounts').paasConnectivity.serviceEndpointSubnets, (id) => not(empty(id))))))]",
-                  "options": {
-                    "style": "Error",
-                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
-                  }
-                },
-                {
                   "name": "virtualNetworksApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
                   "condition": "[if(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), equals(steps('storageAccounts').paasConnectivity.storagePrivateEndpoint, true), equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))), and(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), equals(steps('storageAccounts').paasConnectivity.storagePrivateEndpoint, true), equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), not(empty(steps('basics').scope.subscription))), false)]",
@@ -267,6 +109,13 @@
                     "method": "GET",
                     "path": "[concat(steps('basics').scope.subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]"
                   }
+                },
+                {
+                  "name": "storagePrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy private endpoints",
+                  "defaultValue": true,
+                  "visible": "[equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom')]"
                 },
                 {
                   "name": "virtualNetwork",
@@ -340,6 +189,144 @@
                   "constraints": {
                     "required": "[steps('storageAccounts').paasConnectivity.enablePrivateDNSIntegration]",
                     "allowedValues": "[map(filter(steps('storageAccounts').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'blob')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))]"
+                  }
+                },
+                {
+                  "name": "paasPublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Public network access",
+                  "defaultValue": "Disabled",
+                  "toolTip": "Shared by artifacts and logs storage, independently of private endpoints. Service endpoints require Enabled with restrictions for subnet rules to limit public access.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Disabled",
+                        "value": "Disabled"
+                      },
+                      {
+                        "label": "Enabled with restrictions",
+                        "value": "EnabledWithRestrictions"
+                      },
+                      {
+                        "label": "Enabled",
+                        "value": "Enabled"
+                      }
+                    ]
+                  },
+                  "visible": "[equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom')]"
+                },
+                {
+                  "name": "permittedIPsRestrictedInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
+                  "options": {
+                    "text": "Configured IP/CIDR and subnet rules limit public traffic, subject to existing trusted-service exceptions."
+                  }
+                },
+                {
+                  "name": "serviceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage access subnets",
+                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
+                  "constraints": {
+                    "required": "[and(or(equals(steps('storageAccounts').deployArtifactsStorageAccount, true), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true)), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('storageAccounts').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').paasConnectivity.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))))]",
+                    "allowedValues": "[map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))]"
+                  },
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Select existing Microsoft.Storage endpoints in the storage region, or Microsoft.Storage.Global across regions. Subnets are not changed."
+                },
+                {
+                  "name": "storagePermittedIPs",
+                  "type": "Microsoft.Common.EditableGrid",
+                  "label": "Permitted IP Addresses / CIDR Ranges",
+                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')]",
+                  "ariaLabel": "Permitted IP Addresses or CIDR Ranges",
+                  "constraints": {
+                    "width": "Full",
+                    "rows": {
+                      "count": {
+                        "min": 0,
+                        "max": 5
+                      }
+                    },
+                    "columns": [
+                      {
+                        "id": "ipAddress",
+                        "header": "IP Address or CIDR Range",
+                        "width": "1fr",
+                        "element": {
+                          "type": "Microsoft.Common.TextBox",
+                          "placeholder": "e.g. 203.0.113.10 or 203.0.113.0/24",
+                          "constraints": {
+                            "required": true,
+                            "validations": [
+                              {
+                                "regex": "^(\\d{1,3}\\.){3}\\d{1,3}(\\/\\d{1,2})?$",
+                                "message": "Must be a valid IPv4 address or CIDR range (e.g. 10.0.0.1 or 10.0.0.0/24)."
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "emptyAllowlistWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), empty(if(empty(steps('storageAccounts').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').paasConnectivity.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip))))), empty(if(empty(steps('storageAccounts').paasConnectivity.serviceEndpointSubnets), parse('[]'), filter(steps('storageAccounts').paasConnectivity.serviceEndpointSubnets, (id) => not(empty(id))))))]",
+                  "options": {
+                    "style": "Error",
+                    "text": "Add at least one IP/CIDR or eligible subnet for restricted public access."
+                  }
+                },
+                {
+                  "name": "permittedIPsDisabledInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Disabled')]",
+                  "options": {
+                    "text": "Public network access is disabled. Ensure private connectivity is available. Existing trusted-service exceptions may still apply."
+                  }
+                },
+                {
+                  "name": "permittedIPsEnabledInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Enabled')]",
+                  "options": {
+                    "text": "Public network access is allowed from all networks. Authentication and authorization still apply.",
+                    "style": "Warning"
+                  }
+                },
+                {
+                  "name": "inventoryStatus",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true)))]",
+                  "options": {
+                    "style": "Info",
+                    "text": "Subnet inventory has not loaded. Check the subscription and Microsoft.Network read permissions if this persists."
+                  }
+                },
+                {
+                  "name": "inventoryPageWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), not(empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.nextLink)))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The API returned a partial inventory. Use a parameter-file deployment for subnets on later pages."
+                  }
+                },
+                {
+                  "name": "noEligibleSubnetsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions'), equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true), empty(if(or(not(equals(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('storageAccounts').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))))]",
+                  "options": {
+                    "style": "Info",
+                    "text": "No eligible service-endpoint subnets were returned. Check the endpoint configuration and region, or use approved IP/CIDR rules."
                   }
                 }
               ],
@@ -1187,11 +1174,11 @@
         "deployArtifactsStorageAccount": "[steps('storageAccounts').deployArtifactsStorageAccount]",
         "deployBuildLogsStorageAccount": "[steps('storageAccounts').deployBuildLogsStorageAccount]",
         "storageNetworkAccess": "[if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), equals(steps('storageAccounts').paasConnectivity.storagePrivateEndpoint, true), equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), 'PrivateEndpoint', 'PublicEndpoint'), 'PublicEndpoint')]",
-        "privateEndpointSubnetResourceId": "[if(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), equals(steps('storageAccounts').paasConnectivity.storagePrivateEndpoint, true), equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), steps('storageAccounts').paasConnectivity.privateEndpointSubnet, '')]",
-        "azureBlobPrivateDnsZoneResourceId": "[if(and(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), equals(steps('storageAccounts').paasConnectivity.storagePrivateEndpoint, true), equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), steps('storageAccounts').paasConnectivity.enablePrivateDNSIntegration), steps('storageAccounts').paasConnectivity.blobPrivateDnsZone, '')]",
+        "privateEndpointSubnetResourceId": "[if(and(or(equals(steps('storageAccounts').deployArtifactsStorageAccount, true), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true)), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), equals(steps('storageAccounts').paasConnectivity.storagePrivateEndpoint, true), equals(steps('storageAccounts').paasConnectivity.scenario, 'Private'))), if(empty(steps('storageAccounts').paasConnectivity.privateEndpointSubnet), '', steps('storageAccounts').paasConnectivity.privateEndpointSubnet), '')]",
+        "azureBlobPrivateDnsZoneResourceId": "[if(and(or(equals(steps('storageAccounts').deployArtifactsStorageAccount, true), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true)), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), equals(steps('storageAccounts').paasConnectivity.storagePrivateEndpoint, true), equals(steps('storageAccounts').paasConnectivity.scenario, 'Private')), equals(steps('storageAccounts').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('storageAccounts').paasConnectivity.blobPrivateDnsZone), '', steps('storageAccounts').paasConnectivity.blobPrivateDnsZone), '')]",
         "storageServiceEndpointSubnetResourceIds": "[if(and(or(equals(steps('storageAccounts').deployArtifactsStorageAccount, true), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true)), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('storageAccounts').paasConnectivity.serviceEndpointSubnets), parse('[]'), filter(steps('storageAccounts').paasConnectivity.serviceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))]",
         "storagePermittedIPs": "[if(and(or(equals(steps('storageAccounts').deployArtifactsStorageAccount, true), equals(steps('storageAccounts').deployBuildLogsStorageAccount, true)), equals(if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'EnabledWithRestrictions')), if(empty(steps('storageAccounts').paasConnectivity.storagePermittedIPs), parse('[]'), filter(map(steps('storageAccounts').paasConnectivity.storagePermittedIPs, (item) => item.ipAddress), (ip) => not(empty(ip)))), parse('[]'))]",
-        "paasPublicNetworkAccess": "[if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Auto')]",
+        "storagePublicNetworkAccess": "[if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Custom'), steps('storageAccounts').paasConnectivity.paasPublicNetworkAccess, if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', if(equals(steps('storageAccounts').paasConnectivity.scenario, 'Public'), 'Enabled', 'Disabled'))), 'Auto')]",
         "keyManagementStorageAccounts": "[if(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), steps('encryption').storage.keyManagement, 'PlatformManaged')]",
         "keyManagementGalleryImageVersions": "[steps('encryption').gallery.keyManagement]",
         "encryptionKeyVaultResourceId": "[if(or(and(or(steps('storageAccounts').deployArtifactsStorageAccount, steps('storageAccounts').deployBuildLogsStorageAccount), not(equals(steps('encryption').storage.keyManagement, 'PlatformManaged'))), not(equals(steps('encryption').gallery.keyManagement, 'PlatformManaged'))), steps('encryption').keyVaultSection.encryptionKeyVault, '')]",
