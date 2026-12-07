@@ -33,7 +33,7 @@ Describe 'Simple networking presets: <Folder>' -ForEach $presetForms {
             basics = @{ subscription = @{ id = '/subscriptions/test' }; scope = @{ subscription = @{ id = '/subscriptions/test' }; location = @{ name = 'eastus' } } }
             scope = @{ resourceScope = @{ subscription = @{ id = '/subscriptions/test' }; location = @{ name = 'eastus' } } }
             storage = @{ storageService = 'AzureFilesPremium' }
-            operations = @{ resources = @{ deploySecretsKeyVault = $true; deployEncryptionKeyVault = $true; deployFSLogixBackupVault = $false } }
+            operations = @{ resources = @{ deployKeyVault = $true; useExistingCredentialsKv = $false; useExistingEncryptionKv = $false; deployFSLogixBackupVault = $false } }
             storageAccounts = @{ deployArtifactsStorageAccount = $true; deployBuildLogsStorageAccount = $true }
         }
         Set-CuiValue $state "steps('$Step').$Section.scenario" 'Restricted'

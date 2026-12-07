@@ -14,13 +14,57 @@ BeforeAll {
 }
 
 Describe 'Shared Services resource-oriented networking' {
+    It 'offers vault creation without existing-vault selectors or pass-through outputs' {
+        $resources = $operations.elements | Where-Object name -eq resources
+        @($resources.elements.name) | Should -Be @('deployKeyVault', 'deployFSLogixBackupVault')
+        $outputs.Keys | Should -Not -Contain 'existingSecretsKeyVaultResourceId'
+        $outputs.Keys | Should -Not -Contain 'existingEncryptionKeyVaultResourceId'
+        ($form | ConvertTo-Json -Depth 100) | Should -Not -Match 'useExistingCredentialsKv|useExistingEncryptionKv|credentialsKeyVaultSubscription|encryptionKeyVaultSubscription'
+    }
+
+    It 'restricts protection choices according to current or planned CMK use' {
+        $settings = $operations.elements | Where-Object name -eq kvSettings
+        $usage = $settings.elements | Where-Object name -eq supportsCustomerManagedKeys
+        $softDelete = $settings.elements | Where-Object name -eq enableSoftDelete
+        $purgeProtection = $settings.elements | Where-Object name -eq enablePurgeProtection
+        $usage.defaultValue | Should -Be 'Yes'
+        @($usage.constraints.allowedValues.value) | Should -Be @($true, $false)
+        foreach ($control in @($usage, $softDelete, $purgeProtection)) {
+            $control.type | Should -Be 'Microsoft.Common.DropDown'
+            $control.constraints.required | Should -BeTrue
+        }
+        $softDelete.defaultValue | Should -Be 'Enabled'
+        $purgeProtection.defaultValue | Should -Be 'Enabled'
+        @($softDelete.constraints.allowedValues.value) | Should -Be @($true)
+        $fixture.operations.kvSettings = @{ supportsCustomerManagedKeys = $false; enableSoftDelete = $false; enablePurgeProtection = $false }
+        foreach ($supportsCmk in @($false, $true, $false, $true)) {
+            $fixture.operations.kvSettings.supportsCustomerManagedKeys = $supportsCmk
+            $allowed = Invoke-CuiExpression $purgeProtection.constraints.allowedValues $fixture
+            @($allowed.value) | Should -Be $(if ($supportsCmk) { @($true) } else { @($true, $false) })
+            foreach ($selectedProtection in @($false, $true)) {
+                $fixture.operations.kvSettings.enablePurgeProtection = $selectedProtection
+                Invoke-CuiExpression $outputs.keyVaultEnableSoftDelete $fixture | Should -BeTrue
+                Invoke-CuiExpression $outputs.keyVaultEnablePurgeProtection $fixture | Should -Be ($supportsCmk -or $selectedProtection)
+                Invoke-CuiExpression $outputs.keyVaultSupportsCustomerManagedKeys $fixture | Should -Be $supportsCmk
+            }
+        }
+        $fixture.operations.resources.deployKeyVault = $false
+        $fixture.operations.kvSettings = @{ supportsCustomerManagedKeys = $false; enablePurgeProtection = $false }
+        Invoke-CuiExpression $outputs.keyVaultEnablePurgeProtection $fixture | Should -BeTrue
+        Invoke-CuiExpression $outputs.keyVaultSupportsCustomerManagedKeys $fixture | Should -BeTrue
+        $template.parameters.keyVaultSupportsCustomerManagedKeys.type | Should -Be 'bool'
+        $template.parameters.keyVaultSupportsCustomerManagedKeys.defaultValue | Should -BeTrue
+        $template.resources.keyVault.properties.parameters.requireCmkProtection.value |
+            Should -Be "[parameters('keyVaultSupportsCustomerManagedKeys')]"
+    }
+
     It 'exposes only the Key Vault-specific public-access input and aligns shipped parameter examples' {
         $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasPublicNetworkAccess'
         $outputs.Keys | Should -Not -Contain 'paasPublicNetworkAccess'
         $mode = $template.definitions.($template.parameters.keyVaultPublicNetworkAccess.'$ref'.Replace('#/definitions/', ''))
         $mode.type | Should -Be 'string'
         @($mode.allowedValues | Sort-Object) | Should -Be @('Auto', 'Disabled', 'Enabled', 'EnabledWithRestrictions')
-        $template.resources.keyVaults.properties.parameters.keyVaultPublicNetworkAccess.value |
+        $template.resources.keyVault.properties.parameters.keyVaultPublicNetworkAccess.value |
             Should -Be "[variables('effectiveKeyVaultPublicNetworkAccess')]"
         $template.variables.keyVaultNetworkAccess | Should -Match "parameters\('keyVaultPublicNetworkAccess'\)"
         foreach ($file in Get-ChildItem (Join-Path $repoRoot 'customer-examples\parameters\sharedServices') -Filter '*.parameters.json') {
@@ -35,7 +79,7 @@ Describe 'Shared Services resource-oriented networking' {
         $fixture = @{
             basics = @{ subscription = @{ id = '/subscriptions/test' } }
             operations = @{
-                resources = @{ deploySecretsKeyVault = $true; deployEncryptionKeyVault = $true; deployFSLogixBackupVault = $true }
+                resources = @{ deployKeyVault = $true; deployFSLogixBackupVault = $true }
                 permittedIPsSection = @{
                     scenario = 'Restricted'
                     keyVaultPrivateEndpoint = $false
@@ -117,15 +161,12 @@ Describe 'Shared Services resource-oriented networking' {
         $selector = $access.elements | Where-Object name -eq keyVaultServiceEndpointSubnets
         $warning = $access.elements | Where-Object name -eq emptyAllowlistWarning
         $fixture.operations.permittedIPsSection.permittedIPs = @()
-        foreach ($secrets in @($false, $true)) {
-            foreach ($encryption in @($false, $true)) {
-                $fixture.operations.resources.deploySecretsKeyVault = $secrets
-                $fixture.operations.resources.deployEncryptionKeyVault = $encryption
-                foreach ($scenario in @('Private', 'Restricted', 'Public', 'Private', 'Restricted')) {
-                    $fixture.operations.permittedIPsSection.scenario = $scenario
-                    Invoke-CuiExpression $selector.constraints.required $fixture |
-                        Should -Be (($secrets -or $encryption) -and $scenario -eq 'Restricted')
-                }
+        foreach ($createVault in @($false, $true)) {
+            $fixture.operations.resources.deployKeyVault = $createVault
+            foreach ($scenario in @('Private', 'Restricted', 'Public', 'Private', 'Restricted')) {
+                $fixture.operations.permittedIPsSection.scenario = $scenario
+                Invoke-CuiExpression $selector.constraints.required $fixture |
+                    Should -Be ($createVault -and $scenario -eq 'Restricted')
             }
         }
         foreach ($selection in @($null, @(), @(''))) {
@@ -158,8 +199,7 @@ Describe 'Shared Services resource-oriented networking' {
                     }
                     (Invoke-CuiExpression $outputs.privateEndpoint $fixture) | Should -BeFalse
                     (Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $fixture) | Should -Be 'EnabledWithRestrictions'
-                    $fixture.operations.resources.deploySecretsKeyVault = $false
-                    $fixture.operations.resources.deployEncryptionKeyVault = $false
+                    $fixture.operations.resources.deployKeyVault = $false
                     (Invoke-CuiExpression $access.visible $fixture) | Should -BeFalse
                     (Invoke-CuiExpression $network.visible $fixture) | Should -Be $expectedPrivate
                     foreach ($zone in @('Backup', 'Blob', 'Queue')) {
@@ -169,8 +209,7 @@ Describe 'Shared Services resource-oriented networking' {
                             Should -Be $(if ($expectedPrivate) { "/dns/$($zone.ToLower())" } else { '' })
                     }
                     (Invoke-CuiExpression ($network.elements | Where-Object name -eq keyVaultPrivateDnsZone).visible $fixture) | Should -BeFalse
-                    $fixture.operations.resources.deploySecretsKeyVault = $true
-                    $fixture.operations.resources.deployEncryptionKeyVault = $true
+                    $fixture.operations.resources.deployKeyVault = $true
                 }
             }
         }
@@ -200,8 +239,8 @@ Describe 'Shared Services resource-oriented networking' {
     It 'restores main tabs and keeps resource choices beside their settings' {
         @($form.view.properties.steps.name) | Should -Be @('basics', 'operations', 'monitoring', 'avdControlPlane', 'tagsAndNaming')
         $resources = $operations.elements | Where-Object name -eq resources
-        @($resources.elements.name) | Should -Be @('deploySecretsKeyVault', 'deployEncryptionKeyVault', 'deployFSLogixBackupVault')
-        @($resources.elements.defaultValue) | Should -Be @($true, $true, $false)
+        @($resources.elements.name) | Should -Be @('deployKeyVault', 'deployFSLogixBackupVault')
+        @($resources.elements | Where-Object type -eq Microsoft.Common.CheckBox).defaultValue | Should -Be @($true, $false)
         $selector = $connectivity.elements | Where-Object name -eq scenario
         $selector.defaultValue | Should -Be 'Private connectivity'
         $backupSelector = $backup.elements | Where-Object name -eq scenario
@@ -211,7 +250,7 @@ Describe 'Shared Services resource-oriented networking' {
     }
 
     It 'retains flat main parameters and independent Operations, feed and global placements' {
-        @($template.parameters.PSObject.Properties).Count | Should -Be 60
+        @($template.parameters.PSObject.Properties).Count | Should -Be 58
         foreach ($name in @('paasNetworking', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds', 'deployWorkspaceFeedPrivateEndpoint')) {
             $template.parameters.PSObject.Properties.Name | Should -Not -Contain $name
             $outputs.Keys | Should -Not -Contain $name
@@ -221,9 +260,9 @@ Describe 'Shared Services resource-oriented networking' {
         $template.parameters.keyVaultPublicNetworkAccess.defaultValue | Should -Be 'Disabled'
         $template.parameters.backupPrivateEndpoint.defaultValue | Should -BeTrue
         $template.parameters.backupPublicNetworkAccess.defaultValue | Should -Be "[if(parameters('backupPrivateEndpoint'), 'Disabled', 'Enabled')]"
-        $template.resources.keyVaults.properties.parameters.keyVaultServiceEndpointSubnetResourceIds.value |
+        $template.resources.keyVault.properties.parameters.keyVaultServiceEndpointSubnetResourceIds.value |
             Should -Be "[parameters('keyVaultServiceEndpointSubnetResourceIds')]"
-        $template.resources.keyVaults.properties.parameters.keyVaultPermittedIPs.value | Should -Be "[parameters('permittedIPs')]"
+        $template.resources.keyVault.properties.parameters.keyVaultPermittedIPs.value | Should -Be "[parameters('permittedIPs')]"
         $template.resources.fslogixBackupVault.properties.parameters.publicNetworkAccess.value | Should -Be "[parameters('backupPublicNetworkAccess')]"
         $template.resources.fslogixBackupVault.properties.parameters.privateEndpoint.value | Should -Be "[parameters('backupPrivateEndpoint')]"
         foreach ($name in @('workspaceFeedPrivateEndpointSubnetResourceId', 'globalFeedPrivateEndpointSubnetResourceId')) {
@@ -369,7 +408,7 @@ Describe 'Shared Services resource-oriented networking' {
     }
 
     It 'suppresses stale endpoint, DNS and allowlist values for unselected resources' {
-        $fixture.operations.resources = @{ deploySecretsKeyVault = $false; deployEncryptionKeyVault = $false; deployFSLogixBackupVault = $false }
+        $fixture.operations.resources = @{ deployKeyVault = $false; deployFSLogixBackupVault = $false }
         $fixture.operations.permittedIPsSection.keyVaultPrivateEndpoint = $true
         $fixture.operations.backupNetworking.backupPrivateEndpoint = $true
         Invoke-CuiExpression $network.visible $fixture | Should -BeFalse
@@ -462,7 +501,7 @@ output encodedResults string = base64(string({ results: [resolveNetworkAccess('A
         $guard = $template.variables.operationsPrivateEndpointSubnetResourceId
         $guard | Should -Match 'requireSubnetResourceId'
         $guard | Should -Match "parameters\('privateEndpointSubnetResourceId'\)"
-        foreach ($name in @('createSecretsKeyVault', 'createEncryptionKeyVault', 'createFSLogixBackupVault')) {
+        foreach ($name in @('createKeyVault', 'createFSLogixBackupVault')) {
             $guard | Should -Match "variables\('$name'\)"
         }
         $subnetFunction = @($template.functions | Where-Object { $_.members.requireSubnetResourceId })[0].members.requireSubnetResourceId

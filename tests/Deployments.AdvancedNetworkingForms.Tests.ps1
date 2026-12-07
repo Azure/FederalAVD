@@ -49,7 +49,7 @@ Describe 'Advanced owner-form networking: <Folder>' -ForEach $ownerCases {
             deployBuildLogsStorageAccount = $true
         }
         if ($Folder -eq 'sharedServices') {
-            $fixture.operations.resources = @{ deploySecretsKeyVault = $true; deployEncryptionKeyVault = $true; deployFSLogixBackupVault = $false }
+            $fixture.operations.resources = @{ deployKeyVault = $true; useExistingCredentialsKv = $false; useExistingEncryptionKv = $false; deployFSLogixBackupVault = $false }
             $fixture.operations.backupNetworking = @{ scenario = 'Public'; backupPrivateEndpoint = $false; backupPublicNetworkAccess = 'Enabled' }
             $fixture.operations.networkSection = @{
                 enablePrivateDNSIntegration = $true
@@ -180,8 +180,8 @@ Describe 'Advanced owner-form networking: <Folder>' -ForEach $ownerCases {
             $fixture.storageAccounts.deployBuildLogsStorageAccount = $false
         }
         elseif ($Folder -eq 'sharedServices') {
-            $fixture.operations.resources.deploySecretsKeyVault = $false
-            $fixture.operations.resources.deployEncryptionKeyVault = $false
+            $fixture.operations.resources.deployKeyVault = $false
+            $fixture.operations.resources.useExistingEncryptionKv = $true
         }
         else { $fixture.storage.storageService = 'AzureNetAppFiles' }
         Invoke-CuiExpression $network.visible $fixture | Should -BeFalse

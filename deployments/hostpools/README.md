@@ -701,35 +701,29 @@ See [networking and migration](../../docs/parameters.md#standard-host-pool-netwo
 
 ### Security & Encryption
 
-#### `deploySecretsKeyVault`
+#### `deployKeyVault`
 
 - **Type:** Boolean
 - **Default:** `false`
-- **Description:** Ask the entry orchestrator's shared-capability phase to deploy a Secrets Key Vault (Standard SKU) for VM admin and domain-join credentials. Configured in the **Identity → Credentials** portal step when credentials source is set to Manual Entry. Leave `false` to provide `existingCredentialsKeyVaultResourceId` from an enterprise Shared Services deployment.
+- **Description:** Request one Premium AVD vault for credentials and any new CMKs. Existing credentials and encryption IDs take precedence independently. Requested CMK also creates the vault when no existing encryption vault is supplied, even when this flag is false.
 
-#### `secretsKeyVaultEnableSoftDelete`
-
-- **Type:** Boolean
-- **Default:** `true`
-- **Description:** Enable soft delete on the Secrets Key Vault created by the orchestrator's Shared Services phase. Allows recovery of deleted objects within the retention period.
-
-#### `secretsKeyVaultEnablePurgeProtection`
+#### `keyVaultEnableSoftDelete`
 
 - **Type:** Boolean
 - **Default:** `true`
-- **Description:** Enable purge protection on the Secrets Key Vault created by the orchestrator's Shared Services phase. Prevents permanent deletion during the retention period.
+- **Description:** Enable recoverable deletion on the new combined vault. Always enabled when the vault is required for CMK.
 
-#### `secretsKeyVaultRetentionInDays`
+#### `keyVaultEnablePurgeProtection`
+
+- **Type:** Boolean
+- **Default:** `true`
+- **Description:** Prevent permanent deletion during retention on the new combined vault. Always enabled when the vault is required for CMK.
+
+#### `keyVaultRetentionInDays`
 
 - **Type:** Integer (7–90)
 - **Default:** `90`
-- **Description:** Soft-delete retention period in days for the Secrets Key Vault created by the orchestrator's Shared Services phase.
-
-#### `encryptionKeyVaultRetentionInDays`
-
-- **Type:** Integer (7–90)
-- **Default:** `90`
-- **Description:** Soft-delete retention period in days for the Encryption Key Vault created by the orchestrator's Shared Services phase. Configured in **Zero Trust → Encryption Key Management** when CMK is enabled and no existing KV is provided.
+- **Description:** One retention interval for the new combined vault, configured in **Zero Trust > Encryption Key Management**. Existing vault settings remain unchanged.
 
 #### `encryptionAtHost`
 
@@ -793,7 +787,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `customImageResourceId` | Required. The resource ID for the Compute Gallery Image Version. Do not set this value if using a marketplace image. |
 | `dedicatedHostGroupResourceId` | Optional. The resource Id of the Dedicated Host Group on to which the Virtual Machines are to be deployed. The Dedicated Host Group must support Automatic Host Assignment for this value to be used. |
 | `deployPrivateEndpoints` | Optional. Deploy private endpoints for newly created PaaS resources. Independent of AVD Private Link. The Portal Private scenario enables this and disables public access. |
-| `deploySecretsKeyVault` | Optional. Deploys a Secrets Key Vault as part of this deployment to store session host credentials. When using an external Foundation deployment, leave this false and provide existingCredentialsKeyVaultResourceId instead. |
+| `deployKeyVault` | Optional. Request one Premium vault for credentials and new CMKs. Existing role IDs remain independent and take precedence. |
 | `diskSizeGB` | Optional. The size of the OS disk in GB for the AVD session hosts. When set to 0 it defaults to the image size - typically 128 GB. |
 | `diskSku` | Optional. The storage SKU for the AVD session host disks.  Production deployments should use Premium_LRS. |
 | `domainJoinDeploymentVirtualMachine` | Optional. Domain join an otherwise-required deployment VM using the session-host domain, OU, and credentials. Requires AD DS or Entra Domain Services. Azure NetApp Files retains its automatic domain join. |
@@ -803,8 +797,6 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `enableIPv6` | Optional. Enable IPv6 NIC configuration and configure Windows to prefer IPv4 while retaining IPv6. The Windows preference requires a restart; initialization does not restart the VM. Requires explicit IPv6 routing for outbound IPv6 traffic. When false, Windows protocol preferences are unchanged. See [initialization behavior](../shared/scripts/README.md#initialize-sessionhostps1). |
 | `enableMonitoring` | Optional. Deploys the required monitoring resources to enable AVD Insights and monitor features in the automation account. |
 | `encryptionAtHost` | Optional. Enable host-level encryption for temporary/ephemeral disks and disk caches, using the applicable platform or configured disk encryption keys. |
-| `encryptionKeyVaultNameOverride` | Optional. Complete name override for the inline-created Encryption Key Vault. When empty, the name is generated from namingConvention. |
-| `encryptionKeyVaultRetentionInDays` | Optional. The soft delete retention period in days for the inline-created Encryption Key Vault. Use 7 in test environments to minimise the wait before a deleted vault name can be reused; keep 90 in production. |
 | `existingAVDInsightsDataCollectionRuleResourceId` | Optional. The resource Id of an existing AVD Insights Data Collection Rule. When provided and enableMonitoring is true, uses this DCR instead of creating one inline. |
 | `existingDataCollectionEndpointResourceId` | Optional. The resource Id of an existing Data Collection Endpoint. When provided and enableMonitoring is true, uses this endpoint instead of creating one inline. |
 | `existingEncryptionKeyVaultResourceId` | Optional. The resource ID of an existing Encryption Key Vault containing customer-managed keys. When provided, the deployment uses this vault for CMK instead of creating one inline. |
@@ -854,8 +846,8 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `recoveryServicesVaultStorageRedundancy` | Optional. Storage redundancy for the Recovery Services vault. Controls how backup recovery points are stored — independently of the storage account redundancy. |
 | `scalingPlanPersonalSchedules` | Required for a Personal host pool when deployScalingPlan is true. Complete Personal scaling plan schedules. |
 | `scalingPlanPooledSchedules` | Required for a Pooled host pool when deployScalingPlan is true. Complete Pooled scaling plan schedules. |
-| `secretsKeyVaultNameOverride` | Optional. Complete name override for the inline-created Secrets Key Vault. When empty, the name is generated from namingConvention. |
-| `secretsKeyVaultRetentionInDays` | Optional. The soft delete retention period in days for the inline-created Secrets Key Vault. Use 7 in test environments to minimise the wait before a deleted vault name can be reused; keep 90 in production. |
+| `keyVaultNameOverride` | Optional. Complete name override for the combined Premium AVD vault. When empty, the name is generated from namingConvention. |
+| `keyVaultRetentionInDays` | Optional. Soft-delete retention for the single new combined vault, from 7 to 90 days; defaults to 90. |
 | `securityType` | Optional. The Security Type of the AVD Session Hosts.  ConfidentialVM and TrustedLaunch are only available in certain regions. |
 | `sessionHostCount` | Optional. The number of session hosts to deploy in the host pool. Ensure you have the approved quota to deploy the desired count. |
 | `sessionHostCustomizations` | Optional. Session-host customization objects with name, blobNameOrUri, and installer/script arguments. See source examples. |

@@ -8,6 +8,21 @@ This page describes the Azure resource topology. See [Secure Endpoint Architectu
 for the control-layer, shared-responsibility, lifecycle, evidence, and AI access model implemented
 through that topology.
 
+## AVD client connectivity defaults
+
+Standard and automated host pools default to `EnabledForClientsOnly` for remote-session
+connections when AVD Private Link is selected. Session hosts must use private routes, while
+authenticated clients, including BYOD without VPN, may use public routes. Newly managed
+workspace feeds default to public access `Enabled`, alongside their feed private endpoint;
+initial discovery remains public unless global Private Link is explicitly selected.
+
+Existing shared workspaces default to host-pool-only private routes, preserving workspace
+access settings. Selecting feed/global routes explicitly authorizes workspace networking
+changes. Private-only clients are an explicit choice: set host-pool and feed public access
+to `Disabled` only with client VPN/ExpressRoute connectivity and working private DNS.
+Key Vault, storage, backup, and monitoring security defaults are independent and unchanged.
+See [AVD Private Link](https://learn.microsoft.com/azure/virtual-desktop/private-link-overview).
+
 ## Secure deployment credential boundaries
 
 Credentials must remain secure across every nested deployment, not just at the entry parameter or
@@ -36,13 +51,33 @@ No deduplicated vault collection or indexed dependency is needed. The former col
 Bicep to emit `existingKeyVaults[-1]` dependencies when no existing vault IDs were supplied.
 References to shared-module outputs still establish implicit dependencies for newly created vaults.
 
-Both host-pool entries can reuse existing vaults, create only the missing credentials or encryption
-vault, or create two separate new vaults. Standard host pools explicitly select credential-vault
-creation with `deploySecretsKeyVault`; automated host pools create it when
-`credentialsKeyVaultResourceId` is empty. Encryption-vault creation is conditional on requested
-customer-managed encryption and the absence of an applicable existing vault ID. Neither entry
+Shared Services and both host-pool entries create at most one new Premium AVD vault and one
+vault private endpoint. Existing credentials and encryption vault IDs remain independent and
+take precedence for their roles; they may identify the same vault or different vaults. Any role
+without an explicit existing ID uses the new combined vault when one is created.
+
+Existing vault roles can be selected from separate accessible subscriptions. Disk CMKs require
+the encryption vault to be in the session-host/Disk Encryption Set region; storage-only CMKs
+can use a vault in another region. Shared Services does not impose a region restriction because
+the consuming workload determines that requirement. Existing Standard vaults remain selectable
+for software-backed keys; RSA-HSM keys require Premium. Selection does not grant vault access,
+remove CMK prerequisites, or add Managed HSM support.
+
+Standard host pools request creation with `deployKeyVault`; automated host pools create the
+vault when `credentialsKeyVaultResourceId` is empty. Requested customer-managed encryption also
+triggers creation when no applicable existing encryption vault is supplied. New CMK vaults
+require soft delete and purge protection. There is one retention setting, `keyVaultRetentionInDays`,
+and one complete-name override, `keyVaultNameOverride`. The generated name is hash-qualified,
+for example `kv-avd-a1b2c3-use2`, without a secrets, encryption, or core token.
+Existing vaults are not renamed, upgraded, merged, or populated with submitted credentials.
+Neither host-pool entry
 requires a standalone Shared Services deployment unless an upstream consumer needs its resources
 first or shared resources have a separately owned lifecycle.
+
+Parameter files using the former `deploySecretsKeyVault`, `deployEncryptionKeyVault`,
+`secretsKeyVaultEnableSoftDelete`, `secretsKeyVaultEnablePurgeProtection`, or separate role retention
+settings must migrate to the unified creation and settings inputs. The separate creation flags
+and settings are removed, not compatibility aliases.
 
 ## FSLogix storage-key credentials
 

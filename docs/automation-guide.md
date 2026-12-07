@@ -30,14 +30,13 @@ Each subgraph shows a deployment step and its outputs (rounded nodes). Arrows be
 flowchart TD
     subgraph KV["🔒 Step 1 · AVD Shared Services  (enterprise sharing or upstream prerequisites)"]
         KV_RUN["sharedServices.json"]
-        KV_O1(["secretsKeyVaultResourceId"])
-        KV_O2(["encryptionKeyVaultResourceId"])
+        KV_O1(["keyVaultResourceId"])
         KV_O3(["logAnalyticsWorkspaceResourceId"])
         KV_O4(["fslogixBackupVaultResourceId"])
         KV_O5(["fslogixBackupPolicyName"])
         KV_O6(["azureMonitorPrivateLinkScopeResourceId"])
         KV_O7(["avdWorkspaceResourceId"])
-        KV_RUN --> KV_O1 & KV_O2 & KV_O3 & KV_O4 & KV_O5 & KV_O6 & KV_O7
+        KV_RUN --> KV_O1 & KV_O3 & KV_O4 & KV_O5 & KV_O6 & KV_O7
     end
 
     subgraph IM["📦 Step 2 · Image Management"]
@@ -73,12 +72,12 @@ flowchart TD
     end
 
     %% AVD Shared Services → Image Management (CMK / diagnostics)
-    KV_O2 -->|"→ encryptionKeyVaultResourceId"| IM_RUN
+    KV_O1 -->|"→ encryptionKeyVaultResourceId"| IM_RUN
     KV_O3 -->|"→ logAnalyticsWorkspaceResourceId"| IM_RUN
 
     %% AVD Shared Services → Host Pool
     KV_O1 -->|"→ existingCredentialsKeyVaultResourceId (standard) or credentialsKeyVaultResourceId (automated)"| HP_RUN
-    KV_O2 -->|"→ existingEncryptionKeyVaultResourceId"| HP_RUN
+    KV_O1 -->|"→ existingEncryptionKeyVaultResourceId"| HP_RUN
     KV_O3 -->|"→ existingLogAnalyticsWorkspaceResourceId"| HP_RUN
     KV_O4 -->|"→ existingFilesBackupVaultResourceId"| HP_RUN
     KV_O5 -->|"→ existingFilesBackupPolicyName"| HP_RUN
@@ -118,9 +117,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 | Output | Used by |
 | --- | --- |
-| `secretsKeyVaultResourceId` | Standard host pool — `existingCredentialsKeyVaultResourceId`; automated host pool, Session Host Replacer, and Session Hosts add-on — `credentialsKeyVaultResourceId` |
-| `encryptionKeyVaultResourceId` | Image Management — `encryptionKeyVaultResourceId`; Host Pool — `existingEncryptionKeyVaultResourceId` |
-| `encryptionKeyVaultUri` | Available if needed for manual key references |
+| `keyVaultResourceId` | Credentials: standard host pool `existingCredentialsKeyVaultResourceId`; automated host pool and session-host add-ons `credentialsKeyVaultResourceId`. Encryption: Image Management `encryptionKeyVaultResourceId`; Host Pool `existingEncryptionKeyVaultResourceId`. Empty when no vault is created. |
 | `logAnalyticsWorkspaceResourceId` | Image Management — `logAnalyticsWorkspaceResourceId`; Host Pool — `existingLogAnalyticsWorkspaceResourceId`. Only present when `deployMonitoring` was `true`. |
 | `avdInsightsDataCollectionRuleResourceId` | Host Pool — `existingAVDInsightsDataCollectionRuleResourceId`. Only present when `deployMonitoring` was `true`. |
 | `dataCollectionEndpointResourceId` | Host Pool — `existingDataCollectionEndpointResourceId`. Only present when `deployMonitoring` was `true`. |
@@ -326,9 +323,9 @@ Inputs from Step 4:
   imageDefinitionId + /versions/latest  →  hostpool parameter: customImageResourceId
 
 Inputs from Step 1:
-  secretsKeyVaultResourceId     →  standard hostpool: existingCredentialsKeyVaultResourceId (when pre-provisioned)
-  secretsKeyVaultResourceId     →  automated hostpool: credentialsKeyVaultResourceId (always required)
-  encryptionKeyVaultResourceId  →  hostpool parameter: existingEncryptionKeyVaultResourceId
+  keyVaultResourceId  ->  standard hostpool: existingCredentialsKeyVaultResourceId (when pre-provisioned)
+  keyVaultResourceId  ->  automated hostpool: credentialsKeyVaultResourceId (when using this vault)
+  keyVaultResourceId  ->  hostpool parameter: existingEncryptionKeyVaultResourceId
 
 Example PowerShell invocation:
   $paramFile = "prod.hostpool.parameters.json"

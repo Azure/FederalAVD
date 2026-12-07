@@ -296,6 +296,10 @@ this repository, the automated deployment derives them from the selected naming 
 Customize the generated names with the **Tags and Naming** step. Resource-group selection is not
 currently exposed as a separate portal control.
 
+Use `keyVaultNameOverride` for the complete name of a new combined Premium AVD vault. It replaces
+the former role-specific name overrides. Existing credentials and encryption vaults remain
+independently selectable by resource ID; this change does not rename existing vaults.
+
 ## Prerequisites
 
 - An Azure Commercial subscription with the required resource providers registered.
@@ -465,7 +469,7 @@ $sharedServicesDeployment = New-AzDeployment `
   -virtualMachineAdminUserName $vmAdminUserName `
   -virtualMachineAdminPassword $vmAdminPassword
 
-$credentialsKeyVaultResourceId = $sharedServicesDeployment.Outputs.secretsKeyVaultResourceId.Value
+$credentialsKeyVaultResourceId = $sharedServicesDeployment.Outputs.keyVaultResourceId.Value
 ```
 
 To register newly deployed FSLogix Azure Files shares for snapshot backup, set
@@ -529,7 +533,9 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `avdServicePrincipalObjectId` | Optional. Object ID of the Azure Virtual Desktop service principal. Required when Start VM on Connect or dynamic scaling is enabled. |
 | `backupPrivateDnsZoneIntegration` | Optional. Integrate Backup private DNS zones. False requires externally managed DNS; private endpoints remain enabled. |
 | `backupRetentionDays` | Optional. Number of daily Azure Files snapshot recovery points retained when Shared Services creates the backup policy. |
-| `credentialsKeyVaultResourceId` | Optional. Existing Key Vault resource ID containing the VM administrator and optional domain-join credentials. When empty, the orchestrator creates the Shared Services secrets Key Vault. |
+| `credentialsKeyVaultResourceId` | Optional. Existing credentials vault ID. When empty, create one Premium AVD vault for credentials and any new CMKs. Existing encryption IDs remain independent. |
+| `keyVaultEnablePurgeProtection` | Optional. Protect the new combined vault from purge during retention; defaults to true and is enforced for new CMK vaults. |
+| `keyVaultRetentionInDays` | Optional. One retention interval for the new combined vault, from 7 to 90 days; defaults to 90. Existing vault settings are unchanged. |
 | `customImageResourceId` | Optional. Resource ID of a Compute Gallery image version. When supplied, the marketplace image parameters are ignored. |
 | `deployDiskEncryptionSet` | Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts. |
 | `deploymentVirtualMachineSize` | Optional. VM size used by the temporary FSLogix deployment virtual machine. Select an available 2-vCPU SKU in the deployment region. |
@@ -648,9 +654,12 @@ See the policy module's [capability matrix](policy/README.md#capability-matrix) 
 The portal form follows the standard host-pool control layout: Encryption at Host is configured on
 the Session Hosts page, while disk and FSLogix storage key management are configured on the Zero
 Trust Configuration page. Customer-managed disk encryption deploys a Disk Encryption Set and
-customer-managed FSLogix encryption configures the new Azure Files storage accounts. Shared
-Services creates or adopts one RBAC-enabled encryption Key Vault for both consumers, unless direct
-deployment parameters intentionally supply separate existing vault IDs.
+customer-managed FSLogix encryption configures the new Azure Files storage accounts. The entry
+creates at most one Premium AVD vault and one vault private endpoint. New credentials and CMKs
+share that vault. Existing credentials and encryption vault IDs remain independently selectable,
+and direct deployment parameters can supply separate existing CMK vaults for the consumers.
+There is one retention input and one complete-name override. See the
+[unified contract and parameter migration](../../docs/design.md#existing-and-newly-created-key-vaults).
 
 The automated entry orchestrator routes Key Vault ownership through Shared Services. For
 production customer-managed encryption, create the shared encryption Key Vault through the

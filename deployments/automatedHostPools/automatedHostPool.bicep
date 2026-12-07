@@ -7,6 +7,7 @@ import { vmApplicationAssignmentType } from '../shared/modules/orchestration/ses
 import { entraGroupType } from '../shared/modules/resourceModules/types/identityTypes.bicep'
 import { scalingDayType } from '../shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep'
 import { hostPoolNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
+import { resolveKeyVaultDeployment, selectKeyVaultResourceId } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
 import { fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 // Portal presets emit independent access policies. Parameter files can override each policy,
@@ -159,27 +160,17 @@ param domainJoinUserPrincipalName string = ''
 @description('Conditional. Domain-join password stored in a newly created Shared Services secrets Key Vault.')
 param domainJoinUserPassword string = ''
 
-@description('Enable purge protection on a newly created Shared Services secrets Key Vault.')
-param secretsKeyVaultEnablePurgeProtection bool = true
+@description('Enable purge protection on the new AVD vault. CMK use always enables it.')
+param keyVaultEnablePurgeProtection bool = true
 
-@description('Soft-delete retention in days for a newly created Shared Services secrets Key Vault.')
+@description('Soft-delete retention in days for the new AVD vault.')
 @minValue(7)
 @maxValue(90)
-param secretsKeyVaultRetentionInDays int = 90
+param keyVaultRetentionInDays int = 90
 
-@description('Complete name override for a newly created Shared Services secrets Key Vault.')
+@description('Optional. Complete name override for the new combined Premium AVD vault.')
 @maxLength(24)
-#disable-next-line secure-secrets-in-params
-param secretsKeyVaultNameOverride string = ''
-
-@description('Soft-delete retention in days for a newly created Shared Services encryption Key Vault.')
-@minValue(7)
-@maxValue(90)
-param encryptionKeyVaultRetentionInDays int = 90
-
-@description('Complete name override for a newly created Shared Services encryption Key Vault.')
-@maxLength(24)
-param encryptionKeyVaultNameOverride string = ''
+param keyVaultNameOverride string = ''
 
 @description('Versionless administrator username secret URI; empty uses the default vault secret.')
 param vmAdministratorUsernameSecretUri string = ''
@@ -333,11 +324,11 @@ param avdPrivateLinkPrivateRoutes string = empty(existingFeedWorkspaceResourceId
 
 
 @description('Public network access mode for remote session connections.')
-param hostPoolPublicNetworkAccess 'Disabled' | 'Enabled' | 'EnabledForClientsOnly' = avdPrivateLinkPrivateRoutes == 'None' ? 'Enabled' : 'Disabled'
+param hostPoolPublicNetworkAccess 'Disabled' | 'Enabled' | 'EnabledForClientsOnly' = avdPrivateLinkPrivateRoutes == 'None' ? 'Enabled' : 'EnabledForClientsOnly'
 
 
 @description('Public network access mode for workspace feed requests.')
-param workspaceFeedPublicNetworkAccess 'Disabled' | 'Enabled' = contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes) ? 'Disabled' : 'Enabled'
+param workspaceFeedPublicNetworkAccess 'Disabled' | 'Enabled' = 'Enabled'
 
 @description('Existing global-feed workspace ID; prevents creating another workspace/endpoint.')
 param existingGlobalFeedResourceId string = ''
@@ -638,7 +629,6 @@ param failedSessionHostCleanupPolicy string = 'KeepOne'
 @description('Tags keyed by Azure resource type.')
 param tags object = {}
 
-var deploySharedSecretsKeyVault = empty(credentialsKeyVaultResourceId)
 var encryptionKeyVaultIsRequired = deployDiskEncryptionSet && empty(diskEncryptionSetResourceId) || contains(
   fslogixKeyManagementStorage,
   'CustomerManaged'
@@ -646,8 +636,8 @@ var encryptionKeyVaultIsRequired = deployDiskEncryptionSet && empty(diskEncrypti
 var existingSharedEncryptionKeyVaultResourceId = !empty(encryptionKeyVaultResourceId)
   ? encryptionKeyVaultResourceId
   : fslogixEncryptionKeyVaultResourceId
-var deploySharedEncryptionKeyVault = encryptionKeyVaultIsRequired && empty(existingSharedEncryptionKeyVaultResourceId)
-var deploySharedKeyVaults = deploySharedSecretsKeyVault || deploySharedEncryptionKeyVault
+var keyVaultDeployment = resolveKeyVaultDeployment(true, credentialsKeyVaultResourceId, existingSharedEncryptionKeyVaultResourceId, encryptionKeyVaultIsRequired)
+var createKeyVault = keyVaultDeployment.createKeyVault
 var fslogixBackupIsRequested = enableFSLogixBackup || !empty(existingFilesBackupVaultResourceId)
 var deploySharedFilesBackup = fslogixBackupIsRequested && deployFSLogixStorage && startsWith(
   fslogixStorageService,
@@ -655,7 +645,7 @@ var deploySharedFilesBackup = fslogixBackupIsRequested && deployFSLogixStorage &
 ) && empty(existingFilesBackupVaultResourceId)
 var deployAzureFilesStorage = deployFSLogixStorage && fslogixStorageService == 'AzureFiles'
 var storagePrivateEndpoint = deployAzureFilesStorage && fslogixPrivateEndpoint
-var effectiveKeyVaultPrivateEndpoint = deploySharedKeyVaults && keyVaultPrivateEndpoint
+var effectiveKeyVaultPrivateEndpoint = createKeyVault && keyVaultPrivateEndpoint
 var effectiveBackupPrivateEndpoint = deploySharedFilesBackup && backupPrivateEndpoint
 var keyVaultPrivateEndpointSubnet = requireSubnetResourceId(keyVaultPrivateEndpointSubnetResourceId, effectiveKeyVaultPrivateEndpoint, 'keyVaultPrivateEndpointSubnetResourceId')
 var backupPrivateEndpointSubnet = requireSubnetResourceId(backupPrivateEndpointSubnetResourceId, effectiveBackupPrivateEndpoint, 'backupPrivateEndpointSubnetResourceId')
@@ -676,8 +666,7 @@ var createFeedWorkspace = empty(existingFeedWorkspaceResourceId)
 var manageFeedWorkspace = createFeedWorkspace || contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes)
 var effectiveNamingConvention = union(
   namingConvention,
-  !empty(secretsKeyVaultNameOverride) ? { secretsKeyVaultNameOverride: secretsKeyVaultNameOverride } : {},
-  !empty(encryptionKeyVaultNameOverride) ? { encryptionKeyVaultNameOverride: encryptionKeyVaultNameOverride } : {}
+  !empty(keyVaultNameOverride) ? { keyVaultNameOverride: keyVaultNameOverride } : {}
 )
 
 var naming = hostPoolNames(effectiveNamingConvention, toLower(identifier), {
@@ -691,7 +680,7 @@ var naming = hostPoolNames(effectiveNamingConvention, toLower(identifier), {
 })
 
 var deploySharedMonitoring = enableMonitoring && empty(logAnalyticsWorkspaceResourceId)
-var deploySharedOperationsResourceGroup = deploySharedKeyVaults || deploySharedFilesBackup
+var deploySharedOperationsResourceGroup = createKeyVault || deploySharedFilesBackup
 
 module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep' = if (deploySharedMonitoring) {
   params: {
@@ -715,22 +704,20 @@ var effectiveDataCollectionEndpointResourceId = enableMonitoring
   ? (deploySharedMonitoring ? sharedMonitoring!.outputs.dataCollectionEndpointResourceId : dataCollectionEndpointResourceId)
   : ''
 
-module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = if (deploySharedKeyVaults) {
+module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = if (createKeyVault) {
   params: {
     resourceGroupName: naming.sharedResourceGroupOperations
     location: location
-    deploySecretsKeyVault: deploySharedSecretsKeyVault
-    secretsKeyVaultName: naming.sharedKeyVaultNameSecrets
-    secretsKeyVaultEnableSoftDelete: true
-    secretsKeyVaultEnablePurgeProtection: secretsKeyVaultEnablePurgeProtection
-    secretsKeyVaultRetentionInDays: secretsKeyVaultRetentionInDays
+    createKeyVault: createKeyVault
+    keyVaultName: naming.sharedKeyVaultName
+    keyVaultEnableSoftDelete: true
+    keyVaultEnablePurgeProtection: keyVaultEnablePurgeProtection
+    keyVaultRetentionInDays: keyVaultRetentionInDays
+    requireCmkProtection: keyVaultDeployment.requireCmkProtection
     domainJoinUserPassword: domainJoinUserPassword
     domainJoinUserPrincipalName: domainJoinUserPrincipalName
     virtualMachineAdminPassword: virtualMachineAdminPassword
     virtualMachineAdminUserName: virtualMachineAdminUserName
-    deployEncryptionKeyVault: deploySharedEncryptionKeyVault
-    encryptionKeyVaultName: naming.sharedKeyVaultNameEncryption
-    encryptionKeyVaultRetentionInDays: encryptionKeyVaultRetentionInDays
     keyVaultPrivateEndpoint: effectiveKeyVaultPrivateEndpoint
     keyVaultPrivateEndpointSubnetResourceId: keyVaultPrivateEndpointSubnet
     vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId
@@ -745,12 +732,9 @@ module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bice
   dependsOn: [sharedOperationsResourceGroup]
 }
 
-var effectiveCredentialsKeyVaultResourceId = deploySharedSecretsKeyVault
-  ? sharedKeyVaults!.outputs.secretsKeyVaultResourceId
-  : credentialsKeyVaultResourceId
-var effectiveEncryptionKeyVaultResourceId = deploySharedEncryptionKeyVault
-  ? sharedKeyVaults!.outputs.encryptionKeyVaultResourceId
-  : existingSharedEncryptionKeyVaultResourceId
+var createdKeyVaultResourceId = createKeyVault ? sharedKeyVault!.outputs.keyVaultResourceId : ''
+var effectiveCredentialsKeyVaultResourceId = selectKeyVaultResourceId(credentialsKeyVaultResourceId, createdKeyVaultResourceId)
+var effectiveEncryptionKeyVaultResourceId = selectKeyVaultResourceId(existingSharedEncryptionKeyVaultResourceId, createdKeyVaultResourceId)
 var effectiveDiskEncryptionKeyVaultResourceId = deployDiskEncryptionSet
   ? (!empty(encryptionKeyVaultResourceId) ? encryptionKeyVaultResourceId : effectiveEncryptionKeyVaultResourceId)
   : ''
@@ -975,10 +959,10 @@ var fslogixExistingNetAppConfigurationIsValid = fslogixExistingLocalNetAppConfig
 var fslogixStorageIdentityConfigurationIsValid = !deployFSLogixStorage || fslogixStorageSolution != 'AzureNetAppFiles' || contains(identitySolution, 'DomainServices')
   ? true
   : fail('Azure NetApp Files requires ActiveDirectoryDomainServices or EntraDomainServices.')
-var fslogixStorageCmkConfigurationIsValid = !deployFslogixStorageCmk || !empty(existingSharedEncryptionKeyVaultResourceId) || deploySharedEncryptionKeyVault
+var fslogixStorageCmkConfigurationIsValid = !deployFslogixStorageCmk || !empty(existingSharedEncryptionKeyVaultResourceId) || createKeyVault
   ? true
   : fail('fslogixEncryptionKeyVaultResourceId is required when Azure Files uses customer-managed keys.')
-var diskEncryptionSetConfigurationIsValid = !deployDiskEncryptionSet || (empty(diskEncryptionSetResourceId) && (!empty(existingSharedEncryptionKeyVaultResourceId) || deploySharedEncryptionKeyVault))
+var diskEncryptionSetConfigurationIsValid = !deployDiskEncryptionSet || (empty(diskEncryptionSetResourceId) && (!empty(existingSharedEncryptionKeyVaultResourceId) || createKeyVault))
   ? true
   : fail('When deployDiskEncryptionSet is true, encryptionKeyVaultResourceId is required and diskEncryptionSetResourceId must be empty.')
 var effectiveDiskEncryptionSetName = contains(keyManagementDisks, 'PlatformManagedAndCustomerManaged')

@@ -51,12 +51,12 @@ Describe 'Automated host-pool flat networking contract' {
         $source | Should -Match 'requireSubnetResourceId\(fslogixPrivateEndpointSubnetResourceId,'
         $source | Should -Not -Match 'empty\(fslogixPrivateEndpointSubnetResourceId\)\s*\?\s*subnetResourceId'
         $template.resources.fslogixStorage.properties.parameters.storagePrivateEndpointSubnetResourceId.value | Should -Be "[variables('fslogixPrivateEndpointSubnet')]"
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value | Should -Be "[variables('keyVaultPrivateEndpointSubnet')]"
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value | Should -Be "[variables('keyVaultPrivateEndpointSubnet')]"
         $template.resources.sharedFilesBackup.properties.parameters.privateEndpointSubnetResourceId.value | Should -Be "[variables('backupPrivateEndpointSubnet')]"
         $template.resources.sharedFilesBackup.properties.parameters.publicNetworkAccess.value | Should -Be "[parameters('backupPublicNetworkAccess')]"
         $template.resources.sharedFilesBackup.properties.parameters.privateEndpoint.value | Should -Be "[variables('effectiveBackupPrivateEndpoint')]"
         $source | Should -Match 'var effectiveBackupPrivateEndpoint = deploySharedFilesBackup && backupPrivateEndpoint'
-        $source | Should -Match 'var effectiveKeyVaultPrivateEndpoint = deploySharedKeyVaults && keyVaultPrivateEndpoint'
+        $source | Should -Match 'var effectiveKeyVaultPrivateEndpoint = createKeyVault && keyVaultPrivateEndpoint'
         $source | Should -Not -Match 'requireSubnetResourceId\(operationsPrivateEndpointSubnetResourceId,'
     }
 
@@ -68,11 +68,11 @@ Describe 'Automated host-pool flat networking contract' {
         }
         $template.resources.fslogixStorage.properties.parameters.storageServiceEndpointSubnetResourceIds.value |
             Should -Be "[parameters('storageServiceEndpointSubnetResourceIds')]"
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultServiceEndpointSubnetResourceIds.value |
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultServiceEndpointSubnetResourceIds.value |
             Should -Be "[parameters('keyVaultServiceEndpointSubnetResourceIds')]"
         $template.resources.fslogixStorage.properties.parameters.storagePublicNetworkAccess.value | Should -Be "[parameters('storagePublicNetworkAccess')]"
         $template.resources.fslogixStorage.properties.parameters.storagePermittedIPs.value | Should -Be "[parameters('storagePermittedIPs')]"
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPublicNetworkAccess.value | Should -Be "[parameters('keyVaultPublicNetworkAccess')]"
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPermittedIPs.value | Should -Be "[parameters('keyVaultPermittedIPs')]"
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPublicNetworkAccess.value | Should -Be "[parameters('keyVaultPublicNetworkAccess')]"
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPermittedIPs.value | Should -Be "[parameters('keyVaultPermittedIPs')]"
     }
 }

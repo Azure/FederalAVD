@@ -1,35 +1,50 @@
 metadata name = 'Shared Key Vault orchestration'
-metadata description = 'Deploys optional credential and encryption vaults in an existing resource group, with optional credential secrets, diagnostics, firewall allowances, and private endpoints.'
+metadata description = 'Deploys one Premium vault for credentials and encryption, with optional credential secrets, diagnostics, firewall allowances, and a private endpoint.'
 
 targetScope = 'subscription'
 import { servicePublicNetworkAccessMode, resolveNetworkAccess, serviceEndpointSubnetIds } from '../networking/functions.bicep'
 
-// Shared module: deploys AVD Secrets Key Vault and/or Encryption Key Vault into an existing resource group.
-// Called by both the standalone Security deployment and the hostpool inline fallback.
-// The caller is responsible for creating the resource group before calling this module.
+@export()
+@description('Resolves one new vault deployment from missing credentials and required encryption roles. Existing vaults remain owner-managed.')
+func resolveKeyVaultDeployment(deployKeyVault bool, credentialsKeyVaultResourceId string, encryptionKeyVaultResourceId string, encryptionRequired bool) {
+  createKeyVault: bool
+  requireCmkProtection: bool
+} => {
+  createKeyVault: (deployKeyVault && empty(credentialsKeyVaultResourceId)) || (encryptionRequired && empty(encryptionKeyVaultResourceId))
+  requireCmkProtection: encryptionRequired && empty(encryptionKeyVaultResourceId)
+}
+
+@export()
+@description('Selects an explicit existing vault ID first, otherwise the newly created combined vault ID; empty IDs remain empty.')
+func selectKeyVaultResourceId(existingKeyVaultResourceId string, createdKeyVaultResourceId string) string =>
+  !empty(existingKeyVaultResourceId) ? existingKeyVaultResourceId : createdKeyVaultResourceId
+
 @description('Required. Name of the existing target resource group in the deployment subscription.')
 param resourceGroupName string
-@description('Required. Azure region for both vaults, independent of resource group metadata location. Private endpoints use their subnet virtual network region.')
+@description('Required. Azure region for the vault, independent of resource group metadata location. Private endpoints use their subnet virtual network region.')
 param location string
 @description('Optional. Resource ID of an existing Key Vault private DNS zone; empty omits the private endpoint DNS zone group.')
 param vaultPrivateDnsZoneResourceId string = ''
-@description('Optional. Whether to deploy the credential vault and any supplied nonempty credential secrets.')
-param deploySecretsKeyVault bool = true
-@description('Required. Name of the credential vault to create when deploySecretsKeyVault is true.')
-#disable-next-line secure-secrets-in-params
-param secretsKeyVaultName string
+@description('Optional. Whether to create one Premium AVD vault and store any supplied nonempty credential secrets.')
+param createKeyVault bool = true
+@description('Required. Name of the combined Premium AVD vault.')
+param keyVaultName string
 @secure()
 @description('Optional. Domain account password to store as a credential secret; empty skips this secret.')
 param domainJoinUserPassword string = ''
 @secure()
 @description('Optional. Domain account UPN to store as a credential secret; empty skips this secret.')
 param domainJoinUserPrincipalName string = ''
-@description('Optional. Whether to enable soft delete on the credential vault.')
-param secretsKeyVaultEnableSoftDelete bool = true
-@description('Optional. Whether to enable purge protection on the credential vault.')
-param secretsKeyVaultEnablePurgeProtection bool = true
-@description('Optional. Soft-delete retention interval in days for the credential vault.')
-param secretsKeyVaultRetentionInDays int = 90
+@description('Optional. Whether to enable soft delete on the new vault. CMK use always enables it.')
+param keyVaultEnableSoftDelete bool = true
+@description('Optional. Whether to enable purge protection on the new vault. CMK use always enables it.')
+param keyVaultEnablePurgeProtection bool = true
+@description('Optional. Soft-delete retention interval in days for the new vault.')
+@minValue(7)
+@maxValue(90)
+param keyVaultRetentionInDays int = 90
+@description('Optional. Whether the new vault requires mandatory soft delete and purge protection for customer-managed encryption.')
+param requireCmkProtection bool = false
 
 @description('Optional. Resource ID of an existing Log Analytics workspace; empty omits optional diagnostic settings.')
 param logAnalyticsWorkspaceResourceId string = ''
@@ -50,22 +65,13 @@ param virtualMachineAdminPassword string = ''
 @description('Optional. Local administrator account name to store as a credential secret; empty skips this secret.')
 param virtualMachineAdminUserName string = ''
 
-@description('Optional. Whether to deploy the Premium encryption vault with soft delete and purge protection.')
-param deployEncryptionKeyVault bool = true
-@description('Required. Name of the encryption vault to create when deployEncryptionKeyVault is true.')
-param encryptionKeyVaultName string
-@description('Optional. Soft delete retention days specifically for the Encryption Key Vault. Defaults to keyVaultRetentionInDays.')
-@minValue(7)
-@maxValue(90)
-param encryptionKeyVaultRetentionInDays int = secretsKeyVaultRetentionInDays
-
-@description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of all Key Vaults deployed by this module.')
+@description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the new vault firewall.')
 param keyVaultPermittedIPs array = []
 
-@description('Optional. Allowed subnet IDs for both new vaults with existing Microsoft.KeyVault service endpoints. Does not modify subnets.')
+@description('Optional. Allowed subnet IDs for the new vault with existing Microsoft.KeyVault service endpoints. Does not modify subnets.')
 param keyVaultServiceEndpointSubnetResourceIds string[] = []
 
-@description('Optional. One explicit public-access policy for both newly created vaults. IP/subnet rules and AzureServices bypass are retained in all modes.')
+@description('Optional. Public-access policy for the new vault. IP/subnet rules and AzureServices bypass are retained in all modes.')
 param keyVaultPublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 
 var privateEndpointVnetName = !empty(keyVaultPrivateEndpointSubnetResourceId) && keyVaultPrivateEndpoint
@@ -86,10 +92,7 @@ var secretList = union(
     : []
 )
 
-var deploySecretsKv = deploySecretsKeyVault
-var deploySecretsKvPe = deploySecretsKv && keyVaultPrivateEndpoint && !empty(keyVaultPrivateEndpointSubnetResourceId)
-var deployEncryptionKvPe = deployEncryptionKeyVault && keyVaultPrivateEndpoint && !empty(keyVaultPrivateEndpointSubnetResourceId)
-var deployKeyVaultPrivateEndpoint = deploySecretsKvPe || deployEncryptionKvPe
+var deployKeyVaultPrivateEndpoint = createKeyVault && keyVaultPrivateEndpoint && !empty(keyVaultPrivateEndpointSubnetResourceId)
 
 resource privateEndpointVirtualNetwork 'Microsoft.Network/virtualNetworks@2024-05-01' existing = if (deployKeyVaultPrivateEndpoint) {
   name: split(keyVaultPrivateEndpointSubnetResourceId, '/')[8]
@@ -104,116 +107,66 @@ resource privateEndpointVirtualNetwork 'Microsoft.Network/virtualNetworks@2024-0
 var effectivePermittedIPs = filter(keyVaultPermittedIPs, ip => !empty(trim(ip)))
 var keyVaultSubnetIds = serviceEndpointSubnetIds(keyVaultServiceEndpointSubnetResourceIds)
 var networkAccess = resolveNetworkAccess(keyVaultPublicNetworkAccess, keyVaultPrivateEndpoint, !empty(effectivePermittedIPs) || !empty(keyVaultSubnetIds))
-var secretsKvPublicNetworkAccess = networkAccess.publicNetworkAccess
-var encryptionKvPublicNetworkAccess = networkAccess.publicNetworkAccess
 
 var ipRules = [for ip in effectivePermittedIPs: { value: ip, action: 'Allow' }]
 var keyVaultVnetRules = [for id in keyVaultSubnetIds: { id: id, ignoreMissingVnetServiceEndpoint: false }]
 
-// Secrets KV uses AzureServices bypass because enabledForTemplateDeployment is true.
-var secretsKvNetworkAcls = {
+var keyVaultNetworkAcls = {
   bypass: 'AzureServices'
   defaultAction: networkAccess.defaultAction
   ipRules: ipRules
   virtualNetworkRules: keyVaultVnetRules
 }
 
-var encryptionKvNetworkAcls = {
-  bypass: 'AzureServices'
-  defaultAction: networkAccess.defaultAction
-  ipRules: ipRules
-  virtualNetworkRules: keyVaultVnetRules
-}
 
-// ─── Secrets Key Vault ─────────────────────────────────────────────────────────
-
-module secretsKeyVault '../../resourceModules/keyVault/vaults/deploy.bicep' = if (deploySecretsKv) {
+module keyVault '../../resourceModules/keyVault/vaults/deploy.bicep' = if (createKeyVault) {
   scope: resourceGroup(resourceGroupName)
   params: {
-    name: secretsKeyVaultName
+    name: keyVaultName
     location: location
     tags: tags[?'Microsoft.KeyVault/vaults'] ?? {}
-    sku: 'standard'
-    enableSoftDelete: secretsKeyVaultEnableSoftDelete
-    softDeleteRetentionInDays: secretsKeyVaultRetentionInDays
-    enablePurgeProtection: secretsKeyVaultEnablePurgeProtection
+    sku: 'premium'
+    enableSoftDelete: requireCmkProtection || keyVaultEnableSoftDelete
+    softDeleteRetentionInDays: keyVaultRetentionInDays
+    enablePurgeProtection: requireCmkProtection || keyVaultEnablePurgeProtection
     enabledForTemplateDeployment: true
+    enabledForDiskEncryption: true
     diagnosticSettings: !empty(logAnalyticsWorkspaceResourceId)
       ? { workspaceId: logAnalyticsWorkspaceResourceId }
       : null
-    networkAcls: secretsKvNetworkAcls
-    publicNetworkAccess: secretsKvPublicNetworkAccess
+    networkAcls: keyVaultNetworkAcls
+    publicNetworkAccess: networkAccess.publicNetworkAccess
   }
 }
 
-module secretsKeyVault_pe '../../resourceModules/network/privateEndpoints/deploy.bicep' = if (deploySecretsKvPe) {
+module keyVaultPrivateEndpointDeployment '../../resourceModules/network/privateEndpoints/deploy.bicep' = if (deployKeyVaultPrivateEndpoint) {
   scope: resourceGroup(resourceGroupName)
   params: {
-    name: privateEndpointName(privateEndpointNameConv, secretsKeyVaultName, 'vault', privateEndpointVnetName)
-    customNetworkInterfaceName: privateEndpointName(privateEndpointNICNameConv, secretsKeyVaultName, 'vault', privateEndpointVnetName)
+    name: privateEndpointName(privateEndpointNameConv, keyVaultName, 'vault', privateEndpointVnetName)
+    customNetworkInterfaceName: privateEndpointName(privateEndpointNICNameConv, keyVaultName, 'vault', privateEndpointVnetName)
     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
     location: privateEndpointVirtualNetwork!.location
     subnetResourceId: keyVaultPrivateEndpointSubnetResourceId
-    privateLinkServiceId: secretsKeyVault!.outputs.resourceId
+    privateLinkServiceId: keyVault!.outputs.resourceId
     groupId: 'vault'
     privateDNSZoneIds: !empty(vaultPrivateDnsZoneResourceId) ? [vaultPrivateDnsZoneResourceId] : []
   }
 }
 
 module secrets '../../resourceModules/keyVault/vaults/secrets/deploy.bicep' = [
-  for secret in secretList: if (deploySecretsKv) {
+  for secret in secretList: if (createKeyVault) {
     scope: resourceGroup(resourceGroupName)
     params: {
-      keyVaultName: secretsKeyVaultName
+      keyVaultName: keyVaultName
       name: secret.name
       value: secret.value
     }
-    dependsOn: [secretsKeyVault]
+    dependsOn: [keyVault]
   }
 ]
 
-// ─── Encryption Key Vault ──────────────────────────────────────────────────────
+@description('Created combined vault resource ID, or an empty string when creation is disabled.')
+output keyVaultResourceId string = createKeyVault ? keyVault!.outputs.resourceId : ''
 
-module encryptionKeyVault '../../resourceModules/keyVault/vaults/deploy.bicep' = if (deployEncryptionKeyVault) {
-  scope: resourceGroup(resourceGroupName)
-  params: {
-    name: encryptionKeyVaultName
-    location: location
-    tags: tags[?'Microsoft.KeyVault/vaults'] ?? {}
-    sku: 'premium'
-    enableSoftDelete: true
-    softDeleteRetentionInDays: encryptionKeyVaultRetentionInDays
-    enablePurgeProtection: true
-    enabledForDiskEncryption: true
-    diagnosticSettings: !empty(logAnalyticsWorkspaceResourceId)
-      ? { workspaceId: logAnalyticsWorkspaceResourceId }
-      : null
-    networkAcls: encryptionKvNetworkAcls
-    publicNetworkAccess: encryptionKvPublicNetworkAccess
-  }
-}
-
-module encryptionKeyVault_pe '../../resourceModules/network/privateEndpoints/deploy.bicep' = if (deployEncryptionKvPe) {
-  scope: resourceGroup(resourceGroupName)
-  params: {
-    name: privateEndpointName(privateEndpointNameConv, encryptionKeyVaultName, 'vault', privateEndpointVnetName)
-    customNetworkInterfaceName: privateEndpointName(privateEndpointNICNameConv, encryptionKeyVaultName, 'vault', privateEndpointVnetName)
-    tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
-    location: privateEndpointVirtualNetwork!.location
-    subnetResourceId: keyVaultPrivateEndpointSubnetResourceId
-    privateLinkServiceId: encryptionKeyVault!.outputs.resourceId
-    groupId: 'vault'
-    privateDNSZoneIds: !empty(vaultPrivateDnsZoneResourceId) ? [vaultPrivateDnsZoneResourceId] : []
-  }
-}
-
-// ─── Outputs ───────────────────────────────────────────────────────────────────
-
-@description('Created credential vault resource ID, or an empty string when credential vault deployment is disabled.')
-output secretsKeyVaultResourceId string = deploySecretsKv ? secretsKeyVault!.outputs.resourceId : ''
-
-@description('Created encryption vault resource ID, or an empty string when encryption vault deployment is disabled.')
-output encryptionKeyVaultResourceId string = deployEncryptionKeyVault ? encryptionKeyVault!.outputs.resourceId : ''
-
-@description('Created encryption vault URI, or an empty string when encryption vault deployment is disabled.')
-output encryptionKeyVaultUri string = deployEncryptionKeyVault ? encryptionKeyVault!.outputs.uri : ''
+@description('Created combined vault URI, or an empty string when creation is disabled.')
+output keyVaultUri string = createKeyVault ? keyVault!.outputs.uri : ''

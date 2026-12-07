@@ -385,7 +385,7 @@ being committed upstream.
 ### 4. Carry Outputs Forward
 
 After each deployment, copy only the documented outputs required by the next form. For example,
-AVD Shared Services supplies `secretsKeyVaultResourceId` to every automated host pool and supplies
+AVD Shared Services supplies `keyVaultResourceId` for credentials to automated host pools and supplies
 the encryption Key Vault and shared monitoring resource IDs to Image Management and Host Pool;
 Image Management supplies gallery, storage, identity, and build resource IDs to Image Build; Image
 Build supplies `customImageResourceId` to Host Pool. Use the
@@ -729,9 +729,9 @@ After deployment, note the resource IDs from the deployment outputs:
 
 | AVD Shared Services Output | Used In |
 | :-------------- | :------ |
-| `encryptionKeyVaultResourceId` | Image Management deployment (CMK for artifact/build-log storage and gallery image versions) |
-| `secretsKeyVaultResourceId` | Standard host pool (`existingCredentialsKeyVaultResourceId`) or automated host pool (`credentialsKeyVaultResourceId`, required) |
-| `encryptionKeyVaultResourceId` | Host pool deployment (`existingEncryptionKeyVaultResourceId`) |
+| `keyVaultResourceId` | Image Management deployment (`encryptionKeyVaultResourceId`, for CMK) |
+| `keyVaultResourceId` | Standard host pool (`existingCredentialsKeyVaultResourceId`) or automated host pool (`credentialsKeyVaultResourceId`, required) |
+| `keyVaultResourceId` | Host pool deployment (`existingEncryptionKeyVaultResourceId`) |
 | `logAnalyticsWorkspaceResourceId` | Image Management deployment (`logAnalyticsWorkspaceResourceId`) and Host pool deployment (`existingLogAnalyticsWorkspaceResourceId`) — only present when `deployMonitoring` was `true` |
 | `avdInsightsDataCollectionRuleResourceId` | Host pool deployment (`existingAVDInsightsDataCollectionRuleResourceId`) — only present when `deployMonitoring` was `true` |
 | `dataCollectionEndpointResourceId` | Host pool deployment (`existingDataCollectionEndpointResourceId`) — only present when `deployMonitoring` was `true` |

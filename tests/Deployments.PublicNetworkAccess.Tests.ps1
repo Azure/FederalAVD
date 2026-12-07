@@ -122,7 +122,7 @@ Describe 'Service-family public-access Portal contracts' {
 
     It 'forwards automated-host-pool service allowlists without restoring the legacy FSLogix alias' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\automatedHostPools\automatedHostPool.json') -Raw | ConvertFrom-Json
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPermittedIPs.value |
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPermittedIPs.value |
             Should -BeExactly "[parameters('keyVaultPermittedIPs')]"
         $template.resources.fslogixStorage.properties.parameters.storagePermittedIPs.value |
             Should -BeExactly "[parameters('storagePermittedIPs')]"
@@ -353,7 +353,7 @@ Describe 'Expanded service public-access matrix' {
             $matchingResources = @($resources | Where-Object {
                 $_.tags.networkCase -eq "$service$Index" -and $_.type -in @('Microsoft.Storage/storageAccounts', 'Microsoft.KeyVault/vaults')
             })
-            $matchingResources.Count | Should -Be $(if ($service -in @('images', 'vaults')) { 2 } else { 1 })
+            $matchingResources.Count | Should -Be $(if ($service -eq 'images') { 2 } else { 1 })
             foreach ($resource in $matchingResources) {
                 $resource.properties.publicNetworkAccess | Should -Be $expectedPublic
                 $resource.properties.networkAcls.defaultAction | Should -Be $expectedDefault
@@ -499,8 +499,7 @@ param namingConvention = { workload: 'invalidnetwork' }
         param($Index, $Mode, $PrivateEndpoint)
 
         $targets = @(
-            @{ Suffix = "/vaults/kv-secrets-$Index"; Count = 1 }
-            @{ Suffix = "/vaults/kv-encryption-$Index"; Count = 1 }
+            @{ Suffix = "/vaults/kv-avd-$Index"; Count = 1 }
             @{ Suffix = "/storageAccounts/files$($Index)01"; Count = 1 }
             @{ Suffix = "/storageAccounts/functionstorage$Index"; Count = $(if ($Index % 4 -eq 0) { 3 } else { 2 }) }
             @{ Suffix = "/sites/function-$Index"; Count = 1 }

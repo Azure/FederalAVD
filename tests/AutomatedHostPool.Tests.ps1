@@ -59,6 +59,45 @@ BeforeAll {
     $formPath = Join-Path $repoRoot 'deployments\automatedHostPools\uiFormDefinition.json'
 }
 
+Describe 'Automated host-pool mandatory credential vault choice' {
+    It 'offers only create or existing above secrets and keeps encryption choices aligned' {
+        $form = Get-Content $formPath -Raw | ConvertFrom-Json
+        $standardForm = Get-Content $standardFormPath -Raw | ConvertFrom-Json
+        $credentials = (($form.view.properties.steps | Where-Object name -eq hosts).elements | Where-Object name -eq credentials)
+        $source = $credentials.elements | Where-Object name -eq source
+        $selector = $credentials.elements | Where-Object name -eq keyVault
+        $source.constraints.required | Should -BeTrue
+        @($source.constraints.allowedValues.value) | Should -Be @('create', 'existing')
+        $source.defaultValue | Should -Be 'Create the Shared AVD Service Key Vault and Create the Following Secrets'
+        $credentials.elements[0].name | Should -Be 'source'
+        $selector.constraints.required | Should -BeTrue
+        $state = @{ hosts = @{ identity = @{ machineIdentity = 'ActiveDirectoryDomainServices' }; credentials = @{
+            source = 'create'; keyVault = @{ id = '/vault/existing' }
+            virtualMachineAdminUserName = 'test-admin'; virtualMachineAdminPassword = 'test-only-value'
+            domainJoinUserPrincipalName = 'test-join@example.test'; domainJoinUserPassword = 'test-only-value'
+        } } }
+        foreach ($choice in @('create', 'existing')) {
+            $state.hosts.credentials.source = $choice
+            Invoke-CuiExpression $selector.visible $state | Should -Be ($choice -eq 'existing')
+            Invoke-CuiExpression $form.view.outputs.parameters.credentialsKeyVaultResourceId $state |
+                Should -Be $(if ($choice -eq 'existing') { '/vault/existing' } else { '' })
+            foreach ($name in @('virtualMachineAdminUserName', 'virtualMachineAdminPassword', 'domainJoinUserPrincipalName', 'domainJoinUserPassword')) {
+                $field = $credentials.elements | Where-Object name -eq $name
+                $field.constraints.required | Should -BeTrue
+                Invoke-CuiExpression $field.visible $state | Should -Be ($choice -eq 'create')
+                Invoke-CuiExpression $form.view.outputs.parameters.$name $state |
+                    Should -Be $(if ($choice -eq 'create') { $state.hosts.credentials[$name] } else { '' })
+            }
+        }
+        $automatedChoice = ((($form.view.properties.steps | Where-Object name -eq zeroTrust).elements | Where-Object name -eq keyManagement).elements | Where-Object name -eq useExistingEncryptionKv)
+        $standardChoice = ((($standardForm.view.properties.steps | Where-Object name -eq zeroTrust).elements | Where-Object name -eq keyManagement).elements | Where-Object name -eq useExistingEncryptionKv)
+        $automatedChoice.label | Should -Be $standardChoice.label
+        $automatedChoice.defaultValue | Should -Be $standardChoice.defaultValue
+        @($automatedChoice.constraints.allowedValues.label) | Should -Be @($standardChoice.constraints.allowedValues.label)
+        @($automatedChoice.constraints.allowedValues.value) | Should -Be @($standardChoice.constraints.allowedValues.value)
+    }
+}
+
 Describe 'Automated host-pool optional session desktop friendly name' {
     BeforeAll {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
@@ -300,16 +339,20 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
     It 'creates or adopts one encryption Key Vault for disk and FSLogix CMK consumers' {
         $useExistingKeyVault = $keyManagement.elements | Where-Object { $_.name -eq 'useExistingEncryptionKv' }
         $keyVaultSelector = $keyManagement.elements | Where-Object { $_.name -eq 'existingEncryptionKeyVault' }
-        $retention = $keyManagement.elements | Where-Object { $_.name -eq 'encKvRetentionInDays' }
+        $retention = $keyManagement.elements | Where-Object { $_.name -eq 'keyVaultRetentionInDays' }
 
-        $useExistingKeyVault.defaultValue | Should -Be $false
+        $useExistingKeyVault.defaultValue | Should -Be 'Create a new shared AVD Key Vault'
+        $useExistingKeyVault.type | Should -Be 'Microsoft.Common.DropDown'
+        $useExistingKeyVault.constraints.required | Should -BeTrue
+        @($useExistingKeyVault.constraints.allowedValues.value) | Should -Be @($false, $true)
         $keyVaultSelector.visible | Should -Match 'useExistingEncryptionKv'
         $keyVaultSelector.constraints.required | Should -Match 'useExistingEncryptionKv'
         $retention.visible | Should -Match 'not\(steps'
         $form.view.outputs.parameters.encryptionKeyVaultResourceId | Should -Match 'useExistingEncryptionKv'
         $form.view.outputs.parameters.fslogixEncryptionKeyVaultResourceId | Should -Match 'useExistingEncryptionKv'
         $orchestrator | Should -Match 'var existingSharedEncryptionKeyVaultResourceId'
-        $orchestrator | Should -Match 'deployEncryptionKeyVault: deploySharedEncryptionKeyVault'
+        $orchestrator | Should -Match 'createKeyVault: createKeyVault'
+        $orchestrator | Should -Match 'requireCmkProtection: keyVaultDeployment\.requireCmkProtection'
         $orchestrator | Should -Match 'keyVaultResourceId: effectiveFSLogixEncryptionKeyVaultResourceId'
         $orchestrator | Should -Match 'keyVaultResourceId: diskEncryptionSetConfigurationIsValid \? effectiveDiskEncryptionKeyVaultResourceId'
         $orchestrator | Should -Match "credentialsKeyVaultSecretBaseUri = 'https://\$\{last\(.+\)\}\$\{environment\(\)\.suffixes\.keyvaultDns\}/secrets'"

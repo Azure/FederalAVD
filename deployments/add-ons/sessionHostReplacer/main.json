@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "6881378630298130371"
+      "templateHash": "5725221019882667096"
     }
   },
   "definitions": {
@@ -182,11 +182,7 @@
           "type": "string",
           "nullable": true
         },
-        "secretsKeyVaultNameOverride": {
-          "type": "string",
-          "nullable": true
-        },
-        "encryptionKeyVaultNameOverride": {
+        "keyVaultNameOverride": {
           "type": "string",
           "nullable": true
         },

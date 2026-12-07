@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "13028922332689084153"
+      "templateHash": "16038680676107563153"
     }
   },
   "definitions": {
@@ -193,10 +193,7 @@
         "sharedResourceGroupControlPlane": {
           "type": "string"
         },
-        "sharedKeyVaultNameSecrets": {
-          "type": "string"
-        },
-        "sharedKeyVaultNameEncryption": {
+        "sharedKeyVaultName": {
           "type": "string"
         },
         "sharedRecoveryServicesVaultNameFSLogix": {
@@ -388,11 +385,7 @@
           "type": "string",
           "nullable": true
         },
-        "secretsKeyVaultNameOverride": {
-          "type": "string",
-          "nullable": true
-        },
-        "encryptionKeyVaultNameOverride": {
+        "keyVaultNameOverride": {
           "type": "string",
           "nullable": true
         },
@@ -489,22 +482,23 @@
             }
           }
         },
-        "azureResourceTypeKey": {
+        "avdKeyVaultName": {
           "parameters": [
             {
-              "type": "string",
-              "name": "resourceType"
+              "type": "object",
+              "name": "convention"
             },
             {
-              "type": "string",
-              "name": "variant"
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
             }
           ],
           "output": {
             "type": "string",
-            "value": "[coalesce(tryGet(variables('_1.azureResourceTypeKeys'), format('{0}|{1}', toLower(parameters('resourceType')), toLower(parameters('variant')))), fail(format('Unsupported Azure resource type or namingVariant: {0} ({1}). Use a registered official resource type without an API version. Microsoft.Web/sites requires namingVariant functionapp; Microsoft.DesktopVirtualization/applicationGroups requires Desktop or RemoteApp. Legacy naming keys are not accepted.', parameters('resourceType'), parameters('variant'))))]"
+            "value": "[if(not(empty(coalesce(tryGet(parameters('convention'), 'keyVaultNameOverride'), ''))), parameters('convention').keyVaultNameOverride, toLower(_1.resolvedResourceName(_1.resolveConvention(parameters('convention')), createObject('type', 'keyVaults', 'purpose', createArray('{unique}')), _1.typeLocationAbbreviation(_1.resolveConvention(parameters('convention')), _1.validateNamingContext(parameters('context'), 'Microsoft.KeyVault/vaults')), '', take(_1.scopeUnique(_1.validateNamingContext(parameters('context'), 'Microsoft.KeyVault/vaults')), variables('namingPolicy').resourceTypes.keyVaults.uniqueLength))))]"
           },
           "metadata": {
+            "description": "Names the combined AVD vault without a role token, retaining the owning-scope hash and Key Vault name validation.",
             "__bicep_imported_from!": {
               "sourceTemplate": "../shared/modules/orchestration/naming/internal.bicep"
             }
@@ -1063,7 +1057,7 @@
           ],
           "output": {
             "$ref": "#/definitions/_1.hostPoolNamingResult",
-            "value": "[union(parameters('storage'), createObject('resourceGroupOperations', parameters('operationsGroup'), 'resourceGroupConsolidated', __bicep.resourceName(parameters('convention'), 'consolidatedResourceGroup', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedResourceGroupOperations', parameters('operationsGroup'), 'sharedResourceGroupMonitoring', __bicep.resourceName(parameters('convention'), 'monitoringResourceGroup', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedResourceGroupControlPlane', _1.hostPoolControlPlaneGroup(parameters('convention'), parameters('identifier'), parameters('context'), parameters('abbreviation')), 'sharedKeyVaultNameSecrets', _1.sharedVaultName(parameters('convention'), 'secretsKeyVault', parameters('storage').vmLocationAbbreviation, createObject('subscriptionId', parameters('context').sharedServicesSubscriptionId, 'resourceGroupName', parameters('operationsGroup'), 'location', parameters('context').virtualMachinesLocation, 'cloud', parameters('context').cloud)), 'sharedKeyVaultNameEncryption', _1.sharedVaultName(parameters('convention'), 'encryptionKeyVault', parameters('storage').vmLocationAbbreviation, createObject('subscriptionId', parameters('context').sharedServicesSubscriptionId, 'resourceGroupName', parameters('operationsGroup'), 'location', parameters('context').virtualMachinesLocation, 'cloud', parameters('context').cloud)), 'sharedRecoveryServicesVaultNameFSLogix', __bicep.resourceName(parameters('convention'), 'filesBackupVault', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedDataCollectionEndpointName', __bicep.resourceName(parameters('convention'), 'dataCollectionEndpoint', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedLogAnalyticsWorkspaceName', __bicep.resourceName(parameters('convention'), 'logAnalyticsWorkspace', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'globalFeedResourceGroupName', if(not(empty(parameters('context').globalFeedLocation)), __bicep.resourceName(parameters('convention'), 'globalFeedResourceGroup', '', parameters('identifier'), ''), ''), 'globalFeedWorkspaceName', __bicep.resourceName(parameters('convention'), 'globalFeedWorkspace', '', parameters('identifier'), ''), 'resourceGroupControlPlane', _1.hostPoolControlPlaneGroup(parameters('convention'), parameters('identifier'), parameters('context'), parameters('abbreviation')), 'workspaceName', if(empty(parameters('context').existingFeedWorkspaceResourceId), __bicep.resourceName(parameters('convention'), 'hostWorkspace', parameters('abbreviation'), parameters('identifier'), ''), last(split(parameters('context').existingFeedWorkspaceResourceId, '/'))), 'sharedWorkspaceName', __bicep.resourceName(parameters('convention'), 'workspace', parameters('abbreviation'), parameters('identifier'), ''), 'desktopApplicationGroupName', __bicep.resourceName(parameters('convention'), 'desktopApplicationGroup', parameters('abbreviation'), parameters('identifier'), ''), 'hostPoolName', __bicep.resourceName(parameters('convention'), 'hostPool', parameters('abbreviation'), parameters('identifier'), ''), 'scalingPlanName', __bicep.resourceName(parameters('convention'), 'scalingPlan', parameters('abbreviation'), parameters('identifier'), ''), 'recoveryServicesVaultNameVMs', __bicep.resourceName(parameters('convention'), 'vmBackupVault', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'policyRemediationIdentityName', replace(parameters('storage').userAssignedIdentityNameConv, 'TOKEN', _1.namePattern('policyIdentityPurpose', createObject('delimiter', parameters('storage').delimiter))), 'resourceGroupHosts', __bicep.resourceName(parameters('convention'), 'hostsResourceGroup', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'availabilitySetNameConv', _1.namePattern('availabilitySet', createObject('name', __bicep.resourceName(parameters('convention'), 'availabilitySet', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'delimiter', parameters('storage').delimiter)), 'virtualMachineNameConv', if(not(empty(coalesce(tryGet(parameters('convention'), 'virtualMachineNameConvOverride'), ''))), parameters('convention').virtualMachineNameConvOverride, variables('namingPolicy').patterns.virtualMachine), 'virtualMachineDiskNameConv', if(not(empty(coalesce(tryGet(parameters('convention'), 'virtualMachineDiskNameConvOverride'), ''))), parameters('convention').virtualMachineDiskNameConvOverride, variables('namingPolicy').patterns.osDisk), 'virtualMachineNicNameConv', if(not(empty(coalesce(tryGet(parameters('convention'), 'virtualMachineNicNameConvOverride'), ''))), parameters('convention').virtualMachineNicNameConvOverride, variables('namingPolicy').patterns.nic), 'diskAccessName', __bicep.resourceName(parameters('convention'), 'diskAccess', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'diskEncryptionSetNameConfidentialVMs', replace(parameters('diskEncryptionPattern'), 'TOKEN', _1.namePattern('confidentialDiskPurpose', createObject('delimiter', parameters('storage').delimiter))), 'diskEncryptionSetNameCustomerManaged', replace(parameters('diskEncryptionPattern'), 'TOKEN', _1.namePattern('customerDiskPurpose', createObject('delimiter', parameters('storage').delimiter))), 'diskEncryptionSetNamePlatformAndCustomerManaged', replace(parameters('diskEncryptionPattern'), 'TOKEN', _1.namePattern('doubleEncryptionDiskPurpose', createObject('delimiter', parameters('storage').delimiter))), 'encryptionKeyNameVMs', _1.namePattern('vmKey', createObject('identifier', parameters('identifier'))), 'encryptionKeyNameConfidentialVMs', _1.namePattern('confidentialVmKey', createObject('identifier', parameters('identifier'))), 'encryptionKeyNameRecoveryServices', _1.namePattern('recoveryServicesKey', createObject('identifier', parameters('identifier')))))]"
+            "value": "[union(parameters('storage'), createObject('resourceGroupOperations', parameters('operationsGroup'), 'resourceGroupConsolidated', __bicep.resourceName(parameters('convention'), 'consolidatedResourceGroup', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedResourceGroupOperations', parameters('operationsGroup'), 'sharedResourceGroupMonitoring', __bicep.resourceName(parameters('convention'), 'monitoringResourceGroup', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedResourceGroupControlPlane', _1.hostPoolControlPlaneGroup(parameters('convention'), parameters('identifier'), parameters('context'), parameters('abbreviation')), 'sharedKeyVaultName', _1.sharedVaultName(parameters('convention'), parameters('storage').vmLocationAbbreviation, createObject('subscriptionId', parameters('context').sharedServicesSubscriptionId, 'resourceGroupName', parameters('operationsGroup'), 'location', parameters('context').virtualMachinesLocation, 'cloud', parameters('context').cloud)), 'sharedRecoveryServicesVaultNameFSLogix', __bicep.resourceName(parameters('convention'), 'filesBackupVault', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedDataCollectionEndpointName', __bicep.resourceName(parameters('convention'), 'dataCollectionEndpoint', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'sharedLogAnalyticsWorkspaceName', __bicep.resourceName(parameters('convention'), 'logAnalyticsWorkspace', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'globalFeedResourceGroupName', if(not(empty(parameters('context').globalFeedLocation)), __bicep.resourceName(parameters('convention'), 'globalFeedResourceGroup', '', parameters('identifier'), ''), ''), 'globalFeedWorkspaceName', __bicep.resourceName(parameters('convention'), 'globalFeedWorkspace', '', parameters('identifier'), ''), 'resourceGroupControlPlane', _1.hostPoolControlPlaneGroup(parameters('convention'), parameters('identifier'), parameters('context'), parameters('abbreviation')), 'workspaceName', if(empty(parameters('context').existingFeedWorkspaceResourceId), __bicep.resourceName(parameters('convention'), 'hostWorkspace', parameters('abbreviation'), parameters('identifier'), ''), last(split(parameters('context').existingFeedWorkspaceResourceId, '/'))), 'sharedWorkspaceName', __bicep.resourceName(parameters('convention'), 'workspace', parameters('abbreviation'), parameters('identifier'), ''), 'desktopApplicationGroupName', __bicep.resourceName(parameters('convention'), 'desktopApplicationGroup', parameters('abbreviation'), parameters('identifier'), ''), 'hostPoolName', __bicep.resourceName(parameters('convention'), 'hostPool', parameters('abbreviation'), parameters('identifier'), ''), 'scalingPlanName', __bicep.resourceName(parameters('convention'), 'scalingPlan', parameters('abbreviation'), parameters('identifier'), ''), 'recoveryServicesVaultNameVMs', __bicep.resourceName(parameters('convention'), 'vmBackupVault', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'policyRemediationIdentityName', replace(parameters('storage').userAssignedIdentityNameConv, 'TOKEN', _1.namePattern('policyIdentityPurpose', createObject('delimiter', parameters('storage').delimiter))), 'resourceGroupHosts', __bicep.resourceName(parameters('convention'), 'hostsResourceGroup', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'availabilitySetNameConv', _1.namePattern('availabilitySet', createObject('name', __bicep.resourceName(parameters('convention'), 'availabilitySet', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'delimiter', parameters('storage').delimiter)), 'virtualMachineNameConv', if(not(empty(coalesce(tryGet(parameters('convention'), 'virtualMachineNameConvOverride'), ''))), parameters('convention').virtualMachineNameConvOverride, variables('namingPolicy').patterns.virtualMachine), 'virtualMachineDiskNameConv', if(not(empty(coalesce(tryGet(parameters('convention'), 'virtualMachineDiskNameConvOverride'), ''))), parameters('convention').virtualMachineDiskNameConvOverride, variables('namingPolicy').patterns.osDisk), 'virtualMachineNicNameConv', if(not(empty(coalesce(tryGet(parameters('convention'), 'virtualMachineNicNameConvOverride'), ''))), parameters('convention').virtualMachineNicNameConvOverride, variables('namingPolicy').patterns.nic), 'diskAccessName', __bicep.resourceName(parameters('convention'), 'diskAccess', parameters('storage').vmLocationAbbreviation, parameters('identifier'), ''), 'diskEncryptionSetNameConfidentialVMs', replace(parameters('diskEncryptionPattern'), 'TOKEN', _1.namePattern('confidentialDiskPurpose', createObject('delimiter', parameters('storage').delimiter))), 'diskEncryptionSetNameCustomerManaged', replace(parameters('diskEncryptionPattern'), 'TOKEN', _1.namePattern('customerDiskPurpose', createObject('delimiter', parameters('storage').delimiter))), 'diskEncryptionSetNamePlatformAndCustomerManaged', replace(parameters('diskEncryptionPattern'), 'TOKEN', _1.namePattern('doubleEncryptionDiskPurpose', createObject('delimiter', parameters('storage').delimiter))), 'encryptionKeyNameVMs', _1.namePattern('vmKey', createObject('identifier', parameters('identifier'))), 'encryptionKeyNameConfidentialVMs', _1.namePattern('confidentialVmKey', createObject('identifier', parameters('identifier'))), 'encryptionKeyNameRecoveryServices', _1.namePattern('recoveryServicesKey', createObject('identifier', parameters('identifier')))))]"
           },
           "metadata": {
             "__bicep_imported_from!": {
@@ -1398,36 +1392,6 @@
             }
           }
         },
-        "resourceNameForType": {
-          "parameters": [
-            {
-              "type": "object",
-              "name": "convention"
-            },
-            {
-              "type": "string",
-              "name": "resourceType"
-            },
-            {
-              "type": "string",
-              "name": "identifier"
-            },
-            {
-              "$ref": "#/definitions/_1.namingContext",
-              "name": "context"
-            }
-          ],
-          "output": {
-            "type": "string",
-            "value": "[_1.scopedTypeName(_1.validateConvention(_1.resolveConvention(parameters('convention')), true()), _1.azureResourceTypeKey(parameters('resourceType'), coalesce(tryGet(parameters('context'), 'namingVariant'), '')), parameters('identifier'), _1.validateNamingContext(parameters('context'), parameters('resourceType')))]"
-          },
-          "metadata": {
-            "description": "Names an official Azure resource type without an API version. Ambiguous types require context.namingVariant. Globally named types share a scope hash independent of purpose; scope-local types have no hash. Overlength names fail.",
-            "__bicep_imported_from!": {
-              "sourceTemplate": "../shared/modules/orchestration/naming/internal.bicep"
-            }
-          }
-        },
         "resourcePurpose": {
           "parameters": [
             {
@@ -1475,35 +1439,6 @@
             }
           }
         },
-        "scopedTypeName": {
-          "parameters": [
-            {
-              "type": "object",
-              "name": "convention"
-            },
-            {
-              "type": "string",
-              "name": "resourceType"
-            },
-            {
-              "type": "string",
-              "name": "identifier"
-            },
-            {
-              "$ref": "#/definitions/_1.namingContext",
-              "name": "context"
-            }
-          ],
-          "output": {
-            "type": "string",
-            "value": "[if(not(contains(variables('namingPolicy').resourceTypes, parameters('resourceType'))), fail('Unsupported identifier-based resource type. Use a resource type registered in namingPolicy.resourceTypes.'), _1.resolvedTypeName(parameters('convention'), variables('namingPolicy').resourceTypes[parameters('resourceType')], _1.requireNamingToken(parameters('convention').resourceTypeCodes[parameters('resourceType')], 'Resource type abbreviation'), _1.typeLocationAbbreviation(parameters('convention'), parameters('context')), _1.requireNamingToken(parameters('identifier'), 'Add-on identifier'), if(coalesce(tryGet(variables('namingPolicy').resourceTypes[parameters('resourceType')], 'globallyUnique'), false()), take(_1.scopeUnique(parameters('context')), coalesce(tryGet(variables('namingPolicy').resourceTypes[parameters('resourceType')], 'uniqueLength'), variables('namingPolicy').limits.defaultUniqueLength)), '')))]"
-          },
-          "metadata": {
-            "__bicep_imported_from!": {
-              "sourceTemplate": "../shared/modules/orchestration/naming/internal.bicep"
-            }
-          }
-        },
         "scopeUnique": {
           "parameters": [
             {
@@ -1530,10 +1465,6 @@
             },
             {
               "type": "string",
-              "name": "role"
-            },
-            {
-              "type": "string",
               "name": "abbreviation"
             },
             {
@@ -1543,7 +1474,7 @@
           ],
           "output": {
             "type": "string",
-            "value": "[if(not(empty(if(equals(parameters('role'), 'secretsKeyVault'), coalesce(tryGet(parameters('convention'), 'secretsKeyVaultNameOverride'), ''), coalesce(tryGet(parameters('convention'), 'encryptionKeyVaultNameOverride'), '')))), if(equals(parameters('role'), 'secretsKeyVault'), parameters('convention').secretsKeyVaultNameOverride, parameters('convention').encryptionKeyVaultNameOverride), _1.resourceNameForType(union(parameters('convention'), createObject('locationAbbreviation', parameters('abbreviation'))), 'Microsoft.KeyVault/vaults', first(variables('namingPolicy').resources[parameters('role')].purpose), parameters('context')))]"
+            "value": "[_1.avdKeyVaultName(union(parameters('convention'), createObject('locationAbbreviation', parameters('abbreviation'))), parameters('context'))]"
           },
           "metadata": {
             "__bicep_imported_from!": {
@@ -2223,7 +2154,6 @@
         }
       }
     },
-    "_1.azureResourceTypeKeys": "[toObject(items(variables('namingPolicy').resourceTypes), lambda('rule', format('{0}|{1}', toLower(lambdaVariables('rule').value.azureResourceType), toLower(coalesce(tryGet(lambdaVariables('rule').value, 'namingVariant'), '')))), lambda('rule', lambdaVariables('rule').key))]",
     "_1.locationDefinitions": "[variables('_1._3')]",
     "_1.osDiskNamePattern": "SHNAME-osdisk",
     "_1.resourceAbbreviations": "[variables('_1._2')]",

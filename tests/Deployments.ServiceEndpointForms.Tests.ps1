@@ -204,7 +204,7 @@ BeforeAll {
         Set-CuiValue $state "steps('profiles').storage.service" 'AzureFiles'
         Set-CuiValue $state "steps('storage').storageService" 'AzureFilesPremium'
         Set-CuiValue $state "steps('hosts').identity.source" 'manual'
-        Set-CuiValue $state "steps('hosts').identity.deploySecretsKeyVault" $true
+        Set-CuiValue $state "steps('hosts').identity.deployKeyVault" $true
         Set-CuiValue $state "steps('hosts').credentials.source" 'create'
         Set-CuiValue $state "steps('hosts').credentials.keyVault.id" '/subscriptions/test/resourceGroups/shared/providers/Microsoft.KeyVault/vaults/credentials'
         Set-CuiValue $state "steps('hosts').diskEncryption.confidentialVMOSDiskEncryption" $false
@@ -215,8 +215,8 @@ BeforeAll {
         foreach ($name in @('Disks', 'Storage', 'RecoveryServicesVault')) {
             Set-CuiValue $state "steps('zeroTrust').keyManagement.keyManagement$name" @('PlatformManaged')
         }
-        Set-CuiValue $state "steps('basics').resources.deploySecretsKeyVault" $true
-        Set-CuiValue $state "steps('basics').resources.deployEncryptionKeyVault" $true
+        Set-CuiValue $state "steps('basics').resources.deployKeyVault" $true
+        Set-CuiValue $state "steps('basics').resources.useExistingEncryptionKv" $false
         Set-CuiValue $state "steps('options').deployFSLogixStorage" $true
         Set-CuiValue $state "steps('storageAccounts').deployArtifactsStorageAccount" $true
         Set-CuiValue $state "steps('storageAccounts').deployBuildLogsStorageAccount" $true
@@ -781,8 +781,8 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
                 Set-CuiValue $fixture "steps('zeroTrust').keyManagement.useExistingEncryptionKv" $true
             }
             sharedServices {
-                Set-CuiValue $fixture "steps('basics').resources.deploySecretsKeyVault" $false
-                Set-CuiValue $fixture "steps('basics').resources.deployEncryptionKeyVault" $false
+                Set-CuiValue $fixture "steps('basics').resources.deployKeyVault" $false
+                Set-CuiValue $fixture "steps('basics').resources.useExistingEncryptionKv" $true
             }
             'add-ons\fslogixStorage' { Set-CuiValue $fixture "steps('storage').storageService" 'AzureNetAppFiles' }
             hostpoolPoc { Set-CuiValue $fixture "steps('options').deployFSLogixStorage" $false }
@@ -857,8 +857,8 @@ Describe 'Shared Services Key Vault service-endpoint subnet selector' {
 
     BeforeEach {
         $fixture = New-FormFixture 'operations'
-        Set-CuiValue $fixture "steps('operations').resources.deploySecretsKeyVault" $true
-        Set-CuiValue $fixture "steps('operations').resources.deployEncryptionKeyVault" $true
+        Set-CuiValue $fixture "steps('operations').resources.deployKeyVault" $true
+        Set-CuiValue $fixture "steps('operations').resources.useExistingEncryptionKv" $false
         $sharedInventory = $fixture.operations.serviceEndpointVirtualNetworksApi
     }
 
@@ -911,8 +911,8 @@ Describe 'Shared Services Key Vault service-endpoint subnet selector' {
         }
         Set-CuiValue $fixture "steps('operations').permittedIPsSection.scenario" 'Restricted'
         foreach ($enabled in @($false, $null)) {
-            Set-CuiValue $fixture "steps('operations').resources.deploySecretsKeyVault" $enabled
-            Set-CuiValue $fixture "steps('operations').resources.deployEncryptionKeyVault" $enabled
+            Set-CuiValue $fixture "steps('operations').resources.deployKeyVault" $enabled
+            Set-CuiValue $fixture "steps('operations').resources.useExistingEncryptionKv" (-not $enabled)
             Invoke-CuiExpression $sharedApi.condition $fixture | Should -BeFalse
             Invoke-CuiExpression $sharedSection.visible $fixture | Should -BeFalse
             Invoke-CuiExpression $sharedControl.constraints.required $fixture | Should -BeFalse

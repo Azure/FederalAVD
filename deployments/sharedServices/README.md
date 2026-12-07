@@ -56,8 +56,9 @@ Services. Otherwise, updating preserves the existing workspace settings.
 
 Resource choices and settings stay together: **Operations Resources** owns Key Vaults, credentials,
 Backup, and their networking; **Monitoring** owns workspace and AMPLS settings; **AVD Control Plane**
-owns shared/global workspaces and their independent endpoint subnets and DNS. Both Key Vaults are
-selected by default; Backup, monitoring, and AVD workspace management remain opt-in.
+owns shared/global workspaces and their independent endpoint subnets and DNS. One Premium AVD
+Key Vault is selected for creation by default. Select existing credentials or encryption vaults
+directly in consuming deployments, not in this form. Backup, monitoring, and AVD workspace management remain opt-in.
 
 Operations networking groups connectivity scenarios, private-endpoint enablement, public access,
 eligible client subnets, IP/CIDR rules, and access messages under **Key Vault Network Access**.
@@ -70,11 +71,9 @@ The entry point is `sharedServices.bicep` and its target scope is the subscripti
 ```text
 Operations subscription
 ├── Operations resource group (when an operations resource is deployed)
-│   ├── Secrets Key Vault (optional, enabled by default)
+│   ├── Premium AVD Key Vault (optional, enabled by default)
 │   │   ├── VM administrator secrets (when supplied)
 │   │   ├── Domain join secrets (when supplied)
-│   │   └── Private endpoint (optional)
-│   ├── Encryption Key Vault (optional, enabled by default)
 │   │   └── Private endpoint (optional)
 │   └── FSLogix Recovery Services vault and backup policy (optional)
 │       └── Private endpoint (optional)
@@ -106,9 +105,8 @@ when private endpoints are disabled.
 | Resource | Condition | Notes |
 | --- | --- | --- |
 | Operations resource group | When an operations resource is deployed | Contains Key Vaults and the optional FSLogix Recovery Services vault |
-| Secrets Key Vault | `deploySecretsKeyVault = true` | Standard SKU; RBAC authorization; ARM template deployment enabled |
-| Encryption Key Vault | `deployEncryptionKeyVault = true` | Premium SKU; soft delete and purge protection enabled |
-| Key Vault private endpoints | `privateEndpoint = true` and the applicable vault is deployed | Uses the supplied subnet; DNS integration is optional in Bicep but normally required operationally |
+| AVD Key Vault | `deployKeyVault = true` and at least one role has no existing vault ID | One Premium vault; RBAC authorization; ARM template deployment enabled; CMK protection enforced for a new encryption role |
+| Key Vault private endpoint | `privateEndpoint = true` and a new vault is deployed | One endpoint using the supplied subnet; DNS integration is optional in Bicep but normally required operationally |
 | Monitoring resource group, workspace, DCR, and DCE | `deployMonitoring = true` | Can be placed in the operations subscription or another selected subscription |
 | Shared AVD workspace | `manageAvdWorkspace = true` | Creates a workspace in a dedicated control-plane resource group or updates any selected existing workspace |
 | Workspace feed private endpoint | Shared workspace managed and `workspaceFeedPrivateEndpointSubnetResourceId` supplied | Creates or updates the deterministic endpoint name; arbitrary differently named endpoints are not adopted |
@@ -218,20 +216,31 @@ regional workspace is owned elsewhere.
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
-| `deploySecretsKeyVault` | `true` | Deploy the Standard Secrets Key Vault |
-| `secretsKeyVaultEnableSoftDelete` | `true` | Enable recoverable deletion on the Secrets Key Vault |
-| `secretsKeyVaultEnablePurgeProtection` | `true` | Prevent purge during the retention period |
-| `secretsKeyVaultRetentionInDays` | `90` | Secrets Key Vault retention; allowed range is 7-90 days |
+| `deployKeyVault` | `true` | Create one Premium shared vault; false creates no vault |
+| `keyVaultSupportsCustomerManagedKeys` | `true` | Current or planned CMK use; enforces soft delete and purge protection on the new vault |
+| `existingSecretsKeyVaultResourceId` | Empty | Legacy parameter for creation gating; not exposed in the form or returned |
+| `existingEncryptionKeyVaultResourceId` | Empty | Legacy parameter for creation gating; not exposed in the form or returned |
+| `keyVaultEnableSoftDelete` | `true` | Enable recoverable deletion; enforced for CMK use; the form always enables it for new vaults |
+| `keyVaultEnablePurgeProtection` | `true` | Prevent purge during retention; enforced for CMK use; configurable in the form only for non-CMK use |
+| `keyVaultRetentionInDays` | `90` | Retention for the single new vault; allowed range is 7-90 days |
 | `virtualMachineAdminUserName` | Empty | Secure value stored as `VirtualMachineAdminUserName` |
 | `virtualMachineAdminPassword` | Empty | Secure value stored as `VirtualMachineAdminPassword` |
 | `domainJoinUserPrincipalName` | Empty | Secure value stored as `DomainJoinUserPrincipalName` |
 | `domainJoinUserPassword` | Empty | Secure value stored as `DomainJoinUserPassword` |
-| `deployEncryptionKeyVault` | `true` | Deploy the Premium Encryption Key Vault used by downstream CMK deployments |
-| `encryptionKeyVaultRetentionInDays` | `90` | Encryption Key Vault retention; allowed range is 7-90 days |
 
-Credential inputs are optional. Omitted values do not create empty secrets. Supply credentials as
+The single `keyVaultResourceId` output identifies the newly created combined vault.
+Existing vaults are selected in consuming deployments. The two legacy existing-vault parameters
+remain accepted for compatibility and can suppress creation, but are not returned or modified. See the
+[unified contract and parameter migration](../../docs/design.md#existing-and-newly-created-key-vaults).
+
+Credential inputs are optional and written only to a newly created vault. Omitted values do not create empty secrets. Supply credentials as
 secure deployment parameters or populate the vault through an approved secrets-management process.
 Do not commit secret values to parameter files.
+
+The form asks whether the new vault will support current or planned customer-managed keys.
+Yes restricts soft delete and purge protection to Enabled and forces both submitted values to true,
+including after switching from a non-CMK selection. No allows purge protection to be Enabled or
+Disabled. Soft delete remains Enabled for new vaults. Once enabled, neither protection can be disabled.
 
 ### Networking and Diagnostics
 
@@ -353,8 +362,7 @@ the approved backup-management process; incremental deployments do not remove th
 | Parameter | Default | Purpose |
 | --- | --- | --- |
 | `namingConvention` | CAF-aligned object | Controls resource names across the deployment |
-| `secretsKeyVaultNameOverride` | Empty | Complete Secrets Key Vault name override, maximum 24 characters |
-| `encryptionKeyVaultNameOverride` | Empty | Complete Encryption Key Vault name override, maximum 24 characters |
+| `keyVaultNameOverride` | Empty | Complete combined Premium AVD vault name override, maximum 24 characters |
 | `tags` | `{}` | Resource-type-keyed tag object |
 
 Use the same `namingConvention` object across FederalAVD deployments for consistent names. See the
@@ -434,10 +442,10 @@ Outputs for resources that were not selected are empty strings.
 
 | Output | Downstream parameter |
 | --- | --- |
-| `secretsKeyVaultResourceId` | Standard host pool: `existingCredentialsKeyVaultResourceId` |
-| `secretsKeyVaultResourceId` | Automated host pool, Session Hosts, or Session Host Replacer: `credentialsKeyVaultResourceId` |
-| `encryptionKeyVaultResourceId` | Image Management or FSLogix Storage: `encryptionKeyVaultResourceId` |
-| `encryptionKeyVaultResourceId` | Standard host pool: `existingEncryptionKeyVaultResourceId` |
+| `keyVaultResourceId` | Standard host pool: `existingCredentialsKeyVaultResourceId` |
+| `keyVaultResourceId` | Automated host pool, Session Hosts, or Session Host Replacer: `credentialsKeyVaultResourceId` |
+| `keyVaultResourceId` | Image Management or FSLogix Storage: `encryptionKeyVaultResourceId` |
+| `keyVaultResourceId` | Standard host pool: `existingEncryptionKeyVaultResourceId` |
 | `logAnalyticsWorkspaceResourceId` | Image Management: `logAnalyticsWorkspaceResourceId` |
 | `logAnalyticsWorkspaceResourceId` | Host pool: `existingLogAnalyticsWorkspaceResourceId` |
 | `avdInsightsDataCollectionRuleResourceId` | Host pool: `existingAVDInsightsDataCollectionRuleResourceId` |
@@ -453,8 +461,11 @@ Outputs for resources that were not selected are empty strings.
 | `fslogixBackupVaultResourceId` | FSLogix Storage: `recoveryServicesVaultResourceId` |
 | `fslogixBackupPolicyName` | FSLogix Storage: `fileSharePolicyName` |
 
-Additional outputs provide generated resource names, the Encryption Key Vault URI, monitoring
-resource-group name, and FSLogix backup policy resource ID.
+`keyVaultResourceId` is the only Key Vault output and is empty when no vault is created.
+It replaces `secretsKeyVaultResourceId`, `encryptionKeyVaultResourceId`, the two vault-name
+outputs, and `encryptionKeyVaultUri`; update output-consuming automation accordingly.
+Additional outputs provide monitoring resource names and resource-group name, and the FSLogix
+backup policy resource ID.
 
 ## Security and Operational Notes
 

@@ -96,42 +96,38 @@ Describe 'Explicit standard host-pool locations' {
             $group.condition | Should -Be "[variables('deploySharedOperationsResourceGroup')]"
             $vault.dependsOn | Should -Contain 'sharedOperationsResourceGroup'
             $template.variables.deploySharedOperationsResourceGroup |
-                Should -Be "[or(variables('deploySharedKeyVaults'), variables('deploySharedFilesBackup'))]"
+                Should -Be "[or(variables('createKeyVault'), variables('deploySharedFilesBackup'))]"
             ($template.resources.PSObject.Properties.Name -contains 'filesBackupResourceGroup') | Should -Be $false
-            foreach ($module in @('sharedMonitoring', 'sharedMonitoringResourceGroup', 'sharedKeyVaults')) {
+            foreach ($module in @('sharedMonitoring', 'sharedMonitoringResourceGroup', 'sharedKeyVault')) {
                 $template.resources.$module.properties.parameters.location.value | Should -Be "[parameters('$LocationParameter')]"
             }
             $monitoring = $template.resources.sharedMonitoring.properties.template
             foreach ($module in @('logAnalyticsWorkspace', 'dataCollectionEndpoint', 'avdInsightsDataCollectionRule')) {
                 $monitoring.resources.$module.properties.parameters.location.value | Should -Be "[parameters('location')]"
             }
-            $keyVaults = $template.resources.sharedKeyVaults.properties.template
-            foreach ($module in @('secretsKeyVault', 'encryptionKeyVault')) {
-                $keyVaults.resources.$module.properties.parameters.location.value | Should -Be "[parameters('location')]"
-            }
+            $keyVault = $template.resources.sharedKeyVault.properties.template
+            $keyVault.resources.keyVault.properties.parameters.location.value | Should -Be "[parameters('location')]"
             if ($Name -eq 'standard') {
                 $group.subscriptionId | Should -Be $vault.subscriptionId
             }
             foreach ($backup in @($false, $true)) {
-                foreach ($keyVaults in @($false, $true)) {
+                foreach ($createVault in @($false, $true)) {
                     $values = @{
                         deploySharedFilesBackup = $backup
-                        deploySharedKeyVaults = $keyVaults
+                        createKeyVault = $createVault
                     }
                     $expression = $template.variables.deploySharedOperationsResourceGroup.Replace('variables(', 'steps(')
                     $createGroup = Invoke-TestNamingFormExpression $expression $values
-                    $createGroup | Should -Be ($backup -or $keyVaults)
+                    $createGroup | Should -Be ($backup -or $createVault)
                 }
             }
         }
 
-        It 'passes the selected standalone Shared Services location explicitly to both Key Vaults' {
+        It 'passes the selected standalone Shared Services location explicitly to the combined vault' {
             $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\sharedServices\sharedServices.json') -Raw | ConvertFrom-Json -Depth 100
-            $template.resources.keyVaults.properties.parameters.location.value | Should -Be "[parameters('location')]"
-            foreach ($module in @('secretsKeyVault', 'encryptionKeyVault')) {
-                $template.resources.keyVaults.properties.template.resources.$module.properties.parameters.location.value |
-                    Should -Be "[parameters('location')]"
-            }
+            $template.resources.keyVault.properties.parameters.location.value | Should -Be "[parameters('location')]"
+            $template.resources.keyVault.properties.template.resources.keyVault.properties.parameters.location.value |
+                Should -Be "[parameters('location')]"
         }
     }
 }

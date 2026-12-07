@@ -247,7 +247,7 @@ Remove-AzKeyVault -VaultName 'kv-avd-enc-abc123-va' -InRemovedState -Location 'u
 
 ### Prevention
 
-In test or development environments, set the retention period to the minimum (7 days) so that a deleted vault's name becomes purgeable sooner. Set `secretsKeyVaultRetentionInDays: 7` and `encryptionKeyVaultRetentionInDays: 7` in your parameters file. Keep the default of `90` in production.
+In test or development environments, set `keyVaultRetentionInDays: 7` for the new combined vault to shorten retention before its deleted name can be reused. Keep the default of `90` in production. Existing vault retention is not changed by adoption.
 
 ## RBAC Propagation Delay
 

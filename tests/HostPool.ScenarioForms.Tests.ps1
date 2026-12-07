@@ -29,7 +29,7 @@ BeforeAll {
             hosts = @{
                 scope = @{ subscription = @{ id = '/subscriptions/hosts'; displayName = 'Hosts subscription' }; location = @{ name = 'eastus' } }
                 location = @{ name = 'eastus' }; network = @{ virtualNetworksApi = @{}; subnet = @{ id = '/subnets/session-hosts' } }
-                identity = @{ source = 'manual'; deploySecretsKeyVault = $true }
+                identity = @{ source = 'manual'; deployKeyVault = $true }
                 credentials = @{ source = 'new'; keyVault = @{ id = '/vault/existing' } }
                 diskEncryption = @{ confidentialVMOSDiskEncryption = $false }
             }
@@ -72,6 +72,53 @@ BeforeAll {
     }
 }
 
+Describe 'Standard host-pool encryption vault choice' {
+    It 'places shared vault and secret creation above all manual credential fields' {
+        $form = Get-Content (Join-Path $repoRoot 'deployments/hostpools/uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $identity = (($form.view.properties.steps | Where-Object name -eq hosts).elements | Where-Object name -eq identity)
+        $names = @($identity.elements.name)
+        $control = $identity.elements | Where-Object name -eq deployKeyVault
+        $control.label | Should -Be 'Create the Shared AVD Service Key Vault and Create the Following Secrets'
+        $control.defaultValue | Should -BeTrue
+        [array]::IndexOf($names, 'deployKeyVault') | Should -Be ([array]::IndexOf($names, 'source') + 1)
+        foreach ($name in @('domainJoinUserPrincipalName', 'domainJoinUserPassword', 'localAdminUsername', 'localAdminPassword')) {
+            [array]::IndexOf($names, 'deployKeyVault') | Should -BeLessThan ([array]::IndexOf($names, $name))
+        }
+        $state = New-ScenarioSteps
+        Invoke-CuiExpression $control.visible $state | Should -BeTrue
+        $state.hosts.identity.source = 'keyVault'
+        Invoke-CuiExpression $control.visible $state | Should -BeFalse
+    }
+
+    It 'requires an explicit create-new or use-existing choice for CMK' {
+        $form = Get-Content (Join-Path $repoRoot 'deployments/hostpools/uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $keyManagement = (($form.view.properties.steps | Where-Object name -eq zeroTrust).elements | Where-Object name -eq keyManagement)
+        $choice = $keyManagement.elements | Where-Object name -eq useExistingEncryptionKv
+        $selector = $keyManagement.elements | Where-Object name -eq existingEncryptionKeyVault
+        $choice.type | Should -Be 'Microsoft.Common.DropDown'
+        $choice.constraints.required | Should -BeTrue
+        $choice.defaultValue | Should -Be 'Create a new shared AVD Key Vault'
+        @($choice.constraints.allowedValues.label) | Should -Be @('Create a new shared AVD Key Vault', 'Use an existing Key Vault')
+        @($choice.constraints.allowedValues.value) | Should -Be @($false, $true)
+        $state = New-ScenarioSteps
+        Invoke-CuiExpression $choice.visible $state | Should -BeFalse
+        foreach ($category in @('keyManagementDisks', 'keyManagementStorage', 'keyManagementRecoveryServicesVault')) {
+            foreach ($keyType in @('CustomerManaged', 'CustomerManagedHSM')) {
+                $state = New-ScenarioSteps
+                $state.zeroTrust.keyManagement[$category] = $keyType
+                Invoke-CuiExpression $choice.visible $state | Should -BeTrue
+                foreach ($useExisting in @($false, $true)) {
+                    $state.zeroTrust.keyManagement.useExistingEncryptionKv = $useExisting
+                    Invoke-CuiExpression $selector.visible $state | Should -Be $useExisting
+                    Invoke-CuiExpression $selector.constraints.required $state | Should -Be $useExisting
+                    Invoke-CuiExpression $form.view.outputs.parameters.existingEncryptionKeyVaultResourceId $state |
+                        Should -Be $(if ($useExisting) { '/vault/encryption-existing' } else { '' })
+                }
+            }
+        }
+    }
+}
+
 Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioForms {
     BeforeAll {
         $form = Get-Content (Join-Path $repoRoot "deployments\$Folder\uiFormDefinition.json") -Raw | ConvertFrom-Json -AsHashtable -Depth 100
@@ -97,6 +144,49 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
     }
 
     BeforeEach { $steps = New-ScenarioSteps }
+
+    It 'defaults to public BYOD clients with private session-host connections and public discovery' {
+        $routeName = if ($Standard) { 'avdPrivateLinkConfig' } else { 'privateRoutes' }
+        $accessName = if ($Standard) { 'hostpoolPublicNetworkAccess' } else { 'hostPoolPublicNetworkAccess' }
+        $feedName = if ($Standard) { 'feedWorkspacePublicNetworkAccess' } else { 'workspacePublicNetworkAccess' }
+        foreach ($workspaceMode in @('create', 'update')) {
+            $steps.controlPlane.workspace = @{ createOption = $workspaceMode }
+            $steps.zeroTrust.avdPrivateLink.enablePrivateLink = $avd.enablePrivateLink.defaultValue
+            $routeLabel = Invoke-CuiExpression $avd[$routeName].defaultValue $steps
+            $steps.zeroTrust.avdPrivateLink[$routeName] = ($avd[$routeName].constraints.allowedValues | Where-Object label -CEQ $routeLabel).value
+            $steps.zeroTrust.avdPrivateLink[$accessName] = ($avd[$accessName].constraints.allowedValues | Where-Object label -CEQ $avd[$accessName].defaultValue).value
+            $steps.zeroTrust.avdPrivateLink[$feedName] = ($avd[$feedName].constraints.allowedValues | Where-Object label -CEQ $avd[$feedName].defaultValue).value
+            Invoke-CuiExpression $outputs.avdPrivateLinkPrivateRoutes $steps | Should -Be $(if ($workspaceMode -eq 'create') { 'FeedAndHostPool' } else { 'HostPool' })
+            Invoke-CuiExpression $outputs.hostPoolPublicNetworkAccess $steps | Should -Be 'EnabledForClientsOnly'
+            Invoke-CuiExpression $outputs.workspaceFeedPublicNetworkAccess $steps | Should -Be 'Enabled'
+            Invoke-CuiExpression $outputs[$hostOutput] $steps | Should -Be '/subnets/avd-host'
+            Invoke-CuiExpression $outputs.workspaceFeedPrivateEndpointSubnetResourceId $steps | Should -Be $(if ($workspaceMode -eq 'create') { '/subnets/avd-feed' } else { '' })
+            Invoke-CuiExpression $outputs.globalFeedPrivateEndpointSubnetResourceId $steps | Should -Be ''
+            Invoke-CuiExpression $outputs.storagePublicNetworkAccess $steps | Should -Be 'Disabled'
+            Invoke-CuiExpression $outputs.keyVaultPublicNetworkAccess $steps | Should -Be 'Disabled'
+            Invoke-CuiExpression $outputs.backupPublicNetworkAccess $steps | Should -Be 'Disabled'
+        }
+    }
+
+    It 'honors explicit private-only clients and clears private endpoints when Private Link is disabled' {
+        $routeName = if ($Standard) { 'avdPrivateLinkConfig' } else { 'privateRoutes' }
+        $accessName = if ($Standard) { 'hostpoolPublicNetworkAccess' } else { 'hostPoolPublicNetworkAccess' }
+        $feedName = if ($Standard) { 'feedWorkspacePublicNetworkAccess' } else { 'workspacePublicNetworkAccess' }
+        $steps.zeroTrust.avdPrivateLink.enablePrivateLink = $true
+        $steps.zeroTrust.avdPrivateLink[$routeName] = 'FeedAndHostPool'
+        $steps.zeroTrust.avdPrivateLink[$accessName] = 'Disabled'
+        $steps.zeroTrust.avdPrivateLink[$feedName] = 'Disabled'
+        Invoke-CuiExpression $outputs.hostPoolPublicNetworkAccess $steps | Should -Be 'Disabled'
+        Invoke-CuiExpression $outputs.workspaceFeedPublicNetworkAccess $steps | Should -Be 'Disabled'
+        Invoke-CuiExpression $outputs[$hostOutput] $steps | Should -Be '/subnets/avd-host'
+        $steps.zeroTrust.avdPrivateLink.enablePrivateLink = $false
+        Invoke-CuiExpression $outputs.avdPrivateLinkPrivateRoutes $steps | Should -Be 'None'
+        Invoke-CuiExpression $outputs.hostPoolPublicNetworkAccess $steps | Should -Be 'Enabled'
+        Invoke-CuiExpression $outputs.workspaceFeedPublicNetworkAccess $steps | Should -Be 'Enabled'
+        foreach ($outputName in @($hostOutput, 'workspaceFeedPrivateEndpointSubnetResourceId', 'globalFeedPrivateEndpointSubnetResourceId')) {
+            Invoke-CuiExpression $outputs[$outputName] $steps | Should -Be ''
+        }
+    }
 
     It 'starts Advanced private and ignores stale Advanced state when returning to presets' {
         $steps.zeroTrust.paasConnectivity.scenario = 'Custom'

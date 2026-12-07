@@ -1,9 +1,9 @@
 BeforeDiscovery {
     $dnsCases = @(
         @{ Directory = 'networking'; Entry = 'networking'; Count = 43; Zones = @('backup', 'blob', 'file', 'queue', 'table', 'vault', 'websites') }
-        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Count = 59; Zones = @('KeyVault', 'Backup', 'Blob', 'Queue') }
+        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Count = 57; Zones = @('KeyVault', 'Backup', 'Blob', 'Queue') }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Count = 20; Zones = @('Blob') }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 160; Zones = @('Files', 'KeyVault', 'Backup', 'Blob', 'Queue') }
+        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 158; Zones = @('Files', 'KeyVault', 'Backup', 'Blob', 'Queue') }
         @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 152; Zones = @('File', 'KeyVault', 'Backup', 'Blob', 'Queue') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Count = 17; Zones = @() }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 83; Zones = @('file', 'backup', 'blob', 'queue') }
@@ -12,7 +12,7 @@ BeforeDiscovery {
         @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 24; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
     )
     $entryCases = @(
-        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Modules = @{ keyVaultServiceEndpointSubnetResourceIds = 'keyVaults' } }
+        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Modules = @{ keyVaultServiceEndpointSubnetResourceIds = 'keyVault' } }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Modules = @{ storageServiceEndpointSubnetResourceIds = '' } }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
@@ -158,7 +158,7 @@ output encodedResults string = base64(string({ results: $Expression }))
 
 Describe 'Host-pool family private endpoint subnet contracts' {
     It 'wires independent family placements and AVD overrides in <Directory>' -TestCases @(
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 160; Storage = 'fslogix' }
+        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 158; Storage = 'fslogix' }
         @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 152; Storage = 'fslogixStorage' }
     ) {
         param($Directory, $Entry, $Count, $Storage)
@@ -166,7 +166,7 @@ Describe 'Host-pool family private endpoint subnet contracts' {
         $form = Get-Content (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw | ConvertFrom-Json
         @($template.parameters.PSObject.Properties).Count | Should -Be $Count
         $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'privateEndpointSubnetResourceIds'
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value |
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value |
             Should -Be "[variables('keyVaultPrivateEndpointSubnet')]"
         $template.resources.sharedFilesBackup.properties.parameters.privateEndpointSubnetResourceId.value |
             Should -Be "[variables('backupPrivateEndpointSubnet')]"
@@ -271,7 +271,7 @@ Describe 'Service endpoint deployment contracts' {
     }
 
     It 'forwards explicit resolved family policies, IPs and PEs in <Directory>' -TestCases @(
-        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Symbol = 'keyVaults'; Family = 'keyVault' }
+        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Symbol = 'keyVault'; Family = 'keyVault' }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Symbol = 'fslogix'; Family = 'storage' }
     ) {
         param($Directory, $Entry, $Symbol, $Family)
@@ -303,9 +303,9 @@ Describe 'Service endpoint deployment contracts' {
     }
 
     It 'keeps Key Vault names, defaults and resource interfaces aligned in <Directory>' -TestCases @(
-        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Symbol = 'keyVaults' }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Symbol = 'sharedKeyVaults' }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Symbol = 'sharedKeyVaults' }
+        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Symbol = 'keyVault' }
+        @{ Directory = 'hostpools'; Entry = 'hostpool'; Symbol = 'sharedKeyVault' }
+        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Symbol = 'sharedKeyVault' }
     ) {
         param($Directory, $Entry, $Symbol)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
@@ -341,17 +341,14 @@ Describe 'Service endpoint deployment contracts' {
         $vaults.variables.effectivePermittedIPs | Should -Match "parameters\('keyVaultPermittedIPs'\)"
         $vaults.variables.networkAccess | Should -Match "parameters\('keyVaultPublicNetworkAccess'\)"
         $vaults.variables.networkAccess | Should -Match "parameters\('keyVaultPrivateEndpoint'\)"
-        foreach ($endpoint in @('secretsKeyVault_pe', 'encryptionKeyVault_pe')) {
-            $vaults.resources.$endpoint.properties.parameters.subnetResourceId.value | Should -Be "[parameters('keyVaultPrivateEndpointSubnetResourceId')]"
-            $vaults.resources.$endpoint.properties.parameters.groupId.value | Should -Be 'vault'
-        }
-        foreach ($symbol in @('secretsKeyVault', 'encryptionKeyVault')) {
-            $resources = @($vaults.resources.$symbol.properties.template.resources.PSObject.Properties.Value |
-                Where-Object type -eq 'Microsoft.KeyVault/vaults')
-            $resources.Count | Should -Be 1
-            $resources[0].properties.publicNetworkAccess | Should -Be "[parameters('publicNetworkAccess')]"
-            $resources[0].properties.networkAcls | Should -Be "[parameters('networkAcls')]"
-        }
+        $vaults.resources.keyVaultPrivateEndpointDeployment.properties.parameters.subnetResourceId.value |
+            Should -Be "[parameters('keyVaultPrivateEndpointSubnetResourceId')]"
+        $vaults.resources.keyVaultPrivateEndpointDeployment.properties.parameters.groupId.value | Should -Be 'vault'
+        $resources = @($vaults.resources.keyVault.properties.template.resources.PSObject.Properties.Value |
+            Where-Object type -eq 'Microsoft.KeyVault/vaults')
+        $resources.Count | Should -Be 1
+        $resources[0].properties.publicNetworkAccess | Should -Be "[parameters('publicNetworkAccess')]"
+        $resources[0].properties.networkAcls | Should -Be "[parameters('networkAcls')]"
     }
 
     It 'keeps Storage names and resource mappings through both FSLogix layers in <Directory>' -TestCases @(

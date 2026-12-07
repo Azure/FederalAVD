@@ -72,8 +72,8 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
         Set-CuiValue $fixture $subnetPrefix @('/subscriptions/test/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/alpha/subnets/source', '')
         Set-CuiValue $fixture "steps('storageAccounts').deployArtifactsStorageAccount" $true
         Set-CuiValue $fixture "steps('storageAccounts').deployBuildLogsStorageAccount" $true
-        Set-CuiValue $fixture "steps('operations').resources.deploySecretsKeyVault" $true
-        Set-CuiValue $fixture "steps('operations').resources.deployEncryptionKeyVault" $true
+        Set-CuiValue $fixture "steps('operations').resources.deployKeyVault" $true
+        Set-CuiValue $fixture "steps('operations').resources.useExistingEncryptionKv" $false
     }
 
     It 'offers three ordered presets without independent public/private or IP controls' {
@@ -165,8 +165,8 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
         Invoke-CuiExpression $api.condition $fixture | Should -BeTrue
         Set-CuiValue $fixture "steps('storageAccounts').deployArtifactsStorageAccount" $false
         Set-CuiValue $fixture "steps('storageAccounts').deployBuildLogsStorageAccount" $false
-        Set-CuiValue $fixture "steps('operations').resources.deploySecretsKeyVault" $false
-        Set-CuiValue $fixture "steps('operations').resources.deployEncryptionKeyVault" $false
+        Set-CuiValue $fixture "steps('operations').resources.deployKeyVault" $false
+        Set-CuiValue $fixture "steps('operations').resources.useExistingEncryptionKv" $true
         Set-CuiValue $fixture "steps('storage').storageService" 'AzureNetAppFiles'
         Invoke-CuiExpression $api.condition $fixture | Should -BeFalse
     }

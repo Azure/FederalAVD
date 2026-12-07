@@ -308,6 +308,16 @@ append application-group references. Selecting `FeedAndHostPool` or `All` explic
 the deployment to update that existing workspace's public access and workspace-feed Private Link
 configuration; the portal warns that this can affect every host pool registered to the workspace.
 
+Both standard and automated host pools default to public client access with private session-host
+connections (`hostPoolPublicNetworkAccess: EnabledForClientsOnly`), public workspace feed access
+(`workspaceFeedPublicNetworkAccess: Enabled`), and public initial discovery. Private Link remains
+enabled for session-host connections; new workspaces also retain a feed private endpoint. BYOD
+clients do not need VPN solely for AVD access under these defaults. Existing shared workspace
+access settings are preserved unless feed networking is explicitly managed. Choose `Disabled`
+for both public-access settings only when clients have VPN/ExpressRoute connectivity and working
+private DNS. Authentication and authorization still apply to public access. This does not change
+Key Vault, storage, backup, or monitoring access defaults. See [the connectivity design](design.md#avd-client-connectivity-defaults).
+
 The deployment returns the effective resource IDs whether it created the resource or reused an
 existing one. Use `credentialsKeyVaultResourceId`, `encryptionKeyVaultResourceId`,
 `logAnalyticsWorkspaceResourceId`, `avdInsightsDataCollectionRuleResourceId`,
@@ -334,10 +344,10 @@ To deploy all host pool infrastructure without creating session host VMs, set `s
 | **identitySolution** | Identity and authentication method | `ActiveDirectoryDomainServices`<br>`EntraDomainServices`<br>`EntraKerberos-Hybrid`<br>`EntraKerberos-CloudOnly`<br>`EntraId` |
 | **domainName** | AD domain name (if applicable) | `contoso.com` |
 | **domainJoinUserName** | Domain join account UPN | `djoin@contoso.com` |
-| **deploySecretsKeyVault** | Ask the orchestrator's Shared Services phase to deploy a Secrets Key Vault for VM admin and domain-join credentials (configured in the **Identity → Credentials** portal step) | `true` / `false` |
-| **secretsKeyVaultEnableSoftDelete** | Enable soft delete on the orchestrated Secrets Key Vault | `true` (default) |
-| **secretsKeyVaultEnablePurgeProtection** | Enable purge protection on the orchestrated Secrets Key Vault | `true` (default) |
-| **secretsKeyVaultRetentionInDays** | Soft-delete retention period for the Secrets Key Vault (7–90 days). Use `7` in test environments to minimise the wait before a deleted vault name can be reused. | `90` (default) |
+| **deployKeyVault** | Request one Premium AVD vault for credentials and new CMKs; existing role IDs take precedence independently | `true` / `false` |
+| **keyVaultEnableSoftDelete** | Enable soft delete on the new vault; enforced for new CMK vaults | `true` (default) |
+| **keyVaultEnablePurgeProtection** | Enable purge protection on the new vault; enforced for new CMK vaults | `true` (default) |
+| **keyVaultRetentionInDays** | One soft-delete retention interval for the new vault (7-90 days); existing vault settings are unchanged | `90` (default) |
 
 **[Identity Solutions Details](features.md#identity-solutions)**
 
@@ -437,8 +447,7 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
   "encryptionAtHost": true,
   "secureBootEnabled": true,
   "vTpmEnabled": true,
-  "secretsKeyVaultRetentionInDays": 90,
-  "encryptionKeyVaultRetentionInDays": 90
+  "keyVaultRetentionInDays": 90
 }
 ```
 

@@ -85,26 +85,29 @@ Describe 'Standard host-pool named Key Vault references' {
     BeforeAll {
         $source = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\hostpool.bicep') -Raw
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\hostpool.json') -Raw | ConvertFrom-Json
-        $createEncryptionExpression = [regex]::Match($source, '(?m)^var deploySharedEncryptionKeyVault = (.+)$').Groups[1].Value.Trim()
-        $credentialsExpression = [regex]::Match($source, '(?ms)^var sharedCredentialsKeyVaultResourceId = (.*?)\r?\nvar ').Groups[1].Value.Trim().Replace('sharedKeyVaults!.outputs.secretsKeyVaultResourceId', "'new-credentials'")
-        $encryptionExpression = [regex]::Match($source, '(?ms)^var sharedEncryptionKeyVaultResourceId = (.*?)\r?\n\r?\n').Groups[1].Value.Trim().Replace('sharedKeyVaults!.outputs.encryptionKeyVaultResourceId', "'new-encryption'").Replace('deploySharedEncryptionKeyVault', 'createEncryptionVault(cmkIsRequested, existingEncryptionKeyVaultResourceId)')
+        $deploymentExpression = [regex]::Match($source, '(?m)^var keyVaultDeployment = (.+)$').Groups[1].Value.Trim()
+        $credentialsExpression = [regex]::Match($source, '(?m)^var effectiveCredentialsKeyVaultResourceId = (.+)$').Groups[1].Value.Trim()
+        $encryptionExpression = [regex]::Match($source, '(?m)^var effectiveEncryptionKeyVaultResourceId = (.+)$').Groups[1].Value.Trim()
         $uriExpression = [regex]::Match($source, '(?ms)^var effectiveEncryptionKeyVaultUri = (.*?)\r?\n\r?\n').Groups[1].Value.Trim().Replace('environment().suffixes.keyvaultDns', 'keyvaultDns')
-        foreach ($expression in @($createEncryptionExpression, $credentialsExpression, $encryptionExpression, $uriExpression)) {
+        foreach ($expression in @($deploymentExpression, $credentialsExpression, $encryptionExpression, $uriExpression)) {
             if (!$expression) { throw 'Missing host-pool vault selection expression.' }
         }
         $vault = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/operations/providers/Microsoft.KeyVault/vaults/kv-shared'
         $otherVault = $vault.Replace('kv-shared', 'kv-encryption')
         $otherScope = $otherVault.Replace('/operations/', '/other-operations/').Replace('000000000001', '000000000002')
+                $modulePath = [IO.Path]::GetRelativePath($TestDrive, (Join-Path $repoRoot 'deployments/shared/modules/orchestration/keyVaults/keyVaults.bicep')).Replace('\', '/')
         $fixture = @"
 targetScope = 'local'
-func createEncryptionVault(cmkIsRequested bool, existingEncryptionKeyVaultResourceId string) bool => $createEncryptionExpression
-func credentialsId(deploySecretsKeyVault bool, existingCredentialsKeyVaultResourceId string) string => $credentialsExpression
-func encryptionId(cmkIsRequested bool, existingEncryptionKeyVaultResourceId string) string => $encryptionExpression
+import { resolveKeyVaultDeployment, selectKeyVaultResourceId } from '$modulePath'
+func deployment(deployKeyVault bool, existingCredentialsKeyVaultResourceId string, existingEncryptionKeyVaultResourceId string, cmkIsRequested bool) object => $deploymentExpression
+func credentialsId(existingCredentialsKeyVaultResourceId string, createdKeyVaultResourceId string) string => $credentialsExpression
+func encryptionId(existingEncryptionKeyVaultResourceId string, createdKeyVaultResourceId string) string => $encryptionExpression
 func encryptionUri(effectiveEncryptionKeyVaultResourceId string, keyvaultDns string) string => $uriExpression
-func selection(credentials string, encryption string, createCredentials bool, cmk bool) object => {
-  credentials: credentialsId(createCredentials, credentials)
-  encryption: encryptionId(cmk, encryption)
+func selectedRoles(credentials string, encryption string, configuration object) object => {
+    credentials: credentialsId(credentials, configuration.createKeyVault ? 'new-combined' : '')
+    encryption: encryptionId(encryption, configuration.createKeyVault ? 'new-combined' : '')
 }
+func selection(credentials string, encryption string, createVault bool, cmk bool) object => selectedRoles(credentials, encryption, deployment(createVault, credentials, encryption, cmk))
 output encodedResults string = base64(string({
   neither: selection('', '', false, false)
   credentialsOnly: selection('$vault', '', false, false)
@@ -117,6 +120,9 @@ output encodedResults string = base64(string({
   bothNew: selection('', '', true, true)
   newCredentialsOnly: selection('', '', true, false)
   newEncryptionOnly: selection('', '', false, true)
+    explicitExistingCredentials: selection('$vault', '', true, true)
+    pmkDeployment: deployment(true, '', '', false)
+    cmkDeployment: deployment(false, '', '', true)
     #disable-next-line no-hardcoded-env-urls
   commercialUri: encryptionUri('$vault', '.vault.azure.net')
   governmentUri: encryptionUri('$vault', '.vault.usgovcloudapi.net')
@@ -136,11 +142,12 @@ output encodedResults string = base64(string({
         @{ Case = 'shared'; Credentials = 'shared'; Encryption = 'shared' }
         @{ Case = 'distinct'; Credentials = 'shared'; Encryption = 'distinct' }
         @{ Case = 'crossSubscription'; Credentials = 'shared'; Encryption = 'crossSubscription' }
-        @{ Case = 'newCredentials'; Credentials = 'new-credentials'; Encryption = 'shared' }
-        @{ Case = 'newEncryption'; Credentials = 'shared'; Encryption = 'new-encryption' }
-        @{ Case = 'bothNew'; Credentials = 'new-credentials'; Encryption = 'new-encryption' }
-        @{ Case = 'newCredentialsOnly'; Credentials = 'new-credentials'; Encryption = '' }
-        @{ Case = 'newEncryptionOnly'; Credentials = ''; Encryption = 'new-encryption' }
+        @{ Case = 'newCredentials'; Credentials = 'new-combined'; Encryption = 'shared' }
+        @{ Case = 'newEncryption'; Credentials = 'shared'; Encryption = 'new-combined' }
+        @{ Case = 'bothNew'; Credentials = 'new-combined'; Encryption = 'new-combined' }
+        @{ Case = 'newCredentialsOnly'; Credentials = 'new-combined'; Encryption = 'new-combined' }
+        @{ Case = 'newEncryptionOnly'; Credentials = 'new-combined'; Encryption = 'new-combined' }
+        @{ Case = 'explicitExistingCredentials'; Credentials = 'shared'; Encryption = 'new-combined' }
     ) {
         param($Case, $Credentials, $Encryption)
         $expectedIds = @{ shared = $vault; distinct = $otherVault; crossSubscription = $otherScope }
@@ -148,6 +155,13 @@ output encodedResults string = base64(string({
         $expectedEncryption = if ($expectedIds.ContainsKey($Encryption)) { $expectedIds[$Encryption] } else { $Encryption }
         $results.$Case.value.credentials | Should -BeExactly $expectedCredentials
         $results.$Case.value.encryption | Should -BeExactly $expectedEncryption
+    }
+
+    It 'distinguishes optional PMK creation from mandatory CMK protection' {
+        $results.pmkDeployment.value.createKeyVault | Should -BeTrue
+        $results.pmkDeployment.value.requireCmkProtection | Should -BeFalse
+        $results.cmkDeployment.value.createKeyVault | Should -BeTrue
+        $results.cmkDeployment.value.requireCmkProtection | Should -BeTrue
     }
 
     It 'constructs encryption URIs with the supplied cloud suffix and handles no vault' {
@@ -189,5 +203,113 @@ Describe 'Automated host-pool existing Key Vault reuse' {
             Should -Match "parameters\('fslogixEncryptionKeyVaultResourceId'\)"
         $template.resources.virtualMachinesDiskCmk.properties.parameters.keyVaultResourceId |
             Should -Match "parameters\('encryptionKeyVaultResourceId'\)"
+    }
+}
+
+Describe 'Combined AVD vault naming' {
+    BeforeAll {
+        foreach ($relativePath in @(
+            'deployments/shared/data/resourceAbbreviations.json'
+            'deployments/shared/data/locations.json'
+            'deployments/shared/modules/orchestration/naming/naming.bicep'
+            'deployments/shared/modules/orchestration/naming/internal.bicep'
+        )) {
+            $destination = Join-Path $TestDrive $relativePath
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $repoRoot $relativePath) -Destination $destination
+        }
+        $fixture = @"
+targetScope = 'local'
+import { avdKeyVaultName, resourceNameForType } from './deployments/shared/modules/orchestration/naming/naming.bicep'
+var context = {
+  subscriptionId: '00000000-0000-0000-0000-000000000001'
+  resourceGroupName: 'operations'
+  location: 'eastus2'
+  cloud: 'AzureCloud'
+}
+output encodedResults string = base64(string({
+  defaultName: avdKeyVaultName({}, context)
+  previousName: resourceNameForType({}, 'Microsoft.KeyVault/vaults', 'core', context)
+  otherScope: avdKeyVaultName({}, union(context, { resourceGroupName: 'other-operations' }))
+  custom: avdKeyVaultName({ components: ['workload', 'purpose', 'location', 'resourceType'], delimiter: '_' }, context)
+  emptyDelimiter: avdKeyVaultName({ delimiter: '' }, context)
+  longerWorkload: avdKeyVaultName({ workload: 'desktop' }, context)
+    customType: avdKeyVaultName({ resourceTypeCodes: { keyVaults: 'vault' } }, context)
+    override: avdKeyVaultName({ workload: 'overlength-workload', keyVaultNameOverride: 'kv-avd-explicit' }, context)
+}))
+"@
+        $fixturePath = Join-Path $TestDrive 'CombinedVaultNaming.bicep'
+        [IO.File]::WriteAllText($fixturePath, $fixture, [Text.Encoding]::ASCII)
+        $results = Invoke-TestNamingVectors -TemplateFile $fixturePath
+    }
+
+    It 'omits the role token and its separator while retaining the same hash' {
+        $results.defaultName.value | Should -BeExactly $results.previousName.value.Replace('-core-', '-')
+        $results.defaultName.value.Length | Should -Be ($results.previousName.value.Length - 5)
+        $results.defaultName.value | Should -Match '^kv-avd-[a-z0-9]{6}-[a-z0-9]+$'
+        $results.otherScope.value | Should -Not -BeExactly $results.defaultName.value
+        $results.override.value | Should -BeExactly 'kv-avd-explicit'
+        $results.customType.value | Should -BeExactly $results.defaultName.value.Replace('kv-', 'vault-')
+    }
+
+    It 'respects custom order and delimiters without stray separators' {
+        $results.custom.value | Should -Match '^avd-[a-z0-9]{6}-[a-z0-9]+-kv$'
+        $results.emptyDelimiter.value | Should -BeExactly $results.defaultName.value.Replace('-', '')
+        foreach ($case in @('defaultName', 'custom', 'emptyDelimiter', 'longerWorkload')) {
+            $results.$case.value | Should -Not -Match '--|core|sec-|enc-'
+            $results.$case.value.Length | Should -BeLessOrEqual 24
+        }
+    }
+}
+
+Describe 'Combined new AVD vault' {
+    BeforeAll {
+        $path = Join-Path $repoRoot 'deployments/shared/modules/orchestration/keyVaults/keyVaults.bicep'
+        $source = Get-Content $path -Raw
+        $compiledPath = Join-Path $TestDrive 'CombinedVault.json'
+        az bicep build --file $path --outfile $compiledPath
+        if ($LASTEXITCODE) { throw 'Combined vault compilation failed.' }
+        $template = Get-Content $compiledPath -Raw | ConvertFrom-Json
+    }
+
+    It 'creates only one vault module and one vault endpoint module' {
+        [regex]::Matches($source, "module \w+ '../../resourceModules/keyVault/vaults/deploy.bicep'").Count | Should -Be 1
+        [regex]::Matches($source, "module \w+ '../../resourceModules/network/privateEndpoints/deploy.bicep'").Count | Should -Be 1
+        $template.resources.keyVault.condition | Should -Be "[parameters('createKeyVault')]"
+        $template.resources.secrets.condition | Should -Be "[parameters('createKeyVault')]"
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'deploySecretsKeyVault'
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'deployEncryptionKeyVault'
+    }
+
+    It 'defaults to Premium with both protection settings enabled' {
+        $template.resources.keyVault.properties.parameters.sku.value | Should -Be 'premium'
+        $template.parameters.keyVaultEnableSoftDelete.defaultValue | Should -BeTrue
+        $template.parameters.keyVaultEnablePurgeProtection.defaultValue | Should -BeTrue
+        $template.resources.keyVault.properties.parameters.enabledForTemplateDeployment.value | Should -BeTrue
+        $template.resources.keyVault.properties.parameters.enabledForDiskEncryption.value | Should -BeTrue
+        $template.resources.keyVault.properties.parameters.enablePurgeProtection.value | Should -Be "[or(parameters('requireCmkProtection'), parameters('keyVaultEnablePurgeProtection'))]"
+        $template.resources.keyVault.properties.parameters.softDeleteRetentionInDays.value | Should -Be "[parameters('keyVaultRetentionInDays')]"
+    }
+
+    It 'returns one resource ID and URI independent of the selected consumer roles' {
+        @($template.outputs.PSObject.Properties).Count | Should -Be 2
+        $template.outputs.keyVaultResourceId.value | Should -Match "parameters\('createKeyVault'\)"
+        $template.outputs.keyVaultUri.value | Should -Match "parameters\('createKeyVault'\)"
+    }
+
+    It 'wires combined names in every creating solution' -ForEach @(
+        @{ Entry = 'hostpools/hostpool'; CredentialsId = 'existingCredentialsKeyVaultResourceId'; EncryptionId = 'existingEncryptionKeyVaultResourceId' }
+        @{ Entry = 'automatedHostPools/automatedHostPool'; CredentialsId = 'credentialsKeyVaultResourceId'; EncryptionId = 'existingSharedEncryptionKeyVaultResourceId' }
+        @{ Entry = 'sharedServices/sharedServices'; CredentialsId = 'existingSecretsKeyVaultResourceId'; EncryptionId = 'existingEncryptionKeyVaultResourceId' }
+    ) {
+        $entrySource = Get-Content (Join-Path $repoRoot "deployments/$Entry.bicep") -Raw
+        $entrySource | Should -Match 'keyVaultName: naming\.(sharedKeyVaultName|keyVaultName)'
+        $entrySource | Should -Match 'param keyVaultNameOverride string'
+        $entrySource | Should -Not -Match 'secretsKeyVaultNameOverride|encryptionKeyVaultNameOverride'
+        $entrySource | Should -Match 'var keyVaultDeployment = resolveKeyVaultDeployment\('
+        $entrySource | Should -Match ([regex]::Escape("selectKeyVaultResourceId($CredentialsId, createdKeyVaultResourceId)"))
+        $entrySource | Should -Match ([regex]::Escape("selectKeyVaultResourceId($EncryptionId, createdKeyVaultResourceId)"))
+        $entrySource | Should -Not -Match 'createSecretsKeyVault|createEncryptionKeyVault|deploySharedSecretsKeyVault|deploySharedEncryptionKeyVault|deploySharedKeyVaults|secretsKeyVaultRetentionInDays|encryptionKeyVaultRetentionInDays'
+        $entrySource | Should -Not -Match 'sharedKeyVaultNameSecrets|sharedKeyVaultNameEncryption|var newKeyVaultName'
     }
 }

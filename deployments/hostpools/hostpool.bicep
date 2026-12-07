@@ -6,6 +6,7 @@ import { artifactCustomizationType } from '../shared/modules/orchestration/custo
 import { entraGroupType } from '../shared/modules/resourceModules/types/identityTypes.bicep'
 import { scalingDayType } from '../shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep'
 import { hostPoolNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
+import { resolveKeyVaultDeployment, selectKeyVaultResourceId } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
 import { fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 // Deploys an Azure Virtual Desktop host pool including the AVD control plane (host pool, workspace, application groups),
@@ -102,14 +103,9 @@ param namingConvention namingConventionConfig = {
   workload: 'avd'
 }
 
-@description('Secrets Key Vault name override; empty uses namingConvention.')
+@description('Optional. Complete name override for the new combined Premium AVD vault.')
 @maxLength(24)
-#disable-next-line secure-secrets-in-params
-param secretsKeyVaultNameOverride string = ''
-
-@description('Encryption Key Vault name override; empty uses namingConvention.')
-@maxLength(24)
-param encryptionKeyVaultNameOverride string = ''
+param keyVaultNameOverride string = ''
 
 // Optional. Resource type abbreviation overrides. Any key present here overrides the corresponding
 // default from deployments/shared/data/resourceAbbreviations.json. Omit any key to keep the standard
@@ -647,24 +643,19 @@ param existingFilesBackupPolicyName string = 'filesharepolicy'
 @description('Existing encryption Key Vault ID; reuse for CMK instead of creating a vault.')
 param existingEncryptionKeyVaultResourceId string = ''
 
-@description('Create a credentials vault; otherwise supply existingCredentialsKeyVaultResourceId.')
-param deploySecretsKeyVault bool = false
+@description('Create a combined Premium AVD vault when credentials need a new vault. CMK also creates it when no existing encryption vault is supplied.')
+param deployKeyVault bool = false
 
-@description('Enables soft delete on the inline-created Secrets Key Vault.')
-param secretsKeyVaultEnableSoftDelete bool = true
+@description('Enables soft delete on the new AVD vault. CMK use always enables it.')
+param keyVaultEnableSoftDelete bool = true
 
-@description('Enables purge protection on the inline-created Secrets Key Vault.')
-param secretsKeyVaultEnablePurgeProtection bool = true
+@description('Enables purge protection on the new AVD vault. CMK use always enables it.')
+param keyVaultEnablePurgeProtection bool = true
 
-@description('Secrets vault soft-delete retention; use 90 days in production.')
+@description('AVD vault soft-delete retention; use 90 days in production.')
 @minValue(7)
 @maxValue(90)
-param secretsKeyVaultRetentionInDays int = 90
-
-@description('Encryption vault soft-delete retention; use 90 days in production.')
-@minValue(7)
-@maxValue(90)
-param encryptionKeyVaultRetentionInDays int = 90
+param keyVaultRetentionInDays int = 90
 
 // Monitoring
 
@@ -800,7 +791,7 @@ param avdPrivateLinkPrivateRoutes string = empty(existingFeedWorkspaceResourceId
 //   "Disabled" allows this resource to only be accessed via private endpoints.
 //   "EnabledForClientsOnly" allows this resource to be accessed only when the session hosts are configured to use private routes.
 @description('Host-pool public-access mode when AVD Private Link routes are selected.')
-param hostPoolPublicNetworkAccess string = avdPrivateLinkPrivateRoutes == 'None' ? 'Enabled' : 'Disabled'
+param hostPoolPublicNetworkAccess string = avdPrivateLinkPrivateRoutes == 'None' ? 'Enabled' : 'EnabledForClientsOnly'
 
 
 @allowed([
@@ -812,7 +803,7 @@ param hostPoolPublicNetworkAccess string = avdPrivateLinkPrivateRoutes == 'None'
 //   "Enabled" allows the AVD workspace to be accessed from both public and private networks.
 //   "Disabled" allows this resource to only be accessed via private endpoints.
 @description('Feed public access for FeedAndHostPool/All; Disabled requires endpoints.')
-param workspaceFeedPublicNetworkAccess string = contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes) ? 'Disabled' : 'Enabled'
+param workspaceFeedPublicNetworkAccess string = 'Enabled'
 
 @description('Existing global-feed workspace ID; prevents creating another workspace/endpoint.')
 param existingGlobalFeedResourceId string = ''
@@ -834,8 +825,8 @@ var cmkIsRequested = contains(keyManagementStorage, 'CustomerManaged') || contai
   keyManagementRecoveryServicesVault,
   'CustomerManaged'
 ) || contains(keyManagementDisks, 'CustomerManaged') || confidentialVMOSDiskEncryption
-var deploySharedEncryptionKeyVault = cmkIsRequested && empty(existingEncryptionKeyVaultResourceId)
-var deploySharedKeyVaults = deploySecretsKeyVault || deploySharedEncryptionKeyVault
+var keyVaultDeployment = resolveKeyVaultDeployment(deployKeyVault, existingCredentialsKeyVaultResourceId, existingEncryptionKeyVaultResourceId, cmkIsRequested)
+var createKeyVault = keyVaultDeployment.createKeyVault
 var deploySharedFilesBackup = recoveryServices && !contains(hostPoolType, 'Personal') && deployFSLogixStorage && startsWith(
   fslogixStorageService,
   'AzureFiles'
@@ -843,13 +834,13 @@ var deploySharedFilesBackup = recoveryServices && !contains(hostPoolType, 'Perso
 var createFeedWorkspace = empty(existingFeedWorkspaceResourceId)
 var manageFeedWorkspace = createFeedWorkspace || contains(['FeedAndHostPool', 'All'], avdPrivateLinkPrivateRoutes)
 var deploySharedMonitoring = enableMonitoring && empty(existingLogAnalyticsWorkspaceResourceId)
-var deploySharedOperationsResourceGroup = deploySharedKeyVaults || deploySharedFilesBackup
+var deploySharedOperationsResourceGroup = createKeyVault || deploySharedFilesBackup
 var sharedOperationsResourceGroupName = naming.sharedResourceGroupOperations
 var sharedMonitoringResourceGroupName = naming.sharedResourceGroupMonitoring
 var storageCreated = deployFSLogixStorage && split(hostPoolType, ' ')[0] == 'Pooled' && fslogixStorageService == 'AzureFiles'
 var backupCreated = deploySharedFilesBackup || (deployRecoveryServices && empty(existingVmBackupVaultResourceId))
 var sharedPrivateEndpoint = backupPrivateEndpoint && deploySharedFilesBackup
-var keyVaultPrivateEndpointSubnet = requireSubnetResourceId(keyVaultPrivateEndpointSubnetResourceId, deploySharedKeyVaults && keyVaultPrivateEndpoint, 'keyVaultPrivateEndpointSubnetResourceId')
+var keyVaultPrivateEndpointSubnet = requireSubnetResourceId(keyVaultPrivateEndpointSubnetResourceId, createKeyVault && keyVaultPrivateEndpoint, 'keyVaultPrivateEndpointSubnetResourceId')
 var backupPrivateEndpointSubnet = requireSubnetResourceId(backupPrivateEndpointSubnetResourceId, backupCreated && backupPrivateEndpoint, 'backupPrivateEndpointSubnetResourceId')
 var storagePrivateEndpointSubnet = requireSubnetResourceId(storagePrivateEndpointSubnetResourceId, storageCreated && storagePrivateEndpoint, 'storagePrivateEndpointSubnetResourceId')
 var diskPrivateEndpointSubnet = requireSubnetResourceId(diskPrivateEndpointSubnetResourceId, deployDiskAccessResource, 'diskPrivateEndpointSubnetResourceId')
@@ -895,23 +886,21 @@ var sharedDataCollectionEndpointResourceId = enableMonitoring
       : existingDataCollectionEndpointResourceId)
   : ''
 
-module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = if (deploySharedKeyVaults) {
+module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = if (createKeyVault) {
   scope: subscription(effectiveControlPlaneSubscription)
   params: {
     resourceGroupName: sharedOperationsResourceGroupName
     location: virtualMachinesLocation
-    deploySecretsKeyVault: deploySecretsKeyVault
-    secretsKeyVaultName: naming.sharedKeyVaultNameSecrets
-    secretsKeyVaultEnableSoftDelete: secretsKeyVaultEnableSoftDelete
-    secretsKeyVaultEnablePurgeProtection: secretsKeyVaultEnablePurgeProtection
-    secretsKeyVaultRetentionInDays: secretsKeyVaultRetentionInDays
+    createKeyVault: createKeyVault
+    keyVaultName: naming.sharedKeyVaultName
+    keyVaultEnableSoftDelete: keyVaultEnableSoftDelete
+    keyVaultEnablePurgeProtection: keyVaultEnablePurgeProtection
+    keyVaultRetentionInDays: keyVaultRetentionInDays
+    requireCmkProtection: keyVaultDeployment.requireCmkProtection
     domainJoinUserPassword: domainJoinUserPassword
     domainJoinUserPrincipalName: domainJoinUserPrincipalName
     virtualMachineAdminPassword: virtualMachineAdminPassword
     virtualMachineAdminUserName: virtualMachineAdminUserName
-    deployEncryptionKeyVault: deploySharedEncryptionKeyVault
-    encryptionKeyVaultName: naming.sharedKeyVaultNameEncryption
-    encryptionKeyVaultRetentionInDays: encryptionKeyVaultRetentionInDays
     keyVaultPrivateEndpoint: keyVaultPrivateEndpoint
     keyVaultPrivateEndpointSubnetResourceId: keyVaultPrivateEndpointSubnet
     vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId
@@ -928,12 +917,9 @@ module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bice
   ]
 }
 
-var sharedCredentialsKeyVaultResourceId = deploySecretsKeyVault
-  ? sharedKeyVaults!.outputs.secretsKeyVaultResourceId
-  : existingCredentialsKeyVaultResourceId
-var sharedEncryptionKeyVaultResourceId = deploySharedEncryptionKeyVault
-  ? sharedKeyVaults!.outputs.encryptionKeyVaultResourceId
-  : existingEncryptionKeyVaultResourceId
+var createdKeyVaultResourceId = createKeyVault ? sharedKeyVault!.outputs.keyVaultResourceId : ''
+var effectiveCredentialsKeyVaultResourceId = selectKeyVaultResourceId(existingCredentialsKeyVaultResourceId, createdKeyVaultResourceId)
+var effectiveEncryptionKeyVaultResourceId = selectKeyVaultResourceId(existingEncryptionKeyVaultResourceId, createdKeyVaultResourceId)
 
 module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep' = if (manageFeedWorkspace) {
   scope: subscription(effectiveControlPlaneSubscription)
@@ -1234,8 +1220,7 @@ var hpBaseName = toLower(identifier)
 var effectiveNamingConvention = union(
   namingConvention,
   !empty(namingResourceTypeCodes) ? { resourceTypeCodes: namingResourceTypeCodes } : {},
-  !empty(secretsKeyVaultNameOverride) ? { secretsKeyVaultNameOverride: secretsKeyVaultNameOverride } : {},
-  !empty(encryptionKeyVaultNameOverride) ? { encryptionKeyVaultNameOverride: encryptionKeyVaultNameOverride } : {}
+  !empty(keyVaultNameOverride) ? { keyVaultNameOverride: keyVaultNameOverride } : {}
 )
 
 var naming = hostPoolNames(effectiveNamingConvention, hpBaseName, {
@@ -1565,8 +1550,8 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     // When an existing KV is provided it lives in a pre-existing RG; use that RG for the
     // KeyVaultCryptoOfficer / RBACAdmin role assignments instead of the calculated operations
     // RG name, which may not exist if no inline KV or Recovery Services vault is being deployed.
-    resourceGroupSecurity: !empty(sharedEncryptionKeyVaultResourceId)
-      ? split(sharedEncryptionKeyVaultResourceId, '/')[4]
+    resourceGroupSecurity: !empty(effectiveEncryptionKeyVaultResourceId)
+      ? split(effectiveEncryptionKeyVaultResourceId, '/')[4]
       : effectiveOperationsResourceGroup
     resourceGroupStorage: effectiveStorageResourceGroup
     tags: tags
@@ -1581,8 +1566,6 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
   ]
 }
 
-var effectiveEncryptionKeyVaultResourceId = sharedEncryptionKeyVaultResourceId
-var effectiveCredentialsKeyVaultResourceId = sharedCredentialsKeyVaultResourceId
 var effectiveEncryptionKeyVaultUri = !empty(effectiveEncryptionKeyVaultResourceId)
   ? 'https://${last(split(effectiveEncryptionKeyVaultResourceId, '/'))}${environment().suffixes.keyvaultDns}/'
   : ''

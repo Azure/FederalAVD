@@ -26,8 +26,7 @@ module vaults '../../deployments/shared/modules/orchestration/keyVaults/keyVault
   params: {
     resourceGroupName: 'network-tests'
     location: 'eastus'
-    secretsKeyVaultName: 'kv-secrets-${i}'
-    encryptionKeyVaultName: 'kv-encryption-${i}'
+    keyVaultName: 'kv-avd-${i}'
     keyVaultPublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || cases[i].vnetRules)
     keyVaultPrivateEndpoint: cases[i].privateEndpoint
     keyVaultPrivateEndpointSubnetResourceId: subnetId

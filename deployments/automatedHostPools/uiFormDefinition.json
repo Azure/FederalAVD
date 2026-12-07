@@ -869,12 +869,12 @@
                   "name": "source",
                   "type": "Microsoft.Common.OptionsGroup",
                   "label": "Credential Source",
-                  "defaultValue": "Create a Shared Services Key Vault",
+                  "defaultValue": "Create the Shared AVD Service Key Vault and Create the Following Secrets",
                   "constraints": {
                     "required": true,
                     "allowedValues": [
                       {
-                        "label": "Create a Shared Services Key Vault",
+                        "label": "Create the Shared AVD Service Key Vault and Create the Following Secrets",
                         "value": "create"
                       },
                       {
@@ -890,7 +890,7 @@
                   "visible": "[equals(steps('hosts').credentials.source, 'create')]",
                   "options": {
                     "style": "Info",
-                    "text": "Create an RBAC-enabled credentials Key Vault and store the credentials entered below."
+                    "text": "Create one Premium shared AVD service vault and store the credentials entered below as secrets. New CMKs can use the same vault. Soft delete and purge protection are enabled by default."
                   }
                 },
                 {
@@ -966,12 +966,23 @@
                   }
                 },
                 {
+                  "name": "credentialsKeyVaultSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Credentials Key Vault Subscription",
+                  "defaultValue": "[steps('basics').subscription.displayName]",
+                  "visible": "[equals(steps('hosts').credentials.source, 'existing')]",
+                  "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":\"', sub.subscriptionId, '\"}')))]",
+                    "required": true
+                  }
+                },
+                {
                   "name": "keyVault",
                   "type": "Microsoft.Solutions.ResourceSelector",
                   "label": "Credentials Key Vault",
                   "resourceType": "Microsoft.KeyVault/vaults",
                   "scope": {
-                    "subscriptionId": "[steps('basics').subscription.subscriptionId]"
+                    "subscriptionId": "[steps('hosts').credentials.credentialsKeyVaultSubscription]"
                   },
                   "visible": "[equals(steps('hosts').credentials.source, 'existing')]",
                   "constraints": {
@@ -981,7 +992,7 @@
                 {
                   "name": "credentialsKeyVaultApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[not(empty(steps('hosts').credentials.keyVault.id))]",
+                  "condition": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), false)]",
                   "request": {
                     "method": "GET",
                     "path": "[concat(steps('hosts').credentials.keyVault.id, '?api-version=2023-07-01')]"
@@ -1011,7 +1022,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -1041,7 +1052,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -1071,7 +1082,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -1101,7 +1112,7 @@
                     "name": "SecretPickerV2ViewModel",
                     "extension": "Microsoft_Azure_KeyVault",
                     "parameters": {
-                      "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                      "subscriptionId": "[if(and(equals(steps('hosts').credentials.source, 'existing'), not(empty(steps('hosts').credentials.keyVault.id))), if(equals(split(steps('hosts').credentials.keyVault.id, '/')[2], steps('hosts').credentials.credentialsKeyVaultSubscription), split(steps('hosts').credentials.keyVault.id, '/')[2], ''), '')]",
                       "showSubscriptionDropdown": false,
                       "showCreateNew": false,
                       "showVersionPicker": false,
@@ -3109,37 +3120,69 @@
                 },
                 {
                   "name": "useExistingEncryptionKv",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Use Existing Encryption Key Vault",
-                  "defaultValue": false,
-                  "toolTip": "Select an existing Encryption Key Vault (e.g., from the Security deployment) instead of creating one inline.",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Key Vault for Encryption Keys",
+                  "defaultValue": "Create a new shared AVD Key Vault",
+                  "toolTip": "Create one Premium vault for new encryption keys and any credentials being stored in a new vault, or select an existing encryption vault. CMK requires one of these choices.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Create a new shared AVD Key Vault",
+                        "value": false
+                      },
+                      {
+                        "label": "Use an existing Key Vault",
+                        "value": true
+                      }
+                    ]
+                  },
                   "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]"
+                },
+                {
+                  "name": "encryptionKeyVaultSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Encryption Key Vault Subscription",
+                  "defaultValue": "[steps('basics').subscription.displayName]",
+                  "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
+                  "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":\"', sub.subscriptionId, '\"}')))]",
+                    "required": true
+                  }
                 },
                 {
                   "name": "existingEncryptionKeyVault",
                   "type": "Microsoft.Solutions.ResourceSelector",
                   "label": "Existing Encryption Key Vault",
                   "resourceType": "Microsoft.KeyVault/vaults",
-                  "toolTip": "Select an existing Key Vault for Customer Managed Keys. Only key vaults in the session host location are shown.",
+                  "toolTip": "Disk CMKs require a vault in the session host region. Storage-only CMKs can use a vault in another region or subscription. HSM-backed keys require Premium.",
                   "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
                   "scope": {
-                    "subscriptionId": "[steps('basics').subscription.subscriptionId]",
-                    "location": "[steps('hosts').location.name]"
+                    "subscriptionId": "[steps('zeroTrust').keyManagement.encryptionKeyVaultSubscription]",
+                    "location": "[if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('hosts').location.name, '')]"
                   },
                   "constraints": {
                     "required": "[steps('zeroTrust').keyManagement.useExistingEncryptionKv]"
                   }
                 },
                 {
-                  "name": "encKvRetentionInDays",
+                  "name": "keyVaultEnablePurgeProtection",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Key Vault Purge Protection",
+                  "defaultValue": true,
+                  "toolTip": "Prevent permanent deletion during retention. Always enabled for a new CMK vault.",
+                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]"
+                },
+                {
+                  "name": "keyVaultRetentionInDays",
                   "type": "Microsoft.Common.Slider",
-                  "label": "Encryption Key Vault Soft Delete Retention (Days)",
+                  "label": "Key Vault Soft Delete Retention (Days)",
                   "defaultValue": 90,
                   "min": 7,
                   "max": 90,
                   "showStepMarkers": false,
-                  "visible": "[and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
-                  "toolTip": "Days to retain the Encryption Key Vault after deletion before permanent removal."
+                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]",
+                  "toolTip": "Days to retain deleted objects in the new combined vault. Existing vault settings are unchanged."
                 },
                 {
                   "name": "keyExpirationInDays",
@@ -3709,7 +3752,7 @@
                   "name": "hostPoolPublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Remote Session Connection Public Access",
-                  "defaultValue": "Disabled",
+                  "defaultValue": "Enabled for clients only",
                   "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
                   "constraints": {
                     "required": true,
@@ -3794,7 +3837,7 @@
                   "name": "workspacePublicNetworkAccess",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Workspace Feed Public Access",
-                  "defaultValue": "Disabled",
+                  "defaultValue": "Enabled",
                   "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
                   "constraints": {
                     "required": true,
@@ -4300,6 +4343,22 @@
               "type": "Microsoft.Common.Section",
               "label": "Naming Convention",
               "elements": [
+                {
+                  "name": "keyVaultNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "AVD Key Vault Name Override",
+                  "placeholder": "e.g. kv-avd-a1b2c3-use2",
+                  "toolTip": "Complete name for the new combined Premium AVD vault. Empty uses the naming convention.",
+                  "constraints": {
+                    "required": false,
+                    "validations": [
+                      {
+                        "regex": "^(?!.*--)[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$",
+                        "message": "Use 3-24 letters, digits, or hyphens, starting with a letter and ending with a letter or digit; no consecutive hyphens."
+                      }
+                    ]
+                  }
+                },
                 {
                   "name": "description",
                   "type": "Microsoft.Common.TextBlock",
@@ -5032,7 +5091,8 @@
         "deployDiskEncryptionSet": "[contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged')]",
         "diskEncryptionSetResourceId": "",
         "encryptionKeyVaultResourceId": "[if(and(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.useExistingEncryptionKv), steps('zeroTrust').keyManagement.existingEncryptionKeyVault.id, '')]",
-        "encryptionKeyVaultRetentionInDays": "[if(and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))), steps('zeroTrust').keyManagement.encKvRetentionInDays, 90)]",
+        "keyVaultEnablePurgeProtection": "[steps('zeroTrust').keyManagement.keyVaultEnablePurgeProtection]",
+        "keyVaultRetentionInDays": "[steps('zeroTrust').keyManagement.keyVaultRetentionInDays]",
         "keyManagementDisks": "[if(equals(steps('hosts').security.securityType, 'ConfidentialVM'), 'CustomerManagedHSM', if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManagedHSM'))]",
         "disableManagedDiskPublicNetworkAccess": "[steps('zeroTrust').managedDiskNetworkAccess.disablePublicNetworkAccess]",
         "artifactsContainerUri": "[if(steps('hosts').customizations.enableCustomizations, concat(steps('hosts').customizations.storageAccount.blobEndpoint, steps('hosts').customizations.container), '')]",
@@ -5045,6 +5105,7 @@
         "deleteOriginalVm": "[if(equals(steps('hosts').availability.option, 'AvailabilitySets'), true, steps('operationsAndMonitoring').updates.deleteOriginalVm)]",
         "failedSessionHostCleanupPolicy": "[steps('operationsAndMonitoring').updates.failedSessionHostCleanupPolicy]",
         "namingConvention": "[parse(concat('{\"components\":[\"', steps('tagsAndNaming').naming.component1, '\",\"', if(empty(steps('tagsAndNaming').naming.component2), 'none', steps('tagsAndNaming').naming.component2), '\",\"', if(empty(steps('tagsAndNaming').naming.component3), 'none', steps('tagsAndNaming').naming.component3), '\",\"', if(empty(steps('tagsAndNaming').naming.component4), 'none', steps('tagsAndNaming').naming.component4), '\",\"', if(empty(steps('tagsAndNaming').naming.component5), 'none', steps('tagsAndNaming').naming.component5), '\",\"', if(empty(steps('tagsAndNaming').naming.component6), 'none', steps('tagsAndNaming').naming.component6), '\"],\"delimiter\":\"', steps('tagsAndNaming').naming.delimiter, '\",\"freeform1\":\"', if(empty(steps('tagsAndNaming').naming.freeform1Value), '', steps('tagsAndNaming').naming.freeform1Value), '\",\"environment\":\"', if(empty(steps('tagsAndNaming').naming.environmentValue), '', steps('tagsAndNaming').naming.environmentValue), '\",\"freeform2\":\"', if(empty(steps('tagsAndNaming').naming.freeform2Value), '', steps('tagsAndNaming').naming.freeform2Value), '\",\"workload\":\"', if(empty(steps('tagsAndNaming').naming.workloadValue), '', steps('tagsAndNaming').naming.workloadValue), '\",\"vmsLocationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.vmsLocationAbbreviationOverride), '', steps('tagsAndNaming').naming.vmsLocationAbbreviationOverride), '\",\"cpLocationAbbreviation\":\"', if(empty(steps('tagsAndNaming').naming.cpLocationAbbreviationOverride), '', steps('tagsAndNaming').naming.cpLocationAbbreviationOverride), '\",\"resourceTypeCodes\":', if(steps('tagsAndNaming').naming.customizeAbbreviations, concat('{\"resourceGroups\":\"', steps('tagsAndNaming').naming.rtCodeRg, '\",\"hostPools\":\"', steps('tagsAndNaming').naming.rtCodeHp, '\",\"desktopApplicationGroups\":\"', steps('tagsAndNaming').naming.rtCodeDag, '\",\"workspaces\":\"', steps('tagsAndNaming').naming.rtCodeWs, '\",\"scalingPlans\":\"', steps('tagsAndNaming').naming.rtCodeSp, '\",\"diskEncryptionSets\":\"', steps('tagsAndNaming').naming.rtCodeDes, '\",\"storageAccounts\":\"', steps('tagsAndNaming').naming.rtCodeSa, '\",\"netAppAccounts\":\"', steps('tagsAndNaming').naming.rtCodeNaa, '\",\"netAppCapacityPools\":\"', steps('tagsAndNaming').naming.rtCodeNacp, '\",\"userAssignedIdentities\":\"', steps('tagsAndNaming').naming.rtCodeUai, '\",\"privateEndpoints\":\"', steps('tagsAndNaming').naming.rtCodePe, '\",\"networkInterfaces\":\"', steps('tagsAndNaming').naming.rtCodeNic, '\"}'), '{}'), '}'))]",
+        "keyVaultNameOverride": "[if(empty(steps('tagsAndNaming').naming.keyVaultNameOverride), '', steps('tagsAndNaming').naming.keyVaultNameOverride)]",
         "tags": "[steps('tagsAndNaming').tags.tags]",
         "storagePublicNetworkAccess": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.storagePublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')))]",
         "keyVaultPublicNetworkAccess": "[if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Custom'), steps('zeroTrust').paasConnectivity.keyVaultPublicNetworkAccess, if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')))]",

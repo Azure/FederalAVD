@@ -228,14 +228,14 @@ Describe 'AVD workspace ownership contract' {
         $standardBicep | Should -Not -Match 'hostPoolCore\.bicep'
         $standardBicep | Should -Match "module controlPlane 'modules/control-plane/controlPlane.bicep'"
         $standardBicep | Should -Match "module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep'"
-        $standardBicep | Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
+        $standardBicep | Should -Match "module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
         $standardBicep | Should -Match "module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep'"
         $standardBicep | Should -Match "module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep'"
         $automatedBicep | Should -Not -Match "module sharedServices '../sharedServices/sharedServices.bicep'"
         $automatedBicep | Should -Not -Match 'automatedHostPoolCore\.bicep'
         $automatedBicep | Should -Match "module controlPlane 'modules/controlPlane.bicep'"
         $automatedBicep | Should -Match "module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep'"
-        $automatedBicep | Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
+        $automatedBicep | Should -Match "module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep'"
         $automatedBicep | Should -Match "module sharedAvdWorkspace '../shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep'"
         $automatedBicep | Should -Match "module sharedFilesBackup '../shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep'"
     }
@@ -265,17 +265,14 @@ Describe 'AVD workspace ownership contract' {
     }
 
     It 'skips the shared Key Vault orchestration when both vaults are existing or unnecessary' {
-        $standardBicep |
-            Should -Match 'var deploySharedKeyVaults = deploySecretsKeyVault \|\| deploySharedEncryptionKeyVault'
-        $automatedBicep |
-            Should -Match 'var deploySharedKeyVaults = deploySharedSecretsKeyVault \|\| deploySharedEncryptionKeyVault'
         foreach ($orchestrator in @($standardBicep, $automatedBicep)) {
             $orchestrator |
-                Should -Match "module sharedKeyVaults '../shared/modules/orchestration/keyVaults/keyVaults\.bicep' = if \(deploySharedKeyVaults\)"
+                Should -Match 'var keyVaultDeployment = resolveKeyVaultDeployment\('
             $orchestrator |
-                Should -Match 'sharedKeyVaults!\.outputs\.secretsKeyVaultResourceId'
+                Should -Match "module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults\.bicep' = if \(createKeyVault\)"
             $orchestrator |
-                Should -Match 'sharedKeyVaults!\.outputs\.encryptionKeyVaultResourceId'
+                Should -Match 'sharedKeyVault!\.outputs\.keyVaultResourceId'
+            $orchestrator | Should -Match 'var createKeyVault = keyVaultDeployment\.createKeyVault'
         }
     }
 
@@ -285,10 +282,10 @@ Describe 'AVD workspace ownership contract' {
 
         foreach ($resourceName in @('existingCredentialsKeyVault')) {
             $resource = $standardTemplate.resources.$resourceName
-            ($resource.condition | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
-            ($resource.subscriptionId | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
-            ($resource.resourceGroup | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
-            ($resource.name | Out-String) | Should -Not -Match "reference\('sharedKeyVaults'\)"
+            ($resource.condition | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
+            ($resource.subscriptionId | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
+            ($resource.resourceGroup | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
+            ($resource.name | Out-String) | Should -Not -Match "reference\('sharedKeyVault'\)"
         }
     }
 
@@ -301,7 +298,7 @@ Describe 'AVD workspace ownership contract' {
 
         $dependencies = $standardTemplate.resources.$ModuleName.dependsOn
         ($dependencies -join "`n") | Should -Not -Match 'existingKeyVaults'
-        $dependencies | Should -Contain 'sharedKeyVaults'
+        $dependencies | Should -Contain 'sharedKeyVault'
     }
 
     It 'keeps shared workspace and feed endpoint deployment out of both cores' {
@@ -803,7 +800,11 @@ Describe 'Host-pool workspace-dependent Private Link defaults' {
 
         It 'uses exact display labels for existing and new workspace defaults' {
             $routes.defaultValue | Should -Be "[if(equals(steps('controlPlane').workspace.createOption, 'update'), '$($case.ExistingRouteLabel)', '$($case.NewRouteLabel)')]"
-            $access.defaultValue | Should -Be ($access.constraints.allowedValues | Where-Object value -eq Disabled).label
+            $access.defaultValue | Should -Be $case.ExistingAccessLabel
+            ($access.constraints.allowedValues | Where-Object label -CEQ $access.defaultValue).value | Should -Be 'EnabledForClientsOnly'
+            $feedAccessName = if ($case.Directory -eq 'hostpools') { 'feedWorkspacePublicNetworkAccess' } else { 'workspacePublicNetworkAccess' }
+            $feedAccess = $privateLink.elements | Where-Object name -eq $feedAccessName
+            ($feedAccess.constraints.allowedValues | Where-Object label -CEQ $feedAccess.defaultValue).value | Should -Be 'Enabled'
             ($privateLink.elements | Where-Object name -eq enablePrivateLink).defaultValue | Should -BeTrue
         }
 
@@ -826,6 +827,14 @@ Describe 'Host-pool workspace-dependent Private Link defaults' {
             ($routes.constraints.allowedValues.value | Sort-Object) -join ',' | Should -Be 'All,FeedAndHostPool,HostPool'
             @($access.constraints.allowedValues).Count | Should -Be 3
             ($access.constraints.allowedValues.value | Sort-Object) -join ',' | Should -Be 'Disabled,Enabled,EnabledForClientsOnly'
+        }
+
+        It 'keeps parameter-file defaults aligned with public clients and private session hosts' {
+            $entryName = if ($case.Directory -eq 'hostpools') { 'hostpool' } else { 'automatedHostPool' }
+            $templatePath = Join-Path (Split-Path -Parent $formPath) "$entryName.json"
+            $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
+            $template.parameters.hostPoolPublicNetworkAccess.defaultValue | Should -Be "[if(equals(parameters('avdPrivateLinkPrivateRoutes'), 'None'), 'Enabled', 'EnabledForClientsOnly')]"
+            $template.parameters.workspaceFeedPublicNetworkAccess.defaultValue | Should -Be 'Enabled'
         }
 
         It 'preserves explicit selections and the Private Link-disabled output behavior' {

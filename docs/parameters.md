@@ -594,6 +594,12 @@ default. AVD enablement, route/public-access choices and existing-workspace beha
 ### Shared Services subnet placement by ownership
 
 Shared Services retains main's flat parameters and resource-oriented Portal layout.
+
+The Key Vault Settings form asks whether the newly deployed vault will support current or
+planned customer-managed keys, mapped to `keyVaultSupportsCustomerManagedKeys` (default `true`).
+CMK use forces soft delete and purge protection to Enabled in the form and deployment.
+Non-CMK use permits disabling purge protection; soft delete remains Enabled for new vaults.
+See [Shared Services vault parameters](../deployments/sharedServices/README.md#key-vaults-and-credentials).
 Operations selects `privateEndpointSubnetResourceId` for Key Vault and Backup endpoints.
 AVD Control Plane selects independent `workspaceFeedPrivateEndpointSubnetResourceId` and
 `globalFeedPrivateEndpointSubnetResourceId` values; those networks may differ from Operations
@@ -982,10 +988,10 @@ preserved.
 
 | Source | Output | Destination | Parameter |
 | --- | --- | --- | --- |
-| **sharedServices** | `secretsKeyVaultResourceId` | **hostpool** | `existingCredentialsKeyVaultResourceId` |
-| **sharedServices** | `secretsKeyVaultResourceId` | **automatedHostPool** | `credentialsKeyVaultResourceId` (required) |
-| **sharedServices** | `encryptionKeyVaultResourceId` | **imageManagement** | `encryptionKeyVaultResourceId` |
-| **sharedServices** | `encryptionKeyVaultResourceId` | **hostpool** | `existingEncryptionKeyVaultResourceId` |
+| **sharedServices** | `keyVaultResourceId` | **hostpool** | `existingCredentialsKeyVaultResourceId` |
+| **sharedServices** | `keyVaultResourceId` | **automatedHostPool** | `credentialsKeyVaultResourceId` (required) |
+| **sharedServices** | `keyVaultResourceId` | **imageManagement** | `encryptionKeyVaultResourceId` |
+| **sharedServices** | `keyVaultResourceId` | **hostpool** | `existingEncryptionKeyVaultResourceId` |
 | **sharedServices** | `logAnalyticsWorkspaceResourceId` | **imageManagement** | `logAnalyticsWorkspaceResourceId` |
 | **sharedServices** | `logAnalyticsWorkspaceResourceId` | **hostpool** | `existingLogAnalyticsWorkspaceResourceId` |
 | **sharedServices** | `avdInsightsDataCollectionRuleResourceId` | **hostpool** | `existingAVDInsightsDataCollectionRuleResourceId` |

@@ -78,7 +78,7 @@ Describe 'Standard host-pool flat networking contract' {
     }
 
     It 'forwards independent policies, allowlists and placement while retaining common placement defaults' {
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value | Should -Be "[variables('keyVaultPrivateEndpointSubnet')]"
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value | Should -Be "[variables('keyVaultPrivateEndpointSubnet')]"
         $template.resources.sharedFilesBackup.properties.parameters.privateEndpointSubnetResourceId.value | Should -Be "[variables('backupPrivateEndpointSubnet')]"
         $template.resources.sessionHosts.properties.parameters.vaultPrivateEndpointSubnetResourceId.value | Should -Be "[variables('backupPrivateEndpointSubnet')]"
         $template.resources.fslogix.properties.parameters.storagePrivateEndpointSubnetResourceId.value | Should -Be "[variables('storagePrivateEndpointSubnet')]"
@@ -91,15 +91,15 @@ Describe 'Standard host-pool flat networking contract' {
         }
         $template.resources.fslogix.properties.parameters.storagePublicNetworkAccess.value | Should -Be "[parameters('storagePublicNetworkAccess')]"
         $template.resources.fslogix.properties.parameters.storagePermittedIPs.value | Should -Be "[parameters('storagePermittedIPs')]"
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPublicNetworkAccess.value | Should -Be "[parameters('keyVaultPublicNetworkAccess')]"
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultPermittedIPs.value | Should -Be "[parameters('keyVaultPermittedIPs')]"
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPublicNetworkAccess.value | Should -Be "[parameters('keyVaultPublicNetworkAccess')]"
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultPermittedIPs.value | Should -Be "[parameters('keyVaultPermittedIPs')]"
         $template.resources.sharedFilesBackup.properties.parameters.publicNetworkAccess.value | Should -Be "[parameters('backupPublicNetworkAccess')]"
         $template.resources.sessionHosts.properties.parameters.vaultPublicNetworkAccess.value | Should -Be "[parameters('backupPublicNetworkAccess')]"
         $template.variables.blobPrivateDnsZoneResourceId | Should -Be "[parameters('azureBlobPrivateDnsZoneResourceId')]"
         $template.resources.diskAccess.properties.parameters.blobPrivateDnsZoneResourceId.value | Should -Be "[variables('blobPrivateDnsZoneResourceId')]"
         $template.resources.fslogix.properties.parameters.storageServiceEndpointSubnetResourceIds.value |
             Should -Be "[parameters('storageServiceEndpointSubnetResourceIds')]"
-        $template.resources.sharedKeyVaults.properties.parameters.keyVaultServiceEndpointSubnetResourceIds.value |
+        $template.resources.sharedKeyVault.properties.parameters.keyVaultServiceEndpointSubnetResourceIds.value |
             Should -Be "[parameters('keyVaultServiceEndpointSubnetResourceIds')]"
     }
 }

@@ -3,9 +3,9 @@ targetScope = 'subscription'
 import { publicNetworkAccessMode, resolveNetworkAccess } from '../shared/modules/orchestration/networking/functions.bicep'
 import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
 import { sharedServicesNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
+import { resolveKeyVaultDeployment } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
 
-// Deploys the AVD Key Vault prerequisites into the operations resource group: a Secrets Key Vault for
-// credentials (domain join, VM admin) and an Encryption Key Vault for Customer Managed Key (CMK) encryption.
+// Deploys one Premium AVD vault for credentials and customer-managed encryption into the operations resource group.
 // Deploy this before any AVD solution that uses CMK or references a pre-provisioned credentials Key Vault.
 
 // ── Location & Naming ──────────────────────────────────────────────────────────
@@ -16,47 +16,47 @@ param location string = deployment().location
 @description('Optional. Existing resource group used for operations, monitoring, and a newly created AVD workspace. The caller must create it before this deployment. Global-feed resources remain separately scoped.')
 param consolidatedResourceGroupName string = ''
 
-// ── Secrets Key Vault ──────────────────────────────────────────────────────────
+// AVD Key Vault
 
-@description('Optional. Deploy the Secrets Key Vault (Standard SKU) for storing AVD credentials (VM admin password, domain join credentials).')
-param deploySecretsKeyVault bool = true
+@description('Optional. Create one combined Premium AVD vault for missing credentials or encryption roles.')
+param deployKeyVault bool = true
 
-@description('Optional. Existing Shared Services secrets Key Vault resource ID. When supplied, no secrets Key Vault is created and this ID is returned to consumers.')
+@description('Optional. The new vault will support current or planned customer-managed keys. Enforces soft delete and purge protection when true.')
+param keyVaultSupportsCustomerManagedKeys bool = true
+
+@description('Optional. Existing credentials vault ID for legacy creation gating; not modified or returned. Select existing vaults in consuming deployments.')
 #disable-next-line secure-secrets-in-params
 param existingSecretsKeyVaultResourceId string = ''
 
-@description('Optional. Enable soft delete on the Secrets Key Vault.')
-param secretsKeyVaultEnableSoftDelete bool = true
+@description('Optional. Enable soft delete on the new AVD vault. CMK use always enables it.')
+param keyVaultEnableSoftDelete bool = true
 
-@description('Optional. Enable purge protection on the Secrets Key Vault. Recommended for production environments.')
-param secretsKeyVaultEnablePurgeProtection bool = true
+@description('Optional. Enable purge protection on the new AVD vault. CMK use always enables it.')
+param keyVaultEnablePurgeProtection bool = true
 
-@description('Optional. The retention period in days for soft-deleted objects in the Secrets Key Vault. Use 7 in test environments to minimise the wait before a deleted vault name can be reused; keep 90 in production.')
+@description('Optional. The retention period in days for soft-deleted objects in the new AVD vault. Use 7 in test environments; keep 90 in production.')
 @minValue(7)
 @maxValue(90)
-param secretsKeyVaultRetentionInDays int = 90
+param keyVaultRetentionInDays int = 90
 
-// ── Credential Secrets (Optional — Security Team Owned) ───────────────────────
-// Providing these values stores them in the Secrets Key Vault at foundation deployment time.
-// Solution deployers (host pool, add-ons) only need the KV resource ID as a reference —
-// they do not require read/write access to the secrets themselves.
+// Optional credential secrets are written only to a newly created vault, never an adopted vault.
 // NOTE: If using ARM getSecret() references in downstream deployments, the deploying identity
 // requires the 'Key Vault Secrets User' role on the Secrets Key Vault.
 
 @secure()
-@description('Optional. Virtual machine local administrator password. Stored as VirtualMachineAdminPassword in the Secrets Key Vault.')
+@description('Optional. Stored as VirtualMachineAdminPassword only in the new AVD vault.')
 param virtualMachineAdminPassword string = ''
 
 @secure()
-@description('Optional. Virtual machine local administrator username. Stored as VirtualMachineAdminUserName in the Secrets Key Vault.')
+@description('Optional. Stored as VirtualMachineAdminUserName only in the new AVD vault.')
 param virtualMachineAdminUserName string = ''
 
 @secure()
-@description('Optional. Domain join user password. Stored as DomainJoinUserPassword in the Secrets Key Vault.')
+@description('Optional. Stored as DomainJoinUserPassword only in the new AVD vault.')
 param domainJoinUserPassword string = ''
 
 @secure()
-@description('Optional. Domain join user principal name (UPN). Stored as DomainJoinUserPrincipalName in the Secrets Key Vault.')
+@description('Optional. Stored as DomainJoinUserPrincipalName only in the new AVD vault.')
 param domainJoinUserPrincipalName string = ''
 
 // ── Encryption Key Vault ───────────────────────────────────────────────────────
@@ -71,20 +71,12 @@ param domainJoinUserPrincipalName string = ''
 //     This role is needed at deployment time only; it can be removed after initial key creation
 //     if key rotation is handled separately.
 
-@description('Optional. Deploy the Encryption Key Vault (Premium SKU) for Customer-Managed Keys. Required when using CMK in any AVD solution.')
-param deployEncryptionKeyVault bool = true
-
-@description('Optional. Existing Shared Services encryption Key Vault resource ID. When supplied, no encryption Key Vault is created and this ID is returned to consumers.')
+@description('Optional. Existing encryption vault ID for legacy creation gating; not modified or returned. Select existing vaults in consuming deployments.')
 param existingEncryptionKeyVaultResourceId string = ''
-
-@description('Optional. Soft delete retention days for the Encryption Key Vault. Use 7 in test environments to minimise the wait before a deleted vault name can be reused; keep 90 in production.')
-@minValue(7)
-@maxValue(90)
-param encryptionKeyVaultRetentionInDays int = 90
 
 // ── Private Endpoints ──────────────────────────────────────────────────────────
 
-@description('Optional. Deploy private endpoints for the Key Vaults; enabled by default. Public access is controlled separately by keyVaultPublicNetworkAccess.')
+@description('Optional. Deploy one private endpoint for the new vault. Public access is controlled separately by keyVaultPublicNetworkAccess.')
 param privateEndpoint bool = true
 
 @description('Conditional. Existing subnet for selected Key Vault and Backup private endpoints. Required when either endpoint family is enabled.')
@@ -272,36 +264,31 @@ param tags object = {}
 //     { resourceGroups, keyVaults, logAnalyticsWorkspaces, dataCollectionEndpoints, workspaces, privateEndpoints, networkInterfaces }
 // This object is produced automatically when deploying via the Azure Portal UI.
 // When deploying via ARM/Bicep CLI, omit to accept the defaults or override individual properties.
-@description('Optional. Shared naming-convention overrides. Include purpose to distinguish Secrets and Encryption vaults; omitted properties retain shared defaults.')
+@description('Optional. Shared naming-convention overrides. Include purpose for the vault uniqueness hash; omitted properties retain shared defaults.')
 param namingConvention namingConventionConfig = {
   components: ['resourceType', 'workload', 'purpose', 'location']
   delimiter: '-'
   workload: 'avd'
 }
 
-@description('Optional. Complete name override for the Secrets Key Vault. When empty, the name is generated from namingConvention.')
+@description('Optional. Complete name override for the new combined Premium AVD vault.')
 @maxLength(24)
-#disable-next-line secure-secrets-in-params
-param secretsKeyVaultNameOverride string = ''
-
-@description('Optional. Complete name override for the Encryption Key Vault. When empty, the name is generated from namingConvention.')
-@maxLength(24)
-param encryptionKeyVaultNameOverride string = ''
+param keyVaultNameOverride string = ''
 
 // ── Naming Convention ──────────────────────────────────────────────────────────
 
 var effectiveLogAnalyticsWorkspaceSubscription = empty(logAnalyticsWorkspaceSubscriptionId)
   ? subscription().subscriptionId
   : logAnalyticsWorkspaceSubscriptionId
-var createSecretsKeyVault = deploySecretsKeyVault && empty(existingSecretsKeyVaultResourceId)
-var createEncryptionKeyVault = deployEncryptionKeyVault && empty(existingEncryptionKeyVaultResourceId)
+var keyVaultDeployment = resolveKeyVaultDeployment(deployKeyVault, existingSecretsKeyVaultResourceId, existingEncryptionKeyVaultResourceId, deployKeyVault)
+var createKeyVault = keyVaultDeployment.createKeyVault
 var createFSLogixBackupVault = deployFSLogixBackupVault && empty(existingFSLogixBackupVaultResourceId)
-var deployOperationsResourceGroup = createSecretsKeyVault || createEncryptionKeyVault || createFSLogixBackupVault
+var deployOperationsResourceGroup = createKeyVault || createFSLogixBackupVault
 var keyVaultNetworkAccess = resolveNetworkAccess(keyVaultPublicNetworkAccess, privateEndpoint, !empty(filter(permittedIPs, ip => !empty(trim(ip)))) || !empty(keyVaultServiceEndpointSubnetResourceIds))
 var effectiveKeyVaultPublicNetworkAccess = (keyVaultPublicNetworkAccess == 'EnabledWithRestrictions' && empty(keyVaultServiceEndpointSubnetResourceIds) && empty(filter(permittedIPs, ip => !empty(trim(ip))))) || keyVaultNetworkAccess.publicNetworkAccess == 'Disabled'
   ? 'Disabled'
   : keyVaultNetworkAccess.defaultAction == 'Deny' ? 'EnabledWithRestrictions' : 'Enabled'
-var operationsPrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, ((createSecretsKeyVault || createEncryptionKeyVault) && privateEndpoint) || (createFSLogixBackupVault && backupPrivateEndpoint), 'privateEndpointSubnetResourceId')
+var operationsPrivateEndpointSubnetResourceId = requireSubnetResourceId(privateEndpointSubnetResourceId, (createKeyVault && privateEndpoint) || (createFSLogixBackupVault && backupPrivateEndpoint), 'privateEndpointSubnetResourceId')
 var backupDnsConfigurationIsValid = !createFSLogixBackupVault || !backupPrivateEndpoint || !backupPrivateDnsZoneIntegration || (!empty(trim(azureBackupPrivateDnsZoneResourceId)) && !empty(trim(azureBlobPrivateDnsZoneResourceId)) && !empty(trim(azureQueuePrivateDnsZoneResourceId)))
   ? true
   : fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.')
@@ -312,8 +299,7 @@ var naming = sharedServicesNames(namingConvention, {
   location: location
 }, {
   consolidatedResourceGroupName: consolidatedResourceGroupName
-  secretsKeyVaultName: secretsKeyVaultNameOverride
-  encryptionKeyVaultName: encryptionKeyVaultNameOverride
+  keyVaultName: keyVaultNameOverride
   controlPlaneResourceGroupName: avdControlPlaneResourceGroupNameOverride
   workspaceName: avdWorkspaceNameOverride
   globalFeedResourceGroupName: globalFeedResourceGroupNameOverride
@@ -326,8 +312,6 @@ var controlPlaneResourceGroupName = naming.controlPlaneResourceGroupName
 var avdWorkspaceName = naming.avdWorkspaceName
 var globalFeedResourceGroupName = naming.globalFeedResourceGroupName
 var globalFeedWorkspaceName = naming.globalFeedWorkspaceName
-var secretsKeyVaultName = naming.secretsKeyVaultName
-var encryptionKeyVaultName = naming.encryptionKeyVaultName
 var fslogixBackupVaultName = naming.fslogixBackupVaultName
 var logAnalyticsWorkspaceName = naming.logAnalyticsWorkspaceName
 var dataCollectionEndpointName = naming.dataCollectionEndpointName
@@ -425,23 +409,21 @@ var effectiveDataCollectionEndpointResourceId = deployMonitoring
 
 // ── Key Vaults ─────────────────────────────────────────────────────────────────
 
-module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
+module keyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = if (createKeyVault) {
   scope: subscription()
   params: {
     resourceGroupName: operationsResourceGroupName
     location: location
-    deploySecretsKeyVault: createSecretsKeyVault
-    secretsKeyVaultName: secretsKeyVaultName
-    secretsKeyVaultEnableSoftDelete: secretsKeyVaultEnableSoftDelete
-    secretsKeyVaultEnablePurgeProtection: secretsKeyVaultEnablePurgeProtection
-    secretsKeyVaultRetentionInDays: secretsKeyVaultRetentionInDays
+    createKeyVault: createKeyVault
+    keyVaultName: naming.keyVaultName
+    keyVaultEnableSoftDelete: keyVaultEnableSoftDelete
+    keyVaultEnablePurgeProtection: keyVaultEnablePurgeProtection
+    keyVaultRetentionInDays: keyVaultRetentionInDays
+    requireCmkProtection: keyVaultSupportsCustomerManagedKeys
     domainJoinUserPassword: domainJoinUserPassword
     domainJoinUserPrincipalName: domainJoinUserPrincipalName
     virtualMachineAdminPassword: virtualMachineAdminPassword
     virtualMachineAdminUserName: virtualMachineAdminUserName
-    deployEncryptionKeyVault: createEncryptionKeyVault
-    encryptionKeyVaultName: encryptionKeyVaultName
-    encryptionKeyVaultRetentionInDays: encryptionKeyVaultRetentionInDays
     keyVaultPrivateEndpoint: privateEndpoint
     keyVaultPrivateEndpointSubnetResourceId: operationsPrivateEndpointSubnetResourceId
     vaultPrivateDnsZoneResourceId: azureKeyVaultPrivateDnsZoneResourceId
@@ -455,6 +437,8 @@ module keyVaults '../shared/modules/orchestration/keyVaults/keyVaults.bicep' = {
   }
   dependsOn: [operationsResourceGroup]
 }
+
+var createdKeyVaultResourceId = createKeyVault ? keyVault!.outputs.keyVaultResourceId : ''
 
 // Shared FSLogix Recovery Services vault
 
@@ -498,31 +482,8 @@ var effectiveFSLogixBackupPolicyResourceId = !empty(effectiveFSLogixBackupVaultR
 @description('The name of the security resource group.')
 output resourceGroupName string = deployOperationsResourceGroup ? operationsResourceGroupName : ''
 
-@description('The name of the Secrets Key Vault. Empty if not deployed.')
-output secretsKeyVaultName string = createSecretsKeyVault
-  ? secretsKeyVaultName
-  : (!empty(existingSecretsKeyVaultResourceId) ? last(split(existingSecretsKeyVaultResourceId, '/')) : '')
-
-// The resource ID of the Secrets Key Vault. Pass as "existingCredentialsKeyVaultResourceId" to the
-// standard host pool, or "credentialsKeyVaultResourceId" to the automated host pool, Session Host
-// Replacer, and Session Hosts add-on deployments.
-@description('Secrets Key Vault resource ID for credentials access by consuming host-pool and session-host deployments.')
-output secretsKeyVaultResourceId string = createSecretsKeyVault
-  ? keyVaults.outputs.secretsKeyVaultResourceId
-  : existingSecretsKeyVaultResourceId
-
-@description('The name of the Encryption Key Vault. Empty if not deployed.')
-output encryptionKeyVaultName string = createEncryptionKeyVault
-  ? encryptionKeyVaultName
-  : (!empty(existingEncryptionKeyVaultResourceId) ? last(split(existingEncryptionKeyVaultResourceId, '/')) : '')
-
-@description('The resource ID of the Encryption Key Vault. Pass as "encryptionKeyVaultResourceId" to any AVD solution using Customer-Managed Keys.')
-output encryptionKeyVaultResourceId string = createEncryptionKeyVault
-  ? keyVaults.outputs.encryptionKeyVaultResourceId
-  : existingEncryptionKeyVaultResourceId
-
-@description('The URI of the Encryption Key Vault.')
-output encryptionKeyVaultUri string = createEncryptionKeyVault ? keyVaults.outputs.encryptionKeyVaultUri : ''
+@description('Resource ID of the shared AVD vault created by this deployment; empty when not created. Supply for credentials or encryption in consuming deployments.')
+output keyVaultResourceId string = createdKeyVaultResourceId
 
 @description('The name of the monitoring resource group. Empty if the Log Analytics Workspace is not deployed.')
 output monitoringResourceGroupName string = deployMonitoring ? monitoringResourceGroupName : ''
