@@ -1,3 +1,48 @@
+Describe 'Storage Quota Manager SHR connectivity parity' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+    }
+
+    It 'uses independent Function App inbound, outbound and runtime Storage controls' {
+        $root = Split-Path -Parent $PSScriptRoot
+        $form = Get-Content (Join-Path $root 'deployments/add-ons/storageQuotaManager/uiFormDefinition.json') -Raw | ConvertFrom-Json
+        $infrastructure = $form.view.properties.steps | Where-Object name -eq infrastructure
+        $infrastructure.elements.name | Should -Not -Contain 'paasConnectivity'
+        foreach ($name in @('functionAppAccess', 'inboundAccess', 'outboundAccess', 'storageServiceEndpointAccess')) {
+            $infrastructure.elements.name | Should -Contain $name
+        }
+    }
+
+    It 'suppresses stale Storage endpoint and DNS choices when outbound integration is Off' {
+        $root = Split-Path -Parent $PSScriptRoot
+        $form = Get-Content (Join-Path $root 'deployments/add-ons/storageQuotaManager/uiFormDefinition.json') -Raw | ConvertFrom-Json
+        $outputs = $form.view.outputs.parameters
+        foreach ($scenario in @('Private', 'Restricted', 'Public')) {
+            $fixture = @{}
+            Set-CuiValue $fixture "steps('infrastructure').outboundAccess.enableVnetIntegration" $false
+            Set-CuiValue $fixture "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" '/subnets/outbound'
+            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.scenario" $scenario
+            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.privateEndpointSubnet.id" '/subnets/storage'
+            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('/subnets/outbound')
+            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.integrateWithPrivateDns" $true
+            foreach ($zone in @('blob', 'table')) {
+                Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.${zone}PrivateDnsZone" "/dns/$zone"
+            }
+            Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.enablePublicAccess" $true
+            Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.restrictPublicAccess" $false
+            $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture
+            $network.storage.publicNetworkAccess | Should -Be 'Enabled'
+            $network.storage.privateEndpoint | Should -BeFalse
+            $network.storage.serviceEndpointSubnetResourceIds.Count | Should -Be 0
+            (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).storage | Should -Be ''
+            $dns = Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture
+            $dns.blob | Should -Be ''
+            $dns.table | Should -Be ''
+            Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $fixture | Should -Be ''
+        }
+    }
+}
+
 Describe 'StorageQuotaManager' {
 BeforeAll {
     . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
@@ -506,10 +551,10 @@ Describe 'Function App deployment and form parity' {
         $infrastructureParameters = @(
             'namingConvention', 'namingResourceTypeCodes', 'functionAppNameOverride', 'storageAccountNameOverride',
             'storageEncryptionIdentityNameOverride', 'appServicePlanNameOverride', 'existingAppServicePlanResourceId',
-            'appServicePlanResourceGroupName', 'appServicePlanSku', 'zoneRedundant', 'powerShellVersion',
-            'functionAppDelegatedSubnetResourceId', 'functionAppNetworkingConfig', 'privateEndpointSubnetResourceIds',
+            'appServicePlanResourceGroupName', 'appServicePlanSku', 'powerShellVersion',
+            'functionAppDelegatedSubnetResourceId', 'infrastructureNetworkingConfig', 'privateEndpointSubnetResourceIds',
             'privateDnsZoneResourceIds', 'encryptionKeyVaultResourceId', 'keyManagementStorageAccounts',
-            'logAnalyticsWorkspaceResourceId', 'privateLinkScopeResourceId'
+            'logAnalyticsWorkspaceResourceId'
         )
     }
 

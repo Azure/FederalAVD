@@ -135,9 +135,9 @@ explicit resource-type `tags` bags; SQM does not add automatic host-pool parent 
 | `existingStorageQuotaManagerRoleDefinitionId` | `''` | Empty creates the custom quota role. Supply Storage Account Contributor's GUID or a fully qualified existing custom role ID to reuse a role. |
 | `storageQuotaManagerRoleNameOverride` | `''` | Tenant-unique display name for a new role; empty uses the Function App name. Ignored for existing roles. |
 | `timerSchedule` | `0 */15 * * * *` | Six-field NCRONTAB schedule in UTC. The form generates frequency, hours, days and minute offset. |
-| `functionAppNetworkingConfig` | `{}` | SHR's independent runtime-storage and app inbound access settings; default private endpoints with public access disabled. |
-| `functionAppDelegatedSubnetResourceId` | `''` | Outbound integration subnet, required to reach private runtime storage. |
-| `privateEndpointSubnetResourceIds` | `{}` | `sharedResources` subnet for selected private endpoints, separate from outbound integration. |
+| `infrastructureNetworkingConfig` | `{}` | SHR's independent runtime-storage and app inbound access settings; default private endpoints with public access disabled. |
+| `functionAppDelegatedSubnetResourceId` | `''` | Outbound integration subnet, required to reach private or subnet-restricted runtime storage. |
+| `privateEndpointSubnetResourceIds` | `{}` | Independent `storage` and `functionApp` subnet IDs; these may share a nondelegated subnet but must be separate from outbound integration. |
 | `privateDnsZoneResourceIds` | `{}` | Blob, Table and websites zone IDs; empty values require externally managed DNS. |
 | `keyManagementStorageAccounts` | `PlatformManaged` | `PlatformManaged`, `CustomerManaged`, or `CustomerManagedHSM` for runtime storage. |
 | `encryptionKeyVaultResourceId` | `''` | Existing Key Vault for runtime storage CMK. |
@@ -150,6 +150,24 @@ explicit resource-type `tags` bags; SQM does not add automatic host-pool parent 
 Outputs are `functionAppName`, `functionAppPrincipalId`, `identityType`,
 `storageQuotaManagerRoleDefinitionId`, `managedStorageResourceGroupIds`, `workbookId`, and
 `workbookUrl`. Workbook outputs are empty when it is not deployed.
+
+### Connectivity Form
+
+SQM uses the same connectivity controls and output contract as SHR. Function App public
+inbound access defaults to Off. When On, select operator subnets with existing Microsoft.Web
+service endpoints or all networks; app private endpoints are disabled without changing outbound
+integration or runtime Storage. Storage and app private endpoints have independent subnet and
+DNS selections.
+
+Outbound VNet integration is independently On or Off. When On, runtime Storage offers Public,
+Public restricted (service endpoints), or Private (private endpoints). Restricted Storage must
+include the outbound subnet with a compatible Storage service endpoint. When Off, Storage is
+Public and stale Storage endpoint, DNS, and subnet selections are suppressed. IP/CIDR and mixed
+advanced policies are configured through parameter files, as in SHR.
+
+Parameter files must use `infrastructureNetworkingConfig` and the `storage`/`functionApp`
+private endpoint subnet keys. The previous networking parameter and `sharedResources` key are
+not supported; export a new parameter file from the updated Template Spec form.
 
 The form preserves SHR's multi-select label defaults and user-confirmed checkbox defaults.
 The published Form View schema rejects these documented/runtime-supported shapes. Schema checks

@@ -1,6 +1,6 @@
 targetScope = 'subscription'
 
-import { functionAppPaasNetworkingType, sharedPrivateEndpointSubnetResourceIdsType, sessionHostReplacerPrivateDnsZoneResourceIdsType, resolveFunctionAppNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
+import { functionAppPaasNetworkingType, sessionHostReplacerPrivateDnsZoneResourceIdsType, resolveFunctionAppNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
 import { functionAppNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
 import { namingPolicy, namePattern } from '../../shared/modules/orchestration/naming/internal.bicep'
 
@@ -66,11 +66,17 @@ param zoneRedundant bool = false
 @description('Conditional. Existing delegated subnet for outbound VNet integration. Required for private runtime Storage; independent of inbound private endpoints and firewall allowlists.')
 param functionAppDelegatedSubnetResourceId string = ''
 
-@description('Optional. Independent runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access.')
-param functionAppNetworkingConfig functionAppPaasNetworkingType = {}
+@description('Optional. Runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access. Each family has independent IP and service-endpoint subnet lists.')
+param infrastructureNetworkingConfig functionAppPaasNetworkingType = {}
 
-@description('Conditional. Existing sharedResources subnet for selected private endpoints; separate from delegated outbound integration.')
-param privateEndpointSubnetResourceIds sharedPrivateEndpointSubnetResourceIdsType = {}
+@sealed()
+type replacerPrivateEndpointSubnetResourceIdsType = {
+  storage: string?
+  functionApp: string?
+}
+
+@description('Conditional. Independent existing storage and functionApp private endpoint subnet IDs. They may share a nondelegated subnet, but must be separate from outbound integration.')
+param privateEndpointSubnetResourceIds replacerPrivateEndpointSubnetResourceIdsType = {}
 
 @description('Optional. Blob, Table and websites private DNS zone IDs. Empty values require approved external DNS; Queue is not used by this timer-only add-on.')
 param privateDnsZoneResourceIds sessionHostReplacerPrivateDnsZoneResourceIdsType = {}
@@ -143,21 +149,32 @@ var appServicePlanName = !empty(existingAppServicePlanResourceId)
     }))
 var encryptionKeyName = namePattern('storageCmkKey', { identifier: applicationIdentifier })
 
-var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfig)
-var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess
+var resolvedNetworking = resolveFunctionAppNetworking(infrastructureNetworkingConfig)
+var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess == 'Disabled' && !storagePrivateEndpoint
+  ? fail('Runtime Storage with public access Disabled requires storage private endpoints. Enable infrastructureNetworkingConfig.storage.privateEndpoint or select an approved public Storage access policy.')
+  : resolvedNetworking.storage.publicNetworkAccess
 var storagePermittedIPs = resolvedNetworking.storage.permittedIPs
 var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
 var storageServiceEndpointSubnetResourceIds = storagePublicNetworkAccess == 'EnabledWithRestrictions' && !storagePrivateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(map(resolvedNetworking.storage.serviceEndpointSubnetResourceIds, id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
-  ? fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
+  ? fail('infrastructureNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
   : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
 var functionAppPublicNetworkAccess = resolvedNetworking.functionApp.publicNetworkAccess
 var functionAppPermittedIPs = resolvedNetworking.functionApp.permittedIPs
-var functionAppServiceEndpointSubnetResourceIds = resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
+var functionAppServiceEndpointSubnetResourceIds = functionAppPrivateEndpoint && functionAppPublicNetworkAccess == 'EnabledWithRestrictions' && !empty(resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds)
+  ? fail('Function App Microsoft.Web service-endpoint access restrictions cannot be combined with a Function App private endpoint. Disable the app private endpoint or use an approved IP-based parameter-file policy.')
+  : resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
 var functionAppPrivateEndpoint = resolvedNetworking.functionApp.privateEndpoint
-var sharedPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?sharedResources ?? '', storagePrivateEndpoint || functionAppPrivateEndpoint, 'sharedResources')
-var functionAppOutboundSubnetResourceId = storagePrivateEndpoint && empty(trim(functionAppDelegatedSubnetResourceId))
-  ? fail('functionAppDelegatedSubnetResourceId is required to reach private runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
-  : functionAppDelegatedSubnetResourceId
+var storagePrivateEndpointSubnetResourceId = storagePrivateEndpoint
+  ? requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?storage ?? '', true, 'storage')
+  : ''
+var functionAppPrivateEndpointSubnetResourceId = functionAppPrivateEndpoint
+  ? requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?functionApp ?? '', true, 'functionApp')
+  : ''
+var functionAppOutboundSubnetResourceId = (storagePrivateEndpoint || (storagePublicNetworkAccess == 'EnabledWithRestrictions' && !empty(resolvedNetworking.storage.serviceEndpointSubnetResourceIds))) && empty(trim(functionAppDelegatedSubnetResourceId))
+  ? fail('functionAppDelegatedSubnetResourceId is required to reach private or subnet-restricted runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
+  : !empty(trim(functionAppDelegatedSubnetResourceId)) && contains(map([storagePrivateEndpointSubnetResourceId, functionAppPrivateEndpointSubnetResourceId], id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
+    ? fail('Function outbound integration must use a separate delegated subnet from all selected private endpoints.')
+    : functionAppDelegatedSubnetResourceId
 
 module storageCmk '../../shared/modules/orchestration/customerManagedKeys/customerManagedKeys.bicep' = if (keyManagementStorageAccounts != 'PlatformManaged') {
   scope: resourceGroup(functionAppResourceGroupName)
@@ -238,8 +255,8 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
     functionAppPrivateEndpoint: functionAppPrivateEndpoint
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
-    storagePrivateEndpointSubnetResourceId: storagePrivateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
-    functionAppPrivateEndpointSubnetResourceId: functionAppPrivateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
+    storagePrivateEndpointSubnetResourceId: storagePrivateEndpointSubnetResourceId
+    functionAppPrivateEndpointSubnetResourceId: functionAppPrivateEndpointSubnetResourceId
     privateLinkScopeResourceId: privateLinkScopeResourceId
     powerShellVersion: powerShellVersion
     serverFarmId: !empty(existingAppServicePlanResourceId) ? existingAppServicePlanResourceId : hostingPlan!.outputs.hostingPlanId
