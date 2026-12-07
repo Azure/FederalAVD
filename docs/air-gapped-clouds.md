@@ -21,6 +21,16 @@ For an already deployed image-managed fleet, follow the
 [Monthly Image Operations operator's guide](monthly-image-operations.md) for low-to-high transfer,
 artifact refresh, builds, pilot validation, and an approval-gated production SHR rollout.
 
+## Storage Quota Manager Code Staging
+
+Storage Quota Manager now uses SHR's shared Function App infrastructure. Transfer its generated
+ARM template and Portal form, or the Bicep source, shared modules and `functions/run.ps1` when
+compiling inside the enclave. The script and host configuration are embedded in ARM; no public
+GitHub runbook URI or runtime Az module download is required. Verify Functions v4, PowerShell
+worker, plan SKU, runtime storage private DNS, identity and ARM Storage API availability inside
+the target enclave. This staging change alone does not establish air-gapped readiness. See the
+[SQM deployment guide](../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment).
+
 ## Choose the Image Path
 
 A custom image is not universally required. Choose the smallest path that meets the workload:

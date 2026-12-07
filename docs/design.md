@@ -1332,7 +1332,11 @@ The `cnv()` user-defined function maps each component name to its value, filters
 
 ### Add-on convention inference
 
-The three add-ons (Session Host Replacer, Session Hosts, Storage Quota Manager) infer the naming convention from the existing host pool name. They detect RT-last when the host pool name ends with -vdpool or -hp, and default to RT-first otherwise.
+Session Host Replacer and Session Hosts consume the shared naming convention. Their forms read
+the existing host pool's `hpNamingConvention` and `hpIdentifier` tags rather than inferring
+component order from the resource name. Storage Quota Manager is independent of host pools:
+its form uses shared CAF-aligned defaults and explicit naming controls. Its identifier defaults
+to the Function App resource group name, and it adds no automatic host-pool parent tags.
 
 ### Implementation location
 
@@ -1343,3 +1347,55 @@ standalone FSLogix storage imports the focused `fslogixNames` bundle.
 AVD Shared Services, Image Management and other deployment families consume the
 same canonical library and convention. See the
 [location and bundle contract](../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
+
+## Storage Quota Manager Function App
+
+SQM uses the same subscription-scoped shared Function App composition as Session Host Replacer:
+shared naming and networking resolution, independently scoped new/existing App Service Plan,
+caller-owned storage CMK provisioning, runtime storage and app identity, optional Application
+Insights/AMPLS, and embedded native timer-function code. This keeps infrastructure options and
+security defaults aligned without duplicating orchestration under the add-on.
+
+Only quota operations use ARM; the Functions host still needs runtime Blob storage connectivity
+and Blob Data Owner. Networking applies to runtime storage, not the monitored Azure Files shares.
+The app identity may be system-assigned or an existing same-region UAI. A default custom role
+grants only storage account read, share read/write and file-service usage read. Operators can
+instead select Storage Account Contributor or an existing custom role. The selected role is
+assigned separately to each target storage RG; runtime Blob rights are unchanged. Azure share
+write permits share creation/other property updates, so capacity-only behavior is enforced by
+the runtime, not by field-level RBAC. It needs no Graph permissions or SHR operation-state
+Table role. The entry enables Blob/Table endpoints without Queue, matching SHR.
+SHR's session-host lifecycle configuration and replacement workbook are intentionally not reused.
+
+`storageResourceGroupIds` is a required explicit allowlist of equal targets (1-20 RG IDs), not a
+primary-plus-additional model. One deduplicated array drives runtime discovery, RG assignments
+and the new custom role's assignable scopes. The hosting RG is independent. Targets may span
+subscriptions in one tenant/cloud; separate tenants/clouds or scaling policies require separate,
+nonoverlapping controllers. Group failures are isolated, then the invocation reports failure
+after checking remaining groups. Large inventories should be partitioned to respect the
+ten-minute host timeout; process termination/timeouts can prevent later groups from running.
+
+Versioned `SQM:` JSON records use the existing Functions Information/worker trace path to
+Application Insights. Optional per-share observations plus always-on confirmed changes and
+group/run status support workbook aggregation by full resource ID. Trace telemetry is excluded
+from host sampling, but ingestion limits/caps/network failures still apply. Show observation age
+and partial coverage; approximate share statistics are not live account/billing usage. No SDK,
+custom table or extra runtime telemetry endpoint is introduced.
+
+The optional quota/usage workbook defaults on when a workspace is selected. It is owned by the
+Function App resource group, uses a deterministic GUID per app, and exposes resource ID and
+cloud-specific Portal URL outputs. Its display name includes the app name for discovery in
+Azure Monitor. The configured target allowlist populates the RG selector even before ingestion;
+an observation-based account selector provides further drill-down. All queries use only the
+selected workspace's AppTraces, restricted to this controller's component ID and target allowlist.
+Repeated event deliveries are collapsed before quota-change counts or share aggregation; no
+Application Insights resource queries or telemetry unions are used. Usage totals select the latest
+observation per share, and hourly trends select the latest per share per hour. Missing observations
+are not zero-filled. This avoids inflated totals without claiming complete inventory or preventing
+duplicate ingestion costs. Workbook readers require workspace query access separately from the
+runtime's storage-management role.
+
+Code is embedded during compilation; deployment does not fetch external function code or download
+Az modules at runtime. Functions, PowerShell worker, plan SKU, ARM API and DNS support still require
+target-cloud validation. Existing share cooldown metadata remains authoritative.
+See the [SQM deployment guide](../deployments/add-ons/storageQuotaManager/README.md).

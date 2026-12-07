@@ -676,7 +676,7 @@ Automatically monitors and increases Azure Files Premium file share quotas for F
 - Monitors all file shares in a specified storage resource group
 - Smart tiered scaling: 100GB increments for shares <500GB, 500GB increments for larger shares
 - Automatic discovery of storage configuration
-- Configurable timer schedule (default: every 60 minutes)
+- Configurable timer schedule (default: every 15 minutes)
 - Application Insights integration for monitoring
 - Support for private endpoints and customer-managed encryption
 

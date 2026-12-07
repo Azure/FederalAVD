@@ -583,7 +583,7 @@ equivalent resource-type-last settings preserve the existing network names. Expl
 resource group, VNet and subnet names are not rewritten; see the
 [Networking parameter reference](../deployments/networking/README.md#namingconvention).
 
-> **Important for add-ons:** The Session Host Replacer, Session Hosts, and Storage Quota Manager add-ons infer RT-first/RT-last from the existing host pool name. They detect RT-last by checking whether the host pool name ends with `-vdpool` or `-hp`. They will default to RT-first for any other pattern.
+> **Important for add-ons:** Session Host Replacer and Session Hosts read `hpNamingConvention` and `hpIdentifier` from the associated host pool; they do not infer component order from the resource name. Storage Quota Manager uses the same shared naming framework independently of host pools, with shared defaults and explicit naming controls.
 
 ---
 
@@ -787,15 +787,15 @@ resource-group name, which in turn changes its scope hash.
 
 ## Add-on naming
 
-The add-ons are deployed **after** the host pool exists. Session Host Replacer and Storage Quota Manager accept the same `namingConvention`, `identifier`, and `namingResourceTypeCodes` parameters as the host pool, so passing the same values produces consistent names across the entire deployment.
+Host-pool-specific add-ons are deployed **after** the host pool exists. Storage Quota Manager can be deployed independently. Session Host Replacer and Storage Quota Manager accept the same `namingConvention`, `identifier`, and `namingResourceTypeCodes` parameters as the host pool; SQM does not read or require a host-pool association.
 
 ### Portal deployments
 
-When deploying from the Portal, the *Advanced* step pre-populates `namingConvention` and `identifier` from tags on the host pool and its resource group (`hpNamingConvention`, `hpIdentifier`). If the host pool tag is absent, the *Advanced* step surfaces override fields so you can provide explicit names.
+For host-pool-specific add-ons, the *Advanced* step pre-populates naming from `hpNamingConvention` and `hpIdentifier` tags. If the host pool tag is absent, override fields let you provide explicit names. SQM instead uses the shared default convention, with independent identifier, abbreviation, and resource-name override controls.
 
 ### Parameter file / CLI deployments
 
-Pass the same `namingConvention` object and `identifier` value used in the host pool deployment. If the host pool was deployed with the default CAF convention, omit both parameters — the add-on defaults produce CAF-aligned names automatically.
+For host-pool-specific add-ons, pass the same `namingConvention` object and `identifier` used in the host pool deployment. For SQM, supply the convention and identifier appropriate to the shared Function App infrastructure. Omit `namingConvention` to use shared CAF-aligned defaults; SQM's empty identifier defaults to its Function App resource group name.
 
 ### Override parameters
 

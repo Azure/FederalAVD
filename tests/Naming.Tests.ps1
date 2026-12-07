@@ -277,7 +277,7 @@ Describe 'Shared naming and module metadata contracts' {
         @{ Path = 'deployments\imageBuild\imageBuild.bicep'; Functions = @('imageBuildRunId', 'namePattern') }
         @{ Path = 'deployments\hostpoolPoc\hostpoolPoc.bicep'; Functions = @('resourceName') }
         @{ Path = 'deployments\add-ons\avdAlerts\main.bicep'; Functions = @('resourceName') }
-        @{ Path = 'deployments\add-ons\storageQuotaManager\main.bicep'; Functions = @('resourceName') }
+        @{ Path = 'deployments\add-ons\storageQuotaManager\main.bicep'; Functions = @('functionAppNames', 'resourceNameForType') }
         @{ Path = 'deployments\add-ons\updateRouteTableWithM365Routes\main.bicep'; Functions = @('resourceName') }
         @{ Path = 'deployments\automatedHostPools\modules\controlPlane.bicep'; Functions = @('privateEndpointName') }
         @{ Path = 'deployments\hostpools\modules\control-plane\controlPlane.bicep'; Functions = @('privateEndpointName') }
@@ -645,7 +645,7 @@ Describe 'Shared naming and module metadata contracts' {
         $lines = @(
             "targetScope = 'local'"
             "import { namingPolicy, osDiskNamePattern, resourceName, namePattern } from '../../deployments/shared/modules/orchestration/naming/internal.bicep'"
-            "import { sharedServicesNames, imageManagementNames } from '../../deployments/shared/modules/orchestration/naming/naming.bicep'"
+            "import { sharedServicesNames, imageManagementNames, functionAppNames } from '../../deployments/shared/modules/orchestration/naming/naming.bicep'"
             'var changedPolicy = namingPolicy'
             'var namingConvention = {}'
             "var regionAbbr = 'va'"
@@ -686,12 +686,13 @@ Describe 'Shared naming and module metadata contracts' {
         $lines += "var helperDefault = $($helperMatch.Groups[1].Value)"
         $explicitHelperExpression = $helperMatch.Groups[1].Value -replace '\buserAssignedIdentityName\b', "'explicit-helper'"
         $lines += "var helperExplicit = $explicitHelperExpression"
-        foreach ($name in @('avdAlerts', 'storageQuotaManager', 'updateRouteTableWithM365Routes')) {
+        foreach ($name in @('avdAlerts', 'updateRouteTableWithM365Routes')) {
             $source = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\add-ons\$name\main.bicep") -Raw
             $match = [regex]::Matches($source, "(?m)^var automationAccountName = !empty\(automationAccountNameOverride\)\r?\n  \? automationAccountNameOverride\r?\n  : ([^\r\n]+)")
             $match.Count | Should -Be 1
             $lines += "var $name = $($match[0].Groups[1].Value)"
         }
+        $lines += "var storageQuotaManager = functionAppNames(namingConvention, '`${identifier}-sqm', union(context, { resourceGroupName: 'quota-rg' }), {}).functionAppName"
         $lines += "output encodedResults string = base64(string({ changedPolicy: changedPolicy, sharedServices: sharedServices, imageManagement: imageManagement, networking: networking, imageBuild: imageBuild, osDisks: osDisks, customOsDisks: customOsDisks, helperDefault: helperDefault, helperExplicit: helperExplicit, avdAlerts: avdAlerts, storageQuotaManager: storageQuotaManager, updateRouteTableWithM365Routes: updateRouteTableWithM365Routes }))"
         $fixture = Join-Path $copyRoot 'tests\fixtures\propagation.bicep'
         New-Item -ItemType Directory -Path (Split-Path -Parent $fixture) -Force | Out-Null
@@ -703,7 +704,7 @@ Describe 'Shared naming and module metadata contracts' {
         $names.imageManagement.value | Should -Be 'rg-desktop-image-management-va'
         $names.networking.value | Should -Be 'ng-desktop-va'
         $names.avdAlerts.value | Should -Be 'aa-desktop-alerts-va'
-        $names.storageQuotaManager.value | Should -Be 'aa-sqm-finance-va'
+        $names.storageQuotaManager.value | Should -Match '^fa-desktop-finance-sqm-[a-z0-9]{6}-va$'
         $names.updateRouteTableWithM365Routes.value | Should -Be 'aa-urt-abc123-va'
         $names.imageBuild.value | Should -Be 'dev-image-abc123'
         ($names.osDisks.value -join ',') | Should -Be 'host01-systemdisk,host02-systemdisk'
@@ -756,7 +757,7 @@ Describe 'Portal naming without resource-name previews' {
         @{ Directory = 'imageManagement'; Output = 'namingConvention' }
         @{ Directory = 'add-ons\sessionHostReplacer'; Output = 'namingConvention' }
         @{ Directory = 'add-ons\avdAlerts'; Output = 'automationAccountNameOverride' }
-        @{ Directory = 'add-ons\storageQuotaManager'; Output = 'automationAccountNameOverride' }
+        @{ Directory = 'add-ons\storageQuotaManager'; Output = 'namingConvention' }
     ) {
         param($Directory, $Output)
 

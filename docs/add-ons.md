@@ -117,7 +117,7 @@ their VM lifecycle. See [Choose a Host Pool Management Approach](host-pool-manag
 
 ### Deploy when using Azure Files for FSLogix
 
-- **Storage Quota Manager** — Prevents outages caused by share quota exhaustion. Azure Files Premium shares have a fixed provisioned quota; the runbook expands it automatically.
+- **Storage Quota Manager** - Uses a timer-triggered Function App to adjust supported Azure Files SMB share capacity quotas and prevent quota exhaustion.
 
 ### Deploy when force-tunneling internet traffic
 
@@ -126,6 +126,12 @@ their VM lifecycle. See [Choose a Host Pool Management Approach](host-pool-manag
 ---
 
 ## Zero Trust Alignment
+
+Storage Quota Manager and Session Host Replacer use the shared Function App framework, not
+Automation Accounts. Their runtime storage and app inbound networking have independent controls,
+with private connectivity by default. Private runtime storage requires outbound VNet integration
+and DNS. SQM's quota operations use ARM only; Functions host coordination uses separate runtime
+Blob storage. See [Storage Quota Manager](storage-quota-manager.md) for the full deployment contract.
 
 Each Automation Account add-on is designed to the same Zero Trust baseline as the core FederalAVD deployment:
 
