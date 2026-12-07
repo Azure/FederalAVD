@@ -853,8 +853,6 @@ var backupPrivateDnsZoneResourceId = backupPrivateDnsZoneIntegration && backupCr
   ? fail('azureBackupPrivateDnsZoneResourceId is required when creating a Backup private endpoint.')
   : azureBackupPrivateDnsZoneResourceId
 var blobPrivateDnsZoneResourceId = azureBlobPrivateDnsZoneResourceId
-var filePrivateDnsZoneResourceId = azureFilesPrivateDnsZoneResourceId
-var vaultPrivateDnsZoneResourceId = azureKeyVaultPrivateDnsZoneResourceId
 var queuePrivateDnsZoneResourceId = azureQueuePrivateDnsZoneResourceId
 
 module sharedMonitoring '../shared/modules/orchestration/monitoring/monitoring.bicep' = if (deploySharedMonitoring) {
@@ -903,7 +901,7 @@ module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep
     virtualMachineAdminUserName: virtualMachineAdminUserName
     keyVaultPrivateEndpoint: keyVaultPrivateEndpoint
     keyVaultPrivateEndpointSubnetResourceId: keyVaultPrivateEndpointSubnet
-    vaultPrivateDnsZoneResourceId: vaultPrivateDnsZoneResourceId
+    vaultPrivateDnsZoneResourceId: azureKeyVaultPrivateDnsZoneResourceId
     privateEndpointNameConv: naming.privateEndpointNameConv
     privateEndpointNICNameConv: naming.privateEndpointNICNameConv
     keyVaultPublicNetworkAccess: keyVaultPublicNetworkAccess
@@ -1035,7 +1033,7 @@ var hostPoolVmTemplate = {
 
 // Conditional Host Resource Group Tags
 
-var scalingPlanSchedulesCustom = [
+var scalingPlanSchedules = [
   for schedule in scalingPlanPooledSchedules: {
     name: string(schedule.name)
     daysOfWeek: schedule.daysOfWeek
@@ -1089,8 +1087,6 @@ var scalingPlanSchedulesCustom = [
     offPeakLoadBalancingAlgorithm: schedule.?offPeakLoadBalancingAlgorithm ?? 'DepthFirst'
   }
 ]
-
-var scalingPlanSchedules = scalingPlanSchedulesCustom
 
 var scalingPlanPersonalSchedulesCustom = [
   for schedule in scalingPlanPersonalSchedules: {
@@ -1236,7 +1232,6 @@ var naming = hostPoolNames(effectiveNamingConvention, hpBaseName, {
 var effectiveControlPlaneResourceGroup = naming.resourceGroupControlPlane
 var effectiveHostsResourceGroup = naming.resourceGroupHosts
 var effectiveStorageResourceGroup = naming.resourceGroupStorage
-var effectiveOperationsResourceGroup = naming.resourceGroupOperations
 
 // ============================================================================
 // Derived Variables
@@ -1552,7 +1547,7 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     // RG name, which may not exist if no inline KV or Recovery Services vault is being deployed.
     resourceGroupSecurity: !empty(effectiveEncryptionKeyVaultResourceId)
       ? split(effectiveEncryptionKeyVaultResourceId, '/')[4]
-      : effectiveOperationsResourceGroup
+      : naming.resourceGroupOperations
     resourceGroupStorage: effectiveStorageResourceGroup
     tags: tags
     userAssignedIdentityNameConv: naming.userAssignedIdentityNameConv
@@ -1719,7 +1714,7 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
   params: {
     activeDirectoryConnection: existingSharedActiveDirectoryConnection
     appUpdateUserAssignedIdentityResourceId: fslogixAppUpdateUserAssignedIdentityResourceId
-    filePrivateDnsZoneResourceId: filePrivateDnsZoneResourceId
+    filePrivateDnsZoneResourceId: azureFilesPrivateDnsZoneResourceId
     deploymentUserAssignedIdentityClientId: createDeploymentVm
       ? deploymentHelper!.outputs.deploymentUserAssignedIdentityClientId
       : ''

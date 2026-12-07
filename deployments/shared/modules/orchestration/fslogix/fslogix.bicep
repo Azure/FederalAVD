@@ -265,6 +265,7 @@ module azureFiles 'modules/azureFiles.bicep' = if (storageSolution == 'AzureFile
     storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
     storagePublicNetworkAccess: storagePublicNetworkAccess
     softDeleteRetentionDays: fslogixSoftDeleteRetentionDays
+    enableProfileBackup: !empty(recoveryServicesVaultResourceId)
   }
 }
 

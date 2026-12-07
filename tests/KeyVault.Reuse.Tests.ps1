@@ -297,7 +297,7 @@ Describe 'Combined new AVD vault' {
         $template.outputs.keyVaultUri.value | Should -Match "parameters\('createKeyVault'\)"
     }
 
-    It 'wires combined names in every creating solution' -ForEach @(
+    It 'wires combined names and solution-specific vault outputs' -ForEach @(
         @{ Entry = 'hostpools/hostpool'; CredentialsId = 'existingCredentialsKeyVaultResourceId'; EncryptionId = 'existingEncryptionKeyVaultResourceId' }
         @{ Entry = 'automatedHostPools/automatedHostPool'; CredentialsId = 'credentialsKeyVaultResourceId'; EncryptionId = 'existingSharedEncryptionKeyVaultResourceId' }
         @{ Entry = 'sharedServices/sharedServices'; CredentialsId = 'existingSecretsKeyVaultResourceId'; EncryptionId = 'existingEncryptionKeyVaultResourceId' }
@@ -307,8 +307,18 @@ Describe 'Combined new AVD vault' {
         $entrySource | Should -Match 'param keyVaultNameOverride string'
         $entrySource | Should -Not -Match 'secretsKeyVaultNameOverride|encryptionKeyVaultNameOverride'
         $entrySource | Should -Match 'var keyVaultDeployment = resolveKeyVaultDeployment\('
-        $entrySource | Should -Match ([regex]::Escape("selectKeyVaultResourceId($CredentialsId, createdKeyVaultResourceId)"))
-        $entrySource | Should -Match ([regex]::Escape("selectKeyVaultResourceId($EncryptionId, createdKeyVaultResourceId)"))
+        if ($Entry -eq 'sharedServices/sharedServices') {
+            $entrySource | Should -Match 'output keyVaultResourceId string = createdKeyVaultResourceId'
+            $entrySource | Should -Not -Match 'selectKeyVaultResourceId\('
+            $entryTemplate = Get-Content (Join-Path $repoRoot "deployments/$Entry.json") -Raw | ConvertFrom-Json
+            $entryTemplate.outputs.keyVaultResourceId.value | Should -BeExactly "[if(variables('createKeyVault'), reference('keyVault').outputs.keyVaultResourceId.value, '')]"
+            foreach ($outputName in @('secretsKeyVaultName', 'secretsKeyVaultResourceId', 'encryptionKeyVaultName', 'encryptionKeyVaultResourceId', 'encryptionKeyVaultUri')) {
+                $entryTemplate.outputs.PSObject.Properties.Name | Should -Not -Contain $outputName
+            }
+        } else {
+            $entrySource | Should -Match ([regex]::Escape("selectKeyVaultResourceId($CredentialsId, createdKeyVaultResourceId)"))
+            $entrySource | Should -Match ([regex]::Escape("selectKeyVaultResourceId($EncryptionId, createdKeyVaultResourceId)"))
+        }
         $entrySource | Should -Not -Match 'createSecretsKeyVault|createEncryptionKeyVault|deploySharedSecretsKeyVault|deploySharedEncryptionKeyVault|deploySharedKeyVaults|secretsKeyVaultRetentionInDays|encryptionKeyVaultRetentionInDays'
         $entrySource | Should -Not -Match 'sharedKeyVaultNameSecrets|sharedKeyVaultNameEncryption|var newKeyVaultName'
     }

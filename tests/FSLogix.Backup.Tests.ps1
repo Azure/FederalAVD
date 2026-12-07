@@ -352,6 +352,73 @@ Describe 'FSLogix Storage backup Portal choices' {
     }
 }
 
+Describe 'FSLogix backup shared-key requirements' {
+    BeforeAll {
+        $testDirectory = Join-Path ([IO.Path]::GetTempPath()) ('FederalAVD-BackupSharedKey-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $testDirectory -ErrorAction Stop | Out-Null
+        $filesSource = Get-Content (Join-Path $repoRoot 'deployments\shared\modules\orchestration\fslogix\modules\azureFiles.bicep') -Raw
+        $parentSource = Get-Content (Join-Path $repoRoot 'deployments\shared\modules\orchestration\fslogix\fslogix.bicep') -Raw
+        $keyExpression = [regex]::Match($filesSource, '(?m)^\s+allowSharedKeyAccess: ([^\r\n]+)').Groups[1].Value
+        $backupExpression = [regex]::Match($parentSource, '(?m)^\s+enableProfileBackup: ([^\r\n]+)').Groups[1].Value
+        if (-not $keyExpression -or -not $backupExpression) { throw 'Missing shared-key or backup enablement expression.' }
+        $lines = @("targetScope = 'local'", 'var evaluations = {')
+        $cases = @()
+        foreach ($identity in @('EntraId', 'ActiveDirectoryDomainServices', 'EntraDomainServices', 'EntraKerberos-Hybrid', 'EntraKerberos-CloudOnly')) {
+            foreach ($vaultId in @('', '/subscriptions/test/resourceGroups/backup/providers/Microsoft.RecoveryServices/vaults/profiles')) {
+                foreach ($role in @('Profile', 'Office')) {
+                    $caseName = 'case{0}' -f $cases.Count
+                    $boundBackup = $backupExpression.Replace('recoveryServicesVaultResourceId', "'$vaultId'")
+                    $expression = $keyExpression.Replace('identitySolution', "'$identity'").
+                        Replace('enableProfileBackup', "($boundBackup)").Replace('account.roleName', "'$role'")
+                    $lines += "  ${caseName}: ($expression)"
+                    $cases += @{
+                        Name = $caseName
+                        Identity = $identity
+                        Backup = -not [string]::IsNullOrEmpty($vaultId)
+                        Role = $role
+                        Expected = $identity -eq 'EntraId' -or ($vaultId -ne '' -and $role -eq 'Profile')
+                    }
+                }
+            }
+        }
+        $lines += '}', 'output encodedResults string = base64(string(evaluations))'
+        $fixture = Join-Path $testDirectory 'shared-key.bicep'
+        [IO.File]::WriteAllLines($fixture, $lines)
+        $evaluations = Invoke-TestNamingVectors -TemplateFile $fixture
+    }
+
+    AfterAll {
+        if ($testDirectory -and (Test-Path -LiteralPath $testDirectory)) {
+            Remove-Item -LiteralPath $testDirectory -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'evaluates all identity, backup, and account-role combinations without broadening Office access' {
+        $cases.Count | Should -Be 20
+        foreach ($case in $cases) {
+            $actual = $evaluations.($case.Name).value
+            $actual | Should -BeOfType ([bool])
+            $actual | Should -Be $case.Expected -Because "identity=$($case.Identity), backup=$($case.Backup), role=$($case.Role)"
+        }
+    }
+
+    It 'embeds the backup-derived Profile key exception in <Entry>' -TestCases @(
+        @{ Entry = 'deployments\add-ons\fslogixStorage\main.json'; Module = 'fslogix' }
+        @{ Entry = 'deployments\hostpools\hostpool.json'; Module = 'fslogix' }
+        @{ Entry = 'deployments\automatedHostPools\automatedHostPool.json'; Module = 'fslogixStorage' }
+        @{ Entry = 'deployments\hostpoolPoc\hostpoolPoc.json'; Module = 'fslogix' }
+    ) {
+        param($Entry, $Module)
+        $entryTemplate = Get-Content -LiteralPath (Join-Path $repoRoot $Entry) -Raw | ConvertFrom-Json -Depth 100
+        $files = $entryTemplate.resources.$Module.properties.template.resources.azureFiles.properties
+        $files.parameters.enableProfileBackup.value |
+            Should -BeExactly "[not(empty(parameters('recoveryServicesVaultResourceId')))]"
+        $files.template.parameters.enableProfileBackup.defaultValue | Should -BeFalse
+        $files.template.resources.storageAccounts.properties.parameters.allowSharedKeyAccess.value |
+            Should -BeExactly "[or(equals(parameters('identitySolution'), 'EntraId'), and(parameters('enableProfileBackup'), equals(variables('accountConfigurations')[copyIndex()].roleName, 'Profile')))]"
+    }
+}
+
 Describe 'FSLogix profile-only expanded backup enrollment' {
     BeforeAll {
         $testDirectory = Join-Path ([IO.Path]::GetTempPath()) ('FederalAVD-FSLogixBackup-' + [guid]::NewGuid().ToString('N'))

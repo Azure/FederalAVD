@@ -588,13 +588,11 @@ var resolvedNetworking = resolveFunctionAppNetworking(infrastructureNetworkingCo
 var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess == 'Disabled' && !storagePrivateEndpoint
   ? fail('Runtime Storage with public access Disabled requires storage private endpoints. Enable infrastructureNetworkingConfig.storage.privateEndpoint or select an approved public Storage access policy.')
   : resolvedNetworking.storage.publicNetworkAccess
-var storagePermittedIPs = resolvedNetworking.storage.permittedIPs
 var storageServiceEndpointSubnetResourceIds = storagePublicNetworkAccess == 'EnabledWithRestrictions' && !storagePrivateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(map(resolvedNetworking.storage.serviceEndpointSubnetResourceIds, id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
   ? fail('infrastructureNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
   : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
 var storagePrivateEndpoint = resolvedNetworking.storage.privateEndpoint
 var functionAppPublicNetworkAccess = resolvedNetworking.functionApp.publicNetworkAccess
-var functionAppPermittedIPs = resolvedNetworking.functionApp.permittedIPs
 var functionAppServiceEndpointSubnetResourceIds = functionAppPrivateEndpoint && functionAppPublicNetworkAccess == 'EnabledWithRestrictions' && !empty(resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds)
   ? fail('Function App Microsoft.Web service-endpoint access restrictions cannot be combined with a Function App private endpoint. Disable the app private endpoint or use an approved IP-based parameter-file policy.')
   : resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
@@ -665,9 +663,6 @@ var appServicePlanName = !empty(existingAppServicePlanResourceId)
     : resourceNameForType(effectiveNamingConvention, 'Microsoft.Web/serverfarms', namingPolicy.identifiers.sessionHostReplacer, union(namingContext, {
       resourceGroupName: aspResourceGroupName
     }))
-var privateEndpointNameConv = naming.privateEndpointNameConv
-var privateEndpointNICNameConv = naming.privateEndpointNICNameConv
-
 // Enterprise workbook - one deterministic workbook per selected Log Analytics workspace.
 // The guarded fallbacks keep expressions valid when monitoring and workbook deployment are disabled.
 var workbookSubscriptionId = !empty(logAnalyticsWorkspaceResourceId)
@@ -678,9 +673,6 @@ var workbookResourceGroupName = !empty(logAnalyticsWorkspaceResourceId)
   : functionAppResourceGroupName
 var workbookName = guid(toLower(logAnalyticsWorkspaceResourceId), 'session-host-replacer-workbook')
 
-var functionAppName = naming.functionAppName
-var appInsightsName = naming.applicationInsightsName
-var storageAccountName = naming.storageAccountName
 var storageEncryptionIdentityName = naming.storageEncryptionIdentityName
 var templateSpecNameFinal = !empty(sessionHostTemplateSpecResourceId)
   ? last(split(sessionHostTemplateSpecResourceId, '/'))
@@ -981,7 +973,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
   scope: resourceGroup(functionAppResourceGroupName)
   params: {
     location: location
-    applicationInsightsName: appInsightsName
+    applicationInsightsName: naming.applicationInsightsName
     blobPrivateDnsZoneResourceId: blobPrivateDnsZoneResourceId
     websitesPrivateDnsZoneResourceId: websitesPrivateDnsZoneResourceId
     tablePrivateDnsZoneResourceId: tablePrivateDnsZoneResourceId
@@ -1214,27 +1206,27 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
       ]
     )
     functionAppDelegatedSubnetResourceId: functionAppOutboundSubnetResourceId
-    functionAppName: functionAppName
+    functionAppName: naming.functionAppName
     functionAppUserAssignedIdentityResourceId: sessionHostReplacerUserAssignedIdentityResourceId
     hostPoolResourceId: hostPoolResourceId
     keyManagementStorageAccounts: keyManagementStorageAccounts
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
     storagePrivateEndpoint: storagePrivateEndpoint
     functionAppPrivateEndpoint: functionAppPrivateEndpoint
-    privateEndpointNameConv: privateEndpointNameConv
-    privateEndpointNICNameConv: privateEndpointNICNameConv
+    privateEndpointNameConv: naming.privateEndpointNameConv
+    privateEndpointNICNameConv: naming.privateEndpointNICNameConv
     storagePrivateEndpointSubnetResourceId: storagePrivateEndpointSubnetResourceId
     functionAppPrivateEndpointSubnetResourceId: functionAppPrivateEndpointSubnetResourceId
     privateLinkScopeResourceId: azureMonitorPrivateLinkScopeResourceId
     powerShellVersion: powerShellVersion
     serverFarmId: !empty(existingAppServicePlanResourceId) ? existingAppServicePlanResourceId : hostingPlan!.outputs.hostingPlanId
-    storageAccountName: storageAccountName
+    storageAccountName: naming.storageAccountName
     storageAccountRoleDefinitionIds: [
       '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3' // Storage Table Data Contributor (for deployment state management)
     ]
     storageEncryptionIdentityName: storageEncryptionIdentityName
-    storagePermittedIPs: storagePermittedIPs
-    functionAppPermittedIPs: functionAppPermittedIPs
+    storagePermittedIPs: resolvedNetworking.storage.permittedIPs
+    functionAppPermittedIPs: resolvedNetworking.functionApp.permittedIPs
     storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
     functionAppServiceEndpointSubnetResourceIds: functionAppServiceEndpointSubnetResourceIds
     storagePublicNetworkAccess: storagePublicNetworkAccess

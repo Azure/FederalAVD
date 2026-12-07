@@ -41,21 +41,24 @@ distinction between automated and directly managed session-host initialization.
 
 ### FSLogix SKU availability in the Portal
 
-For newly deployed Azure Files, the form queries the selected subscription's Storage SKU
-inventory and checks the session-host region, not the AVD control-plane region. Choices must
-match the account kind, tier, billing model, and redundancy, and have no location restriction
-covering the target region. Restrictions without location values are conservatively blocked.
-Office checks resolve inherited Profile tier, billing, and redundancy before selecting a SKU.
+Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
+checks for newly deployed FSLogix storage. The checks use the session-host subscription and region,
+not the AVD control-plane region. Available SKUs must match the account kind, tier, billing model,
+and redundancy. Location restrictions covering the host region, or restrictions without location
+values, block the SKU. Office checks resolve inherited Profile tier, billing, and redundancy first.
 
-Redundancy dropdowns list only supported choices. Zonal hosts still default to ZRS when it is
-available; otherwise an available SKU is selected. Invalid Office inheritance requires an
-explicit new choice. Loading, empty, or failed inventory cannot silently select Legacy billing:
-the required selectors and existing quota-field validation prevent submission.
-Existing storage and Azure NetApp Files bypass these Azure Files SKU checks.
+Redundancy selectors show only available choices. Zonal hosts default to ZRS when available;
+otherwise an available SKU is selected. Invalid Office inheritance requires an explicit choice.
+Loading, empty, or failed inventory cannot silently switch billing to Legacy; required selectors
+and existing quota-field validation block submission.
+
+Existing storage and Azure NetApp Files bypass these Azure Files SKU checks. Personal host pools,
+available only in the standard solution, also bypass these checks.
 
 This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
-deployments must verify availability separately. Publish an updated Template Spec and smoke-test
-the User Profiles step, region/tier/billing changes, and Office inheritance in the live Portal.
+deployments must verify availability separately.
+
+See also: [Standard host-pool SKU availability](../hostpools/README.md#fslogix-sku-availability-in-the-portal).
 
 The shared Azure Files Recovery Services vault retains the flat host-pool networking contract:
 `backupPublicNetworkAccess` independently accepts Disabled (default) or Enabled. The form emits

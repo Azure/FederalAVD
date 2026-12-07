@@ -2384,7 +2384,10 @@ Describe 'Session Host Replacer Application Insights isolation' {
         Get-Content -LiteralPath $namingPath -Raw |
             Should -Match "applicationInsightsName: resourceNameForType\(convention, 'Microsoft\.Insights/components', identifier, context\)"
         Get-Content -LiteralPath $bicepPath -Raw |
-            Should -Match 'var appInsightsName = naming.applicationInsightsName'
+            Should -Match 'applicationInsightsName: naming\.applicationInsightsName'
+        $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
+        $template.resources.functionApp.properties.parameters.applicationInsightsName.value |
+            Should -BeExactly "[variables('naming').applicationInsightsName]"
         $policy = Get-TestNamingPolicy
         $policy.patterns.functionInsightsOverride | Should -BeNullOrEmpty
     }

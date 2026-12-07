@@ -363,6 +363,12 @@ count only after storage, policy, and role assignments complete.
 
 ### Azure Files Snapshot Backup
 
+Azure Files backup and restore [require storage account key access](https://learn.microsoft.com/en-us/azure/backup/azure-file-share-support-matrix#supported-storage-accounts).
+The shared FSLogix implementation enables it on protected Profile accounts regardless of identity
+solution, for both full host-pool deployments and this add-on. User SMB authentication is unchanged;
+Office accounts retain their identity-based key-access setting and are not enrolled in backup.
+An enforced policy denying shared-key access requires an approved exception before enabling backup.
+
 On **Zero Trust Configuration > Monitoring and Recovery**, choose:
 
 | Portal choice | Behavior |

@@ -1,8 +1,8 @@
 BeforeDiscovery {
     $presetForms = @(
-        @{ Folder = 'sharedServices'; Entry = 'sharedServices'; Step = 'operations'; Section = 'permittedIPsSection'; Subnets = 'keyVaultServiceEndpointSubnets'; SubnetOutput = 'keyVaultServiceEndpointSubnetResourceIds'; IPOutput = 'permittedIPs'; ModeOutput = 'keyVaultPublicNetworkAccess'; PrivateOutput = 'privateEndpoint' }
-        @{ Folder = 'imageManagement'; Entry = 'imageManagement'; Step = 'storageAccounts'; Section = 'paasConnectivity'; Subnets = 'serviceEndpointSubnets'; SubnetOutput = 'storageServiceEndpointSubnetResourceIds'; IPOutput = 'storagePermittedIPs'; ModeOutput = 'storagePublicNetworkAccess'; PrivateOutput = '' }
-        @{ Folder = 'add-ons\fslogixStorage'; Entry = 'main'; Step = 'zeroTrust'; Section = 'storageServiceEndpointAccess'; Subnets = 'storageServiceEndpointSubnets'; SubnetOutput = 'storageServiceEndpointSubnetResourceIds'; IPOutput = 'storagePermittedIPs'; ModeOutput = 'storagePublicNetworkAccess'; PrivateOutput = 'storagePrivateEndpoint' }
+        @{ Folder = 'sharedServices'; Entry = 'sharedServices'; Step = 'operations'; Section = 'permittedIPsSection'; Subnets = 'keyVaultServiceEndpointSubnets'; SubnetOutput = 'keyVaultServiceEndpointSubnetResourceIds'; IPOutput = 'permittedIPs'; ModeOutput = 'keyVaultPublicNetworkAccess'; PrivateOutput = 'privateEndpoint'; PublicControl = 'paasPublicNetworkAccess'; PrivateControl = 'keyVaultPrivateEndpoint' }
+        @{ Folder = 'imageManagement'; Entry = 'imageManagement'; Step = 'storageAccounts'; Section = 'paasConnectivity'; Subnets = 'serviceEndpointSubnets'; SubnetOutput = 'storageServiceEndpointSubnetResourceIds'; IPOutput = 'storagePermittedIPs'; ModeOutput = 'storagePublicNetworkAccess'; PrivateOutput = ''; PublicControl = 'paasPublicNetworkAccess'; PrivateControl = 'storagePrivateEndpoint' }
+        @{ Folder = 'add-ons\fslogixStorage'; Entry = 'main'; Step = 'zeroTrust'; Section = 'storageServiceEndpointAccess'; Subnets = 'storageServiceEndpointSubnets'; SubnetOutput = 'storageServiceEndpointSubnetResourceIds'; IPOutput = 'storagePermittedIPs'; ModeOutput = 'storagePublicNetworkAccess'; PrivateOutput = 'storagePrivateEndpoint'; PublicControl = 'storagePublicNetworkAccess'; PrivateControl = 'storagePrivateEndpoint' }
     )
 }
 
@@ -39,19 +39,19 @@ Describe 'Simple networking presets: <Folder>' -ForEach $presetForms {
         Set-CuiValue $state "steps('$Step').$Section.scenario" 'Restricted'
     }
 
-    It 'has exactly three presets and no independent firewall, endpoint or IP-grid controls' {
+    It 'keeps the secure default and exposes independent endpoint controls only in Custom' {
         $choice = $sectionControl.elements | Where-Object name -eq scenario
         $choice.defaultValue | Should -Be 'Private connectivity'
-        $choice.constraints.allowedValues.value | Should -Be @('Private', 'Restricted', 'Public')
-        ($choice.constraints.allowedValues | Where-Object value -eq Public).description | Should -Match 'not recommended'
-        foreach ($name in @('permittedIPs', 'storagePermittedIPs', 'functionAppPermittedIPs',
-            'functionAppPrivateEndpointPermittedIPs', 'paasPublicNetworkAccess', 'storagePublicNetworkAccess',
-            'functionAppPublicNetworkAccess', 'keyVaultPrivateEndpoint', 'storagePrivateEndpoint', 'functionAppPrivateEndpoint',
-            'enableVnetIntegration', 'backupPublicNetworkAccess', 'backupPrivateEndpoint')) {
-            $controls.name | Should -Not -Contain $name
+        $choice.constraints.allowedValues.value | Should -Be @('Private', 'Restricted', 'Public', 'Custom')
+        ($choice.constraints.allowedValues | Where-Object value -eq Public).description | Should -Match 'Public access from all networks'
+        foreach ($name in @($PublicControl, $PrivateControl)) {
+            $control = $controls | Where-Object name -eq $name
+            $control | Should -Not -BeNullOrEmpty
+            foreach ($scenario in @('Private', 'Restricted', 'Public', 'Custom')) {
+                Set-CuiValue $state "steps('$Step').$Section.scenario" $scenario
+                Invoke-CuiExpression $control.visible $state | Should -Be ($scenario -eq 'Custom')
+            }
         }
-        ($sectionControl.elements | Where-Object name -eq advancedNetworkingInfo).options.text |
-            Should -Match 'parameter file.*before the first deployment'
     }
 
     It 'maps every output to an existing public template parameter' {
@@ -69,37 +69,25 @@ Describe 'Simple networking presets: <Folder>' -ForEach $presetForms {
         }
     }
 
-    It 'emits only preset-specific networking and ignores stale removed controls' {
+    It 'emits preset-specific networking and ignores stale Custom endpoint overrides' {
         foreach ($scenario in @('Private', 'Restricted', 'Public')) {
             Set-CuiValue $state "steps('$Step').$Section.scenario" $scenario
             $mode = switch ($scenario) { Private { 'Disabled' }; Restricted { 'EnabledWithRestrictions' }; Public { 'Enabled' } }
-            foreach ($name in @('permittedIPs', 'storagePermittedIPs', 'functionAppPermittedIPs')) {
-                Set-CuiValue $state "steps('$Step').$Section.$name" @(@{ ipAddress = '203.0.113.1'; value = '203.0.113.1' })
-            }
-            foreach ($name in @('paasPublicNetworkAccess', 'storagePublicNetworkAccess', 'functionAppPublicNetworkAccess')) {
-                Set-CuiValue $state "steps('$Step').$Section.$name" 'Enabled'
-            }
-            if ($Folder -eq 'add-ons\sessionHostReplacer') {
-                $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $state -PortalLambdaScope
-                foreach ($family in @('storage', 'functionApp')) {
-                    $network[$family].publicNetworkAccess |
-                        Should -Be $(if ($family -eq 'functionApp' -and $scenario -eq 'Restricted') { 'Disabled' } else { $mode })
-                    $network[$family].privateEndpoint | Should -Be ($scenario -eq 'Private')
-                    $network[$family].permittedIPs.Count | Should -Be 0
-                }
+            Set-CuiValue $state "steps('$Step').$Section.$IPOutput" @(@{ ipAddress = '203.0.113.1'; value = '203.0.113.1' }, @{ ipAddress = ''; value = '' })
+            Set-CuiValue $state "steps('$Step').$Section.$PublicControl" 'Enabled'
+            Set-CuiValue $state "steps('$Step').$Section.$PrivateControl" $true
+            Set-CuiValue $state "steps('$Step').$Section.$Subnets" @('/subnets/explicit', '')
+            Invoke-CuiExpression $outputs[$ModeOutput] $state | Should -Be $mode
+            (Invoke-CuiExpression $outputs[$IPOutput] $state) -join ',' |
+                Should -Be $(if ($scenario -eq 'Restricted') { '203.0.113.1' } else { '' })
+            if ($PrivateOutput) {
+                Invoke-CuiExpression $outputs[$PrivateOutput] $state | Should -Be ($scenario -eq 'Private')
             } else {
-                Set-CuiValue $state "steps('$Step').$Section.$Subnets" @('/subnets/explicit', '')
-                Invoke-CuiExpression $outputs[$ModeOutput] $state | Should -Be $mode
-                (Invoke-CuiExpression $outputs[$IPOutput] $state).Count | Should -Be 0
-                if ($PrivateOutput) {
-                    Invoke-CuiExpression $outputs[$PrivateOutput] $state | Should -Be ($scenario -eq 'Private')
-                } else {
-                    Invoke-CuiExpression $outputs.storageNetworkAccess $state |
-                        Should -Be $(switch ($scenario) { Private { 'PrivateEndpoint' }; Restricted { 'ServiceEndpoint' }; Public { 'PublicEndpoint' } })
-                }
-                (Invoke-CuiExpression $outputs[$SubnetOutput] $state) -join ',' |
-                    Should -Be $(if ($scenario -eq 'Restricted') { '/subnets/explicit' } else { '' })
+                Invoke-CuiExpression $outputs.storageNetworkAccess $state |
+                    Should -Be $(if ($scenario -eq 'Private') { 'PrivateEndpoint' } else { 'PublicEndpoint' })
             }
+            (Invoke-CuiExpression $outputs[$SubnetOutput] $state) -join ',' |
+                Should -Be $(if ($scenario -eq 'Restricted') { '/subnets/explicit' } else { '' })
         }
     }
 
@@ -113,10 +101,9 @@ Describe 'Simple networking presets: <Folder>' -ForEach $presetForms {
         }
     }
 
-    It 'does not reference removed controls or Custom networking branches' {
+    It 'references only existing controls in networking expressions and outputs' {
         $networkText = ConvertTo-Json -InputObject $stepControl -Depth 100
         $outputText = ConvertTo-Json -InputObject $outputs -Depth 100
-        ($networkText + $outputText) | Should -Not -Match "\.scenario, 'Custom'|\.(?:storagePermittedIPs|functionAppPermittedIPs|functionAppPrivateEndpointPermittedIPs|permittedIPs)[),.]"
         $knownReferences = @{}
         function Add-ControlReferences($Elements, $Prefix) {
             foreach ($element in $Elements) {
@@ -141,29 +128,35 @@ Describe 'Simple networking presets: <Folder>' -ForEach $presetForms {
 }
 
 Describe 'Preset-specific service requirements' {
-    It 'keeps Shared Services Backup separate with only Private and Public choices' {
+    It 'keeps Shared Services Backup separate with Private and Public presets plus Custom' {
         $form = Get-Content (Join-Path $repoRoot 'deployments\sharedServices\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
         $step = $form.view.properties.steps | Where-Object name -eq operations
         $section = $step.elements | Where-Object name -eq backupNetworking
-        ($section.elements | Where-Object name -eq scenario).constraints.allowedValues.value | Should -Be @('Private', 'Public')
-        foreach ($scenario in @('Private', 'Public')) {
-            $state = @{ operations = @{ resources = @{ deployFSLogixBackupVault = $true }; backupNetworking = @{ scenario = $scenario } } }
-            Invoke-CuiExpression $form.view.outputs.parameters.backupPrivateEndpoint $state | Should -Be ($scenario -eq 'Private')
-            Invoke-CuiExpression $form.view.outputs.parameters.backupPublicNetworkAccess $state |
-                Should -Be $(if ($scenario -eq 'Private') { 'Disabled' } else { 'Enabled' })
+        ($section.elements | Where-Object name -eq scenario).constraints.allowedValues.value | Should -Be @('Private', 'Public', 'Custom')
+        foreach ($scenario in @('Private', 'Public', 'Custom')) {
+            foreach ($privateEndpoint in @($false, $true)) {
+                foreach ($publicAccess in @('Disabled', 'Enabled')) {
+                    $state = @{ operations = @{ resources = @{ deployFSLogixBackupVault = $true }; backupNetworking = @{ scenario = $scenario; backupPrivateEndpoint = $privateEndpoint; backupPublicNetworkAccess = $publicAccess } } }
+                    Invoke-CuiExpression $form.view.outputs.parameters.backupPrivateEndpoint $state |
+                        Should -Be $(if ($scenario -eq 'Custom') { $privateEndpoint } else { $scenario -eq 'Private' })
+                    Invoke-CuiExpression $form.view.outputs.parameters.backupPublicNetworkAccess $state |
+                        Should -Be $(if ($scenario -eq 'Custom') { $publicAccess } elseif ($scenario -eq 'Private') { 'Disabled' } else { 'Enabled' })
+                }
+            }
         }
     }
 
     It 'limits Replacer Storage choices to Public when outbound integration is Off' {
         $form = Get-Content (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
-        $step = $form.view.properties.steps | Where-Object name -eq infrastructure
-        $integration = ($step.elements | Where-Object name -eq outboundAccess).elements | Where-Object name -eq enableVnetIntegration
+        $step = $form.view.properties.steps | Where-Object name -eq networking
+        $integration = $step.elements | Where-Object name -eq enableVnetIntegration
         $scenario = ($step.elements | Where-Object name -eq storageServiceEndpointAccess).elements | Where-Object name -eq scenario
+        $integration.type | Should -Be 'Microsoft.Common.CheckBox'
+        $integration.defaultValue | Should -BeTrue
         foreach ($enabled in @($true, $false)) {
             $state = @{}
             Set-ShrFormNetworking $state -StorageMode Disabled -Integration $enabled
-            Set-CuiValue $state "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" '/subnets/outbound'
-            $integration.constraints.allowedValues.value | Should -Be @($true, $false)
+            Set-CuiValue $state "steps('networking').outboundAccess.functionAppOutboundSubnet" '/subnets/outbound'
             $options = @(Invoke-CuiExpression $scenario.constraints.allowedValues $state)
             ($options.value -join ',') | Should -Be $(if ($enabled) { 'Public,Restricted,Private' } else { 'Public' })
             Invoke-CuiExpression $form.view.outputs.parameters.functionAppDelegatedSubnetResourceId $state |

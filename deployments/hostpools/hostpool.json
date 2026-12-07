@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "2471674378429925855"
+      "templateHash": "8179443237723901859"
     }
   },
   "definitions": {
@@ -3445,39 +3445,39 @@
   "variables": {
     "copy": [
       {
-        "name": "scalingPlanSchedulesCustom",
+        "name": "scalingPlanSchedules",
         "count": "[length(parameters('scalingPlanPooledSchedules'))]",
         "input": {
-          "name": "[string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].name)]",
-          "daysOfWeek": "[parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].daysOfWeek]",
+          "name": "[string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].name)]",
+          "daysOfWeek": "[parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].daysOfWeek]",
           "rampUpStartTime": {
-            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpStartTime), ':')[0]))]",
-            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpStartTime), ':')[1]))]"
+            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpStartTime), ':')[0]))]",
+            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpStartTime), ':')[1]))]"
           },
           "peakStartTime": {
-            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].peakStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].peakStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].peakStartTime), ':')[0]))]",
-            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].peakStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].peakStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].peakStartTime), ':')[1]))]"
+            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].peakStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].peakStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].peakStartTime), ':')[0]))]",
+            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].peakStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].peakStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].peakStartTime), ':')[1]))]"
           },
           "rampDownStartTime": {
-            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownStartTime), ':')[0]))]",
-            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownStartTime), ':')[1]))]"
+            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownStartTime), ':')[0]))]",
+            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownStartTime), ':')[1]))]"
           },
           "offPeakStartTime": {
-            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].offPeakStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].offPeakStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].offPeakStartTime), ':')[0]))]",
-            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].offPeakStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].offPeakStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].offPeakStartTime), ':')[1]))]"
+            "hour": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].offPeakStartTime), ':')[0]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].offPeakStartTime), ':')[0])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].offPeakStartTime), ':')[0]))]",
+            "minute": "[if(equals(first(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].offPeakStartTime), ':')[1]), '0'), int(last(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].offPeakStartTime), ':')[1])), int(split(string(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].offPeakStartTime), ':')[1]))]"
           },
-          "rampUpLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampUpLoadBalancingAlgorithm'), 'BreadthFirst')]",
-          "rampUpMinimumHostsPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpMinimumHostsPct)]",
-          "rampUpCapacityThresholdPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampUpCapacityThresholdPct)]",
-          "peakLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'peakLoadBalancingAlgorithm'), 'BreadthFirst')]",
-          "rampDownLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampDownLoadBalancingAlgorithm'), 'DepthFirst')]",
-          "rampDownMinimumHostsPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownMinimumHostsPct)]",
-          "rampDownCapacityThresholdPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownCapacityThresholdPct)]",
-          "rampDownForceLogoffUsers": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampDownForceLogoffUsers'), false())]",
-          "rampDownWaitTimeMinutes": "[if(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampDownForceLogoffUsers'), false()), if(empty(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampDownWaitTimeMinutes'), '')), 30, int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownWaitTimeMinutes)), 0)]",
-          "rampDownNotificationMessage": "[if(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampDownForceLogoffUsers'), false()), if(empty(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampDownNotificationMessage'), '')), 'Save your work and sign out. This session host is being removed by autoscale.', parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')].rampDownNotificationMessage), null())]",
-          "rampDownStopHostsWhen": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'rampDownStopHostsWhen'), 'ZeroSessions')]",
-          "offPeakLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedulesCustom')], 'offPeakLoadBalancingAlgorithm'), 'DepthFirst')]"
+          "rampUpLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampUpLoadBalancingAlgorithm'), 'BreadthFirst')]",
+          "rampUpMinimumHostsPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpMinimumHostsPct)]",
+          "rampUpCapacityThresholdPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampUpCapacityThresholdPct)]",
+          "peakLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'peakLoadBalancingAlgorithm'), 'BreadthFirst')]",
+          "rampDownLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampDownLoadBalancingAlgorithm'), 'DepthFirst')]",
+          "rampDownMinimumHostsPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownMinimumHostsPct)]",
+          "rampDownCapacityThresholdPct": "[int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownCapacityThresholdPct)]",
+          "rampDownForceLogoffUsers": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampDownForceLogoffUsers'), false())]",
+          "rampDownWaitTimeMinutes": "[if(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampDownForceLogoffUsers'), false()), if(empty(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampDownWaitTimeMinutes'), '')), 30, int(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownWaitTimeMinutes)), 0)]",
+          "rampDownNotificationMessage": "[if(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampDownForceLogoffUsers'), false()), if(empty(coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampDownNotificationMessage'), '')), 'Save your work and sign out. This session host is being removed by autoscale.', parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')].rampDownNotificationMessage), null())]",
+          "rampDownStopHostsWhen": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'rampDownStopHostsWhen'), 'ZeroSessions')]",
+          "offPeakLoadBalancingAlgorithm": "[coalesce(tryGet(parameters('scalingPlanPooledSchedules')[copyIndex('scalingPlanSchedules')], 'offPeakLoadBalancingAlgorithm'), 'DepthFirst')]"
         }
       },
       {
@@ -3550,8 +3550,6 @@
     },
     "backupPrivateDnsZoneResourceId": "[if(and(and(and(parameters('backupPrivateDnsZoneIntegration'), variables('backupCreated')), parameters('backupPrivateEndpoint')), empty(trim(parameters('azureBackupPrivateDnsZoneResourceId')))), fail('azureBackupPrivateDnsZoneResourceId is required when creating a Backup private endpoint.'), parameters('azureBackupPrivateDnsZoneResourceId'))]",
     "blobPrivateDnsZoneResourceId": "[parameters('azureBlobPrivateDnsZoneResourceId')]",
-    "filePrivateDnsZoneResourceId": "[parameters('azureFilesPrivateDnsZoneResourceId')]",
-    "vaultPrivateDnsZoneResourceId": "[parameters('azureKeyVaultPrivateDnsZoneResourceId')]",
     "queuePrivateDnsZoneResourceId": "[parameters('azureQueuePrivateDnsZoneResourceId')]",
     "hostPoolPrivateLinkPrivateRoutes": "[if(equals(parameters('avdPrivateLinkPrivateRoutes'), 'None'), 'None', 'HostPool')]",
     "effectiveControlPlaneSubscription": "[if(empty(parameters('controlPlaneSubscriptionId')), subscription().subscriptionId, parameters('controlPlaneSubscriptionId'))]",
@@ -3579,7 +3577,6 @@
       "minimumMemoryGB": "[if(equals(parameters('memoryGB'), 0), null(), parameters('memoryGB'))]",
       "dynamicMemoryConfig": false
     },
-    "scalingPlanSchedules": "[variables('scalingPlanSchedulesCustom')]",
     "pooledScalingScheduleNames": "[map(variables('scalingPlanSchedules'), lambda('schedule', toLower(lambdaVariables('schedule').name)))]",
     "pooledScalingScheduleDays": "[flatten(map(variables('scalingPlanSchedules'), lambda('schedule', lambdaVariables('schedule').daysOfWeek)))]",
     "pooledScalingSchedulesAreValid": "[if(or(or(not(parameters('deployScalingPlan')), contains(parameters('hostPoolType'), 'Personal')), and(and(not(empty(variables('scalingPlanSchedules'))), equals(length(variables('pooledScalingScheduleNames')), length(union(variables('pooledScalingScheduleNames'), variables('pooledScalingScheduleNames'))))), equals(length(variables('pooledScalingScheduleDays')), length(union(variables('pooledScalingScheduleDays'), variables('pooledScalingScheduleDays')))))), true(), fail('Pooled scaling requires at least one schedule, unique schedule names, and each day assigned to no more than one schedule.'))]",
@@ -3603,7 +3600,6 @@
     "effectiveControlPlaneResourceGroup": "[variables('naming').resourceGroupControlPlane]",
     "effectiveHostsResourceGroup": "[variables('naming').resourceGroupHosts]",
     "effectiveStorageResourceGroup": "[variables('naming').resourceGroupStorage]",
-    "effectiveOperationsResourceGroup": "[variables('naming').resourceGroupOperations]",
     "hostsResourceGroupIdTag": {
       "hostsResourceGroupId": "[format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, variables('effectiveHostsResourceGroup'))]"
     },
@@ -5412,7 +5408,7 @@
             "value": "[variables('keyVaultPrivateEndpointSubnet')]"
           },
           "vaultPrivateDnsZoneResourceId": {
-            "value": "[variables('vaultPrivateDnsZoneResourceId')]"
+            "value": "[parameters('azureKeyVaultPrivateDnsZoneResourceId')]"
           },
           "privateEndpointNameConv": {
             "value": "[variables('naming').privateEndpointNameConv]"
@@ -9663,7 +9659,7 @@
           "resourceGroupHosts": {
             "value": "[variables('effectiveHostsResourceGroup')]"
           },
-          "resourceGroupSecurity": "[if(not(empty(__bicep.selectKeyVaultResourceId(parameters('existingEncryptionKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')))), createObject('value', split(__bicep.selectKeyVaultResourceId(parameters('existingEncryptionKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[4]), createObject('value', variables('effectiveOperationsResourceGroup')))]",
+          "resourceGroupSecurity": "[if(not(empty(__bicep.selectKeyVaultResourceId(parameters('existingEncryptionKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')))), createObject('value', split(__bicep.selectKeyVaultResourceId(parameters('existingEncryptionKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[4]), createObject('value', variables('naming').resourceGroupOperations))]",
           "resourceGroupStorage": {
             "value": "[variables('effectiveStorageResourceGroup')]"
           },
@@ -15472,7 +15468,7 @@
             "value": "[parameters('fslogixAppUpdateUserAssignedIdentityResourceId')]"
           },
           "filePrivateDnsZoneResourceId": {
-            "value": "[variables('filePrivateDnsZoneResourceId')]"
+            "value": "[parameters('azureFilesPrivateDnsZoneResourceId')]"
           },
           "deploymentUserAssignedIdentityClientId": "[if(variables('createDeploymentVm'), createObject('value', reference('deploymentHelper').outputs.deploymentUserAssignedIdentityClientId.value), createObject('value', ''))]",
           "deploymentVirtualMachineName": "[if(variables('createDeploymentVm'), createObject('value', reference('deploymentHelper').outputs.virtualMachineName.value), createObject('value', ''))]",
@@ -15623,7 +15619,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "7256615312422191164"
+              "templateHash": "9863073882636563613"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group."
@@ -17265,6 +17261,9 @@
                   },
                   "softDeleteRetentionDays": {
                     "value": "[parameters('fslogixSoftDeleteRetentionDays')]"
+                  },
+                  "enableProfileBackup": {
+                    "value": "[not(empty(parameters('recoveryServicesVaultResourceId')))]"
                   }
                 },
                 "template": {
@@ -17275,7 +17274,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "1887562870277401745"
+                      "templateHash": "3550851840355277128"
                     },
                     "name": "FSLogix Azure Files orchestration",
                     "description": "Creates indexed storage accounts, SMB shares, optional private endpoints, administrator RBAC, and identity-dependent configuration through an existing deployment helper VM."
@@ -17573,6 +17572,13 @@
                       "type": "string",
                       "metadata": {
                         "description": "Required. Selected session-host or SMB identity mode used to choose domain, Entra, and storage configuration paths."
+                      }
+                    },
+                    "enableProfileBackup": {
+                      "type": "bool",
+                      "defaultValue": false,
+                      "metadata": {
+                        "description": "Optional. Enables shared-key access on Profile accounts for Azure Files backup."
                       }
                     },
                     "keyManagementStorageAccounts": {
@@ -17915,7 +17921,9 @@
                             "value": "[union(variables('parentResourceTags'), coalesce(tryGet(parameters('tags'), 'Microsoft.Storage/storageAccounts'), createObject()))]"
                           },
                           "allowedCopyScope": "[if(parameters('storagePrivateEndpoint'), createObject('value', 'PrivateLink'), createObject('value', 'AAD'))]",
-                          "allowSharedKeyAccess": "[if(equals(parameters('identitySolution'), 'EntraId'), createObject('value', true()), createObject('value', false()))]",
+                          "allowSharedKeyAccess": {
+                            "value": "[or(equals(parameters('identitySolution'), 'EntraId'), and(parameters('enableProfileBackup'), equals(variables('accountConfigurations')[copyIndex()].roleName, 'Profile')))]"
+                          },
                           "supportsHttpsTrafficOnly": {
                             "value": true
                           },

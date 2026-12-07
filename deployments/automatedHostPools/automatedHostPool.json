@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "1200211922919015606"
+      "templateHash": "17282487744880180009"
     }
   },
   "definitions": {
@@ -16069,7 +16069,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "7256615312422191164"
+              "templateHash": "9863073882636563613"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group."
@@ -17711,6 +17711,9 @@
                   },
                   "softDeleteRetentionDays": {
                     "value": "[parameters('fslogixSoftDeleteRetentionDays')]"
+                  },
+                  "enableProfileBackup": {
+                    "value": "[not(empty(parameters('recoveryServicesVaultResourceId')))]"
                   }
                 },
                 "template": {
@@ -17721,7 +17724,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "1887562870277401745"
+                      "templateHash": "3550851840355277128"
                     },
                     "name": "FSLogix Azure Files orchestration",
                     "description": "Creates indexed storage accounts, SMB shares, optional private endpoints, administrator RBAC, and identity-dependent configuration through an existing deployment helper VM."
@@ -18019,6 +18022,13 @@
                       "type": "string",
                       "metadata": {
                         "description": "Required. Selected session-host or SMB identity mode used to choose domain, Entra, and storage configuration paths."
+                      }
+                    },
+                    "enableProfileBackup": {
+                      "type": "bool",
+                      "defaultValue": false,
+                      "metadata": {
+                        "description": "Optional. Enables shared-key access on Profile accounts for Azure Files backup."
                       }
                     },
                     "keyManagementStorageAccounts": {
@@ -18361,7 +18371,9 @@
                             "value": "[union(variables('parentResourceTags'), coalesce(tryGet(parameters('tags'), 'Microsoft.Storage/storageAccounts'), createObject()))]"
                           },
                           "allowedCopyScope": "[if(parameters('storagePrivateEndpoint'), createObject('value', 'PrivateLink'), createObject('value', 'AAD'))]",
-                          "allowSharedKeyAccess": "[if(equals(parameters('identitySolution'), 'EntraId'), createObject('value', true()), createObject('value', false()))]",
+                          "allowSharedKeyAccess": {
+                            "value": "[or(equals(parameters('identitySolution'), 'EntraId'), and(parameters('enableProfileBackup'), equals(variables('accountConfigurations')[copyIndex()].roleName, 'Profile')))]"
+                          },
                           "supportsHttpsTrafficOnly": {
                             "value": true
                           },

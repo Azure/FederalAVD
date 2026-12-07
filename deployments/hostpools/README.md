@@ -58,20 +58,24 @@ deployment with the complete form and production parameters.
 
 ## FSLogix SKU availability in the Portal
 
-The standard and [automated host-pool forms](../automatedHostPools/README.md#fslogix-sku-availability-in-the-portal)
-use matching Azure Files SKU checks. For newly deployed storage, the form queries the session-host
-subscription's Storage inventory and checks the session-host region, account kind, tier, billing,
-redundancy, and location restrictions. Office checks resolve inherited Profile settings first.
+Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
+checks for newly deployed FSLogix storage. The checks use the session-host subscription and region,
+not the AVD control-plane region. Available SKUs must match the account kind, tier, billing model,
+and redundancy. Location restrictions covering the host region, or restrictions without location
+values, block the SKU. Office checks resolve inherited Profile tier, billing, and redundancy first.
 
 Redundancy selectors show only available choices. Zonal hosts default to ZRS when available;
 otherwise an available SKU is selected. Invalid Office inheritance requires an explicit choice.
-Missing inventory cannot silently switch billing to Legacy; required selectors and existing
-quota-field validation block submission. Existing storage, NetApp, and personal host pools
-bypass these checks. ARM/PowerShell defaults and deployment parameter contracts are unchanged.
+Loading, empty, or failed inventory cannot silently switch billing to Legacy; required selectors
+and existing quota-field validation block submission.
+
+Existing storage and Azure NetApp Files bypass these Azure Files SKU checks. Personal host pools,
+available only in the standard solution, also bypass these checks.
 
 This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
-deployments must verify availability separately. Publish the updated Template Spec and smoke-test
-User Profiles, subscription/region/tier/billing changes, and Office inheritance in the live Portal.
+deployments must verify availability separately.
+
+See also: [Automated host-pool SKU availability](../automatedHostPools/README.md#fslogix-sku-availability-in-the-portal).
 
 ## Desktop and application-group friendly names
 

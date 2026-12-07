@@ -35,6 +35,8 @@ param fileShares string[]
 param hostPoolResourceId string = ''
 @description('Required. Selected session-host or SMB identity mode used to choose domain, Entra, and storage configuration paths.')
 param identitySolution string
+@description('Optional. Enables shared-key access on Profile accounts for Azure Files backup.')
+param enableProfileBackup bool = false
 @description('Required. Storage encryption mode; PlatformManaged omits customer-managed key configuration.')
 param keyManagementStorageAccounts string
 @description('Required. Azure region for the resources deployed by this module.')
@@ -236,7 +238,7 @@ module storageAccounts '../../../resourceModules/storage/storageAccounts/deploy.
       skuName: account.configuration.skuName
       tags: union(parentResourceTags, tags[?'Microsoft.Storage/storageAccounts'] ?? {})
       allowedCopyScope: storagePrivateEndpoint ? 'PrivateLink' : 'AAD'
-      allowSharedKeyAccess: identitySolution == 'EntraId' ? true : false
+      allowSharedKeyAccess: identitySolution == 'EntraId' || (enableProfileBackup && account.roleName == 'Profile')
       supportsHttpsTrafficOnly: true
       minimumTlsVersion: 'TLS1_2'
       requireInfrastructureEncryption: true
