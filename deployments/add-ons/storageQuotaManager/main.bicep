@@ -78,7 +78,7 @@ type replacerPrivateEndpointSubnetResourceIdsType = {
 @description('Conditional. Independent existing storage and functionApp private endpoint subnet IDs. They may share a nondelegated subnet, but must be separate from outbound integration.')
 param privateEndpointSubnetResourceIds replacerPrivateEndpointSubnetResourceIdsType = {}
 
-@description('Optional. Blob, Table and websites private DNS zone IDs. Empty values require approved external DNS; Queue is not used by this timer-only add-on.')
+@description('Optional. Blob and websites private DNS zone IDs. Empty values require approved external DNS; Queue and Table are not used by this timer-only add-on.')
 param privateDnsZoneResourceIds sessionHostReplacerPrivateDnsZoneResourceIdsType = {}
 
 @description('Conditional. Existing encryption Key Vault resource ID when customer-managed runtime Storage encryption is selected.')
@@ -207,12 +207,11 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
     location: location
     applicationInsightsName: naming.applicationInsightsName
     blobPrivateDnsZoneResourceId: privateDnsZoneResourceIds.?blob ?? ''
-    tablePrivateDnsZoneResourceId: privateDnsZoneResourceIds.?table ?? ''
     websitesPrivateDnsZoneResourceId: privateDnsZoneResourceIds.?websites ?? ''
     enableApplicationInsights: !empty(logAnalyticsWorkspaceResourceId)
     enableFunctionAppDiagnosticSettings: false
     enableQueueStorage: false
-    enableTableStorage: true
+    enableTableStorage: false
     encryptionKeyName: encryptionKeyName
     encryptionKeyVaultResourceId: encryptionKeyVaultResourceId
     functionAppAppSettings: [

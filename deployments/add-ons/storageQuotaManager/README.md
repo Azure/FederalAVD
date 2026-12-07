@@ -38,7 +38,7 @@ Quota management does not enroll shares in backup; Office backup exclusion remai
 - Existing resource group in the deployment subscription for the Function App and runtime storage
 - A compatible Windows App Service Plan in the Function App region, or permission to create one
 - For default private connectivity: separate delegated outbound integration and private endpoint
-  subnets, plus Blob, Table and websites private DNS resolution
+  subnets, plus Blob and websites private DNS resolution
 - One or more resource groups containing supported FSLogix Azure Files storage accounts (see [Supported accounts and limits](#supported-accounts-and-limits))
 - Target cloud support for Microsoft.Storage API `2024-01-01`; provisioned v2 also requires the service usage endpoint and the selected SKU in the target region
 - Permissions for subscription-scoped deployments and resource-group-scoped resources/RBAC
@@ -138,7 +138,7 @@ explicit resource-type `tags` bags; SQM does not add automatic host-pool parent 
 | `infrastructureNetworkingConfig` | `{}` | SHR's independent runtime-storage and app inbound access settings; default private endpoints with public access disabled. |
 | `functionAppDelegatedSubnetResourceId` | `''` | Outbound integration subnet, required to reach private or subnet-restricted runtime storage. |
 | `privateEndpointSubnetResourceIds` | `{}` | Independent `storage` and `functionApp` subnet IDs; these may share a nondelegated subnet but must be separate from outbound integration. |
-| `privateDnsZoneResourceIds` | `{}` | Blob, Table and websites zone IDs; empty values require externally managed DNS. |
+| `privateDnsZoneResourceIds` | `{}` | Blob and websites zone IDs; empty values require externally managed DNS. Table is not used. |
 | `keyManagementStorageAccounts` | `PlatformManaged` | `PlatformManaged`, `CustomerManaged`, or `CustomerManagedHSM` for runtime storage. |
 | `encryptionKeyVaultResourceId` | `''` | Existing Key Vault for runtime storage CMK. |
 | `logAnalyticsWorkspaceResourceId` | `''` | Workspace for Application Insights; empty disables monitoring. The form enables monitoring by default. |
@@ -151,18 +151,41 @@ Outputs are `functionAppName`, `functionAppPrincipalId`, `identityType`,
 `storageQuotaManagerRoleDefinitionId`, `managedStorageResourceGroupIds`, `workbookId`, and
 `workbookUrl`. Workbook outputs are empty when it is not deployed.
 
+### Deployment Form
+
+**Deployment Basics** selects the deployment subscription, then the **Storage Quota Manager
+Resource Group** for the Function App and its supporting resources, followed by its region.
+**Storage Quotas** starts with the monitored **Storage Resource Groups**, then configures
+quota-management permissions, schedule, and identity. The deployment group and monitored
+groups remain independent.
+
 ### Connectivity Form
 
-SQM uses the same connectivity controls and output contract as SHR. Function App public
-inbound access defaults to Off. When On, select operator subnets with existing Microsoft.Web
+SQM uses the same connectivity flow and output contract as SHR, except SQM omits Table DNS.
+The dedicated **Networking** page follows **Infrastructure**, separating network access from
+Storage encryption. It starts with **Enable public access** (unchecked) and **Enable virtual
+network integration** (checked), followed by **Virtual Network**, **Inbound Access**,
+**Outbound Access**, and **Connected Storage Network Access** sections. Binary settings use
+checkboxes; scope and Storage access choices use descriptive dropdowns.
+Function App public inbound access defaults to Off. When On, select operator subnets under
+**Inbound Access** with existing Microsoft.Web
 service endpoints or all networks; app private endpoints are disabled without changing outbound
 integration or runtime Storage. Storage and app private endpoints have independent subnet and
-DNS selections.
+DNS selections within one shared placement VNet.
 
-Outbound VNet integration is independently On or Off. When On, runtime Storage offers Public,
+One top-level virtual network integration checkbox controls outbound integration. There is no
+second outbound toggle. The Virtual Network and Outbound Access sections appear when it is On.
+Select one same-region VNet for the delegated outbound subnet
+and all app and runtime Storage private endpoints. Service-endpoint allowlists remain
+subscription-wide and can include approved sources from other VNets; response transforms do
+not eliminate API paging, so incomplete-inventory warnings remain.
+When On, runtime Storage offers Public,
 Public restricted (service endpoints), or Private (private endpoints). Restricted Storage must
 include the outbound subnet with a compatible Storage service endpoint. When Off, Storage is
-Public and stale Storage endpoint, DNS, and subnet selections are suppressed. IP/CIDR and mixed
+Public and stale Storage endpoint, DNS, and subnet selections are suppressed. App private
+endpoint placement and DNS are also suppressed while integration is Off. Routine app access
+guidance is in tooltips and required dropdown validation replaces duplicate empty-selection
+messages. IP/CIDR and mixed
 advanced policies are configured through parameter files, as in SHR.
 
 Parameter files must use `infrastructureNetworkingConfig` and the `storage`/`functionApp`
@@ -182,7 +205,7 @@ its defaults. Static checks do not prove live Portal rendering or deployment acc
 | --- | --- |
 | **Function App** | Windows PowerShell Functions v4 runtime and system-assigned or existing user-assigned identity |
 | **App Service Plan** | Caller-owned new or existing plan, scoped independently like SHR |
-| **Runtime Storage** | Identity-based Blob/Table host storage; shared key disabled; no Queue endpoint |
+| **Runtime Storage** | Identity-based Blob host storage; shared key disabled; no Queue or Table endpoint configuration |
 | **Timer Function** | `storage-quota-manager`, with embedded script, host configuration, and `%TimerSchedule%` trigger |
 | **Optional CMK / Private Endpoints / Monitoring** | Same shared modules and sequencing as SHR |
 | **Custom Role (Default)** | Four explicit storage management actions, available only on the target RGs |
@@ -193,7 +216,9 @@ RBAC, and native function-code modules. It does not duplicate infrastructure orc
 Quota operations use only the cloud's ARM endpoint; private runtime storage still requires
 outbound VNet integration and DNS. App inbound access is independently configurable.
 The Blob Data Owner runtime role follows SHR; there is no quota-specific Table Data Contributor
-role because SQM has no table-based operation state. SHR's replacement workbook and session-host
+role because SQM has no table-based operation state. Unlike SHR, SQM disables Table host settings
+and private endpoints and does not request Table DNS. The timer uses Blob Storage for host
+coordination. SHR's replacement workbook and session-host
 configuration are not part of quota management. Sharing an existing plan avoids creating another
 plan, but operators must verify available capacity, Windows compatibility, region and SKU.
 
@@ -499,7 +524,7 @@ coverage. Restrict workbook access to operators authorized to see storage invent
 
 - Verify the Function App is running and `storage-quota-manager` exists with a timer trigger.
 - Confirm `TimerSchedule` is a valid six-field NCRONTAB expression; schedules use UTC.
-- Check runtime Blob/Table DNS and outbound connectivity from the integration subnet.
+- Check runtime Blob DNS and outbound connectivity from the integration subnet.
 - Verify Blob Data Owner on runtime storage and allow time for RBAC propagation.
 
 ### Quota not increasing

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "3748199794882551318"
+      "templateHash": "14886047591716992180"
     }
   },
   "definitions": {
@@ -1613,7 +1613,7 @@
       "$ref": "#/definitions/sessionHostReplacerPrivateDnsZoneResourceIdsType",
       "defaultValue": {},
       "metadata": {
-        "description": "Optional. Blob, Table and websites private DNS zone IDs. Empty values require approved external DNS; Queue is not used by this timer-only add-on."
+        "description": "Optional. Blob and websites private DNS zone IDs. Empty values require approved external DNS; Queue and Table are not used by this timer-only add-on."
       }
     },
     "encryptionKeyVaultResourceId": {
@@ -4128,9 +4128,6 @@
           "blobPrivateDnsZoneResourceId": {
             "value": "[coalesce(tryGet(parameters('privateDnsZoneResourceIds'), 'blob'), '')]"
           },
-          "tablePrivateDnsZoneResourceId": {
-            "value": "[coalesce(tryGet(parameters('privateDnsZoneResourceIds'), 'table'), '')]"
-          },
           "websitesPrivateDnsZoneResourceId": {
             "value": "[coalesce(tryGet(parameters('privateDnsZoneResourceIds'), 'websites'), '')]"
           },
@@ -4144,7 +4141,7 @@
             "value": false
           },
           "enableTableStorage": {
-            "value": true
+            "value": false
           },
           "encryptionKeyName": {
             "value": "[variables('encryptionKeyName')]"

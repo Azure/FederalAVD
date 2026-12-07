@@ -22,7 +22,7 @@ The FSLogix Storage Quota Manager is a timer-triggered PowerShell Function App t
 
 - Existing Function App resource group in the deployment subscription and a compatible Windows App Service Plan, or permission to create a plan
 - One or more resource groups containing supported Azure Files SMB shares
-- For default private networking: delegated outbound integration subnet, separate private endpoint subnet, and Blob/Table/websites DNS resolution
+- For default private networking: delegated outbound integration subnet, separate private endpoint subnet, and Blob/websites DNS resolution; Table Storage is not used
 - Permission to perform subscription-scoped deployment and resource-group-scoped resource/RBAC writes
 
 ## Deployment

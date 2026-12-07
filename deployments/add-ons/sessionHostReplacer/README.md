@@ -586,27 +586,34 @@ accepted. Shared-module input names and runtime settings are unchanged.
 `sessionHostTemplateSpecResourceId` keeps its name: it accepts either a parent Template Spec ID
 or a pinned version ID. The Portal selects the parent resource; the runtime resolves its version.
 
-The Portal form follows independent Function App networking decisions rather than one
-global connectivity preset:
+The Portal form has a dedicated **Networking** page after **Infrastructure**, separating
+network access from Storage encryption. It starts with **Enable public access** (unchecked)
+and **Enable virtual network integration** (checked). Binary networking settings use
+checkboxes; scope and Storage access choices use dropdowns with descriptions.
+The sections follow independent Function App networking decisions rather than one global
+connectivity preset:
 
 1. **Function App public access** - Off by default. When On, choose selected operator
    subnets or explicitly allow all networks. Selected subnet access requires eligible
    `Microsoft.Web` sources; an empty selection fails closed. All networks also exposes
    the public SCM support path and displays a warning.
-   The consolidated **Function App Network Access** section includes the operator subnet
-   selector. Scope and subnet tooltips carry advanced-policy guidance; conditional
-   inventory and validation messages remain visible when action is needed.
-2. **Function App inbound private endpoint** - Shown only when app public access is Off.
+  The checkbox is at the top of the page; public scope and subnet choices are in **Inbound Access**.
+  Scope and subnet tooltips carry routine guidance; required dropdown validation rejects
+  empty selections. Unrestricted-public-access and partial-inventory warnings remain.
+2. **Enable virtual network integration** - On by default. This single top-level switch
+  reveals a **Virtual Network** section with one existing same-region selector for all placement subnets.
+  Selecting a VNet scopes subnet choices; it does not connect the app without the delegated
+  outbound subnet. Service-endpoint allowlists remain subscription-wide.
+3. **Inbound Access** - Public scope and subnet choices appear when public access is On.
+  The Function App private endpoint checkbox appears when integration is On and app public access is Off.
    On by default, with its own subnet and
    optional private DNS integration. It is not required for timers: public access Off
    and app private endpoint Off is a valid headless configuration, but removes direct
    app/SCM access. Plan the deployment and support paths before choosing it.
-3. **Outbound VNet Integration** - Starts with Enable outbound VNet integration, On by
-   default. On reveals the existing VNet guidance, VNet selector, and delegated outbound
-   subnet in that order. Selecting a VNet only scopes subnet choices; it does not connect
-   the app without the integration subnet. The delegated subnet must be separate from
-   every active private endpoint subnet. There is no separate top-level integration switch.
-4. **Connected Storage Network Access** - Availability follows the outbound toggle,
+4. **Outbound Access** - Shown when integration is On. Select the delegated outbound subnet in the shared VNet.
+  There is no second integration toggle or VNet selector. The delegated subnet must be
+  separate from every active private endpoint subnet.
+5. **Connected Storage Network Access** - Availability follows the top-level integration toggle,
    independently of app inbound access. With integration On, all three choices are available:
    - **Public - all networks:** public access Enabled, no Storage private endpoints.
    - **Public restricted - service endpoints:** restricted public access, no private
@@ -623,7 +630,8 @@ global connectivity preset:
      private endpoints, with their subnet and optional DNS configuration.
    With integration Off, only **Public - all networks** is available and selected by
    default. Outputs also enforce Public and clear Storage private endpoint placement,
-   DNS bindings, and subnet allowlists if an old Private or Restricted selection remains.
+  DNS bindings, and subnet allowlists if an old Private or Restricted selection remains.
+  App private endpoint placement and DNS bindings are also cleared while integration is Off.
    A visible warning explains this change; integration does not depend on first changing Storage.
 
 The grouping follows the Function App creation walkthrough and the
@@ -632,7 +640,7 @@ without copying its separate master networking switch or advanced mixed Storage 
 Storage has no independent private-endpoint toggle in this form. Exported or authored
 parameter files retain the advanced mixed-policy capabilities of the entry template.
 
-The outbound selector uses an existing same-region VNet and filters endpoint placement to
+The shared selector uses an existing same-region VNet and filters endpoint placement to
 nondelegated subnets. App and Storage private endpoints have independent subnet
 selectors and independent DNS integration/subscription choices. The two endpoint
 families may share one nondelegated subnet or use separate ones. Blob and Table DNS
@@ -644,12 +652,11 @@ defaults to the subscription selected on Deployment Basics. It permits another l
 subscription for existing Blob/Table private DNS zones. Names include the subscription
 ID to distinguish duplicate display names. A partial-inventory warning directs operators
 to parameter files when the required subscription is not listed.
-An app private endpoint uses its own inbound VNet selector whenever the endpoint is
-enabled, regardless of outbound integration. Both VNet selectors reuse the same
-same-region VNet inventory, but inbound subnet discovery uses only the inbound VNet.
-Outbound integration and Storage private-endpoint subnet discovery use only the outbound VNet;
-Restricted Storage service-endpoint sources use the subscription-wide inventory and may include
-other VNets. Inbound placement does not enable outbound integration.
+App and Storage private-endpoint placement and outbound integration use one subnet inventory
+from the selected VNet. Restricted public service-endpoint sources retain their separate
+subscription-wide inventory and may include other VNets. Filtering a returned inventory does
+not prevent API paging; partial inventories retain a warning. Parameter files still support
+independent placement and advanced policies outside this guided flow.
 
 **Entry contract change:** `privateEndpointSubnetResourceIds` now accepts sealed
 `storage` and `functionApp` keys instead of `sharedResources`. For the former shared
@@ -817,6 +824,17 @@ In the Azure portal, open **Template Specs**, select **AVD Session Host Replacer
 **Deploy**. On **Review + create**, select **Create**. After the deployment is submitted, select
 **Download template and parameters** and retain the working parameter file for subsequent
 PowerShell or CI/CD deployments.
+
+On **Infrastructure**, **Session Host Replacer Resource Group** defaults to the session-host
+resource-group name. Select another existing group in the deployment subscription if the
+dedicated replacer resources should be separate. When redeploying SHR into an existing
+dedicated group, select that same group; changing this selection does not migrate resources
+or their operation/recovery state.
+
+The Function App **Managed Identity Type** and **User-Assigned Managed Identity** controls
+are also on **Infrastructure**. Their existing device-cleanup visibility and permission
+requirements are unchanged. Session-host identity and artifact-access identity settings
+remain with their respective Session Hosts controls.
 
 ### Blue Button (Azure Commercial / Government Alternative)
 

@@ -3,12 +3,40 @@ Describe 'Storage Quota Manager SHR connectivity parity' {
         . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     }
 
+    It 'places optional binary controls before clearly separated networking sections in both forms' {
+        $root = Split-Path -Parent $PSScriptRoot
+        foreach ($component in @('sessionHostReplacer', 'storageQuotaManager')) {
+            $source = Get-Content (Join-Path $root "deployments/add-ons/$component/uiFormDefinition.json") -Raw
+            $form = $source | ConvertFrom-Json
+            $names = @($form.view.properties.steps.name)
+            $index = [array]::IndexOf($names, 'networking')
+            $names[$index - 1] | Should -Be 'infrastructure'
+            $names[$index + 1] | Should -Be 'monitoring'
+            $page = $form.view.properties.steps | Where-Object name -eq networking
+            $page.label | Should -Be 'Networking'
+            @($page.elements.name)[0..1] | Should -Be @('enablePublicAccess', 'enableVnetIntegration')
+            $page.elements[0].defaultValue | Should -BeFalse
+            $page.elements[1].defaultValue | Should -BeTrue
+            $controls = @($page.elements) + @($page.elements.elements)
+            $controls.type | Should -Not -Contain 'Microsoft.Common.OptionsGroup'
+            foreach ($checkbox in $controls | Where-Object type -eq 'Microsoft.Common.CheckBox') {
+                $checkbox.defaultValue | Should -BeOfType [bool]
+                $checkbox.constraints.required | Should -Not -Be $true
+            }
+            @($page.elements | Where-Object type -eq 'Microsoft.Common.Section').name |
+                Should -Be @('virtualNetworkSelection', 'inboundAccess', 'outboundAccess', 'storageServiceEndpointAccess')
+            $page.elements.elements.type | Should -Not -Contain 'Microsoft.Common.Section'
+            $source | Should -Not -Match "steps\('infrastructure'\)\.(enablePublicAccess|enableVnetIntegration|virtualNetwork|inboundAccess|outboundAccess|storageServiceEndpointAccess|restrictPublicAccess|functionAppServiceEndpointSubnets|subnetsApi|serviceEndpointVirtualNetworksApi)\b"
+        }
+    }
+
     It 'uses independent Function App inbound, outbound and runtime Storage controls' {
         $root = Split-Path -Parent $PSScriptRoot
         $form = Get-Content (Join-Path $root 'deployments/add-ons/storageQuotaManager/uiFormDefinition.json') -Raw | ConvertFrom-Json
-        $infrastructure = $form.view.properties.steps | Where-Object name -eq infrastructure
+        $infrastructure = $form.view.properties.steps | Where-Object name -eq networking
         $infrastructure.elements.name | Should -Not -Contain 'paasConnectivity'
-        foreach ($name in @('functionAppAccess', 'inboundAccess', 'outboundAccess', 'storageServiceEndpointAccess')) {
+        $infrastructure.elements.name | Should -Not -Contain 'functionAppAccess'
+        foreach ($name in @('enablePublicAccess', 'enableVnetIntegration', 'virtualNetworkSelection', 'inboundAccess', 'outboundAccess', 'storageServiceEndpointAccess')) {
             $infrastructure.elements.name | Should -Contain $name
         }
     }
@@ -19,17 +47,17 @@ Describe 'Storage Quota Manager SHR connectivity parity' {
         $outputs = $form.view.outputs.parameters
         foreach ($scenario in @('Private', 'Restricted', 'Public')) {
             $fixture = @{}
-            Set-CuiValue $fixture "steps('infrastructure').outboundAccess.enableVnetIntegration" $false
-            Set-CuiValue $fixture "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" '/subnets/outbound'
-            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.scenario" $scenario
-            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.privateEndpointSubnet.id" '/subnets/storage'
-            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('/subnets/outbound')
-            Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.integrateWithPrivateDns" $true
+            Set-CuiValue $fixture "steps('networking').enableVnetIntegration" $false
+            Set-CuiValue $fixture "steps('networking').outboundAccess.functionAppOutboundSubnet" '/subnets/outbound'
+            Set-CuiValue $fixture "steps('networking').storageServiceEndpointAccess.scenario" $scenario
+            Set-CuiValue $fixture "steps('networking').storageServiceEndpointAccess.privateEndpointSubnet.id" '/subnets/storage'
+            Set-CuiValue $fixture "steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets" @('/subnets/outbound')
+            Set-CuiValue $fixture "steps('networking').storageServiceEndpointAccess.integrateWithPrivateDns" $true
             foreach ($zone in @('blob', 'table')) {
-                Set-CuiValue $fixture "steps('infrastructure').storageServiceEndpointAccess.${zone}PrivateDnsZone" "/dns/$zone"
+                Set-CuiValue $fixture "steps('networking').storageServiceEndpointAccess.${zone}PrivateDnsZone" "/dns/$zone"
             }
-            Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.enablePublicAccess" $true
-            Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.restrictPublicAccess" $false
+            Set-CuiValue $fixture "steps('networking').enablePublicAccess" $true
+            Set-CuiValue $fixture "steps('networking').inboundAccess.restrictPublicAccess" $false
             $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture
             $network.storage.publicNetworkAccess | Should -Be 'Enabled'
             $network.storage.privateEndpoint | Should -BeFalse
@@ -37,7 +65,7 @@ Describe 'Storage Quota Manager SHR connectivity parity' {
             (Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $fixture).storage | Should -Be ''
             $dns = Invoke-CuiExpression $outputs.privateDnsZoneResourceIds $fixture
             $dns.blob | Should -Be ''
-            $dns.table | Should -Be ''
+            $dns.Keys | Should -Not -Contain 'table'
             Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $fixture | Should -Be ''
         }
     }
@@ -604,19 +632,115 @@ Describe 'Function App deployment and form parity' {
             $quotaTemplate.parameters.$parameterName.type | Should -Be $replacerTemplate.parameters.$parameterName.type
             ($quotaTemplate.parameters.$parameterName.defaultValue | ConvertTo-Json -Depth 30 -Compress) |
                 Should -Be ($replacerTemplate.parameters.$parameterName.defaultValue | ConvertTo-Json -Depth 30 -Compress)
-            if ($parameterName -notin @('namingConvention', 'namingResourceTypeCodes')) {
+            if ($parameterName -notin @('namingConvention', 'namingResourceTypeCodes', 'privateDnsZoneResourceIds', 'functionAppResourceGroupName')) {
                 $quotaForm.view.outputs.parameters.$parameterName | Should -Be $replacerForm.view.outputs.parameters.$parameterName
             }
         }
     }
 
-    It 'keeps SHR infrastructure controls except the quota-specific resource-group selection' {
-        $quotaInfrastructure = $quotaForm.view.properties.steps | Where-Object name -eq 'infrastructure'
-        $replacerInfrastructure = $replacerForm.view.properties.steps | Where-Object name -eq 'infrastructure'
-        foreach ($control in $replacerInfrastructure.elements | Where-Object name -notin @('functionAppResourceGroup', 'functionAppResourceGroupInfo')) {
-            $actualControl = $quotaInfrastructure.elements | Where-Object name -eq $control.name
-            ($actualControl | ConvertTo-Json -Depth 60 -Compress) | Should -Be ($control | ConvertTo-Json -Depth 60 -Compress)
+    It 'keeps shared infrastructure controls and exact Networking parity except Table Storage' {
+        foreach ($stepName in @('infrastructure', 'networking')) {
+            $quotaInfrastructure = $quotaForm.view.properties.steps | Where-Object name -eq $stepName
+            $replacerInfrastructure = $replacerForm.view.properties.steps | Where-Object name -eq $stepName
+            if ($stepName -eq 'networking') {
+                $expectedStep = $replacerInfrastructure | ConvertTo-Json -Depth 60 | ConvertFrom-Json
+                $storage = $expectedStep.elements | Where-Object name -eq storageServiceEndpointAccess
+                $storage.elements = @($storage.elements | Where-Object name -ne 'tablePrivateDnsZone')
+                $scenario = $storage.elements | Where-Object name -eq scenario
+                $scenario.toolTip = $scenario.toolTip.Replace('creates Blob/Table private endpoints', 'creates a Blob private endpoint')
+                $subscription = $storage.elements | Where-Object name -eq privateDnsSubscription
+                $subscription.toolTip = $subscription.toolTip.Replace('Blob and Table private DNS zones', 'Blob private DNS zone')
+                ($quotaInfrastructure | ConvertTo-Json -Depth 60 -Compress) | Should -Be ($expectedStep | ConvertTo-Json -Depth 60 -Compress)
+                continue
+            }
+            foreach ($control in $replacerInfrastructure.elements | Where-Object name -notin @(
+                'resourceGroupsApi', 'functionAppResourceGroup', 'functionAppResourceGroupInfo',
+                'identityTypeHeader', 'identityTypeInfoBox', 'identityType', 'sessionHostReplacerUserAssignedIdentitiesApi',
+                'sessionHostReplacerUserAssignedIdentity'
+            )) {
+                $actualControl = $quotaInfrastructure.elements | Where-Object name -eq $control.name
+                $expectedControl = ($control | ConvertTo-Json -Depth 60).Replace("steps('infrastructure').resourceGroupsApi", "steps('basics').resourceGroupsApi") | ConvertFrom-Json
+                ($actualControl | ConvertTo-Json -Depth 60 -Compress) | Should -Be ($expectedControl | ConvertTo-Json -Depth 60 -Compress)
+            }
         }
+    }
+
+    It 'uses descriptive key-management dropdowns in both forms without changing encryption choices or outputs' {
+        foreach ($form in @($quotaForm, $replacerForm)) {
+            $infrastructure = $form.view.properties.steps | Where-Object name -eq infrastructure
+            $selector = $infrastructure.elements | Where-Object name -eq keyManagementStorageAccounts
+            $selector.type | Should -Be 'Microsoft.Common.DropDown'
+            $selector.multiLine | Should -BeTrue
+            $selector.defaultValue | Should -Be 'Platform-Managed Keys'
+            $selector.constraints.allowedValues.label | Should -Be @('Platform-Managed Keys', 'Customer-Managed Keys', 'Customer-Managed Keys backed by HSM')
+            $selector.constraints.allowedValues.value | Should -Be @('PlatformManaged', 'CustomerManaged', 'CustomerManagedHSM')
+            $vault = $infrastructure.elements | Where-Object name -eq encryptionKeyVault
+            foreach ($choice in $selector.constraints.allowedValues) {
+                $choice.description | Should -Not -BeNullOrEmpty
+                $state = @{}
+                Set-CuiValue $state "steps('infrastructure').keyManagementStorageAccounts" $choice.value
+                Invoke-CuiExpression $form.view.outputs.parameters.keyManagementStorageAccounts $state | Should -Be $choice.value
+                Invoke-CuiExpression $vault.visible $state | Should -Be ($choice.value -ne 'PlatformManaged')
+            }
+        }
+    }
+
+    It 'allows cross-region encryption vaults in both forms and restricts Premium only for HSM keys' {
+        $vaults = @(
+            foreach ($region in @('eastus', 'westus')) {
+                foreach ($sku in @('standard', 'Premium')) {
+                    @{
+                        name = "$region-$sku"
+                        id = "/subscriptions/security/resourceGroups/vaults/providers/Microsoft.KeyVault/vaults/$region-$sku"
+                        location = $region
+                        properties = @{ sku = @{ name = $sku } }
+                    }
+                }
+            }
+        )
+        foreach ($form in @($quotaForm, $replacerForm)) {
+            $infrastructure = $form.view.properties.steps | Where-Object name -eq infrastructure
+            $selector = $infrastructure.elements | Where-Object name -eq encryptionKeyVault
+            $api = $infrastructure.elements | Where-Object name -eq keyVaultsApi
+            $unselectedSubscription = @{ infrastructure = @{ keyManagementStorageAccounts = 'CustomerManaged' } }
+            Invoke-CuiExpression $api.condition $unselectedSubscription | Should -BeFalse
+            $emptyInventory = @{ infrastructure = @{ keyManagementStorageAccounts = 'CustomerManaged'; keyVaultsApi = @{ value = @() } } }
+            (Invoke-CuiExpression $selector.constraints.allowedValues $emptyInventory -PortalLambdaScope).Count | Should -Be 0
+            foreach ($mode in @('CustomerManaged', 'CustomerManagedHSM')) {
+                $state = @{}
+                Set-CuiValue $state "steps('basics').location.name" 'eastus'
+                Set-CuiValue $state "steps('infrastructure').keyManagementStorageAccounts" $mode
+                Set-CuiValue $state "steps('infrastructure').keyVaultSubscription.id" '/subscriptions/security'
+                Set-CuiValue $state "steps('infrastructure').keyVaultsApi.value" $vaults
+                Invoke-CuiExpression $api.condition $state | Should -BeTrue
+                Invoke-CuiExpression $api.request.path $state | Should -Be '/subscriptions/security/providers/Microsoft.KeyVault/vaults?api-version=2023-07-01'
+                $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state -PortalLambdaScope
+                $expectedVaults = @($vaults | Where-Object { $mode -ne 'CustomerManagedHSM' -or $_.properties.sku.name -eq 'Premium' })
+                $choices.value | Should -Be $expectedVaults.id
+                $choices.label | Should -Contain 'westus-Premium'
+                if ($mode -eq 'CustomerManaged') { $choices.label | Should -Contain 'westus-standard' }
+                foreach ($choice in $choices) {
+                    $choice.description | Should -Match 'Location: .+ \| Resource Group: vaults'
+                    Set-CuiValue $state "steps('infrastructure').encryptionKeyVault" $choice.value
+                    Invoke-CuiExpression $form.view.outputs.parameters.encryptionKeyVaultResourceId $state | Should -Be $choice.value
+                }
+            }
+        }
+    }
+
+    It 'omits Table DNS controls and bindings while retaining Blob and app DNS' {
+        $infrastructure = $quotaForm.view.properties.steps | Where-Object name -eq networking
+        $storage = $infrastructure.elements | Where-Object name -eq storageServiceEndpointAccess
+        $storage.elements.name | Should -Not -Contain 'tablePrivateDnsZone'
+        $state = @{}
+        Set-CuiValue $state "steps('networking').storageServiceEndpointAccess.blobPrivateDnsZone" '/dns/blob'
+        Set-CuiValue $state "steps('networking').storageServiceEndpointAccess.tablePrivateDnsZone" '/dns/stale-table'
+        Set-CuiValue $state "steps('networking').inboundAccess.websitesPrivateDnsZone" '/dns/websites'
+        $dns = Invoke-CuiExpression $quotaForm.view.outputs.parameters.privateDnsZoneResourceIds $state
+        $dns.blob | Should -Be '/dns/blob'
+        $dns.websites | Should -Be '/dns/websites'
+        $dns.Keys | Should -Not -Contain 'table'
+        $quotaTemplate.resources.functionApp.properties.parameters.PSObject.Properties.Name | Should -Not -Contain 'tablePrivateDnsZoneResourceId'
     }
 
     It 'maps every form output to an entry parameter and has no retired step references' {
@@ -627,22 +751,79 @@ Describe 'Function App deployment and form parity' {
         $formSource = $quotaForm | ConvertTo-Json -Depth 100
         $formSource | Should -Not -Match "steps\('(hosts|replacerConfig|storage|userProfiles)'\)|runbookContentUri|createJobSchedule"
         $formSource | Should -Not -Match 'storageRGProps|storageResourceGroup\)|cm-resource-parent tag'
+        $formSource | Should -Not -Match "steps\('infrastructure'\)\.(resourceGroupsApi|functionAppResourceGroup)\b|steps\('basics'\)\.storageResourceGroups\b"
     }
 
-    It 'returns one RG ID array from grid rows with no primary target or inferred association' {
+    It 'places the controller group below the deployment subscription and preserves its hosting and naming bindings' {
+        $basics = $quotaForm.view.properties.steps | Where-Object name -eq basics
+        $infrastructure = $quotaForm.view.properties.steps | Where-Object name -eq infrastructure
+        $advanced = $quotaForm.view.properties.steps | Where-Object name -eq advanced
+        $visibleControls = @($basics.elements | Where-Object type -ne 'Microsoft.Solutions.ArmApiControl')
+        $subscriptionIndex = [array]::IndexOf(@($visibleControls.name), 'subscription')
+        $visibleControls[$subscriptionIndex + 1].name | Should -Be 'functionAppResourceGroup'
+        $basics.elements.name | Should -Not -Contain 'storageResourceGroups'
+        $infrastructure.elements.name | Should -Not -Contain 'functionAppResourceGroup'
+        $selector = $basics.elements | Where-Object name -eq functionAppResourceGroup
+        $selector.constraints.required | Should -BeTrue
+        $api = $basics.elements | Where-Object name -eq resourceGroupsApi
+        $replacerInfrastructure = $replacerForm.view.properties.steps | Where-Object name -eq infrastructure
+        ($api | ConvertTo-Json -Depth 20 -Compress) | Should -Be (($replacerInfrastructure.elements | Where-Object name -eq resourceGroupsApi) | ConvertTo-Json -Depth 20 -Compress)
+        Invoke-CuiExpression $api.condition @{} | Should -BeFalse
+        $state = @{}
+        $groups = @(
+            @{ name = 'controller'; id = '/subscriptions/test/resourceGroups/controller'; location = 'eastus' }
+            @{ name = 'operations'; id = '/subscriptions/test/resourceGroups/operations'; location = 'westus' }
+        )
+        Set-CuiValue $state "steps('basics').subscription.id" '/subscriptions/test'
+        Set-CuiValue $state "steps('basics').location.name" 'westus'
+        Set-CuiValue $state "steps('basics').resourceGroupsApi.value" $groups
+        Set-CuiValue $state "steps('basics').functionAppResourceGroup" $groups[0]
+        Invoke-CuiExpression $api.request.path $state | Should -Be '/subscriptions/test/resourcegroups?api-version=2021-04-01'
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state
+        $choices.value.name | Should -Be @('controller', 'operations')
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.functionAppResourceGroupName $state | Should -Be 'controller'
+        $planGroup = $infrastructure.elements | Where-Object name -eq resourceGroup
+        Invoke-CuiExpression $planGroup.defaultValue $state | Should -Be 'operations'
+        (Invoke-CuiExpression $planGroup.constraints.allowedValues $state).value.name | Should -Be 'operations'
+        Set-CuiValue $state "steps('advanced').infrastructureNaming.enableCustomNames" $true
+        Set-CuiValue $state "steps('advanced').infrastructureNaming.functionAppNameOverride" 'test-sqm'
+        $lookup = $advanced.elements | Where-Object name -eq functionAppName_rePUT
+        Invoke-CuiExpression $lookup.condition $state | Should -BeTrue
+        Invoke-CuiExpression $lookup.request.path $state | Should -Be '/subscriptions/test/resourceGroups/controller/providers/Microsoft.Web/sites/test-sqm?api-version=2022-03-01'
+    }
+
+    It 'returns selected RG IDs from a multiline multiselect dropdown below explanatory text' {
         $state = @{}
         $ids = @('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/first-rg', '/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/second-rg')
-        Set-CuiValue $state "steps('basics').storageResourceGroups" @(@{ resourceGroupId = $ids[0] }, @{ resourceGroupId = $ids[1] })
+        Set-CuiValue $state "steps('quotaConfig').storageResourceGroups" $ids
         $actualIds = Invoke-CuiExpression $quotaForm.view.outputs.parameters.storageResourceGroupIds $state
         (ConvertTo-Json -InputObject $actualIds -Compress) | Should -Be (ConvertTo-Json -InputObject $ids -Compress)
         $quotaForm.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'hostPoolResourceId'
-        $basics = $quotaForm.view.properties.steps | Where-Object name -eq 'basics'
-        $grid = $basics.elements | Where-Object name -eq 'storageResourceGroups'
-        $grid.constraints.rows.count.min | Should -Be 1
-        $grid.constraints.rows.count.max | Should -Be 20
-        $grid.constraints.columns[0].id | Should -Be 'resourceGroupId'
-        $ids[0] | Should -Match $grid.constraints.columns[0].element.constraints.regex
-        'not-a-resource-id' | Should -Not -Match $grid.constraints.columns[0].element.constraints.regex
+        $quotaConfig = $quotaForm.view.properties.steps | Where-Object name -eq 'quotaConfig'
+        $quotaConfig.label | Should -Be 'Storage Quotas'
+        $selector = $quotaConfig.elements | Where-Object name -eq 'storageResourceGroups'
+        $selector.type | Should -Be 'Microsoft.Common.DropDown'
+        $selector.multiselect | Should -BeTrue
+        $selector.multiLine | Should -BeTrue
+        $selector.filter | Should -BeTrue
+        $selector.constraints.required | Should -BeTrue
+        $selectorIndex = [array]::IndexOf(@($quotaConfig.elements.name), 'storageResourceGroups')
+        $quotaConfig.elements[$selectorIndex - 1].type | Should -Be 'Microsoft.Common.TextBlock'
+        @($quotaConfig.elements | Where-Object type -ne 'Microsoft.Solutions.ArmApiControl')[1].name | Should -Be 'storageResourceGroups'
+        $api = $quotaConfig.elements | Where-Object name -eq 'storageResourceGroupsApi'
+        Invoke-CuiExpression $api.condition @{} | Should -BeFalse
+        Set-CuiValue $state "steps('basics').subscription.id" '/subscriptions/selected'
+        Invoke-CuiExpression $api.request.path $state | Should -Be '/subscriptions/selected/resourcegroups?api-version=2021-04-01'
+        Set-CuiValue $state "steps('quotaConfig').storageResourceGroupsApi.value" @(
+            @{ name = 'first-rg'; id = $ids[0]; location = 'eastus' }
+            @{ name = 'second-rg'; id = $ids[1]; location = 'westus' }
+        )
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state
+        $choices.Count | Should -Be 2
+        $choices[0].label | Should -Be 'first-rg'
+        $choices[0].value | Should -Be $ids[0]
+        $emptySelection = Invoke-CuiExpression $quotaForm.view.outputs.parameters.storageResourceGroupIds @{}
+        $emptySelection.Count | Should -Be 0
     }
 
     It 'has no host-pool association or naming inheritance and passes no shared parent tags' {
@@ -705,14 +886,25 @@ Describe 'Function App deployment and form parity' {
     It 'offers explicit IDs when role inventory is absent and includes discovered custom roles when available' {
         $quotaConfig = $quotaForm.view.properties.steps | Where-Object name -eq 'quotaConfig'
         $selector = $quotaConfig.elements | Where-Object name -eq 'existingQuotaRole'
+        $selector.constraints.allowedValues | Should -Not -Match 'concat\(parse\('
         $state = @{}
         $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state
         $choices.Count | Should -Be 1
         $choices[0].value | Should -Be 'CustomId'
-        Set-CuiValue $state "steps('quotaConfig').quotaRolesApi.transformed.roles" @(@{ label = 'My Role'; value = 'role-id' })
-        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state
-        $choices.Count | Should -Be 2
-        $choices[1].value | Should -Be 'role-id'
+        foreach ($roles in @(
+            @{ Items = @() }
+            @{ Items = @(@{ label = 'My Role'; value = 'role-id' }) }
+            @{ Items = @(@{ label = 'Quoted "role"\name'; value = 'role-id' }, @{ label = 'Other role'; value = 'other-id' }) }
+        )) {
+            Set-CuiValue $state "steps('quotaConfig').quotaRolesApi.transformed.roles" $roles.Items
+            $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state
+            $choices.Count | Should -Be (1 + $roles.Items.Count)
+            $choices[0].label | Should -Be $selector.defaultValue
+            for ($roleIndex = 0; $roleIndex -lt $roles.Items.Count; $roleIndex++) {
+                $choices[$roleIndex + 1].label | Should -Be $roles.Items[$roleIndex].label
+                $choices[$roleIndex + 1].value | Should -Be $roles.Items[$roleIndex].value
+            }
+        }
     }
 
     It 'preserves numeric workbook snapshots using Information traces excluded from sampling' {
@@ -806,8 +998,10 @@ Describe 'Function App deployment and form parity' {
     }
 
     It 'generates frequency, hour, day and offset timer schedules' {
+        $quotaForm.view.outputs.parameters.timerSchedule | Should -Not -Match '\bjoin\s*\('
         foreach ($case in @(
             @{ Frequency = 15; Offset = 0; Hours = @(); Days = @(); Expected = '0 0,15,30,45 * * * *' }
+            @{ Frequency = 15; Offset = 0; Hours = @(0..23 | ForEach-Object { "$_" }); Days = @(0..6 | ForEach-Object { "$_" }); Expected = '0 0,15,30,45 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23 * * 0,1,2,3,4,5,6' }
             @{ Frequency = 15; Offset = 29; Hours = @('8', '9'); Days = @('1', '2'); Expected = '0 29,44,59,14 8,9 * * 1,2' }
             @{ Frequency = 30; Offset = 15; Hours = @(); Days = @(); Expected = '0 15,45 * * * *' }
             @{ Frequency = 60; Offset = 10; Hours = @('8'); Days = @('1'); Expected = '0 10 8 * * 1' }
@@ -839,7 +1033,7 @@ Describe 'Function App deployment and form parity' {
         $scriptVariable = [regex]::Match($scriptBinding, "variables\('([^']+)'\)").Groups[1].Value
         $quotaTemplate.variables.$scriptVariable | Should -Be ([IO.File]::ReadAllText($runbookPath))
         $quotaTemplate.resources.functionApp.properties.parameters.enableQueueStorage.value | Should -BeFalse
-        $quotaTemplate.resources.functionApp.properties.parameters.enableTableStorage.value | Should -BeTrue
+        $quotaTemplate.resources.functionApp.properties.parameters.enableTableStorage.value | Should -BeFalse
         $quotaTemplate.resources.functionApp.properties.parameters.enableFunctionAppDiagnosticSettings.value | Should -BeFalse
     }
 }

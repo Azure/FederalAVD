@@ -13,9 +13,9 @@ function Set-ShrFormNetworking {
         EnabledWithRestrictions { 'Restricted' }
         Enabled { 'Public' }
     }
-    Set-CuiValue $State "steps('infrastructure').storageServiceEndpointAccess.scenario" $scenario
-    Set-CuiValue $State "steps('infrastructure').functionAppAccess.enablePublicAccess" $AppPublic
-    Set-CuiValue $State "steps('infrastructure').functionAppAccess.restrictPublicAccess" $RestrictedApp
-    Set-CuiValue $State "steps('infrastructure').inboundAccess.enablePrivateEndpoint" $AppPrivateEndpoint
-    Set-CuiValue $State "steps('infrastructure').outboundAccess.enableVnetIntegration" $Integration
+    Set-CuiValue $State "steps('networking').storageServiceEndpointAccess.scenario" $scenario
+    Set-CuiValue $State "steps('networking').enablePublicAccess" $AppPublic
+    Set-CuiValue $State "steps('networking').inboundAccess.restrictPublicAccess" $RestrictedApp
+    Set-CuiValue $State "steps('networking').inboundAccess.enablePrivateEndpoint" $AppPrivateEndpoint
+    Set-CuiValue $State "steps('networking').enableVnetIntegration" $Integration
 }

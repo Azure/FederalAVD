@@ -127,6 +127,10 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
                     return (ConvertTo-Json -InputObject $arguments[0] -Depth 100 -Compress)
                 }
                 empty { return (Test-CuiEmpty $arguments[0]) }
+                length {
+                    if ($arguments[0] -is [string]) { return $arguments[0].Length }
+                    return $arguments[0].Count
+                }
                 coalesce {
                     foreach ($argument in $arguments) {
                         if ($null -ne $argument) { return ,$argument }
@@ -168,6 +172,7 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
                 div { return [long][math]::Truncate($arguments[0] / $arguments[1]) }
                 join { return ($arguments[0] -join $arguments[1]) }
                 replace { return $arguments[0].Replace([string] $arguments[1], [string] $arguments[2]) }
+                substring { return $arguments[0].Substring([int] $arguments[1], [int] $arguments[2]) }
                 decodeUriComponent { return [System.Uri]::UnescapeDataString([string] $arguments[0]) }
                 split { return ,$arguments[0].Split([string] $arguments[1]) }
                 skip { return ,@($arguments[0] | Select-Object -Skip $arguments[1]) }
