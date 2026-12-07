@@ -116,6 +116,12 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
                     return (ConvertTo-Json -InputObject $arguments[0] -Depth 100 -Compress)
                 }
                 empty { return (Test-CuiEmpty $arguments[0]) }
+                coalesce {
+                    foreach ($argument in $arguments) {
+                        if ($null -ne $argument) { return ,$argument }
+                    }
+                    return $null
+                }
                 not { return (-not $arguments[0]) }
                 and { return (-not (@($arguments | Where-Object { -not $_ }).Count -gt 0)) }
                 or { return (@($arguments | Where-Object { $_ }).Count -gt 0) }
@@ -135,7 +141,21 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
                     if ($arguments[0] -isnot [string]) { throw 'toLower requires a string value' }
                     return $arguments[0].ToLowerInvariant()
                 }
-                concat { return ($arguments -join '') }
+                concat {
+                    if ($arguments[0] -is [array]) {
+                        $result = [System.Collections.Generic.List[object]]::new()
+                        foreach ($argument in $arguments) {
+                            foreach ($item in $argument) { $result.Add($item) }
+                        }
+                        return ,$result.ToArray()
+                    }
+                    return ($arguments -join '')
+                }
+                add { return ($arguments[0] + $arguments[1]) }
+                sub { return ($arguments[0] - $arguments[1]) }
+                mul { return ($arguments[0] * $arguments[1]) }
+                div { return [long][math]::Truncate($arguments[0] / $arguments[1]) }
+                join { return ($arguments[0] -join $arguments[1]) }
                 replace { return $arguments[0].Replace([string] $arguments[1], [string] $arguments[2]) }
                 decodeUriComponent { return [System.Uri]::UnescapeDataString([string] $arguments[0]) }
                 split { return ,$arguments[0].Split([string] $arguments[1]) }

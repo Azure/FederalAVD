@@ -1,0 +1,153 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "name": "title",
+      "content": { "json": "## Storage Quota Manager\n\nLast-reported SMB capacity and scan health" }
+    },
+    {
+      "type": 9,
+      "name": "filters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": ["{WorkloadWorkspace}"],
+        "parameters": [
+          {
+            "name": "WorkloadWorkspace",
+            "label": "Workspace",
+            "type": 5,
+            "version": "KqlParameterItem/1.0",
+            "isRequired": true,
+            "isHiddenWhenLocked": true,
+            "multiSelect": false,
+            "value": "__SQM_WORKSPACE_RESOURCE_ID__",
+            "typeSettings": { "resourceTypeFilter": { "microsoft.operationalinsights/workspaces": true } }
+          },
+          {
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "version": "KqlParameterItem/1.0",
+            "isRequired": true,
+            "value": { "durationMs": 86400000 },
+            "typeSettings": { "selectableValues": [{ "durationMs": 3600000 }, { "durationMs": 14400000 }, { "durationMs": 86400000 }, { "durationMs": 604800000 }, { "durationMs": 2592000000 }] }
+          },
+          {
+            "name": "ResourceGroup",
+            "label": "Resource group",
+            "type": 2,
+            "version": "KqlParameterItem/1.0",
+            "isRequired": true,
+            "multiSelect": false,
+            "value": "*",
+            "jsonData": "[]"
+          },
+          {
+            "name": "Account",
+            "label": "Storage account",
+            "type": 2,
+            "version": "KqlParameterItem/1.0",
+            "isRequired": true,
+            "multiSelect": false,
+            "value": "*",
+            "query": "__SQM_EVENTS__\n| where '{ResourceGroup}' == '*' or ResourceGroupId =~ '{ResourceGroup}'\n| where isnotempty(AccountId)\n| distinct AccountId, Account = tostring(Sqm.StorageAccountName)\n| project value = AccountId, label = Account, selected = false\n| union (datatable(value:string, label:string, selected:bool) ['*', 'All observed accounts', true])\n| order by selected desc, label asc",
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces",
+            "crossComponentResources": ["{WorkloadWorkspace}"]
+          }
+        ]
+      }
+    },
+    {
+      "type": 3,
+      "name": "account-summary",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Latest account capacity (GiB)",
+        "query": "__SQM_EVENTS__\n| where '{ResourceGroup}' == '*' or ResourceGroupId =~ '{ResourceGroup}'\n| where '{Account}' == '*' or AccountId =~ '{Account}'\n| where EventType in ('ShareSnapshot', 'QuotaChange') and isnotempty(ShareId)\n| summarize arg_max(ObservedAt, *) by ShareId\n| summarize QuotaGiB = sum(todouble(Sqm.QuotaGiB)), UsedGiB = sum(todouble(Sqm.UsedGiB)), Shares = count(), OldestObservation = min(ObservedAt) by ResourceGroupId, AccountId, Account = tostring(Sqm.StorageAccountName)\n| extend FreeGiB = QuotaGiB - UsedGiB, UtilizationPercent = iff(QuotaGiB > 0, 100.0 * UsedGiB / QuotaGiB, real(null)), IsStale = OldestObservation < ago(1h)\n| order by UtilizationPercent desc",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": ["{WorkloadWorkspace}"],
+        "visualization": "table",
+        "gridSettings": { "formatters": [{ "columnMatch": "UtilizationPercent", "formatter": 8, "formatOptions": { "min": 0, "max": 100, "palette": "greenRed" } }] }
+      }
+    },
+    {
+      "type": 3,
+      "name": "capacity-chart",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Used and free capacity by account (GiB)",
+        "query": "__SQM_EVENTS__\n| where '{ResourceGroup}' == '*' or ResourceGroupId =~ '{ResourceGroup}'\n| where '{Account}' == '*' or AccountId =~ '{Account}'\n| where EventType in ('ShareSnapshot', 'QuotaChange') and isnotempty(ShareId)\n| summarize arg_max(ObservedAt, *) by ShareId\n| summarize QuotaGiB = sum(todouble(Sqm.QuotaGiB)), UsedGiB = sum(todouble(Sqm.UsedGiB)) by AccountId\n| extend FreeGiB = QuotaGiB - UsedGiB\n| project Account = tostring(split(AccountId, '/')[-1]), UsedGiB, FreeGiB",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": ["{WorkloadWorkspace}"],
+        "visualization": "barchart",
+        "chartSettings": { "xAxis": "Account", "yAxis": ["UsedGiB", "FreeGiB"] }
+      }
+    },
+    {
+      "type": 3,
+      "name": "usage-trend",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Observed quota and usage by hour (GiB)",
+        "query": "__SQM_EVENTS__\n| where '{ResourceGroup}' == '*' or ResourceGroupId =~ '{ResourceGroup}'\n| where '{Account}' == '*' or AccountId =~ '{Account}'\n| where EventType in ('ShareSnapshot', 'QuotaChange') and isnotempty(ShareId)\n| extend Bucket = bin(ObservedAt, 1h)\n| summarize arg_max(ObservedAt, *) by ShareId, Bucket\n| summarize QuotaGiB = sum(todouble(Sqm.QuotaGiB)), UsedGiB = sum(todouble(Sqm.UsedGiB)) by Bucket\n| project Timestamp = Bucket, QuotaGiB, UsedGiB\n| order by Timestamp asc",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": ["{WorkloadWorkspace}"],
+        "visualization": "timechart",
+        "chartSettings": { "xAxis": "Timestamp", "yAxis": ["QuotaGiB", "UsedGiB"] }
+      }
+    },
+    {
+      "type": 3,
+      "name": "share-details",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Latest share observations",
+        "query": "__SQM_EVENTS__\n| where '{ResourceGroup}' == '*' or ResourceGroupId =~ '{ResourceGroup}'\n| where '{Account}' == '*' or AccountId =~ '{Account}'\n| where EventType in ('ShareSnapshot', 'QuotaChange') and isnotempty(ShareId)\n| summarize arg_max(ObservedAt, *) by ShareId\n| project ObservedAt, ResourceGroupId, AccountId, ShareId, QuotaGiB = todouble(Sqm.QuotaGiB), UsedGiB = todouble(Sqm.UsedGiB), FreeGiB = todouble(Sqm.FreeGiB), UtilizationPercent = todouble(Sqm.UtilizationPercent), SKU = tostring(Sqm.Sku), ProvisionedIops = tolong(Sqm.ProvisionedIops), ProvisionedBandwidthMibps = tolong(Sqm.ProvisionedBandwidthMibps), IsStale = ObservedAt < ago(1h)\n| order by UtilizationPercent desc",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": ["{WorkloadWorkspace}"],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "quota-changes",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Confirmed quota changes",
+        "query": "__SQM_EVENTS__\n| where '{ResourceGroup}' == '*' or ResourceGroupId =~ '{ResourceGroup}'\n| where '{Account}' == '*' or AccountId =~ '{Account}'\n| where EventType == 'QuotaChange'\n| project ObservedAt, RunId, ResourceGroupId, AccountId, ShareId, Action = tostring(Sqm.Action), BeforeGiB = todouble(Sqm.BeforeQuotaGiB), AfterGiB = todouble(Sqm.QuotaGiB), ChangeGiB = todouble(Sqm.ChangeGiB), UsedGiB = todouble(Sqm.UsedGiB)\n| order by ObservedAt desc",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": ["{WorkloadWorkspace}"],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "scan-health",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Resource-group scan status and app-wide runs",
+        "query": "__SQM_EVENTS__\n| where '{ResourceGroup}' == '*' or ResourceGroupId =~ '{ResourceGroup}' or isempty(ResourceGroupId)\n| where EventType in ('ResourceGroupComplete', 'ResourceGroupError', 'RunStarted', 'RunCompleted')\n| project ObservedAt, RunId, EventType, ResourceGroupId, AccountCount = toint(Sqm.AccountCount), TargetCount = toint(Sqm.TargetCount), FailedTargetCount = toint(Sqm.FailedTargetCount), Error = tostring(Sqm.ErrorMessage)\n| order by ObservedAt desc",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": ["{WorkloadWorkspace}"],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 1,
+      "name": "observation-warning",
+      "content": { "json": "Observations are approximate and may be incomplete. No observations does not mean zero usage. Stale means older than one hour; scheduled pauses can legitimately produce stale records. Hourly totals cover shares observed in each hour, not a complete historical inventory. Deleted shares may remain until the time window expires." }
+    }
+  ],
+  "isLocked": true
+}

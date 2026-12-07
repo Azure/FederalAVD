@@ -61,7 +61,7 @@ Use the nav bar above for the primary workflow pages. This index organizes all d
 | [**Add-Ons Overview**](add-ons.md) | Index of all available add-ons with selection guidance, Zero Trust alignment summary, and deployment methods. Start here. |
 | [AVD Alerts](avd-alerts.md) | 40 Azure Monitor alert rules covering host pool capacity, session host health, FSLogix profiles, VM performance, storage, and Service Health. |
 | [Session Host Replacer](session-host-replacer.md) | Automated Azure Function that drains and replaces session hosts in standard-management pools when a new gallery image version is published. |
-| [Storage Quota Manager](storage-quota-manager.md) | Automated Azure Automation runbook that expands Azure Files Premium share quotas before they fill. Prevents FSLogix profile outages. |
+| [Storage Quota Manager](storage-quota-manager.md) | Timer-triggered Function App using SHR's shared infrastructure to adjust supported Azure Files SMB share capacity quotas. |
 | [M365 Route Table Updater](m365-route-table-updater.md) | Automated Azure Automation runbook that keeps an Azure Route Table current with M365 IP ranges. For force-tunneled environments. |
 
 ---

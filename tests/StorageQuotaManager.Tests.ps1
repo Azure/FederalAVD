@@ -1,9 +1,12 @@
 Describe 'StorageQuotaManager' {
 BeforeAll {
-    $runbookPath = Join-Path $PSScriptRoot '..\deployments\add-ons\storageQuotaManager\runbook\run.ps1'
-    function Get-AutomationVariable { param($Name) }
-    function Connect-AzAccount { param([switch]$Identity) }
-    function Get-AzAccessToken { param($ResourceUrl) }
+    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+    $runbookPath = Join-Path $PSScriptRoot '..\deployments\add-ons\storageQuotaManager\functions\run.ps1'
+    $environmentNames = @('StorageResourceGroupIds', 'EnableDetailedLogging', 'ResourceManagerUri', 'IDENTITY_ENDPOINT', 'IDENTITY_HEADER', 'UserAssignedIdentityClientId')
+    $savedEnvironment = @{}
+    foreach ($environmentName in $environmentNames) {
+        $savedEnvironment[$environmentName] = [Environment]::GetEnvironmentVariable($environmentName)
+    }
 
     function Initialize-QuotaScenario {
         param([string]$Sku = 'StandardV2_LRS', [string]$Kind = 'FileStorage')
@@ -22,6 +25,7 @@ BeforeAll {
         $script:requests = [Collections.Generic.List[string]]::new()
         $script:patchError = $null
         $script:getError = $null
+        $script:failedResourceGroup = $null
         $script:badPatchQuota = $false
         $script:badPatchPerformance = $false
         $script:badPatchBandwidth = $false
@@ -38,17 +42,16 @@ BeforeAll {
 }
 
 BeforeEach {
-    Mock Get-AutomationVariable {
-        switch ($Name) {
-            ResourceGroupName { 'storage-rg' }
-            SubscriptionId { 'subscription' }
-            ResourceManagerUri { 'https://management.example.test/' }
-        }
-    }
-    Mock Connect-AzAccount {}
-    Mock Get-AzAccessToken { @{ Token = 'offline-test-token' } }
+    $env:StorageResourceGroupIds = '["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/storage-rg"]'
+    $env:EnableDetailedLogging = 'true'
+    $env:ResourceManagerUri = 'https://management.example.test/'
+    $env:IDENTITY_ENDPOINT = 'http://localhost/identity/token'
+    $env:IDENTITY_HEADER = 'offline-identity-header'
+    $env:UserAssignedIdentityClientId = ''
     Mock Invoke-RestMethod {
+        if ($Uri -like 'http://localhost/identity/token?*') { return @{ access_token = 'offline-test-token' } }
         $script:requests.Add("$Method $Uri")
+        if ($script:failedResourceGroup -and $Uri -like "*/resourceGroups/$script:failedResourceGroup/*") { throw 'Target access denied.' }
         if ($script:getError -and $Method -eq 'GET') { throw $script:getError }
         $response = if ($Method -eq 'PATCH') {
             if ($script:patchError) { throw $script:patchError }
@@ -356,7 +359,35 @@ Describe 'Legacy quota compatibility and discovery' {
     }
 }
 
-Describe 'Runbook source validation' {
+Describe 'Function authentication and source validation' {
+    BeforeEach { Initialize-QuotaScenario }
+
+    It 'requests an ARM token using the system-assigned identity' {
+        Invoke-QuotaScenario | Out-Null
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+            $Uri -eq 'http://localhost/identity/token?resource=https%3A%2F%2Fmanagement.example.test&api-version=2019-08-01' -and
+            $Headers['X-IDENTITY-HEADER'] -eq 'offline-identity-header'
+        }
+    }
+
+    It 'selects the configured user-assigned identity' {
+        $env:UserAssignedIdentityClientId = 'test-client-id'
+        Invoke-QuotaScenario | Out-Null
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri -like '*&client_id=test-client-id' }
+    }
+
+    It 'fails before storage access when managed identity is unavailable' {
+        $env:IDENTITY_ENDPOINT = ''
+        { Invoke-QuotaScenario } | Should -Throw '*Managed identity endpoint is not available*'
+        $script:requests.Count | Should -Be 0
+    }
+
+    It 'fails before storage access when required app settings are missing' {
+        $env:StorageResourceGroupIds = ''
+        { Invoke-QuotaScenario } | Should -Throw '*StorageResourceGroupIds app setting is not set*'
+        $script:requests.Count | Should -Be 0
+    }
+
     It 'uses ASCII-only PowerShell and parses without errors' {
         foreach ($path in @($runbookPath, $PSCommandPath)) {
             [IO.File]::ReadAllText($path) | Should -Not -Match '[^\x00-\x7F]'
@@ -367,4 +398,410 @@ Describe 'Runbook source validation' {
         }
     }
     }
+
+Describe 'Multiple resource groups and structured quota telemetry' {
+    BeforeEach { Initialize-QuotaScenario }
+
+    It 'checks all target groups, including groups in another subscription' {
+        $env:StorageResourceGroupIds = '["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/storage-rg","/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/another-rg"]'
+        $output = Invoke-QuotaScenario
+        $script:patches.Count | Should -Be 2
+        @($script:requests | Where-Object { $_ -like '*000000000002/resourceGroups/another-rg/*' }).Count | Should -BeGreaterThan 0
+        $events = @($output | Where-Object { $_ -like 'SQM:*' } | ForEach-Object { $_.Substring(4) | ConvertFrom-Json })
+        @($events | Where-Object EventType -eq 'ShareSnapshot').Count | Should -Be 2
+        @($events | Where-Object EventType -eq 'ShareSnapshot' | Select-Object -ExpandProperty ShareResourceId -Unique).Count | Should -Be 2
+        @($events.RunId | Select-Object -Unique).Count | Should -Be 1
+    }
+
+    It 'deduplicates targets case-insensitively before any quota writes' {
+        $env:StorageResourceGroupIds = '["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/storage-rg"," /SUBSCRIPTIONS/00000000-0000-0000-0000-000000000001/RESOURCEGROUPS/STORAGE-RG "]'
+        Invoke-QuotaScenario | Out-Null
+        $script:patches.Count | Should -Be 1
+    }
+
+    It 'continues to another group after an access failure and fails the invocation afterward' {
+        $env:StorageResourceGroupIds = '["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/storage-rg","/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/another-rg"]'
+        $script:failedResourceGroup = 'storage-rg'
+        { Invoke-QuotaScenario } | Should -Throw '*1 resource group(s)*Target access denied*'
+        $script:patches.Count | Should -Be 1
+    }
+
+    It 'rejects invalid target configurations before storage access' {
+        foreach ($configuration in @('[]', '{}', '"/subscriptions/not-a-guid/resourceGroups/storage-rg"', '["/subscriptions/not-a-guid/resourceGroups/storage-rg"]', '[null]', '["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/storage-rg?x=1"]')) {
+            $env:StorageResourceGroupIds = $configuration
+            { Invoke-QuotaScenario } | Should -Throw '*StorageResourceGroupIds*'
+        }
+        $script:requests.Count | Should -Be 0
+    }
+
+    It 'emits numeric usage snapshots and confirmed quota changes with full resource IDs' {
+        $output = Invoke-QuotaScenario
+        $events = @($output | Where-Object { $_ -like 'SQM:*' } | ForEach-Object { $_.Substring(4) | ConvertFrom-Json })
+        $snapshot = $events | Where-Object EventType -eq 'ShareSnapshot'
+        $snapshot.SchemaVersion | Should -Be 1
+        $snapshot.QuotaGiB | Should -Be 300
+        $snapshot.UsedBytes | Should -Be 280GB
+        $snapshot.UsedGiB | Should -Be 280
+        $snapshot.FreeGiB | Should -Be 20
+        $snapshot.ProvisionedIops | Should -Be 4321
+        $snapshot.ShareResourceId | Should -Be '/subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/storage-rg/providers/microsoft.storage/storageaccounts/files/fileservices/default/shares/profile'
+        $change = $events | Where-Object EventType -eq 'QuotaChange'
+        $change.BeforeQuotaGiB | Should -Be 300
+        $change.QuotaGiB | Should -Be 400
+        $change.ChangeGiB | Should -Be 100
+        $change.Action | Should -Be 'Increased'
+        $change.FreeGiB | Should -Be 120
+    }
+
+    It 'keeps snapshots for empty and unchanged shares' {
+        $script:shareProperties.shareUsageBytes = 0
+        $output = Invoke-QuotaScenario
+        @($output | Where-Object { $_ -like 'SQM:*' -and $_ -match '"EventType":"ShareSnapshot"' }).Count | Should -Be 1
+        $script:patches.Count | Should -Be 0
+    }
+
+    It 'omits detailed snapshots when disabled but retains confirmed change events' {
+        $env:EnableDetailedLogging = 'false'
+        $output = Invoke-QuotaScenario
+        @($output | Where-Object { $_ -like 'SQM:*' -and $_ -match '"EventType":"ShareSnapshot"' }).Count | Should -Be 0
+        @($output | Where-Object { $_ -like 'SQM:*' -and $_ -match '"EventType":"QuotaChange"' }).Count | Should -Be 1
+    }
+
+    It 'never reports an unconfirmed PATCH as a quota change' {
+        $script:badPatchQuota = $true
+        $output = [Collections.Generic.List[string]]::new()
+        try { Invoke-QuotaScenario | ForEach-Object { $output.Add($_) } } catch { }
+        @($output | Where-Object { $_ -like 'SQM:*' -and $_ -match '"EventType":"QuotaChange"' }).Count | Should -Be 0
+        @($output | Where-Object { $_ -like 'SQM:*' -and $_ -match '"EventType":"ResourceGroupError"' }).Count | Should -Be 1
+    }
+}
+
+Describe 'Function App deployment and form parity' {
+    BeforeAll {
+        $addonRoot = Join-Path $PSScriptRoot '..\deployments\add-ons'
+        $quotaTemplate = Get-Content "$addonRoot\storageQuotaManager\main.json" -Raw | ConvertFrom-Json
+        $replacerTemplate = Get-Content "$addonRoot\sessionHostReplacer\main.json" -Raw | ConvertFrom-Json
+        $quotaForm = Get-Content "$addonRoot\storageQuotaManager\uiFormDefinition.json" -Raw | ConvertFrom-Json
+        $replacerForm = Get-Content "$addonRoot\sessionHostReplacer\uiFormDefinition.json" -Raw | ConvertFrom-Json
+        $quotaSource = Get-Content "$addonRoot\storageQuotaManager\main.bicep" -Raw
+        $quotaReadme = Get-Content "$addonRoot\storageQuotaManager\README.md" -Raw
+        $workbookQueries = @([regex]::Matches($quotaReadme, '(?ms)^```kusto\r?\n(.*?)^```') | ForEach-Object { $_.Groups[1].Value.Trim() })
+        . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
+        $workbookSource = Get-Content "$addonRoot\storageQuotaManager\modules\workBook\workbook.bicep" -Raw
+        $workbookDefinitions = [regex]::Match($workbookSource, '(?s)(var eventsQuery =.*?)\r?\nresource workbook ').Groups[1].Value
+        if (-not $workbookDefinitions) { throw 'Workbook composition definitions were not found.' }
+        Copy-Item "$addonRoot\storageQuotaManager\modules\workBook\workbookTemplate.json" (Join-Path $TestDrive 'workbookTemplate.json')
+                $fixture = @(
+                        "targetScope = 'local'"
+                        "var applicationInsightsResourceId = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hosting/providers/Microsoft.Insights/components/sqm'"
+                        "var logAnalyticsWorkspaceResourceId = '/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/monitoring/providers/Microsoft.OperationalInsights/workspaces/logs'"
+                        "var storageResourceGroupIds = ['/subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/files', '/subscriptions/00000000-0000-0000-0000-000000000002/resourcegroups/files']"
+                        $workbookDefinitions
+                        'output encodedResults string = base64(string({ workbook: json(serializedTemplate) }))'
+                ) -join [Environment]::NewLine
+        $fixturePath = Join-Path $TestDrive 'workbook.bicep'
+        [IO.File]::WriteAllText($fixturePath, $fixture)
+        $renderedWorkbook = (Invoke-TestNamingVectors -TemplateFile $fixturePath).workbook.value
+        $dashboardQueries = @($renderedWorkbook.items | Where-Object type -eq 3)
+        $infrastructureParameters = @(
+            'namingConvention', 'namingResourceTypeCodes', 'functionAppNameOverride', 'storageAccountNameOverride',
+            'storageEncryptionIdentityNameOverride', 'appServicePlanNameOverride', 'existingAppServicePlanResourceId',
+            'appServicePlanResourceGroupName', 'appServicePlanSku', 'zoneRedundant', 'powerShellVersion',
+            'functionAppDelegatedSubnetResourceId', 'functionAppNetworkingConfig', 'privateEndpointSubnetResourceIds',
+            'privateDnsZoneResourceIds', 'encryptionKeyVaultResourceId', 'keyManagementStorageAccounts',
+            'logAnalyticsWorkspaceResourceId', 'privateLinkScopeResourceId'
+        )
+    }
+
+    It 'uses subscription scope and the shared SHR infrastructure modules' {
+        $quotaTemplate.'$schema' | Should -Match 'subscriptionDeploymentTemplate'
+        $quotaForm.view.outputs.kind | Should -Be 'Subscription'
+        $quotaSource | Should -Match 'orchestration/functionApp/functionApp.bicep'
+        $quotaSource | Should -Match 'orchestration/customerManagedKeys/customerManagedKeys.bicep'
+        $quotaSource | Should -Not -Match 'Microsoft.Automation|runbookContentUri|createJobSchedule|automationAccount'
+        $quotaTemplate.resources.functionApp.properties.template.resources.functionApp.type | Should -Be 'Microsoft.Web/sites'
+        $quotaTemplate.resources.roleAssignment.properties.parameters.principalId.value | Should -Match 'functionAppPrincipalId'
+        $quotaTemplate.resources.roleAssignment.properties.parameters.roleDefinitionId | Should -Match 'existingStorageQuotaManagerRoleDefinitionId'
+        $quotaTemplate.resources.roleAssignment.properties.parameters.roleDefinitionId | Should -Match 'Microsoft.Authorization/roleDefinitions'
+    }
+
+    It 'creates only the four required storage management actions, with no keys or data access' {
+        $role = $quotaTemplate.resources.quotaRole
+        $role.type | Should -Be 'Microsoft.Authorization/roleDefinitions'
+        $role.properties.type | Should -Be 'CustomRole'
+        $role.properties.permissions[0].actions | Should -Be @(
+            'Microsoft.Storage/storageAccounts/read'
+            'Microsoft.Storage/storageAccounts/fileServices/shares/read'
+            'Microsoft.Storage/storageAccounts/fileServices/shares/write'
+            'Microsoft.Storage/storageAccounts/fileServices/usages/read'
+        )
+        $role.properties.permissions[0].dataActions.Count | Should -Be 0
+        $quotaTemplate.parameters.existingStorageQuotaManagerRoleDefinitionId.defaultValue | Should -Be ''
+        $role.condition | Should -Match 'empty.*existingStorageQuotaManagerRoleDefinitionId'
+        $role.properties.assignableScopes | Should -Be "[variables('targetStorageResourceGroupIds')]"
+    }
+
+    It 'uses the same explicit targets for RG-scoped RBAC and runtime discovery' {
+        $quotaTemplate.resources.roleAssignment.copy.count | Should -Match 'targetStorageResourceGroupIds'
+        $quotaTemplate.resources.roleAssignment.resourceGroup | Should -Match 'targetStorageResourceGroupIds'
+        $quotaTemplate.resources.roleAssignment.subscriptionId | Should -Match 'targetStorageResourceGroupIds'
+        $appSettings = $quotaTemplate.resources.functionApp.properties.parameters.functionAppAppSettings.value
+        ($appSettings | Where-Object name -eq 'StorageResourceGroupIds').value | Should -Be "[string(variables('targetStorageResourceGroupIds'))]"
+        $quotaTemplate.parameters.storageResourceGroupIds.minLength | Should -Be 1
+        $quotaTemplate.parameters.storageResourceGroupIds.maxLength | Should -Be 20
+        $quotaTemplate.parameters.PSObject.Properties.Name | Should -Not -Contain 'storageResourceGroupId'
+        $quotaTemplate.parameters.PSObject.Properties.Name | Should -Not -Contain 'additionalStorageResourceGroupIds'
+        $quotaTemplate.outputs.managedStorageResourceGroupIds.value | Should -Be "[variables('targetStorageResourceGroupIds')]"
+    }
+
+    It 'preserves SHR parameter types, defaults and form output bindings for infrastructure' {
+        foreach ($parameterName in $infrastructureParameters) {
+            $quotaTemplate.parameters.$parameterName.type | Should -Be $replacerTemplate.parameters.$parameterName.type
+            ($quotaTemplate.parameters.$parameterName.defaultValue | ConvertTo-Json -Depth 30 -Compress) |
+                Should -Be ($replacerTemplate.parameters.$parameterName.defaultValue | ConvertTo-Json -Depth 30 -Compress)
+            if ($parameterName -notin @('namingConvention', 'namingResourceTypeCodes')) {
+                $quotaForm.view.outputs.parameters.$parameterName | Should -Be $replacerForm.view.outputs.parameters.$parameterName
+            }
+        }
+    }
+
+    It 'keeps SHR infrastructure controls except the quota-specific resource-group selection' {
+        $quotaInfrastructure = $quotaForm.view.properties.steps | Where-Object name -eq 'infrastructure'
+        $replacerInfrastructure = $replacerForm.view.properties.steps | Where-Object name -eq 'infrastructure'
+        foreach ($control in $replacerInfrastructure.elements | Where-Object name -notin @('functionAppResourceGroup', 'functionAppResourceGroupInfo')) {
+            $actualControl = $quotaInfrastructure.elements | Where-Object name -eq $control.name
+            ($actualControl | ConvertTo-Json -Depth 60 -Compress) | Should -Be ($control | ConvertTo-Json -Depth 60 -Compress)
+        }
+    }
+
+    It 'maps every form output to an entry parameter and has no retired step references' {
+        foreach ($binding in $quotaForm.view.outputs.parameters.PSObject.Properties) {
+            $binding.Name | Should -BeIn $quotaTemplate.parameters.PSObject.Properties.Name
+            ConvertTo-CuiAst $binding.Value | Should -Not -BeNullOrEmpty
+        }
+        $formSource = $quotaForm | ConvertTo-Json -Depth 100
+        $formSource | Should -Not -Match "steps\('(hosts|replacerConfig|storage|userProfiles)'\)|runbookContentUri|createJobSchedule"
+        $formSource | Should -Not -Match 'storageRGProps|storageResourceGroup\)|cm-resource-parent tag'
+    }
+
+    It 'returns one RG ID array from grid rows with no primary target or inferred association' {
+        $state = @{}
+        $ids = @('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/first-rg', '/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/second-rg')
+        Set-CuiValue $state "steps('basics').storageResourceGroups" @(@{ resourceGroupId = $ids[0] }, @{ resourceGroupId = $ids[1] })
+        $actualIds = Invoke-CuiExpression $quotaForm.view.outputs.parameters.storageResourceGroupIds $state
+        (ConvertTo-Json -InputObject $actualIds -Compress) | Should -Be (ConvertTo-Json -InputObject $ids -Compress)
+        $quotaForm.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'hostPoolResourceId'
+        $basics = $quotaForm.view.properties.steps | Where-Object name -eq 'basics'
+        $grid = $basics.elements | Where-Object name -eq 'storageResourceGroups'
+        $grid.constraints.rows.count.min | Should -Be 1
+        $grid.constraints.rows.count.max | Should -Be 20
+        $grid.constraints.columns[0].id | Should -Be 'resourceGroupId'
+        $ids[0] | Should -Match $grid.constraints.columns[0].element.constraints.regex
+        'not-a-resource-id' | Should -Not -Match $grid.constraints.columns[0].element.constraints.regex
+    }
+
+    It 'has no host-pool association or naming inheritance and passes no shared parent tags' {
+        $quotaTemplate.parameters.PSObject.Properties.Name | Should -Not -Contain 'hostPoolResourceId'
+        ($quotaForm | ConvertTo-Json -Depth 100) | Should -Not -Match 'hostPool|hpNamingConvention|hpIdentifier'
+        $quotaTemplate.resources.functionApp.properties.parameters.hostPoolResourceId.value | Should -Be ''
+        $quotaTemplate.resources.storageCmk.properties.parameters.PSObject.Properties.Name | Should -Not -Contain 'parentResourceId'
+        $quotaTemplate.variables.effectiveIdentifier | Should -Be "[if(not(empty(parameters('identifier'))), parameters('identifier'), parameters('functionAppResourceGroupName'))]"
+    }
+
+    It 'uses explicit naming controls without host-pool tags' {
+        $state = @{}
+        $actualConvention = Invoke-CuiExpression $quotaForm.view.outputs.parameters.namingConvention $state
+        $actualConvention.components | Should -Be @('resourceType', 'workload', 'purpose', 'location')
+        $actualConvention.workload | Should -Be 'avd'
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.identifier $state | Should -Be ''
+        Set-CuiValue $state "steps('advanced').infrastructureNaming.identifier" 'operations'
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.identifier $state | Should -Be 'operations'
+        Set-CuiValue $state "steps('advanced').infrastructureNaming.enableCustomAbbreviations" $false
+        $codes = Invoke-CuiExpression $quotaForm.view.outputs.parameters.namingResourceTypeCodes $state
+        $codes.Count | Should -Be 0
+        Set-CuiValue $state "steps('advanced').infrastructureNaming.enableCustomAbbreviations" $true
+        foreach ($field in @('functionApps', 'appServicePlans', 'applicationInsights', 'templateSpecs', 'userAssignedIdentities', 'privateEndpoints', 'networkInterfaces')) {
+            Set-CuiValue $state "steps('advanced').infrastructureNaming.$field" 'custom'
+        }
+        $codes = Invoke-CuiExpression $quotaForm.view.outputs.parameters.namingResourceTypeCodes $state
+        $codes.functionApps | Should -Be 'custom'
+        $codes.Count | Should -Be 7
+    }
+
+    It 'selects a new custom role, built-in contributor, discovered role or explicit custom role ID' {
+        foreach ($case in @(
+            @{ Mode = 'CreateCustom'; Selection = 'CustomId'; Explicit = 'ignored'; Expected = '' }
+            @{ Mode = 'StorageAccountContributor'; Selection = 'CustomId'; Explicit = 'ignored'; Expected = '17d1049b-9a84-46fb-8f53-869881c3d3ab' }
+            @{ Mode = 'ExistingCustom'; Selection = '/subscriptions/sub/providers/Microsoft.Authorization/roleDefinitions/role'; Explicit = ''; Expected = '/subscriptions/sub/providers/Microsoft.Authorization/roleDefinitions/role' }
+            @{ Mode = 'ExistingCustom'; Selection = 'CustomId'; Explicit = '/subscriptions/other/providers/Microsoft.Authorization/roleDefinitions/role'; Expected = '/subscriptions/other/providers/Microsoft.Authorization/roleDefinitions/role' }
+        )) {
+            $state = @{}
+            Set-CuiValue $state "steps('quotaConfig').quotaRoleMode" $case.Mode
+            Set-CuiValue $state "steps('quotaConfig').existingQuotaRole" $case.Selection
+            Set-CuiValue $state "steps('quotaConfig').existingQuotaRoleId" $case.Explicit
+            Invoke-CuiExpression $quotaForm.view.outputs.parameters.existingStorageQuotaManagerRoleDefinitionId $state | Should -Be $case.Expected
+        }
+    }
+
+    It 'gates custom-role ID requiredness and discards stale name overrides when reusing roles' {
+        $quotaConfig = $quotaForm.view.properties.steps | Where-Object name -eq 'quotaConfig'
+        $idControl = $quotaConfig.elements | Where-Object name -eq 'existingQuotaRoleId'
+        $state = @{}
+        Set-CuiValue $state "steps('quotaConfig').quotaRoleMode" 'ExistingCustom'
+        Set-CuiValue $state "steps('quotaConfig').existingQuotaRole" 'CustomId'
+        Set-CuiValue $state "steps('quotaConfig').storageQuotaManagerRoleNameOverride" 'stale-role-name'
+        Invoke-CuiExpression $idControl.constraints.required $state | Should -BeTrue
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.storageQuotaManagerRoleNameOverride $state | Should -Be ''
+        Set-CuiValue $state "steps('quotaConfig').quotaRoleMode" 'CreateCustom'
+        Invoke-CuiExpression $idControl.constraints.required $state | Should -BeFalse
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.storageQuotaManagerRoleNameOverride $state | Should -Be 'stale-role-name'
+    }
+
+    It 'offers explicit IDs when role inventory is absent and includes discovered custom roles when available' {
+        $quotaConfig = $quotaForm.view.properties.steps | Where-Object name -eq 'quotaConfig'
+        $selector = $quotaConfig.elements | Where-Object name -eq 'existingQuotaRole'
+        $state = @{}
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state
+        $choices.Count | Should -Be 1
+        $choices[0].value | Should -Be 'CustomId'
+        Set-CuiValue $state "steps('quotaConfig').quotaRolesApi.transformed.roles" @(@{ label = 'My Role'; value = 'role-id' })
+        $choices = Invoke-CuiExpression $selector.constraints.allowedValues $state
+        $choices.Count | Should -Be 2
+        $choices[1].value | Should -Be 'role-id'
+    }
+
+    It 'preserves numeric workbook snapshots using Information traces excluded from sampling' {
+        $appSettings = $quotaTemplate.resources.functionApp.properties.parameters.functionAppAppSettings.value
+        ($appSettings | Where-Object name -eq 'AzureFunctionsJobHost__logging__applicationInsights__samplingSettings__excludedTypes').value | Should -Be 'Trace;Request;Exception'
+        foreach ($category in @('Function', 'Worker')) {
+            ($appSettings | Where-Object name -eq "AzureFunctionsJobHost__logging__logLevel__$category").value | Should -Be 'Information'
+        }
+        $quotaTemplate.parameters.enableDetailedLogging.defaultValue | Should -BeTrue
+        $state = @{}
+        Set-CuiValue $state "steps('monitoring').functionAppMonitoringSection.enableDetailedLogging" $false
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.enableDetailedLogging $state | Should -BeFalse
+    }
+
+    It 'queries workspace AppTraces only, without direct Application Insights or duplicate source unions' {
+        $workbookQueries.Count | Should -Be 2
+        foreach ($query in $workbookQueries) {
+            $query | Should -Match '^AppTraces\r?\n\| where TimeGenerated'
+            $query | Should -Not -Match '(?i)\bapp\s*\(|\btraces\b|\bunion\b'
+        }
+    }
+
+    It 'deduplicates usage by share and change deliveries by emitted event identity' {
+        $workbookQueries[0] | Should -Match '\| summarize arg_max\(ObservedAt, \*\) by ShareId'
+        $workbookQueries[1] | Should -Match 'ObservedAt = todatetime\(Sqm.TimestampUtc\), RunId = tostring\(Sqm.RunId\)'
+        $workbookQueries[1] | Should -Match 'ShareId = tostring\(Sqm.ShareResourceId\)'
+        $workbookQueries[1] | Should -Match '\| summarize arg_max\(TimeGenerated, \*\) by RunId, ShareId, ObservedAt\r?\n\| project'
+    }
+
+    It 'deploys the workbook in the hosting RG only with a workspace and exposes discovery outputs' {
+        $quotaTemplate.parameters.deployWorkbook.defaultValue | Should -BeTrue
+        $quotaTemplate.resources.workbook.resourceGroup | Should -Be "[parameters('functionAppResourceGroupName')]"
+        $quotaTemplate.resources.workbook.condition | Should -Match 'deployWorkbook.*logAnalyticsWorkspaceResourceId'
+        $quotaTemplate.resources.workbook.properties.parameters.tags.value | Should -Match 'Microsoft.Insights/workbooks'
+        $quotaTemplate.outputs.workbookId.value | Should -Match 'deployWorkbook.*logAnalyticsWorkspaceResourceId'
+        $quotaTemplate.outputs.workbookUrl.value | Should -Match 'environment\(\).portal'
+        $workbookSource | Should -Match "sourceId: logAnalyticsWorkspaceResourceId"
+        $workbookSource | Should -Match 'displayName:.*Storage Quota Manager - Quota and Usage.*\$\{functionAppName\}'
+        $state = @{}
+        foreach ($case in @(@{ Monitoring = $true; Workbook = $true; Expected = $true }, @{ Monitoring = $true; Workbook = $false; Expected = $false }, @{ Monitoring = $false; Workbook = $true; Expected = $false })) {
+            Set-CuiValue $state "steps('monitoring').functionAppMonitoringSection.enableFunctionAppMonitoring" $case.Monitoring
+            Set-CuiValue $state "steps('monitoring').functionAppMonitoringSection.deployWorkbook" $case.Workbook
+            Invoke-CuiExpression $quotaForm.view.outputs.parameters.deployWorkbook $state | Should -Be $case.Expected
+        }
+    }
+
+    It 'renders workspace-only deduplicated queries with no unresolved deployment placeholders' {
+        ($renderedWorkbook | ConvertTo-Json -Depth 100) | Should -Not -Match '__SQM_'
+        $renderedWorkbook.fallbackResourceIds[0] | Should -Match '/providers/Microsoft.OperationalInsights/workspaces/logs$'
+        $dashboardQueries.Count | Should -Be 6
+        foreach ($item in $dashboardQueries) {
+            $item.content.queryType | Should -Be 0
+            $item.content.resourceType | Should -Be 'microsoft.operationalinsights/workspaces'
+            $item.content.crossComponentResources | Should -Be @('{WorkloadWorkspace}')
+            $item.content.query | Should -Match '^AppTraces'
+            $item.content.query | Should -Match "_ResourceId =~ '/subscriptions/.*/providers/Microsoft.Insights/components/sqm'"
+            $item.content.query | Should -Match 'summarize arg_max\(TimeGenerated, \*\) by RunId, EventType, ShareId, ResourceGroupId, ObservedAt'
+            $item.content.query | Should -Not -Match '(?i)\bapp\s*\(|\bworkspace\s*\(|\btraces\b|\bunion\b'
+        }
+    }
+
+    It 'lists all configured RGs before ingestion and supports account drill-down with full IDs' {
+        $parameters = ($renderedWorkbook.items | Where-Object name -eq 'filters').content.parameters
+        $groups = ($parameters | Where-Object name -eq 'ResourceGroup').jsonData | ConvertFrom-Json
+        $groups.Count | Should -Be 3
+        $groups[0].value | Should -Be '*'
+        $groups[1].value | Should -Not -Be $groups[2].value
+        $groups[1].label | Should -Not -Be $groups[2].label
+        $accountParameter = $parameters | Where-Object name -eq 'Account'
+        $accountParameter.query | Should -Match "ResourceGroupId =~ '\{ResourceGroup\}'"
+        $accountParameter.resourceType | Should -Be 'microsoft.operationalinsights/workspaces'
+        foreach ($item in $dashboardQueries) {
+            $item.content.query | Should -Match "ResourceGroupId =~ '\{ResourceGroup\}'"
+            if ($item.name -ne 'scan-health') {
+                $item.content.query | Should -Match "AccountId =~ '\{Account\}'"
+            }
+        }
+    }
+
+    It 'aggregates graphical capacity after latest-share selection and retains freshness and scan failures' {
+        $chart = $dashboardQueries | Where-Object name -eq 'capacity-chart'
+        $chart.content.visualization | Should -Be 'barchart'
+        $chart.content.query | Should -Match 'arg_max\(ObservedAt, \*\) by ShareId\r?\n\| summarize QuotaGiB = sum'
+        $trend = $dashboardQueries | Where-Object name -eq 'usage-trend'
+        $trend.content.visualization | Should -Be 'timechart'
+        $trend.content.query | Should -Match 'arg_max\(ObservedAt, \*\) by ShareId, Bucket'
+        $shares = $dashboardQueries | Where-Object name -eq 'share-details'
+        $shares.content.query | Should -Match 'Sqm.Sku'
+        $shares.content.query | Should -Match 'IsStale = ObservedAt < ago\(1h\)'
+        ($dashboardQueries | Where-Object name -eq 'scan-health').content.query | Should -Match 'ResourceGroupError.*RunStarted.*RunCompleted'
+    }
+
+    It 'generates frequency, hour, day and offset timer schedules' {
+        foreach ($case in @(
+            @{ Frequency = 15; Offset = 0; Hours = @(); Days = @(); Expected = '0 0,15,30,45 * * * *' }
+            @{ Frequency = 15; Offset = 29; Hours = @('8', '9'); Days = @('1', '2'); Expected = '0 29,44,59,14 8,9 * * 1,2' }
+            @{ Frequency = 30; Offset = 15; Hours = @(); Days = @(); Expected = '0 15,45 * * * *' }
+            @{ Frequency = 60; Offset = 10; Hours = @('8'); Days = @('1'); Expected = '0 10 8 * * 1' }
+        )) {
+            $state = @{}
+            Set-CuiValue $state "steps('quotaConfig').scheduleFrequencyMinutes" $case.Frequency
+            Set-CuiValue $state "steps('quotaConfig').scheduleMinuteOffset" $case.Offset
+            Set-CuiValue $state "steps('quotaConfig').scheduleHours" $case.Hours
+            Set-CuiValue $state "steps('quotaConfig').scheduleDaysOfWeek" $case.Days
+            Invoke-CuiExpression $quotaForm.view.outputs.parameters.timerSchedule $state | Should -Be $case.Expected
+        }
+    }
+
+    It 'selects system or user-assigned identities without Graph dependencies' {
+        $state = @{}
+        Set-CuiValue $state "steps('quotaConfig').identityType" 'SystemAssigned'
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.storageQuotaManagerUserAssignedIdentityResourceId $state | Should -Be ''
+        Set-CuiValue $state "steps('quotaConfig').identityType" 'UserAssigned'
+        Set-CuiValue $state "steps('quotaConfig').storageQuotaManagerUserAssignedIdentity" 'identity-id'
+        Invoke-CuiExpression $quotaForm.view.outputs.parameters.storageQuotaManagerUserAssignedIdentityResourceId $state | Should -Be 'identity-id'
+    }
+
+    It 'embeds code and host configuration with the native timer trigger' {
+        $codeTemplate = $quotaTemplate.resources.functionCode.properties.template
+        $codeTemplate.variables.triggerBinding.type | Should -Be 'timerTrigger'
+        $codeTemplate.resources[0].properties.config.bindings[0] | Should -Be "[variables('triggerBinding')]"
+        $quotaTemplate.resources.functionCode.properties.parameters.schedule.value | Should -Be '%TimerSchedule%'
+        $scriptBinding = $quotaTemplate.resources.functionCode.properties.parameters.files.value.'run.ps1'
+        $scriptVariable = [regex]::Match($scriptBinding, "variables\('([^']+)'\)").Groups[1].Value
+        $quotaTemplate.variables.$scriptVariable | Should -Be ([IO.File]::ReadAllText($runbookPath))
+        $quotaTemplate.resources.functionApp.properties.parameters.enableQueueStorage.value | Should -BeFalse
+        $quotaTemplate.resources.functionApp.properties.parameters.enableTableStorage.value | Should -BeTrue
+        $quotaTemplate.resources.functionApp.properties.parameters.enableFunctionAppDiagnosticSettings.value | Should -BeFalse
+    }
+}
+
+AfterAll {
+    foreach ($environmentName in $environmentNames) {
+        [Environment]::SetEnvironmentVariable($environmentName, $savedEnvironment[$environmentName])
+    }
+}
 }

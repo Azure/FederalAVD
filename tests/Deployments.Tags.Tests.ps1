@@ -44,22 +44,24 @@ BeforeAll {
     $storageExpression = [regex]::Match($fileSource, "(?m)^\s+tags: (union\(parentResourceTags, tags\[\?'Microsoft.Storage/storageAccounts'\].*)\r?$").Groups[1].Value.Trim()
     if (-not $storageExpression) { throw 'FSLogix storage-account tag expression was not found.' }
     $automation = @{}
-    $functions = foreach ($name in @('avdAlerts', 'storageQuotaManager', 'updateRouteTableWithM365Routes')) {
+    $functions = foreach ($name in @('avdAlerts', 'updateRouteTableWithM365Routes')) {
         $source = Get-Content (Join-Path $repoRoot "deployments\add-ons\$name\main.bicep") -Raw
         $expression = [regex]::Match($source, '(?m)^var automationTags = ([^\r\n]+)').Groups[1].Value
         if (-not $expression) { throw "Automation tag normalization was not found: $name" }
         $automation[$name] = Get-Content (Join-Path $repoRoot "deployments\add-ons\$name\main.json") -Raw | ConvertFrom-Json
         "func ${name}Tags(tags object) object => $expression"
     }
-    $quotaSource = Get-Content (Join-Path $repoRoot 'deployments\add-ons\storageQuotaManager\main.bicep') -Raw
-    $quotaExpression = [regex]::Match($quotaSource, '(?s)\bvar resolvedTags = (.*?)\r?\n\r?\n').Groups[1].Value.Trim()
+    $quota = Get-Content (Join-Path $repoRoot 'deployments\add-ons\storageQuotaManager\main.json') -Raw | ConvertFrom-Json
+    $quotaSource = Get-Content (Join-Path $repoRoot 'deployments\shared\modules\orchestration\functionApp\functionApp.bicep') -Raw
+    $quotaExpression = [regex]::Match($quotaSource, "(?m)^\s+tags: (union\(parentTag, tags\[\?'Microsoft.Web/sites'\].*)\r?$").Groups[1].Value.Trim()
     if (-not $quotaExpression) { throw 'Storage Quota Manager ownership tag expression was not found.' }
+    $quotaExpression = $quotaExpression.Replace('parentTag', "(empty(hostPoolResourceId) ? {} : { 'cm-resource-parent': hostPoolResourceId })")
     $fixture = @"
 targetScope = 'local'
 var portalTags object = loadJsonContent('./portal-tags.json')
 func storageTags(tags object, parentResourceTags object) object => $storageExpression
 $($functions -join [Environment]::NewLine)
-func ownedQuotaTags(automationTags object, hostPoolResourceId string) object => $quotaExpression
+func ownedQuotaTags(tags object, hostPoolResourceId string) object => $quotaExpression
 var inputs = [
   { name: 'Empty', tags: {} }
   { name: 'EmptyBag', tags: { 'Microsoft.Automation/automationAccounts': {} } }
@@ -73,11 +75,10 @@ output encodedResults string = base64(string({
   automation: map(inputs, item => {
     name: item.name
     avdAlerts: avdAlertsTags(item.tags)
-    storageQuotaManager: storageQuotaManagerTags(item.tags)
     updateRouteTableWithM365Routes: updateRouteTableWithM365RoutesTags(item.tags)
   })
-  quotaOwned: ownedQuotaTags(storageQuotaManagerTags(inputs[3].tags), 'test-host-pool')
-  quotaUnowned: ownedQuotaTags(storageQuotaManagerTags(inputs[3].tags), '')
+    quotaOwned: ownedQuotaTags({ 'Microsoft.Web/sites': portalTags['Microsoft.Storage/storageAccounts'] }, 'test-host-pool')
+    quotaUnowned: ownedQuotaTags({ 'Microsoft.Web/sites': portalTags['Microsoft.Storage/storageAccounts'] }, '')
 }))
 "@
     $fixturePath = Join-Path $TestDrive 'tags.bicep'
@@ -158,7 +159,6 @@ Describe 'FSLogix resource-type tag wiring' {
 Describe 'Automation tag normalization and flat-input compatibility' {
     It 'unwraps the Portal tag bag at the <Name> entry before passing flat tags to its module' -TestCases @(
         @{ Name = 'avdAlerts'; Module = 'automationAccountDeploy'; Variable = 'automationTags' }
-        @{ Name = 'storageQuotaManager'; Module = 'automation'; Variable = 'resolvedTags' }
         @{ Name = 'updateRouteTableWithM365Routes'; Module = 'automation'; Variable = 'automationTags' }
     ) {
         param($Name, $Module, $Variable)
@@ -181,7 +181,9 @@ Describe 'Automation tag normalization and flat-input compatibility' {
         }
     }
 
-    It 'retains Storage Quota Manager ownership tagging after unwrapping the Portal bag' {
+    It 'leaves Storage Quota Manager unassociated while preserving shared Function App tag support' {
+        $quota.resources.functionApp.properties.parameters.tags.value | Should -Be "[parameters('tags')]"
+        $quota.resources.functionApp.properties.parameters.hostPoolResourceId.value | Should -Be ''
         $vectors.quotaOwned.value.'cm-resource-parent' | Should -Be 'test-host-pool'
         $vectors.quotaOwned.value.Workload | Should -Be 'FSLogix'
         $vectors.quotaUnowned.value.'cm-resource-parent' | Should -BeNullOrEmpty
