@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "13614650928707319963"
+      "templateHash": "12213640590740649497"
     },
     "name": "Image Validation Add-On",
     "description": "The Image Validation add-on deploys an Azure Function App and supporting infrastructure to deploy and ensure the validation virtual machine is always using the latest image. This enables the security team to scan and validate your image before its release."
@@ -1871,6 +1871,13 @@
         "description": "Optional. Enable encryption at host for the validation VM."
       }
     },
+    "encryptionKeyVaultResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Existing Premium, RBAC-enabled encryption Key Vault ID. Empty creates a vault. Reuse creates solution keys and key-access roles but leaves vault settings and networking unchanged. Separate from the credentials vault."
+      }
+    },
     "functionAppNetworkingConfig": {
       "$ref": "#/definitions/functionAppPaasNetworkingType",
       "defaultValue": {},
@@ -1944,7 +1951,7 @@
       "defaultValue": "",
       "maxLength": 24,
       "metadata": {
-        "description": "Optional. Complete encryption Key Vault name override; empty generates a name. Separate from the existing credentials vault."
+        "description": "Optional. Complete name override for a new encryption Key Vault; empty generates a name. Ignored when encryptionKeyVaultResourceId is supplied. Separate from the credentials vault."
       }
     },
     "keyVaultResourceId": {
@@ -3156,6 +3163,7 @@
     "$fxv#1": "# This file enables modules to be automatically managed by the Functions service.\r\n# See https://aka.ms/functionsmanageddependency for additional information.\r\n#\r\n@{\r\n    # For latest supported version, go to 'https://www.powershellgallery.com/packages/Az'. \r\n    # To use the Az module in your function app, please uncomment the line below.\r\n    # 'Az' = '7.*'\r\n}",
     "$fxv#2": "param($Timer)\r\n\r\n$ErrorActionPreference = 'Stop'\r\n\r\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\r\n\r\n# Fix the resource manager URI since only AzureCloud contains a trailing slash\r\n$ResourceManagerUriFixed = $env:ResourceManagerUri.TrimEnd('/')\r\n\r\n\r\n# Azure Authentication\r\n$AccessToken = $null\r\ntry {\r\n    $TokenAuthURI = $env:IDENTITY_ENDPOINT + '?resource=' + $ResourceManagerUriFixed + '&api-version=2019-08-01'\r\n    $TokenResponse = Invoke-RestMethod -Method Get -Headers @{\"X-IDENTITY-HEADER\" = \"$env:IDENTITY_HEADER\" } -Uri $TokenAuthURI\r\n    $AccessToken = $TokenResponse.access_token\r\n    $Header = @{\r\n        'Content-Type'  = 'application/json'\r\n        'Authorization' = 'Bearer ' + $AccessToken\r\n    }\r\n\r\n    Write-Output 'Successfully authenticated to Azure'\r\n}\r\ncatch {\r\n    throw [System.Exception]::new('Failed to authenticate Azure with application ID, tenant ID, subscription ID', $PSItem.Exception)\r\n}\r\n\r\n# Get latest compute gallery image version\r\n$ImageDefinitionVersionsPath = ($env:imageVersionResourceId.Split('/') | Select-Object -SkipLast 1) -join '/'\r\n$ComputeGalleryImageVersions = @()\r\n$ComputeGalleryImageVersionsApi = Invoke-RestMethod `\r\n    -Headers $Header `\r\n    -Method 'Get' `\r\n    -Uri $($ResourceManagerUriFixed + $ImageDefinitionVersionsPath + '?api-version=2024-03-03')\r\n\r\n$ComputeGalleryImageVersions += $ComputeGalleryImageVersionsApi.value\r\n\r\nwhile ($ComputeGalleryImageVersionsApi.nextLink) {\r\n    $ComputeGalleryImageVersionsApi = Invoke-RestMethod `\r\n        -Headers $Header `\r\n        -Method 'GET' `\r\n        -Uri $($ComputeGalleryImageVersionsApi.nextLink)\r\n    \r\n    $ComputeGalleryImageVersions += $ComputeGalleryImageVersionsApi.value\r\n}\r\n\r\n$LatestComputeGalleryImageVersion = $ComputeGalleryImageVersions | Sort-Object { [version]$_.name } -Descending | Select-Object -First 1\r\nWrite-Output \"Latest compute gallery image version: $($LatestComputeGalleryImageVersion.name)\"\r\n\r\n# Check if the latest compute gallery image version is available and ready\r\n$AggregatedState = ''\r\n$ProvisioningState = ''\r\n$StateCounter = 0\r\n\r\nwhile ($AggregatedState -ne 'Completed' -or $ProvisioningState -ne 'Succeeded') {\r\n    $ComputeGalleryImageVersion = Invoke-RestMethod `\r\n        -Headers $Header `\r\n        -Method 'Get' `\r\n        -Uri $($ResourceManagerUriFixed + $LatestComputeGalleryImageVersion.id + '?api-version=2024-03-03&$expand=ReplicationStatus')\r\n\r\n    $AggregatedState = $ComputeGalleryImageVersion.properties.replicationStatus.aggregatedState\r\n    $ProvisioningState = $ComputeGalleryImageVersion.properties.provisioningState\r\n    Start-Sleep -Seconds 30\r\n    $StateCounter++\r\n    if ($StateCounter -ge 60 -and ($AggregatedState -ne 'Completed' -or $ProvisioningState -ne 'Succeeded')) {\r\n        throw [System.Exception]::new('Timeout waiting for compute gallery image version to be ready')\r\n    }\r\n    elseif ($AggregatedState -eq 'Failed' -or $ProvisioningState -eq 'Failed') {\r\n        throw [System.Exception]::new('Compute gallery image version failed to be ready')\r\n    }\r\n}\r\n\r\n# Get virtual machine\r\n$StatusCode = $null\r\ntry {\r\n    $VirtualMachine = Invoke-RestMethod `\r\n        -Headers $Header `\r\n        -Method 'Get' `\r\n        -Uri $($ResourceManagerUriFixed + '/subscriptions/' + $env:subscriptionId + '/resourceGroups/' + $env:resourceGroupName + '/providers/Microsoft.Compute/virtualMachines/' + $env:virtualMachineName + '?api-version=2024-07-01') `\r\n        -StatusCodeVariable StatusCode\r\n\r\n    Write-Output \"Deployed compute gallery image version: $($VirtualMachine.properties.storageProfile.imageReference.id.Split('/')[-1])\"\r\n}\r\ncatch {\r\n    if ([int]$PSItem.Exception.Response.StatusCode -eq 404) {\r\n        Write-Output \"Virtual machine does not exist. No deletion necessary.\"\r\n    }\r\n    else {\r\n        throw [System.Exception]::new('Failed to get virtual machine', $PSItem.Exception)\r\n    }\r\n}\r\n\r\n# Delete the virtual machine\r\nif ($StatusCode -eq 200) {\r\n    if ($VirtualMachine.properties.storageProfile.imageReference.id -ne $LatestComputeGalleryImageVersion.id) {\r\n        Invoke-RestMethod `\r\n            -Headers $Header `\r\n            -Method 'Delete' `\r\n            -Uri $($ResourceManagerUriFixed + '/subscriptions/' + $env:subscriptionId + '/resourceGroups/' + $env:resourceGroupName + '/providers/Microsoft.Compute/virtualMachines/' + $env:virtualMachineName + '?forceDeletion=true&api-version=2024-07-01') | Out-Null\r\n\r\n        $StatusCode = $null\r\n        $StatusCounter = 0\r\n        while ($StatusCode -ne 404) {\r\n            # Get virtual machine\r\n            try {\r\n                $VirtualMachine = Invoke-RestMethod `\r\n                    -Headers $Header `\r\n                    -Method 'Get' `\r\n                    -Uri $($ResourceManagerUriFixed + '/subscriptions/' + $env:subscriptionId + '/resourceGroups/' + $env:resourceGroupName + '/providers/Microsoft.Compute/virtualMachines/' + $env:virtualMachineName + '?api-version=2024-07-01') `\r\n                    -StatusCodeVariable StatusCode\r\n            }\r\n            catch {\r\n                if ([int]$PSItem.Exception.Response.StatusCode -eq 404) {\r\n                    break\r\n                }\r\n                else {\r\n                    throw [System.Exception]::new('Failed to get virtual machine', $PSItem.Exception)\r\n                }\r\n            }\r\n\r\n            Start-Sleep -Seconds 30\r\n            $StatusCounter++\r\n            if ($StatusCounter -ge 60) {\r\n                throw [System.Exception]::new('Timeout waiting for virtual machine to be deleted')\r\n            }\r\n        }\r\n\r\n        Write-Output 'Virtual machine was using an outdated image and has been deleted.'\r\n    }\r\n    else {\r\n        Write-Output 'Virtual machine is using the latest image. No deletion and redeployment necessary.'\r\n        return\r\n    }\r\n}\r\n\r\n$Timestamp = Get-Date -Format 'yyyyMMddHHmmss'\r\n\r\n$Body = @{\r\n    properties = @{\r\n        mode         = 'Incremental'\r\n        parameters   = @{\r\n            acceleratedNetworking                   = @{ value = [bool]::Parse($env:acceleratedNetworking) }\r\n            artifactsContainerUri                   = @{ value = $env:artifactsContainerUri }\r\n            artifactsUserAssignedIdentityResourceId = @{ value = $env:artifactsUserAssignedIdentityResourceId }\r\n            bootDiagnostics                         = @{ value = [bool]::Parse($env:bootDiagnostics) }\r\n            diskAccessResourceId                    = @{ value = $env:diskAccessResourceId }\r\n            diskControllerType                      = @{ value = $env:diskControllerType }\r\n            diskEncryptionSetResourceId             = @{ value = $env:diskEncryptionSetResourceId }\r\n            diskName                                = @{ value = $env:diskName }\r\n            diskNetworkAccess                       = @{ value = $env:diskNetworkAccess }\r\n            encryptionAtHost                        = @{ value = [bool]::Parse($env:encryptionAtHost) }\r\n            hibernation                             = @{ value = $false }\r\n            imageVersionResourceId                  = @{ value = $LatestComputeGalleryImageVersion.id }\r\n            integrityMonitoring                     = @{ value = [bool]::Parse($env:integrityMonitoring) }\r\n            keyVaultResourceId                      = @{ value = $env:keyVaultResourceId }\r\n            licenseType                             = @{ value = $env:licenseType }\r\n            location                                = @{ value = $env:location }\r\n            networkInterfaceName                    = @{ value = $env:networkInterfaceName }\r\n            privateIPAddress                        = @{ value = $env:privateIPAddress }\r\n            secureBoot                              = @{ value = [bool]::Parse($env:secureBoot) }\r\n            securityType                            = @{ value = $env:securityType }\r\n            subnetResourceId                        = @{ value = $env:subnetResourceId }\r\n            tags                                    = @{ value = ($env:tags | ConvertFrom-Json -Depth 5) }\r\n            virtualMachineName                      = @{ value = $env:virtualMachineName }\r\n            virtualMachineSize                      = @{ value = $env:virtualMachineSize }\r\n            vmCustomizations                        = @{ value = ($env:vmCustomizations | ConvertFrom-Json -Depth 5) }\r\n            vTpm                                    = @{ value = [bool]::Parse($env:vTpm) }\r\n        }\r\n        templateLink = @{\r\n            id = $env:templateSpecResourceId\r\n        }\r\n    }\r\n} | ConvertTo-Json -Depth 20\r\n\r\nInvoke-RestMethod `\r\n    -Headers $Header `\r\n    -Method 'PUT' `\r\n    -Body $Body `\r\n    -Uri $($ResourceManagerUriFixed + '/subscriptions/' + $env:subscriptionId + '/resourcegroups/' + $env:resourceGroupName + '/providers/Microsoft.Resources/deployments/ImageValidation-' + $Timestamp + '?api-version=2020-10-01') | Out-Null\r\n\r\nWrite-Output \"Deployment submitted for new image validation virtual machine. Check deployment status in the portal for more details. Deployment name is: ImageValidation-$Timestamp\"\r\n",
     "$fxv#3": "# Authentication is provided in the script",
+    "reuseEncryptionKeyVault": "[not(empty(trim(parameters('encryptionKeyVaultResourceId'))))]",
     "applicationIdentifier": "[format('{0}-imgv', if(empty(parameters('identifier')), parameters('resourceGroupName'), parameters('identifier')))]",
     "effectiveNamingConvention": "[if(not(empty(parameters('namingResourceTypeCodes'))), union(parameters('namingConvention'), createObject('resourceTypeCodes', parameters('namingResourceTypeCodes'))), parameters('namingConvention'))]",
     "namingContext": {
@@ -3171,14 +3179,14 @@
       "applicationInsightsName": "[if(empty(parameters('applicationInsightsName')), variables('naming').applicationInsightsName, parameters('applicationInsightsName'))]",
       "storageEncryptionIdentityName": "[if(empty(parameters('userAssignedIdentityName')), variables('naming').storageEncryptionIdentityName, parameters('userAssignedIdentityName'))]",
       "appServicePlanName": "[if(not(empty(parameters('appServicePlanResourceId'))), last(split(parameters('appServicePlanResourceId'), '/')), if(not(empty(parameters('appServicePlanName'))), parameters('appServicePlanName'), __bicep.resourceNameForType(variables('effectiveNamingConvention'), 'Microsoft.Web/serverfarms', 'imgv', variables('namingContext'))))]",
-      "keyVaultName": "[if(not(empty(parameters('keyVaultName'))), parameters('keyVaultName'), __bicep.resourceNameForType(variables('effectiveNamingConvention'), 'Microsoft.KeyVault/vaults', 'imgv', variables('namingContext')))]",
+      "keyVaultName": "[if(variables('reuseEncryptionKeyVault'), last(split(trim(parameters('encryptionKeyVaultResourceId')), '/')), if(not(empty(parameters('keyVaultName'))), parameters('keyVaultName'), __bicep.resourceNameForType(variables('effectiveNamingConvention'), 'Microsoft.KeyVault/vaults', 'imgv', variables('namingContext'))))]",
       "templateSpecName": "[if(not(empty(parameters('templateSpecName'))), parameters('templateSpecName'), __bicep.resourceNameForType(variables('effectiveNamingConvention'), 'Microsoft.Resources/templateSpecs', variables('applicationIdentifier'), variables('namingContext')))]",
       "diskName": "[if(not(empty(parameters('diskName'))), parameters('diskName'), format('{0}-osdisk', parameters('virtualMachineName')))]",
       "networkInterfaceName": "[if(not(empty(parameters('networkInterfaceName'))), parameters('networkInterfaceName'), format('{0}-nic', parameters('virtualMachineName')))]"
     },
     "privateEndpointNaming": "[if(and(not(empty(parameters('functionAppName'))), not(empty(parameters('storageAccountName')))), createObject('endpoint', 'pe-RESOURCE-SUBRESOURCE', 'nic', 'nic-pe-RESOURCE-SUBRESOURCE'), createObject('endpoint', variables('naming').privateEndpointNameConv, 'nic', variables('naming').privateEndpointNICNameConv))]",
     "resolvedNetworking": "[__bicep.resolveFunctionAppNetworking(parameters('functionAppNetworkingConfig'))]",
-    "resolvedKeyVaultNetworking": "[__bicep.resolvePaasNetworking(createObject('keyVault', parameters('keyVaultNetworkingConfig')), false(), true(), false()).keyVault]",
+    "resolvedKeyVaultNetworking": "[__bicep.resolvePaasNetworking(createObject('keyVault', if(variables('reuseEncryptionKeyVault'), createObject('publicNetworkAccess', 'Disabled', 'privateEndpoint', false()), parameters('keyVaultNetworkingConfig'))), false(), not(variables('reuseEncryptionKeyVault')), false()).keyVault]",
     "storageServiceEndpointSubnetResourceIds": "[if(and(and(and(equals(variables('resolvedNetworking').storage.publicNetworkAccess, 'EnabledWithRestrictions'), not(variables('resolvedNetworking').storage.privateEndpoint)), not(empty(trim(parameters('functionAppDelegatedSubnetResourceId'))))), not(contains(__bicep.serviceEndpointSubnetIds(variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds), toLower(trim(parameters('functionAppDelegatedSubnetResourceId')))))), fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.'), variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds)]",
     "integrationSubnetId": "[if(and(variables('resolvedNetworking').storage.privateEndpoint, empty(trim(parameters('functionAppDelegatedSubnetResourceId')))), fail('functionAppDelegatedSubnetResourceId is required to reach private runtime Storage. Private endpoint placement does not configure outbound VNet integration.'), parameters('functionAppDelegatedSubnetResourceId'))]",
     "sharedPrivateEndpointSubnetResourceId": "[__bicep.requirePrivateEndpointSubnet(coalesce(tryGet(parameters('privateEndpointSubnetResourceIds'), 'sharedResources'), ''), or(or(variables('resolvedNetworking').storage.privateEndpoint, variables('resolvedNetworking').functionApp.privateEndpoint), variables('resolvedKeyVaultNetworking').privateEndpoint), 'sharedResources')]",
@@ -4401,6 +4409,7 @@
       ]
     },
     "keyVault": {
+      "condition": "[not(variables('reuseEncryptionKeyVault'))]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "[format('keyVault-{0}', uniqueString('keyVault', deployment().name))]",
@@ -4914,9 +4923,7 @@
         },
         "mode": "Incremental",
         "parameters": {
-          "keyVaultResourceId": {
-            "value": "[reference('keyVault').outputs.resourceId.value]"
-          },
+          "keyVaultResourceId": "[if(variables('reuseEncryptionKeyVault'), createObject('value', trim(parameters('encryptionKeyVaultResourceId'))), createObject('value', reference('keyVault').outputs.resourceId.value))]",
           "keyManagementType": {
             "value": "CustomerManagedHSM"
           },
@@ -6291,9 +6298,7 @@
           "keyName": {
             "value": "[parameters('diskEncryptionSetName')]"
           },
-          "keyVaultResourceId": {
-            "value": "[reference('keyVault').outputs.resourceId.value]"
-          },
+          "keyVaultResourceId": "[if(variables('reuseEncryptionKeyVault'), createObject('value', trim(parameters('encryptionKeyVaultResourceId'))), createObject('value', reference('keyVault').outputs.resourceId.value))]",
           "location": {
             "value": "[parameters('location')]"
           },
@@ -6444,7 +6449,8 @@
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "[format('keyVaultKeysRoleAssignment-{0}', uniqueString('keyVaultKeysRoleAssignment', deployment().name))]",
-      "resourceGroup": "[parameters('resourceGroupName')]",
+      "subscriptionId": "[if(variables('reuseEncryptionKeyVault'), split(trim(parameters('encryptionKeyVaultResourceId')), '/')[2], subscription().subscriptionId)]",
+      "resourceGroup": "[if(variables('reuseEncryptionKeyVault'), split(trim(parameters('encryptionKeyVaultResourceId')), '/')[4], parameters('resourceGroupName'))]",
       "properties": {
         "expressionEvaluationOptions": {
           "scope": "inner"
@@ -6461,7 +6467,10 @@
             ]
           },
           "keyVaultName": {
-            "value": "[last(split(reference('keyVault').outputs.resourceId.value, '/'))]"
+            "value": "[variables('resolvedNames').keyVaultName]"
+          },
+          "keyName": {
+            "value": "[parameters('diskEncryptionSetName')]"
           }
         },
         "template": {
@@ -6472,10 +6481,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "2414396692206351911"
+              "templateHash": "11386957120088039996"
             },
-            "name": "Key Vault role assignments",
-            "description": "Applies deterministic role assignments at an existing Key Vault in the deployment resource group."
+            "name": "Key Vault key role assignments",
+            "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
           },
           "definitions": {
             "roleAssignmentType": {
@@ -6519,7 +6528,7 @@
               "metadata": {
                 "description": "A single role assignment to apply to a specific resource.",
                 "__bicep_imported_from!": {
-                  "sourceTemplate": "../../authorization/roleAssignments/types.bicep"
+                  "sourceTemplate": "../../../authorization/roleAssignments/types.bicep"
                 }
               }
             }
@@ -6528,7 +6537,13 @@
             "keyVaultName": {
               "type": "string",
               "metadata": {
-                "description": "Name of the existing key vault."
+                "description": "Required. Name of the existing parent Key Vault in the deployment resource group."
+              }
+            },
+            "keyName": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Name of the existing key within the selected Key Vault."
               }
             },
             "assignments": {
@@ -6537,7 +6552,7 @@
                 "$ref": "#/definitions/roleAssignmentType"
               },
               "metadata": {
-                "description": "Role assignments to apply to this key vault."
+                "description": "Role assignments to apply to this key vault key."
               }
             }
           },
@@ -6551,6 +6566,12 @@
             ]
           },
           "resources": {
+            "keyVault::key": {
+              "existing": true,
+              "type": "Microsoft.KeyVault/vaults/keys",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', parameters('keyVaultName'), parameters('keyName'))]"
+            },
             "keyVault": {
               "existing": true,
               "type": "Microsoft.KeyVault/vaults",
@@ -6564,8 +6585,8 @@
               },
               "type": "Microsoft.Authorization/roleAssignments",
               "apiVersion": "2022-04-01",
-              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
-              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), variables('formattedAssignments')[copyIndex()].principalId, variables('formattedAssignments')[copyIndex()].roleDefinitionId)]",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults/keys', parameters('keyVaultName'), parameters('keyName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults/keys', parameters('keyVaultName'), parameters('keyName')), variables('formattedAssignments')[copyIndex()].principalId, variables('formattedAssignments')[copyIndex()].roleDefinitionId)]",
               "properties": {
                 "roleDefinitionId": "[variables('formattedAssignments')[copyIndex()].roleDefinitionId]",
                 "principalId": "[variables('formattedAssignments')[copyIndex()].principalId]",
@@ -6582,16 +6603,14 @@
               },
               "copy": {
                 "count": "[length(variables('formattedAssignments'))]",
-                "input": "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), variables('formattedAssignments')[copyIndex()].principalId, variables('formattedAssignments')[copyIndex()].roleDefinitionId))]"
+                "input": "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults/keys', parameters('keyVaultName'), parameters('keyName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults/keys', parameters('keyVaultName'), parameters('keyName')), variables('formattedAssignments')[copyIndex()].principalId, variables('formattedAssignments')[copyIndex()].roleDefinitionId))]"
               }
             }
           }
         }
       },
       "dependsOn": [
-        "diskEncryptionSet",
-        "keyVault",
-        "rg"
+        "diskEncryptionSet"
       ]
     },
     "serverFarm": {
@@ -6754,9 +6773,7 @@
           "encryptionKeyName": {
             "value": "[variables('resolvedNames').storageAccountName]"
           },
-          "encryptionKeyVaultResourceId": {
-            "value": "[reference('keyVault').outputs.resourceId.value]"
-          },
+          "encryptionKeyVaultResourceId": "[if(variables('reuseEncryptionKeyVault'), createObject('value', trim(parameters('encryptionKeyVaultResourceId'))), createObject('value', reference('keyVault').outputs.resourceId.value))]",
           "functionAppAppSettings": {
             "value": "[concat(createArray(createObject('name', 'acceleratedNetworking', 'value', string(parameters('acceleratedNetworking'))), createObject('name', 'artifactsContainerUri', 'value', parameters('artifactsContainerUri')), createObject('name', 'artifactsUserAssignedIdentityResourceId', 'value', parameters('artifactsUserAssignedIdentityResourceId')), createObject('name', 'AzureFunctionsJobHost__functionTimeout', 'value', '01:30:00'), createObject('name', 'bootDiagnostics', 'value', string(parameters('bootDiagnostics'))), createObject('name', 'diskAccessResourceId', 'value', ''), createObject('name', 'diskControllerType', 'value', parameters('diskControllerType')), createObject('name', 'diskEncryptionSetResourceId', 'value', if(empty(parameters('diskEncryptionSetName')), '', reference('diskEncryptionSet').outputs.resourceId.value)), createObject('name', 'diskName', 'value', variables('resolvedNames').diskName), createObject('name', 'diskNetworkAccess', 'value', 'AllowAll'), createObject('name', 'encryptionAtHost', 'value', string(parameters('encryptionAtHost'))), createObject('name', 'imageVersionResourceId', 'value', parameters('imageVersionResourceId')), createObject('name', 'integrityMonitoring', 'value', string(variables('integrityMonitoringValidation'))), createObject('name', 'keyVaultResourceId', 'value', parameters('keyVaultResourceId')), createObject('name', 'licenseType', 'value', parameters('imageLicenseType')), createObject('name', 'location', 'value', parameters('location')), createObject('name', 'networkInterfaceName', 'value', variables('resolvedNames').networkInterfaceName), createObject('name', 'privateIPAddress', 'value', parameters('privateIPAddress')), createObject('name', 'resourceGroupName', 'value', parameters('resourceGroupName')), createObject('name', 'secureBoot', 'value', string(parameters('secureBoot'))), createObject('name', 'securityType', 'value', parameters('securityType')), createObject('name', 'subnetResourceId', 'value', parameters('virtualMachineSubnetResourceId')), createObject('name', 'subscriptionId', 'value', subscription().subscriptionId), createObject('name', 'tags', 'value', string(coalesce(tryGet(parameters('tags'), 'Microsoft.Compute/virtualMachines'), createObject()))), createObject('name', 'templateSpecResourceId', 'value', reference('templateSpec').outputs.versionResourceId.value), createObject('name', 'virtualMachineName', 'value', parameters('virtualMachineName')), createObject('name', 'virtualMachineSize', 'value', parameters('virtualMachineSize')), createObject('name', 'vmCustomizations', 'value', string(parameters('virtualMachineCustomizations'))), createObject('name', 'vTpm', 'value', string(parameters('vTpm'))), createObject('name', 'WEBSITE_TIME_ZONE', 'value', parameters('timeZone'))))]"
           },

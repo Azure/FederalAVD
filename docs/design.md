@@ -445,6 +445,14 @@ ownership; no VM or integration subnet is automatically added to firewall rules.
 The existing credentials vault and shared modules/timer are unchanged. This
 intentionally replaces the legacy combined networking inputs; see its
 [breaking migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+Image Validation can also adopt an encryption vault through
+`encryptionKeyVaultResourceId`. Adoption owns only solution keys/rotation and
+key-scoped encryption role assignments, including the optional disk encryption
+set's key access in the vault's owning subscription/resource group. It does not
+manage adopted vault settings, firewall, endpoints, or DNS; these are prerequisites.
+An adopted vault suppresses new-vault naming and network controls and never adds
+an endpoint-placement requirement. See the
+[vault reuse contract](../deployments/add-ons/imageValidation/README.md#encryption-vault-creation-or-reuse).
 
 Image Management restores the flat networking names and CLI defaults from `main`, while its
 Portal form keeps Private as the default and emits explicit public-access policy.

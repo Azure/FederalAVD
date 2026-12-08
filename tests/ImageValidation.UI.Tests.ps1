@@ -108,7 +108,7 @@ Describe 'Image validation Portal form' {
             $control.PSObject.Properties.Name | Should -Not -Contain 'defaultValue'
         }
         foreach ($parameter in @(
-            'functionAppName', 'storageAccountName', 'applicationInsightsName', 'keyVaultName',
+            'functionAppName', 'storageAccountName', 'applicationInsightsName',
             'userAssignedIdentityName', 'diskName', 'networkInterfaceName', 'templateSpecName'
         )) {
             $control = $naming.elements | Where-Object name -eq "${parameter}Override"

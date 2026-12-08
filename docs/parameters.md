@@ -230,6 +230,11 @@ Image Validation uses SQM-style independent `functionAppNetworkingConfig` polici
 for runtime Storage and Function inbound access, plus `keyVaultNetworkingConfig`
 for its new encryption vault. `virtualMachineSubnetResourceId` is independent of
 `privateEndpointSubnetResourceIds.sharedResources` and delegated outbound integration.
+Optional `encryptionKeyVaultResourceId` reuses a Premium, RBAC-enabled encryption
+vault instead of creating one; new-vault naming/network settings and vault DNS are
+ignored. It still creates solution keys and key-scoped access assignments in the
+vault's owning resource group/subscription, without changing the vault itself.
+The existing credentials vault remains the separate required `keyVaultResourceId`.
 `privateDnsZoneResourceIds` accepts `blob`, `websites`, and `vault` IDs, or approved
 external DNS. The combined `endpointType`, `subnetResourceId`, and three `azure*`
 DNS inputs were removed; existing parameter files require an explicit migration.

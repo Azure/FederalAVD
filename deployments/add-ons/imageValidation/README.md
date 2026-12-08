@@ -4,7 +4,8 @@
 
 [main.bicep](./main.bicep) deploys infrastructure for a scheduled validation VM:
 a resource group, Windows PowerShell Function App, runtime storage, encryption
-Key Vault and keys, storage encryption identity, VM NIC, and VM Template Spec.
+keys in a new or existing encryption Key Vault, storage encryption identity, VM NIC,
+and VM Template Spec.
 It creates a Windows Dedicated App Service plan unless an existing plan is
 selected. Disk encryption and disk-access infrastructure are optional.
 
@@ -28,7 +29,8 @@ name can create a different resource; it does not migrate an existing deployment
 | `namingResourceTypeCodes` | `{}`; partial resource-type abbreviation overrides, with unspecified keys retaining shared defaults |
 | `functionAppName`, `storageAccountName` | Empty generates globally unique names with the shared scope hash and Storage compaction; otherwise complete overrides |
 | `applicationInsightsName` | Empty generates a name; Insights is created only when a workspace is supplied |
-| `keyVaultName` | Empty generates the add-on's encryption vault name using the `imgv` purpose and owning-scope hash; separate from the credentials vault |
+| `keyVaultName` | Empty generates a new encryption vault name using the `imgv` purpose and owning-scope hash; ignored when `encryptionKeyVaultResourceId` is supplied |
+| `encryptionKeyVaultResourceId` | Empty creates an encryption vault; otherwise reuse an existing Premium, RBAC-enabled vault without changing its settings or networking; still creates solution keys and key-scoped role assignments |
 | `userAssignedIdentityName` | Empty generates the storage encryption identity name; the Function runtime uses a separate system-assigned identity |
 | `templateSpecName` | Empty generates the VM deployment Template Spec name |
 | `virtualMachineName` | Required explicit validation VM name, limited to 15 characters |
@@ -44,7 +46,7 @@ name can create a different resource; it does not migrate an existing deployment
 | `virtualMachineSubnetResourceId` | Required existing validation-VM subnet; independent of infrastructure endpoint placement and firewall allowlists |
 | `privateIPAddress` | Required available static IPv4 address in the VM subnet |
 | `functionAppNetworkingConfig` | `{}`; SQM's typed independent `storage` and `functionApp` policies, each defaulting to disabled public access and private endpoints |
-| `keyVaultNetworkingConfig` | `{}`; independent policy for the new encryption vault, with the same secure defaults; does not change the existing credentials vault |
+| `keyVaultNetworkingConfig` | `{}`; independent policy for a new encryption vault, with the same secure defaults; ignored for a reused encryption vault; never changes the existing credentials vault |
 | `functionAppDelegatedSubnetResourceId` | Empty; required for private runtime Storage; same-region `Microsoft.Web/serverFarms`-delegated outbound subnet, separate from endpoint placement |
 | `privateEndpointSubnetResourceIds.sharedResources` | Required when any infrastructure private endpoint is selected; existing nondelegated subnet; never inferred from the VM subnet |
 | `privateDnsZoneResourceIds` | `{}`; optional `blob`, `websites`, and `vault` existing zone IDs; omitted values require approved external DNS |
@@ -71,6 +73,7 @@ Infrastructure naming uses the deployment subscription, explicit resource group,
 location, and cloud, not the gallery or credentials vault's owning scope.
 The hosting plan and encryption vault use the short `imgv` purpose; the vault's
 scope hash distinguishes resource groups without exhausting its 24-character budget.
+For vault reuse, `generatedNames.keyVaultName` instead reports the selected existing name.
 
 ## Runtime behavior
 
@@ -130,6 +133,61 @@ identity's Storage Blob Data Reader access and VM-to-artifact network connectivi
 before deployment; this add-on grants identity assignment rights, not blob read
 access on the artifact store.
 
+## Encryption vault creation or reuse
+
+The credentials vault (`keyVaultResourceId`) and encryption vault serve separate
+purposes. By default, the add-on creates an encryption vault. To reuse one, select
+**Function App > Encryption Key Vault > Use existing**, or supply
+`encryptionKeyVaultResourceId` in a parameter file:
+
+```json
+{
+  "encryptionKeyVaultResourceId": {
+    "value": "/subscriptions/<security-subscription>/resourceGroups/<shared-group>/providers/Microsoft.KeyVault/vaults/<encryption-vault>"
+  }
+}
+```
+
+Reuse supports another resource group or subscription in the same tenant.
+The deployment does **not** redeploy the adopted vault, change its RBAC permission
+model, tags, firewall, private endpoints, or DNS. New-vault name overrides,
+`keyVaultNetworkingConfig`, and `privateDnsZoneResourceIds.vault` are ignored.
+The form hides those controls and clears their outputs. A reused vault does not
+create an endpoint or contribute a shared endpoint-subnet requirement.
+Selecting **Create new** clears a previously selected existing-vault ID.
+
+The add-on still owns its solution keys: a key named after the resolved runtime
+Storage account, plus a key named after `diskEncryptionSetName` when selected.
+The shared CMK module creates/updates those keys and their rotation policies,
+creates the storage encryption identity, and grants key-scoped encryption access.
+The optional disk encryption set receives access scoped to its own key, in the
+vault's owning subscription and resource group. Use solution-unique key names;
+do not select names of keys managed by another deployment.
+
+Before reuse, the operator must verify:
+
+- The vault is **Premium** (this solution creates RSA-HSM keys), uses **Azure RBAC**,
+  and has **soft delete and purge protection** enabled.
+- The vault is in the workload region and tenant; this also satisfies the
+  optional disk-encryption-set region requirement.
+- Encryption services can reach/use the vault through its existing approved
+  networking and trusted-service configuration. Reuse will not repair connectivity.
+- The deployment principal has permission to deploy keys/rotation policies and
+  assign roles at the destination vault/key scopes, including cross-subscription
+  deployment permissions when applicable.
+
+These are prerequisites, not configuration changes or guarantees made by the
+resource picker. Validate the selected vault before deployment. See Microsoft's
+[Storage CMK requirements](https://learn.microsoft.com/azure/storage/common/customer-managed-keys-configure-existing-account)
+and [managed-disk CMK restrictions](https://learn.microsoft.com/azure/virtual-machines/disk-encryption).
+When switching an existing deployment to reuse its current vault, retain all
+other names and supply that vault's full ID. This is not a key/data migration;
+use an approved migration process before pointing existing encrypted resources
+at a different vault.
+Older deployments may retain a vault-scoped disk-encryption role assignment:
+incremental deployments do not remove it when adding the key-scoped assignment.
+Review and remove obsolete permissions through the approved operator process.
+
 ## Networking
 
 The validation VM uses required `virtualMachineSubnetResourceId`, independently
@@ -137,11 +195,12 @@ of infrastructure networking. The infrastructure follows
 [Storage Quota Manager's networking model](../storageQuotaManager/README.md):
 Storage, Function App inbound/SCM, and the new encryption vault each have
 independent public-access modes, private endpoints, IP/CIDR rules, and
-service-endpoint subnet rules. The existing credentials vault is not reconfigured.
+service-endpoint subnet rules. Reused encryption vaults and the existing
+credentials vault are not reconfigured.
 
 | Portal scenario | Public access and endpoint settings |
 | --- | --- |
-| Private connectivity (default) | Disabled public access and private endpoints for all three services |
+| Private connectivity (default) | Disabled public access and private endpoints for all newly created services |
 | Public endpoint - restricted access | No new private endpoints; explicit IP/CIDR and/or service-endpoint rules for each service |
 | Public endpoint - unrestricted access | Enabled public access, without private endpoints; authentication still applies |
 | Advanced configuration | Configure each service independently, including mixed public/private settings |
@@ -182,6 +241,8 @@ overrides, and the naming configuration from this PR is unchanged.
 **Advanced > Infrastructure Naming > Override resource names** and supply the
 existing app, storage, vault, identity, plan, Insights, Template Spec, disk, and
 NIC names. Selecting an existing plan still takes precedence over its name override.
+Selecting an existing encryption vault likewise takes precedence over a new-vault
+name override and leaves that vault's networking unchanged.
 Turning overrides off deliberately clears them and opts into generated names.
 When both Function App and Storage names are explicit, their original private
 endpoint/NIC patterns are retained; generated deployments use the shared
@@ -313,7 +374,8 @@ The [form](./uiFormDefinition.json) contains five steps:
 1. **Basics:** subscription, deployment location, and explicit resource-group name.
 2. **Virtual Machine:** explicit VM name, size, gallery/image, credentials, VM subnet/IP,
    security, disks (including the optional disk encryption set name), and artifact customizations.
-3. **Function App:** new/existing plan, schedule/time zone, and monitoring.
+3. **Function App:** new/existing plan, schedule/time zone, new/existing encryption
+   vault, and monitoring.
    Monitoring defaults to enabled in the form, whereas parameter-file deployments omit
    monitoring by default. AMPLS selection is independent of service networking.
 4. **Networking:** SQM-style connectivity scenarios, independent Storage/Function/vault
@@ -377,7 +439,8 @@ Invoke-Pester -Path tests\ImageValidation.Tests.ps1,tests\ImageValidation.UI.Tes
 
 These tests compile the entry Bicep, check current module contracts and Portal
 bindings, evaluate shared naming in four cloud contexts, explicit-override compatibility,
-independent network defaults and mixed modes, subnet ownership, restricted-access guards,
+independent network defaults and mixed modes, vault creation/reuse and key-scoped
+cross-subscription permissions, subnet ownership, restricted-access guards,
 exercise timer 404/non-404 handling with mocked HTTP requests, execute
 deployment-body construction for Boolean/tag/customization serialization, and
 measure the entry Template Spec package including its form and publishing allowance.

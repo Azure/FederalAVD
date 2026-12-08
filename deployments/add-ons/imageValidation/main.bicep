@@ -96,6 +96,9 @@ param diskName string = ''
 @description('Optional. Enable encryption at host for the validation VM.')
 param encryptionAtHost bool = true
 
+@description('Optional. Existing Premium, RBAC-enabled encryption Key Vault ID. Empty creates a vault. Reuse creates solution keys and key-access roles but leaves vault settings and networking unchanged. Separate from the credentials vault.')
+param encryptionKeyVaultResourceId string = ''
+
 @description('Optional. Independent runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access.')
 param functionAppNetworkingConfig functionAppPaasNetworkingType = {}
 
@@ -129,7 +132,7 @@ param imageVersionResourceId string
 @description('Optional. Enable hardware integrity monitoring for the validation VM.')
 param integrityMonitoring bool = true
 
-@description('Optional. Complete encryption Key Vault name override; empty generates a name. Separate from the existing credentials vault.')
+@description('Optional. Complete name override for a new encryption Key Vault; empty generates a name. Ignored when encryptionKeyVaultResourceId is supplied. Separate from the credentials vault.')
 @maxLength(24)
 param keyVaultName string = ''
 
@@ -217,6 +220,7 @@ param virtualMachineSize string
 @description('Optional. Enable vTPM for the validation VM.')
 param vTpm bool = true
 
+var reuseEncryptionKeyVault = !empty(trim(encryptionKeyVaultResourceId))
 var applicationIdentifier = '${empty(identifier) ? resourceGroupName : identifier}-imgv'
 var effectiveNamingConvention = !empty(namingResourceTypeCodes) ? union(namingConvention, { resourceTypeCodes: namingResourceTypeCodes }) : namingConvention
 var namingContext = {
@@ -236,7 +240,7 @@ var resolvedNames = {
   applicationInsightsName: empty(applicationInsightsName) ? naming.applicationInsightsName : applicationInsightsName
   storageEncryptionIdentityName: empty(userAssignedIdentityName) ? naming.storageEncryptionIdentityName : userAssignedIdentityName
   appServicePlanName: !empty(appServicePlanResourceId) ? last(split(appServicePlanResourceId, '/')) : !empty(appServicePlanName) ? appServicePlanName : resourceNameForType(effectiveNamingConvention, 'Microsoft.Web/serverfarms', 'imgv', namingContext)
-  keyVaultName: !empty(keyVaultName) ? keyVaultName : resourceNameForType(effectiveNamingConvention, 'Microsoft.KeyVault/vaults', 'imgv', namingContext)
+  keyVaultName: reuseEncryptionKeyVault ? last(split(trim(encryptionKeyVaultResourceId), '/')) : !empty(keyVaultName) ? keyVaultName : resourceNameForType(effectiveNamingConvention, 'Microsoft.KeyVault/vaults', 'imgv', namingContext)
   templateSpecName: !empty(templateSpecName) ? templateSpecName : resourceNameForType(effectiveNamingConvention, 'Microsoft.Resources/templateSpecs', applicationIdentifier, namingContext)
   diskName: !empty(diskName) ? diskName : '${virtualMachineName}-osdisk'
   networkInterfaceName: !empty(networkInterfaceName) ? networkInterfaceName : '${virtualMachineName}-nic'
@@ -251,7 +255,9 @@ var privateEndpointNaming = !empty(functionAppName) && !empty(storageAccountName
 }
 
 var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfig)
-var resolvedKeyVaultNetworking = resolvePaasNetworking({ keyVault: keyVaultNetworkingConfig }, false, true, false).keyVault
+var resolvedKeyVaultNetworking = resolvePaasNetworking({
+  keyVault: reuseEncryptionKeyVault ? { publicNetworkAccess: 'Disabled', privateEndpoint: false } : keyVaultNetworkingConfig
+}, false, !reuseEncryptionKeyVault, false).keyVault
 var storageServiceEndpointSubnetResourceIds = resolvedNetworking.storage.publicNetworkAccess == 'EnabledWithRestrictions' && !resolvedNetworking.storage.privateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(serviceEndpointSubnetIds(resolvedNetworking.storage.serviceEndpointSubnetResourceIds), toLower(trim(functionAppDelegatedSubnetResourceId)))
   ? fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
   : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
@@ -370,8 +376,8 @@ module templateSpec '../../shared/modules/resourceModules/resources/templateSpec
   }
 }
 
-// This key vault is used for storing the encryption keys when using customer-managed keys for the storage account
-module keyVault '../../shared/modules/resourceModules/keyVault/vaults/deploy.bicep' = {
+// Reuse owns only solution keys and their role assignments, never the existing vault or its network.
+module keyVault '../../shared/modules/resourceModules/keyVault/vaults/deploy.bicep' = if (!reuseEncryptionKeyVault) {
   scope: rg
   params: {
     location: location
@@ -381,6 +387,8 @@ module keyVault '../../shared/modules/resourceModules/keyVault/vaults/deploy.bic
     tags: tags[?'Microsoft.KeyVault/vaults'] ?? {}
   }
 }
+
+var resolvedEncryptionKeyVaultResourceId = reuseEncryptionKeyVault ? trim(encryptionKeyVaultResourceId) : keyVault!.outputs.resourceId
 
 module keyVaultPrivateEndpoint '../../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (resolvedKeyVaultNetworking.privateEndpoint) {
   scope: rg
@@ -398,7 +406,7 @@ module keyVaultPrivateEndpoint '../../shared/modules/resourceModules/network/pri
 module keys '../../shared/modules/orchestration/customerManagedKeys/customerManagedKeys.bicep' = {
   scope: rg
   params: {
-    keyVaultResourceId: keyVault.outputs.resourceId
+    keyVaultResourceId: resolvedEncryptionKeyVaultResourceId
     keyManagementType: 'CustomerManagedHSM'
     keyNames: union(
       [resolvedNames.storageAccountName],
@@ -419,7 +427,7 @@ module diskEncryptionSet '../../shared/modules/resourceModules/compute/diskEncry
   params: {
     encryptionType: diskEncryptionType
     keyName: diskEncryptionSetName
-    keyVaultResourceId: keyVault.outputs.resourceId
+    keyVaultResourceId: resolvedEncryptionKeyVaultResourceId
     location: location
     name: diskEncryptionSetName
     tags: tags[?'Microsoft.Compute/diskEncryptionSets'] ?? {}
@@ -429,8 +437,8 @@ module diskEncryptionSet '../../shared/modules/resourceModules/compute/diskEncry
   ]
 }
 
-module keyVaultKeysRoleAssignment '../../shared/modules/resourceModules/keyVault/vaults/roleAssignment.bicep' = if (!empty(diskEncryptionSetName)) {
-  scope: rg
+module keyVaultKeysRoleAssignment '../../shared/modules/resourceModules/keyVault/vaults/keys/roleAssignment.bicep' = if (!empty(diskEncryptionSetName)) {
+  scope: resourceGroup(reuseEncryptionKeyVault ? split(trim(encryptionKeyVaultResourceId), '/')[2] : subscription().subscriptionId, reuseEncryptionKeyVault ? split(trim(encryptionKeyVaultResourceId), '/')[4] : resourceGroupName)
   params: {
     assignments: [
       {
@@ -439,7 +447,8 @@ module keyVaultKeysRoleAssignment '../../shared/modules/resourceModules/keyVault
         roleDefinitionId: 'e147488a-f6f5-4113-8e2d-b22465e65bf6' // Key Vault Crypto Service Encryption User
       }
     ]
-    keyVaultName: last(split(keyVault.outputs.resourceId, '/'))
+    keyVaultName: resolvedNames.keyVaultName
+    keyName: diskEncryptionSetName
   }
 }
 
@@ -466,7 +475,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
     enableQueueStorage: false
     enableTableStorage: false
     encryptionKeyName: resolvedNames.storageAccountName
-    encryptionKeyVaultResourceId: keyVault.outputs.resourceId
+    encryptionKeyVaultResourceId: resolvedEncryptionKeyVaultResourceId
     functionAppAppSettings: concat([
       {
         name: 'acceleratedNetworking'

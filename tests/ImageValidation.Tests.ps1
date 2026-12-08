@@ -92,13 +92,28 @@ Describe 'Image validation infrastructure' {
         $keys.keyManagementType.value | Should -Be 'CustomerManagedHSM'
         $keys.keyNames.value |
             Should -Be "[union(createArray(variables('resolvedNames').storageAccountName), if(empty(parameters('diskEncryptionSetName')), createArray(), createArray(parameters('diskEncryptionSetName'))))]"
-        $keys.keyVaultResourceId.value | Should -Be "[reference('keyVault').outputs.resourceId.value]"
+        $keys.keyVaultResourceId | Should -Be "[if(variables('reuseEncryptionKeyVault'), createObject('value', trim(parameters('encryptionKeyVaultResourceId'))), createObject('value', reference('keyVault').outputs.resourceId.value))]"
         $app.encryptionKeyName.value | Should -Be "[variables('resolvedNames').storageAccountName]"
         $app.storageEncryptionIdentityName.value | Should -Be $keys.identityName.value
         ($template.resources.functionApp.dependsOn -contains 'keys') | Should -Be $true
         $template.resources.diskEncryptionSet.condition | Should -Be "[not(empty(parameters('diskEncryptionSetName')))]"
         ($template.resources.diskEncryptionSet.dependsOn -contains 'keys') | Should -Be $true
         $app.keyManagementStorageAccounts.value | Should -Be 'CustomerManagedHSM'
+    }
+
+    It 'reuses the selected encryption vault for every CMK consumer without redeploying its settings' {
+        $template.parameters.encryptionKeyVaultResourceId.defaultValue | Should -Be ''
+        $template.resources.keyVault.condition | Should -Be "[not(variables('reuseEncryptionKeyVault'))]"
+        $vaultBinding = $template.resources.keys.properties.parameters.keyVaultResourceId
+        $app.encryptionKeyVaultResourceId | Should -Be $vaultBinding
+        $template.resources.diskEncryptionSet.properties.parameters.keyVaultResourceId | Should -Be $vaultBinding
+        $role = $template.resources.keyVaultKeysRoleAssignment
+        $role.subscriptionId | Should -Match "if\(variables\('reuseEncryptionKeyVault'\), split\(trim\(parameters\('encryptionKeyVaultResourceId'\)\)"
+        $role.resourceGroup | Should -Match "split\(trim\(parameters\('encryptionKeyVaultResourceId'\)\), '/'\)\[4\]"
+        $role.properties.parameters.keyVaultName.value | Should -Be "[variables('resolvedNames').keyVaultName]"
+        $role.properties.parameters.keyName.value | Should -Be "[parameters('diskEncryptionSetName')]"
+        $role.properties.template.resources.roleAssignment.scope | Should -Match 'Microsoft.KeyVault/vaults/keys'
+        $app.functionAppAppSettings.value | Should -Match "'name', 'keyVaultResourceId', 'value', parameters\('keyVaultResourceId'\)"
     }
 
     It 'grants the Function runtime workload permissions and scopes optional artifact identity access correctly' {

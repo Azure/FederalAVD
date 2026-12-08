@@ -52,6 +52,7 @@ output encodedResults string = base64(string({
   storageSubnets: storageServiceEndpointSubnetResourceIds
   dns: [blobDnsZoneId, appDnsZoneId, vaultDnsZoneId]
   integrityMonitoring: integrityMonitoringValidation
+  reusedVault: reuseEncryptionKeyVault
 }))
 "@)
         Invoke-TestNamingVectors -TemplateFile $fixture
@@ -59,6 +60,27 @@ output encodedResults string = base64(string({
 }
 
 Describe 'Image Validation independent SQM-style networking' {
+    It 'ignores adopted-vault policies, DNS and endpoint requirements while preserving other service settings' {
+        $result = Invoke-ImageValidationNetworking @{
+            encryptionKeyVaultResourceId = '/subscriptions/security/resourceGroups/shared/providers/Microsoft.KeyVault/vaults/existing-enc'
+            functionAppNetworkingConfig = @{ publicNetworkAccess = 'Enabled'; privateEndpoint = $false }
+            keyVaultNetworkingConfig = @{
+                publicNetworkAccess = 'EnabledWithRestrictions'; privateEndpoint = $true
+                serviceEndpointSubnetResourceIds = @('stale-invalid-subnet')
+            }
+            privateDnsZoneResourceIds = @{ vault = '/stale/vault-zone' }
+            privateEndpointSubnetResourceIds = @{}
+            functionAppDelegatedSubnetResourceId = ''
+        }
+        $result.reusedVault.value | Should -BeTrue
+        $result.vault.value.privateEndpoint | Should -BeFalse
+        @($result.vaultAcls.value.virtualNetworkRules).Count | Should -Be 0
+        $result.endpointSubnet.value | Should -Be ''
+        @($result.dns.value) | Should -Be @('', '', '')
+        $result.app.value.storage.publicNetworkAccess | Should -Be 'Enabled'
+        $result.app.value.functionApp.publicNetworkAccess | Should -Be 'Enabled'
+    }
+
     It 'defaults every created service to private endpoints with disabled public access and separate subnet ownership' {
         $result = Invoke-ImageValidationNetworking
         foreach ($service in @($result.app.value.storage, $result.app.value.functionApp, $result.vault.value)) {

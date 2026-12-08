@@ -60,6 +60,14 @@ output encodedResults string = base64(string({
 }
 
 Describe 'Image Validation shared infrastructure naming' {
+    It 'reports the reused vault name instead of generating or applying a new-vault name' {
+        $names = (Invoke-ImageValidationNaming @{
+            encryptionKeyVaultResourceId = ' /subscriptions/security/resourceGroups/shared/providers/Microsoft.KeyVault/vaults/central-enc '
+            keyVaultName = 'ignored-new-name'
+        }).names.value
+        $names.keyVaultName | Should -Be 'central-enc'
+    }
+
     It 'generates valid names using the owning scope in <Cloud>' -ForEach @(
         @{ Cloud = 'AzureCloud'; Region = 'eastus' }
         @{ Cloud = 'AzureUSGovernment'; Region = 'usgovvirginia' }

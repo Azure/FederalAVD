@@ -24,6 +24,7 @@ BeforeAll {
             }
             functionApp = @{
                 general = @{ existingAppServicePlan = $false; appServicePlanSku = 'P0v3'; schedule = '0 0 21 * * *'; timeZone = 'UTC' }
+                encryption = @{ vaultMode = 'New'; existingVault = @{ id = '/subscriptions/security/resourceGroups/shared/providers/Microsoft.KeyVault/vaults/existing-enc' } }
                 monitoring = @{ enableMonitoring = 'enabled'; workspace = @{ id = '/workspace' }; privateLinkScope = @{ id = '/scope' } }
             }
             networking = @{
@@ -67,7 +68,7 @@ Describe 'Image Validation parameter and naming compatibility' {
         $expected = @(
             'acceleratedNetworking', 'applicationInsightsName', 'appServicePlanName', 'appServicePlanSku', 'appServicePlanResourceId'
             'artifactsContainerUri', 'artifactsUserAssignedIdentityResourceId', 'bootDiagnostics'
-            'diskControllerType', 'diskEncryptionSetName', 'diskEncryptionType', 'diskName', 'encryptionAtHost'
+            'diskControllerType', 'diskEncryptionSetName', 'diskEncryptionType', 'diskName', 'encryptionAtHost', 'encryptionKeyVaultResourceId'
             'functionAppDelegatedSubnetResourceId', 'functionAppName', 'imageLicenseType', 'imageVersionResourceId'
             'integrityMonitoring', 'keyVaultName', 'keyVaultResourceId', 'location', 'logAnalyticsWorkspaceResourceId'
             'networkInterfaceName', 'privateLinkScopeResourceId', 'privateIPAddress', 'resourceGroupName', 'schedule'
@@ -80,7 +81,7 @@ Describe 'Image Validation parameter and naming compatibility' {
         $template.parameters.virtualMachineSubnetResourceId.minLength | Should -Be 1
         $template.parameters.virtualMachineSubnetResourceId.PSObject.Properties.Name | Should -Not -Contain 'defaultValue'
         $appStep = $form.view.properties.steps | Where-Object name -eq functionApp
-        @($appStep.elements.name) | Should -Be @('general', 'monitoring')
+        @($appStep.elements.name) | Should -Be @('general', 'encryption', 'monitoring')
     }
 
     It 'clears hidden overrides with <Case> toggles without changing the explicit VM and group' -ForEach @(
@@ -185,6 +186,65 @@ Describe 'Image Validation parameter and naming compatibility' {
         $outputs.diskEncryptionSetName | Should -Be ''
         @($outputs.virtualMachineCustomizations).Count | Should -Be 0
         $outputs.tags['Microsoft.Compute/virtualMachines'].Purpose | Should -Be 'Validation'
+    }
+
+    It 'reuses the selected vault and clears new-vault inputs for <Mode> networking' -ForEach @(
+        @{ Mode = 'Private' }; @{ Mode = 'Restricted' }; @{ Mode = 'Public' }; @{ Mode = 'Custom' }
+    ) {
+        $fixture = New-ImageValidationFixture $Mode
+        $fixture.functionApp.encryption.vaultMode = 'Existing'
+        Invoke-CuiExpression $form.view.outputs.parameters.encryptionKeyVaultResourceId $fixture |
+            Should -Be $fixture.functionApp.encryption.existingVault.id
+        Invoke-CuiExpression $form.view.outputs.parameters.keyVaultResourceId $fixture | Should -Be '/credentials/vault'
+        Invoke-CuiExpression $form.view.outputs.parameters.keyVaultName $fixture | Should -Be ''
+        $config = Invoke-CuiExpression $form.view.outputs.parameters.keyVaultNetworkingConfig $fixture
+        $config.Count | Should -Be 0
+        $dns = Invoke-CuiExpression $form.view.outputs.parameters.privateDnsZoneResourceIds $fixture
+        $dns.vault | Should -Be ''
+        $network = $form.view.properties.steps | Where-Object name -eq networking
+        $section = $network.elements | Where-Object name -eq keyVaultServiceEndpointAccess
+        Invoke-CuiExpression $section.visible $fixture | Should -BeFalse
+        $placement = $network.elements | Where-Object name -eq privateEndpointSubnets
+        $vaultDns = $placement.elements | Where-Object name -eq vaultPrivateDnsZone
+        Invoke-CuiExpression $vaultDns.visible $fixture | Should -BeFalse
+        $advanced = $form.view.properties.steps | Where-Object name -eq advanced
+        foreach ($name in @('keyVaultCheckNameAvailabilityApi', 'keyVaultExistingResourceApi')) {
+            $api = $advanced.elements | Where-Object name -eq $name
+            Invoke-CuiExpression $api.condition $fixture | Should -BeFalse
+        }
+        $naming = $advanced.elements | Where-Object name -eq infrastructureNaming
+        Invoke-CuiExpression ($naming.elements | Where-Object name -eq keyVaultNameOverride).visible $fixture | Should -BeFalse
+        if ($Mode -eq 'Custom') {
+            $fixture.networking.enableVnetIntegration = $false
+            foreach ($family in @('storage', 'functionApp')) {
+                $fixture.networking["${family}ServiceEndpointAccess"]["${family}PrivateEndpoint"] = $false
+                $fixture.networking["${family}ServiceEndpointAccess"]["${family}PublicNetworkAccess"] = 'Enabled'
+            }
+            Invoke-CuiExpression $placement.visible $fixture | Should -BeFalse
+            $subnets = Invoke-CuiExpression $form.view.outputs.parameters.privateEndpointSubnetResourceIds $fixture
+            $subnets.sharedResources | Should -Be ''
+        }
+    }
+
+    It 'clears a stale reused-vault ID and restores new-vault controls for <Case> selection' -ForEach @(
+        @{ Case = 'new'; Selection = 'New' }
+        @{ Case = 'uninitialized'; Selection = $null }
+    ) {
+        $fixture = New-ImageValidationFixture Private
+        $fixture.functionApp.encryption.vaultMode = $Selection
+        Invoke-CuiExpression $form.view.outputs.parameters.encryptionKeyVaultResourceId $fixture | Should -Be ''
+        Invoke-CuiExpression $form.view.outputs.parameters.keyVaultName $fixture | Should -Be 'kv-imgv'
+        $network = $form.view.properties.steps | Where-Object name -eq networking
+        $section = $network.elements | Where-Object name -eq keyVaultServiceEndpointAccess
+        Invoke-CuiExpression $section.visible $fixture | Should -BeTrue
+        $appStep = $form.view.properties.steps | Where-Object name -eq functionApp
+        $encryption = $appStep.elements | Where-Object name -eq encryption
+        $selector = $encryption.elements | Where-Object name -eq existingVault
+        Invoke-CuiExpression $selector.visible $fixture | Should -BeFalse
+        Invoke-CuiExpression $selector.constraints.required $fixture | Should -BeFalse
+        $fixture.functionApp.encryption.vaultMode = 'Existing'
+        Invoke-CuiExpression $selector.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $selector.constraints.required $fixture | Should -BeTrue
     }
 
     It 'keeps mixed service policies, restricted IP grids and selected DNS independent' {
