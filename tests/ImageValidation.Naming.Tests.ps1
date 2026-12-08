@@ -9,6 +9,8 @@ BeforeAll {
         'deployments\shared\data\locations.json'
         'deployments\shared\modules\orchestration\naming\naming.bicep'
         'deployments\shared\modules\orchestration\naming\internal.bicep'
+        'deployments\shared\modules\orchestration\networking\scenarios.bicep'
+        'deployments\shared\modules\orchestration\networking\functions.bicep'
     )) {
         $destination = Join-Path $TestDrive $relative
         New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
@@ -16,9 +18,11 @@ BeforeAll {
     }
 
     function Invoke-ImageValidationNaming([hashtable]$Overrides = @{}, [string]$Cloud = 'AzureCloud') {
-        $local = ($source -split '(?m)^var integrationSubnetId = ')[0]
+        $local = ($source -split '(?m)^var resolvedNetworking = ')[0]
         $local = $local.Replace("targetScope = 'subscription'", "targetScope = 'local'")
         $local = [regex]::Replace($local, "(?m)^import .*artifactCustomizationType.*\r?\n", '')
+        $local = [regex]::Replace($local, "(?m)^import .*resolveNetworkAccess.*\r?\n", '')
+        $local = $local.Replace(', resolveFunctionAppNetworking, resolvePaasNetworking, requirePrivateEndpointSubnet', '')
         $local = $local.Replace('param virtualMachineCustomizations artifactCustomizationType[]', 'param virtualMachineCustomizations array')
         $local = [regex]::Replace($local, '(?m)^param (\w+) string\r?$', 'param $1 string = ''test''')
         $local = $local.Replace('deployment().location', "'eastus'")

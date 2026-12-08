@@ -23,7 +23,7 @@ Describe 'Image validation Portal form' {
                 ($form.view.outputs.parameters.PSObject.Properties.Name -contains $parameter.Name) | Should -Be $true
             }
         }
-        ($form.view.properties.steps.name -join ',') | Should -Be 'basics,virtualMachine,functionApp,advanced'
+        ($form.view.properties.steps.name -join ',') | Should -Be 'basics,virtualMachine,functionApp,networking,advanced'
     }
 
     It 'binds the selected gallery version, VM networking, and integrity monitoring' {
@@ -31,7 +31,7 @@ Describe 'Image validation Portal form' {
         $outputs.imageVersionResourceId |
             Should -Be "[first(map(steps('virtualMachine').image.versionsApi.transformed.list, (item) => item.value))]"
         $outputs.keyVaultResourceId | Should -Be "[steps('virtualMachine').credentials.keyVault.id]"
-        $outputs.subnetResourceId | Should -Be "[steps('virtualMachine').network.subnet]"
+        $outputs.virtualMachineSubnetResourceId | Should -Be "[steps('virtualMachine').network.subnet]"
         $outputs.privateIPAddress | Should -Be "[steps('virtualMachine').network.privateIPAddress]"
         $outputs.virtualMachineSize | Should -Be "[steps('virtualMachine').general.size]"
         $outputs.integrityMonitoring |
@@ -51,36 +51,34 @@ Describe 'Image validation Portal form' {
         ($template.parameters.appServicePlanSku.allowedValues -contains 'P0v3') | Should -Be $true
     }
 
-    It 'retains the original topology selector, outbound integration and private DNS bindings' {
-        $network = $steps.functionApp.elements | Where-Object name -eq 'networkSettings'
-        $control = $network.elements | Where-Object name -eq 'networkAccess'
-        ($control.constraints.allowedValues.value -join ',') | Should -Be 'private,service,public'
-        $control.defaultValue | Should -Be 'Disable public access and use private access'
-        $form.view.outputs.parameters.endpointType | Should -Be "[steps('functionApp').networkSettings.networkAccess]"
-        $integration = $network.elements | Where-Object name -eq 'delegatedSubnet'
-        $integration.visible | Should -Be "[not(equals(steps('functionApp').networkSettings.networkAccess, 'public'))]"
-        $integration.constraints.allowedValues | Should -Match 'microsoft.web/serverfarms'
-        $form.view.outputs.parameters.functionAppDelegatedSubnetResourceId |
-            Should -Be "[if(not(equals(steps('functionApp').networkSettings.networkAccess, 'public')), steps('functionApp').networkSettings.delegatedSubnet, '')]"
-        ($form.view.outputs.parameters.PSObject.Properties.Name -contains 'privateEndpointSubnetResourceId') | Should -Be $false
-        foreach ($binding in @(
-            @{ Parameter = 'azureBlobPrivateDnsZoneResourceId'; Control = 'azureBlobs' }
-            @{ Parameter = 'azureFunctionAppPrivateDnsZoneResourceId'; Control = 'azureFunctions' }
-            @{ Parameter = 'azureKeyVaultPrivateDnsZoneResourceId'; Control = 'keyVault' }
-        )) {
-            $form.view.outputs.parameters.($binding.Parameter) |
-                Should -Be "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.$($binding.Control), '')]"
+    It 'uses SQM connectivity presets with independent service controls and explicit endpoint placement' {
+        $connectivity = $steps.networking.elements | Where-Object name -eq paasConnectivity
+        $scenario = $connectivity.elements | Where-Object name -eq scenario
+        ($scenario.constraints.allowedValues.value -join ',') | Should -Be 'Private,Restricted,Public,Custom'
+        $scenario.defaultValue | Should -Be 'Private connectivity'
+        foreach ($family in @('storage', 'functionApp', 'keyVault')) {
+            $section = $steps.networking.elements | Where-Object name -eq "${family}ServiceEndpointAccess"
+            foreach ($name in @("${family}PrivateEndpoint", "${family}PublicNetworkAccess", "${family}PermittedIPs", "${family}ServiceEndpointSubnets")) {
+                $section.elements.name | Should -Contain $name
+            }
         }
+        $integration = $steps.networking.elements | Where-Object name -eq functionAppOutboundSubnet
+        $integration.constraints.allowedValues | Should -Match 'Microsoft.Web/serverFarms'
+        $placement = $steps.networking.elements | Where-Object name -eq privateEndpointSubnets
+        $placement.elements.name | Should -Contain 'vaultPrivateDnsZone'
+        $placement.elements.name | Should -Not -Contain 'tablePrivateDnsZone'
+        $form.view.outputs.parameters.privateEndpointSubnetResourceIds | Should -Not -Match "steps\('virtualMachine'\)"
+        $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'endpointType'
     }
 
-    It 'clears disabled monitoring outputs and gates private monitoring on private topology' {
+    It 'clears disabled monitoring outputs independently of service networking' {
         $form.view.outputs.parameters.logAnalyticsWorkspaceResourceId |
             Should -Be "[if(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), steps('functionApp').monitoring.workspace.id, '')]"
         $form.view.outputs.parameters.privateLinkScopeResourceId |
-            Should -Be "[if(and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private')), steps('functionApp').monitoring.privateLinkScope.id, '')]"
+            Should -Be "[if(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), coalesce(steps('functionApp').monitoring.privateLinkScope.id, ''), '')]"
         $monitoring = $steps.functionApp.elements | Where-Object name -eq 'monitoring'
         ($monitoring.elements | Where-Object name -eq 'privateLinkScope').visible |
-            Should -Be "[and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private'))]"
+            Should -Be "[equals(steps('functionApp').monitoring.enableMonitoring, 'enabled')]"
     }
 
     It 'aligns artifact grid columns with the shared customization type and clears disabled customizations' {

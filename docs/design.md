@@ -436,13 +436,15 @@ explicitly preserves the original two-subnet runtime Storage/app allowlists at
 this compatibility boundary, rather than adding topology inference back to shared
 modules. See the [add-on compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
 
-Image Validation follows the same networking compatibility boundary: its original
-networking parameter names remain, including `endpointType`, `subnetResourceId`
-and the three `azure*` DNS inputs. The VM subnet also hosts private endpoints in
-private mode. Service mode explicitly passes the VM and integration subnets to
-runtime Storage/app rules, while the encryption vault retains only the VM subnet.
-Only the entry point adapts these inputs; shared modules and timer behavior remain
-unchanged. See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+Image Validation instead follows SQM's independent service-policy model:
+`functionAppNetworkingConfig` controls runtime Storage and Function inbound access,
+and `keyVaultNetworkingConfig` controls the new encryption vault. All default to
+disabled public access and private endpoints. The required VM subnet, shared
+endpoint placement, outbound integration, and per-service allowlists have separate
+ownership; no VM or integration subnet is automatically added to firewall rules.
+The existing credentials vault and shared modules/timer are unchanged. This
+intentionally replaces the legacy combined networking inputs; see its
+[breaking migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
 
 Image Management restores the flat networking names and CLI defaults from `main`, while its
 Portal form keeps Private as the default and emits explicit public-access policy.

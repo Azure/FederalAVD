@@ -5,6 +5,15 @@ targetScope = 'subscription'
 
 import { artifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
 import { functionAppNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
+import { functionAppPaasNetworkingType, serviceNetworkingType, sharedPrivateEndpointSubnetResourceIdsType, resolveFunctionAppNetworking, resolvePaasNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
+import { resolveNetworkAccess, serviceEndpointSubnetIds } from '../../shared/modules/orchestration/networking/functions.bicep'
+
+@sealed()
+type imageValidationPrivateDnsZoneResourceIdsType = {
+  blob: string?
+  websites: string?
+  vault: string?
+}
 
 @description('Optional. Shared infrastructure naming convention, matching other FederalAVD deployments.')
 param namingConvention namingConventionConfig = {
@@ -48,15 +57,6 @@ param artifactsContainerUri string = ''
 @description('Optional. Resource ID of the user-assigned identity used to access the customization artifacts.')
 param artifactsUserAssignedIdentityResourceId string = ''
 
-@description('Required for private mode. Existing target-cloud blob private DNS zone ID, linked to the integration VNet.')
-param azureBlobPrivateDnsZoneResourceId string = ''
-
-@description('Required for private mode. Existing target-cloud Function App private DNS zone ID, linked to the integration VNet.')
-param azureFunctionAppPrivateDnsZoneResourceId string = ''
-
-@description('Required for private mode. Existing target-cloud Key Vault private DNS zone ID, linked to the integration VNet.')
-param azureKeyVaultPrivateDnsZoneResourceId string = ''
-
 @description('Optional. Enable boot diagnostics for the validation VM.')
 param bootDiagnostics bool = true
 
@@ -96,15 +96,19 @@ param diskName string = ''
 @description('Optional. Enable encryption at host for the validation VM.')
 param encryptionAtHost bool = true
 
-@description('Optional. Endpoint type for the PaaS services.')
-@allowed([
-  'private'
-  'public'
-  'service'
-])
-param endpointType string = 'private'
+@description('Optional. Independent runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access.')
+param functionAppNetworkingConfig functionAppPaasNetworkingType = {}
 
-@description('Required for private mode. Existing Microsoft.Web/serverFarms-delegated integration subnet in the app region, separate from the endpoint subnet.')
+@description('Optional. Independent networking for the new encryption Key Vault. Does not change the existing credentials vault. Defaults to private endpoints and disabled public access.')
+param keyVaultNetworkingConfig serviceNetworkingType = {}
+
+@description('Conditional. Existing sharedResources subnet for selected Storage, Function App and encryption-vault private endpoints. Independent of the VM and delegated outbound subnets.')
+param privateEndpointSubnetResourceIds sharedPrivateEndpointSubnetResourceIdsType = {}
+
+@description('Optional. Blob, websites and vault private DNS zone IDs. Empty values require approved external DNS; unused zones are ignored.')
+param privateDnsZoneResourceIds imageValidationPrivateDnsZoneResourceIdsType = {}
+
+@description('Conditional. Existing Microsoft.Web/serverFarms-delegated outbound integration subnet in the app region. Required for private runtime Storage; independent of inbound and endpoint placement.')
 param functionAppDelegatedSubnetResourceId string = ''
 
 @description('Optional. Complete Function App name override; empty generates a globally unique name.')
@@ -174,9 +178,9 @@ param securityType string = 'TrustedLaunch'
 @maxLength(24)
 param storageAccountName string = ''
 
-@description('Required. Existing validation VM subnet, also used for private endpoints or service-mode access. Separate from Function App integration.')
+@description('Required. Existing validation VM subnet. Does not select private endpoint placement or add service-endpoint firewall rules.')
 @minLength(1)
-param subnetResourceId string
+param virtualMachineSubnetResourceId string
 
 @description('Optional. Tags applied to all resources that support tags.')
 param tags object = {}
@@ -246,25 +250,27 @@ var privateEndpointNaming = !empty(functionAppName) && !empty(storageAccountName
   nic: naming.privateEndpointNICNameConv
 }
 
-var integrationSubnetId = contains(['private', 'service'], endpointType) && empty(trim(functionAppDelegatedSubnetResourceId))
-  ? fail('Private and service modes require functionAppDelegatedSubnetResourceId.')
+var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfig)
+var resolvedKeyVaultNetworking = resolvePaasNetworking({ keyVault: keyVaultNetworkingConfig }, false, true, false).keyVault
+var storageServiceEndpointSubnetResourceIds = resolvedNetworking.storage.publicNetworkAccess == 'EnabledWithRestrictions' && !resolvedNetworking.storage.privateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(serviceEndpointSubnetIds(resolvedNetworking.storage.serviceEndpointSubnetResourceIds), toLower(trim(functionAppDelegatedSubnetResourceId)))
+  ? fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
+  : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
+var integrationSubnetId = resolvedNetworking.storage.privateEndpoint && empty(trim(functionAppDelegatedSubnetResourceId))
+  ? fail('functionAppDelegatedSubnetResourceId is required to reach private runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
   : functionAppDelegatedSubnetResourceId
-var publicNetworkAccess = endpointType == 'private'
-  ? 'Disabled'
-  : endpointType == 'service' ? 'EnabledWithRestrictions' : 'Enabled'
-// Preserve the legacy app/storage service-mode rules at the entry point, not in shared modules.
-var permittedSubnetIds = endpointType == 'service'
-  ? filter(union([subnetResourceId], [functionAppDelegatedSubnetResourceId]), id => !empty(id))
-  : []
-var blobDnsZoneId = endpointType == 'private' && empty(trim(azureBlobPrivateDnsZoneResourceId))
-  ? fail('Private mode requires azureBlobPrivateDnsZoneResourceId.')
-  : azureBlobPrivateDnsZoneResourceId
-var appDnsZoneId = endpointType == 'private' && empty(trim(azureFunctionAppPrivateDnsZoneResourceId))
-  ? fail('Private mode requires azureFunctionAppPrivateDnsZoneResourceId.')
-  : azureFunctionAppPrivateDnsZoneResourceId
-var vaultDnsZoneId = endpointType == 'private' && empty(trim(azureKeyVaultPrivateDnsZoneResourceId))
-  ? fail('Private mode requires azureKeyVaultPrivateDnsZoneResourceId.')
-  : azureKeyVaultPrivateDnsZoneResourceId
+var sharedPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?sharedResources ?? '', resolvedNetworking.storage.privateEndpoint || resolvedNetworking.functionApp.privateEndpoint || resolvedKeyVaultNetworking.privateEndpoint, 'sharedResources')
+var blobDnsZoneId = resolvedNetworking.storage.privateEndpoint ? privateDnsZoneResourceIds.?blob ?? '' : ''
+var appDnsZoneId = resolvedNetworking.functionApp.privateEndpoint ? privateDnsZoneResourceIds.?websites ?? '' : ''
+var vaultDnsZoneId = resolvedKeyVaultNetworking.privateEndpoint ? privateDnsZoneResourceIds.?vault ?? '' : ''
+var keyVaultSubnetIds = serviceEndpointSubnetIds(resolvedKeyVaultNetworking.serviceEndpointSubnetResourceIds)
+var keyVaultPermittedIPs = filter(resolvedKeyVaultNetworking.permittedIPs, ip => !empty(trim(ip)))
+var keyVaultNetworkAccess = resolveNetworkAccess(resolvedKeyVaultNetworking.publicNetworkAccess, resolvedKeyVaultNetworking.privateEndpoint, !empty(keyVaultPermittedIPs) || !empty(keyVaultSubnetIds))
+var keyVaultNetworkAcls = {
+  bypass: 'AzureServices'
+  defaultAction: keyVaultNetworkAccess.defaultAction
+  ipRules: map(keyVaultPermittedIPs, ip => { value: trim(ip) })
+  virtualNetworkRules: map(keyVaultSubnetIds, id => { id: id, ignoreMissingVnetServiceEndpoint: false })
+}
 var integrityMonitoringValidation = integrityMonitoring && (!secureBoot || !vTpm) && securityType != 'Standard'
   ? fail('Integrity monitoring requires Secure Boot and vTPM to be enabled.')
   : integrityMonitoring
@@ -303,7 +309,7 @@ resource roleDefinition_subnetJoinAction 'Microsoft.Authorization/roleDefinition
     assignableScopes: union([
       subscription().id
     ], [
-      '/subscriptions/${split(subnetResourceId, '/')[2]}'
+      '/subscriptions/${split(virtualMachineSubnetResourceId, '/')[2]}'
     ])
     permissions: [
       {
@@ -321,7 +327,7 @@ module networkInterface '../../shared/modules/resourceModules/network/networkInt
     enableAcceleratedNetworking: acceleratedNetworking
     location: location
     name: resolvedNames.networkInterfaceName
-    subnetResourceId: subnetResourceId
+    subnetResourceId: virtualMachineSubnetResourceId
     privateIPAddress: privateIPAddress
     privateIPAllocationMethod: 'Static'
     tags: tags[?'Microsoft.Network/networkInterfaces'] ?? {}
@@ -347,7 +353,7 @@ module networkInterface '../../shared/modules/resourceModules/network/networkInt
 //       blobDnsZoneId
 //     ]
 //     privateLinkServiceId: diskAccess!.outputs.resourceId
-//     subnetResourceId: subnetResourceId
+//     subnetResourceId: virtualMachineSubnetResourceId
 //     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
 //   }
 // }
@@ -370,35 +376,21 @@ module keyVault '../../shared/modules/resourceModules/keyVault/vaults/deploy.bic
   params: {
     location: location
     name: resolvedNames.keyVaultName
-    networkAcls: endpointType == 'service'
-      ? {
-          bypass: 'AzureServices'
-          defaultAction: 'Deny'
-          ipRules: []
-          virtualNetworkRules: [
-            {
-              id: subnetResourceId
-              ignoreMissingVnetServiceEndpoint: false
-            }
-          ]
-        }
-      : {}
-    publicNetworkAccess: endpointType == 'private' ? 'Disabled' : 'Enabled'
+    networkAcls: keyVaultNetworkAcls
+    publicNetworkAccess: keyVaultNetworkAccess.publicNetworkAccess
     tags: tags[?'Microsoft.KeyVault/vaults'] ?? {}
   }
 }
 
-module keyVaultPrivateEndpoint '../../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (endpointType == 'private') {
+module keyVaultPrivateEndpoint '../../shared/modules/resourceModules/network/privateEndpoints/deploy.bicep' = if (resolvedKeyVaultNetworking.privateEndpoint) {
   scope: rg
   params: {
     groupId: 'vault'
     location: location
     name: 'pe-${resolvedNames.keyVaultName}'
-    privateDNSZoneIds: [
-      vaultDnsZoneId
-    ]
+    privateDNSZoneIds: empty(vaultDnsZoneId) ? [] : [vaultDnsZoneId]
     privateLinkServiceId: keyVault!.outputs.resourceId
-    subnetResourceId: subnetResourceId
+    subnetResourceId: sharedPrivateEndpointSubnetResourceId
     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
 }
@@ -562,7 +554,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
       }
       {
         name: 'subnetResourceId'
-        value: subnetResourceId
+        value: virtualMachineSubnetResourceId
       }
       {
         name: 'subscriptionId'
@@ -603,16 +595,18 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
     keyManagementStorageAccounts: 'CustomerManagedHSM'
     location: location
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
-    storagePublicNetworkAccess: publicNetworkAccess
-    functionAppPublicNetworkAccess: publicNetworkAccess
-    storageServiceEndpointSubnetResourceIds: permittedSubnetIds
-    functionAppServiceEndpointSubnetResourceIds: permittedSubnetIds
-    storagePrivateEndpoint: endpointType == 'private'
-    functionAppPrivateEndpoint: endpointType == 'private'
+    storagePublicNetworkAccess: resolvedNetworking.storage.publicNetworkAccess
+    functionAppPublicNetworkAccess: resolvedNetworking.functionApp.publicNetworkAccess
+    storagePermittedIPs: resolvedNetworking.storage.permittedIPs
+    functionAppPermittedIPs: resolvedNetworking.functionApp.permittedIPs
+    storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
+    functionAppServiceEndpointSubnetResourceIds: resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
+    storagePrivateEndpoint: resolvedNetworking.storage.privateEndpoint
+    functionAppPrivateEndpoint: resolvedNetworking.functionApp.privateEndpoint
     privateEndpointNameConv: privateEndpointNaming.endpoint
     privateEndpointNICNameConv: privateEndpointNaming.nic
-    storagePrivateEndpointSubnetResourceId: subnetResourceId
-    functionAppPrivateEndpointSubnetResourceId: subnetResourceId
+    storagePrivateEndpointSubnetResourceId: resolvedNetworking.storage.privateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
+    functionAppPrivateEndpointSubnetResourceId: resolvedNetworking.functionApp.privateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
     privateLinkScopeResourceId: privateLinkScopeResourceId
     serverFarmId: empty(appServicePlanResourceId) ? serverFarm!.outputs.hostingPlanId : appServicePlanResourceId
     storageAccountName: resolvedNames.storageAccountName
@@ -636,7 +630,7 @@ module resourceGroupRoleAssignment '../../shared/modules/resourceModules/authori
 
 // Role assignment gives the subnet join action to the function app to allow the addition of network interfaces to the virtual network (least privilege access)
 module virtualNetworkRoleAssignment '../../shared/modules/resourceModules/network/virtualNetworks/roleAssignment.bicep' = {
-  scope: resourceGroup(split(subnetResourceId, '/')[2], split(subnetResourceId, '/')[4])
+  scope: resourceGroup(split(virtualMachineSubnetResourceId, '/')[2], split(virtualMachineSubnetResourceId, '/')[4])
   params: {
     assignments: [
       {
@@ -645,7 +639,7 @@ module virtualNetworkRoleAssignment '../../shared/modules/resourceModules/networ
         roleDefinitionId: roleDefinition_subnetJoinAction.id
       }
     ]
-    virtualNetworkName: split(subnetResourceId, '/')[8]
+    virtualNetworkName: split(virtualMachineSubnetResourceId, '/')[8]
   }
 }
 

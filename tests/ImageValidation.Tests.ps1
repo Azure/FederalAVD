@@ -51,26 +51,28 @@ Describe 'Image validation infrastructure' {
         $app.serverFarmId | Should -Match "parameters\('appServicePlanResourceId'\)"
     }
 
-    It 'shares the original VM and endpoint subnet while keeping outbound integration separate' {
+    It 'separates VM, shared endpoint placement and outbound integration subnets' {
         $template.resources.networkInterface.properties.parameters.subnetResourceId.value |
-            Should -Be "[parameters('subnetResourceId')]"
-        $app.storagePrivateEndpointSubnetResourceId.value | Should -Be "[parameters('subnetResourceId')]"
-        $app.functionAppPrivateEndpointSubnetResourceId.value | Should -Be "[parameters('subnetResourceId')]"
+            Should -Be "[parameters('virtualMachineSubnetResourceId')]"
+        $app.storagePrivateEndpointSubnetResourceId | Should -Match "variables\('sharedPrivateEndpointSubnetResourceId'\)"
+        $app.functionAppPrivateEndpointSubnetResourceId | Should -Match "variables\('sharedPrivateEndpointSubnetResourceId'\)"
         $app.functionAppDelegatedSubnetResourceId.value | Should -Be "[variables('integrationSubnetId')]"
         $template.resources.keyVaultPrivateEndpoint.properties.parameters.subnetResourceId.value |
-            Should -Be "[parameters('subnetResourceId')]"
-        $template.variables.integrationSubnetId | Should -Match "fail\('Private and service modes require functionAppDelegatedSubnetResourceId"
+            Should -Be "[variables('sharedPrivateEndpointSubnetResourceId')]"
+        $template.variables.integrationSubnetId | Should -Match "fail\('functionAppDelegatedSubnetResourceId is required"
         foreach ($variable in @('blobDnsZoneId', 'appDnsZoneId', 'vaultDnsZoneId')) {
-            $template.variables.$variable | Should -Match "parameters\('endpointType'\)"
-            $template.variables.$variable | Should -Match "fail\('Private mode requires azure"
+            $template.variables.$variable | Should -Match "parameters\('privateDnsZoneResourceIds'\)"
+            $template.variables.$variable | Should -Match 'privateEndpoint'
         }
     }
 
-    It 'adapts the original topology to explicit policies without changing shared-module behavior' {
-        $app.storagePublicNetworkAccess.value | Should -Be "[variables('publicNetworkAccess')]"
-        $app.functionAppPublicNetworkAccess.value | Should -Be "[variables('publicNetworkAccess')]"
-        $app.storageServiceEndpointSubnetResourceIds.value | Should -Be "[variables('permittedSubnetIds')]"
-        $app.functionAppServiceEndpointSubnetResourceIds.value | Should -Be "[variables('permittedSubnetIds')]"
+    It 'passes independent service policies without changing shared-module behavior' {
+        $app.storagePublicNetworkAccess.value | Should -Be "[variables('resolvedNetworking').storage.publicNetworkAccess]"
+        $app.functionAppPublicNetworkAccess.value | Should -Be "[variables('resolvedNetworking').functionApp.publicNetworkAccess]"
+        $app.storageServiceEndpointSubnetResourceIds.value | Should -Be "[variables('storageServiceEndpointSubnetResourceIds')]"
+        $app.functionAppServiceEndpointSubnetResourceIds.value | Should -Be "[variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds]"
+        $app.storagePermittedIPs.value | Should -Be "[variables('resolvedNetworking').storage.permittedIPs]"
+        $app.functionAppPermittedIPs.value | Should -Be "[variables('resolvedNetworking').functionApp.permittedIPs]"
         $network = $template.resources.functionApp.properties.template
         $network.variables.PSObject.Properties.Name | Should -Not -Contain 'permittedSubnetIds'
         $subnetRules = $network.variables.copy | Where-Object name -eq 'permittedSubnetRestrictions'

@@ -226,11 +226,13 @@ to the current shared modules. See its
 [networking and compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
 for mode-specific requirements and parameter-file migration.
 
-Image Validation likewise retains its original 43-parameter interface:
-`endpointType` (`private`, `service`, `public`), `subnetResourceId`,
-`functionAppDelegatedSubnetResourceId`, and the same three `azure*` DNS names.
-Its required VM subnet is also the private endpoint subnet in private mode.
-The parent translates these inputs without changing shared modules or the timer.
+Image Validation uses SQM-style independent `functionAppNetworkingConfig` policies
+for runtime Storage and Function inbound access, plus `keyVaultNetworkingConfig`
+for its new encryption vault. `virtualMachineSubnetResourceId` is independent of
+`privateEndpointSubnetResourceIds.sharedResources` and delegated outbound integration.
+`privateDnsZoneResourceIds` accepts `blob`, `websites`, and `vault` IDs, or approved
+external DNS. The combined `endpointType`, `subnetResourceId`, and three `azure*`
+DNS inputs were removed; existing parameter files require an explicit migration.
 See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
 
 | Setting | Storage | Key Vault | Function App inbound |

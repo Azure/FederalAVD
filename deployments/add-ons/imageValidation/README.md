@@ -41,11 +41,13 @@ name can create a different resource; it does not migrate an existing deployment
 | `imageLicenseType` | `Windows_Client`; also accepts `Windows_Server` |
 | `virtualMachineSize` | Required VM size compatible with the image, security settings, and region |
 | `keyVaultResourceId` | Required existing credentials vault ID containing `LocalAdminUsername` and `LocalAdminPassword`; enable template deployment and authorize deployment principals |
-| `subnetResourceId` | Required existing validation-VM subnet; also used for private endpoints in private mode and vault access in service mode |
+| `virtualMachineSubnetResourceId` | Required existing validation-VM subnet; independent of infrastructure endpoint placement and firewall allowlists |
 | `privateIPAddress` | Required available static IPv4 address in the VM subnet |
-| `endpointType` | `private`; also accepts `service` and `public`; selects the original combined PaaS networking topology |
-| `functionAppDelegatedSubnetResourceId` | Empty; required for private/service mode; separate same-region `Microsoft.Web/serverFarms`-delegated subnet for outbound VNet integration |
-| `azureBlobPrivateDnsZoneResourceId`, `azureFunctionAppPrivateDnsZoneResourceId`, `azureKeyVaultPrivateDnsZoneResourceId` | Empty; required in private mode, with existing target-cloud zones linked to the integration/client VNet |
+| `functionAppNetworkingConfig` | `{}`; SQM's typed independent `storage` and `functionApp` policies, each defaulting to disabled public access and private endpoints |
+| `keyVaultNetworkingConfig` | `{}`; independent policy for the new encryption vault, with the same secure defaults; does not change the existing credentials vault |
+| `functionAppDelegatedSubnetResourceId` | Empty; required for private runtime Storage; same-region `Microsoft.Web/serverFarms`-delegated outbound subnet, separate from endpoint placement |
+| `privateEndpointSubnetResourceIds.sharedResources` | Required when any infrastructure private endpoint is selected; existing nondelegated subnet; never inferred from the VM subnet |
+| `privateDnsZoneResourceIds` | `{}`; optional `blob`, `websites`, and `vault` existing zone IDs; omitted values require approved external DNS |
 | `diskEncryptionSetName` | Empty disables the disk encryption set; otherwise creates a set and its encryption key |
 | `diskEncryptionType` | `EncryptionAtRestWithPlatformAndCustomerKeys`; also accepts `EncryptionAtRestWithCustomerKey` and `ConfidentialVmEncryptedWithCustomerKey`; used only when a disk encryption set is created |
 | `diskAccessName` | Empty; supply a name when selecting `diskNetworkAccess: AllowPrivate` |
@@ -130,31 +132,51 @@ access on the artifact store.
 
 ## Networking
 
-The validation VM uses required `virtualMachineSubnetResourceId` (formerly
-`subnetResourceId`). It is independent of all PaaS PE and service-endpoint inputs.
-The original networking parameter names and topology are preserved. As with
-[FSLogix Profile Management](../fslogixProfileManagement/readme.md#configuration-and-permissions),
-the entry template adapts the legacy topology to the current shared modules;
-shared modules and timer behavior are unchanged.
+The validation VM uses required `virtualMachineSubnetResourceId`, independently
+of infrastructure networking. The infrastructure follows
+[Storage Quota Manager's networking model](../storageQuotaManager/README.md):
+Storage, Function App inbound/SCM, and the new encryption vault each have
+independent public-access modes, private endpoints, IP/CIDR rules, and
+service-endpoint subnet rules. The existing credentials vault is not reconfigured.
 
-| `endpointType` | Public access and subnet requirements |
+| Portal scenario | Public access and endpoint settings |
 | --- | --- |
-| `private` (default) | Disables public Storage, Key Vault and Function App access; creates their private endpoints on `subnetResourceId`. Requires separate outbound integration and all three `azure*` DNS IDs. |
-| `service` | Uses restricted public endpoints without private endpoints. Runtime Storage and Function inbound rules allow both `subnetResourceId` and `functionAppDelegatedSubnetResourceId`; the encryption vault allows only `subnetResourceId`, preserving the original contract. |
-| `public` | Enables unrestricted public endpoints without private endpoints. The Portal clears integration and private DNS inputs; the VM still requires `subnetResourceId`. |
+| Private connectivity (default) | Disabled public access and private endpoints for all three services |
+| Public endpoint - restricted access | No new private endpoints; explicit IP/CIDR and/or service-endpoint rules for each service |
+| Public endpoint - unrestricted access | Enabled public access, without private endpoints; authentication still applies |
+| Advanced configuration | Configure each service independently, including mixed public/private settings |
 
-Subnets and service endpoints remain customer-managed. In service mode, configure
-the required `Microsoft.Storage`, `Microsoft.Web` and `Microsoft.KeyVault` service
-endpoints on the corresponding allowed subnets before deployment.
-The vault's service-mode allowlist does not include the integration subnet;
-validate the required key access rather than assuming runtime connectivity.
+Each service policy accepts `publicNetworkAccess` (`Disabled`,
+`EnabledWithRestrictions`, or `Enabled`), `privateEndpoint`, `permittedIPs`, and
+`serviceEndpointSubnetResourceIds`. Function/Storage policies live under
+`functionAppNetworkingConfig.storage` and `.functionApp`; common defaults can
+also be set on that object. Vault policy is `keyVaultNetworkingConfig`.
+Omitted fields use disabled public access, private endpoints, and empty allowlists.
+Restricted public access requires explicit rules or a private endpoint. With a
+Function App private endpoint, restricted public access requires IP/CIDR rules;
+App Service does not support service-endpoint restrictions in that combination.
+
+Any selected endpoint requires `privateEndpointSubnetResourceIds.sharedResources`.
+Outbound integration uses the separate `functionAppDelegatedSubnetResourceId`
+and is required for private runtime Storage. When runtime Storage is restricted
+without a private endpoint and outbound integration is selected, explicitly include
+the outbound subnet in the Storage service-endpoint allowlist. It is not injected
+into any allowlist automatically. VM-subnet selection grants no PaaS access.
+
+Subnets and service endpoints remain customer-managed. Preconfigure
+`Microsoft.Storage` (same region) or `Microsoft.Storage.Global` where supported,
+`Microsoft.Web` for Function inbound rules, and `Microsoft.KeyVault` for vault
+rules. The form inventories existing eligible subnets and warns about unloaded
+or paginated inventories; parameter-file deployments can supply other approved
+full IDs. It never enables service endpoints or modifies existing subnets.
+Azure Private DNS integration is optional per the SQM workflow; when disabled,
+the operator must provide working approved external DNS.
 
 ### Parameter-file compatibility
 
-Existing parameter files retain all 43 original parameter names and types.
-Infrastructure, disk and NIC names are now optional, with empty defaults; supplied
-names still take precedence. `identifier`, `namingConvention`, and
-`namingResourceTypeCodes` are additional optional inputs.
+**Breaking networking migration:** the legacy combined topology inputs are removed,
+not retained as aliases. Resource-name parameters remain compatible optional
+overrides, and the naming configuration from this PR is unchanged.
 
 **For redeployment, retain every existing name.** In the Portal, enable
 **Advanced > Infrastructure Naming > Override resource names** and supply the
@@ -166,17 +188,23 @@ endpoint/NIC patterns are retained; generated deployments use the shared
 endpoint patterns. The encryption vault endpoint retains `pe-<vault-name>` in
 both cases. Existing resources are not automatically discovered or migrated.
 
-Files created with the intervening independent-networking interface must be updated explicitly:
+Update existing parameter files explicitly:
 
-- Rename `virtualMachineSubnetResourceId` to `subnetResourceId`.
-- Rename `blobPrivateDnsZoneResourceId`, `websitesPrivateDnsZoneResourceId` and
-  `vaultPrivateDnsZoneResourceId` to `azureBlobPrivateDnsZoneResourceId`,
-  `azureFunctionAppPrivateDnsZoneResourceId` and `azureKeyVaultPrivateDnsZoneResourceId`.
-- Replace all service-family `PublicNetworkAccess`, `PermittedIPs`,
-  `PrivateEndpoint`, `PrivateEndpointSubnetResourceId` and
-  `ServiceEndpointSubnetResourceIds` inputs with the appropriate `endpointType`.
-  Independent service policies, arbitrary IP/subnet allowlists and separate
-  endpoint placements cannot be represented by this original interface.
+| Removed input | Replacement |
+| --- | --- |
+| `subnetResourceId` | `virtualMachineSubnetResourceId`; also select `privateEndpointSubnetResourceIds.sharedResources` explicitly if using endpoints |
+| `endpointType: private` | Default empty service policies; supply endpoint placement, outbound integration, and working Azure/private external DNS |
+| `endpointType: service` | Set both Function/Storage and vault policies to `publicNetworkAccess: EnabledWithRestrictions`, `privateEndpoint: false`; explicitly supply each allowlist |
+| `endpointType: public` | Set both Function/Storage and vault policies to `publicNetworkAccess: Enabled`, `privateEndpoint: false` |
+| `azureBlobPrivateDnsZoneResourceId` | `privateDnsZoneResourceIds.blob` |
+| `azureFunctionAppPrivateDnsZoneResourceId` | `privateDnsZoneResourceIds.websites` |
+| `azureKeyVaultPrivateDnsZoneResourceId` | `privateDnsZoneResourceIds.vault` |
+
+To reproduce the former service topology, explicitly allow both VM and outbound
+subnets for runtime Storage and Function inbound access, and only the VM subnet for
+the encryption vault. Review whether each rule is actually needed instead of
+automatically carrying forward this coupling. Older independent flat per-service
+parameters must also be moved into the corresponding typed policy object.
 
 There are no compatibility aliases or automatic customer-file changes.
 
@@ -253,14 +281,18 @@ resource IDs, and DNS zones for your cloud before using this private-mode exampl
   "virtualMachineName": "vm-test-imgv",
   "imageVersionResourceId": "/subscriptions/<subscription>/resourceGroups/<image-group>/providers/Microsoft.Compute/galleries/<gallery>/images/<definition>/versions/1.0.0",
   "keyVaultResourceId": "/subscriptions/<subscription>/resourceGroups/<credentials-group>/providers/Microsoft.KeyVault/vaults/<credentials-vault>",
-  "subnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<vm-and-endpoint-subnet>",
+  "virtualMachineSubnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<vm-subnet>",
   "privateIPAddress": "10.0.0.4",
   "virtualMachineSize": "Standard_D4s_v5",
-  "endpointType": "private",
   "functionAppDelegatedSubnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<integration-subnet>",
-  "azureBlobPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-blob-zone>",
-  "azureFunctionAppPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-app-zone>",
-  "azureKeyVaultPrivateDnsZoneResourceId": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-vault-zone>"
+  "privateEndpointSubnetResourceIds": {
+    "sharedResources": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<endpoint-subnet>"
+  },
+  "privateDnsZoneResourceIds": {
+    "blob": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-blob-zone>",
+    "websites": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-app-zone>",
+    "vault": "/subscriptions/<subscription>/resourceGroups/<dns-group>/providers/Microsoft.Network/privateDnsZones/<cloud-vault-zone>"
+  }
 }
 ```
 
@@ -276,16 +308,17 @@ New-AzSubscriptionDeployment -Name image-validation -Location eastus `
 
 ## Portal form and Template Specs
 
-The [form](./uiFormDefinition.json) contains four steps:
+The [form](./uiFormDefinition.json) contains five steps:
 
 1. **Basics:** subscription, deployment location, and explicit resource-group name.
 2. **Virtual Machine:** explicit VM name, size, gallery/image, credentials, VM subnet/IP,
    security, disks (including the optional disk encryption set name), and artifact customizations.
-3. **Function App:** new/existing plan, schedule/time zone, networking, DNS zones,
-   and monitoring. The original Private / Service / Public selector controls
-   outbound integration and private DNS visibility. Monitoring defaults to enabled in the form,
-   whereas parameter-file deployments omit monitoring by default.
-4. **Advanced:** infrastructure identifier, opt-in custom resource-type abbreviations,
+3. **Function App:** new/existing plan, schedule/time zone, and monitoring.
+   Monitoring defaults to enabled in the form, whereas parameter-file deployments omit
+   monitoring by default. AMPLS selection is independent of service networking.
+4. **Networking:** SQM-style connectivity scenarios, independent Storage/Function/vault
+   rules, outbound integration, shared endpoint placement, and optional Private DNS.
+5. **Advanced:** infrastructure identifier, opt-in custom resource-type abbreviations,
    opt-in complete name overrides, and resource-type tags. This follows the SHR/SQM
    advanced-naming pattern without requiring a host pool. The Portal uses the shared
    default convention; parameter files can supply a customized convention object.
@@ -296,6 +329,8 @@ resource in the deployment subscription and resource group. Generated names are
 validated during deployment, not previewed or availability-checked in the Portal.
 The naming checkboxes omit the schema-unsupported `defaultValue` property used
 by the reference add-ons; unchecked or uninitialized toggles submit no overrides.
+Networking switches that start enabled use schema-supported Enabled/Disabled
+choices with Boolean values rather than unsupported checkbox defaults.
 
 The form clears disabled plan, artifact, DNS, integration, and monitoring inputs.
 It binds integrity monitoring to the entry parameter. Selecting platform-managed
@@ -326,8 +361,6 @@ consuming entry templates after changes to shared modules. Do not hand-edit ARM.
   can fail after removing the previous VM.
 - Deployment submission is asynchronous; artifact completion, scan results, and
   image acceptance require separate checks.
-- The form only supplies blob private DNS in private Function mode, including
-  when disk private access is selected independently.
 - Verify PowerShell 7.6, Functions v4, .NET 10, plan SKUs, security/attestation
   settings, and networking availability in each target cloud/region. Pre-stage
   dependencies for restricted environments. Offline tests do not establish
@@ -339,11 +372,12 @@ From the repository root:
 
 ```powershell
 Import-Module Pester -RequiredVersion 5.7.1
-Invoke-Pester -Path tests\ImageValidation.Tests.ps1,tests\ImageValidation.UI.Tests.ps1,tests\ImageValidation.Tags.Tests.ps1,tests\ImageValidation.Compatibility.Tests.ps1,tests\ImageValidation.Naming.Tests.ps1
+Invoke-Pester -Path tests\ImageValidation.Tests.ps1,tests\ImageValidation.UI.Tests.ps1,tests\ImageValidation.Tags.Tests.ps1,tests\ImageValidation.Compatibility.Tests.ps1,tests\ImageValidation.Naming.Tests.ps1,tests\ImageValidation.Networking.Tests.ps1
 ```
 
 These tests compile the entry Bicep, check current module contracts and Portal
-bindings, evaluate shared naming in four cloud contexts and explicit-override compatibility,
+bindings, evaluate shared naming in four cloud contexts, explicit-override compatibility,
+independent network defaults and mixed modes, subnet ownership, restricted-access guards,
 exercise timer 404/non-404 handling with mocked HTTP requests, execute
 deployment-body construction for Boolean/tag/customization serialization, and
 measure the entry Template Spec package including its form and publishing allowance.
@@ -363,7 +397,7 @@ git diff --check
 
 Live validation remains necessary: first deploy/redeploy, scheduled runtime
 startup, missing/existing/outdated VM paths, final deployment and customization
-results, identity permissions, encryption key access, and private/service network
-connectivity. Smoke-test all Portal steps and private/service/public,
+results, identity permissions, encryption key access, and private/restricted network
+connectivity. Smoke-test all Portal steps and Private/Restricted/Public/Advanced,
 new/existing-plan, artifact, and monitoring transitions. Offline checks do not
 prove Portal expression evaluation, publication, or Azure deployment success.

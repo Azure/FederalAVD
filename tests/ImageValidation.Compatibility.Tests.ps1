@@ -6,6 +6,7 @@ BeforeAll {
     $form = Get-Content -LiteralPath (Join-Path $addonPath 'uiFormDefinition.json') -Raw | ConvertFrom-Json
     $vmSubnet = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/validation'
     $integrationSubnet = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/integration'
+    $endpointSubnet = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/endpoints'
     . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
 
@@ -23,9 +24,29 @@ BeforeAll {
             }
             functionApp = @{
                 general = @{ existingAppServicePlan = $false; appServicePlanSku = 'P0v3'; schedule = '0 0 21 * * *'; timeZone = 'UTC' }
-                networkSettings = @{ networkAccess = $Mode; delegatedSubnet = $integrationSubnet }
-                privateDnsZones = @{ azureBlobs = '/dns/blob'; azureFunctions = '/dns/websites'; keyVault = '/dns/vault' }
                 monitoring = @{ enableMonitoring = 'enabled'; workspace = @{ id = '/workspace' }; privateLinkScope = @{ id = '/scope' } }
+            }
+            networking = @{
+                paasConnectivity = @{ scenario = $Mode }
+                enableVnetIntegration = $Mode -ne 'Public'
+                functionAppOutboundSubnet = $integrationSubnet
+                privateEndpointSubnets = @{
+                    privateEndpointSubnet = @{ id = $endpointSubnet }; enablePrivateDNSIntegration = $true
+                    blobPrivateDnsZone = '/dns/blob'; websitesPrivateDnsZone = '/dns/websites'; vaultPrivateDnsZone = '/dns/vault'
+                }
+                storageServiceEndpointAccess = @{
+                    storagePrivateEndpoint = $true; storagePublicNetworkAccess = 'EnabledWithRestrictions'
+                    storagePermittedIPs = @(@{ ipAddress = '203.0.113.1' }); storageServiceEndpointSubnets = @($integrationSubnet)
+                }
+                functionAppServiceEndpointAccess = @{
+                    functionAppPrivateEndpoint = $true; functionAppPublicNetworkAccess = 'EnabledWithRestrictions'
+                    functionAppPrivateEndpointPermittedIPs = @(@{ ipAddress = '203.0.113.2' })
+                    functionAppPermittedIPs = @(@{ ipAddress = '203.0.113.3' }); functionAppServiceEndpointSubnets = @($vmSubnet)
+                }
+                keyVaultServiceEndpointAccess = @{
+                    keyVaultPrivateEndpoint = $true; keyVaultPublicNetworkAccess = 'EnabledWithRestrictions'
+                    keyVaultPermittedIPs = @(@{ ipAddress = '203.0.113.4' }); keyVaultServiceEndpointSubnets = @($vmSubnet)
+                }
             }
             advanced = @{
                 infrastructureNaming = @{
@@ -39,60 +60,27 @@ BeforeAll {
         }
     }
 
-    function Invoke-ImageValidationNetworking([string]$Mode, [hashtable]$Overrides = @{}) {
-        $local = ($source -split '(?m)^resource rg ')[0].Replace("targetScope = 'subscription'", "targetScope = 'local'")
-        $local = [regex]::Replace($local, '(?m)^import [^\r\n]*\r?\n', '')
-        $local = $local.Replace('param virtualMachineCustomizations artifactCustomizationType[]', 'param virtualMachineCustomizations array')
-        $local = $local.Replace('param namingConvention namingConventionConfig', 'param namingConvention object')
-        $local = [regex]::Replace($local, '(?s)var applicationIdentifier = .*?(?=var integrationSubnetId)', '')
-        $local = [regex]::Replace($local, '(?m)^param (\w+) string\r?$', 'param $1 string = ''test''')
-        $values = @{
-            endpointType = $Mode; location = 'usgovvirginia'; subnetResourceId = $vmSubnet; privateIPAddress = '10.0.0.4'
-            functionAppDelegatedSubnetResourceId = $integrationSubnet; azureBlobPrivateDnsZoneResourceId = '/dns/blob'
-            azureFunctionAppPrivateDnsZoneResourceId = '/dns/websites'; azureKeyVaultPrivateDnsZoneResourceId = '/dns/vault'
-        }
-        foreach ($name in $Overrides.Keys) { $values[$name] = $Overrides[$name] }
-        foreach ($name in $values.Keys) {
-            $local = [regex]::Replace($local, "(?m)^param $name string[^\r\n]*", "param $name string = '$($values[$name])'")
-        }
-        $local = [regex]::Replace($local, '(?m)^param ', "#disable-next-line no-unused-params`nparam ")
-        $fixture = Join-Path $TestDrive 'image-validation-networking.bicep'
-        [IO.File]::WriteAllText($fixture, $local + @"
-
-output encodedResults string = base64(string({
-  publicAccess: publicNetworkAccess
-  subnetIds: permittedSubnetIds
-  vmSubnet: subnetResourceId
-  integrationSubnet: integrationSubnetId
-  dns: [blobDnsZoneId, appDnsZoneId, vaultDnsZoneId]
-  integrityMonitoring: integrityMonitoringValidation
-}))
-"@)
-        Invoke-TestNamingVectors -TemplateFile $fixture
-    }
 }
 
-Describe 'Image Validation original interface compatibility' {
-    It 'retains the original parameter names and topology defaults while adding optional naming inputs' {
+Describe 'Image Validation parameter and naming compatibility' {
+    It 'replaces legacy networking inputs while retaining naming overrides and unrelated parameters' {
         $expected = @(
             'acceleratedNetworking', 'applicationInsightsName', 'appServicePlanName', 'appServicePlanSku', 'appServicePlanResourceId'
-            'artifactsContainerUri', 'artifactsUserAssignedIdentityResourceId', 'azureBlobPrivateDnsZoneResourceId'
-            'azureFunctionAppPrivateDnsZoneResourceId', 'azureKeyVaultPrivateDnsZoneResourceId', 'bootDiagnostics'
-            'diskControllerType', 'diskEncryptionSetName', 'diskEncryptionType', 'diskName', 'encryptionAtHost', 'endpointType'
+            'artifactsContainerUri', 'artifactsUserAssignedIdentityResourceId', 'bootDiagnostics'
+            'diskControllerType', 'diskEncryptionSetName', 'diskEncryptionType', 'diskName', 'encryptionAtHost'
             'functionAppDelegatedSubnetResourceId', 'functionAppName', 'imageLicenseType', 'imageVersionResourceId'
             'integrityMonitoring', 'keyVaultName', 'keyVaultResourceId', 'location', 'logAnalyticsWorkspaceResourceId'
             'networkInterfaceName', 'privateLinkScopeResourceId', 'privateIPAddress', 'resourceGroupName', 'schedule'
-            'secureBoot', 'securityType', 'storageAccountName', 'subnetResourceId', 'tags', 'templateSpecName', 'timeZone'
+            'secureBoot', 'securityType', 'storageAccountName', 'virtualMachineSubnetResourceId', 'tags', 'templateSpecName', 'timeZone'
             'userAssignedIdentityName', 'virtualMachineCustomizations', 'virtualMachineName', 'virtualMachineSize', 'vTpm'
             'identifier', 'namingConvention', 'namingResourceTypeCodes'
+            'functionAppNetworkingConfig', 'keyVaultNetworkingConfig', 'privateEndpointSubnetResourceIds', 'privateDnsZoneResourceIds'
         )
         @($template.parameters.PSObject.Properties.Name | Sort-Object) | Should -Be @($expected | Sort-Object)
-        $template.parameters.endpointType.defaultValue | Should -Be 'private'
-        @($template.parameters.endpointType.allowedValues | Sort-Object) | Should -Be @('private', 'public', 'service')
-        $template.parameters.subnetResourceId.minLength | Should -Be 1
-        $template.parameters.subnetResourceId.PSObject.Properties.Name | Should -Not -Contain 'defaultValue'
+        $template.parameters.virtualMachineSubnetResourceId.minLength | Should -Be 1
+        $template.parameters.virtualMachineSubnetResourceId.PSObject.Properties.Name | Should -Not -Contain 'defaultValue'
         $appStep = $form.view.properties.steps | Where-Object name -eq functionApp
-        @($appStep.elements.name) | Should -Be @('general', 'networkSettings', 'privateDnsZones', 'monitoring')
+        @($appStep.elements.name) | Should -Be @('general', 'monitoring')
     }
 
     It 'clears hidden overrides with <Case> toggles without changing the explicit VM and group' -ForEach @(
@@ -160,7 +148,10 @@ Describe 'Image Validation original interface compatibility' {
     }
 
     It 'emits compatible parameter types and selected topology for <Mode>' -ForEach @(
-        @{ Mode = 'private' }; @{ Mode = 'service' }; @{ Mode = 'public' }
+        @{ Mode = 'Private'; Access = 'Disabled'; Endpoint = $true }
+        @{ Mode = 'Restricted'; Access = 'EnabledWithRestrictions'; Endpoint = $false }
+        @{ Mode = 'Public'; Access = 'Enabled'; Endpoint = $false }
+        @{ Mode = 'Custom'; Access = 'EnabledWithRestrictions'; Endpoint = $true }
     ) {
         $fixture = New-ImageValidationFixture $Mode
         $outputs = @{}
@@ -178,66 +169,150 @@ Describe 'Image Validation original interface compatibility' {
                 default { throw "Unexpected parameter: $($output.Name)" }
             }
         }
-        $outputs.endpointType | Should -Be $Mode
-        $outputs.subnetResourceId | Should -Be $vmSubnet
-        $outputs.functionAppDelegatedSubnetResourceId | Should -Be $(if ($Mode -eq 'public') { '' } else { $integrationSubnet })
-        foreach ($entry in @{ azureBlobPrivateDnsZoneResourceId = '/dns/blob'; azureFunctionAppPrivateDnsZoneResourceId = '/dns/websites'; azureKeyVaultPrivateDnsZoneResourceId = '/dns/vault' }.GetEnumerator()) {
-            $outputs[$entry.Key] | Should -Be $(if ($Mode -eq 'private') { $entry.Value } else { '' })
+        $outputs.virtualMachineSubnetResourceId | Should -Be $vmSubnet
+        $outputs.functionAppDelegatedSubnetResourceId | Should -Be $(if ($Mode -eq 'Public') { '' } else { $integrationSubnet })
+        foreach ($family in @('storage', 'functionApp')) {
+            $outputs.functionAppNetworkingConfig[$family].publicNetworkAccess | Should -Be $Access
+            $outputs.functionAppNetworkingConfig[$family].privateEndpoint | Should -Be $Endpoint
         }
-        $outputs.privateLinkScopeResourceId | Should -Be $(if ($Mode -eq 'private') { '/scope' } else { '' })
+        $outputs.keyVaultNetworkingConfig.publicNetworkAccess | Should -Be $Access
+        $outputs.keyVaultNetworkingConfig.privateEndpoint | Should -Be $Endpoint
+        $outputs.privateEndpointSubnetResourceIds.sharedResources | Should -Be $(if ($Endpoint) { $endpointSubnet } else { '' })
+        foreach ($entry in @{ blob = '/dns/blob'; websites = '/dns/websites'; vault = '/dns/vault' }.GetEnumerator()) {
+            $outputs.privateDnsZoneResourceIds[$entry.Key] | Should -Be $(if ($Endpoint) { $entry.Value } else { '' })
+        }
+        $outputs.privateLinkScopeResourceId | Should -Be '/scope'
         $outputs.diskEncryptionSetName | Should -Be ''
         @($outputs.virtualMachineCustomizations).Count | Should -Be 0
         $outputs.tags['Microsoft.Compute/virtualMachines'].Purpose | Should -Be 'Validation'
     }
 
-    It 'maps <Mode> into the current shared-module policy and original subnet rules' -ForEach @(
-        @{ Mode = 'private'; Policy = 'Disabled'; Subnets = 0 }
-        @{ Mode = 'service'; Policy = 'EnabledWithRestrictions'; Subnets = 2 }
-        @{ Mode = 'public'; Policy = 'Enabled'; Subnets = 0 }
-    ) {
-        $result = Invoke-ImageValidationNetworking $Mode
-        $result.publicAccess.value | Should -Be $Policy
-        $result.vmSubnet.value | Should -Be $vmSubnet
-        @($result.subnetIds.value).Count | Should -Be $Subnets
-        if ($Mode -eq 'service') { @($result.subnetIds.value) | Should -Be @($vmSubnet, $integrationSubnet) }
+    It 'keeps mixed service policies, restricted IP grids and selected DNS independent' {
+        $fixture = New-ImageValidationFixture Custom
+        $fixture.networking.storageServiceEndpointAccess.storagePrivateEndpoint = $false
+        $fixture.networking.keyVaultServiceEndpointAccess.keyVaultPublicNetworkAccess = 'Enabled'
+        $fixture.networking.keyVaultServiceEndpointAccess.keyVaultPrivateEndpoint = $false
+        $app = Invoke-CuiExpression $form.view.outputs.parameters.functionAppNetworkingConfig $fixture
+        $app.storage.privateEndpoint | Should -BeFalse
+        $app.storage.permittedIPs | Should -Be @('203.0.113.1')
+        $app.storage.serviceEndpointSubnetResourceIds | Should -Be @($integrationSubnet)
+        $app.functionApp.privateEndpoint | Should -BeTrue
+        $app.functionApp.permittedIPs | Should -Be @('203.0.113.2')
+        @($app.functionApp.serviceEndpointSubnetResourceIds).Count | Should -Be 0
+        $vault = Invoke-CuiExpression $form.view.outputs.parameters.keyVaultNetworkingConfig $fixture
+        $vault.publicNetworkAccess | Should -Be Enabled
+        $vault.privateEndpoint | Should -BeFalse
+        @($vault.permittedIPs).Count | Should -Be 0
+        @($vault.serviceEndpointSubnetResourceIds).Count | Should -Be 0
+        $dns = Invoke-CuiExpression $form.view.outputs.parameters.privateDnsZoneResourceIds $fixture
+        $dns.blob | Should -Be ''
+        $dns.websites | Should -Be '/dns/websites'
+        $dns.vault | Should -Be ''
+        $fixture.networking.functionAppServiceEndpointAccess.functionAppPrivateEndpoint = $false
+        $app = Invoke-CuiExpression $form.view.outputs.parameters.functionAppNetworkingConfig $fixture
+        $app.functionApp.permittedIPs | Should -Be @('203.0.113.3')
+        $app.functionApp.serviceEndpointSubnetResourceIds | Should -Be @($vmSubnet)
     }
 
-    It 'rejects incomplete <Mode> topology: <Name>' -ForEach @(
-        @{ Mode = 'private'; Name = 'functionAppDelegatedSubnetResourceId' }
-        @{ Mode = 'service'; Name = 'functionAppDelegatedSubnetResourceId' }
-        @{ Mode = 'private'; Name = 'azureBlobPrivateDnsZoneResourceId' }
-        @{ Mode = 'private'; Name = 'azureFunctionAppPrivateDnsZoneResourceId' }
-        @{ Mode = 'private'; Name = 'azureKeyVaultPrivateDnsZoneResourceId' }
+    It 'clears stale hidden allowlists for <Mode> presets' -ForEach @(
+        @{ Mode = 'Private' }
+        @{ Mode = 'Public' }
     ) {
-        { Invoke-ImageValidationNetworking $Mode @{ $Name = '' } } | Should -Throw "*$Name*"
-    }
-
-    It 'allows public deployments without Function integration or private DNS, retaining the VM subnet' {
-        $result = Invoke-ImageValidationNetworking public @{
-            functionAppDelegatedSubnetResourceId = ''; azureBlobPrivateDnsZoneResourceId = ''
-            azureFunctionAppPrivateDnsZoneResourceId = ''; azureKeyVaultPrivateDnsZoneResourceId = ''
+        $fixture = New-ImageValidationFixture $Mode
+        $app = Invoke-CuiExpression $form.view.outputs.parameters.functionAppNetworkingConfig $fixture
+        $vault = Invoke-CuiExpression $form.view.outputs.parameters.keyVaultNetworkingConfig $fixture
+        foreach ($policy in @($app.storage, $app.functionApp, $vault)) {
+            @($policy.permittedIPs).Count | Should -Be 0
+            @($policy.serviceEndpointSubnetResourceIds).Count | Should -Be 0
         }
-        $result.vmSubnet.value | Should -Be $vmSubnet
-        $result.integrationSubnet.value | Should -Be ''
-        @($result.subnetIds.value).Count | Should -Be 0
+    }
+
+    It 'keeps vault-only endpoint placement visible and clears DNS when external resolution is selected' {
+        $fixture = New-ImageValidationFixture Custom
+        $fixture.networking.enableVnetIntegration = $false
+        foreach ($family in @('storage', 'functionApp')) {
+            $fixture.networking["${family}ServiceEndpointAccess"]["${family}PrivateEndpoint"] = $false
+            $fixture.networking["${family}ServiceEndpointAccess"]["${family}PublicNetworkAccess"] = 'Enabled'
+        }
+        $network = $form.view.properties.steps | Where-Object name -eq networking
+        $placement = $network.elements | Where-Object name -eq privateEndpointSubnets
+        Invoke-CuiExpression $placement.visible $fixture | Should -BeTrue
+        $subnetApi = $network.elements | Where-Object name -eq subnetsApi
+        $fixture.networking.virtualNetwork = @{ id = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet' }
+        Invoke-CuiExpression $subnetApi.condition $fixture | Should -BeTrue
+        $subnets = Invoke-CuiExpression $form.view.outputs.parameters.privateEndpointSubnetResourceIds $fixture
+        $subnets.sharedResources | Should -Be $endpointSubnet
+        $dns = Invoke-CuiExpression $form.view.outputs.parameters.privateDnsZoneResourceIds $fixture
+        $dns.blob | Should -Be ''
+        $dns.websites | Should -Be ''
+        $dns.vault | Should -Be '/dns/vault'
+        $fixture.networking.privateEndpointSubnets.enablePrivateDNSIntegration = $false
+        $dns = Invoke-CuiExpression $form.view.outputs.parameters.privateDnsZoneResourceIds $fixture
+        foreach ($value in $dns.Values) { $value | Should -Be '' }
+    }
+
+    It 'gates network inventories before subscription, VNet and DNS choices initialize' {
+        $fixture = New-ImageValidationFixture Private
+        $fixture.basics.scope.subscription.subscriptionId = $null
+        $fixture.networking.virtualNetwork = $null
+        $network = $form.view.properties.steps | Where-Object name -eq networking
+        $apis = @($network.elements | Where-Object type -eq Microsoft.Solutions.ArmApiControl)
+        $placement = $network.elements | Where-Object name -eq privateEndpointSubnets
+        $apis += @($placement.elements | Where-Object type -eq Microsoft.Solutions.ArmApiControl)
+        foreach ($api in $apis) {
+            Invoke-CuiExpression $api.condition $fixture | Should -BeFalse
+            Invoke-CuiExpression $api.request.path $fixture | Should -Not -BeNullOrEmpty
+        }
+    }
+
+    It 'offers Key Vault service-endpoint subnets across regions and exposes incomplete inventories' {
+        $fixture = New-ImageValidationFixture Restricted
+        $fixture.basics.scope.location = @{ name = 'usgovvirginia' }
+        $network = $form.view.properties.steps | Where-Object name -eq networking
+        $section = $network.elements | Where-Object name -eq keyVaultServiceEndpointAccess
+        $selector = $section.elements | Where-Object name -eq keyVaultServiceEndpointSubnets
+        $status = $section.elements | Where-Object name -eq inventoryStatus
+        Invoke-CuiExpression $status.visible $fixture | Should -BeTrue
+        $options = Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope
+        @($options).Count | Should -Be 0
+        $vnet = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet'
+        $fixture.networking.serviceEndpointVirtualNetworksApi = @{
+            transformed = @{
+                loaded = $true; vnets = @(@{ id = $vnet }); vnetRegions = "$vnet=usgovarizona"; nextLink = '/next-page'
+                subnets = @(
+                    @{ id = "$vnet/subnets/vault"; name = 'vault'; properties = @{ serviceEndpoints = @(@{ service = 'Microsoft.KeyVault' }) } }
+                    @{ id = "$vnet/subnets/storage"; name = 'storage'; properties = @{ serviceEndpoints = @(@{ service = 'Microsoft.Storage' }) } }
+                    @{ id = "$vnet/subnets/none"; name = 'none'; properties = @{} }
+                )
+            }
+        }
+        $options = Invoke-CuiExpression $selector.constraints.allowedValues $fixture -PortalLambdaScope
+        $options.Count | Should -Be 1
+        $options[0].value | Should -Be "$vnet/subnets/vault"
+        $options[0].description | Should -Match usgovarizona
+        Invoke-CuiExpression $status.visible $fixture | Should -BeFalse
+        $warning = $section.elements | Where-Object name -eq inventoryPageWarning
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+        $warning = $section.elements | Where-Object name -eq noEligibleSubnetsInfo
+        Invoke-CuiExpression $warning.visible $fixture -PortalLambdaScope | Should -BeFalse
+        $fixture.networking.serviceEndpointVirtualNetworksApi.transformed.subnets = @()
+        Invoke-CuiExpression $warning.visible $fixture -PortalLambdaScope | Should -BeTrue
     }
 
     It 'adapts private endpoints, vault access, runtime subnet and RBAC without changing backend contracts' {
         $call = $template.resources.functionApp.properties
         foreach ($family in @('storage', 'functionApp')) {
-            $call.parameters.("${family}PrivateEndpoint").value | Should -Be "[equals(parameters('endpointType'), 'private')]"
-            $call.parameters.("${family}PrivateEndpointSubnetResourceId").value | Should -Be "[parameters('subnetResourceId')]"
+            $call.parameters.("${family}PrivateEndpoint").value | Should -Be "[variables('resolvedNetworking').$family.privateEndpoint]"
+            $call.parameters.("${family}PrivateEndpointSubnetResourceId") | Should -Match "variables\('sharedPrivateEndpointSubnetResourceId'\)"
         }
         $vault = $template.resources.keyVault
-        $vault.properties.parameters.publicNetworkAccess | Should -Be "[if(equals(parameters('endpointType'), 'private'), createObject('value', 'Disabled'), createObject('value', 'Enabled'))]"
-        $vault.properties.parameters.networkAcls | Should -Match "if\(equals\(parameters\('endpointType'\), 'service'\)"
-        $vault.properties.parameters.networkAcls | Should -Match "'id', parameters\('subnetResourceId'\)"
-        $template.resources.keyVaultPrivateEndpoint.condition | Should -Be "[equals(parameters('endpointType'), 'private')]"
-        $template.resources.keyVaultPrivateEndpoint.properties.parameters.privateDNSZoneIds.value | Should -Be @("[variables('vaultDnsZoneId')]")
-        $call.parameters.functionAppAppSettings.value | Should -Match "'name', 'subnetResourceId', 'value', parameters\('subnetResourceId'\)"
-        $template.resources.virtualNetworkRoleAssignment.subscriptionId | Should -Be "[split(parameters('subnetResourceId'), '/')[2]]"
-        $template.resources.virtualNetworkRoleAssignment.resourceGroup | Should -Be "[split(parameters('subnetResourceId'), '/')[4]]"
-        $template.resources.virtualNetworkRoleAssignment.properties.parameters.virtualNetworkName.value | Should -Be "[split(parameters('subnetResourceId'), '/')[8]]"
+        $vault.properties.parameters.publicNetworkAccess.value | Should -Be "[variables('keyVaultNetworkAccess').publicNetworkAccess]"
+        $vault.properties.parameters.networkAcls.value | Should -Be "[variables('keyVaultNetworkAcls')]"
+        $template.resources.keyVaultPrivateEndpoint.condition | Should -Be "[variables('resolvedKeyVaultNetworking').privateEndpoint]"
+        $call.parameters.functionAppAppSettings.value | Should -Match "'name', 'subnetResourceId', 'value', parameters\('virtualMachineSubnetResourceId'\)"
+        $template.resources.virtualNetworkRoleAssignment.subscriptionId | Should -Be "[split(parameters('virtualMachineSubnetResourceId'), '/')[2]]"
+        $template.resources.virtualNetworkRoleAssignment.resourceGroup | Should -Be "[split(parameters('virtualMachineSubnetResourceId'), '/')[4]]"
+        $template.resources.virtualNetworkRoleAssignment.properties.parameters.virtualNetworkName.value | Should -Be "[split(parameters('virtualMachineSubnetResourceId'), '/')[8]]"
         $template.resources.functionApp.dependsOn | Should -Contain 'keys'
         foreach ($name in $call.parameters.PSObject.Properties.Name) {
             $call.template.parameters.PSObject.Properties.Name | Should -Contain $name
