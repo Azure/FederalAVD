@@ -10,10 +10,11 @@ instead. Parameter-file and policy-remediation guards reject unsupported OSS req
 See [the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
 
 The [Image Validation parameter reference](../deployments/add-ons/imageValidation/README.md#parameters)
-covers explicit resource names, existing image-version and credentials inputs,
+covers shared infrastructure naming and complete name overrides, explicit VM/resource-group
+names, existing image-version and credentials inputs,
 VM network/security settings, artifact customizations, and resource-type tags.
-Image Validation builds its own runtime settings; it does not expose naming
-conventions or an additional app-settings parameter.
+Image Validation builds its own runtime settings; it does not expose an additional
+app-settings parameter.
 
 The [FSLogix Profile Management configuration reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
 covers `fileShareName` (compatibility default `profilecontainers`; set `profile-containers` explicitly for current host-pool shares). Set it through the Portal's

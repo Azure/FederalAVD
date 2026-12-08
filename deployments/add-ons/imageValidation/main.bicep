@@ -4,16 +4,29 @@ metadata description = 'The Image Validation add-on deploys an Azure Function Ap
 targetScope = 'subscription'
 
 import { artifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
+import { functionAppNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
+
+@description('Optional. Shared infrastructure naming convention, matching other FederalAVD deployments.')
+param namingConvention namingConventionConfig = {
+  components: ['resourceType', 'workload', 'purpose', 'location']
+  delimiter: '-'
+  workload: 'avd'
+}
+
+@description('Optional. Infrastructure identifier. Empty uses the resource group name. Appends imgv; use a short identifier if generated names exceed Azure limits.')
+param identifier string = ''
+
+@description('Optional. Partial resource-type abbreviation overrides. Unspecified keys retain shared defaults.')
+param namingResourceTypeCodes object = {}
 
 @description('Optional. Enable accelerated networking for the validation VM network interface.')
 param acceleratedNetworking bool = true
 
-@description('Required. Complete name for the Application Insights resource.')
-@minLength(1)
+@description('Optional. Complete Application Insights name override; empty generates a name. Created only when a workspace is selected.')
 @maxLength(260)
-param applicationInsightsName string
+param applicationInsightsName string = ''
 
-@description('Optional. The name for a new App Service plan. Ignored when using an existing plan ID.')
+@description('Optional. Complete name override for a new App Service plan; empty generates a name. Ignored when using an existing plan ID.')
 @maxLength(40)
 param appServicePlanName string = ''
 
@@ -68,10 +81,9 @@ param diskEncryptionSetName string = ''
 ])
 param diskEncryptionType string = 'EncryptionAtRestWithPlatformAndCustomerKeys'
 
-@description('Required. Complete name for the validation VM disk.')
-@minLength(1)
+@description('Optional. Complete validation VM OS-disk name override; empty uses <virtualMachineName>-osdisk.')
 @maxLength(80)
-param diskName string
+param diskName string = ''
 
 // @description('Optional. Network access configuration for the validation VM\'s disk.')
 // @allowed([
@@ -95,10 +107,9 @@ param endpointType string = 'private'
 @description('Required for private mode. Existing Microsoft.Web/serverFarms-delegated integration subnet in the app region, separate from the endpoint subnet.')
 param functionAppDelegatedSubnetResourceId string = ''
 
-@description('Required. Complete Function App name.')
-@minLength(2)
+@description('Optional. Complete Function App name override; empty generates a globally unique name.')
 @maxLength(60)
-param functionAppName string
+param functionAppName string = ''
 
 @description('Required. License type for the image.')
 @allowed([
@@ -114,10 +125,9 @@ param imageVersionResourceId string
 @description('Optional. Enable hardware integrity monitoring for the validation VM.')
 param integrityMonitoring bool = true
 
-@description('Required. Complete name for the credentials Key Vault.')
-@minLength(3)
+@description('Optional. Complete encryption Key Vault name override; empty generates a name. Separate from the existing credentials vault.')
 @maxLength(24)
-param keyVaultName string
+param keyVaultName string = ''
 
 @description('Required. Existing credentials Key Vault ID containing LocalAdminUsername and LocalAdminPassword secrets. Enable template deployment and authorize the deployment principal.')
 @minLength(1)
@@ -129,10 +139,9 @@ param location string = deployment().location
 @description('Optional. Existing workspace ID. Nonempty enables Application Insights and FunctionAppLogs diagnostics.')
 param logAnalyticsWorkspaceResourceId string = ''
 
-@description('Required. Complete name for the validation VM network interface.')
-@minLength(1)
+@description('Optional. Complete validation VM NIC name override; empty uses <virtualMachineName>-nic.')
 @maxLength(80)
-param networkInterfaceName string
+param networkInterfaceName string = ''
 
 @description('Optional. Existing Azure Monitor Private Link Scope ID. Without it, enabled Insights uses public ingestion and query endpoints.')
 param privateLinkScopeResourceId string = ''
@@ -161,10 +170,9 @@ param secureBoot bool = true
 ])
 param securityType string = 'TrustedLaunch'
 
-@description('Required. Complete runtime storage name, also useful when generated storage names exceed 24 characters.')
-@minLength(3)
+@description('Optional. Complete runtime Storage name override; empty generates a globally unique name with shared Storage compaction.')
 @maxLength(24)
-param storageAccountName string
+param storageAccountName string = ''
 
 @description('Required. Existing validation VM subnet, also used for private endpoints or service-mode access. Separate from Function App integration.')
 @minLength(1)
@@ -173,10 +181,9 @@ param subnetResourceId string
 @description('Optional. Tags applied to all resources that support tags.')
 param tags object = {}
 
-@description('Required. Complete name for the template spec.')
-@minLength(1)
+@description('Optional. Complete VM Template Spec name override; empty generates a name.')
 @maxLength(90)
-param templateSpecName string
+param templateSpecName string = ''
 
 @description('Optional. Time zone for the timer schedule in the Function App.')
 @allowed([
@@ -188,10 +195,9 @@ param templateSpecName string
 ])
 param timeZone string = 'UTC'
 
-@description('Required. Complete name for the Function App identity.')
-@minLength(3)
+@description('Optional. Complete storage encryption identity name override; empty generates a name. The Function runtime uses system-assigned identity.')
 @maxLength(128)
-param userAssignedIdentityName string
+param userAssignedIdentityName string = ''
 
 @description('Optional. Customizations applied to the validation VM.')
 param virtualMachineCustomizations artifactCustomizationType[] = []
@@ -206,6 +212,39 @@ param virtualMachineSize string
 
 @description('Optional. Enable vTPM for the validation VM.')
 param vTpm bool = true
+
+var applicationIdentifier = '${empty(identifier) ? resourceGroupName : identifier}-imgv'
+var effectiveNamingConvention = !empty(namingResourceTypeCodes) ? union(namingConvention, { resourceTypeCodes: namingResourceTypeCodes }) : namingConvention
+var namingContext = {
+  subscriptionId: subscription().subscriptionId
+  resourceGroupName: resourceGroupName
+  location: location
+  cloud: environment().name
+}
+var naming = functionAppNames(effectiveNamingConvention, applicationIdentifier, namingContext, {
+  functionAppName: functionAppName
+  storageAccountName: storageAccountName
+  storageEncryptionIdentityName: userAssignedIdentityName
+})
+var resolvedNames = {
+  functionAppName: empty(functionAppName) ? naming.functionAppName : functionAppName
+  storageAccountName: empty(storageAccountName) ? naming.storageAccountName : storageAccountName
+  applicationInsightsName: empty(applicationInsightsName) ? naming.applicationInsightsName : applicationInsightsName
+  storageEncryptionIdentityName: empty(userAssignedIdentityName) ? naming.storageEncryptionIdentityName : userAssignedIdentityName
+  appServicePlanName: !empty(appServicePlanResourceId) ? last(split(appServicePlanResourceId, '/')) : !empty(appServicePlanName) ? appServicePlanName : resourceNameForType(effectiveNamingConvention, 'Microsoft.Web/serverfarms', 'imgv', namingContext)
+  keyVaultName: !empty(keyVaultName) ? keyVaultName : resourceNameForType(effectiveNamingConvention, 'Microsoft.KeyVault/vaults', 'imgv', namingContext)
+  templateSpecName: !empty(templateSpecName) ? templateSpecName : resourceNameForType(effectiveNamingConvention, 'Microsoft.Resources/templateSpecs', applicationIdentifier, namingContext)
+  diskName: !empty(diskName) ? diskName : '${virtualMachineName}-osdisk'
+  networkInterfaceName: !empty(networkInterfaceName) ? networkInterfaceName : '${virtualMachineName}-nic'
+}
+// Complete legacy app/storage names retain their existing private endpoint names on redeployment.
+var privateEndpointNaming = !empty(functionAppName) && !empty(storageAccountName) ? {
+  endpoint: 'pe-RESOURCE-SUBRESOURCE'
+  nic: 'nic-pe-RESOURCE-SUBRESOURCE'
+} : {
+  endpoint: naming.privateEndpointNameConv
+  nic: naming.privateEndpointNICNameConv
+}
 
 var integrationSubnetId = contains(['private', 'service'], endpointType) && empty(trim(functionAppDelegatedSubnetResourceId))
   ? fail('Private and service modes require functionAppDelegatedSubnetResourceId.')
@@ -281,7 +320,7 @@ module networkInterface '../../shared/modules/resourceModules/network/networkInt
   params: {
     enableAcceleratedNetworking: acceleratedNetworking
     location: location
-    name: networkInterfaceName
+    name: resolvedNames.networkInterfaceName
     subnetResourceId: subnetResourceId
     privateIPAddress: privateIPAddress
     privateIPAllocationMethod: 'Static'
@@ -320,7 +359,7 @@ module templateSpec '../../shared/modules/resourceModules/resources/templateSpec
     displayName: take('Image Validation for ${split(imageVersionResourceId, '/')[10]}', 64)
     location: location
     mainTemplate: loadJsonContent('modules/validationVirtualMachine.json')
-    name: templateSpecName
+    name: resolvedNames.templateSpecName
     tags: tags[?'Microsoft.Resources/templateSpecs'] ?? {}
   }
 }
@@ -330,7 +369,7 @@ module keyVault '../../shared/modules/resourceModules/keyVault/vaults/deploy.bic
   scope: rg
   params: {
     location: location
-    name: keyVaultName
+    name: resolvedNames.keyVaultName
     networkAcls: endpointType == 'service'
       ? {
           bypass: 'AzureServices'
@@ -354,7 +393,7 @@ module keyVaultPrivateEndpoint '../../shared/modules/resourceModules/network/pri
   params: {
     groupId: 'vault'
     location: location
-    name: 'pe-${keyVaultName}'
+    name: 'pe-${resolvedNames.keyVaultName}'
     privateDNSZoneIds: [
       vaultDnsZoneId
     ]
@@ -370,14 +409,14 @@ module keys '../../shared/modules/orchestration/customerManagedKeys/customerMana
     keyVaultResourceId: keyVault.outputs.resourceId
     keyManagementType: 'CustomerManagedHSM'
     keyNames: union(
-      [storageAccountName],
+      [resolvedNames.storageAccountName],
       empty(diskEncryptionSetName)
         ? []
         : [
             diskEncryptionSetName
           ]
     )
-    identityName: userAssignedIdentityName
+    identityName: resolvedNames.storageEncryptionIdentityName
     location: location
     tags: tags
   }
@@ -418,7 +457,7 @@ module serverFarm '../../shared/modules/resourceModules/web/serverfarms/deploy.b
     functionAppKind: 'functionapp'
     hostingPlanType: 'Dedicated'
     location: location
-    name: appServicePlanName
+    name: resolvedNames.appServicePlanName
     planPricing: 'PremiumV3_${appServicePlanSku}'
     tags: tags
     zoneRedundant: false
@@ -428,13 +467,13 @@ module serverFarm '../../shared/modules/resourceModules/web/serverfarms/deploy.b
 module functionApp '../../shared/modules/orchestration/functionApp/functionApp.bicep' = {
   scope: rg
   params: {
-    applicationInsightsName: applicationInsightsName
+    applicationInsightsName: resolvedNames.applicationInsightsName
     blobPrivateDnsZoneResourceId: blobDnsZoneId
     websitesPrivateDnsZoneResourceId: appDnsZoneId
     enableApplicationInsights: !empty(logAnalyticsWorkspaceResourceId)
     enableQueueStorage: false
     enableTableStorage: false
-    encryptionKeyName: storageAccountName
+    encryptionKeyName: resolvedNames.storageAccountName
     encryptionKeyVaultResourceId: keyVault.outputs.resourceId
     functionAppAppSettings: concat([
       {
@@ -471,7 +510,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
       }
       {
         name: 'diskName'
-        value: diskName
+        value: resolvedNames.diskName
       }
       {
         name: 'diskNetworkAccess'
@@ -503,7 +542,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
       }
       {
         name: 'networkInterfaceName'
-        value: networkInterfaceName
+        value: resolvedNames.networkInterfaceName
       }
       {
         name: 'privateIPAddress'
@@ -559,7 +598,7 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
       }
     ])
     functionAppDelegatedSubnetResourceId: integrationSubnetId
-    functionAppName: functionAppName
+    functionAppName: resolvedNames.functionAppName
     hostPoolResourceId: ''
     keyManagementStorageAccounts: 'CustomerManagedHSM'
     location: location
@@ -570,14 +609,14 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
     functionAppServiceEndpointSubnetResourceIds: permittedSubnetIds
     storagePrivateEndpoint: endpointType == 'private'
     functionAppPrivateEndpoint: endpointType == 'private'
-    privateEndpointNameConv: 'pe-RESOURCE-SUBRESOURCE'
-    privateEndpointNICNameConv: 'nic-pe-RESOURCE-SUBRESOURCE'
+    privateEndpointNameConv: privateEndpointNaming.endpoint
+    privateEndpointNICNameConv: privateEndpointNaming.nic
     storagePrivateEndpointSubnetResourceId: subnetResourceId
     functionAppPrivateEndpointSubnetResourceId: subnetResourceId
     privateLinkScopeResourceId: privateLinkScopeResourceId
     serverFarmId: empty(appServicePlanResourceId) ? serverFarm!.outputs.hostingPlanId : appServicePlanResourceId
-    storageAccountName: storageAccountName
-    storageEncryptionIdentityName: userAssignedIdentityName
+    storageAccountName: resolvedNames.storageAccountName
+    storageEncryptionIdentityName: resolvedNames.storageEncryptionIdentityName
     tags: tags
   }
   dependsOn: [
@@ -693,8 +732,15 @@ module function '../../shared/modules/resourceModules/web/sites/functions/deploy
       'run.ps1': loadTextContent('./scripts/run.ps1')
       '../profile.ps1': loadTextContent('./scripts/profile.ps1')
     }
+
     functionAppName: functionApp.outputs.functionAppName
     functionName: 'ImageValidation'
     schedule: schedule
   }
 }
+
+@description('Resolved resource names, including explicit overrides. Changing names does not migrate existing resources.')
+output generatedNames object = union(resolvedNames, {
+  resourceGroupName: resourceGroupName
+  virtualMachineName: virtualMachineName
+})

@@ -20,7 +20,7 @@ Describe 'Image validation infrastructure' {
         }
     }
 
-    It 'passes explicit resource names through to their owning resources' {
+    It 'passes resolved resource names consistently to their owning resources and runtime' {
         $template.resources.rg.name | Should -Be "[parameters('resourceGroupName')]"
         foreach ($binding in @(
             @{ Module = 'networkInterface'; Parameter = 'networkInterfaceName' }
@@ -28,14 +28,15 @@ Describe 'Image validation infrastructure' {
             @{ Module = 'templateSpec'; Parameter = 'templateSpecName' }
         )) {
             $template.resources.($binding.Module).properties.parameters.name.value |
-                Should -Be "[parameters('$($binding.Parameter)')]"
+                Should -Be "[variables('resolvedNames').$($binding.Parameter)]"
         }
         foreach ($name in @('functionAppName', 'storageAccountName', 'applicationInsightsName')) {
-            $app.$name.value | Should -Be "[parameters('$name')]"
+            $app.$name.value | Should -Be "[variables('resolvedNames').$name]"
         }
-        foreach ($name in @('diskName', 'networkInterfaceName', 'virtualMachineName')) {
-            $app.functionAppAppSettings.value | Should -Match "parameters\('$name'\)"
+        foreach ($name in @('diskName', 'networkInterfaceName')) {
+            $app.functionAppAppSettings.value | Should -Match "variables\('resolvedNames'\)\.$name"
         }
+        $app.functionAppAppSettings.value | Should -Match "parameters\('virtualMachineName'\)"
     }
 
     It 'creates a Windows Dedicated plan only when an existing plan ID is absent' {
@@ -43,7 +44,7 @@ Describe 'Image validation infrastructure' {
         $plan = $template.resources.serverFarm.properties.parameters
         $plan.functionAppKind.value | Should -Be 'functionapp'
         $plan.hostingPlanType.value | Should -Be 'Dedicated'
-        $plan.name.value | Should -Be "[parameters('appServicePlanName')]"
+        $plan.name.value | Should -Be "[variables('resolvedNames').appServicePlanName]"
         $plan.planPricing.value | Should -Be "[format('PremiumV3_{0}', parameters('appServicePlanSku'))]"
         $app.serverFarmId | Should -Match "if\(empty\(parameters\('appServicePlanResourceId'\)\)"
         $app.serverFarmId | Should -Match "reference\('serverFarm'\)\.outputs\.hostingPlanId"
@@ -88,9 +89,9 @@ Describe 'Image validation infrastructure' {
         $keys = $template.resources.keys.properties.parameters
         $keys.keyManagementType.value | Should -Be 'CustomerManagedHSM'
         $keys.keyNames.value |
-            Should -Be "[union(createArray(parameters('storageAccountName')), if(empty(parameters('diskEncryptionSetName')), createArray(), createArray(parameters('diskEncryptionSetName'))))]"
+            Should -Be "[union(createArray(variables('resolvedNames').storageAccountName), if(empty(parameters('diskEncryptionSetName')), createArray(), createArray(parameters('diskEncryptionSetName'))))]"
         $keys.keyVaultResourceId.value | Should -Be "[reference('keyVault').outputs.resourceId.value]"
-        $app.encryptionKeyName.value | Should -Be "[parameters('storageAccountName')]"
+        $app.encryptionKeyName.value | Should -Be "[variables('resolvedNames').storageAccountName]"
         $app.storageEncryptionIdentityName.value | Should -Be $keys.identityName.value
         ($template.resources.functionApp.dependsOn -contains 'keys') | Should -Be $true
         $template.resources.diskEncryptionSet.condition | Should -Be "[not(empty(parameters('diskEncryptionSetName')))]"

@@ -14,22 +14,27 @@ image. The add-on does not perform security approval or promote an image itself.
 
 ## Parameters
 
-Names are **complete, caller-supplied resource names**, not naming-convention
-overrides. There are no `identifier`, `namingConvention`, or generated-name
-outputs in this entry template. Changing a name can create a different resource;
-it does not migrate an existing deployment.
+Infrastructure uses the [shared naming convention](../../../docs/naming-convention.md),
+like Session Host Replacer and Storage Quota Manager. Empty name parameters
+generate names; nonempty values remain complete overrides under the original
+parameter names. The resource group and VM names remain explicit. Changing a
+name can create a different resource; it does not migrate an existing deployment.
 
 | Parameter | Default / requirement |
 | --- | --- |
 | `resourceGroupName` | Required; the deployment manages this resource group |
-| `functionAppName`, `storageAccountName` | Required globally available names for the Function App and runtime storage |
-| `applicationInsightsName` | Required input; Insights is created only when a workspace is supplied |
-| `keyVaultName` | Required name for the add-on's encryption Key Vault, separate from the credentials vault |
-| `userAssignedIdentityName` | Required name for the storage encryption identity; the Function runtime uses a separate system-assigned identity |
-| `templateSpecName` | Required name for the VM deployment Template Spec |
-| `virtualMachineName`, `diskName`, `networkInterfaceName` | Required names for the validation VM, OS disk, and NIC; VM name is limited to 15 characters |
+| `namingConvention` | Shared CAF-aligned defaults: `resourceType`, `workload`, `purpose`, `location`, hyphen delimiter, `avd` workload; accepts the shared typed convention |
+| `identifier` | Empty uses the resource group name; per-app purposes append `-imgv`. Choose a short identifier if a generated name exceeds its Azure limit |
+| `namingResourceTypeCodes` | `{}`; partial resource-type abbreviation overrides, with unspecified keys retaining shared defaults |
+| `functionAppName`, `storageAccountName` | Empty generates globally unique names with the shared scope hash and Storage compaction; otherwise complete overrides |
+| `applicationInsightsName` | Empty generates a name; Insights is created only when a workspace is supplied |
+| `keyVaultName` | Empty generates the add-on's encryption vault name using the `imgv` purpose and owning-scope hash; separate from the credentials vault |
+| `userAssignedIdentityName` | Empty generates the storage encryption identity name; the Function runtime uses a separate system-assigned identity |
+| `templateSpecName` | Empty generates the VM deployment Template Spec name |
+| `virtualMachineName` | Required explicit validation VM name, limited to 15 characters |
+| `diskName`, `networkInterfaceName` | Empty uses `<virtualMachineName>-osdisk` and `<virtualMachineName>-nic`; otherwise complete overrides |
 | `location` | Subscription deployment location; used for the add-on resource group, infrastructure, and VM |
-| `appServicePlanName` | Empty; supply a name when creating a plan |
+| `appServicePlanName` | Empty generates a name using the `imgv` purpose; otherwise a complete override for a new plan |
 | `appServicePlanResourceId` | Empty creates a plan; otherwise use an existing same-region Windows Dedicated plan supporting Always On and the selected networking |
 | `appServicePlanSku` | `P0v3`; also accepts `P1v3`, `P2v3`, `P3v3`; ignored for an existing plan |
 | `imageVersionResourceId` | Required existing Compute Gallery image version ID; the timer derives its image definition from this ID |
@@ -59,6 +64,11 @@ it does not migrate an existing deployment.
 
 There is no public `functionAppAppSettings` or `runCommandSettings` parameter.
 The entry template builds the runtime settings and packages the repository timer.
+The `generatedNames` output reports resolved names, including explicit overrides.
+Infrastructure naming uses the deployment subscription, explicit resource group,
+location, and cloud, not the gallery or credentials vault's owning scope.
+The hosting plan and encryption vault use the short `imgv` purpose; the vault's
+scope hash distinguishes resource groups without exhausting its 24-character budget.
 
 ## Runtime behavior
 
@@ -122,7 +132,7 @@ access on the artifact store.
 
 The validation VM uses required `virtualMachineSubnetResourceId` (formerly
 `subnetResourceId`). It is independent of all PaaS PE and service-endpoint inputs.
-The original Portal form and 43-parameter interface are preserved. As with
+The original networking parameter names and topology are preserved. As with
 [FSLogix Profile Management](../fslogixProfileManagement/readme.md#configuration-and-permissions),
 the entry template adapts the legacy topology to the current shared modules;
 shared modules and timer behavior are unchanged.
@@ -141,10 +151,22 @@ validate the required key access rather than assuming runtime connectivity.
 
 ### Parameter-file compatibility
 
-The form is restored exactly from Jason's last image-validation form revision
-(`bf6ad0e8`, also present at `3be7c9c0`). Parameter files using that original
-interface continue to use the same names, types and defaults. Files created with
-the intervening independent-networking interface must be updated explicitly:
+Existing parameter files retain all 43 original parameter names and types.
+Infrastructure, disk and NIC names are now optional, with empty defaults; supplied
+names still take precedence. `identifier`, `namingConvention`, and
+`namingResourceTypeCodes` are additional optional inputs.
+
+**For redeployment, retain every existing name.** In the Portal, enable
+**Advanced > Infrastructure Naming > Override resource names** and supply the
+existing app, storage, vault, identity, plan, Insights, Template Spec, disk, and
+NIC names. Selecting an existing plan still takes precedence over its name override.
+Turning overrides off deliberately clears them and opts into generated names.
+When both Function App and Storage names are explicit, their original private
+endpoint/NIC patterns are retained; generated deployments use the shared
+endpoint patterns. The encryption vault endpoint retains `pe-<vault-name>` in
+both cases. Existing resources are not automatically discovered or migrated.
+
+Files created with the intervening independent-networking interface must be updated explicitly:
 
 - Rename `virtualMachineSubnetResourceId` to `subnetResourceId`.
 - Rename `blobPrivateDnsZoneResourceId`, `websitesPrivateDnsZoneResourceId` and
@@ -221,22 +243,14 @@ the parameter's `value` object.
 
 Save a plain input object under the git-ignored
 [customer area](../../../customer/README.md), for example
-`customer\parameters\imageValidation\infrastructure.json`. Replace all names,
+`customer\parameters\imageValidation\infrastructure.json`. Replace explicit names,
 resource IDs, and DNS zones for your cloud before using this private-mode example:
 
 ```json
 {
   "resourceGroupName": "rg-test-imgv",
-  "functionAppName": "<globally-unique-function-name>",
-  "storageAccountName": "<globallyuniquestorage>",
-  "applicationInsightsName": "appi-test-imgv",
-  "keyVaultName": "<globally-unique-vault>",
-  "userAssignedIdentityName": "id-test-imgv-storage",
-  "appServicePlanName": "asp-test-imgv",
-  "templateSpecName": "ts-test-imgv",
+  "identifier": "test",
   "virtualMachineName": "vm-test-imgv",
-  "diskName": "disk-test-imgv",
-  "networkInterfaceName": "nic-test-imgv",
   "imageVersionResourceId": "/subscriptions/<subscription>/resourceGroups/<image-group>/providers/Microsoft.Compute/galleries/<gallery>/images/<definition>/versions/1.0.0",
   "keyVaultResourceId": "/subscriptions/<subscription>/resourceGroups/<credentials-group>/providers/Microsoft.KeyVault/vaults/<credentials-vault>",
   "subnetResourceId": "/subscriptions/<subscription>/resourceGroups/<network-group>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<vm-and-endpoint-subnet>",
@@ -264,15 +278,24 @@ New-AzSubscriptionDeployment -Name image-validation -Location eastus `
 
 The [form](./uiFormDefinition.json) contains four steps:
 
-1. **Basics:** subscription and deployment location.
-2. **Virtual Machine:** size, gallery/image, credentials, VM subnet/IP, security,
-   disks, and optional artifact customizations.
+1. **Basics:** subscription, deployment location, and explicit resource-group name.
+2. **Virtual Machine:** explicit VM name, size, gallery/image, credentials, VM subnet/IP,
+   security, disks (including the optional disk encryption set name), and artifact customizations.
 3. **Function App:** new/existing plan, schedule/time zone, networking, DNS zones,
    and monitoring. The original Private / Service / Public selector controls
    outbound integration and private DNS visibility. Monitoring defaults to enabled in the form,
    whereas parameter-file deployments omit monitoring by default.
-4. **Naming and Tags:** complete resource names and resource-type tags. Replace
-   naming placeholders; they are not automatically resolved conventions.
+4. **Advanced:** infrastructure identifier, opt-in custom resource-type abbreviations,
+   opt-in complete name overrides, and resource-type tags. This follows the SHR/SQM
+   advanced-naming pattern without requiring a host pool. The Portal uses the shared
+   default convention; parameter files can supply a customized convention object.
+
+Override availability checks run only for nonempty explicit Function App, Storage,
+and Key Vault names. They accept globally available names or the same existing
+resource in the deployment subscription and resource group. Generated names are
+validated during deployment, not previewed or availability-checked in the Portal.
+The naming checkboxes omit the schema-unsupported `defaultValue` property used
+by the reference add-ons; unchecked or uninitialized toggles submit no overrides.
 
 The form clears disabled plan, artifact, DNS, integration, and monitoring inputs.
 It binds integrity monitoring to the entry parameter. Selecting platform-managed
@@ -315,11 +338,13 @@ consuming entry templates after changes to shared modules. Do not hand-edit ARM.
 From the repository root:
 
 ```powershell
-Invoke-Pester -Script tests\ImageValidation.Tests.ps1,tests\ImageValidation.UI.Tests.ps1,tests\ImageValidation.Tags.Tests.ps1
+Import-Module Pester -RequiredVersion 5.7.1
+Invoke-Pester -Path tests\ImageValidation.Tests.ps1,tests\ImageValidation.UI.Tests.ps1,tests\ImageValidation.Tags.Tests.ps1,tests\ImageValidation.Compatibility.Tests.ps1,tests\ImageValidation.Naming.Tests.ps1
 ```
 
 These tests compile the entry Bicep, check current module contracts and Portal
-bindings, exercise timer 404/non-404 handling with mocked HTTP requests, execute
+bindings, evaluate shared naming in four cloud contexts and explicit-override compatibility,
+exercise timer 404/non-404 handling with mocked HTTP requests, execute
 deployment-body construction for Boolean/tag/customization serialization, and
 measure the entry Template Spec package including its form and publishing allowance.
 They require PowerShell 7, Azure CLI/Bicep, compatible Pester, and Az.Resources

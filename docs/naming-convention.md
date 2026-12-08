@@ -45,6 +45,16 @@ Use distinct purposes for multiple resources of the same type in the same scope.
 Explicit name overrides must satisfy Azure's resource naming rules; an override
 does not automatically adopt or rename an existing resource.
 
+Image Validation uses this pattern for its infrastructure: the Function App bundle
+uses `<identifier>-imgv` (identifier defaults to the explicit resource group), and
+direct resource-type calls name its Template Spec, hosting plan, and encryption
+vault. The plan and vault use the short `imgv` purpose; the vault still includes
+the owning-scope uniqueness hash. Its VM name remains explicit; disk and NIC names
+default to `<VM name>-osdisk` and `<VM name>-nic`. Original resource-name parameter
+names remain optional complete overrides. See the
+[Image Validation naming and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility)
+before redeploying existing resources.
+
 <details>
 <summary>Automation Account: combine an account and workspace with optional overrides</summary>
 

@@ -87,6 +87,26 @@
                     "subscriptionId": "[steps('basics').scope.subscription.subscriptionId]"
                   },
                   "visible": true
+                },
+                {
+                  "name": "resourceGroup",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Resource group",
+                  "defaultValue": "",
+                  "constraints": {
+                    "required": true,
+                    "validations": [
+                      {
+                        "regex": "^[a-zA-Z0-9_()\\-.]{1,90}$",
+                        "message": "The value must use 1 - 90 letters, numbers, underscores, parentheses, hyphens, or periods."
+                      },
+                      {
+                        "isValid": "[not(endsWith(steps('basics').scope.resourceGroup, '.'))]",
+                        "message": "Resource group names cannot end with a period."
+                      }
+                    ]
+                  },
+                  "placeholder": "rg-image-validation"
                 }
               ]
             }
@@ -108,6 +128,31 @@
               "type": "Microsoft.Common.Section",
               "label": "General Settings",
               "elements": [
+                {
+                  "name": "virtualMachine",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Virtual machine",
+                  "defaultValue": "",
+                  "visible": true,
+                  "constraints": {
+                    "required": true,
+                    "validations": [
+                      {
+                        "regex": "^.{1,15}$",
+                        "message": "The value must be 1 - 15 characters."
+                      },
+                      {
+                        "regex": "^[^\\/\\[\\]:|<>\\+=;,\\?@&_\\. \\*]*$",
+                        "message": "The value cannot use spaces, control characters, or the following characters: / \\ [ ] : | < > + = ; , ? @ & _ . *."
+                      },
+                      {
+                        "isValid": "[not(endsWith(steps('virtualMachine').general.virtualMachine, '-'))]",
+                        "message": "The value cannot end with a hyphen."
+                      }
+                    ]
+                  },
+                  "placeholder": "vm-imgv-test"
+                },
                 {
                   "name": "size",
                   "type": "Microsoft.Compute.SizeSelector",
@@ -512,6 +557,31 @@
                       }
                     ]
                   }
+                },
+                {
+                  "name": "diskEncryptionSet",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Disk encryption set",
+                  "defaultValue": "",
+                  "visible": "[not(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'))]",
+                  "constraints": {
+                    "required": true,
+                    "validations": [
+                      {
+                        "regex": "^[a-zA-Z0-9-_\\.]{1,80}$",
+                        "message": "Use 1-80 letters, numbers, hyphens, underscores, or periods."
+                      },
+                      {
+                        "regex": "^[a-zA-Z0-9].*$",
+                        "message": "The value must start with a letter or number."
+                      },
+                      {
+                        "regex": "^.*[a-zA-Z0-9_]$",
+                        "message": "The value must end with a letter, number, or underscore."
+                      }
+                    ]
+                  },
+                  "placeholder": "des-image-validation"
                 }
               ]
             },
@@ -985,311 +1055,451 @@
           ]
         },
         {
-          "name": "namingAndTags",
-          "label": "Naming + Tags",
+          "name": "advanced",
+          "label": "Advanced",
           "elements": [
             {
-              "name": "naming",
+              "name": "functionAppCheckNameAvailabilityApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "POST",
+                "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Web/checkNameAvailability?api-version=2016-08-01')]",
+                "body": {
+                  "name": "[steps('advanced').infrastructureNaming.functionAppNameOverride]",
+                  "type": "Microsoft.Web/sites"
+                }
+              },
+              "condition": "[and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(empty(steps('advanced').infrastructureNaming.functionAppNameOverride)))]"
+            },
+            {
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "name": "functionAppExistingResourceApi",
+              "request": {
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup, '/providers/Microsoft.Web/sites/', steps('advanced').infrastructureNaming.functionAppNameOverride), '?api-version=2022-03-01')]",
+                "method": "GET"
+              },
+              "condition": "[and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(empty(steps('advanced').infrastructureNaming.functionAppNameOverride)), not(empty(steps('basics').scope.resourceGroup)))]"
+            },
+            {
+              "name": "keyVaultCheckNameAvailabilityApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "POST",
+                "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.KeyVault/checkNameAvailability?api-version=2024-11-01')]",
+                "body": {
+                  "name": "[steps('advanced').infrastructureNaming.keyVaultNameOverride]",
+                  "type": "Microsoft.KeyVault/vaults"
+                }
+              },
+              "condition": "[and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(empty(steps('advanced').infrastructureNaming.keyVaultNameOverride)))]"
+            },
+            {
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "name": "keyVaultExistingResourceApi",
+              "request": {
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup, '/providers/Microsoft.KeyVault/vaults/', steps('advanced').infrastructureNaming.keyVaultNameOverride), '?api-version=2024-11-01')]",
+                "method": "GET"
+              },
+              "condition": "[and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(empty(steps('advanced').infrastructureNaming.keyVaultNameOverride)), not(empty(steps('basics').scope.resourceGroup)))]"
+            },
+            {
+              "name": "storageCheckNameAvailabilityApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "POST",
+                "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Storage/checkNameAvailability?api-version=2016-01-01')]",
+                "body": {
+                  "name": "[steps('advanced').infrastructureNaming.storageAccountNameOverride]",
+                  "type": "Microsoft.Storage/storageAccounts"
+                }
+              },
+              "condition": "[and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(empty(steps('advanced').infrastructureNaming.storageAccountNameOverride)))]"
+            },
+            {
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "name": "storageExistingResourceApi",
+              "request": {
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup, '/providers/Microsoft.Storage/storageAccounts/', steps('advanced').infrastructureNaming.storageAccountNameOverride), '?api-version=2023-05-01')]",
+                "method": "GET"
+              },
+              "condition": "[and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(empty(steps('advanced').infrastructureNaming.storageAccountNameOverride)), not(empty(steps('basics').scope.resourceGroup)))]"
+            },
+            {
               "type": "Microsoft.Common.Section",
-              "label": "Naming",
+              "name": "infrastructureNaming",
+              "label": "Infrastructure Naming",
               "elements": [
                 {
-                  "name": "namingInfo",
-                  "type": "Microsoft.Common.TextBlock",
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "cafNote",
                   "options": {
-                    "text": "Azure resource names should follow the guidance in the Cloud Adoption Framework. The inputs below allow you to input free form text but have validations to ensure the names adhere to the guidance provided by the Cloud Adoption Framework."
+                    "text": "Infrastructure uses shared CAF-aligned naming, like Session Host Replacer and Storage Quota Manager. Empty name overrides use the convention. The VM and resource group retain explicit names; disk and NIC names default to <VM name>-osdisk and <VM name>-nic.",
+                    "style": "Info"
                   }
                 },
                 {
-                  "name": "appServicePlan",
+                  "name": "identifier",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "App service plan",
-                  "defaultValue": "asp-<env>-<location>-imgv",
-                  "visible": "[not(steps('functionApp').general.existingAppServicePlan)]",
+                  "label": "Identifier",
+                  "defaultValue": "",
+                  "placeholder": "e.g. finance",
+                  "toolTip": "Names the Function App infrastructure. Empty uses the resource group name. The imgv purpose is appended. Use a short identifier if a generated name exceeds Azure limits.",
+                  "constraints": {
+                    "required": false,
+                    "regex": "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,14}[a-zA-Z0-9])?$|^$",
+                    "validationMessage": "Identifier must be 0-16 characters, alphanumeric and hyphens only."
+                  }
+                },
+                {
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "applicationNamingInfo",
+                  "options": {
+                    "text": "Per-app names use the identifier plus imgv. Function App and runtime Storage use shared hash and Storage-compaction rules. Hosting plans and the encryption vault use the imgv purpose in the selected resource group. For existing deployments, enable overrides and retain every existing resource name before redeploying.",
+                    "style": "Info"
+                  }
+                },
+                {
+                  "name": "enableCustomAbbreviations",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Customize resource type abbreviations",
+                  "constraints": {
+                    "required": false
+                  },
+                  "toolTip": "Override the default CAF resource type abbreviations used in the naming convention (e.g. change 'fa' to 'func' for Function Apps). Leave unchecked to use CAF defaults."
+                },
+                {
+                  "name": "functionApps",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Function Apps",
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "fa",
+                  "defaultValue": "fa",
+                  "toolTip": "Resource type abbreviation for Function Apps. CAF default: fa",
                   "constraints": {
                     "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9-]{1,40}$",
-                        "message": "The name must be 1 - 40 characters and contain only letters, numbers, or hyphens."
-                      }
-                    ]
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "appServicePlans",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "App Service Plans",
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "asp",
+                  "defaultValue": "asp",
+                  "toolTip": "Resource type abbreviation for App Service Plans. CAF default: asp",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
                   }
                 },
                 {
                   "name": "applicationInsights",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "Application insights",
-                  "defaultValue": "appi-<env>-<location>-imgv",
-                  "toolTip": "",
+                  "label": "Application Insights",
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "appi",
+                  "defaultValue": "appi",
+                  "toolTip": "Resource type abbreviation for Application Insights. CAF default: appi",
                   "constraints": {
                     "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "templateSpecs",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Template Specs",
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "ts",
+                  "defaultValue": "ts",
+                  "toolTip": "Resource type abbreviation for Template Specs. CAF default: ts",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "userAssignedIdentities",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "User-Assigned Identities",
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "uai",
+                  "defaultValue": "uai",
+                  "toolTip": "Resource type abbreviation for User-Assigned Managed Identities. CAF default: uai",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "privateEndpoints",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Private Endpoints",
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "pe",
+                  "defaultValue": "pe",
+                  "toolTip": "Resource type abbreviation for Private Endpoints. CAF default: pe",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "networkInterfaces",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Network Interfaces",
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "nic",
+                  "defaultValue": "nic",
+                  "toolTip": "Resource type abbreviation for Network Interfaces. CAF default: nic",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "type": "Microsoft.Common.TextBox",
+                  "constraints": {
+                    "regex": "^[a-z][a-z0-9]{0,9}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers, starting with a letter.",
+                    "required": true
+                  },
+                  "visible": "[steps('advanced').infrastructureNaming.enableCustomAbbreviations]",
+                  "name": "keyVaults",
+                  "label": "Key Vaults",
+                  "defaultValue": "kv"
+                },
+                {
+                  "name": "enableCustomNames",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Override resource names",
+                  "constraints": {
+                    "required": false
+                  },
+                  "visible": true,
+                  "toolTip": "Provide explicit names for the shared Function App infrastructure, including a shorter storage name when needed."
+                },
+                {
+                  "name": "appServicePlanNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "App service plan",
+                  "defaultValue": "",
+                  "visible": "[and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(steps('functionApp').general.existingAppServicePlan))]",
+                  "constraints": {
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^.{1,260}$",
+                        "regex": "^$|^[a-zA-Z0-9-]{1,40}$",
+                        "message": "The name must be 1 - 40 characters and contain only letters, numbers, or hyphens."
+                      }
+                    ]
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources."
+                },
+                {
+                  "name": "applicationInsightsNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Application insights",
+                  "defaultValue": "",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "constraints": {
+                    "required": false,
+                    "validations": [
+                      {
+                        "regex": "^$|^.{1,260}$",
                         "message": "The name must be 1 - 260 characters."
                       },
                       {
-                        "regex": "^[^%&\\\\?/]*$",
+                        "regex": "^$|^[^%&\\\\?/]*$",
                         "message": "The name cannot use %, &, \\, ?, or /."
                       },
                       {
-                        "isValid": "[and(not(endsWith(steps('namingAndTags').naming.applicationInsights, '.')), not(endsWith(steps('namingAndTags').naming.applicationInsights, ' ')))]",
+                        "regex": "^$|^.*[^. ]$",
                         "message": "The name cannot end with periods or spaces."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "disk",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Disk",
-                  "defaultValue": "disk-<env>-<location>-imgv",
-                  "visible": true,
-                  "constraints": {
-                    "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9-_]{1,80}$",
-                        "message": "Use 1-80 letters, numbers, hyphens, or underscores."
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "diskEncryptionSet",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Disk encryption set",
-                  "defaultValue": "des-<env>-<location>-imgv",
-                  "visible": "[not(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'))]",
-                  "constraints": {
-                    "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9-_\\.]{1,80}$",
-                        "message": "Use 1-80 letters, numbers, hyphens, underscores, or periods."
-                      },
-                      {
-                        "regex": "^[a-zA-Z0-9].*$",
-                        "message": "The value must start with a letter or number."
-                      },
-                      {
-                        "regex": "^.*[a-zA-Z0-9_]$",
-                        "message": "The value must end with a letter, number, or underscore."
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "functionAppCheckNameAvailabilityApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "POST",
-                    "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Web/checkNameAvailability?api-version=2016-08-01')]",
-                    "body": {
-                      "name": "[steps('namingAndTags').naming.functionApp]",
-                      "type": "Microsoft.Web/sites"
-                    }
-                  }
-                },
-                {
-                  "name": "functionApp",
+                  "name": "functionAppNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Function app",
-                  "defaultValue": "fa-<env>-<location>-imgv",
+                  "defaultValue": "",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9-]{2,60}$",
+                        "regex": "^$|^[a-zA-Z0-9-]{2,60}$",
                         "message": "The value must be 2 - 60 letters, numbers, or hyphens."
                       },
                       {
-                        "regex": "^[a-zA-Z0-9].*$",
+                        "regex": "^$|^[a-zA-Z0-9].*$",
                         "message": "The value must start with a letter or number."
                       },
                       {
-                        "regex": "^.*[a-zA-Z0-9]$",
+                        "regex": "^$|^.*[a-zA-Z0-9]$",
                         "message": "The value must end with a letter or number."
+                      },
+                      {
+                        "isValid": "[or(empty(steps('advanced').infrastructureNaming.functionAppNameOverride), if(empty(steps('advanced').functionAppCheckNameAvailabilityApi), false, steps('advanced').functionAppCheckNameAvailabilityApi.nameAvailable), equals(toLower(if(empty(steps('advanced').functionAppExistingResourceApi), '', steps('advanced').functionAppExistingResourceApi.id)), toLower(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup, '/providers/Microsoft.Web/sites/', steps('advanced').infrastructureNaming.functionAppNameOverride))))]",
+                        "message": "The name must be available globally or identify the existing resource in the selected subscription and resource group."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "keyVaultCheckNameAvailabilityApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "POST",
-                    "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.KeyVault/checkNameAvailability?api-version=2024-11-01')]",
-                    "body": {
-                      "name": "[steps('namingAndTags').naming.keyVault]",
-                      "type": "Microsoft.KeyVault/vaults"
-                    }
-                  }
-                },
-                {
-                  "name": "keyVault",
+                  "name": "keyVaultNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Key vault",
-                  "defaultValue": "kv-<env>-<location>-imgv",
-                  "toolTip": "Input the name of the key vault to store keys.",
+                  "defaultValue": "",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9-]{3,24}$",
+                        "regex": "^$|^[a-zA-Z0-9-]{3,24}$",
                         "message": "The value must use 3-24 letters, numbers, or hyphens."
                       },
                       {
-                        "regex": "^[a-zA-Z].*$",
+                        "regex": "^$|^[a-zA-Z].*$",
                         "message": "The value must start with a letter."
                       },
                       {
-                        "regex": "^.*[a-zA-Z0-9]$",
+                        "regex": "^$|^.*[a-zA-Z0-9]$",
                         "message": "The value must end with a letter or number."
                       },
                       {
-                        "isValid": "[not(contains(steps('namingAndTags').naming.keyVault, '--'))]",
+                        "isValid": "[not(contains(steps('advanced').infrastructureNaming.keyVaultNameOverride, '--'))]",
                         "message": "The value cannot contain consecutive hyphens."
                       },
                       {
-                        "isValid": "[steps('namingAndTags').naming.keyVaultCheckNameAvailabilityApi.nameAvailable]",
-                        "message": "The key vault name is not available."
+                        "isValid": "[or(empty(steps('advanced').infrastructureNaming.keyVaultNameOverride), if(empty(steps('advanced').keyVaultCheckNameAvailabilityApi), false, steps('advanced').keyVaultCheckNameAvailabilityApi.nameAvailable), equals(toLower(if(empty(steps('advanced').keyVaultExistingResourceApi), '', steps('advanced').keyVaultExistingResourceApi.id)), toLower(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup, '/providers/Microsoft.KeyVault/vaults/', steps('advanced').infrastructureNaming.keyVaultNameOverride))))]",
+                        "message": "The name must be available globally or identify the existing resource in the selected subscription and resource group."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "networkInterface",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Network interface",
-                  "defaultValue": "nic-<env>-<location>-imgv",
-                  "visible": true,
-                  "constraints": {
-                    "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9_\\.-]{1,80}$",
-                        "message": "The value must use 1 - 80 letters, numbers, underscores, periods, or hyphens."
-                      },
-                      {
-                        "regex": "^[a-zA-Z0-9].*$",
-                        "message": "The value must start with a letter or number."
-                      },
-                      {
-                        "regex": "^.*[a-zA-Z0-9_]$",
-                        "message": "The value must end with a letter, number, or underscore."
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "resourceGroup",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Resource group",
-                  "defaultValue": "rg-<env>-<location>-imgv",
-                  "constraints": {
-                    "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9_()\\-.]{1,90}$",
-                        "message": "The value must use 1 - 90 letters, numbers, underscores, parentheses, hyphens, or periods."
-                      },
-                      {
-                        "isValid": "[not(endsWith(steps('namingAndTags').naming.resourceGroup, '.'))]",
-                        "message": "Resource group names cannot end with a period."
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "storageCheckNameAvailabilityApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "POST",
-                    "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Storage/checkNameAvailability?api-version=2016-01-01')]",
-                    "body": {
-                      "name": "[steps('namingAndTags').naming.storage]",
-                      "type": "Microsoft.Storage/storageAccounts"
-                    }
-                  }
-                },
-                {
-                  "name": "storage",
+                  "name": "storageAccountNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Storage account",
-                  "defaultValue": "st<env><location>imgv",
+                  "defaultValue": "",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-z0-9]{3,24}$",
+                        "regex": "^$|^[a-z0-9]{3,24}$",
                         "message": "The value must use 3 - 24 lowercase letters or numbers."
                       },
                       {
-                        "isValid": "[steps('namingAndTags').naming.storageCheckNameAvailabilityApi.nameAvailable]",
-                        "message": "[steps('namingAndTags').naming.storageCheckNameAvailabilityApi.message]"
+                        "isValid": "[or(empty(steps('advanced').infrastructureNaming.storageAccountNameOverride), if(empty(steps('advanced').storageCheckNameAvailabilityApi), false, steps('advanced').storageCheckNameAvailabilityApi.nameAvailable), equals(toLower(if(empty(steps('advanced').storageExistingResourceApi), '', steps('advanced').storageExistingResourceApi.id)), toLower(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup, '/providers/Microsoft.Storage/storageAccounts/', steps('advanced').infrastructureNaming.storageAccountNameOverride))))]",
+                        "message": "The name must be available globally or identify the existing resource in the selected subscription and resource group."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "templateSpec",
+                  "name": "templateSpecNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Template spec",
-                  "defaultValue": "ts-<env>-<location>-imgv",
+                  "defaultValue": "",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9_()\\-\\.]{1,90}$",
+                        "regex": "^$|^[a-zA-Z0-9_()\\-\\.]{1,90}$",
                         "message": "The value must use 1 - 90 letters, numbers, underscores, parentheses, hyphens, or periods."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "userAssignedIdentity",
+                  "name": "userAssignedIdentityNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "User-Assigned managed identity",
-                  "defaultValue": "id-<env>-<location>-imgv",
+                  "defaultValue": "",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9_-]{3,128}$",
+                        "regex": "^$|^[a-zA-Z0-9_-]{3,128}$",
                         "message": "The value must use 3 - 128 letters, numbers, hyphens, or underscores."
                       },
                       {
-                        "regex": "^[a-zA-Z0-9].*$",
+                        "regex": "^$|^[a-zA-Z0-9].*$",
                         "message": "The name must begin with a letter or number."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "virtualMachine",
+                  "name": "diskNameOverride",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "Virtual machine",
-                  "defaultValue": "vm<env><location>imgv",
-                  "visible": true,
+                  "label": "Disk",
+                  "defaultValue": "",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^.{1,15}$",
-                        "message": "The value must be 1 - 15 characters."
-                      },
-                      {
-                        "regex": "^[^\\/\\[\\]:|<>\\+=;,\\?@&_\\. \\*]*$",
-                        "message": "The value cannot use spaces, control characters, or the following characters: / \\ [ ] : | < > + = ; , ? @ & _ . *."
-                      },
-                      {
-                        "isValid": "[not(endsWith(steps('namingAndTags').naming.virtualMachine, '-'))]",
-                        "message": "The value cannot end with a hyphen."
+                        "regex": "^$|^[a-zA-Z0-9-_]{1,80}$",
+                        "message": "Use 1-80 letters, numbers, hyphens, or underscores."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "<VM name>-osdisk",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources."
+                },
+                {
+                  "name": "networkInterfaceNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Network interface",
+                  "defaultValue": "",
+                  "visible": "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]",
+                  "constraints": {
+                    "required": false,
+                    "validations": [
+                      {
+                        "regex": "^$|^[a-zA-Z0-9_\\.-]{1,80}$",
+                        "message": "The value must use 1 - 80 letters, numbers, underscores, periods, or hyphens."
+                      },
+                      {
+                        "regex": "^$|^[a-zA-Z0-9].*$",
+                        "message": "The value must start with a letter or number."
+                      },
+                      {
+                        "regex": "^$|^.*[a-zA-Z0-9_]$",
+                        "message": "The value must end with a letter, number, or underscore."
+                      }
+                    ]
+                  },
+                  "placeholder": "<VM name>-nic",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources."
                 }
               ]
             },
@@ -1332,8 +1542,8 @@
       "location": "[steps('basics').scope.location.name]",
       "parameters": {
         "acceleratedNetworking": "[steps('virtualMachine').network.acceleratedNetworking]",
-        "applicationInsightsName": "[steps('namingAndTags').naming.applicationInsights]",
-        "appServicePlanName": "[if(steps('functionApp').general.existingAppServicePlan, '', steps('namingAndTags').naming.appServicePlan)]",
+        "applicationInsightsName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.applicationInsightsNameOverride, ''), '')]",
+        "appServicePlanName": "[if(and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(steps('functionApp').general.existingAppServicePlan)), coalesce(steps('advanced').infrastructureNaming.appServicePlanNameOverride, ''), '')]",
         "appServicePlanResourceId": "[if(steps('functionApp').general.existingAppServicePlan, steps('functionApp').general.appServicePlan.id, '')]",
         "appServicePlanSku": "[if(steps('functionApp').general.existingAppServicePlan, 'P0v3', steps('functionApp').general.appServicePlanSku)]",
         "artifactsContainerUri": "[if(steps('virtualMachine').customizations.addCustomScripts, if(and(not(empty(steps('virtualMachine').customizations.storageAccount)), not(empty(steps('virtualMachine').customizations.container))), concat(steps('virtualMachine').customizations.storageAccountApi.properties.primaryEndpoints.blob, steps('virtualMachine').customizations.container), ''), '')]",
@@ -1343,36 +1553,39 @@
         "azureKeyVaultPrivateDnsZoneResourceId": "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.keyVault, '')]",
         "bootDiagnostics": "[steps('virtualMachine').general.bootDiagnostics]",
         "diskControllerType": "[steps('virtualMachine').disk.controllerType]",
-        "diskEncryptionSetName": "[if(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'), '', steps('namingAndTags').naming.diskEncryptionSet)]",
+        "diskEncryptionSetName": "[if(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'), '', steps('virtualMachine').disk.diskEncryptionSet)]",
         "diskEncryptionType": "[if(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'), 'EncryptionAtRestWithCustomerKey', steps('virtualMachine').disk.encryptionType)]",
-        "diskName": "[steps('namingAndTags').naming.disk]",
+        "diskName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.diskNameOverride, ''), '')]",
         "encryptionAtHost": "[steps('virtualMachine').disk.encryptionAtHost]",
         "endpointType": "[steps('functionApp').networkSettings.networkAccess]",
         "functionAppDelegatedSubnetResourceId": "[if(not(equals(steps('functionApp').networkSettings.networkAccess, 'public')), steps('functionApp').networkSettings.delegatedSubnet, '')]",
-        "functionAppName": "[steps('namingAndTags').naming.functionApp]",
+        "functionAppName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.functionAppNameOverride, ''), '')]",
         "imageLicenseType": "[steps('virtualMachine').image.licenseType]",
         "imageVersionResourceId": "[first(map(steps('virtualMachine').image.versionsApi.transformed.list, (item) => item.value))]",
         "integrityMonitoring": "[if(and(equals(steps('virtualMachine').security.securityType, 'TrustedLaunch'), steps('virtualMachine').security.secureBoot, steps('virtualMachine').security.vTpm), steps('virtualMachine').security.integrityMonitoring, false)]",
-        "keyVaultName": "[steps('namingAndTags').naming.keyVault]",
+        "keyVaultName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.keyVaultNameOverride, ''), '')]",
         "keyVaultResourceId": "[steps('virtualMachine').credentials.keyVault.id]",
         "logAnalyticsWorkspaceResourceId": "[if(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), steps('functionApp').monitoring.workspace.id, '')]",
-        "networkInterfaceName": "[steps('namingAndTags').naming.networkInterface]",
+        "networkInterfaceName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.networkInterfaceNameOverride, ''), '')]",
         "privateIPAddress": "[steps('virtualMachine').network.privateIPAddress]",
         "privateLinkScopeResourceId": "[if(and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private')), steps('functionApp').monitoring.privateLinkScope.id, '')]",
-        "resourceGroupName": "[steps('namingAndTags').naming.resourceGroup]",
+        "resourceGroupName": "[steps('basics').scope.resourceGroup]",
         "schedule": "[steps('functionApp').general.schedule]",
         "secureBoot": "[steps('virtualMachine').security.secureBoot]",
         "securityType": "[steps('virtualMachine').security.securityType]",
-        "storageAccountName": "[steps('namingAndTags').naming.storage]",
+        "storageAccountName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.storageAccountNameOverride, ''), '')]",
         "subnetResourceId": "[steps('virtualMachine').network.subnet]",
-        "tags": "[steps('namingAndTags').tagsSection.tags]",
-        "templateSpecName": "[steps('namingAndTags').naming.templateSpec]",
+        "tags": "[steps('advanced').tagsSection.tags]",
+        "templateSpecName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.templateSpecNameOverride, ''), '')]",
         "timeZone": "[steps('functionApp').general.timeZone]",
-        "userAssignedIdentityName": "[steps('namingAndTags').naming.userAssignedIdentity]",
+        "userAssignedIdentityName": "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.userAssignedIdentityNameOverride, ''), '')]",
         "virtualMachineCustomizations": "[if(steps('virtualMachine').customizations.addCustomScripts, steps('virtualMachine').customizations.customScripts, parse('[]'))]",
-        "virtualMachineName": "[steps('namingAndTags').naming.virtualMachine]",
+        "virtualMachineName": "[steps('virtualMachine').general.virtualMachine]",
         "virtualMachineSize": "[steps('virtualMachine').general.size]",
-        "vTpm": "[steps('virtualMachine').security.vTpm]"
+        "vTpm": "[steps('virtualMachine').security.vTpm]",
+        "identifier": "[coalesce(steps('advanced').infrastructureNaming.identifier, '')]",
+        "namingConvention": "[parse('{\"components\":[\"resourceType\",\"workload\",\"purpose\",\"location\"],\"delimiter\":\"-\",\"workload\":\"avd\"}')]",
+        "namingResourceTypeCodes": "[parse(if(equals(steps('advanced').infrastructureNaming.enableCustomAbbreviations, true), concat('{\"functionApps\":\"', steps('advanced').infrastructureNaming.functionApps, '\"', ',\"appServicePlans\":\"', steps('advanced').infrastructureNaming.appServicePlans, '\"', ',\"applicationInsights\":\"', steps('advanced').infrastructureNaming.applicationInsights, '\"', ',\"templateSpecs\":\"', steps('advanced').infrastructureNaming.templateSpecs, '\"', ',\"userAssignedIdentities\":\"', steps('advanced').infrastructureNaming.userAssignedIdentities, '\"', ',\"privateEndpoints\":\"', steps('advanced').infrastructureNaming.privateEndpoints, '\"', ',\"networkInterfaces\":\"', steps('advanced').infrastructureNaming.networkInterfaces, '\"', ',\"keyVaults\":\"', steps('advanced').infrastructureNaming.keyVaults, '\"', '}'), '{}'))]"
       }
     }
   }

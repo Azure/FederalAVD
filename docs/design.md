@@ -436,8 +436,8 @@ explicitly preserves the original two-subnet runtime Storage/app allowlists at
 this compatibility boundary, rather than adding topology inference back to shared
 modules. See the [add-on compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
 
-Image Validation follows the same compatibility boundary: its original Portal form
-and 43 parent parameters are restored, including `endpointType`, `subnetResourceId`
+Image Validation follows the same networking compatibility boundary: its original
+networking parameter names remain, including `endpointType`, `subnetResourceId`
 and the three `azure*` DNS inputs. The VM subnet also hosts private endpoints in
 private mode. Service mode explicitly passes the VM and integration subnets to
 runtime Storage/app rules, while the encryption vault retains only the VM subnet.
@@ -1167,6 +1167,14 @@ the existing host pool's `hpNamingConvention` and `hpIdentifier` tags rather tha
 component order from the resource name. Storage Quota Manager is independent of host pools:
 its form uses shared CAF-aligned defaults and explicit naming controls. Its identifier defaults
 to the Function App resource group name, and it adds no automatic host-pool parent tags.
+
+Image Validation uses the same shared infrastructure naming and opt-in Advanced
+form controls without a host-pool dependency. Its identifier defaults to the explicit
+deployment resource group and appends `imgv` for per-app resources; its encryption
+vault and hosting plan use the shorter `imgv` purpose. The VM name stays explicit,
+with default disk/NIC names derived from it. Existing name parameters are complete
+overrides, not renamed inputs. See its
+[naming and redeployment boundary](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
 
 ### Implementation location
 

@@ -23,7 +23,7 @@ Describe 'Image validation Portal form' {
                 ($form.view.outputs.parameters.PSObject.Properties.Name -contains $parameter.Name) | Should -Be $true
             }
         }
-        ($form.view.properties.steps.name -join ',') | Should -Be 'basics,virtualMachine,functionApp,namingAndTags'
+        ($form.view.properties.steps.name -join ',') | Should -Be 'basics,virtualMachine,functionApp,advanced'
     }
 
     It 'binds the selected gallery version, VM networking, and integrity monitoring' {
@@ -43,7 +43,7 @@ Describe 'Image validation Portal form' {
     It 'clears new-plan inputs for an existing plan without submitting an invalid SKU' {
         $outputs = $form.view.outputs.parameters
         $outputs.appServicePlanName |
-            Should -Be "[if(steps('functionApp').general.existingAppServicePlan, '', steps('namingAndTags').naming.appServicePlan)]"
+            Should -Be "[if(and(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), not(steps('functionApp').general.existingAppServicePlan)), coalesce(steps('advanced').infrastructureNaming.appServicePlanNameOverride, ''), '')]"
         $outputs.appServicePlanResourceId |
             Should -Be "[if(steps('functionApp').general.existingAppServicePlan, steps('functionApp').general.appServicePlan.id, '')]"
         $outputs.appServicePlanSku |
@@ -102,28 +102,41 @@ Describe 'Image validation Portal form' {
         }
     }
 
-    It 'passes explicit names and resource-type tags rather than generated-name inputs' {
-        $naming = $steps.namingAndTags.elements | Where-Object name -eq 'naming'
-        foreach ($binding in @(
-            @{ Parameter = 'resourceGroupName'; Control = 'resourceGroup' }
-            @{ Parameter = 'functionAppName'; Control = 'functionApp' }
-            @{ Parameter = 'storageAccountName'; Control = 'storage' }
-            @{ Parameter = 'applicationInsightsName'; Control = 'applicationInsights' }
-            @{ Parameter = 'keyVaultName'; Control = 'keyVault' }
-            @{ Parameter = 'userAssignedIdentityName'; Control = 'userAssignedIdentity' }
-            @{ Parameter = 'virtualMachineName'; Control = 'virtualMachine' }
-            @{ Parameter = 'diskName'; Control = 'disk' }
-            @{ Parameter = 'networkInterfaceName'; Control = 'networkInterface' }
-            @{ Parameter = 'templateSpecName'; Control = 'templateSpec' }
-        )) {
-            $form.view.outputs.parameters.($binding.Parameter) |
-                Should -Be "[steps('namingAndTags').naming.$($binding.Control)]"
-            ($naming.elements.name -contains $binding.Control) | Should -Be $true
+    It 'uses SHR and SQM advanced naming toggles with optional overrides and explicit VM and group names' {
+        $naming = $steps.advanced.elements | Where-Object name -eq 'infrastructureNaming'
+        foreach ($toggle in @('enableCustomNames', 'enableCustomAbbreviations')) {
+            $control = $naming.elements | Where-Object name -eq $toggle
+            $control.type | Should -Be 'Microsoft.Common.CheckBox'
+            $control.PSObject.Properties.Name | Should -Not -Contain 'defaultValue'
         }
-        $tags = ($steps.namingAndTags.elements | Where-Object name -eq 'tagsSection').elements |
+        foreach ($parameter in @(
+            'functionAppName', 'storageAccountName', 'applicationInsightsName', 'keyVaultName',
+            'userAssignedIdentityName', 'diskName', 'networkInterfaceName', 'templateSpecName'
+        )) {
+            $control = $naming.elements | Where-Object name -eq "${parameter}Override"
+            $control.constraints.required | Should -BeFalse
+            $control.defaultValue | Should -Be ''
+            $control.visible | Should -Be "[equals(steps('advanced').infrastructureNaming.enableCustomNames, true)]"
+            $form.view.outputs.parameters.$parameter |
+                Should -Be "[if(equals(steps('advanced').infrastructureNaming.enableCustomNames, true), coalesce(steps('advanced').infrastructureNaming.${parameter}Override, ''), '')]"
+        }
+        $form.view.outputs.parameters.resourceGroupName | Should -Be "[steps('basics').scope.resourceGroup]"
+        $form.view.outputs.parameters.virtualMachineName | Should -Be "[steps('virtualMachine').general.virtualMachine]"
+        $form.view.outputs.parameters.identifier | Should -Be "[coalesce(steps('advanced').infrastructureNaming.identifier, '')]"
+        $tags = ($steps.advanced.elements | Where-Object name -eq 'tagsSection').elements |
             Where-Object name -eq 'tags'
         $tags.type | Should -Be 'Microsoft.Common.TagsByResource'
-        $form.view.outputs.parameters.tags | Should -Be "[steps('namingAndTags').tagsSection.tags]"
+        $form.view.outputs.parameters.tags | Should -Be "[steps('advanced').tagsSection.tags]"
+    }
+
+    It 'gates name availability requests on explicit nonempty overrides and supplies nonempty API paths' {
+        $apis = $steps.advanced.elements | Where-Object type -eq 'Microsoft.Solutions.ArmApiControl'
+        @($apis).Count | Should -Be 6
+        foreach ($api in $apis) {
+            $api.condition | Should -Match "equals\(steps\('advanced'\)\.infrastructureNaming\.enableCustomNames, true\)"
+            $api.condition | Should -Match 'not\(empty\('
+            $api.request.path | Should -Match '^\[concat\('
+        }
     }
 
     It 'accepts six-field schedules and app-setting references with the current default' {

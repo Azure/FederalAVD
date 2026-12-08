@@ -11,13 +11,14 @@ BeforeAll {
 
     function New-ImageValidationFixture([string]$Mode) {
         @{
+            basics = @{ scope = @{ resourceGroup = 'rg-imgv'; subscription = @{ subscriptionId = 'test-subscription' } } }
             virtualMachine = @{
-                general = @{ size = 'Standard_D4s_v5'; bootDiagnostics = $true }
+                general = @{ virtualMachine = 'vm-imgv'; size = 'Standard_D4s_v5'; bootDiagnostics = $true }
                 image = @{ licenseType = 'Windows_Client'; versionsApi = @{ transformed = @{ list = @(@{ value = '/gallery/images/image/versions/1.0.0' }) } } }
                 credentials = @{ keyVault = @{ id = '/credentials/vault' } }
                 network = @{ subnet = $vmSubnet; privateIPAddress = '10.0.0.4'; acceleratedNetworking = $true }
                 security = @{ securityType = 'TrustedLaunch'; secureBoot = $true; vTpm = $true; integrityMonitoring = $true }
-                disk = @{ controllerType = 'SCSI'; encryptionAtHost = $true; encryptionType = 'EncryptionAtRestWithPlatformKey' }
+                disk = @{ controllerType = 'SCSI'; encryptionAtHost = $true; encryptionType = 'EncryptionAtRestWithPlatformKey'; diskEncryptionSet = 'des-imgv' }
                 customizations = @{ addCustomScripts = $false }
             }
             functionApp = @{
@@ -26,12 +27,12 @@ BeforeAll {
                 privateDnsZones = @{ azureBlobs = '/dns/blob'; azureFunctions = '/dns/websites'; keyVault = '/dns/vault' }
                 monitoring = @{ enableMonitoring = 'enabled'; workspace = @{ id = '/workspace' }; privateLinkScope = @{ id = '/scope' } }
             }
-            namingAndTags = @{
-                naming = @{
-                    applicationInsights = 'appi-imgv'; appServicePlan = 'asp-imgv'; functionApp = 'fa-imgv'
-                    keyVault = 'kv-imgv'; resourceGroup = 'rg-imgv'; storage = 'stimgv'; userAssignedIdentity = 'id-imgv'
-                    virtualMachine = 'vm-imgv'; disk = 'disk-imgv'; diskEncryptionSet = 'des-imgv'
-                    networkInterface = 'nic-imgv'; templateSpec = 'ts-imgv'
+            advanced = @{
+                infrastructureNaming = @{
+                    identifier = ''; enableCustomNames = $true; enableCustomAbbreviations = $false
+                    applicationInsightsNameOverride = 'appi-imgv'; appServicePlanNameOverride = 'asp-imgv'; functionAppNameOverride = 'fa-imgv'
+                    keyVaultNameOverride = 'kv-imgv'; storageAccountNameOverride = 'stimgv'; userAssignedIdentityNameOverride = 'id-imgv'
+                    diskNameOverride = 'disk-imgv'; networkInterfaceNameOverride = 'nic-imgv'; templateSpecNameOverride = 'ts-imgv'
                 }
                 tagsSection = @{ tags = @{ 'Microsoft.Compute/virtualMachines' = @{ Purpose = 'Validation' } } }
             }
@@ -42,6 +43,8 @@ BeforeAll {
         $local = ($source -split '(?m)^resource rg ')[0].Replace("targetScope = 'subscription'", "targetScope = 'local'")
         $local = [regex]::Replace($local, '(?m)^import [^\r\n]*\r?\n', '')
         $local = $local.Replace('param virtualMachineCustomizations artifactCustomizationType[]', 'param virtualMachineCustomizations array')
+        $local = $local.Replace('param namingConvention namingConventionConfig', 'param namingConvention object')
+        $local = [regex]::Replace($local, '(?s)var applicationIdentifier = .*?(?=var integrationSubnetId)', '')
         $local = [regex]::Replace($local, '(?m)^param (\w+) string\r?$', 'param $1 string = ''test''')
         $values = @{
             endpointType = $Mode; location = 'usgovvirginia'; subnetResourceId = $vmSubnet; privateIPAddress = '10.0.0.4'
@@ -70,7 +73,7 @@ output encodedResults string = base64(string({
 }
 
 Describe 'Image Validation original interface compatibility' {
-    It 'retains exactly the original 43 parameters and defaults' {
+    It 'retains the original parameter names and topology defaults while adding optional naming inputs' {
         $expected = @(
             'acceleratedNetworking', 'applicationInsightsName', 'appServicePlanName', 'appServicePlanSku', 'appServicePlanResourceId'
             'artifactsContainerUri', 'artifactsUserAssignedIdentityResourceId', 'azureBlobPrivateDnsZoneResourceId'
@@ -81,6 +84,7 @@ Describe 'Image Validation original interface compatibility' {
             'networkInterfaceName', 'privateLinkScopeResourceId', 'privateIPAddress', 'resourceGroupName', 'schedule'
             'secureBoot', 'securityType', 'storageAccountName', 'subnetResourceId', 'tags', 'templateSpecName', 'timeZone'
             'userAssignedIdentityName', 'virtualMachineCustomizations', 'virtualMachineName', 'virtualMachineSize', 'vTpm'
+            'identifier', 'namingConvention', 'namingResourceTypeCodes'
         )
         @($template.parameters.PSObject.Properties.Name | Sort-Object) | Should -Be @($expected | Sort-Object)
         $template.parameters.endpointType.defaultValue | Should -Be 'private'
@@ -91,6 +95,70 @@ Describe 'Image Validation original interface compatibility' {
         @($appStep.elements.name) | Should -Be @('general', 'networkSettings', 'privateDnsZones', 'monitoring')
     }
 
+    It 'clears hidden overrides with <Case> toggles without changing the explicit VM and group' -ForEach @(
+        @{ Case = 'unchecked'; Toggle = $false }
+        @{ Case = 'uninitialized'; Toggle = $null }
+    ) {
+        $fixture = New-ImageValidationFixture private
+        $fixture.advanced.infrastructureNaming.enableCustomNames = $Toggle
+        $fixture.advanced.infrastructureNaming.enableCustomAbbreviations = $Toggle
+        foreach ($name in @(
+            'applicationInsightsName', 'appServicePlanName', 'functionAppName', 'keyVaultName',
+            'storageAccountName', 'userAssignedIdentityName', 'diskName', 'networkInterfaceName', 'templateSpecName'
+        )) {
+            Invoke-CuiExpression $form.view.outputs.parameters.$name $fixture | Should -Be ''
+            $template.parameters.$name.defaultValue | Should -Be ''
+        }
+        $codes = Invoke-CuiExpression $form.view.outputs.parameters.namingResourceTypeCodes $fixture
+        $codes.Count | Should -Be 0
+        Invoke-CuiExpression $form.view.outputs.parameters.virtualMachineName $fixture | Should -Be 'vm-imgv'
+        Invoke-CuiExpression $form.view.outputs.parameters.resourceGroupName $fixture | Should -Be 'rg-imgv'
+    }
+
+    It 'serializes custom abbreviations only when enabled and clears a hidden new-plan override' {
+        $fixture = New-ImageValidationFixture private
+        $fixture.advanced.infrastructureNaming.enableCustomAbbreviations = $true
+        $naming = ($form.view.properties.steps | Where-Object name -eq advanced).elements | Where-Object name -eq infrastructureNaming
+        foreach ($control in $naming.elements | Where-Object { $_.type -eq 'Microsoft.Common.TextBox' -and $_.name -notmatch 'Override$|^identifier$' }) {
+            $fixture.advanced.infrastructureNaming[$control.name] = $control.defaultValue
+        }
+        $fixture.advanced.infrastructureNaming.functionApps = 'func'
+        $codes = Invoke-CuiExpression $form.view.outputs.parameters.namingResourceTypeCodes $fixture
+        $codes.functionApps | Should -Be 'func'
+        $codes.keyVaults | Should -Be 'kv'
+        $codes.Count | Should -Be 8
+        $fixture.functionApp.general.existingAppServicePlan = $true
+        $fixture.functionApp.general.appServicePlan = @{ id = '/existing/plan' }
+        Invoke-CuiExpression $form.view.outputs.parameters.appServicePlanName $fixture | Should -Be ''
+        Invoke-CuiExpression $form.view.outputs.parameters.appServicePlanResourceId $fixture | Should -Be '/existing/plan'
+    }
+
+    It 'validates explicit <Control> availability without treating a different existing resource as reusable' -ForEach @(
+        @{ Control = 'functionApp'; Parameter = 'functionAppName'; ResourceType = 'Microsoft.Web/sites' }
+        @{ Control = 'storage'; Parameter = 'storageAccountName'; ResourceType = 'Microsoft.Storage/storageAccounts' }
+        @{ Control = 'keyVault'; Parameter = 'keyVaultName'; ResourceType = 'Microsoft.KeyVault/vaults' }
+    ) {
+        $fixture = New-ImageValidationFixture private
+        $naming = ($form.view.properties.steps | Where-Object name -eq advanced).elements | Where-Object name -eq infrastructureNaming
+        $controlDefinition = $naming.elements | Where-Object name -eq "${Parameter}Override"
+        $validation = $controlDefinition.constraints.validations[-1].isValid
+        $apiName = "${Control}CheckNameAvailabilityApi"
+        $lookupName = "${Control}ExistingResourceApi"
+        $fixture.advanced[$apiName] = $null
+        $fixture.advanced[$lookupName] = $null
+        Invoke-CuiExpression $validation $fixture | Should -BeFalse
+        $fixture.advanced[$apiName] = @{ nameAvailable = $true }
+        Invoke-CuiExpression $validation $fixture | Should -BeTrue
+        $fixture.advanced[$apiName] = @{ nameAvailable = $false }
+        $name = $fixture.advanced.infrastructureNaming["${Parameter}Override"]
+        $fixture.advanced[$lookupName] = @{ id = "/subscriptions/test-subscription/resourceGroups/rg-imgv/providers/$ResourceType/$name".ToUpperInvariant() }
+        Invoke-CuiExpression $validation $fixture | Should -BeTrue
+        $fixture.advanced[$lookupName] = @{ id = "/subscriptions/other/resourceGroups/rg-imgv/providers/$ResourceType/$name" }
+        Invoke-CuiExpression $validation $fixture | Should -BeFalse
+        $fixture.advanced.infrastructureNaming["${Parameter}Override"] = ''
+        Invoke-CuiExpression $validation $fixture | Should -BeTrue
+    }
+
     It 'emits compatible parameter types and selected topology for <Mode>' -ForEach @(
         @{ Mode = 'private' }; @{ Mode = 'service' }; @{ Mode = 'public' }
     ) {
@@ -99,7 +167,10 @@ Describe 'Image Validation original interface compatibility' {
         foreach ($output in $form.view.outputs.parameters.PSObject.Properties) {
             $value = Invoke-CuiExpression $output.Value $fixture
             $outputs[$output.Name] = $value
-            switch ($template.parameters.($output.Name).type) {
+            $parameter = $template.parameters.($output.Name)
+            while ($parameter.'$ref') { $parameter = $template.definitions.(($parameter.'$ref' -split '/')[-1]) }
+            $type = $parameter.type
+            switch ($type) {
                 string { $value | Should -BeOfType ([string]) }
                 bool { $value | Should -BeOfType ([bool]) }
                 array { ($value -is [array]) | Should -BeTrue }

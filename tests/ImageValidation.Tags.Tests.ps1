@@ -23,12 +23,12 @@ Describe 'Image validation resource-type tags and deployment payload' {
     }
 
     It 'passes TagsByResource output and selects the VM tag object for runtime deployments' {
-        $tagsSection = ($form.view.properties.steps | Where-Object name -eq 'namingAndTags').elements |
+        $tagsSection = ($form.view.properties.steps | Where-Object name -eq 'advanced').elements |
             Where-Object name -eq 'tagsSection'
         $control = $tagsSection.elements | Where-Object name -eq 'tags'
         $control.type | Should -Be 'Microsoft.Common.TagsByResource'
         ($control.resources -contains 'Microsoft.Compute/virtualMachines') | Should -Be $true
-        $form.view.outputs.parameters.tags | Should -Be "[steps('namingAndTags').tagsSection.tags]"
+        $form.view.outputs.parameters.tags | Should -Be "[steps('advanced').tagsSection.tags]"
         $template.resources.rg.tags | Should -Be "[coalesce(tryGet(parameters('tags'), 'Microsoft.Resources/resourceGroups'), createObject())]"
         $template.resources.networkInterface.properties.parameters.tags.value |
             Should -Be "[coalesce(tryGet(parameters('tags'), 'Microsoft.Network/networkInterfaces'), createObject())]"
