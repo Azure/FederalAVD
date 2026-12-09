@@ -4,11 +4,11 @@ Removes expired FSLogix profiles from Azure Files through HTTPS FileREST request
 
 .DESCRIPTION
 Runs as a timer-triggered Function App using its system-assigned managed identity.
-Required app settings: SubscriptionIds (comma-separated GUIDs) and DeleteOlderThanDays (1-2555).
-FileShareName specifies the existing Azure Files share to manage.
-Discovers storage accounts and shares matching FileShareName using Azure Resource Manager.
+Required app settings: StorageTargets (JSON account/share allowlist) and DeleteOlderThanDays (1-2555).
+Each target contains storageAccountResourceId and a nonempty fileShareNames array.
+Only explicitly selected accounts and exact share names are processed.
 ResourceManagerUrl optionally overrides the default public-cloud management endpoint.
-The identity needs Reader and Storage File Data Privileged Contributor in every target subscription.
+The identity needs Reader on each target account and Storage File Data Privileged Contributor on each target share.
 GraphResourceUrl optionally overrides the Microsoft Graph endpoint inferred from ResourceManagerUrl.
 User.Read.All application permission with admin consent enables best-effort Entra user lookup.
 
@@ -193,6 +193,45 @@ function Get-ArmResources
         $Page.value
         $Uri = [string]$Page.nextLink
     } while ($Uri)
+}
+
+function Get-CleanupTargets
+{
+    param([string]$Json)
+
+    if ([string]::IsNullOrWhiteSpace($Json)) { throw 'StorageTargets must be a nonempty JSON array.' }
+    $Targets = ConvertFrom-Json -InputObject $Json -AsHashtable -NoEnumerate -ErrorAction Stop
+    if ($Targets -isnot [array] -or $Targets.Count -eq 0) { throw 'StorageTargets must be a nonempty JSON array.' }
+    $Accounts = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($Target in $Targets)
+    {
+        if ($Target -isnot [Collections.IDictionary] -or $Target.Count -ne 2 -or
+            !$Target.ContainsKey('storageAccountResourceId') -or !$Target.ContainsKey('fileShareNames'))
+        {
+            throw 'Each StorageTargets entry must contain only storageAccountResourceId and fileShareNames.'
+        }
+        if ($Target.storageAccountResourceId -isnot [string]) { throw 'storageAccountResourceId must be a full Azure Storage account resource ID.' }
+        $Id = $Target.storageAccountResourceId.Trim().ToLowerInvariant()
+        if ($Id -notmatch '\A/subscriptions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/resourcegroups/[^/?#\\\s]+/providers/microsoft\.storage/storageaccounts/([a-z0-9]{3,24})\z' -or
+            ([guid]$Matches[1]) -eq [guid]::Empty)
+        {
+            throw "Invalid storageAccountResourceId in StorageTargets: '$Id'."
+        }
+        $SubscriptionId = $Matches[1]
+        $AccountName = $Matches[2]
+        if (!$Accounts.Add($Id)) { throw "Duplicate storage account in StorageTargets: '$Id'. Use one share-name list per account." }
+        if ($Target.fileShareNames -isnot [array] -or $Target.fileShareNames.Count -eq 0) { throw 'fileShareNames must be a nonempty array of exact share names.' }
+        $Shares = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        $Names = foreach ($Name in $Target.fileShareNames)
+        {
+            if ($Name -isnot [string] -or $Name -cnotmatch '\A(?=.{3,63}\z)[a-z0-9]+(?:-[a-z0-9]+)*\z')
+            {
+                throw 'fileShareNames must use 3-63 lowercase letters, numbers, or single hyphens and start and end with a letter or number.'
+            }
+            if ($Shares.Add($Name)) { $Name }
+        }
+        [pscustomobject]@{ Id = $Id; SubscriptionId = $SubscriptionId; AccountName = $AccountName; ShareNames = @($Names) }
+    }
 }
 
 # Centralize FileREST requests for listing and deletion within the current share.
@@ -504,27 +543,8 @@ try
     }
     $DeleteBefore = [DateTimeOffset]::UtcNow.AddDays(-$RetentionDays)
 
-    $FileShareName = $env:FileShareName
-    if ($FileShareName -cnotmatch '\A(?=.{3,63}\z)[a-z0-9]+(?:-[a-z0-9]+)*\z')
-    {
-        throw 'FileShareName must use 3-63 lowercase letters, numbers, or single hyphens and start and end with a letter or number.'
-    }
-    
-    # Validate the entire comma-separated list before making requests or deleting profiles.
-    if ([string]::IsNullOrWhiteSpace($env:SubscriptionIds))
-    {
-        throw 'SubscriptionIds must contain comma-separated non-empty subscription GUIDs.'
-    }
-
-    $SubscriptionIds = @(foreach ($Value in $env:SubscriptionIds.Split(','))
-    {
-        $ParsedId = [guid]::Empty
-        if (![guid]::TryParse($Value.Trim(), [ref]$ParsedId) -or $ParsedId -eq [guid]::Empty)
-        {
-            throw "Invalid subscription GUID in SubscriptionIds: '$Value'."
-        }
-        $ParsedId.ToString()
-    }) | Select-Object -Unique
+    # Materialize and validate every target before authentication, inventory, or deletion.
+    $Targets = @(Get-CleanupTargets -Json $env:StorageTargets)
 
     # Resource Manager URL for the current cloud to make Azure REST API requests.
     $ResourceManagerUrl = switch($env:Cloud) { 
@@ -550,16 +570,21 @@ try
     $script:IdentityTokens = @{}
     $script:ProfileUsers = @{}
 
-    foreach ($SubscriptionId in $SubscriptionIds)
+    foreach ($SubscriptionTargets in $Targets | Group-Object SubscriptionId)
     {
+        $SubscriptionId = $SubscriptionTargets.Name
         # REST URLs carry the subscription context; no Az module or Set-AzContext is needed.
         $script:LogContext = @{ SubscriptionId = $SubscriptionId }
-        Write-CleanupLog -EventType 'SubscriptionStarted' -Message "Discovering '$FileShareName' shares"
-        
-        # ARM discovery avoids probing nonexistent shares through FileREST and works across resource groups.
-        $AccountsUri = $ResourceManagerUrl + "subscriptions/$SubscriptionId/providers/Microsoft.Storage/storageAccounts?api-version=2023-05-01"
-        foreach ($Account in Get-ArmResources -Uri $AccountsUri)
+        Write-CleanupLog -EventType 'SubscriptionStarted' -Message 'Processing explicitly configured storage accounts and shares'
+
+        foreach ($Target in $SubscriptionTargets.Group)
         {
+            $Headers = @{ Authorization = 'Bearer ' + (Get-ManagedIdentityToken -Audience $ResourceManagerUrl) }
+            $Account = Invoke-RestMethod -Method Get -Uri ($ResourceManagerUrl.TrimEnd('/') + $Target.Id + '?api-version=2023-05-01') -Headers $Headers -TimeoutSec 120
+            if (!$Account.id -or $Account.id -ine $Target.Id -or $Account.name -ine $Target.AccountName)
+            {
+                throw "Invalid Resource Manager account response for '$($Target.Id)'."
+            }
             $script:LogContext = @{ SubscriptionId = $SubscriptionId; StorageAccount = $Account.name }
            
             # Accounts that do not expose Azure Files cannot contain the target share.
@@ -570,51 +595,51 @@ try
                 continue
             }
 
-            # ARM returns the full account resource ID, including its resource group.
-            # A missing ID is a discovery error, not evidence that the target share is absent.
-            if ([string]::IsNullOrWhiteSpace($Account.id))
-            {
-                throw "Missing resource ID for storage account '$($Account.name)'."
-            }
-
             # List shares through the management plane; Get-ArmResources follows all continuation links.
             # Use an exact, case-sensitive name match rather than a prefix or wildcard match.
             $SharesUri = $ResourceManagerUrl.TrimEnd('/') + $Account.id + '/fileServices/default/shares?api-version=2023-05-01'
-            $ProfileShare = @(Get-ArmResources -Uri $SharesUri | Where-Object { $_.name -ceq $FileShareName })
+            $ProfileShares = @(Get-ArmResources -Uri $SharesUri | Where-Object { $Target.ShareNames -ccontains $_.name })
 
             # A successful listing without the target share is an expected skip.
             # Authorization and network failures instead propagate to the outer catch block.
-            if ($ProfileShare.Count -eq 0)
+            if ($ProfileShares.Count -eq 0)
             {
-                Write-CleanupLog -EventType 'AccountSkipped' -Message "No '$FileShareName' share"
+                Write-CleanupLog -EventType 'AccountSkipped' -Message "None of the configured shares exists: $($Target.ShareNames -join ', ')"
                 continue
             }
 
-            # Use the advertised endpoint rather than constructing a public-cloud DNS name.
-            $ShareUri = $FileEndpoint.TrimEnd('/') + '/' + $FileShareName
-            $script:LogContext.ShareName = $FileShareName
-            $script:LogContext.ShareUri = $ShareUri
+            foreach ($FileShareName in $Target.ShareNames)
+            {
+                if ($ProfileShares.name -cnotcontains $FileShareName)
+                {
+                    $script:LogContext.ShareName = $FileShareName
+                    $script:LogContext.ShareUri = $null
+                    Write-CleanupLog -EventType 'ShareSkipped' -Level 'Warning' -Message 'Configured share was not found; no fallback share is used'
+                    continue
+                }
+                $ShareUri = $FileEndpoint.TrimEnd('/') + '/' + $FileShareName
+                $script:LogContext.ShareName = $FileShareName
+                $script:LogContext.ShareUri = $ShareUri
 
-            # Discovery is read-only even during a preview; explicitly pass -WhatIf to the cleanup helper.
-            # The helper retains the same cutoff and expiration rules for each discovered share.
-            try
-            {
-                Invoke-ProfileCleanup -ShareUri $ShareUri -GraphResourceUrl $GraphResourceUrl -DeleteBefore $DeleteBefore -WhatIf:$WhatIfPreference
+                try
+                {
+                    Invoke-ProfileCleanup -ShareUri $ShareUri -GraphResourceUrl $GraphResourceUrl -DeleteBefore $DeleteBefore -WhatIf:$WhatIfPreference
+                }
+                catch
+                {
+                    if (!$_.Exception.Data['FileRestForbidden']) { throw }
+                    Write-CleanupLog -EventType 'AccountSkipped' -Level 'Error' -Message "FileREST HTTP 403 Forbidden: $($_.Exception.Message). Skipping the remaining cleanup for this storage account; prior deletions are not rolled back."
+                    break
+                }
+                foreach ($Key in @('ProfileFolder', 'UserSid', 'UserDisplayName', 'UserId', 'UserLookupStatus')) { $script:LogContext[$Key] = $null }
+                Write-CleanupLog -EventType 'ShareCleanupCompleted' -Message 'Finished processing this share; see ProfileSkipped events for incomplete profile cleanup'
             }
-            catch
-            {
-                if (!$_.Exception.Data['FileRestForbidden']) { throw }
-                Write-CleanupLog -EventType 'AccountSkipped' -Level 'Error' -Message "FileREST HTTP 403 Forbidden: $($_.Exception.Message). Skipping the remaining cleanup for this storage account; prior deletions are not rolled back."
-                continue
-            }
-            foreach ($Key in @('ProfileFolder', 'UserSid', 'UserDisplayName', 'UserId', 'UserLookupStatus')) { $script:LogContext[$Key] = $null }
-            Write-CleanupLog -EventType 'ShareCleanupCompleted' -Message 'Finished processing this share; see ProfileSkipped events for incomplete profile cleanup'
         }
         $script:LogContext = @{ SubscriptionId = $SubscriptionId }
         Write-CleanupLog -EventType 'SubscriptionCompleted' -Message 'Completed subscription cleanup'
     }
     $script:LogContext = @{}
-    Write-CleanupLog -EventType 'RunCompleted' -Message 'Finished processing all configured subscriptions; see AccountSkipped and ProfileSkipped events for incomplete cleanup'
+    Write-CleanupLog -EventType 'RunCompleted' -Message 'Finished processing configured targets; see AccountSkipped, ShareSkipped and ProfileSkipped events for incomplete cleanup'
 }
 catch
 {

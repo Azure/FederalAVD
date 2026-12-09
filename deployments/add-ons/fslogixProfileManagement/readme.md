@@ -4,26 +4,50 @@
 
 This optional add-on runs a timer-triggered PowerShell Function App to remove expired FSLogix profiles from Azure Files. The deployed entry point is [scripts/run.ps1](scripts/run.ps1). It uses managed identity and HTTPS FileREST requests, not SMB mounts or a temporary VM.
 
-The [template](main.bicep) accepts a `subscriptionIds` array and serializes it into the comma-separated `SubscriptionIds` Function App setting. The function validates the entire list before making requests, trims whitespace, removes duplicates, and discovers accounts in each subscription. REST request URLs provide the subscription context; no `Set-AzContext` call or Az module is needed.
+The [template](main.bicep) accepts explicit `storageTargets`: one existing storage account resource ID and a nonempty list of exact share names per account. Multiple accounts and subscriptions in the same tenant/cloud are supported. The function validates **all targets before authentication, inventory, or deletion**. It reads each approved account directly; there is no subscription-wide account discovery, wildcard, or default share.
+
+### Shared service or host-pool specific?
+
+Use this as a **shared service per cloud, tenant, network trust boundary, and operations owner**, not necessarily per host pool. It has no host-pool dependency. One deployment has **one retention policy, schedule, and identity** for all approved targets. Separate deployments are appropriate for different policies, maintenance windows, connectivity, or ownership. Never run overlapping active cleanup deployments against the same share. This remains timestamp-based cleanup, not session-aware cleanup.
+
+For example, the ARM parameter shape is:
+
+```json
+"storageTargets": {
+  "value": [
+    {
+      "storageAccountResourceId": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/profiles-a/providers/Microsoft.Storage/storageAccounts/profilesa",
+      "fileShareNames": ["profile-containers", "archive-profiles"]
+    },
+    {
+      "storageAccountResourceId": "/subscriptions/22222222-2222-2222-2222-222222222222/resourceGroups/profiles-b/providers/Microsoft.Storage/storageAccounts/profilesb",
+      "fileShareNames": ["custom-profiles"]
+    }
+  ]
+}
+```
+
+In the Portal **Cleanup Targets** grid, enter one account per row and comma-separated share names without spaces. The Portal permits up to 100 account rows; parameter-file deployments remain subject to Azure deployment/resource limits. Duplicate account rows are rejected; duplicate share names within one row are processed once. Share names must use 3-63 lowercase letters, numbers, or single hyphens, beginning and ending with a letter or number.
 
 ## Configuration and Permissions
 
 The Portal Tags control and `tags` parameter use objects keyed by Azure resource
 type. Each managed resource receives only its corresponding tag bag; resource
 group tags use `Microsoft.Resources/resourceGroups`. These tags do not retag the
-existing profile storage accounts discovered by the cleanup function.
+existing profile storage accounts selected for cleanup.
 
 | Function App setting | Purpose |
 | --- | --- |
-| `SubscriptionIds` | Required comma-separated subscription GUIDs, for example `11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222`. |
-| `FileShareName` | Required existing Azure Files share name, supplied by the `fileShareName` deployment parameter; default `profilecontainers` for compatibility with the original add-on. Set `profile-containers` explicitly for the current host-pool share name. Must use 3-63 lowercase letters, numbers, or single hyphens, starting and ending with a letter or number. Invalid or missing values fail before discovery or deletion. |
-| `DeleteOlderThanDays` | The current script requires an integer from 1 through 2555; default `60`. The Portal slider and Bicep parameter currently permit 1-2555, but values above 2555 cause the script to fail before discovery or deletion. |
+| `StorageTargets` | Required JSON array serialized from `storageTargets`, with exactly `storageAccountResourceId` and `fileShareNames` per entry. No legacy fallback. |
+| `DeleteOlderThanDays` | Integer from 1 through 2555; default `60`. Applies to every target in this deployment. |
 | `Cloud` | Deployment supplies `environment().name`. The script maps `AzureCloud`, `AzureUSGovernment`, and `USSEC` to Resource Manager and Graph endpoints. Other clouds have no configured script endpoint. |
 | `ResourceManagerUrl` | Supplied by the template, but the current script derives its endpoint from `Cloud` rather than reading this setting. |
 | `WEBSITE_TIME_ZONE` | Supplied by the template's `timeZone` parameter; default `UTC`. Controls the timer's time zone on the Windows Function App. |
 | `IDENTITY_ENDPOINT`, `IDENTITY_HEADER` | Host-provided managed identity settings; do not configure or log these values manually. |
 
-Enable the Function App's **system-assigned managed identity** and grant it **Reader** and **Storage File Data Privileged Contributor** in every target subscription. The solution creates these Azure role assignments. User-assigned identity selection and VM/IMDS authentication are not supported by the script. The separate deployment identity used for storage CMK is not used by the cleanup script.
+The solution enables the Function App's **system-assigned managed identity** and assigns **Reader on each approved storage account** for account/share metadata and **Storage File Data Privileged Contributor on each approved existing share** for FileREST data operations. It does not create target accounts/shares or change their networking. The deployment operator needs resource deployment and role-assignment permissions in every target scope; the runtime identity does not need subscription-wide roles. These privileged file-data permissions bypass file/directory ACLs and permit deletion; review every target carefully. See [Microsoft's OAuth over REST guidance](https://learn.microsoft.com/en-us/azure/storage/files/authorize-oauth-rest).
+
+User-assigned identity selection and VM/IMDS authentication are not supported by the script. The separate user-assigned identity used for runtime Storage CMK is not used by cleanup. Role-assignment deployment completion does not prove RBAC propagation; verify effective permissions and connectivity before enabling the timer.
 
 The Storage token audience is `https://storage.azure.com/`. Resource Manager and Microsoft Graph tokens are requested separately and cached by audience. There is no deployed `GraphResourceUrl` parameter or script override; verify the `Cloud` mapping before use in another cloud or a US DoD tenant.
 
@@ -31,23 +55,45 @@ The host needs HTTPS connectivity to Resource Manager, Azure Files, and, for dis
 
 For private Function App networking, the portal's outbound subnet dropdown includes only subnets delegated to `Microsoft.Web/serverFarms`. It checks every delegation, ignores service-name casing, and excludes subnets with no delegations.
 
-The Portal retains its original **Network Settings** section and single `endpointType` choice. Resource naming placeholders include the `fpm` purpose suffix; replace the placeholders with valid names before deployment.
+### Naming, networking, and encryption
 
-| `endpointType` | Owned runtime Storage, Key Vault, and Function App networking |
+The entry uses SQM/SHR's `namingConvention`, `identifier`, and `namingResourceTypeCodes` with the `fpm` purpose. Empty name overrides generate valid shared-convention names. `generatedNames` reports resolved names. Complete overrides are available for the Function App, runtime Storage, storage encryption identity, App Service plan, Application Insights, and new encryption vault; existing plan/vault IDs take precedence over their name overrides.
+
+| Input | Ownership and behavior |
 | --- | --- |
-| `private` (default) | Public access disabled; private endpoints share `subnetResourceId`. Requires `functionAppDelegatedSubnetResourceId` for outbound integration and the three existing, cloud-specific DNS zones below. |
-| `service` | Restricted public access; no private endpoints. Requires both subnet inputs. Runtime Storage and Function App inbound rules include both subnets, preserving the original behavior; the Key Vault allows `subnetResourceId`. |
-| `public` | Public access enabled without subnet restrictions; no private endpoints or required DNS zones. The Portal omits both subnet inputs. Direct template deployments can still supply an outbound integration subnet. |
+| `infrastructureNetworkingConfig` | Independent `storage` and `functionApp` policies, matching SQM. Each supports `publicNetworkAccess` (`Disabled`, `EnabledWithRestrictions`, `Enabled`), `privateEndpoint`, `permittedIPs`, and `serviceEndpointSubnetResourceIds`. Omitted fields default to private endpoints/public access disabled. |
+| `keyVaultNetworkingConfig` | Same service policy for a **new** encryption vault only. Ignored for an adopted vault. |
+| `privateEndpointSubnetResourceIds` | Explicit `storage`, `functionApp`, and `keyVault` placement. Each selected endpoint requires its own supplied slot; slots may intentionally reference one nondelegated subnet. No outbound-subnet fallback. |
+| `functionAppDelegatedSubnetResourceId` | Independent existing outbound integration subnet delegated to `Microsoft.Web/serverFarms`. Required for private/subnet-restricted runtime Storage; must differ from selected endpoint subnets. |
+| `privateDnsZoneResourceIds` | Optional existing `blob`, `websites`, and `vault` zones. An omitted selected zone requires working approved external DNS. Link appropriate zones to client/integration VNets. |
+| `encryptionKeyVaultResourceId` | Empty creates a dedicated Premium encryption vault. Nonempty adopts an existing Premium, RBAC-enabled vault and creates solution keys/identity permissions without changing vault settings, firewall, endpoints, or DNS. |
 
-Private mode uses `azureBlobPrivateDnsZoneResourceId`, `azureFunctionAppPrivateDnsZoneResourceId`, and `azureKeyVaultPrivateDnsZoneResourceId`. Link these zones to the integration/client VNet. Service mode requires preconfigured `Microsoft.Storage` and `Microsoft.Web` service endpoints on both allowed subnets, and `Microsoft.KeyVault` on `subnetResourceId`. The delegated subnet must already be delegated to `Microsoft.Web/serverFarms`. This deployment does not modify existing subnets.
+Runtime Storage retains HSM-backed customer-managed encryption; this change does not add a platform-managed downgrade. A reused vault must have soft delete and purge protection, support RSA-HSM keys, permit deployment key creation and managed-identity key access, and have working connectivity/approved trusted-service access for Storage CMK. The supplied ID can be in another resource group/subscription in the same tenant/cloud; the operator needs the appropriate key-management/RBAC permissions there. These are prerequisites, not properties that adoption repairs.
 
-**When using service endpoints, every target FSLogix storage account must trust the Function App's outbound VNet integration subnet** (`functionAppDelegatedSubnetResourceId`) in its networking configuration. Enable the appropriate Azure Storage service endpoint on that subnet and add it to the storage account's allowed virtual networks under **Networking**. Allowing only the session-host subnet or enabling the trusted Azure services exception is not a substitute for this subnet rule; managed-identity permissions alone do not bypass the storage firewall.
+In restricted mode, supply explicit IP/subnet allowlists. Runtime Storage without a private endpoint must explicitly allow the outbound integration subnet. Existing subnets need the appropriate preconfigured service endpoints (`Microsoft.Storage`, `Microsoft.Web`, or `Microsoft.KeyVault`); deployment does not modify them. Function inbound Microsoft.Web subnet restrictions cannot be combined with a Function private endpoint. Outbound integration alone grants no inbound or storage authorization.
 
-These settings configure only resources owned by this add-on, not the existing profile accounts discovered by cleanup. The parent template adapts the original inputs to the current shared modules; it does not change their contracts.
+**Target storage networking is separate.** Its owner must authorize the Function's outbound path and provide appropriate Azure Files private DNS/routing or service-endpoint firewall rules on every target account. Allowing only session hosts or the trusted Azure services exception is not a substitute. Managed identity does not bypass firewalls. This add-on configures networking only for its owned runtime infrastructure.
 
-**Compatibility:** the original 24-parameter interface and Portal layout are restored. Parameter files using the intervening per-service public-access, private-endpoint, IP/subnet-array, or renamed DNS inputs must return to the inputs above. The default cleanup share is again `profilecontainers`; deployments managing `profile-containers` must specify that name explicitly. Review the exact target share before redeploying scheduled cleanup.
+Monitoring is optional through `logAnalyticsWorkspaceResourceId`; supply `privateLinkScopeResourceId` for private Azure Monitor connectivity. Without a scope, enabled Application Insights uses public ingestion/query endpoints. The [workbook](workbook/fslogix-profile-management.workbook) remains a separate import, not a deployed resource. Its per-share inventory and event deduplication use `ShareUri`, distinguishing identically named shares in different accounts.
 
-Monitoring is optional through `logAnalyticsWorkspaceResourceId`. The Portal form also requires an Azure Monitor Private Link Scope when monitoring is enabled in private mode; direct template deployments permit omitting it, which leaves Application Insights ingestion and query endpoints public. The [workbook](workbook/fslogix-profile-management.workbook) remains a separate import, not a deployed resource.
+### Breaking parameter migration
+
+Deploy the updated template, form, and script together. **Pause the existing timer first**, review the deployment what-if, and validate disposable targets before restoring scheduled deletion.
+
+| Removed/renamed input | Replacement |
+| --- | --- |
+| `subscriptionIds`, `fileShareName` | Explicit `storageTargets`; enumerate every approved account/share. No automatic migration or default `profilecontainers` target. |
+| `resourceGroupName` | `functionAppResourceGroupName` |
+| `functionAppName`, `storageAccountName`, `userAssignedIdentityName` | `functionAppNameOverride`, `storageAccountNameOverride`, `storageEncryptionIdentityNameOverride` |
+| `applicationInsightsName`, `appServicePlanName`, `keyVaultName` | Corresponding `*NameOverride` parameters |
+| `appServicePlanResourceId` | `existingAppServicePlanResourceId` |
+| `endpointType` | Independent `infrastructureNetworkingConfig` and `keyVaultNetworkingConfig` policies; no implicit two-subnet allowlists |
+| `subnetResourceId` | Explicit `privateEndpointSubnetResourceIds` slots and/or approved service-endpoint allowlists |
+| `azureBlobPrivateDnsZoneResourceId`, `azureFunctionAppPrivateDnsZoneResourceId`, `azureKeyVaultPrivateDnsZoneResourceId` | `privateDnsZoneResourceIds.blob`, `.websites`, `.vault` |
+
+Preserve existing infrastructure names through overrides when doing an in-place migration. Otherwise generated names create new resources rather than rename/adopt old ones. Private endpoint/NIC naming now follows the shared framework; inspect replacement and duplicate endpoint/DNS implications before deployment. An encryption-vault name override configures a managed vault; use its full `encryptionKeyVaultResourceId` to adopt one without modifying it.
+
+**Incremental deployment does not remove legacy resources or permissions.** Explicitly audit and remove the old cleanup identity's subscription-wide Reader and Storage File Data Privileged Contributor assignments after validating scoped replacements. Also retire obsolete Function Apps/timers, endpoints, identities, or vault permissions through the approved operator process. Do not leave an old timer running beside the replacement.
 
 ### Entra Display-Name Enrichment
 
@@ -63,10 +109,9 @@ Grant the Function App's system-assigned identity the Microsoft Graph **`User.Re
 ## Discovery, Schedule, and Deletion
 
 - Set the six-field Functions NCRONTAB expression through the Portal's **Cron schedule** field or the template's `schedule` parameter. The schedule is deployed into the timer binding, not a `CronTimerSchedule` app setting. Azure Functions validates the timer expression.
-- Lists all storage accounts in each configured subscription, then each account's shares. Both management-plane listings are paginated.
-- Set **FSLogix profile file share name** under the Portal's **Script > Settings**, or pass the `fileShareName` deployment parameter. The compatibility default is **`profilecontainers`**. For the current host-pool share name, add `"fileShareName": { "value": "profile-containers" }` under `parameters`; for Azure CLI, append `fileShareName=profile-containers` to `--parameters`.
-- Processes only the share whose name exactly matches `FileShareName`, using the account's advertised file endpoint. The same name applies across all selected subscriptions and storage accounts; this add-on does not create or rename shares. Accounts without an Azure Files endpoint or the target share are logged and skipped. Deploy the updated template and script together so the app setting is present.
-- With the compatibility default, Office (`office-containers`), current host-pool (`profile-containers`), and other share names remain excluded. Selecting a different share explicitly changes the cleanup target; it does not add fallback targets.
+- Reads each explicitly approved account and paginates its share metadata. Only exact names in that account's `fileShareNames` are eligible, using the account's advertised file endpoint.
+- Accounts without an Azure Files endpoint or any selected shares are logged as `AccountSkipped`. A missing selected share in an account with other matches emits `ShareSkipped`; matching shares still run.
+- No share is selected implicitly: `profile-containers`, legacy `profilecontainers`, Office `office-containers`, and custom shares require explicit approval. Naming an Office share intentionally authorizes cleanup there; this is not the Azure Files backup enrollment policy.
 - By default, runs **daily at 21:00 UTC** (`0 0 21 * * *`). Select `timeZone` through the Portal or template to use UTC, Eastern, Central, Mountain, or Pacific Windows time zones. There is no first-week or first-Tuesday guard in the script; a manual invocation runs cleanup regardless of the date.
 - Uses the newer of each disk's `LastAccessTime` and `LastWriteTime`. Expiration must be strictly earlier than execution time minus `DeleteOlderThanDays`. Missing or invalid timestamps stop execution.
 - Treats each top-level directory as one profile. It deletes that directory and **all contents** only when at least one qualifying `.vhd`/`.vhdx` exists recursively and every qualifying disk is expired. Directories without qualifying disks are retained.
@@ -139,16 +184,18 @@ Run the [mocked regression tests](../../../tests/FSLogix.ProfileManagement.Tests
 
 ```powershell
 Import-Module Pester -RequiredVersion 5.7.1
-Invoke-Pester -Path .\tests\FSLogix.ProfileManagement.Tests.ps1 -Output Detailed
+Invoke-Pester -Path .\tests\FSLogix.ProfileManagement*.Tests.ps1 -Output Detailed
+Invoke-Pester -Path .\tests\TemplateSpecs.Tests.ps1 -Output Detailed
 ```
 
-Tests exercise the real script functions and entry-point orchestration with mocked HTTP requests. They cover canonical-share targeting and exclusions, explicitly configured custom and legacy shares, share-name validation and the Portal-to-template contract, expiration boundaries and invalid timestamps, recursive eligibility and deletion ordering, ARM and FileREST pagination, malformed listings, previews, inventory totals, FileREST 403 account/subscription continuation, recognized 409 profile conflicts and partial deletion, fatal failures, input validation, and best-effort Graph enrichment. They do not access Azure, Microsoft Graph, or real profiles.
+Tests exercise the real script functions and entry-point orchestration with mocked HTTP requests, plus executable local Bicep naming/networking vectors and Portal output evaluation. Coverage includes explicit multi-account/share targeting, configuration validation before requests, scoped RBAC, expiration boundaries and invalid timestamps, recursive eligibility and deletion ordering, pagination, malformed listings, previews, inventory totals, FileREST 403 continuation, recognized 409 profile conflicts and partial deletion, fatal failures, and best-effort Graph enrichment. They do not access Azure, Microsoft Graph, or real profiles.
 
 Before enabling scheduled deletion, maintain verified profile backups and validate against disposable shares:
 
-- Confirm only `profile-containers` is inventoried and cleaned across the configured accounts and subscriptions; Office, legacy, and nonmatching shares must remain untouched.
+- Confirm only explicitly approved shares are inventoried/cleaned across the selected accounts/subscriptions; unselected accounts and neighboring shares must remain untouched.
 - Preview recent and expired profiles, mixed-age disks, excluded-only folders, and root-level disks; confirm that no data is deleted.
-- Render the Portal Script step and verify default/custom share names reach `FileShareName`. Preview a custom-named disposable share alongside `profilecontainers` and similarly named shares; confirm only the configured share is processed.
+- Render all affected Portal steps, including target-grid add/remove, naming overrides, independent network modes, cold-load API controls, and new/reused vault transitions. Verify output types and exact `StorageTargets` serialization.
+- Deploy to disposable resources and verify share-scoped FileREST permissions, cross-subscription metadata access, CMK key creation/access in new/adopted vaults, RBAC propagation, DNS/routing, and target firewalls. Confirm adoption does not modify existing resources.
 - Verify timestamp behavior after representative FSLogix sign-in/sign-out activity, then compare a controlled cleanup with its deletion and inventory records.
 - Exercise locked profiles and access-denied accounts; confirm continuation and distinguish partial cleanup from completed profile removal.
 - Confirm the configured schedule and time zone in the Function host, and verify workbook queries against actual telemetry.
