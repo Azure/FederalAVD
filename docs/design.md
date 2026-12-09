@@ -439,8 +439,11 @@ modules. See the [add-on compatibility reference](../deployments/add-ons/fslogix
 Image Validation instead follows SQM's independent service-policy model:
 `functionAppNetworkingConfig` controls runtime Storage and Function inbound access,
 and `keyVaultNetworkingConfig` controls the new encryption vault. All default to
-disabled public access and private endpoints. The required VM subnet, shared
-endpoint placement, outbound integration, and per-service allowlists have separate
+disabled public access and private endpoints. The Portal copies SQM's public-access
+and VNet-integration checkboxes and Inbound, Outbound, and Connected Storage controls,
+adding only vault DNS. A new vault follows Connected Storage; restricted Storage
+subnets must also have `Microsoft.KeyVault` service endpoints. The required VM subnet,
+Storage/vault and Function endpoint slots, outbound integration, and allowlists have separate
 ownership; no VM or integration subnet is automatically added to firewall rules.
 The existing credentials vault and shared modules/timer are unchanged. This
 intentionally replaces the legacy combined networking inputs; see its
@@ -1178,13 +1181,19 @@ component order from the resource name. Storage Quota Manager is independent of 
 its form uses shared CAF-aligned defaults and explicit naming controls. Its identifier defaults
 to the Function App resource group name, and it adds no automatic host-pool parent tags.
 
-Image Validation uses the same shared infrastructure naming and opt-in Advanced
+Image Validation uses the same shared infrastructure naming and opt-in Tags + Naming
 form controls without a host-pool dependency. Its identifier defaults to the explicit
 deployment resource group and appends `imgv` for per-app resources; its encryption
 vault and hosting plan use the shorter `imgv` purpose. The VM name stays explicit,
 with default disk/NIC names derived from it. Existing name parameters are complete
 overrides, not renamed inputs. See its
 [naming and redeployment boundary](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+Its Portal resource-group selector supports both new and existing groups without
+changing subscription deployment scope. Existing selection skips the group
+create/update operation, preserving its location and tags independently of the
+resource region. Parameter-file callers opt into that boundary with
+`createResourceGroup: false`; omission retains legacy create/update behavior.
+See [resource-group ownership](../deployments/add-ons/imageValidation/README.md#resource-group-ownership).
 
 ### Implementation location
 

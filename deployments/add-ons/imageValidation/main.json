@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "12213640590740649497"
+      "templateHash": "1722126981044444888"
     },
     "name": "Image Validation Add-On",
     "description": "The Image Validation add-on deploys an Azure Function App and supporting infrastructure to deploy and ensure the validation virtual machine is always using the latest image. This enables the security team to scan and validate your image before its release."
@@ -24,6 +24,20 @@
           "nullable": true
         },
         "vault": {
+          "type": "string",
+          "nullable": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "imageValidationPrivateEndpointSubnetResourceIdsType": {
+      "type": "object",
+      "properties": {
+        "storage": {
+          "type": "string",
+          "nullable": true
+        },
+        "functionApp": {
           "type": "string",
           "nullable": true
         }
@@ -490,21 +504,6 @@
           "items": {
             "type": "string"
           },
-          "nullable": true
-        }
-      },
-      "additionalProperties": false,
-      "metadata": {
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../../shared/modules/orchestration/networking/scenarios.bicep"
-        }
-      }
-    },
-    "sharedPrivateEndpointSubnetResourceIdsType": {
-      "type": "object",
-      "properties": {
-        "sharedResources": {
-          "type": "string",
           "nullable": true
         }
       },
@@ -1893,10 +1892,10 @@
       }
     },
     "privateEndpointSubnetResourceIds": {
-      "$ref": "#/definitions/sharedPrivateEndpointSubnetResourceIdsType",
+      "$ref": "#/definitions/imageValidationPrivateEndpointSubnetResourceIdsType",
       "defaultValue": {},
       "metadata": {
-        "description": "Conditional. Existing sharedResources subnet for selected Storage, Function App and encryption-vault private endpoints. Independent of the VM and delegated outbound subnets."
+        "description": "Conditional. Existing storage and functionApp endpoint subnets, matching SQM. A new vault uses the storage endpoint subnet. Independent of the VM and delegated outbound subnets."
       }
     },
     "privateDnsZoneResourceIds": {
@@ -1965,7 +1964,7 @@
       "type": "string",
       "defaultValue": "[deployment().location]",
       "metadata": {
-        "description": "Optional. Azure region for the resource group and Function infrastructure."
+        "description": "Optional. Azure region for new resources and, when created, the resource group. Does not change an adopted group location."
       }
     },
     "logAnalyticsWorkspaceResourceId": {
@@ -1997,12 +1996,19 @@
         "description": "Required. Available static IPv4 address in the validation VM subnet."
       }
     },
+    "createResourceGroup": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Optional. Create/manage the resource group, preserving the legacy default. False adopts an existing group without changing its location or tags."
+      }
+    },
     "resourceGroupName": {
       "type": "string",
       "minLength": 1,
       "maxLength": 90,
       "metadata": {
-        "description": "Required. Complete resource group name. The deployment manages this group."
+        "description": "Required. Complete resource group name. Set createResourceGroup false to use an existing group without managing its metadata."
       }
     },
     "schedule": {
@@ -3187,9 +3193,12 @@
     "privateEndpointNaming": "[if(and(not(empty(parameters('functionAppName'))), not(empty(parameters('storageAccountName')))), createObject('endpoint', 'pe-RESOURCE-SUBRESOURCE', 'nic', 'nic-pe-RESOURCE-SUBRESOURCE'), createObject('endpoint', variables('naming').privateEndpointNameConv, 'nic', variables('naming').privateEndpointNICNameConv))]",
     "resolvedNetworking": "[__bicep.resolveFunctionAppNetworking(parameters('functionAppNetworkingConfig'))]",
     "resolvedKeyVaultNetworking": "[__bicep.resolvePaasNetworking(createObject('keyVault', if(variables('reuseEncryptionKeyVault'), createObject('publicNetworkAccess', 'Disabled', 'privateEndpoint', false()), parameters('keyVaultNetworkingConfig'))), false(), not(variables('reuseEncryptionKeyVault')), false()).keyVault]",
-    "storageServiceEndpointSubnetResourceIds": "[if(and(and(and(equals(variables('resolvedNetworking').storage.publicNetworkAccess, 'EnabledWithRestrictions'), not(variables('resolvedNetworking').storage.privateEndpoint)), not(empty(trim(parameters('functionAppDelegatedSubnetResourceId'))))), not(contains(__bicep.serviceEndpointSubnetIds(variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds), toLower(trim(parameters('functionAppDelegatedSubnetResourceId')))))), fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.'), variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds)]",
-    "integrationSubnetId": "[if(and(variables('resolvedNetworking').storage.privateEndpoint, empty(trim(parameters('functionAppDelegatedSubnetResourceId')))), fail('functionAppDelegatedSubnetResourceId is required to reach private runtime Storage. Private endpoint placement does not configure outbound VNet integration.'), parameters('functionAppDelegatedSubnetResourceId'))]",
-    "sharedPrivateEndpointSubnetResourceId": "[__bicep.requirePrivateEndpointSubnet(coalesce(tryGet(parameters('privateEndpointSubnetResourceIds'), 'sharedResources'), ''), or(or(variables('resolvedNetworking').storage.privateEndpoint, variables('resolvedNetworking').functionApp.privateEndpoint), variables('resolvedKeyVaultNetworking').privateEndpoint), 'sharedResources')]",
+    "storagePublicNetworkAccess": "[if(and(equals(variables('resolvedNetworking').storage.publicNetworkAccess, 'Disabled'), not(variables('resolvedNetworking').storage.privateEndpoint)), fail('Runtime Storage with public access Disabled requires storage private endpoints.'), variables('resolvedNetworking').storage.publicNetworkAccess)]",
+    "storageServiceEndpointSubnetResourceIds": "[if(and(and(and(equals(variables('storagePublicNetworkAccess'), 'EnabledWithRestrictions'), not(variables('resolvedNetworking').storage.privateEndpoint)), not(empty(trim(parameters('functionAppDelegatedSubnetResourceId'))))), not(contains(__bicep.serviceEndpointSubnetIds(variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds), toLower(trim(parameters('functionAppDelegatedSubnetResourceId')))))), fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.'), variables('resolvedNetworking').storage.serviceEndpointSubnetResourceIds)]",
+    "functionAppServiceEndpointSubnetResourceIds": "[if(and(and(variables('resolvedNetworking').functionApp.privateEndpoint, equals(variables('resolvedNetworking').functionApp.publicNetworkAccess, 'EnabledWithRestrictions')), not(empty(variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds))), fail('Function App Microsoft.Web service-endpoint access restrictions cannot be combined with a Function App private endpoint.'), variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds)]",
+    "storagePrivateEndpointSubnetResourceId": "[__bicep.requirePrivateEndpointSubnet(coalesce(tryGet(parameters('privateEndpointSubnetResourceIds'), 'storage'), ''), or(variables('resolvedNetworking').storage.privateEndpoint, variables('resolvedKeyVaultNetworking').privateEndpoint), 'storage')]",
+    "functionAppPrivateEndpointSubnetResourceId": "[__bicep.requirePrivateEndpointSubnet(coalesce(tryGet(parameters('privateEndpointSubnetResourceIds'), 'functionApp'), ''), variables('resolvedNetworking').functionApp.privateEndpoint, 'functionApp')]",
+    "integrationSubnetId": "[if(and(or(variables('resolvedNetworking').storage.privateEndpoint, and(equals(variables('storagePublicNetworkAccess'), 'EnabledWithRestrictions'), not(empty(variables('storageServiceEndpointSubnetResourceIds'))))), empty(trim(parameters('functionAppDelegatedSubnetResourceId')))), fail('functionAppDelegatedSubnetResourceId is required to reach private or subnet-restricted runtime Storage. Private endpoint placement does not configure outbound VNet integration.'), if(and(not(empty(trim(parameters('functionAppDelegatedSubnetResourceId')))), contains(map(createArray(variables('storagePrivateEndpointSubnetResourceId'), variables('functionAppPrivateEndpointSubnetResourceId')), lambda('id', toLower(trim(lambdaVariables('id'))))), toLower(trim(parameters('functionAppDelegatedSubnetResourceId'))))), fail('Function outbound integration must use a separate delegated subnet from all selected private endpoints.'), parameters('functionAppDelegatedSubnetResourceId')))]",
     "blobDnsZoneId": "[if(variables('resolvedNetworking').storage.privateEndpoint, coalesce(tryGet(parameters('privateDnsZoneResourceIds'), 'blob'), ''), '')]",
     "appDnsZoneId": "[if(variables('resolvedNetworking').functionApp.privateEndpoint, coalesce(tryGet(parameters('privateDnsZoneResourceIds'), 'websites'), ''), '')]",
     "vaultDnsZoneId": "[if(variables('resolvedKeyVaultNetworking').privateEndpoint, coalesce(tryGet(parameters('privateDnsZoneResourceIds'), 'vault'), ''), '')]",
@@ -4062,6 +4071,7 @@
   },
   "resources": {
     "rg": {
+      "condition": "[parameters('createResourceGroup')]",
       "type": "Microsoft.Resources/resourceGroups",
       "apiVersion": "2021-04-01",
       "name": "[parameters('resourceGroupName')]",
@@ -4765,7 +4775,7 @@
             "value": "[reference('keyVault').outputs.resourceId.value]"
           },
           "subnetResourceId": {
-            "value": "[variables('sharedPrivateEndpointSubnetResourceId')]"
+            "value": "[variables('storagePrivateEndpointSubnetResourceId')]"
           },
           "tags": {
             "value": "[coalesce(tryGet(parameters('tags'), 'Microsoft.Network/privateEndpoints'), createObject())]"
@@ -6796,7 +6806,7 @@
             "value": "[parameters('logAnalyticsWorkspaceResourceId')]"
           },
           "storagePublicNetworkAccess": {
-            "value": "[variables('resolvedNetworking').storage.publicNetworkAccess]"
+            "value": "[variables('storagePublicNetworkAccess')]"
           },
           "functionAppPublicNetworkAccess": {
             "value": "[variables('resolvedNetworking').functionApp.publicNetworkAccess]"
@@ -6811,7 +6821,7 @@
             "value": "[variables('storageServiceEndpointSubnetResourceIds')]"
           },
           "functionAppServiceEndpointSubnetResourceIds": {
-            "value": "[variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds]"
+            "value": "[variables('functionAppServiceEndpointSubnetResourceIds')]"
           },
           "storagePrivateEndpoint": {
             "value": "[variables('resolvedNetworking').storage.privateEndpoint]"
@@ -6825,8 +6835,10 @@
           "privateEndpointNICNameConv": {
             "value": "[variables('privateEndpointNaming').nic]"
           },
-          "storagePrivateEndpointSubnetResourceId": "[if(variables('resolvedNetworking').storage.privateEndpoint, createObject('value', variables('sharedPrivateEndpointSubnetResourceId')), createObject('value', ''))]",
-          "functionAppPrivateEndpointSubnetResourceId": "[if(variables('resolvedNetworking').functionApp.privateEndpoint, createObject('value', variables('sharedPrivateEndpointSubnetResourceId')), createObject('value', ''))]",
+          "storagePrivateEndpointSubnetResourceId": "[if(variables('resolvedNetworking').storage.privateEndpoint, createObject('value', variables('storagePrivateEndpointSubnetResourceId')), createObject('value', ''))]",
+          "functionAppPrivateEndpointSubnetResourceId": {
+            "value": "[variables('functionAppPrivateEndpointSubnetResourceId')]"
+          },
           "privateLinkScopeResourceId": {
             "value": "[parameters('privateLinkScopeResourceId')]"
           },

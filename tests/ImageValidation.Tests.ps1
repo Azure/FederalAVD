@@ -51,14 +51,14 @@ Describe 'Image validation infrastructure' {
         $app.serverFarmId | Should -Match "parameters\('appServicePlanResourceId'\)"
     }
 
-    It 'separates VM, shared endpoint placement and outbound integration subnets' {
+    It 'separates VM, Storage/vault endpoints, Function endpoints and outbound integration subnets' {
         $template.resources.networkInterface.properties.parameters.subnetResourceId.value |
             Should -Be "[parameters('virtualMachineSubnetResourceId')]"
-        $app.storagePrivateEndpointSubnetResourceId | Should -Match "variables\('sharedPrivateEndpointSubnetResourceId'\)"
-        $app.functionAppPrivateEndpointSubnetResourceId | Should -Match "variables\('sharedPrivateEndpointSubnetResourceId'\)"
+        $app.storagePrivateEndpointSubnetResourceId | Should -Match "variables\('storagePrivateEndpointSubnetResourceId'\)"
+        $app.functionAppPrivateEndpointSubnetResourceId | Should -Match "variables\('functionAppPrivateEndpointSubnetResourceId'\)"
         $app.functionAppDelegatedSubnetResourceId.value | Should -Be "[variables('integrationSubnetId')]"
         $template.resources.keyVaultPrivateEndpoint.properties.parameters.subnetResourceId.value |
-            Should -Be "[variables('sharedPrivateEndpointSubnetResourceId')]"
+            Should -Be "[variables('storagePrivateEndpointSubnetResourceId')]"
         $template.variables.integrationSubnetId | Should -Match "fail\('functionAppDelegatedSubnetResourceId is required"
         foreach ($variable in @('blobDnsZoneId', 'appDnsZoneId', 'vaultDnsZoneId')) {
             $template.variables.$variable | Should -Match "parameters\('privateDnsZoneResourceIds'\)"
@@ -67,10 +67,10 @@ Describe 'Image validation infrastructure' {
     }
 
     It 'passes independent service policies without changing shared-module behavior' {
-        $app.storagePublicNetworkAccess.value | Should -Be "[variables('resolvedNetworking').storage.publicNetworkAccess]"
+        $app.storagePublicNetworkAccess.value | Should -Be "[variables('storagePublicNetworkAccess')]"
         $app.functionAppPublicNetworkAccess.value | Should -Be "[variables('resolvedNetworking').functionApp.publicNetworkAccess]"
         $app.storageServiceEndpointSubnetResourceIds.value | Should -Be "[variables('storageServiceEndpointSubnetResourceIds')]"
-        $app.functionAppServiceEndpointSubnetResourceIds.value | Should -Be "[variables('resolvedNetworking').functionApp.serviceEndpointSubnetResourceIds]"
+        $app.functionAppServiceEndpointSubnetResourceIds.value | Should -Be "[variables('functionAppServiceEndpointSubnetResourceIds')]"
         $app.storagePermittedIPs.value | Should -Be "[variables('resolvedNetworking').storage.permittedIPs]"
         $app.functionAppPermittedIPs.value | Should -Be "[variables('resolvedNetworking').functionApp.permittedIPs]"
         $network = $template.resources.functionApp.properties.template

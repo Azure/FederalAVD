@@ -27,7 +27,7 @@ BeforeAll {
         $values = @{
             virtualMachineSubnetResourceId = $vmSubnet; privateIPAddress = '10.0.0.4'
             functionAppDelegatedSubnetResourceId = $integrationSubnet
-            privateEndpointSubnetResourceIds = @{ sharedResources = $endpointSubnet }
+            privateEndpointSubnetResourceIds = @{ storage = $endpointSubnet; functionApp = $endpointSubnet }
         }
         foreach ($name in $Overrides.Keys) { $values[$name] = $Overrides[$name] }
         foreach ($name in $values.Keys) {
@@ -48,7 +48,10 @@ output encodedResults string = base64(string({
   vaultAcls: keyVaultNetworkAcls
   vmSubnet: virtualMachineSubnetResourceId
   outboundSubnet: integrationSubnetId
-  endpointSubnet: sharedPrivateEndpointSubnetResourceId
+  endpointSubnet: storagePrivateEndpointSubnetResourceId
+  appEndpointSubnet: functionAppPrivateEndpointSubnetResourceId
+  storageAccess: storagePublicNetworkAccess
+  appSubnets: functionAppServiceEndpointSubnetResourceIds
   storageSubnets: storageServiceEndpointSubnetResourceIds
   dns: [blobDnsZoneId, appDnsZoneId, vaultDnsZoneId]
   integrityMonitoring: integrityMonitoringValidation
@@ -60,6 +63,39 @@ output encodedResults string = base64(string({
 }
 
 Describe 'Image Validation independent SQM-style networking' {
+    It 'places Storage/vault and Function endpoints independently as SQM does' {
+        $result = Invoke-ImageValidationNetworking @{
+            privateEndpointSubnetResourceIds = @{storage=$endpointSubnet;functionApp=$clientSubnet}
+        }
+        $result.endpointSubnet.value | Should -Be $endpointSubnet.ToLowerInvariant()
+        $result.appEndpointSubnet.value | Should -Be $clientSubnet.ToLowerInvariant()
+    }
+
+    It 'rejects sharing outbound integration with the <Slot> endpoint subnet' -ForEach @(
+        @{Slot='storage'}; @{Slot='functionApp'}
+    ) {
+        $endpoints = @{storage=$endpointSubnet;functionApp=$endpointSubnet}
+        $endpoints[$Slot] = $integrationSubnet
+        { Invoke-ImageValidationNetworking @{
+            privateEndpointSubnetResourceIds = $endpoints
+        } } | Should -Throw '*separate delegated subnet*'
+    }
+
+    It 'rejects Function service-endpoint access restrictions combined with a Function private endpoint' {
+        { Invoke-ImageValidationNetworking @{
+            functionAppNetworkingConfig = @{functionApp=@{
+                publicNetworkAccess='EnabledWithRestrictions';privateEndpoint=$true
+                serviceEndpointSubnetResourceIds=@($clientSubnet)
+            }}
+        } } | Should -Throw '*service-endpoint access restrictions cannot be*combined*'
+    }
+
+    It 'rejects disabled public runtime Storage without a private endpoint' {
+        { Invoke-ImageValidationNetworking @{
+            functionAppNetworkingConfig = @{storage=@{publicNetworkAccess='Disabled';privateEndpoint=$false}}
+        } } | Should -Throw '*requires storage private endpoints*'
+    }
+
     It 'ignores adopted-vault policies, DNS and endpoint requirements while preserving other service settings' {
         $result = Invoke-ImageValidationNetworking @{
             encryptionKeyVaultResourceId = '/subscriptions/security/resourceGroups/shared/providers/Microsoft.KeyVault/vaults/existing-enc'
@@ -105,12 +141,13 @@ Describe 'Image Validation independent SQM-style networking' {
         $vault = @{ publicNetworkAccess = 'Enabled'; privateEndpoint = $false }
         if ($Family -eq 'keyVault') { $vault.privateEndpoint = $true }
         else { $config[$Family] = @{ privateEndpoint = $true } }
+        $slot = if ($Family -eq 'functionApp') { 'functionApp' } else { 'storage' }
         {
             Invoke-ImageValidationNetworking @{
                 functionAppNetworkingConfig = $config; keyVaultNetworkingConfig = $vault
                 privateEndpointSubnetResourceIds = @{}
             }
-        } | Should -Throw '*privateEndpointSubnetResourceIds.sharedResources*'
+        } | Should -Throw "*privateEndpointSubnetResourceIds.$slot*"
     }
 
     It 'requires outbound integration for private runtime Storage independently of Function App inbound access' {
@@ -202,7 +239,7 @@ Describe 'Image Validation independent SQM-style networking' {
     }
 
     It 'rejects incomplete endpoint and vault service-endpoint subnet IDs' {
-        { Invoke-ImageValidationNetworking @{ privateEndpointSubnetResourceIds = @{ sharedResources = '/bad/subnet' } } } |
+        { Invoke-ImageValidationNetworking @{ privateEndpointSubnetResourceIds = @{ storage = '/bad/subnet' } } } |
             Should -Throw '*complete*subnet*'
         { Invoke-ImageValidationNetworking @{ keyVaultNetworkingConfig = @{ serviceEndpointSubnetResourceIds = @('/bad/subnet') } } } |
             Should -Throw '*complete*subnet*'

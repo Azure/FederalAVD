@@ -11,10 +11,13 @@ See [the OSS identity boundary](features.md#object-specific-settings-and-session
 
 The [Image Validation parameter reference](../deployments/add-ons/imageValidation/README.md#parameters)
 covers shared infrastructure naming and complete name overrides, explicit VM/resource-group
-names, existing image-version and credentials inputs,
+names, existing/new group selection, existing image-version and credentials inputs,
 VM network/security settings, artifact customizations, and resource-type tags.
 Image Validation builds its own runtime settings; it does not expose an additional
 app-settings parameter.
+Its `createResourceGroup` parameter defaults to `true` for compatibility; set it
+to `false` to adopt an existing group without modifying its location or tags.
+The Portal sets this flag from the group selector.
 
 The [FSLogix Profile Management configuration reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
 covers `fileShareName` (compatibility default `profilecontainers`; set `profile-containers` explicitly for current host-pool shares). Set it through the Portal's
@@ -147,7 +150,7 @@ See the [container configuration contract](design.md#container-type-is-the-fslog
 
 ## Naming Convention
 
-Most FederalAVD deployments control resource names through the `namingConvention` parameter. The default value produces CAF-compliant names. When customized, pass the same parameter object to solutions that support it for a consistent enterprise naming strategy. Image Validation instead takes complete resource names. Azure Virtual Desktop owns automated session-host VM, OS disk, and NIC names and exposes only a VM name prefix; see [Solution Limitations](limitations.md#automated-host-pool-limitations).
+Most FederalAVD deployments control resource names through the `namingConvention` parameter. The default value produces CAF-compliant names. When customized, pass the same parameter object to solutions that support it for a consistent enterprise naming strategy. Image Validation also supports optional complete-name overrides. Azure Virtual Desktop owns automated session-host VM, OS disk, and NIC names and exposes only a VM name prefix; see [Solution Limitations](limitations.md#automated-host-pool-limitations).
 
 See the **[Naming Convention guide](naming-convention.md)** for:
 
@@ -229,7 +232,11 @@ for mode-specific requirements and parameter-file migration.
 Image Validation uses SQM-style independent `functionAppNetworkingConfig` policies
 for runtime Storage and Function inbound access, plus `keyVaultNetworkingConfig`
 for its new encryption vault. `virtualMachineSubnetResourceId` is independent of
-`privateEndpointSubnetResourceIds.sharedResources` and delegated outbound integration.
+`privateEndpointSubnetResourceIds.storage`, `.functionApp`, and delegated outbound integration.
+The Portal copies SQM's public-access/integration checkboxes and Inbound, Outbound,
+and Connected Storage controls; only vault DNS is additional. A new vault follows
+Connected Storage and uses the `.storage` endpoint slot. Restricted Storage subnets
+must also have `Microsoft.KeyVault` service endpoints for a new vault.
 Optional `encryptionKeyVaultResourceId` reuses a Premium, RBAC-enabled encryption
 vault instead of creating one; new-vault naming/network settings and vault DNS are
 ignored. It still creates solution keys and key-scoped access assignments in the
@@ -623,10 +630,9 @@ integration independently of the Function's inbound public mode and private
 endpoints. Selecting integration does not implicitly authorize its subnet in the
 runtime Storage allowlist.
 
-FSLogix Profile Management and Image Validation are legacy-interface exceptions: their `service` mode
+FSLogix Profile Management is a legacy-interface exception: its `service` mode
 explicitly passes both selected subnets to the shared runtime Storage and inbound
-Function App allowlists. Image Validation retains only its VM subnet in the
-encryption-vault allowlist. This does not authorize access to existing profile shares;
+Function App allowlists. This does not authorize access to existing profile shares;
 their owner must allow the outbound integration subnet on each target account.
 
 The disposable Host Pool PoC owns its new host subnet. When restricted storage is

@@ -5,7 +5,7 @@ targetScope = 'subscription'
 
 import { artifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
 import { functionAppNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
-import { functionAppPaasNetworkingType, serviceNetworkingType, sharedPrivateEndpointSubnetResourceIdsType, resolveFunctionAppNetworking, resolvePaasNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
+import { functionAppPaasNetworkingType, serviceNetworkingType, resolveFunctionAppNetworking, resolvePaasNetworking, requirePrivateEndpointSubnet } from '../../shared/modules/orchestration/networking/scenarios.bicep'
 import { resolveNetworkAccess, serviceEndpointSubnetIds } from '../../shared/modules/orchestration/networking/functions.bicep'
 
 @sealed()
@@ -13,6 +13,12 @@ type imageValidationPrivateDnsZoneResourceIdsType = {
   blob: string?
   websites: string?
   vault: string?
+}
+
+@sealed()
+type imageValidationPrivateEndpointSubnetResourceIdsType = {
+  storage: string?
+  functionApp: string?
 }
 
 @description('Optional. Shared infrastructure naming convention, matching other FederalAVD deployments.')
@@ -105,8 +111,8 @@ param functionAppNetworkingConfig functionAppPaasNetworkingType = {}
 @description('Optional. Independent networking for the new encryption Key Vault. Does not change the existing credentials vault. Defaults to private endpoints and disabled public access.')
 param keyVaultNetworkingConfig serviceNetworkingType = {}
 
-@description('Conditional. Existing sharedResources subnet for selected Storage, Function App and encryption-vault private endpoints. Independent of the VM and delegated outbound subnets.')
-param privateEndpointSubnetResourceIds sharedPrivateEndpointSubnetResourceIdsType = {}
+@description('Conditional. Existing storage and functionApp endpoint subnets, matching SQM. A new vault uses the storage endpoint subnet. Independent of the VM and delegated outbound subnets.')
+param privateEndpointSubnetResourceIds imageValidationPrivateEndpointSubnetResourceIdsType = {}
 
 @description('Optional. Blob, websites and vault private DNS zone IDs. Empty values require approved external DNS; unused zones are ignored.')
 param privateDnsZoneResourceIds imageValidationPrivateDnsZoneResourceIdsType = {}
@@ -140,7 +146,7 @@ param keyVaultName string = ''
 @minLength(1)
 param keyVaultResourceId string
 
-@description('Optional. Azure region for the resource group and Function infrastructure.')
+@description('Optional. Azure region for new resources and, when created, the resource group. Does not change an adopted group location.')
 param location string = deployment().location
 
 @description('Optional. Existing workspace ID. Nonempty enables Application Insights and FunctionAppLogs diagnostics.')
@@ -157,7 +163,10 @@ param privateLinkScopeResourceId string = ''
 @minLength(7)
 param privateIPAddress string
 
-@description('Required. Complete resource group name. The deployment manages this group.')
+@description('Optional. Create/manage the resource group, preserving the legacy default. False adopts an existing group without changing its location or tags.')
+param createResourceGroup bool = true
+
+@description('Required. Complete resource group name. Set createResourceGroup false to use an existing group without managing its metadata.')
 @minLength(1)
 @maxLength(90)
 param resourceGroupName string
@@ -258,13 +267,22 @@ var resolvedNetworking = resolveFunctionAppNetworking(functionAppNetworkingConfi
 var resolvedKeyVaultNetworking = resolvePaasNetworking({
   keyVault: reuseEncryptionKeyVault ? { publicNetworkAccess: 'Disabled', privateEndpoint: false } : keyVaultNetworkingConfig
 }, false, !reuseEncryptionKeyVault, false).keyVault
-var storageServiceEndpointSubnetResourceIds = resolvedNetworking.storage.publicNetworkAccess == 'EnabledWithRestrictions' && !resolvedNetworking.storage.privateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(serviceEndpointSubnetIds(resolvedNetworking.storage.serviceEndpointSubnetResourceIds), toLower(trim(functionAppDelegatedSubnetResourceId)))
+var storagePublicNetworkAccess = resolvedNetworking.storage.publicNetworkAccess == 'Disabled' && !resolvedNetworking.storage.privateEndpoint
+  ? fail('Runtime Storage with public access Disabled requires storage private endpoints.')
+  : resolvedNetworking.storage.publicNetworkAccess
+var storageServiceEndpointSubnetResourceIds = storagePublicNetworkAccess == 'EnabledWithRestrictions' && !resolvedNetworking.storage.privateEndpoint && !empty(trim(functionAppDelegatedSubnetResourceId)) && !contains(serviceEndpointSubnetIds(resolvedNetworking.storage.serviceEndpointSubnetResourceIds), toLower(trim(functionAppDelegatedSubnetResourceId)))
   ? fail('functionAppNetworkingConfig.storage.serviceEndpointSubnetResourceIds must include functionAppDelegatedSubnetResourceId when restricted runtime Storage has no private endpoint. Enable a compatible Storage service endpoint on that subnet before deployment.')
   : resolvedNetworking.storage.serviceEndpointSubnetResourceIds
-var integrationSubnetId = resolvedNetworking.storage.privateEndpoint && empty(trim(functionAppDelegatedSubnetResourceId))
-  ? fail('functionAppDelegatedSubnetResourceId is required to reach private runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
-  : functionAppDelegatedSubnetResourceId
-var sharedPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?sharedResources ?? '', resolvedNetworking.storage.privateEndpoint || resolvedNetworking.functionApp.privateEndpoint || resolvedKeyVaultNetworking.privateEndpoint, 'sharedResources')
+var functionAppServiceEndpointSubnetResourceIds = resolvedNetworking.functionApp.privateEndpoint && resolvedNetworking.functionApp.publicNetworkAccess == 'EnabledWithRestrictions' && !empty(resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds)
+  ? fail('Function App Microsoft.Web service-endpoint access restrictions cannot be combined with a Function App private endpoint.')
+  : resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
+var storagePrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?storage ?? '', resolvedNetworking.storage.privateEndpoint || resolvedKeyVaultNetworking.privateEndpoint, 'storage')
+var functionAppPrivateEndpointSubnetResourceId = requirePrivateEndpointSubnet(privateEndpointSubnetResourceIds.?functionApp ?? '', resolvedNetworking.functionApp.privateEndpoint, 'functionApp')
+var integrationSubnetId = (resolvedNetworking.storage.privateEndpoint || (storagePublicNetworkAccess == 'EnabledWithRestrictions' && !empty(storageServiceEndpointSubnetResourceIds))) && empty(trim(functionAppDelegatedSubnetResourceId))
+  ? fail('functionAppDelegatedSubnetResourceId is required to reach private or subnet-restricted runtime Storage. Private endpoint placement does not configure outbound VNet integration.')
+  : !empty(trim(functionAppDelegatedSubnetResourceId)) && contains(map([storagePrivateEndpointSubnetResourceId, functionAppPrivateEndpointSubnetResourceId], id => toLower(trim(id))), toLower(trim(functionAppDelegatedSubnetResourceId)))
+    ? fail('Function outbound integration must use a separate delegated subnet from all selected private endpoints.')
+    : functionAppDelegatedSubnetResourceId
 var blobDnsZoneId = resolvedNetworking.storage.privateEndpoint ? privateDnsZoneResourceIds.?blob ?? '' : ''
 var appDnsZoneId = resolvedNetworking.functionApp.privateEndpoint ? privateDnsZoneResourceIds.?websites ?? '' : ''
 var vaultDnsZoneId = resolvedKeyVaultNetworking.privateEndpoint ? privateDnsZoneResourceIds.?vault ?? '' : ''
@@ -281,7 +299,7 @@ var integrityMonitoringValidation = integrityMonitoring && (!secureBoot || !vTpm
   ? fail('Integrity monitoring requires Secure Boot and vTPM to be enabled.')
   : integrityMonitoring
 
-resource rg 'Microsoft.Resources/resourceGroups@2021-04-01' = {
+resource rg 'Microsoft.Resources/resourceGroups@2021-04-01' = if (createResourceGroup) {
   name: resourceGroupName
   location: location
   tags: tags[?'Microsoft.Resources/resourceGroups'] ?? {}
@@ -398,7 +416,7 @@ module keyVaultPrivateEndpoint '../../shared/modules/resourceModules/network/pri
     name: 'pe-${resolvedNames.keyVaultName}'
     privateDNSZoneIds: empty(vaultDnsZoneId) ? [] : [vaultDnsZoneId]
     privateLinkServiceId: keyVault!.outputs.resourceId
-    subnetResourceId: sharedPrivateEndpointSubnetResourceId
+    subnetResourceId: storagePrivateEndpointSubnetResourceId
     tags: tags[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
 }
@@ -604,18 +622,18 @@ module functionApp '../../shared/modules/orchestration/functionApp/functionApp.b
     keyManagementStorageAccounts: 'CustomerManagedHSM'
     location: location
     logAnalyticsWorkspaceResourceId: logAnalyticsWorkspaceResourceId
-    storagePublicNetworkAccess: resolvedNetworking.storage.publicNetworkAccess
+    storagePublicNetworkAccess: storagePublicNetworkAccess
     functionAppPublicNetworkAccess: resolvedNetworking.functionApp.publicNetworkAccess
     storagePermittedIPs: resolvedNetworking.storage.permittedIPs
     functionAppPermittedIPs: resolvedNetworking.functionApp.permittedIPs
     storageServiceEndpointSubnetResourceIds: storageServiceEndpointSubnetResourceIds
-    functionAppServiceEndpointSubnetResourceIds: resolvedNetworking.functionApp.serviceEndpointSubnetResourceIds
+    functionAppServiceEndpointSubnetResourceIds: functionAppServiceEndpointSubnetResourceIds
     storagePrivateEndpoint: resolvedNetworking.storage.privateEndpoint
     functionAppPrivateEndpoint: resolvedNetworking.functionApp.privateEndpoint
     privateEndpointNameConv: privateEndpointNaming.endpoint
     privateEndpointNICNameConv: privateEndpointNaming.nic
-    storagePrivateEndpointSubnetResourceId: resolvedNetworking.storage.privateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
-    functionAppPrivateEndpointSubnetResourceId: resolvedNetworking.functionApp.privateEndpoint ? sharedPrivateEndpointSubnetResourceId : ''
+    storagePrivateEndpointSubnetResourceId: resolvedNetworking.storage.privateEndpoint ? storagePrivateEndpointSubnetResourceId : ''
+    functionAppPrivateEndpointSubnetResourceId: functionAppPrivateEndpointSubnetResourceId
     privateLinkScopeResourceId: privateLinkScopeResourceId
     serverFarmId: empty(appServicePlanResourceId) ? serverFarm!.outputs.hostingPlanId : appServicePlanResourceId
     storageAccountName: resolvedNames.storageAccountName
