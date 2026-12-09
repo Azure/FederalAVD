@@ -16,9 +16,10 @@ Image Validation builds its own runtime settings; it does not expose naming
 conventions or an additional app-settings parameter.
 
 The [FSLogix Profile Management configuration reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
-covers `fileShareName` (compatibility default `profilecontainers`; set `profile-containers` explicitly for current host-pool shares). Set it through the Portal's
-**Script > Settings** or a deployment parameter to select one existing Azure Files
-share name across all configured subscriptions and storage accounts.
+covers explicit `storageTargets`: an account resource ID and exact share-name list
+per account. The **Cleanup Targets** grid supports several shares/accounts with one
+retention policy and schedule. No account discovery or default share is retained;
+see the add-on's breaking migration table before updating an existing timer.
 
 ---
 
@@ -219,11 +220,12 @@ use independent networking policies per service family. Each policy applies only
 to resources created by the deployment, not adopted resources, AVD connection/feed
 access, Recovery Services vaults, NetApp Files, or monitoring.
 
-FSLogix Profile Management retains its original `endpointType` (`private`, `service`,
-`public`), `subnetResourceId`, `functionAppDelegatedSubnetResourceId`, and
-`azureBlobPrivateDnsZoneResourceId` / `azureFunctionAppPrivateDnsZoneResourceId` /
-`azureKeyVaultPrivateDnsZoneResourceId` inputs. Its parent translates those inputs
-to the current shared modules. See its
+FSLogix Profile Management uses SQM-style `infrastructureNetworkingConfig`,
+independent `privateEndpointSubnetResourceIds.storage` / `.functionApp` / `.keyVault`,
+`privateDnsZoneResourceIds.blob` / `.websites` / `.vault`, and an independent
+`functionAppDelegatedSubnetResourceId`. `keyVaultNetworkingConfig` applies only
+to a new encryption vault; `encryptionKeyVaultResourceId` adopts an existing vault
+without changing its settings/networking. See its
 [networking and compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
 for mode-specific requirements and parameter-file migration.
 
@@ -770,11 +772,11 @@ loading; review the resulting selection and add any operator/recovery sources. T
 may be in other VNets. Advanced parameter files must explicitly include the outbound subnet
 when using subnet-restricted Storage without a private endpoint.
 
-FSLogix Profile Management and Image Validation are legacy-interface exceptions: their `service` mode
-explicitly passes both selected subnets to the shared runtime Storage and inbound
-Function App allowlists. Image Validation retains only its VM subnet in the
-encryption-vault allowlist. This does not authorize access to existing profile shares;
-their owner must allow the outbound integration subnet on each target account.
+Profile Management follows the explicit SQM allowlist model. Its existing target
+profile accounts remain independently owned: their owner must allow the outbound
+integration path on every target account. Image Validation remains a legacy-interface
+exception: its `service` mode passes both selected subnets to runtime Storage and
+Function inbound allowlists, and only its VM subnet to the encryption-vault allowlist.
 
 The disposable Host Pool PoC owns its new host subnet. When restricted storage is
 selected, it enables `Microsoft.Storage` on that new subnet, includes it in the

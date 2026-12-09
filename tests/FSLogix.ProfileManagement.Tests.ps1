@@ -50,16 +50,23 @@ BeforeAll {
     }
     function Set-TestDiscovery {
         param([string]$SubscriptionId = $script:firstSubscription, [string[]]$Accounts = @('profiles'))
-        $accountsUri = "https://management.azure.com/subscriptions/$SubscriptionId/providers/Microsoft.Storage/storageAccounts?api-version=2023-05-01"
-        $script:armPages[$accountsUri] = @{
-            value = @($Accounts | ForEach-Object {
+        $targets = @($script:configuredTargets | Where-Object { $_.storageAccountResourceId -notlike "/subscriptions/$SubscriptionId/*" })
+        $targets += @($Accounts | ForEach-Object {
                 $accountId = "/subscriptions/$SubscriptionId/resourceGroups/test/providers/Microsoft.Storage/storageAccounts/$_"
                 $script:armPages["https://management.azure.com$accountId/fileServices/default/shares?api-version=2023-05-01"] = @{
                     value = @(@{ name = 'profile-containers' })
                 }
-                @{ id = $accountId; name = $_; properties = @{ primaryEndpoints = @{ file = "https://$_.file.core.windows.net/" } } }
+                $script:armPages["https://management.azure.com$accountId`?api-version=2023-05-01"] =
+                    @{ id = $accountId; name = $_; properties = @{ primaryEndpoints = @{ file = "https://$_.file.core.windows.net/" } } }
+                @{ storageAccountResourceId = $accountId; fileShareNames = @('profile-containers') }
             })
-        }
+        $script:configuredTargets = $targets
+        $env:StorageTargets = ConvertTo-Json -InputObject @($targets) -Depth 10 -Compress
+    }
+    function Set-TestTargetShares {
+        param([object[]]$Names)
+        $script:configuredTargets[0].fileShareNames = $Names
+        $env:StorageTargets = ConvertTo-Json -InputObject @($script:configuredTargets) -Depth 10 -Compress
     }
     function New-TestHttpFailure {
         param([int]$Status, [string]$Code = '')
@@ -69,7 +76,7 @@ BeforeAll {
         [Microsoft.PowerShell.Commands.HttpResponseException]::new("Simulated HTTP $Status $Code", $response)
     }
     $originalEnvironment = @{}
-    foreach ($name in @('Cloud', 'SubscriptionIds', 'DeleteOlderThanDays', 'FileShareName')) {
+    foreach ($name in @('Cloud', 'StorageTargets', 'DeleteOlderThanDays')) {
         $originalEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
     }
 }
@@ -91,9 +98,8 @@ Describe 'FSLogix profile cleanup regression coverage' {
         $StorageAudience = 'https://storage.azure.com/'
         $cutoff = [DateTimeOffset]'2026-01-01T00:00:00Z'
         $env:Cloud = 'AzureCloud'
-        $env:SubscriptionIds = $script:firstSubscription
+        $script:configuredTargets = @()
         $env:DeleteOlderThanDays = '60'
-        $env:FileShareName = 'profile-containers'
         Mock Get-ManagedIdentityToken { 'test-token' }
         Mock Write-Information {
             param($MessageData)
@@ -259,7 +265,6 @@ Describe 'FSLogix profile cleanup regression coverage' {
     }
 
     It 'cleans only profile-containers across accounts and subscriptions while skipping Office, legacy, and nonmatching shares' {
-        $env:SubscriptionIds = "$script:firstSubscription,$script:secondSubscription"
         Set-TestDiscovery -Accounts @('profiles', 'secondary', 'office', 'legacy', 'nonmatching')
         Set-TestDiscovery -SubscriptionId $script:secondSubscription -Accounts @('other', 'excluded')
         $excludedShares = @('office-containers', 'profilecontainers', 'profile-containers-old', 'prefix-profile-containers', 'Profile-Containers', 'unrelated')
@@ -304,7 +309,7 @@ Describe 'FSLogix profile cleanup regression coverage' {
         )
         $skipped = @($script:records | Where-Object EventType -eq AccountSkipped)
         $skipped.StorageAccount | Should -Be @('office', 'legacy', 'nonmatching', 'excluded')
-        @($skipped | Where-Object Message -ne "No 'profile-containers' share").Count | Should -Be 0
+        @($skipped | Where-Object Message -ne 'None of the configured shares exists: profile-containers').Count | Should -Be 0
         @($script:records | Where-Object EventType -eq SubscriptionCompleted).Count | Should -Be 2
         @($script:records | Where-Object EventType -eq RunCompleted).Count | Should -Be 1
     }
@@ -315,7 +320,6 @@ Describe 'FSLogix profile cleanup regression coverage' {
         @{ Operation = 'preview listing'; Method = 'Get'; Preview = $true }
     ) {
         param($Operation, $Method, $Preview)
-        $env:SubscriptionIds = "$script:firstSubscription,$script:secondSubscription"
         Set-TestDiscovery -Accounts @('denied', 'profiles')
         Set-TestDiscovery -SubscriptionId $script:secondSubscription -Accounts @('other')
         foreach ($account in @('denied', 'profiles', 'other')) {
@@ -415,9 +419,10 @@ Describe 'FSLogix profile cleanup regression coverage' {
         @($script:records | Where-Object EventType -eq AccountSkipped).Count | Should -Be 0
     }
 
-    It 'validates the entire subscription list before any discovery or deletion' {
-        $env:SubscriptionIds = "$script:firstSubscription,not-a-guid"
-        { Invoke-TestCleanupRun } | Should -Throw '*Invalid subscription GUID*'
+    It 'validates every target before any discovery or deletion' {
+        $targets = @($script:configuredTargets) + @(@{ storageAccountResourceId = '/subscriptions/not-a-guid'; fileShareNames = @('profiles') })
+        $env:StorageTargets = ConvertTo-Json -InputObject $targets -Depth 10 -Compress
+        { Invoke-TestCleanupRun } | Should -Throw '*Invalid storageAccountResourceId*'
         Should -Invoke Invoke-RestMethod -Times 0
         Should -Invoke Invoke-WebRequest -Times 0
         @($script:records | Where-Object EventType -eq RunFailed).Count | Should -Be 1
@@ -428,7 +433,7 @@ Describe 'FSLogix profile cleanup regression coverage' {
         @{ ShareName = 'profilecontainers' }
     ) {
         param($ShareName)
-        $env:FileShareName = $ShareName
+        Set-TestTargetShares @($ShareName)
         $script:testShare = "https://profiles.file.core.windows.net/$ShareName"
         $sharesUri = "https://management.azure.com/subscriptions/$script:firstSubscription/resourceGroups/test/providers/Microsoft.Storage/storageAccounts/profiles/fileServices/default/shares?api-version=2023-05-01"
         $script:armPages[$sharesUri].value = @(
@@ -448,10 +453,10 @@ Describe 'FSLogix profile cleanup regression coverage' {
     }
 
     It 'skips accounts without the configured share instead of falling back to profilecontainers' {
-        $env:FileShareName = 'custom-profiles'
+        Set-TestTargetShares @('custom-profiles')
         Invoke-TestCleanupRun
         Should -Invoke Invoke-WebRequest -Times 0
-        ($script:records | Where-Object EventType -eq AccountSkipped).Message | Should -Be "No 'custom-profiles' share"
+        ($script:records | Where-Object EventType -eq AccountSkipped).Message | Should -Be 'None of the configured shares exists: custom-profiles'
         @($script:records | Where-Object EventType -eq RunCompleted).Count | Should -Be 1
     }
 
@@ -468,38 +473,125 @@ Describe 'FSLogix profile cleanup regression coverage' {
         @{ Kind = 'trailing newline'; Name = "profiles`n" }
     ) {
         param($Kind, $Name)
-        $env:FileShareName = $Name
-        { Invoke-TestCleanupRun } | Should -Throw '*FileShareName must*'
+        Set-TestTargetShares @($Name)
+        { Invoke-TestCleanupRun } | Should -Throw '*fileShareNames must*'
         Should -Invoke Invoke-RestMethod -Times 0
         Should -Invoke Invoke-WebRequest -Times 0
         @($script:records | Where-Object EventType -eq RunFailed).Count | Should -Be 1
     }
 
-    It 'trims and deduplicates subscription IDs before discovering shares' {
-        $env:SubscriptionIds = " $script:firstSubscription ,$script:firstSubscription"
+    It 'normalizes account IDs and deduplicates exact share names without subscription-wide discovery' {
+        $script:configuredTargets[0].storageAccountResourceId = " $($script:configuredTargets[0].storageAccountResourceId.ToUpperInvariant()) "
+        Set-TestTargetShares @('profile-containers', 'profile-containers')
         Set-TestListing
         Invoke-TestCleanupRun
         @($script:records | Where-Object EventType -eq SubscriptionStarted).Count | Should -Be 1
-        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri -match '/providers/Microsoft\.Storage/storageAccounts\?' }
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri -match '/storageaccounts/profiles\?' }
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly -ParameterFilter { $Uri -match '/providers/Microsoft\.Storage/storageAccounts\?' }
     }
 
     Describe 'FSLogix profile share deployment contract' {
-        It 'passes the Portal share name through the deployment parameter to the Function App setting' {
+        It 'passes explicit Portal account/share targets to the Function App without legacy discovery inputs' {
             $addonPath = Join-Path $repoRoot 'deployments\add-ons\fslogixProfileManagement'
             $template = Get-Content -LiteralPath (Join-Path $addonPath 'main.json') -Raw | ConvertFrom-Json
             $form = Get-Content -LiteralPath (Join-Path $addonPath 'uiFormDefinition.json') -Raw | ConvertFrom-Json
-            $settings = ($form.view.properties.steps | Where-Object name -eq script).elements |
-                Where-Object name -eq settings
-            $control = $settings.elements | Where-Object name -eq fileShareName
-            $control.defaultValue | Should -Be $template.parameters.fileShareName.defaultValue
-            $template.parameters.fileShareName.defaultValue | Should -Be 'profilecontainers'
-            $form.view.outputs.parameters.fileShareName | Should -Be "[steps('script').settings.fileShareName]"
+            $control = ($form.view.properties.steps | Where-Object name -eq cleanup).elements |
+                Where-Object name -eq targets
+            $control.type | Should -Be Microsoft.Common.EditableGrid
+            $form.view.outputs.parameters.storageTargets | Should -Match "steps\('cleanup'\)\.targets"
             $module = $template.resources.functionApp
-            ($module.properties.parameters.functionAppAppSettings.value | Where-Object name -eq FileShareName).value |
-                Should -Be "[parameters('fileShareName')]"
+            ($module.properties.parameters.functionAppAppSettings.value | Where-Object name -eq StorageTargets).value |
+                Should -Be "[string(variables('normalizedTargets'))]"
             foreach ($name in $form.view.outputs.parameters.PSObject.Properties.Name) {
                 $template.parameters.PSObject.Properties.Name | Should -Contain $name
             }
+        }
+
+        It 'processes multiple approved shares without touching neighboring shares (preview=<Preview>)' -ForEach @(
+            @{ Preview = $false }; @{ Preview = $true }
+        ) {
+            Set-TestDiscovery -Accounts @('profiles','secondary')
+            $script:configuredTargets[0].fileShareNames = @('profile-containers','archive-profiles','missing-share')
+            $script:configuredTargets[1].fileShareNames = @('custom-profiles')
+            $env:StorageTargets = ConvertTo-Json -InputObject $script:configuredTargets -Depth 10 -Compress
+            foreach ($target in $script:configuredTargets) {
+                $id = $target.storageAccountResourceId
+                $script:armPages["https://management.azure.com$id/fileServices/default/shares?api-version=2023-05-01"].value =
+                    @('profile-containers','archive-profiles','custom-profiles','office-containers') | ForEach-Object { @{name=$_} }
+            }
+            foreach ($share in @(
+                'https://profiles.file.core.windows.net/profile-containers',
+                'https://profiles.file.core.windows.net/archive-profiles',
+                'https://secondary.file.core.windows.net/custom-profiles'
+            )) { Set-TestListing -Share $share -Entries (New-TestFile) }
+            Invoke-TestCleanupRun -WhatIf:$Preview
+            $completed = @($script:records | Where-Object EventType -eq ShareCleanupCompleted)
+            $completed.ShareName | Should -Be @('profile-containers','archive-profiles','custom-profiles')
+            @($script:records | Where-Object EventType -eq ShareSkipped).Count | Should -Be 1
+            @($script:requests | Where-Object { $_ -like '*office-containers*' }).Count | Should -Be 0
+            Should -Invoke Invoke-RestMethod -Times 0 -ParameterFilter { $Uri -match '/storageAccounts\?' }
+            if ($Preview) {
+                Should -Invoke Invoke-WebRequest -Times 0 -ParameterFilter { $Method -eq 'Delete' }
+                Should -Invoke Invoke-RestMethod -Times 0 -ParameterFilter { $Uri -like 'https://graph.microsoft.com/*' }
+            }
+        }
+
+        It 'fails closed for malformed target configuration: <Kind>' -ForEach @(
+            @{ Kind = 'missing'; Json = '' }
+            @{ Kind = 'object instead of array'; Json = '{}' }
+            @{ Kind = 'empty array'; Json = '[]' }
+            @{ Kind = 'invalid JSON'; Json = '[invalid' }
+            @{ Kind = 'unknown fields'; Json = '[{"storageAccountResourceId":"invalid","fileShareNames":["profiles"],"wildcard":true}]' }
+        ) {
+            $env:StorageTargets = $Json
+            { Invoke-TestCleanupRun } | Should -Throw
+            Should -Invoke Invoke-RestMethod -Times 0
+            Should -Invoke Get-ManagedIdentityToken -Times 0
+            Should -Invoke Invoke-WebRequest -Times 0
+        }
+
+        It 'rejects duplicate account entries instead of running the same deletion scope twice' {
+            $env:StorageTargets = ConvertTo-Json -InputObject @($script:configuredTargets[0],$script:configuredTargets[0]) -Depth 10 -Compress
+            { Invoke-TestCleanupRun } | Should -Throw '*Duplicate storage account*'
+            Should -Invoke Invoke-RestMethod -Times 0
+            Should -Invoke Get-ManagedIdentityToken -Times 0
+        }
+
+        It 'validates every share list before any token or cleanup request: <Kind>' -ForEach @(
+            @{ Kind = 'missing'; Names = $null }; @{ Kind = 'empty'; Names = @() }
+            @{ Kind = 'scalar'; Names = 'profile-containers' }; @{ Kind = 'wildcard'; Names = @('*') }
+            @{ Kind = 'short'; Names = @('ab') }; @{ Kind = 'uppercase'; Names = @('Profiles') }
+            @{ Kind = 'invalid later name'; Names = @('profile-containers','bad--share') }
+            @{ Kind = 'long'; Names = @('a' * 64) }
+        ) {
+            $script:configuredTargets[0].fileShareNames = $Names
+            $env:StorageTargets = ConvertTo-Json -InputObject $script:configuredTargets -Depth 10 -Compress
+            { Invoke-TestCleanupRun } | Should -Throw '*fileShareNames*'
+            Should -Invoke Get-ManagedIdentityToken -Times 0
+            Should -Invoke Invoke-RestMethod -Times 0
+            Should -Invoke Invoke-WebRequest -Times 0
+        }
+
+        It 'rejects an invalid later account before processing the valid first account' {
+            $invalid = @{storageAccountResourceId='/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/test/providers/Microsoft.Storage/storageAccounts/profiles'; fileShareNames=@('profile-containers')}
+            $env:StorageTargets = ConvertTo-Json -InputObject @($script:configuredTargets[0],$invalid) -Depth 10 -Compress
+            { Invoke-TestCleanupRun } | Should -Throw '*Invalid storageAccountResourceId*'
+            Should -Invoke Get-ManagedIdentityToken -Times 0
+            Should -Invoke Invoke-RestMethod -Times 0
+            Should -Invoke Invoke-WebRequest -Times 0
+        }
+
+        It 'skips remaining configured shares in an account after a 403 but processes the next account' {
+            Set-TestDiscovery -Accounts @('profiles','secondary')
+            $script:configuredTargets[0].fileShareNames = @('profile-containers','archive-profiles')
+            $env:StorageTargets = ConvertTo-Json -InputObject $script:configuredTargets -Depth 10 -Compress
+            $id = $script:configuredTargets[0].storageAccountResourceId
+            $script:armPages["https://management.azure.com$id/fileServices/default/shares?api-version=2023-05-01"].value += @{name='archive-profiles'}
+            $script:httpFailures["Get $script:testShare`?restype=directory&comp=list&include=Timestamps"] = New-TestHttpFailure 403
+            Set-TestListing -Share 'https://secondary.file.core.windows.net/profile-containers'
+            Invoke-TestCleanupRun
+            @($script:requests | Where-Object { $_ -like '*archive-profiles*' }).Count | Should -Be 0
+            ($script:records | Where-Object EventType -eq ShareCleanupCompleted).StorageAccount | Should -Be secondary
         }
 
         It 'selects resource-group tags from the TagsByResource map and supports omitted tags' {

@@ -1,213 +1,235 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
-    $addonPath = Join-Path $repoRoot 'deployments\add-ons\fslogixProfileManagement'
-    $source = Get-Content -LiteralPath (Join-Path $addonPath 'main.bicep') -Raw
-    $template = Get-Content -LiteralPath (Join-Path $addonPath 'main.json') -Raw | ConvertFrom-Json
-    $form = Get-Content -LiteralPath (Join-Path $addonPath 'uiFormDefinition.json') -Raw | ConvertFrom-Json
-    $appStep = $form.view.properties.steps | Where-Object name -eq functionApp
-    $network = $appStep.elements | Where-Object name -eq networkSettings
-    $dns = $appStep.elements | Where-Object name -eq privateDnsZones
-    $clientSubnet = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/clients'
-    $integrationSubnet = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/integration'
-    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+    $addon = Join-Path $repoRoot 'deployments\add-ons\fslogixProfileManagement'
+    $source = Get-Content (Join-Path $addon 'main.bicep') -Raw
+    $template = Get-Content (Join-Path $addon 'main.json') -Raw | ConvertFrom-Json
+    $form = Get-Content (Join-Path $addon 'uiFormDefinition.json') -Raw | ConvertFrom-Json
     . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
-
-    function New-ProfileFormFixture([string]$Mode) {
-        @{
-            functionApp = @{
-                general = @{ existingAppServicePlan = $false; appServicePlanSku = 'P0v3'; schedule = '0 0 21 * * *'; timeZone = 'UTC' }
-                networkSettings = @{
-                    networkAccess = $Mode
-                    subnet = $clientSubnet
-                    delegatedSubnet = $integrationSubnet
-                    virtualNetwork = @{ id = '/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet' }
-                    subnetsApi = @{ value = @() }
-                }
-                privateDnsZones = @{
-                    azureBlobs = '/dns/blob'
-                    azureFunctions = '/dns/websites'
-                    keyVault = '/dns/vault'
-                    subscription = @{ subscriptionId = 'a' }
-                    privateDnsZonesApi = @{ value = @() }
-                }
-                monitoring = @{ enableMonitoring = 'enabled'; workspace = @{ id = '/workspace' }; privateLinkScope = @{ id = '/scope' } }
-            }
-            script = @{ settings = @{ days = 60; fileShareName = 'my-profiles'; subscriptions = @('11111111-1111-1111-1111-111111111111') } }
-            namingAndTags = @{
-                naming = @{
-                    applicationInsights = 'appi-fpm'; appServicePlan = 'asp-fpm'; functionApp = 'fa-fpm'
-                    keyVault = 'kv-fpm'; resourceGroup = 'rg-fpm'; storage = 'stfpm'; userAssignedIdentity = 'id-fpm'
-                }
-                tagsSection = @{ tags = @{} }
-            }
-        }
+    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+    $account = '/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/profiles/providers/Microsoft.Storage/storageAccounts/profiles'
+    $subnetRoot = '/subscriptions/a/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/vnet/subnets'
+    $targets = @(@{ storageAccountResourceId = $account; fileShareNames = @('profile-containers', 'custom-profiles') })
+    $fixture = Join-Path $TestDrive 'deployments\add-ons\fslogixProfileManagement\vectors.bicep'
+    New-Item -ItemType Directory -Path (Split-Path $fixture -Parent) -Force | Out-Null
+    foreach ($relative in @(
+        'deployments\shared\data\resourceAbbreviations.json', 'deployments\shared\data\locations.json',
+        'deployments\shared\modules\orchestration\naming\naming.bicep', 'deployments\shared\modules\orchestration\naming\internal.bicep',
+        'deployments\shared\modules\orchestration\networking\scenarios.bicep', 'deployments\shared\modules\orchestration\networking\functions.bicep'
+    )) {
+        $destination = Join-Path $TestDrive $relative
+        New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force | Out-Null
+        Copy-Item (Join-Path $repoRoot $relative) $destination
     }
-
-    function Invoke-ProfileNetworking([string]$Mode, [hashtable]$Overrides = @{}) {
+    function Invoke-ProfileVectors([hashtable]$Overrides = @{}, [string]$Cloud = 'AzureCloud') {
         $local = ($source -split '(?m)^resource rg ')[0].Replace("targetScope = 'subscription'", "targetScope = 'local'")
-        $local = [regex]::Replace($local, '(?m)^param (\w+) (string|array)\r?$', {
-            param($match)
-            $value = if ($match.Groups[2].Value -eq 'array') { "['11111111-1111-1111-1111-111111111111']" } else { "'test'" }
-            "param $($match.Groups[1].Value) $($match.Groups[2].Value) = $value"
-        })
+        $local = $local.Replace('deployment().location', "'eastus'").Replace('subscription().subscriptionId', "'11111111-1111-1111-1111-111111111111'").Replace('environment().name', "'$Cloud'")
         $values = @{
-            endpointType = $Mode; location = 'usgovvirginia'; subnetResourceId = $clientSubnet; functionAppDelegatedSubnetResourceId = $integrationSubnet
-            azureBlobPrivateDnsZoneResourceId = '/dns/blob'; azureFunctionAppPrivateDnsZoneResourceId = '/dns/websites'
-            azureKeyVaultPrivateDnsZoneResourceId = '/dns/vault'
+            functionAppResourceGroupName = 'rg-fpm'; storageTargets = $targets
+            functionAppDelegatedSubnetResourceId = "$subnetRoot/outbound"
+            privateEndpointSubnetResourceIds = @{ storage = "$subnetRoot/storage"; functionApp = "$subnetRoot/inbound"; keyVault = "$subnetRoot/vault" }
         }
         foreach ($name in $Overrides.Keys) { $values[$name] = $Overrides[$name] }
         foreach ($name in $values.Keys) {
-            $local = [regex]::Replace($local, "(?m)^param $name string[^\r\n]*", "param $name string = '$($values[$name])'")
+            $value = if ($values[$name] -is [string]) { "'$($values[$name].Replace("'", "''"))'" }
+                else { "json('$((ConvertTo-Json -InputObject $values[$name] -Depth 20 -Compress).Replace("'", "''"))')" }
+            $local = [regex]::Replace($local, "(?m)^(param $name \w+(?:\[\])?)[^\r\n]*", "`${1} = $value")
         }
         $local = [regex]::Replace($local, '(?m)^param ', "#disable-next-line no-unused-params`nparam ")
-        $fixture = Join-Path $TestDrive 'profile-networking.bicep'
         [IO.File]::WriteAllText($fixture, $local + @"
 
 output encodedResults string = base64(string({
-  publicAccess: publicNetworkAccess
-  subnetIds: permittedSubnetIds
-  endpointSubnet: subnetResourceId
-  integrationSubnet: integrationSubnetId
+  names: resolvedNames
+  targets: normalizedTargets
+  shares: targetShares
+  network: resolvedNetworking
+  storageAccess: storagePublicNetworkAccess
+  storageSubnets: storageServiceEndpointSubnetResourceIds
+  appSubnets: functionAppServiceEndpointSubnetResourceIds
+  vault: resolvedKeyVaultNetworking
+  vaultAccess: vaultAccess
+  endpoints: [storageEndpointSubnetId, appEndpointSubnetId, vaultEndpointSubnetId]
+  outbound: integrationSubnetId
   dns: [blobDnsZoneId, appDnsZoneId, vaultDnsZoneId]
-  fileShareName: fileShareName
+  endpointPattern: naming.privateEndpointNameConv
 }))
 "@)
         Invoke-TestNamingVectors -TemplateFile $fixture
     }
+    function New-ProfileFormFixture {
+        @{
+            basics = @{ scope = @{ resourceGroup = 'rg-fpm'; subscription = @{ subscriptionId = 'a' }; location = @{ name = 'eastus' } } }
+            functionApp = @{
+                general = @{ existingAppServicePlan = $false; appServicePlanSku = 'P0v3'; schedule = '0 0 21 * * *'; timeZone = 'UTC' }
+                encryption = @{ vaultMode = 'New'; existingVault = @{ id = '/subscriptions/a/resourceGroups/shared/providers/Microsoft.KeyVault/vaults/existing' } }
+                monitoring = @{ enableMonitoring = 'disabled' }
+            }
+            cleanup = @{ targets = @(@{ storageAccountResourceId = $account; fileShareNames = 'profile-containers,custom-profiles' }); days = 60 }
+            networking = @{
+                enablePublicAccess = $false; enableVnetIntegration = $true
+                inboundAccess = @{ enablePrivateEndpoint = $true; enablePrivateDNSIntegration = $false; privateEndpointSubnet = @{ id = "$subnetRoot/inbound" } }
+                outboundAccess = @{ functionAppOutboundSubnet = "$subnetRoot/outbound" }
+                storageServiceEndpointAccess = @{ scenario = 'Private'; enablePrivateDNSIntegration = $false; privateEndpointSubnet = @{ id = "$subnetRoot/storage" } }
+                keyVaultServiceEndpointAccess = @{ scenario = 'Private'; privateEndpointSubnet = @{ id = "$subnetRoot/vault" }; privateDnsZone = '/dns/vault' }
+            }
+            advanced = @{ infrastructureNaming = @{ enableCustomNames = $false; enableCustomAbbreviations = $false }; tagsSection = @{ tags = @{} } }
+        }
+    }
 }
 
-Describe 'FSLogix Profile Management legacy Portal compatibility' {
-    It 'retains the original steps, sections, and topology selector' {
-        @($form.view.properties.steps.name) | Should -Be @('basics', 'functionApp', 'script', 'namingAndTags')
-        @($appStep.elements.name) | Should -Be @('general', 'networkSettings', 'privateDnsZones', 'monitoring')
-        $network.label | Should -Be 'Network Settings'
-        $control = $network.elements | Where-Object name -eq networkAccess
-        $control.type | Should -Be 'Microsoft.Common.OptionsGroup'
-        @($control.constraints.allowedValues.value) | Should -Be @('private', 'service', 'public')
-        $control.defaultValue | Should -Be 'Disable public access and use private access'
-    }
-
-    It 'retains exactly the original 24 parent parameter names' {
-        $expected = @(
-            'applicationInsightsName', 'appServicePlanName', 'appServicePlanResourceId', 'appServicePlanSku'
-            'azureBlobPrivateDnsZoneResourceId', 'azureFunctionAppPrivateDnsZoneResourceId', 'azureKeyVaultPrivateDnsZoneResourceId'
-            'deleteOlderThanDays', 'endpointType', 'fileShareName', 'functionAppDelegatedSubnetResourceId', 'functionAppName'
-            'keyVaultName', 'location', 'logAnalyticsWorkspaceResourceId', 'privateLinkScopeResourceId', 'resourceGroupName'
-            'schedule', 'storageAccountName', 'subnetResourceId', 'subscriptionIds', 'tags', 'timeZone', 'userAssignedIdentityName'
-        )
-        @($template.parameters.PSObject.Properties.Name | Sort-Object) | Should -Be @($expected | Sort-Object)
-        $template.parameters.endpointType.defaultValue | Should -Be 'private'
-        @($template.parameters.endpointType.allowedValues | Sort-Object) | Should -Be @('private', 'public', 'service')
-    }
-
-    It 'emits compatible names, types, and selected subnet/DNS values for <Mode>' -ForEach @(
-        @{ Mode = 'private' }; @{ Mode = 'service' }; @{ Mode = 'public' }
+Describe 'FSLogix Profile Management shared deployment contract' {
+    It 'generates valid infrastructure names in <Cloud>' -ForEach @(
+        @{ Cloud = 'AzureCloud'; Region = 'eastus' }; @{ Cloud = 'AzureUSGovernment'; Region = 'usgovvirginia' }
+        @{ Cloud = 'USSec'; Region = 'usseceast' }; @{ Cloud = 'USNat'; Region = 'usnatnorth' }
     ) {
-        $fixture = New-ProfileFormFixture $Mode
-        $outputs = @{}
+        $r = Invoke-ProfileVectors @{ location = $Region } $Cloud
+        $r.names.value.functionAppName | Should -Match '^fa-avd-rg-fpm-fpm-'
+        $r.names.value.storageAccountName | Should -Match '^[a-z0-9]{3,24}$'
+        $r.names.value.keyVaultName.Length | Should -BeLessOrEqual 24
+        $r.endpointPattern.value | Should -Match 'VNETID'
+        @($r.shares.value).Count | Should -Be 2
+    }
+
+    It 'honors complete overrides and adopts existing plan/vault names' {
+        $r = Invoke-ProfileVectors @{
+            functionAppNameOverride = 'fa-retained'; storageAccountNameOverride = 'stretained'
+            storageEncryptionIdentityNameOverride = 'id-retained'; applicationInsightsNameOverride = 'appi-retained'
+            existingAppServicePlanResourceId = '/subscriptions/a/resourceGroups/plans/providers/Microsoft.Web/serverfarms/asp-adopted'
+            encryptionKeyVaultResourceId = '/subscriptions/a/resourceGroups/keys/providers/Microsoft.KeyVault/vaults/kv-adopted'
+            keyVaultNameOverride = 'ignored'; appServicePlanNameOverride = 'ignored'
+        }
+        $r.names.value.functionAppName | Should -Be 'fa-retained'
+        $r.names.value.storageAccountName | Should -Be 'stretained'
+        $r.names.value.storageEncryptionIdentityName | Should -Be 'id-retained'
+        $r.names.value.applicationInsightsName | Should -Be 'appi-retained'
+        $r.names.value.appServicePlanName | Should -Be 'asp-adopted'
+        $r.names.value.keyVaultName | Should -Be 'kv-adopted'
+        $r.vault.value.privateEndpoint | Should -BeFalse
+    }
+
+    It 'defaults independently to private endpoints without guessing placement or firewall rules' {
+        $r = Invoke-ProfileVectors
+        foreach ($service in @($r.network.value.storage,$r.network.value.functionApp,$r.vault.value)) {
+            $service.publicNetworkAccess | Should -Be Disabled
+            $service.privateEndpoint | Should -BeTrue
+            @($service.serviceEndpointSubnetResourceIds).Count | Should -Be 0
+        }
+        @($r.endpoints.value) | Should -Be @("$subnetRoot/storage","$subnetRoot/inbound","$subnetRoot/vault")
+        $r.outbound.value | Should -Be "$subnetRoot/outbound"
+    }
+
+    It 'requires explicit placement for each selected endpoint' -ForEach @(
+        @{ Family = 'storage' }; @{ Family = 'functionApp' }; @{ Family = 'keyVault' }
+    ) {
+        $subnets = @{ storage = "$subnetRoot/storage"; functionApp = "$subnetRoot/inbound"; keyVault = "$subnetRoot/vault" }
+        $subnets.Remove($Family)
+        { Invoke-ProfileVectors @{ privateEndpointSubnetResourceIds = $subnets } } | Should -Throw "*privateEndpointSubnetResourceIds.$Family*"
+    }
+
+    It 'requires outbound integration and rejects endpoint/integration subnet reuse' {
+        { Invoke-ProfileVectors @{ functionAppDelegatedSubnetResourceId = '' } } | Should -Throw '*functionAppDelegatedSubnetResourceId*'
+        { Invoke-ProfileVectors @{ functionAppDelegatedSubnetResourceId = "$subnetRoot/storage" } } | Should -Throw '*separate delegated subnet*'
+    }
+
+    It 'supports public deployment with an adopted vault and ignores stale vault settings' {
+        $r = Invoke-ProfileVectors @{
+            infrastructureNetworkingConfig = @{ publicNetworkAccess = 'Enabled'; privateEndpoint = $false }
+            encryptionKeyVaultResourceId = '/subscriptions/a/resourceGroups/shared/providers/Microsoft.KeyVault/vaults/existing'
+            keyVaultNetworkingConfig = @{ serviceEndpointSubnetResourceIds = @('invalid-stale-subnet') }
+            functionAppDelegatedSubnetResourceId = ''; privateEndpointSubnetResourceIds = @{}
+            privateDnsZoneResourceIds = @{ vault = '/ignored/vault' }
+        }
+        @($r.endpoints.value) | Should -Be @('','','')
+        @($r.dns.value) | Should -Be @('','','')
+    }
+
+    It 'requires the outbound subnet in restricted runtime Storage rules' {
+        { Invoke-ProfileVectors @{
+            infrastructureNetworkingConfig = @{ storage = @{ publicNetworkAccess = 'EnabledWithRestrictions'; privateEndpoint = $false; permittedIPs = @('203.0.113.1') } }
+        } } | Should -Throw '*must*include functionAppDelegatedSubnetResourceId*'
+    }
+
+    It 'rejects Function private endpoints combined with service-endpoint inbound rules' {
+        { Invoke-ProfileVectors @{
+            infrastructureNetworkingConfig = @{ functionApp = @{ publicNetworkAccess = 'EnabledWithRestrictions'; privateEndpoint = $true; serviceEndpointSubnetResourceIds = @("$subnetRoot/client") } }
+        } } | Should -Throw '*cannot be*combined*'
+    }
+
+    It 'rejects duplicate account targets before emitting assignments' {
+        { Invoke-ProfileVectors @{ storageTargets = @($targets[0],$targets[0]) } } | Should -Throw '*Duplicate storage*account*'
+    }
+
+    It 'maps typed Portal outputs, explicit targets and hidden naming values' {
+        $fixture = New-ProfileFormFixture
         foreach ($output in $form.view.outputs.parameters.PSObject.Properties) {
-            $value = Invoke-CuiExpression $output.Value $fixture
-            $outputs[$output.Name] = $value
             $parameter = $template.parameters.($output.Name)
             $parameter | Should -Not -BeNullOrEmpty
+            $value = Invoke-CuiExpression $output.Value $fixture
+            while ($parameter.'$ref') { $parameter = $template.definitions.(($parameter.'$ref' -split '/')[-1]) }
             switch ($parameter.type) {
                 string { $value | Should -BeOfType ([string]) }
                 int { $value | Should -BeOfType ([int]) }
                 array { ($value -is [array]) | Should -BeTrue }
-                object { ($value -is [System.Collections.IDictionary]) | Should -BeTrue }
-                default { throw "Unexpected parameter type: $($parameter.type)" }
+                object { ($value -is [Collections.IDictionary]) | Should -BeTrue }
+                default { throw "Unexpected type for $($output.Name): $($parameter.type)" }
             }
         }
-        foreach ($parameter in $template.parameters.PSObject.Properties) {
-            if ($null -eq $parameter.Value.PSObject.Properties['defaultValue']) {
-                $outputs.ContainsKey($parameter.Name) | Should -BeTrue
-            }
+        $outputTargets = Invoke-CuiExpression $form.view.outputs.parameters.storageTargets $fixture -PortalLambdaScope
+        $outputTargets[0].fileShareNames | Should -Be @('profile-containers','custom-profiles')
+        foreach ($name in @('functionAppNameOverride','storageAccountNameOverride','keyVaultNameOverride')) {
+            Invoke-CuiExpression $form.view.outputs.parameters.$name $fixture | Should -Be ''
         }
-        $outputs.endpointType | Should -Be $Mode
-        $outputs.subnetResourceId | Should -Be $(if ($Mode -eq 'public') { '' } else { $clientSubnet })
-        $outputs.functionAppDelegatedSubnetResourceId | Should -Be $(if ($Mode -eq 'public') { '' } else { $integrationSubnet })
-        foreach ($entry in @{ azureBlobPrivateDnsZoneResourceId = '/dns/blob'; azureFunctionAppPrivateDnsZoneResourceId = '/dns/websites'; azureKeyVaultPrivateDnsZoneResourceId = '/dns/vault' }.GetEnumerator()) {
-            $outputs[$entry.Key] | Should -Be $(if ($Mode -eq 'private') { $entry.Value } else { '' })
-        }
-        $outputs.fileShareName | Should -Be 'my-profiles'
+        $fixture.functionApp.encryption.vaultMode = 'Existing'
+        $config = Invoke-CuiExpression $form.view.outputs.parameters.keyVaultNetworkingConfig $fixture
+        $config.Count | Should -Be 0
+        $endpoints = Invoke-CuiExpression $form.view.outputs.parameters.privateEndpointSubnetResourceIds $fixture
+        $endpoints.keyVault | Should -Be ''
+        $endpoints.storage | Should -Be "$subnetRoot/storage"
+        $endpoints.functionApp | Should -Be "$subnetRoot/inbound"
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'subscriptionIds'
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'fileShareName'
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'endpointType'
     }
 
-    It 'preserves delegated-subnet filtering and DNS label defaults when inventory loads' {
-        $fixture = New-ProfileFormFixture private
-        $fixture.functionApp.networkSettings.subnetsApi.value = @(
-            @{ name = 'clients'; id = $clientSubnet; properties = @{ delegations = @() } }
-            @{ name = 'integration'; id = $integrationSubnet; properties = @{ delegations = @(
-                @{ properties = @{ serviceName = 'unrelated' } }
-                @{ properties = @{ serviceName = 'MICROSOFT.WEB/SERVERFARMS' } }
-            ) } }
-        )
-        $delegated = $network.elements | Where-Object name -eq delegatedSubnet
-        @(Invoke-CuiExpression $delegated.constraints.allowedValues $fixture -PortalLambdaScope).value | Should -Be $integrationSubnet
-        foreach ($entry in @{ azureBlobs = 'privatelink.blob.core.windows.net'; azureFunctions = 'privatelink.azurewebsites.net'; keyVault = 'privatelink.vaultcore.azure.net' }.GetEnumerator()) {
-            $control = $dns.elements | Where-Object name -eq $entry.Key
-            $fixture.functionApp.privateDnsZones.privateDnsZonesApi.value = @(@{ name = $entry.Value; id = "/subscriptions/a/resourceGroups/rg/providers/Microsoft.Network/privateDnsZones/$($entry.Value)" })
-            (Invoke-CuiExpression $control.defaultValue $fixture -PortalLambdaScope) | Should -Be $entry.Value
-            @(Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope).label | Should -Contain $entry.Value
-        }
-    }
-}
-
-Describe 'FSLogix Profile Management current backend adapters' {
-    It 'maps <Mode> to the original public-access policy and service subnet rules' -ForEach @(
-        @{ Mode = 'private'; Policy = 'Disabled'; Subnets = 0 }
-        @{ Mode = 'service'; Policy = 'EnabledWithRestrictions'; Subnets = 2 }
-        @{ Mode = 'public'; Policy = 'Enabled'; Subnets = 0 }
-    ) {
-        $result = Invoke-ProfileNetworking $Mode
-        $result.publicAccess.value | Should -Be $Policy
-        @($result.subnetIds.value).Count | Should -Be $Subnets
-        if ($Mode -eq 'service') {
-            @($result.subnetIds.value) | Should -Be @($clientSubnet, $integrationSubnet)
-        }
-        $result.fileShareName.value | Should -Be 'profilecontainers'
+    It 'scopes Reader to accounts and file-data permissions to selected shares, never subscriptions' {
+        $reader = $template.resources.roleAssignmentReader.properties.template.resources.roleAssignment
+        $reader.scope | Should -Match "resourceId\('Microsoft.Storage/storageAccounts'"
+        $data = $template.resources.roleAssignmentStorageFileDataPrivilegedContributor.properties.template.resources.roleAssignment
+        $data.scope | Should -Match 'Microsoft.Storage/storageAccounts/fileServices/shares'
+        $template.resources.function.dependsOn | Should -Contain 'roleAssignmentReader'
+        $template.resources.function.dependsOn | Should -Contain 'roleAssignmentStorageFileDataPrivilegedContributor'
+        ($template.resources.functionApp.properties.parameters.functionAppAppSettings.value | Where-Object name -eq StorageTargets).value |
+            Should -Be "[string(variables('normalizedTargets'))]"
     }
 
-    It 'rejects incomplete <Mode> topology: <Name>' -ForEach @(
-        @{ Mode = 'private'; Name = 'functionAppDelegatedSubnetResourceId' }
-        @{ Mode = 'service'; Name = 'functionAppDelegatedSubnetResourceId' }
-        @{ Mode = 'private'; Name = 'azureBlobPrivateDnsZoneResourceId' }
-        @{ Mode = 'private'; Name = 'azureFunctionAppPrivateDnsZoneResourceId' }
-        @{ Mode = 'private'; Name = 'azureKeyVaultPrivateDnsZoneResourceId' }
-    ) {
-        { Invoke-ProfileNetworking $Mode @{ $Name = '' } } | Should -Throw "*$Name*"
+    It 'keeps vault-only private and restricted selections usable without outbound integration' {
+        $fixture = New-ProfileFormFixture
+        $fixture.networking.enableVnetIntegration = $false
+        $network = $form.view.properties.steps | Where-Object name -eq networking
+        $selection = $network.elements | Where-Object name -eq virtualNetworkSelection
+        Invoke-CuiExpression $selection.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $selection.elements[0].visible $fixture | Should -BeTrue
+        Invoke-CuiExpression ($network.elements | Where-Object name -eq virtualNetworksApi).condition $fixture | Should -BeTrue
+        $fixture.networking.keyVaultServiceEndpointAccess.scenario = 'Restricted'
+        Invoke-CuiExpression ($network.elements | Where-Object name -eq serviceEndpointVirtualNetworksApi).condition $fixture | Should -BeTrue
+        $fixture.functionApp.encryption.vaultMode = 'Existing'
+        Invoke-CuiExpression $selection.visible $fixture | Should -BeFalse
+        Invoke-CuiExpression ($network.elements | Where-Object name -eq serviceEndpointVirtualNetworksApi).condition $fixture | Should -BeFalse
     }
 
-    It 'allows public deployments without subnets or private DNS' {
-        $result = Invoke-ProfileNetworking public @{
-            subnetResourceId = ''; functionAppDelegatedSubnetResourceId = ''; azureBlobPrivateDnsZoneResourceId = ''
-            azureFunctionAppPrivateDnsZoneResourceId = ''; azureKeyVaultPrivateDnsZoneResourceId = ''
+    It 'gates network APIs on cold load and inventories only delegated outbound candidates' {
+        $network = $form.view.properties.steps | Where-Object name -eq networking
+        foreach ($name in @('virtualNetworksApi','serviceEndpointVirtualNetworksApi','subnetsApi')) {
+            Invoke-CuiExpression ($network.elements | Where-Object name -eq $name).condition @{} | Should -BeFalse
         }
-        $result.publicAccess.value | Should -Be 'Enabled'
-        $result.endpointSubnet.value | Should -Be ''
-        $result.integrationSubnet.value | Should -Be ''
-        @($result.subnetIds.value).Count | Should -Be 0
-    }
-
-    It 'passes legacy topology into the unchanged current module inputs and keeps CMK sequencing' {
-        $call = $template.resources.functionApp.properties
-        foreach ($family in @('storage', 'functionApp')) {
-            $call.parameters.("${family}PublicNetworkAccess").value | Should -Be "[variables('publicNetworkAccess')]"
-            $call.parameters.("${family}PrivateEndpoint").value | Should -Be "[equals(parameters('endpointType'), 'private')]"
-            $call.parameters.("${family}PrivateEndpointSubnetResourceId").value | Should -Be "[parameters('subnetResourceId')]"
-            $call.parameters.("${family}ServiceEndpointSubnetResourceIds").value | Should -Be "[variables('permittedSubnetIds')]"
-        }
-        $call.parameters.blobPrivateDnsZoneResourceId.value | Should -Be "[variables('blobDnsZoneId')]"
-        $call.parameters.websitesPrivateDnsZoneResourceId.value | Should -Be "[variables('appDnsZoneId')]"
-        $call.parameters.functionAppDelegatedSubnetResourceId.value | Should -Be "[variables('integrationSubnetId')]"
-        $template.resources.keyVaultPrivateEndpoint.condition | Should -Be "[equals(parameters('endpointType'), 'private')]"
-        $template.resources.keyVaultPrivateEndpoint.properties.parameters.subnetResourceId.value | Should -Be "[parameters('subnetResourceId')]"
-        $template.resources.keyVault.properties.parameters.networkAcls | Should -Match "parameters\('subnetResourceId'\)"
-        $template.resources.functionApp.dependsOn | Should -Contain 'keys'
-        $source | Should -Match 'orchestration/functionApp/functionApp.bicep'
-        $source | Should -Match 'resourceModules/web/serverfarms/deploy.bicep'
-        $source | Should -Match 'resourceModules/web/sites/functions/deploy.bicep'
-        foreach ($name in $call.parameters.PSObject.Properties.Name) {
-            $call.template.parameters.PSObject.Properties.Name | Should -Contain $name
-        }
+        $fixture = New-ProfileFormFixture
+        $fixture.networking.subnetsApi = @{ value = @(
+            @{ name='none'; id='none'; properties=@{} }
+            @{ name='other'; id='other'; properties=@{delegations=@(@{properties=@{serviceName='Microsoft.Sql/managedInstances'}})} }
+            @{ name='web'; id='web'; properties=@{delegations=@(@{properties=@{serviceName='Microsoft.Sql/managedInstances'}},@{properties=@{serviceName='microsoft.web/SERVERFARMS'}})} }
+        ) }
+        $control = ($network.elements | Where-Object name -eq outboundAccess).elements | Where-Object name -eq functionAppOutboundSubnet
+        $options = Invoke-CuiExpression $control.constraints.allowedValues $fixture -PortalLambdaScope
+        @($options).Count | Should -Be 1
+        $options[0].value | Should -Be web
     }
 }

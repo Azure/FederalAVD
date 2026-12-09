@@ -565,13 +565,17 @@ FSLogix Storage retains opt-in Office/performance overrides. Hidden overrides mu
 emitted values or effective SKU/quota validation. These form-only selectors do not change ARM defaults.
 Detail settings stay within the existing tabs; the Form View schema does not support step visibility.
 
-FSLogix Profile Management preserves its pre-networking-refactor Portal layout and
-24-parameter interface for existing operators. Its entry template translates the
-single `endpointType`, common subnet and `azure*` DNS inputs into the current shared
-Function App modules; shared/backend contracts remain unchanged. Service mode
-explicitly preserves the original two-subnet runtime Storage/app allowlists at
-this compatibility boundary, rather than adding topology inference back to shared
-modules. See the [add-on compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
+FSLogix Profile Management is an independently deployable shared service with
+explicit account/share targets, account-scoped metadata Reader, and share-scoped
+privileged data permissions. Partition deployments by cloud/tenant, network trust
+boundary, owner, retention policy, and maintenance window rather than requiring
+one instance per host pool. It is timestamp-based, not host-pool session-aware;
+overlapping cleanup ownership is unsupported. Infrastructure naming and independent
+Storage/Function inbound, outbound integration, and new-vault policies follow SQM/SHR.
+Existing target storage and adopted encryption-vault networking remain owner-managed.
+The former subscription discovery and single-share/topology interface requires an
+explicit breaking migration, including operator cleanup of old broad RBAC/timers.
+See the [add-on configuration and migration reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
 
 Image Validation follows the same compatibility boundary: its original Portal form
 and 43 parent parameters are restored, including `endpointType`, `subnetResourceId`

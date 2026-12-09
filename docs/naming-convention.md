@@ -787,15 +787,21 @@ resource-group name, which in turn changes its scope hash.
 
 ## Add-on naming
 
-Host-pool-specific add-ons are deployed **after** the host pool exists. Storage Quota Manager can be deployed independently. Session Host Replacer and Storage Quota Manager accept the same `namingConvention`, `identifier`, and `namingResourceTypeCodes` parameters as the host pool; SQM does not read or require a host-pool association.
+Host-pool-specific add-ons are deployed **after** the host pool exists. Storage Quota Manager and FSLogix Profile Management can be deployed independently. Both accept the same `namingConvention`, `identifier`, and `namingResourceTypeCodes` parameters as Session Host Replacer and the host pool, without requiring a host-pool association.
 
 ### Portal deployments
 
-For host-pool-specific add-ons, the *Advanced* step pre-populates naming from `hpNamingConvention` and `hpIdentifier` tags. If the host pool tag is absent, override fields let you provide explicit names. SQM instead uses the shared default convention, with independent identifier, abbreviation, and resource-name override controls.
+For host-pool-specific add-ons, the *Advanced* step pre-populates naming from `hpNamingConvention` and `hpIdentifier` tags. If the host pool tag is absent, override fields let you provide explicit names. SQM and Profile Management instead use the shared default convention, with independent identifier, abbreviation, and resource-name override controls.
 
 ### Parameter file / CLI deployments
 
 For host-pool-specific add-ons, pass the same `namingConvention` object and `identifier` used in the host pool deployment. For SQM, supply the convention and identifier appropriate to the shared Function App infrastructure. Omit `namingConvention` to use shared CAF-aligned defaults; SQM's empty identifier defaults to its Function App resource group name.
+
+Profile Management appends `fpm` to the identifier (or its Function App resource
+group when empty), with short purposes for length-constrained companion resources.
+It exposes `generatedNames`; existing plan/vault IDs take precedence over their
+name overrides. Preserve existing names explicitly when migrating: generation
+does not rename or automatically adopt resources.
 
 ### Override parameters
 
@@ -806,6 +812,7 @@ When the convention-derived names need fine-tuning, each add-on exposes per-reso
 | Session Host Replacer | `functionAppNameOverride`, `storageAccountNameOverride`, `storageEncryptionIdentityNameOverride`, `appServicePlanNameOverride`, `virtualMachineNameConv`, `virtualMachineDiskNameConv`, `virtualMachineNicNameConv`, `availabilitySetNameConv` |
 | Session Hosts | `virtualMachineNameConv`, `virtualMachineDiskNameConv`, `virtualMachineNicNameConv`, `availabilitySetNameConv` |
 | Storage Quota Manager | `functionAppNameOverride`, `storageAccountNameOverride`, `storageEncryptionIdentityNameOverride`, `appServicePlanNameOverride` |
+| FSLogix Profile Management | `functionAppNameOverride`, `storageAccountNameOverride`, `storageEncryptionIdentityNameOverride`, `appServicePlanNameOverride`, `applicationInsightsNameOverride`, `keyVaultNameOverride` |
 
 ---
 
