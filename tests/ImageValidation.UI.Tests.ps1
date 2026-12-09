@@ -23,7 +23,7 @@ Describe 'Image validation Portal form' {
                 ($form.view.outputs.parameters.PSObject.Properties.Name -contains $parameter.Name) | Should -Be $true
             }
         }
-        ($form.view.properties.steps.name -join ',') | Should -Be 'basics,virtualMachine,functionApp,namingAndTags'
+        ($form.view.properties.steps.name -join ',') | Should -Be 'basics,virtualMachine,functionApp,networking,namingAndTags'
     }
 
     It 'binds the selected gallery version, VM networking, and integrity monitoring' {
@@ -31,7 +31,7 @@ Describe 'Image validation Portal form' {
         $outputs.imageVersionResourceId |
             Should -Be "[first(map(steps('virtualMachine').image.versionsApi.transformed.list, (item) => item.value))]"
         $outputs.keyVaultResourceId | Should -Be "[steps('virtualMachine').credentials.keyVault.id]"
-        $outputs.subnetResourceId | Should -Be "[steps('virtualMachine').network.subnet]"
+        $outputs.virtualMachineSubnetResourceId | Should -Be "[steps('virtualMachine').network.subnet]"
         $outputs.privateIPAddress | Should -Be "[steps('virtualMachine').network.privateIPAddress]"
         $outputs.virtualMachineSize | Should -Be "[steps('virtualMachine').general.size]"
         $outputs.integrityMonitoring |
@@ -43,7 +43,7 @@ Describe 'Image validation Portal form' {
     It 'clears new-plan inputs for an existing plan without submitting an invalid SKU' {
         $outputs = $form.view.outputs.parameters
         $outputs.appServicePlanName |
-            Should -Be "[if(steps('functionApp').general.existingAppServicePlan, '', steps('namingAndTags').naming.appServicePlan)]"
+            Should -Be "[if(and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(steps('functionApp').general.existingAppServicePlan)), coalesce(steps('namingAndTags').infrastructureNaming.appServicePlanNameOverride, ''), '')]"
         $outputs.appServicePlanResourceId |
             Should -Be "[if(steps('functionApp').general.existingAppServicePlan, steps('functionApp').general.appServicePlan.id, '')]"
         $outputs.appServicePlanSku |
@@ -51,36 +51,63 @@ Describe 'Image validation Portal form' {
         ($template.parameters.appServicePlanSku.allowedValues -contains 'P0v3') | Should -Be $true
     }
 
-    It 'retains the original topology selector, outbound integration and private DNS bindings' {
-        $network = $steps.functionApp.elements | Where-Object name -eq 'networkSettings'
-        $control = $network.elements | Where-Object name -eq 'networkAccess'
-        ($control.constraints.allowedValues.value -join ',') | Should -Be 'private,service,public'
-        $control.defaultValue | Should -Be 'Disable public access and use private access'
-        $form.view.outputs.parameters.endpointType | Should -Be "[steps('functionApp').networkSettings.networkAccess]"
-        $integration = $network.elements | Where-Object name -eq 'delegatedSubnet'
-        $integration.visible | Should -Be "[not(equals(steps('functionApp').networkSettings.networkAccess, 'public'))]"
-        $integration.constraints.allowedValues | Should -Match 'microsoft.web/serverfarms'
-        $form.view.outputs.parameters.functionAppDelegatedSubnetResourceId |
-            Should -Be "[if(not(equals(steps('functionApp').networkSettings.networkAccess, 'public')), steps('functionApp').networkSettings.delegatedSubnet, '')]"
-        ($form.view.outputs.parameters.PSObject.Properties.Name -contains 'privateEndpointSubnetResourceId') | Should -Be $false
-        foreach ($binding in @(
-            @{ Parameter = 'azureBlobPrivateDnsZoneResourceId'; Control = 'azureBlobs' }
-            @{ Parameter = 'azureFunctionAppPrivateDnsZoneResourceId'; Control = 'azureFunctions' }
-            @{ Parameter = 'azureKeyVaultPrivateDnsZoneResourceId'; Control = 'keyVault' }
+    It 'uses current SQM networking controls in the same order without another global selector' {
+        @($steps.networking.elements.name) | Should -Be @(
+            'enablePublicAccess','enableVnetIntegration','virtualNetworksApi','virtualNetworkSelection','subnetsApi',
+            'inboundAccess','outboundAccess','serviceEndpointVirtualNetworksApi','storageServiceEndpointAccess'
+        )
+        foreach ($item in @(
+            @{Name='enablePublicAccess';Label='Enable public access';Default=$false}
+            @{Name='enableVnetIntegration';Label='Enable virtual network integration';Default=$true}
         )) {
-            $form.view.outputs.parameters.($binding.Parameter) |
-                Should -Be "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.$($binding.Control), '')]"
+            $control = $steps.networking.elements | Where-Object name -eq $item.Name
+            $control.type | Should -Be Microsoft.Common.CheckBox
+            $control.label | Should -Be $item.Label
+            $control.defaultValue | Should -Be $item.Default
         }
+        $inbound = $steps.networking.elements | Where-Object name -eq inboundAccess
+        $inbound.label | Should -Be 'Inbound Access'
+        @($inbound.elements.name) | Should -Be @(
+            'restrictPublicAccess','publicAccessWarning','functionAppServiceEndpointSubnets','inventoryPageWarning',
+            'enablePrivateEndpoint','privateEndpointSubnet','enablePrivateDNSIntegration','externalDnsInfo',
+            'privateDnsSubscription','privateDnsZonesApi','websitesPrivateDnsZone'
+        )
+        $outbound = $steps.networking.elements | Where-Object name -eq outboundAccess
+        $outbound.label | Should -Be 'Outbound Access'
+        @($outbound.elements.name) | Should -Be @('functionAppOutboundSubnet','outboundConnectivityInfo')
+        $integration = $outbound.elements | Where-Object name -eq functionAppOutboundSubnet
+        $integration.constraints.allowedValues | Should -Match 'microsoft.web/serverfarms'
+        $storage = $steps.networking.elements | Where-Object name -eq storageServiceEndpointAccess
+        $storage.label | Should -Be 'Connected Storage Network Access'
+        @($storage.elements.name) | Should -Be @(
+            'scenario','integrationDisabledInfo','storagePublicWarning','privateEndpointSubnet',
+            'enablePrivateDNSIntegration','externalDnsInfo','privateDnsSubscription','subscriptionInventoryPageWarning',
+            'privateDnsZonesApi','blobPrivateDnsZone','inventoryStatus','inventoryPageWarning',
+            'noEligibleSubnetsInfo','storageServiceEndpointSubnets','emptyAllowlistWarning',
+            'outboundSubnetWarning','vaultPrivateDnsZone'
+        )
+        foreach ($control in @(
+            ($inbound.elements | Where-Object name -eq enablePrivateEndpoint)
+            ($inbound.elements | Where-Object name -eq enablePrivateDNSIntegration)
+            ($storage.elements | Where-Object name -eq enablePrivateDNSIntegration)
+        )) {
+            $control.type | Should -Be Microsoft.Common.CheckBox
+            $control.defaultValue | Should -BeTrue
+        }
+        $steps.networking.elements.name | Should -Not -Contain paasConnectivity
+        $steps.networking.elements.name | Should -Not -Contain keyVaultServiceEndpointAccess
+        $form.view.outputs.parameters.privateEndpointSubnetResourceIds | Should -Not -Match "steps\('virtualMachine'\)"
+        $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'endpointType'
     }
 
-    It 'clears disabled monitoring outputs and gates private monitoring on private topology' {
+    It 'clears disabled monitoring outputs independently of service networking' {
         $form.view.outputs.parameters.logAnalyticsWorkspaceResourceId |
             Should -Be "[if(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), steps('functionApp').monitoring.workspace.id, '')]"
         $form.view.outputs.parameters.privateLinkScopeResourceId |
-            Should -Be "[if(and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private')), steps('functionApp').monitoring.privateLinkScope.id, '')]"
+            Should -Be "[if(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), coalesce(steps('functionApp').monitoring.privateLinkScope.id, ''), '')]"
         $monitoring = $steps.functionApp.elements | Where-Object name -eq 'monitoring'
         ($monitoring.elements | Where-Object name -eq 'privateLinkScope').visible |
-            Should -Be "[and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private'))]"
+            Should -Be "[equals(steps('functionApp').monitoring.enableMonitoring, 'enabled')]"
     }
 
     It 'aligns artifact grid columns with the shared customization type and clears disabled customizations' {
@@ -102,28 +129,62 @@ Describe 'Image validation Portal form' {
         }
     }
 
-    It 'passes explicit names and resource-type tags rather than generated-name inputs' {
-        $naming = $steps.namingAndTags.elements | Where-Object name -eq 'naming'
-        foreach ($binding in @(
-            @{ Parameter = 'resourceGroupName'; Control = 'resourceGroup' }
-            @{ Parameter = 'functionAppName'; Control = 'functionApp' }
-            @{ Parameter = 'storageAccountName'; Control = 'storage' }
-            @{ Parameter = 'applicationInsightsName'; Control = 'applicationInsights' }
-            @{ Parameter = 'keyVaultName'; Control = 'keyVault' }
-            @{ Parameter = 'userAssignedIdentityName'; Control = 'userAssignedIdentity' }
-            @{ Parameter = 'virtualMachineName'; Control = 'virtualMachine' }
-            @{ Parameter = 'diskName'; Control = 'disk' }
-            @{ Parameter = 'networkInterfaceName'; Control = 'networkInterface' }
-            @{ Parameter = 'templateSpecName'; Control = 'templateSpec' }
-        )) {
-            $form.view.outputs.parameters.($binding.Parameter) |
-                Should -Be "[steps('namingAndTags').naming.$($binding.Control)]"
-            ($naming.elements.name -contains $binding.Control) | Should -Be $true
+    It 'centralizes all resource names under Tags + Naming while retaining optional overrides' {
+        $naming = $steps.namingAndTags.elements | Where-Object name -eq 'infrastructureNaming'
+        foreach ($toggle in @('enableCustomNames', 'enableCustomAbbreviations')) {
+            $control = $naming.elements | Where-Object name -eq $toggle
+            $control.type | Should -Be 'Microsoft.Common.CheckBox'
+            $control.PSObject.Properties.Name | Should -Not -Contain 'defaultValue'
         }
+        foreach ($parameter in @(
+            'functionAppName', 'storageAccountName', 'applicationInsightsName',
+            'userAssignedIdentityName', 'diskName', 'networkInterfaceName', 'templateSpecName'
+        )) {
+            $control = $naming.elements | Where-Object name -eq "${parameter}Override"
+            $control.constraints.required | Should -BeFalse
+            $control.defaultValue | Should -Be ''
+            $control.visible | Should -Be "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]"
+            $form.view.outputs.parameters.$parameter |
+                Should -Be "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.${parameter}Override, ''), '')]"
+        }
+        $form.view.outputs.parameters.resourceGroupName | Should -Be "[steps('basics').scope.resourceGroup.value.name]"
+        $steps.namingAndTags.label | Should -Be 'Tags + Naming'
+        $names = $steps.namingAndTags.elements | Where-Object name -eq validationNames
+        $names.elements.name | Should -Contain virtualMachine
+        $names.elements.name | Should -Contain diskEncryptionSet
+        $form.view.outputs.parameters.virtualMachineName | Should -Be "[steps('namingAndTags').validationNames.virtualMachine]"
+        foreach ($parameter in $template.parameters.PSObject.Properties | Where-Object Name -Match 'Name$') {
+            if ($parameter.Name -eq 'resourceGroupName') { continue }
+            $form.view.outputs.parameters.($parameter.Name) | Should -Match "steps\('namingAndTags'\)" -Because "$($parameter.Name) must be discoverable in the naming step"
+        }
+        $form.view.outputs.parameters.identifier | Should -Be "[coalesce(steps('namingAndTags').infrastructureNaming.identifier, '')]"
         $tags = ($steps.namingAndTags.elements | Where-Object name -eq 'tagsSection').elements |
             Where-Object name -eq 'tags'
         $tags.type | Should -Be 'Microsoft.Common.TagsByResource'
         $form.view.outputs.parameters.tags | Should -Be "[steps('namingAndTags').tagsSection.tags]"
+    }
+
+    It 'offers an existing or new group in the selected subscription without changing deployment scope' {
+        $scope = $steps.basics.elements | Where-Object name -eq scope
+        $picker = $scope.elements | Where-Object name -eq resourceGroup
+        $picker.type | Should -Be 'Microsoft.Common.ResourceGroupSelector'
+        $picker.allowedMode | Should -Be Both
+        $picker.scope.subscriptionId | Should -Be "[steps('basics').scope.subscription.subscriptionId]"
+        $picker.constraints.validations[0].isValid |
+            Should -Be "[not(empty(steps('basics').scope.resourceGroup.value.name))]"
+        $form.view.outputs.kind | Should -Be Subscription
+        $form.view.outputs.parameters.createResourceGroup |
+            Should -Be "[equals(steps('basics').scope.resourceGroup.mode, 'New')]"
+    }
+
+    It 'gates name availability requests on explicit nonempty overrides and supplies nonempty API paths' {
+        $apis = $steps.namingAndTags.elements | Where-Object type -eq 'Microsoft.Solutions.ArmApiControl'
+        @($apis).Count | Should -Be 6
+        foreach ($api in $apis) {
+            $api.condition | Should -Match "equals\(steps\('namingAndTags'\)\.infrastructureNaming\.enableCustomNames, true\)"
+            $api.condition | Should -Match 'not\(empty\('
+            $api.request.path | Should -Match '^\[concat\('
+        }
     }
 
     It 'accepts six-field schedules and app-setting references with the current default' {

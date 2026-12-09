@@ -573,13 +573,26 @@ explicitly preserves the original two-subnet runtime Storage/app allowlists at
 this compatibility boundary, rather than adding topology inference back to shared
 modules. See the [add-on compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
 
-Image Validation follows the same compatibility boundary: its original Portal form
-and 43 parent parameters are restored, including `endpointType`, `subnetResourceId`
-and the three `azure*` DNS inputs. The VM subnet also hosts private endpoints in
-private mode. Service mode explicitly passes the VM and integration subnets to
-runtime Storage/app rules, while the encryption vault retains only the VM subnet.
-Only the entry point adapts these inputs; shared modules and timer behavior remain
-unchanged. See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+Image Validation instead follows SQM's independent service-policy model:
+`functionAppNetworkingConfig` controls runtime Storage and Function inbound access,
+and `keyVaultNetworkingConfig` controls the new encryption vault. All default to
+disabled public access and private endpoints. The Portal copies SQM's public-access
+and VNet-integration checkboxes and Inbound, Outbound, and Connected Storage controls,
+adding only vault DNS. A new vault follows Connected Storage; restricted Storage
+subnets must also have `Microsoft.KeyVault` service endpoints. The required VM subnet,
+Storage/vault and Function endpoint slots, outbound integration, and allowlists have separate
+ownership; no VM or integration subnet is automatically added to firewall rules.
+The existing credentials vault and shared modules/timer are unchanged. This
+intentionally replaces the legacy combined networking inputs; see its
+[breaking migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+Image Validation can also adopt an encryption vault through
+`encryptionKeyVaultResourceId`. Adoption owns only solution keys/rotation and
+key-scoped encryption role assignments, including the optional disk encryption
+set's key access in the vault's owning subscription/resource group. It does not
+manage adopted vault settings, firewall, endpoints, or DNS; these are prerequisites.
+An adopted vault suppresses new-vault naming and network controls and never adds
+an endpoint-placement requirement. See the
+[vault reuse contract](../deployments/add-ons/imageValidation/README.md#encryption-vault-creation-or-reuse).
 
 Image Management uses resource-specific flat networking names and retains CLI defaults, while its
 Portal form keeps Private as the default and emits explicit public-access policy.
@@ -1337,6 +1350,20 @@ the existing host pool's `hpNamingConvention` and `hpIdentifier` tags rather tha
 component order from the resource name. Storage Quota Manager is independent of host pools:
 its form uses shared CAF-aligned defaults and explicit naming controls. Its identifier defaults
 to the Function App resource group name, and it adds no automatic host-pool parent tags.
+
+Image Validation uses the same shared infrastructure naming and opt-in Tags + Naming
+form controls without a host-pool dependency. Its identifier defaults to the explicit
+deployment resource group and appends `imgv` for per-app resources; its encryption
+vault and hosting plan use the shorter `imgv` purpose. The VM name stays explicit,
+with default disk/NIC names derived from it. Existing name parameters are complete
+overrides, not renamed inputs. See its
+[naming and redeployment boundary](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+Its Portal resource-group selector supports both new and existing groups without
+changing subscription deployment scope. Existing selection skips the group
+create/update operation, preserving its location and tags independently of the
+resource region. Parameter-file callers opt into that boundary with
+`createResourceGroup: false`; omission retains legacy create/update behavior.
+See [resource-group ownership](../deployments/add-ons/imageValidation/README.md#resource-group-ownership).
 
 ### Implementation location
 

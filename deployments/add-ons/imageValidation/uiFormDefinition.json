@@ -63,7 +63,7 @@
                   "name": "location",
                   "type": "Microsoft.Common.LocationSelector",
                   "label": "Region",
-                  "toolTip": "Region for the resource group and function app infrastructure. Verify Windows Dedicated plan and PowerShell runtime availability in this cloud and region.",
+                  "toolTip": "Region for new resources and, when creating one, the resource group. An existing resource group keeps its location. Verify Windows Dedicated plan and PowerShell runtime availability in this cloud and region.",
                   "resourceTypes": [
                     "Microsoft.Authorization/roleAssignments",
                     "Microsoft.Compute/diskAccesses",
@@ -87,8 +87,41 @@
                     "subscriptionId": "[steps('basics').scope.subscription.subscriptionId]"
                   },
                   "visible": true
+                },
+                {
+                  "name": "resourceGroup",
+                  "type": "Microsoft.Common.ResourceGroupSelector",
+                  "allowedMode": "Both",
+                  "scope": {
+                    "subscriptionId": "[steps('basics').scope.subscription.subscriptionId]"
+                  },
+                  "constraints": {
+                    "validations": [
+                      {
+                        "isValid": "[not(empty(steps('basics').scope.resourceGroup.value.name))]",
+                        "message": "Select an existing resource group or create a new one."
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "existingResourceGroupInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(not(empty(steps('basics').scope.resourceGroup.value.name)), not(equals(steps('basics').scope.resourceGroup.mode, 'New')))]",
+                  "options": {
+                    "style": "Info",
+                    "text": "An existing resource group keeps its location and tags. Region selects the location for the new Image Validation resources. Resource-group tag entries apply only when creating a group."
+                  }
                 }
               ]
+            },
+            {
+              "name": "subscriptionsApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "GET",
+                "path": "/subscriptions?api-version=2022-12-01"
+              }
             }
           ]
         },
@@ -282,7 +315,7 @@
                   "defaultValue": "",
                   "toolTip": "Select the subnet for the validation VM.",
                   "constraints": {
-                    "allowedValues": "[map(filter(steps('virtualMachine').network.subnetsApi.value, (item) => and(empty(item.properties.delegations), not(contains(item.name, 'Bastion')), not(contains(item.name, 'Firewall')))), (item) => parse(concat('{\"label\":\"', item.name, '\",\"value\":\"', item.id, '\"}')))]",
+                    "allowedValues": "[map(filter(steps('virtualMachine').network.subnetsApi.value, (item) => and(empty(item.properties.delegations), not(contains(toLower(item.name), 'bastion')), not(contains(toLower(item.name), 'firewall')), not(equals(toLower(item.name), 'gatewaysubnet')), not(equals(toLower(item.name), 'routeserversubnet')))), (item) => parse(concat('{\"label\":\"', item.name, '\",\"value\":\"', item.id, '\"}')))]",
                     "required": true
                   }
                 },
@@ -801,138 +834,60 @@
               ]
             },
             {
-              "name": "networkSettings",
+              "name": "encryption",
               "type": "Microsoft.Common.Section",
-              "label": "Network Settings",
+              "label": "Encryption Key Vault",
               "elements": [
                 {
-                  "name": "overview",
-                  "type": "Microsoft.Common.TextBlock",
-                  "options": {
-                    "text": "The network settings defined here are used to configure the remainder of the service or private endpoint configurations if selected. All endpoints will be deployed to the virtual machine subnet picked in the previous step."
-                  }
-                },
-                {
-                  "name": "networkAccess",
+                  "name": "vaultMode",
                   "type": "Microsoft.Common.OptionsGroup",
-                  "label": "Network access",
-                  "defaultValue": "Disable public access and use private access",
+                  "label": "Encryption vault",
+                  "defaultValue": "Create new",
                   "constraints": {
                     "required": true,
                     "allowedValues": [
                       {
-                        "label": "Disable public access and use private access",
-                        "value": "private"
+                        "label": "Create new",
+                        "value": "New"
                       },
                       {
-                        "label": "Enable public access from selected virtual networks and IP addresses",
-                        "value": "service"
-                      },
-                      {
-                        "label": "Enable public access from all networks",
-                        "value": "public"
+                        "label": "Use existing",
+                        "value": "Existing"
                       }
                     ]
                   }
                 },
                 {
-                  "name": "virtualNetwork",
+                  "name": "existingVault",
                   "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Virtual Network",
-                  "visible": "[not(equals(steps('functionApp').networkSettings.networkAccess, 'public'))]",
-                  "resourceType": "Microsoft.Network/virtualNetworks",
+                  "label": "Existing encryption Key Vault",
+                  "resourceType": "Microsoft.KeyVault/vaults",
                   "scope": {
-                    "location": "[steps('basics').scope.location.name]",
-                    "subscriptionId": "[steps('basics').scope.subscription.subscriptionId]"
+                    "location": "[steps('basics').scope.location.name]"
                   },
+                  "visible": "[equals(steps('functionApp').encryption.vaultMode, 'Existing')]",
                   "constraints": {
-                    "required": true
+                    "required": "[equals(steps('functionApp').encryption.vaultMode, 'Existing')]"
+                  },
+                  "toolTip": "Select an existing Premium vault in the workload region and tenant. RBAC, soft delete, purge protection, and compatible encryption-service connectivity must already be configured."
+                },
+                {
+                  "name": "reuseInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[equals(steps('functionApp').encryption.vaultMode, 'Existing')]",
+                  "options": {
+                    "style": "Info",
+                    "text": "Select a Premium, RBAC-enabled vault in the workload region and tenant with soft delete, purge protection, and working encryption-service connectivity. Reuse creates solution encryption keys and key-scoped role assignments, but does not change vault settings, firewall rules, private endpoints, or DNS. The deployment principal needs permission to create keys and role assignments in the selected vault. Use solution-unique key names to avoid changing keys owned by other deployments. The VM credentials vault remains a separate selection."
                   }
                 },
                 {
-                  "name": "subnetsApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[not(equals(steps('functionApp').networkSettings.networkAccess, 'public'))]",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat(steps('functionApp').networkSettings.virtualNetwork.id, '/subnets?api-version=2022-05-01')]"
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "newVaultNetworkingInfo",
+                  "visible": "[not(equals(steps('functionApp').encryption.vaultMode, 'Existing'))]",
+                  "options": {
+                    "style": "Info",
+                    "text": "A new encryption vault follows Connected Storage connectivity and uses its private endpoint subnet. For service-endpoint-restricted access, every selected Storage access subnet must also have Microsoft.KeyVault enabled. The deployment does not modify subnets. A reused vault keeps its existing networking."
                   }
-                },
-                {
-                  "name": "delegatedSubnet",
-                  "type": "Microsoft.Common.DropDown",
-                  "visible": "[not(equals(steps('functionApp').networkSettings.networkAccess, 'public'))]",
-                  "label": "Delegated Subnet (Function App Outbound)",
-                  "defaultValue": "",
-                  "toolTip": "Select an existing delegated subnet for the outbound connectivity on the function app.",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[map(filter(steps('functionApp').networkSettings.subnetsApi.value, (item) => not(empty(filter(if(empty(item.properties.delegations), parse('[]'), item.properties.delegations), (delegation) => equals(toLower(delegation.properties.serviceName), 'microsoft.web/serverfarms'))))), (item) => parse(concat('{\"label\":\"', item.name, '\",\"value\":\"', item.id, '\"}')))]"
-                  }
-                }
-              ]
-            },
-            {
-              "name": "privateDnsZones",
-              "type": "Microsoft.Common.Section",
-              "label": "Private DNS Zones",
-              "visible": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]",
-              "elements": [
-                {
-                  "name": "subscription",
-                  "type": "Microsoft.Common.SubscriptionSelector",
-                  "resourceProviders": [
-                    "Microsoft.Network"
-                  ],
-                  "visible": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
-                },
-                {
-                  "name": "privateDnsZonesApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat('/subscriptions/', steps('functionApp').privateDnsZones.subscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-                  }
-                },
-                {
-                  "name": "azureBlobs",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Azure blobs",
-                  "toolTip": "Select the private DNS zone for Azure Blobs.",
-                  "multiLine": true,
-                  "defaultValue": "[first(map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => contains(item.name, 'blob')), (item) => item.name))]",
-                  "constraints": {
-                    "allowedValues": "[map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => contains(item.name, 'blob')), (item) => parse(concat('{\"label\":\"', item.name, '\",\"description\":\"', first(skip(split(item.id, '/'), 4)), '\",\"value\":\"', item.id, '\"}')))]",
-                    "required": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
-                  },
-                  "visible": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
-                },
-                {
-                  "name": "azureFunctions",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Azure functions",
-                  "toolTip": "Select the private DNS zone for Azure Functions.",
-                  "multiLine": true,
-                  "defaultValue": "[first(map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => or(contains(item.name, 'azurewebsites'), contains(item.name, 'appservice'))), (item) => item.name))]",
-                  "constraints": {
-                    "allowedValues": "[map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => or(contains(item.name, 'azurewebsites'), contains(item.name, 'appservice'))), (item) => parse(concat('{\"label\":\"', item.name, '\",\"description\":\"', first(skip(split(item.id, '/'), 4)), '\",\"value\":\"', item.id, '\"}')))]",
-                    "required": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
-                  },
-                  "visible": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
-                },
-                {
-                  "name": "keyVault",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Key vault",
-                  "toolTip": "Select the private DNS zone for the key vault.",
-                  "multiLine": true,
-                  "defaultValue": "[first(map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => contains(item.name, 'vault')), (item) => item.name))]",
-                  "constraints": {
-                    "allowedValues": "[map(filter(steps('functionApp').privateDnsZones.privateDnsZonesApi.value, (item) => contains(item.name, 'vault')), (item) => parse(concat('{\"label\":\"', item.name, '\",\"description\":\"', first(skip(split(item.id, '/'), 4)), '\",\"value\":\"', item.id, '\"}')))]",
-                    "required": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
-                  },
-                  "visible": "[equals(steps('functionApp').networkSettings.networkAccess, 'private')]"
                 }
               ]
             },
@@ -975,7 +930,7 @@
                   "type": "Microsoft.Solutions.ResourceSelector",
                   "label": "Azure monitor private link scope (optional)",
                   "resourceType": "Microsoft.Insights/privateLinkScopes",
-                  "visible": "[and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private'))]",
+                  "visible": "[equals(steps('functionApp').monitoring.enableMonitoring, 'enabled')]",
                   "constraints": {
                     "required": false
                   }
@@ -985,82 +940,475 @@
           ]
         },
         {
-          "name": "namingAndTags",
-          "label": "Naming + Tags",
+          "name": "networking",
+          "label": "Networking",
           "elements": [
             {
-              "name": "naming",
+              "name": "enablePublicAccess",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Enable public access",
+              "defaultValue": false,
+              "toolTip": "Inbound app/SCM access only, not outbound integration or Storage. Timers do not require inbound HTTP access. Enabling public access disables the Function App private endpoint; outbound integration and runtime Storage networking remain independent."
+            },
+            {
+              "name": "enableVnetIntegration",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Enable virtual network integration",
+              "defaultValue": true,
+              "toolTip": "Enable outbound integration to reach private or service-endpoint-restricted runtime Storage. Turning Off limits runtime Storage to Public - all networks and removes its private endpoints from the deployment configuration. Turning Off also removes app private endpoint placement; public app access remains independently configurable."
+            },
+            {
+              "name": "virtualNetworksApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(not(equals(steps('networking').enableVnetIntegration, false)), not(empty(steps('basics').scope.subscription.subscriptionId)))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId), '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]"
+              }
+            },
+            {
+              "name": "virtualNetworkSelection",
               "type": "Microsoft.Common.Section",
-              "label": "Naming",
+              "label": "Virtual Network",
+              "visible": "[not(equals(steps('networking').enableVnetIntegration, false))]",
               "elements": [
                 {
-                  "name": "namingInfo",
-                  "type": "Microsoft.Common.TextBlock",
+                  "name": "virtualNetwork",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Virtual Network",
+                  "visible": "[not(equals(steps('networking').enableVnetIntegration, false))]",
+                  "multiLine": true,
+                  "toolTip": "Select an existing same-region VNet for the outbound integration subnet and all app and runtime Storage private endpoint subnets. Use separate delegated outbound and nondelegated private endpoint subnets. Service-endpoint allowlists can include approved subnets from other VNets. This deployment does not create or modify subnets.",
+                  "constraints": {
+                    "allowedValues": "[map(filter(steps('networking').virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}')))]",
+                    "required": "[not(equals(steps('networking').enableVnetIntegration, false))]"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "subnetsApi",
+              "condition": "[and(not(equals(steps('networking').enableVnetIntegration, false)), not(empty(steps('networking').virtualNetworkSelection.virtualNetwork.id)))]",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "GET",
+                "path": "[concat(if(empty(steps('networking').virtualNetworkSelection.virtualNetwork.id), concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId), steps('networking').virtualNetworkSelection.virtualNetwork.id), '/subnets?api-version=2022-05-01')]"
+              }
+            },
+            {
+              "name": "inboundAccess",
+              "type": "Microsoft.Common.Section",
+              "label": "Inbound Access",
+              "elements": [
+                {
+                  "name": "restrictPublicAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "multiLine": true,
+                  "label": "Public access scope",
+                  "defaultValue": "Selected operator subnets",
+                  "visible": "[equals(steps('networking').enablePublicAccess, true)]",
+                  "constraints": {
+                    "required": "[equals(steps('networking').enablePublicAccess, true)]",
+                    "allowedValues": [
+                      {
+                        "label": "Selected operator subnets",
+                        "description": "Allow approved subnets with existing Microsoft.Web service endpoints.",
+                        "value": true
+                      },
+                      {
+                        "label": "All networks (not recommended)",
+                        "description": "Allow public app and SCM access from all networks; authentication remains required.",
+                        "value": false
+                      }
+                    ]
+                  },
+                  "toolTip": "Advanced IP/CIDR rules require a parameter file. Export and edit parameters before the first deployment. Existing Key Vault networking remains owner-managed; monitoring is separate."
+                },
+                {
+                  "name": "publicAccessWarning",
+                  "type": "Microsoft.Common.InfoBox",
                   "options": {
-                    "text": "Azure resource names should follow the guidance in the Cloud Adoption Framework. The inputs below allow you to input free form text but have validations to ensure the names adhere to the guidance provided by the Cloud Adoption Framework."
+                    "style": "Warning",
+                    "text": "Not recommended: Function App and SCM public endpoints accept traffic from all networks. Authentication remains required. Storage access is configured independently."
+                  },
+                  "visible": "[and(equals(steps('networking').enablePublicAccess, true), equals(steps('networking').inboundAccess.restrictPublicAccess, false))]"
+                },
+                {
+                  "name": "functionAppServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Allowed Function App operator subnets",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Select at least one existing subnet with Microsoft.Web service endpoints for restricted public app/SCM access. This deployment does not enable service endpoints or change subnets. If no eligible subnets appear, check Microsoft.Network read permissions and ask the network owner to enable Microsoft.Web endpoints on approved subnets. Does not authorize Storage or configure outbound integration. The existing AzureCloud allowance remains; access is not limited solely to selected subnets. Authentication is required. IP/CIDR rules require a parameter file.",
+                  "visible": "[and(equals(steps('networking').enablePublicAccess, true), not(equals(steps('networking').inboundAccess.restrictPublicAccess, false)))]",
+                  "constraints": {
+                    "required": "[and(equals(steps('networking').enablePublicAccess, true), not(equals(steps('networking').inboundAccess.restrictPublicAccess, false)))]",
+                    "allowedValues": "[map(filter(steps('networking').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(or(not(and(not(contains(toLower(snet.name), 'bastion')), not(contains(toLower(snet.name), 'firewall')), not(equals(toLower(snet.name), 'gatewaysubnet')), not(equals(toLower(snet.name), 'routeserversubnet')))), empty(snet.properties.serviceEndpoints)), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Web')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('networking').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('networking').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}')))]"
                   }
                 },
                 {
-                  "name": "appServicePlan",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "App service plan",
-                  "defaultValue": "asp-<env>-<location>-imgv",
-                  "visible": "[not(steps('functionApp').general.existingAppServicePlan)]",
+                  "name": "inventoryPageWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The VNet API returned a partial inventory. Use a parameter-file deployment for subnets on later pages."
+                  },
+                  "visible": "[if(and(equals(steps('networking').enablePublicAccess, true), not(equals(steps('networking').inboundAccess.restrictPublicAccess, false))), not(empty(steps('networking').serviceEndpointVirtualNetworksApi.transformed.nextLink)), false)]"
+                },
+                {
+                  "name": "enablePrivateEndpoint",
+                  "visible": "[and(not(equals(steps('networking').enableVnetIntegration, false)), not(equals(steps('networking').enablePublicAccess, true)))]",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Function App private endpoint",
+                  "defaultValue": true,
+                  "toolTip": "Optional inbound app/SCM path. Private endpoints are disabled when app public access is enabled. With both Off, direct app/SCM access is unavailable; validate deployment and support paths. Timers can run when outbound dependencies are reachable. Outbound integration and Storage networking are separate."
+                },
+                {
+                  "name": "privateEndpointSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Inbound private endpoint subnet",
+                  "defaultValue": "",
+                  "visible": "[and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false))))]",
+                  "toolTip": "Choose an existing nondelegated subnet. Function outbound integration requires a separate delegated subnet.",
+                  "constraints": {
+                    "required": "[and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false))))]",
+                    "allowedValues": "[map(filter(steps('networking').subnetsApi.value, (snet) => and(and(not(contains(toLower(snet.name), 'bastion')), not(contains(toLower(snet.name), 'firewall')), not(equals(toLower(snet.name), 'gatewaysubnet')), not(equals(toLower(snet.name), 'routeserversubnet'))), empty(snet.properties.delegations), not(and(not(equals(steps('networking').enableVnetIntegration, false)), equals(snet.id, steps('networking').outboundAccess.functionAppOutboundSubnet))))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}')))]"
+                  }
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate with Azure Private DNS",
+                  "defaultValue": true,
+                  "toolTip": "Turn Off only when your approved external DNS process resolves these private endpoints.",
+                  "visible": "[and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false))))]"
+                },
+                {
+                  "name": "externalDnsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Private endpoints require working name resolution. Configure records and forwarding through your approved external DNS process."
+                  },
+                  "visible": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), equals(steps('networking').inboundAccess.enablePrivateDNSIntegration, false))]"
+                },
+                {
+                  "name": "privateDnsSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Function App private DNS subscription",
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[if(empty(steps('basics').scope.subscription.subscriptionId), '', concat(steps('basics').scope.subscription.displayName, ' (', steps('basics').scope.subscription.subscriptionId, ')'))]",
+                  "toolTip": "Defaults to the deployment subscription. Select another accessible subscription if it contains the existing Function App private DNS zone. This does not change the deployment subscription.",
+                  "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":', string(concat(sub.displayName, ' (', sub.subscriptionId, ')')), ',\"value\":', string(sub), '}')))]",
+                    "required": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), not(equals(steps('networking').inboundAccess.enablePrivateDNSIntegration, false)))]"
+                  },
+                  "visible": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), not(equals(steps('networking').inboundAccess.enablePrivateDNSIntegration, false)))]"
+                },
+                {
+                  "name": "privateDnsZonesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(and(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), not(equals(steps('networking').inboundAccess.enablePrivateDNSIntegration, false))), not(empty(steps('networking').inboundAccess.privateDnsSubscription.subscriptionId)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('networking').inboundAccess.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                  }
+                },
+                {
+                  "name": "websitesPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Function App private DNS zone",
+                  "defaultValue": "[if(empty(steps('networking').inboundAccess.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('networking').inboundAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('networking').inboundAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), not(equals(steps('networking').inboundAccess.enablePrivateDNSIntegration, false)))]",
+                  "constraints": {
+                    "required": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), not(equals(steps('networking').inboundAccess.enablePrivateDNSIntegration, false)))]",
+                    "allowedValues": "[if(empty(filter(steps('networking').inboundAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('networking').inboundAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.azurewebsites.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
+                  }
+                }
+              ],
+              "visible": true
+            },
+            {
+              "name": "outboundAccess",
+              "type": "Microsoft.Common.Section",
+              "label": "Outbound Access",
+              "visible": "[not(equals(steps('networking').enableVnetIntegration, false))]",
+              "elements": [
+                {
+                  "name": "functionAppOutboundSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Outbound integration subnet",
+                  "toolTip": "Select an existing subnet delegated to Microsoft.Web/serverFarms. This is the subnet the Function App uses for outbound access; selecting a VNet alone does not integrate the app.",
+                  "constraints": {
+                    "required": "[not(equals(steps('networking').enableVnetIntegration, false))]",
+                    "allowedValues": "[map(filter(steps('networking').subnetsApi.value, (snet) => if(or(not(and(not(contains(toLower(snet.name), 'bastion')), not(contains(toLower(snet.name), 'firewall')), not(equals(toLower(snet.name), 'gatewaysubnet')), not(equals(toLower(snet.name), 'routeserversubnet')))), empty(snet.properties.delegations)), false, not(empty(filter(snet.properties.delegations, (del) => equals(toLower(del.properties.serviceName), 'microsoft.web/serverfarms')))))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":\"', snet.id, '\"}')))]"
+                  },
+                  "visible": "[not(equals(steps('networking').enableVnetIntegration, false))]"
+                },
+                {
+                  "name": "outboundConnectivityInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "Outbound traffic must reach runtime Storage, Azure Resource Manager, authentication, Microsoft Graph when device cleanup is enabled, and configured monitoring endpoints. With integration On, all traffic uses the delegated subnet; its DNS, NSGs, routes and firewall must allow these dependencies. Selecting a subnet does not configure or verify connectivity.",
+                    "uri": "https://learn.microsoft.com/en-us/azure/azure-functions/functions-networking-options"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "serviceEndpointVirtualNetworksApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(or(and(not(equals(steps('networking').enableVnetIntegration, false)), equals(steps('networking').storageServiceEndpointAccess.scenario, 'Restricted')), and(equals(steps('networking').enablePublicAccess, true), not(equals(steps('networking').inboundAccess.restrictPublicAccess, false)))), not(empty(steps('basics').scope.subscription.subscriptionId)))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId), '/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01')]",
+                "transforms": {
+                  "loaded": "`true`",
+                  "vnets": "sort_by(value, &name)",
+                  "subnets": "sort_by(value, &name)[].properties.subnets[]",
+                  "vnetRegions": "join('|', value[].join('=', [id, location]))",
+                  "nextLink": "nextLink"
+                }
+              }
+            },
+            {
+              "name": "storageServiceEndpointAccess",
+              "type": "Microsoft.Common.Section",
+              "label": "Connected Storage Network Access",
+              "visible": true,
+              "elements": [
+                {
+                  "name": "scenario",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Runtime Storage connectivity",
+                  "defaultValue": "[if(not(equals(steps('networking').enableVnetIntegration, false)), 'Private - private endpoints', 'Public - all networks')]",
+                  "toolTip": "Private disables public access and creates a Blob private endpoint. Restricted uses selected service-endpoint subnets without private endpoints. Public allows all networks without private endpoints. Private and Restricted require outbound VNet integration; advanced mixed policies require a parameter file.",
                   "constraints": {
                     "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9-]{1,40}$",
-                        "message": "The name must be 1 - 40 characters and contain only letters, numbers, or hyphens."
-                      }
-                    ]
+                    "allowedValues": "[if(not(equals(steps('networking').enableVnetIntegration, false)), parse('[{\"label\":\"Public - all networks\",\"description\":\"Allow runtime Storage access from all networks.\",\"value\":\"Public\"},{\"label\":\"Public restricted - service endpoints\",\"description\":\"Allow approved subnets with compatible Storage service endpoints.\",\"value\":\"Restricted\"},{\"label\":\"Private - private endpoints\",\"description\":\"Disable public Storage access and use private endpoints.\",\"value\":\"Private\"}]'), parse('[{\"label\":\"Public - all networks\",\"description\":\"Allow runtime Storage access from all networks.\",\"value\":\"Public\"}]'))]"
                   }
                 },
                 {
-                  "name": "applicationInsights",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Application insights",
-                  "defaultValue": "appi-<env>-<location>-imgv",
-                  "toolTip": "",
+                  "name": "integrationDisabledInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Outbound VNet integration is Off. Runtime Storage uses Public - all networks, even if a previous Restricted or Private selection remains. Storage private endpoints, private DNS bindings and subnet allowlists are not deployed. Authentication and data RBAC remain required."
+                  },
+                  "visible": "[not(not(equals(steps('networking').enableVnetIntegration, false)))]"
+                },
+                {
+                  "name": "storagePublicWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Not recommended: Storage public access allows all networks. Authentication and data RBAC remain required. Function App inbound access is independent."
+                  },
+                  "visible": "[equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'Enabled')]"
+                },
+                {
+                  "name": "privateEndpointSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage private endpoint subnet",
+                  "defaultValue": "",
+                  "visible": "[equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private')]",
+                  "toolTip": "Choose an existing nondelegated subnet. Function outbound integration requires a separate delegated subnet.",
                   "constraints": {
-                    "required": true,
-                    "validations": [
-                      {
-                        "regex": "^.{1,260}$",
-                        "message": "The name must be 1 - 260 characters."
-                      },
-                      {
-                        "regex": "^[^%&\\\\?/]*$",
-                        "message": "The name cannot use %, &, \\, ?, or /."
-                      },
-                      {
-                        "isValid": "[and(not(endsWith(steps('namingAndTags').naming.applicationInsights, '.')), not(endsWith(steps('namingAndTags').naming.applicationInsights, ' ')))]",
-                        "message": "The name cannot end with periods or spaces."
-                      }
-                    ]
+                    "required": "[equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private')]",
+                    "allowedValues": "[map(filter(steps('networking').subnetsApi.value, (snet) => and(and(not(contains(toLower(snet.name), 'bastion')), not(contains(toLower(snet.name), 'firewall')), not(equals(toLower(snet.name), 'gatewaysubnet')), not(equals(toLower(snet.name), 'routeserversubnet'))), empty(snet.properties.delegations), not(and(not(equals(steps('networking').enableVnetIntegration, false)), equals(snet.id, steps('networking').outboundAccess.functionAppOutboundSubnet))))), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"id\":\"', snet.id, '\"}}')))]"
                   }
                 },
                 {
-                  "name": "disk",
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate with Azure Private DNS",
+                  "defaultValue": true,
+                  "toolTip": "Turn Off only when your approved external DNS process resolves these private endpoints.",
+                  "visible": "[equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private')]"
+                },
+                {
+                  "name": "externalDnsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Private endpoints require working name resolution. Configure records and forwarding through your approved external DNS process."
+                  },
+                  "visible": "[and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false))]"
+                },
+                {
+                  "name": "privateDnsSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage private DNS subscription",
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[if(empty(steps('basics').scope.subscription.subscriptionId), '', concat(steps('basics').scope.subscription.displayName, ' (', steps('basics').scope.subscription.subscriptionId, ')'))]",
+                  "toolTip": "Defaults to the deployment subscription. Select another accessible subscription if it contains the existing Blob private DNS zone. This does not change the deployment subscription.",
+                  "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":', string(concat(sub.displayName, ' (', sub.subscriptionId, ')')), ',\"value\":', string(sub), '}')))]",
+                    "required": "[and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false)))]"
+                  },
+                  "visible": "[and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false)))]"
+                },
+                {
+                  "name": "subscriptionInventoryPageWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Subscription inventory is incomplete. If the DNS subscription is missing, use a parameter file with the existing private DNS zone resource IDs."
+                  },
+                  "visible": "[and(and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false))), not(empty(steps('basics').subscriptionsApi.nextLink)))]"
+                },
+                {
+                  "name": "privateDnsZonesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false))), not(empty(steps('networking').storageServiceEndpointAccess.privateDnsSubscription.subscriptionId)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('networking').storageServiceEndpointAccess.privateDnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                  }
+                },
+                {
+                  "name": "blobPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Blob private DNS zone",
+                  "defaultValue": "[if(empty(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false)))]",
+                  "constraints": {
+                    "required": "[and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false)))]",
+                    "allowedValues": "[if(empty(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
+                  }
+                },
+                {
+                  "name": "inventoryStatus",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "The subscription subnet inventory has not loaded. If this persists, check the subscription and Microsoft.Network read permissions."
+                  },
+                  "visible": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), equals(steps('networking').storageServiceEndpointAccess.scenario, 'Restricted')), not(equals(steps('networking').serviceEndpointVirtualNetworksApi.transformed.loaded, true)))]"
+                },
+                {
+                  "name": "inventoryPageWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The VNet API returned a partial inventory. Use a parameter-file deployment for subnets on later pages."
+                  },
+                  "visible": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), equals(steps('networking').storageServiceEndpointAccess.scenario, 'Restricted')), not(empty(steps('networking').serviceEndpointVirtualNetworksApi.transformed.nextLink)))]"
+                },
+                {
+                  "name": "noEligibleSubnetsInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(and(not(equals(steps('networking').enableVnetIntegration, false)), equals(steps('networking').storageServiceEndpointAccess.scenario, 'Restricted')), equals(steps('networking').serviceEndpointVirtualNetworksApi.transformed.loaded, true), empty(if(or(not(equals(steps('networking').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('networking').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('networking').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), filter(steps('networking').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(or(not(and(not(contains(toLower(snet.name), 'bastion')), not(contains(toLower(snet.name), 'firewall')), not(equals(toLower(snet.name), 'gatewaysubnet')), not(equals(toLower(snet.name), 'routeserversubnet')))), empty(snet.properties.serviceEndpoints)), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('networking').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => toLower(vnet.id)), first(split(toLower(snet.id), '/subnets/'))))))))))]",
+                  "options": {
+                    "style": "Info",
+                    "text": "No eligible Storage service-endpoint subnets were found. Ask the network owner to enable compatible Microsoft.Storage or Microsoft.Storage.Global endpoints on approved subnets, then refresh the inventory."
+                  }
+                },
+                {
+                  "name": "storageServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage access subnets",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[if(and(and(not(equals(steps('networking').enableVnetIntegration, false)), equals(steps('networking').storageServiceEndpointAccess.scenario, 'Restricted')), if(or(empty(steps('networking').outboundAccess.functionAppOutboundSubnet), empty(steps('networking').virtualNetworkSelection.virtualNetwork.id)), false, equals(first(split(toLower(steps('networking').outboundAccess.functionAppOutboundSubnet), '/subnets/')), toLower(steps('networking').virtualNetworkSelection.virtualNetwork.id)))), map(filter(if(or(not(equals(steps('networking').serviceEndpointVirtualNetworksApi.transformed.loaded, true)), empty(steps('networking').serviceEndpointVirtualNetworksApi.transformed.subnets), empty(steps('networking').serviceEndpointVirtualNetworksApi.transformed.vnets)), parse('[]'), filter(steps('networking').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(or(not(and(not(contains(toLower(snet.name), 'bastion')), not(contains(toLower(snet.name), 'firewall')), not(equals(toLower(snet.name), 'gatewaysubnet')), not(equals(toLower(snet.name), 'routeserversubnet')))), empty(snet.properties.serviceEndpoints)), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('networking').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => toLower(vnet.id)), first(split(toLower(snet.id), '/subnets/')))))))), (snet) => equals(toLower(snet.id), toLower(steps('networking').outboundAccess.functionAppOutboundSubnet))), (snet) => concat(first(skip(split(snet.id, '/'), 8)), ' | ', snet.name)), parse('[]'))]",
+                  "toolTip": "Select existing Microsoft.Storage service-endpoint subnets in the Storage region, or Microsoft.Storage.Global subnets for cross-region access where supported. The eligible Function App outbound subnet is selected by default for Restricted Storage. Add approved operator or recovery subnets from other VNets as needed. This deployment does not enable service endpoints or change consumed profile-share ACLs.",
+                  "visible": "[if(equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), false)]",
+                  "constraints": {
+                    "required": "[equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions')]",
+                    "allowedValues": "[map(filter(steps('networking').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(or(not(and(not(contains(toLower(snet.name), 'bastion')), not(contains(toLower(snet.name), 'firewall')), not(equals(toLower(snet.name), 'gatewaysubnet')), not(equals(toLower(snet.name), 'routeserversubnet')))), empty(snet.properties.serviceEndpoints)), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('networking').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('basics').scope.location.name)), (vnet) => toLower(vnet.id)), first(split(toLower(snet.id), '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', concat(first(skip(split(snet.id, '/'), 8)), ' | ', snet.name), '\",\"description\":\"Resource group: ', first(skip(split(snet.id, '/'), 4)), '\",\"value\":\"', snet.id, '\"}')))]"
+                  }
+                },
+                {
+                  "name": "emptyAllowlistWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Error",
+                    "text": "Select at least one eligible service-endpoint subnet for restricted public access."
+                  },
+                  "visible": "[if(equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), empty(if(empty(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id))))), false)]"
+                },
+                {
+                  "name": "outboundSubnetWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Error",
+                    "text": "Select the Function App outbound subnet in Storage access subnets. It must already have Microsoft.Storage for this region or a compatible Microsoft.Storage.Global endpoint. Deployment rejects a missing outbound subnet rule; IP rules do not replace it."
+                  },
+                  "visible": "[if(equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), and(not(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private')), equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), not(empty(steps('networking').outboundAccess.functionAppOutboundSubnet)), not(contains(if(empty(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), map(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => toLower(id))), toLower(if(empty(steps('networking').outboundAccess.functionAppOutboundSubnet), '', steps('networking').outboundAccess.functionAppOutboundSubnet))))), false)]"
+                },
+                {
+                  "name": "vaultPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "filter": true,
+                  "label": "Encryption Key Vault private DNS zone",
+                  "defaultValue": "[if(empty(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'vault'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'vault')), (zone) => zone.name))))]",
+                  "multiLine": true,
+                  "visible": "[and(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false))))]",
+                  "constraints": {
+                    "required": "[and(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false))))]",
+                    "allowedValues": "[if(empty(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'vault'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('networking').storageServiceEndpointAccess.privateDnsZonesApi.value, (zone) => contains(zone.name, 'vault')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "namingAndTags",
+          "label": "Tags + Naming",
+          "elements": [
+            {
+              "label": "Validation Resource Names",
+              "elements": [
+                {
+                  "type": "Microsoft.Common.TextBlock",
+                  "name": "namesInfo",
+                  "options": {
+                    "text": "Set the validation VM name and, when selected, its disk encryption set name here. The deployment resource group is selected on Basics. Optional overrides for all other named resources are below."
+                  }
+                },
+                {
+                  "name": "virtualMachine",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "Disk",
-                  "defaultValue": "disk-<env>-<location>-imgv",
+                  "label": "Virtual machine",
+                  "defaultValue": "",
                   "visible": true,
                   "constraints": {
                     "required": true,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9-_]{1,80}$",
-                        "message": "Use 1-80 letters, numbers, hyphens, or underscores."
+                        "regex": "^.{1,15}$",
+                        "message": "The value must be 1 - 15 characters."
+                      },
+                      {
+                        "regex": "^[^\\/\\[\\]:|<>\\+=;,\\?@&_\\. \\*]*$",
+                        "message": "The value cannot use spaces, control characters, or the following characters: / \\ [ ] : | < > + = ; , ? @ & _ . *."
+                      },
+                      {
+                        "isValid": "[not(endsWith(steps('namingAndTags').validationNames.virtualMachine, '-'))]",
+                        "message": "The value cannot end with a hyphen."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "vm-imgv-test"
                 },
                 {
                   "name": "diskEncryptionSet",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Disk encryption set",
-                  "defaultValue": "des-<env>-<location>-imgv",
+                  "defaultValue": "",
                   "visible": "[not(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'))]",
                   "constraints": {
                     "required": true,
@@ -1078,218 +1426,456 @@
                         "message": "The value must end with a letter, number, or underscore."
                       }
                     ]
+                  },
+                  "placeholder": "des-image-validation",
+                  "toolTip": "Name for the disk encryption set when disk customer-managed encryption is selected. This is separate from optional overrides for generated infrastructure names."
+                }
+              ],
+              "type": "Microsoft.Common.Section",
+              "name": "validationNames"
+            },
+            {
+              "name": "functionAppCheckNameAvailabilityApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "POST",
+                "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Web/checkNameAvailability?api-version=2016-08-01')]",
+                "body": {
+                  "name": "[steps('namingAndTags').infrastructureNaming.functionAppNameOverride]",
+                  "type": "Microsoft.Web/sites"
+                }
+              },
+              "condition": "[and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(empty(steps('namingAndTags').infrastructureNaming.functionAppNameOverride)))]"
+            },
+            {
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "name": "functionAppExistingResourceApi",
+              "request": {
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup.value.name, '/providers/Microsoft.Web/sites/', steps('namingAndTags').infrastructureNaming.functionAppNameOverride), '?api-version=2022-03-01')]",
+                "method": "GET"
+              },
+              "condition": "[and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(empty(steps('namingAndTags').infrastructureNaming.functionAppNameOverride)), not(empty(steps('basics').scope.resourceGroup.value.name)))]"
+            },
+            {
+              "name": "keyVaultCheckNameAvailabilityApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "POST",
+                "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.KeyVault/checkNameAvailability?api-version=2024-11-01')]",
+                "body": {
+                  "name": "[steps('namingAndTags').infrastructureNaming.keyVaultNameOverride]",
+                  "type": "Microsoft.KeyVault/vaults"
+                }
+              },
+              "condition": "[and(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(empty(steps('namingAndTags').infrastructureNaming.keyVaultNameOverride))))]"
+            },
+            {
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "name": "keyVaultExistingResourceApi",
+              "request": {
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup.value.name, '/providers/Microsoft.KeyVault/vaults/', steps('namingAndTags').infrastructureNaming.keyVaultNameOverride), '?api-version=2024-11-01')]",
+                "method": "GET"
+              },
+              "condition": "[and(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(empty(steps('namingAndTags').infrastructureNaming.keyVaultNameOverride)), not(empty(steps('basics').scope.resourceGroup.value.name))))]"
+            },
+            {
+              "name": "storageCheckNameAvailabilityApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "POST",
+                "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Storage/checkNameAvailability?api-version=2016-01-01')]",
+                "body": {
+                  "name": "[steps('namingAndTags').infrastructureNaming.storageAccountNameOverride]",
+                  "type": "Microsoft.Storage/storageAccounts"
+                }
+              },
+              "condition": "[and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(empty(steps('namingAndTags').infrastructureNaming.storageAccountNameOverride)))]"
+            },
+            {
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "name": "storageExistingResourceApi",
+              "request": {
+                "path": "[concat(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup.value.name, '/providers/Microsoft.Storage/storageAccounts/', steps('namingAndTags').infrastructureNaming.storageAccountNameOverride), '?api-version=2023-05-01')]",
+                "method": "GET"
+              },
+              "condition": "[and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(empty(steps('namingAndTags').infrastructureNaming.storageAccountNameOverride)), not(empty(steps('basics').scope.resourceGroup.value.name)))]"
+            },
+            {
+              "type": "Microsoft.Common.Section",
+              "name": "infrastructureNaming",
+              "label": "Optional Generated-Name Overrides",
+              "elements": [
+                {
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "cafNote",
+                  "options": {
+                    "text": "Supporting infrastructure names are generated using the shared FederalAVD convention. Overrides are optional and affect only this Image Validation deployment. Existing explicit names are preserved when supplied; changing a name does not rename or migrate an existing resource.",
+                    "style": "Info"
                   }
                 },
                 {
-                  "name": "functionAppCheckNameAvailabilityApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "POST",
-                    "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Web/checkNameAvailability?api-version=2016-08-01')]",
-                    "body": {
-                      "name": "[steps('namingAndTags').naming.functionApp]",
-                      "type": "Microsoft.Web/sites"
-                    }
-                  }
-                },
-                {
-                  "name": "functionApp",
+                  "name": "identifier",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "Function app",
-                  "defaultValue": "fa-<env>-<location>-imgv",
+                  "label": "Identifier",
+                  "defaultValue": "",
+                  "placeholder": "e.g. finance",
+                  "toolTip": "Names the Function App infrastructure. Empty uses the resource group name. The imgv purpose is appended. Use a short identifier if a generated name exceeds Azure limits.",
+                  "constraints": {
+                    "required": false,
+                    "regex": "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,14}[a-zA-Z0-9])?$|^$",
+                    "validationMessage": "Identifier must be 0-16 characters, alphanumeric and hyphens only."
+                  }
+                },
+                {
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "applicationNamingInfo",
+                  "options": {
+                    "text": "Per-app names use the identifier plus imgv. Function App and runtime Storage use shared hash and Storage-compaction rules. Hosting plans and the encryption vault use the imgv purpose in the selected resource group. For existing deployments, enable overrides and retain every existing resource name before redeploying.",
+                    "style": "Info"
+                  }
+                },
+                {
+                  "name": "enableCustomAbbreviations",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Customize resource type abbreviations",
+                  "constraints": {
+                    "required": false
+                  },
+                  "toolTip": "Override the default CAF resource type abbreviations used in the naming convention (e.g. change 'fa' to 'func' for Function Apps). Leave unchecked to use CAF defaults."
+                },
+                {
+                  "name": "functionApps",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Function Apps",
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "fa",
+                  "defaultValue": "fa",
+                  "toolTip": "Resource type abbreviation for Function Apps. CAF default: fa",
                   "constraints": {
                     "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "appServicePlans",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "App Service Plans",
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "asp",
+                  "defaultValue": "asp",
+                  "toolTip": "Resource type abbreviation for App Service Plans. CAF default: asp",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "applicationInsights",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Application Insights",
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "appi",
+                  "defaultValue": "appi",
+                  "toolTip": "Resource type abbreviation for Application Insights. CAF default: appi",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "templateSpecs",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Template Specs",
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "ts",
+                  "defaultValue": "ts",
+                  "toolTip": "Resource type abbreviation for Template Specs. CAF default: ts",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "userAssignedIdentities",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "User-Assigned Identities",
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "uai",
+                  "defaultValue": "uai",
+                  "toolTip": "Resource type abbreviation for User-Assigned Managed Identities. CAF default: uai",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "privateEndpoints",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Private Endpoints",
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "pe",
+                  "defaultValue": "pe",
+                  "toolTip": "Resource type abbreviation for Private Endpoints. CAF default: pe",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "name": "networkInterfaces",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Network Interfaces",
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "placeholder": "nic",
+                  "defaultValue": "nic",
+                  "toolTip": "Resource type abbreviation for Network Interfaces. CAF default: nic",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,10}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers."
+                  }
+                },
+                {
+                  "type": "Microsoft.Common.TextBox",
+                  "constraints": {
+                    "regex": "^[a-z][a-z0-9]{0,9}$",
+                    "validationMessage": "Use 1-10 lowercase letters or numbers, starting with a letter.",
+                    "required": true
+                  },
+                  "visible": "[steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations]",
+                  "name": "keyVaults",
+                  "label": "Key Vaults",
+                  "defaultValue": "kv"
+                },
+                {
+                  "name": "enableCustomNames",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Override generated resource names (optional)",
+                  "constraints": {
+                    "required": false
+                  },
+                  "visible": true,
+                  "toolTip": "Provide explicit names for the shared Function App infrastructure, including a shorter storage name when needed."
+                },
+                {
+                  "name": "appServicePlanNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "App service plan",
+                  "defaultValue": "",
+                  "visible": "[and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(steps('functionApp').general.existingAppServicePlan))]",
+                  "constraints": {
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9-]{2,60}$",
+                        "regex": "^$|^[a-zA-Z0-9-]{1,40}$",
+                        "message": "The name must be 1 - 40 characters and contain only letters, numbers, or hyphens."
+                      }
+                    ]
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources."
+                },
+                {
+                  "name": "applicationInsightsNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Application insights",
+                  "defaultValue": "",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "constraints": {
+                    "required": false,
+                    "validations": [
+                      {
+                        "regex": "^$|^.{1,260}$",
+                        "message": "The name must be 1 - 260 characters."
+                      },
+                      {
+                        "regex": "^$|^[^%&\\\\?/]*$",
+                        "message": "The name cannot use %, &, \\, ?, or /."
+                      },
+                      {
+                        "regex": "^$|^.*[^. ]$",
+                        "message": "The name cannot end with periods or spaces."
+                      }
+                    ]
+                  },
+                  "placeholder": "Generated when empty",
+                  "visible": "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]"
+                },
+                {
+                  "name": "functionAppNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Function app",
+                  "defaultValue": "",
+                  "constraints": {
+                    "required": false,
+                    "validations": [
+                      {
+                        "regex": "^$|^[a-zA-Z0-9-]{2,60}$",
                         "message": "The value must be 2 - 60 letters, numbers, or hyphens."
                       },
                       {
-                        "regex": "^[a-zA-Z0-9].*$",
+                        "regex": "^$|^[a-zA-Z0-9].*$",
                         "message": "The value must start with a letter or number."
                       },
                       {
-                        "regex": "^.*[a-zA-Z0-9]$",
+                        "regex": "^$|^.*[a-zA-Z0-9]$",
                         "message": "The value must end with a letter or number."
+                      },
+                      {
+                        "isValid": "[or(empty(steps('namingAndTags').infrastructureNaming.functionAppNameOverride), if(empty(steps('namingAndTags').functionAppCheckNameAvailabilityApi), false, steps('namingAndTags').functionAppCheckNameAvailabilityApi.nameAvailable), equals(toLower(if(empty(steps('namingAndTags').functionAppExistingResourceApi), '', steps('namingAndTags').functionAppExistingResourceApi.id)), toLower(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup.value.name, '/providers/Microsoft.Web/sites/', steps('namingAndTags').infrastructureNaming.functionAppNameOverride))))]",
+                        "message": "The name must be available globally or identify the existing resource in the selected subscription and resource group."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "keyVaultCheckNameAvailabilityApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "POST",
-                    "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.KeyVault/checkNameAvailability?api-version=2024-11-01')]",
-                    "body": {
-                      "name": "[steps('namingAndTags').naming.keyVault]",
-                      "type": "Microsoft.KeyVault/vaults"
-                    }
-                  }
-                },
-                {
-                  "name": "keyVault",
+                  "name": "keyVaultNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Key vault",
-                  "defaultValue": "kv-<env>-<location>-imgv",
-                  "toolTip": "Input the name of the key vault to store keys.",
+                  "defaultValue": "",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9-]{3,24}$",
+                        "regex": "^$|^[a-zA-Z0-9-]{3,24}$",
                         "message": "The value must use 3-24 letters, numbers, or hyphens."
                       },
                       {
-                        "regex": "^[a-zA-Z].*$",
+                        "regex": "^$|^[a-zA-Z].*$",
                         "message": "The value must start with a letter."
                       },
                       {
-                        "regex": "^.*[a-zA-Z0-9]$",
+                        "regex": "^$|^.*[a-zA-Z0-9]$",
                         "message": "The value must end with a letter or number."
                       },
                       {
-                        "isValid": "[not(contains(steps('namingAndTags').naming.keyVault, '--'))]",
+                        "isValid": "[not(contains(steps('namingAndTags').infrastructureNaming.keyVaultNameOverride, '--'))]",
                         "message": "The value cannot contain consecutive hyphens."
                       },
                       {
-                        "isValid": "[steps('namingAndTags').naming.keyVaultCheckNameAvailabilityApi.nameAvailable]",
-                        "message": "The key vault name is not available."
+                        "isValid": "[or(empty(steps('namingAndTags').infrastructureNaming.keyVaultNameOverride), if(empty(steps('namingAndTags').keyVaultCheckNameAvailabilityApi), false, steps('namingAndTags').keyVaultCheckNameAvailabilityApi.nameAvailable), equals(toLower(if(empty(steps('namingAndTags').keyVaultExistingResourceApi), '', steps('namingAndTags').keyVaultExistingResourceApi.id)), toLower(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup.value.name, '/providers/Microsoft.KeyVault/vaults/', steps('namingAndTags').infrastructureNaming.keyVaultNameOverride))))]",
+                        "message": "The name must be available globally or identify the existing resource in the selected subscription and resource group."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "visible": "[and(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true))]"
                 },
                 {
-                  "name": "networkInterface",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Network interface",
-                  "defaultValue": "nic-<env>-<location>-imgv",
-                  "visible": true,
-                  "constraints": {
-                    "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9_\\.-]{1,80}$",
-                        "message": "The value must use 1 - 80 letters, numbers, underscores, periods, or hyphens."
-                      },
-                      {
-                        "regex": "^[a-zA-Z0-9].*$",
-                        "message": "The value must start with a letter or number."
-                      },
-                      {
-                        "regex": "^.*[a-zA-Z0-9_]$",
-                        "message": "The value must end with a letter, number, or underscore."
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "resourceGroup",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Resource group",
-                  "defaultValue": "rg-<env>-<location>-imgv",
-                  "constraints": {
-                    "required": true,
-                    "validations": [
-                      {
-                        "regex": "^[a-zA-Z0-9_()\\-.]{1,90}$",
-                        "message": "The value must use 1 - 90 letters, numbers, underscores, parentheses, hyphens, or periods."
-                      },
-                      {
-                        "isValid": "[not(endsWith(steps('namingAndTags').naming.resourceGroup, '.'))]",
-                        "message": "Resource group names cannot end with a period."
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "storageCheckNameAvailabilityApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "POST",
-                    "path": "[concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/providers/Microsoft.Storage/checkNameAvailability?api-version=2016-01-01')]",
-                    "body": {
-                      "name": "[steps('namingAndTags').naming.storage]",
-                      "type": "Microsoft.Storage/storageAccounts"
-                    }
-                  }
-                },
-                {
-                  "name": "storage",
+                  "name": "storageAccountNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Storage account",
-                  "defaultValue": "st<env><location>imgv",
+                  "defaultValue": "",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-z0-9]{3,24}$",
+                        "regex": "^$|^[a-z0-9]{3,24}$",
                         "message": "The value must use 3 - 24 lowercase letters or numbers."
                       },
                       {
-                        "isValid": "[steps('namingAndTags').naming.storageCheckNameAvailabilityApi.nameAvailable]",
-                        "message": "[steps('namingAndTags').naming.storageCheckNameAvailabilityApi.message]"
+                        "isValid": "[or(empty(steps('namingAndTags').infrastructureNaming.storageAccountNameOverride), if(empty(steps('namingAndTags').storageCheckNameAvailabilityApi), false, steps('namingAndTags').storageCheckNameAvailabilityApi.nameAvailable), equals(toLower(if(empty(steps('namingAndTags').storageExistingResourceApi), '', steps('namingAndTags').storageExistingResourceApi.id)), toLower(concat('/subscriptions/', steps('basics').scope.subscription.subscriptionId, '/resourceGroups/', steps('basics').scope.resourceGroup.value.name, '/providers/Microsoft.Storage/storageAccounts/', steps('namingAndTags').infrastructureNaming.storageAccountNameOverride))))]",
+                        "message": "The name must be available globally or identify the existing resource in the selected subscription and resource group."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "templateSpec",
+                  "name": "templateSpecNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Template spec",
-                  "defaultValue": "ts-<env>-<location>-imgv",
+                  "defaultValue": "",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9_()\\-\\.]{1,90}$",
+                        "regex": "^$|^[a-zA-Z0-9_()\\-\\.]{1,90}$",
                         "message": "The value must use 1 - 90 letters, numbers, underscores, parentheses, hyphens, or periods."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "userAssignedIdentity",
+                  "name": "userAssignedIdentityNameOverride",
                   "type": "Microsoft.Common.TextBox",
                   "label": "User-Assigned managed identity",
-                  "defaultValue": "id-<env>-<location>-imgv",
+                  "defaultValue": "",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^[a-zA-Z0-9_-]{3,128}$",
+                        "regex": "^$|^[a-zA-Z0-9_-]{3,128}$",
                         "message": "The value must use 3 - 128 letters, numbers, hyphens, or underscores."
                       },
                       {
-                        "regex": "^[a-zA-Z0-9].*$",
+                        "regex": "^$|^[a-zA-Z0-9].*$",
                         "message": "The name must begin with a letter or number."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "Generated when empty",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources.",
+                  "visible": "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]"
                 },
                 {
-                  "name": "virtualMachine",
+                  "name": "diskNameOverride",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "Virtual machine",
-                  "defaultValue": "vm<env><location>imgv",
-                  "visible": true,
+                  "label": "Disk",
+                  "defaultValue": "",
+                  "visible": "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]",
                   "constraints": {
-                    "required": true,
+                    "required": false,
                     "validations": [
                       {
-                        "regex": "^.{1,15}$",
-                        "message": "The value must be 1 - 15 characters."
-                      },
-                      {
-                        "regex": "^[^\\/\\[\\]:|<>\\+=;,\\?@&_\\. \\*]*$",
-                        "message": "The value cannot use spaces, control characters, or the following characters: / \\ [ ] : | < > + = ; , ? @ & _ . *."
-                      },
-                      {
-                        "isValid": "[not(endsWith(steps('namingAndTags').naming.virtualMachine, '-'))]",
-                        "message": "The value cannot end with a hyphen."
+                        "regex": "^$|^[a-zA-Z0-9-_]{1,80}$",
+                        "message": "Use 1-80 letters, numbers, hyphens, or underscores."
                       }
                     ]
-                  }
+                  },
+                  "placeholder": "<VM name>-osdisk",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources."
+                },
+                {
+                  "name": "networkInterfaceNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Network interface",
+                  "defaultValue": "",
+                  "visible": "[equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)]",
+                  "constraints": {
+                    "required": false,
+                    "validations": [
+                      {
+                        "regex": "^$|^[a-zA-Z0-9_\\.-]{1,80}$",
+                        "message": "The value must use 1 - 80 letters, numbers, underscores, periods, or hyphens."
+                      },
+                      {
+                        "regex": "^$|^[a-zA-Z0-9].*$",
+                        "message": "The value must start with a letter or number."
+                      },
+                      {
+                        "regex": "^$|^.*[a-zA-Z0-9_]$",
+                        "message": "The value must end with a letter, number, or underscore."
+                      }
+                    ]
+                  },
+                  "placeholder": "<VM name>-nic",
+                  "toolTip": "Optional complete name override. Keep the existing name when redeploying; changing names does not migrate resources."
                 }
               ]
             },
@@ -1302,13 +1888,9 @@
                   "name": "tags",
                   "type": "Microsoft.Common.TagsByResource",
                   "resources": [
-                    "Microsoft.Authorization/roleAssignments",
-                    "Microsoft.Compute/diskAccesses",
                     "Microsoft.Compute/diskEncryptionSets",
                     "Microsoft.Compute/virtualMachines",
                     "Microsoft.Insights/components",
-                    "Microsoft.Insights/diagnosticSettings",
-                    "Microsoft.Insights/privateLinkScopes",
                     "Microsoft.KeyVault/vaults",
                     "Microsoft.ManagedIdentity/userAssignedIdentities",
                     "Microsoft.Network/networkInterfaces",
@@ -1332,47 +1914,52 @@
       "location": "[steps('basics').scope.location.name]",
       "parameters": {
         "acceleratedNetworking": "[steps('virtualMachine').network.acceleratedNetworking]",
-        "applicationInsightsName": "[steps('namingAndTags').naming.applicationInsights]",
-        "appServicePlanName": "[if(steps('functionApp').general.existingAppServicePlan, '', steps('namingAndTags').naming.appServicePlan)]",
+        "applicationInsightsName": "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.applicationInsightsNameOverride, ''), '')]",
+        "appServicePlanName": "[if(and(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), not(steps('functionApp').general.existingAppServicePlan)), coalesce(steps('namingAndTags').infrastructureNaming.appServicePlanNameOverride, ''), '')]",
         "appServicePlanResourceId": "[if(steps('functionApp').general.existingAppServicePlan, steps('functionApp').general.appServicePlan.id, '')]",
         "appServicePlanSku": "[if(steps('functionApp').general.existingAppServicePlan, 'P0v3', steps('functionApp').general.appServicePlanSku)]",
         "artifactsContainerUri": "[if(steps('virtualMachine').customizations.addCustomScripts, if(and(not(empty(steps('virtualMachine').customizations.storageAccount)), not(empty(steps('virtualMachine').customizations.container))), concat(steps('virtualMachine').customizations.storageAccountApi.properties.primaryEndpoints.blob, steps('virtualMachine').customizations.container), ''), '')]",
         "artifactsUserAssignedIdentityResourceId": "[if(steps('virtualMachine').customizations.addCustomScripts, if(not(empty(steps('virtualMachine').customizations.managedIdentity)), steps('virtualMachine').customizations.managedIdentity.id, ''), '')]",
-        "azureBlobPrivateDnsZoneResourceId": "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.azureBlobs, '')]",
-        "azureFunctionAppPrivateDnsZoneResourceId": "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.azureFunctions, '')]",
-        "azureKeyVaultPrivateDnsZoneResourceId": "[if(equals(steps('functionApp').networkSettings.networkAccess, 'private'), steps('functionApp').privateDnsZones.keyVault, '')]",
         "bootDiagnostics": "[steps('virtualMachine').general.bootDiagnostics]",
         "diskControllerType": "[steps('virtualMachine').disk.controllerType]",
-        "diskEncryptionSetName": "[if(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'), '', steps('namingAndTags').naming.diskEncryptionSet)]",
+        "diskEncryptionSetName": "[if(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'), '', steps('namingAndTags').validationNames.diskEncryptionSet)]",
         "diskEncryptionType": "[if(equals(steps('virtualMachine').disk.encryptionType, 'EncryptionAtRestWithPlatformKey'), 'EncryptionAtRestWithCustomerKey', steps('virtualMachine').disk.encryptionType)]",
-        "diskName": "[steps('namingAndTags').naming.disk]",
+        "diskName": "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.diskNameOverride, ''), '')]",
         "encryptionAtHost": "[steps('virtualMachine').disk.encryptionAtHost]",
-        "endpointType": "[steps('functionApp').networkSettings.networkAccess]",
-        "functionAppDelegatedSubnetResourceId": "[if(not(equals(steps('functionApp').networkSettings.networkAccess, 'public')), steps('functionApp').networkSettings.delegatedSubnet, '')]",
-        "functionAppName": "[steps('namingAndTags').naming.functionApp]",
+        "functionAppDelegatedSubnetResourceId": "[if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').outboundAccess.functionAppOutboundSubnet), '', steps('networking').outboundAccess.functionAppOutboundSubnet), '')]",
+        "functionAppName": "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.functionAppNameOverride, ''), '')]",
         "imageLicenseType": "[steps('virtualMachine').image.licenseType]",
         "imageVersionResourceId": "[first(map(steps('virtualMachine').image.versionsApi.transformed.list, (item) => item.value))]",
         "integrityMonitoring": "[if(and(equals(steps('virtualMachine').security.securityType, 'TrustedLaunch'), steps('virtualMachine').security.secureBoot, steps('virtualMachine').security.vTpm), steps('virtualMachine').security.integrityMonitoring, false)]",
-        "keyVaultName": "[steps('namingAndTags').naming.keyVault]",
+        "keyVaultName": "[if(and(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true)), coalesce(steps('namingAndTags').infrastructureNaming.keyVaultNameOverride, ''), '')]",
         "keyVaultResourceId": "[steps('virtualMachine').credentials.keyVault.id]",
         "logAnalyticsWorkspaceResourceId": "[if(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), steps('functionApp').monitoring.workspace.id, '')]",
-        "networkInterfaceName": "[steps('namingAndTags').naming.networkInterface]",
+        "networkInterfaceName": "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.networkInterfaceNameOverride, ''), '')]",
         "privateIPAddress": "[steps('virtualMachine').network.privateIPAddress]",
-        "privateLinkScopeResourceId": "[if(and(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), equals(steps('functionApp').networkSettings.networkAccess, 'private')), steps('functionApp').monitoring.privateLinkScope.id, '')]",
-        "resourceGroupName": "[steps('namingAndTags').naming.resourceGroup]",
+        "privateLinkScopeResourceId": "[if(equals(steps('functionApp').monitoring.enableMonitoring, 'enabled'), coalesce(steps('functionApp').monitoring.privateLinkScope.id, ''), '')]",
+        "createResourceGroup": "[equals(steps('basics').scope.resourceGroup.mode, 'New')]",
+        "resourceGroupName": "[steps('basics').scope.resourceGroup.value.name]",
         "schedule": "[steps('functionApp').general.schedule]",
         "secureBoot": "[steps('virtualMachine').security.secureBoot]",
         "securityType": "[steps('virtualMachine').security.securityType]",
-        "storageAccountName": "[steps('namingAndTags').naming.storage]",
-        "subnetResourceId": "[steps('virtualMachine').network.subnet]",
+        "storageAccountName": "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.storageAccountNameOverride, ''), '')]",
         "tags": "[steps('namingAndTags').tagsSection.tags]",
-        "templateSpecName": "[steps('namingAndTags').naming.templateSpec]",
+        "templateSpecName": "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.templateSpecNameOverride, ''), '')]",
         "timeZone": "[steps('functionApp').general.timeZone]",
-        "userAssignedIdentityName": "[steps('namingAndTags').naming.userAssignedIdentity]",
+        "userAssignedIdentityName": "[if(equals(steps('namingAndTags').infrastructureNaming.enableCustomNames, true), coalesce(steps('namingAndTags').infrastructureNaming.userAssignedIdentityNameOverride, ''), '')]",
         "virtualMachineCustomizations": "[if(steps('virtualMachine').customizations.addCustomScripts, steps('virtualMachine').customizations.customScripts, parse('[]'))]",
-        "virtualMachineName": "[steps('namingAndTags').naming.virtualMachine]",
+        "virtualMachineName": "[steps('namingAndTags').validationNames.virtualMachine]",
         "virtualMachineSize": "[steps('virtualMachine').general.size]",
-        "vTpm": "[steps('virtualMachine').security.vTpm]"
+        "vTpm": "[steps('virtualMachine').security.vTpm]",
+        "identifier": "[coalesce(steps('namingAndTags').infrastructureNaming.identifier, '')]",
+        "namingConvention": "[parse('{\"components\":[\"resourceType\",\"workload\",\"purpose\",\"location\"],\"delimiter\":\"-\",\"workload\":\"avd\"}')]",
+        "namingResourceTypeCodes": "[parse(if(equals(steps('namingAndTags').infrastructureNaming.enableCustomAbbreviations, true), concat('{\"functionApps\":\"', steps('namingAndTags').infrastructureNaming.functionApps, '\"', ',\"appServicePlans\":\"', steps('namingAndTags').infrastructureNaming.appServicePlans, '\"', ',\"applicationInsights\":\"', steps('namingAndTags').infrastructureNaming.applicationInsights, '\"', ',\"templateSpecs\":\"', steps('namingAndTags').infrastructureNaming.templateSpecs, '\"', ',\"userAssignedIdentities\":\"', steps('namingAndTags').infrastructureNaming.userAssignedIdentities, '\"', ',\"privateEndpoints\":\"', steps('namingAndTags').infrastructureNaming.privateEndpoints, '\"', ',\"networkInterfaces\":\"', steps('namingAndTags').infrastructureNaming.networkInterfaces, '\"', ',\"keyVaults\":\"', steps('namingAndTags').infrastructureNaming.keyVaults, '\"', '}'), '{}'))]",
+        "virtualMachineSubnetResourceId": "[steps('virtualMachine').network.subnet]",
+        "functionAppNetworkingConfig": "[parse(concat('{\"storage\":', string(parse(concat('{\"publicNetworkAccess\":', string(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled'))), ',\"privateEndpoint\":', string(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private')), ',\"permittedIPs\":', string(parse('[]')), ',\"serviceEndpointSubnetResourceIds\":', string(if(equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), if(empty(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))), '}'))), ',\"functionApp\":', string(parse(concat('{\"publicNetworkAccess\":', string(if(equals(steps('networking').enablePublicAccess, true), if(equals(steps('networking').inboundAccess.restrictPublicAccess, false), 'Enabled', if(empty(if(empty(steps('networking').inboundAccess.functionAppServiceEndpointSubnets), parse('[]'), filter(steps('networking').inboundAccess.functionAppServiceEndpointSubnets, (id) => not(empty(id))))), 'Disabled', 'EnabledWithRestrictions')), 'Disabled')), ',\"privateEndpoint\":', string(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false))))), ',\"permittedIPs\":', string(parse('[]')), ',\"serviceEndpointSubnetResourceIds\":', string(if(and(equals(steps('networking').enablePublicAccess, true), not(equals(steps('networking').inboundAccess.restrictPublicAccess, false))), if(empty(steps('networking').inboundAccess.functionAppServiceEndpointSubnets), parse('[]'), filter(steps('networking').inboundAccess.functionAppServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))), '}'))), '}'))]",
+        "privateEndpointSubnetResourceIds": "[parse(concat('{\"storage\":', string(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), if(empty(steps('networking').storageServiceEndpointAccess.privateEndpointSubnet.id), '', steps('networking').storageServiceEndpointAccess.privateEndpointSubnet.id), '')), ',\"functionApp\":', string(if(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), if(empty(steps('networking').inboundAccess.privateEndpointSubnet.id), '', steps('networking').inboundAccess.privateEndpointSubnet.id), '')), '}'))]",
+        "keyVaultNetworkingConfig": "[if(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), parse(concat('{\"publicNetworkAccess\":', string(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled'))), ',\"privateEndpoint\":', string(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private')), ',\"permittedIPs\":', string(parse('[]')), ',\"serviceEndpointSubnetResourceIds\":', string(if(equals(if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Public'), 'Enabled', if(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Restricted'), 'EnabledWithRestrictions', 'Disabled')), 'EnabledWithRestrictions'), if(empty(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets), parse('[]'), filter(steps('networking').storageServiceEndpointAccess.storageServiceEndpointSubnets, (id) => not(empty(id)))), parse('[]'))), '}')), parse('{}'))]",
+        "privateDnsZoneResourceIds": "[parse(concat('{', '\"blob\":', string(if(and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false))), if(empty(steps('networking').storageServiceEndpointAccess.blobPrivateDnsZone), '', steps('networking').storageServiceEndpointAccess.blobPrivateDnsZone), '')), ',', '\"websites\":', string(if(and(and(not(equals(steps('networking').enableVnetIntegration, false)), and(not(equals(steps('networking').enablePublicAccess, true)), not(equals(steps('networking').inboundAccess.enablePrivateEndpoint, false)))), not(equals(steps('networking').inboundAccess.enablePrivateDNSIntegration, false))), if(empty(steps('networking').inboundAccess.websitesPrivateDnsZone), '', steps('networking').inboundAccess.websitesPrivateDnsZone), '')), ',', '\"vault\":', string(if(and(not(equals(steps('functionApp').encryption.vaultMode, 'Existing')), and(equals(if(not(equals(steps('networking').enableVnetIntegration, false)), if(empty(steps('networking').storageServiceEndpointAccess.scenario), 'Private', steps('networking').storageServiceEndpointAccess.scenario), 'Public'), 'Private'), not(equals(steps('networking').storageServiceEndpointAccess.enablePrivateDNSIntegration, false)))), if(empty(steps('networking').storageServiceEndpointAccess.vaultPrivateDnsZone), '', steps('networking').storageServiceEndpointAccess.vaultPrivateDnsZone), '')), '}'))]",
+        "encryptionKeyVaultResourceId": "[if(equals(steps('functionApp').encryption.vaultMode, 'Existing'), coalesce(steps('functionApp').encryption.existingVault.id, ''), '')]"
       }
     }
   }

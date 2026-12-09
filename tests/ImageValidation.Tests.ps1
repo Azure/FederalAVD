@@ -20,7 +20,7 @@ Describe 'Image validation infrastructure' {
         }
     }
 
-    It 'passes explicit resource names through to their owning resources' {
+    It 'passes resolved resource names consistently to their owning resources and runtime' {
         $template.resources.rg.name | Should -Be "[parameters('resourceGroupName')]"
         foreach ($binding in @(
             @{ Module = 'networkInterface'; Parameter = 'networkInterfaceName' }
@@ -28,14 +28,15 @@ Describe 'Image validation infrastructure' {
             @{ Module = 'templateSpec'; Parameter = 'templateSpecName' }
         )) {
             $template.resources.($binding.Module).properties.parameters.name.value |
-                Should -Be "[parameters('$($binding.Parameter)')]"
+                Should -Be "[variables('resolvedNames').$($binding.Parameter)]"
         }
         foreach ($name in @('functionAppName', 'storageAccountName', 'applicationInsightsName')) {
-            $app.$name.value | Should -Be "[parameters('$name')]"
+            $app.$name.value | Should -Be "[variables('resolvedNames').$name]"
         }
-        foreach ($name in @('diskName', 'networkInterfaceName', 'virtualMachineName')) {
-            $app.functionAppAppSettings.value | Should -Match "parameters\('$name'\)"
+        foreach ($name in @('diskName', 'networkInterfaceName')) {
+            $app.functionAppAppSettings.value | Should -Match "variables\('resolvedNames'\)\.$name"
         }
+        $app.functionAppAppSettings.value | Should -Match "parameters\('virtualMachineName'\)"
     }
 
     It 'creates a Windows Dedicated plan only when an existing plan ID is absent' {
@@ -43,33 +44,35 @@ Describe 'Image validation infrastructure' {
         $plan = $template.resources.serverFarm.properties.parameters
         $plan.functionAppKind.value | Should -Be 'functionapp'
         $plan.hostingPlanType.value | Should -Be 'Dedicated'
-        $plan.name.value | Should -Be "[parameters('appServicePlanName')]"
+        $plan.name.value | Should -Be "[variables('resolvedNames').appServicePlanName]"
         $plan.planPricing.value | Should -Be "[format('PremiumV3_{0}', parameters('appServicePlanSku'))]"
         $app.serverFarmId | Should -Match "if\(empty\(parameters\('appServicePlanResourceId'\)\)"
         $app.serverFarmId | Should -Match "reference\('serverFarm'\)\.outputs\.hostingPlanId"
         $app.serverFarmId | Should -Match "parameters\('appServicePlanResourceId'\)"
     }
 
-    It 'shares the original VM and endpoint subnet while keeping outbound integration separate' {
+    It 'separates VM, Storage/vault endpoints, Function endpoints and outbound integration subnets' {
         $template.resources.networkInterface.properties.parameters.subnetResourceId.value |
-            Should -Be "[parameters('subnetResourceId')]"
-        $app.storagePrivateEndpointSubnetResourceId.value | Should -Be "[parameters('subnetResourceId')]"
-        $app.functionAppPrivateEndpointSubnetResourceId.value | Should -Be "[parameters('subnetResourceId')]"
+            Should -Be "[parameters('virtualMachineSubnetResourceId')]"
+        $app.storagePrivateEndpointSubnetResourceId | Should -Match "variables\('storagePrivateEndpointSubnetResourceId'\)"
+        $app.functionAppPrivateEndpointSubnetResourceId | Should -Match "variables\('functionAppPrivateEndpointSubnetResourceId'\)"
         $app.functionAppDelegatedSubnetResourceId.value | Should -Be "[variables('integrationSubnetId')]"
         $template.resources.keyVaultPrivateEndpoint.properties.parameters.subnetResourceId.value |
-            Should -Be "[parameters('subnetResourceId')]"
-        $template.variables.integrationSubnetId | Should -Match "fail\('Private and service modes require functionAppDelegatedSubnetResourceId"
+            Should -Be "[variables('storagePrivateEndpointSubnetResourceId')]"
+        $template.variables.integrationSubnetId | Should -Match "fail\('functionAppDelegatedSubnetResourceId is required"
         foreach ($variable in @('blobDnsZoneId', 'appDnsZoneId', 'vaultDnsZoneId')) {
-            $template.variables.$variable | Should -Match "parameters\('endpointType'\)"
-            $template.variables.$variable | Should -Match "fail\('Private mode requires azure"
+            $template.variables.$variable | Should -Match "parameters\('privateDnsZoneResourceIds'\)"
+            $template.variables.$variable | Should -Match 'privateEndpoint'
         }
     }
 
-    It 'adapts the original topology to explicit policies without changing shared-module behavior' {
-        $app.storagePublicNetworkAccess.value | Should -Be "[variables('publicNetworkAccess')]"
-        $app.functionAppPublicNetworkAccess.value | Should -Be "[variables('publicNetworkAccess')]"
-        $app.storageServiceEndpointSubnetResourceIds.value | Should -Be "[variables('permittedSubnetIds')]"
-        $app.functionAppServiceEndpointSubnetResourceIds.value | Should -Be "[variables('permittedSubnetIds')]"
+    It 'passes independent service policies without changing shared-module behavior' {
+        $app.storagePublicNetworkAccess.value | Should -Be "[variables('storagePublicNetworkAccess')]"
+        $app.functionAppPublicNetworkAccess.value | Should -Be "[variables('resolvedNetworking').functionApp.publicNetworkAccess]"
+        $app.storageServiceEndpointSubnetResourceIds.value | Should -Be "[variables('storageServiceEndpointSubnetResourceIds')]"
+        $app.functionAppServiceEndpointSubnetResourceIds.value | Should -Be "[variables('functionAppServiceEndpointSubnetResourceIds')]"
+        $app.storagePermittedIPs.value | Should -Be "[variables('resolvedNetworking').storage.permittedIPs]"
+        $app.functionAppPermittedIPs.value | Should -Be "[variables('resolvedNetworking').functionApp.permittedIPs]"
         $network = $template.resources.functionApp.properties.template
         $network.variables.PSObject.Properties.Name | Should -Not -Contain 'permittedSubnetIds'
         $subnetRules = $network.variables.copy | Where-Object name -eq 'permittedSubnetRestrictions'
@@ -88,14 +91,29 @@ Describe 'Image validation infrastructure' {
         $keys = $template.resources.keys.properties.parameters
         $keys.keyManagementType.value | Should -Be 'CustomerManagedHSM'
         $keys.keyNames.value |
-            Should -Be "[union(createArray(parameters('storageAccountName')), if(empty(parameters('diskEncryptionSetName')), createArray(), createArray(parameters('diskEncryptionSetName'))))]"
-        $keys.keyVaultResourceId.value | Should -Be "[reference('keyVault').outputs.resourceId.value]"
-        $app.encryptionKeyName.value | Should -Be "[parameters('storageAccountName')]"
+            Should -Be "[union(createArray(variables('resolvedNames').storageAccountName), if(empty(parameters('diskEncryptionSetName')), createArray(), createArray(parameters('diskEncryptionSetName'))))]"
+        $keys.keyVaultResourceId | Should -Be "[if(variables('reuseEncryptionKeyVault'), createObject('value', trim(parameters('encryptionKeyVaultResourceId'))), createObject('value', reference('keyVault').outputs.resourceId.value))]"
+        $app.encryptionKeyName.value | Should -Be "[variables('resolvedNames').storageAccountName]"
         $app.storageEncryptionIdentityName.value | Should -Be $keys.identityName.value
         ($template.resources.functionApp.dependsOn -contains 'keys') | Should -Be $true
         $template.resources.diskEncryptionSet.condition | Should -Be "[not(empty(parameters('diskEncryptionSetName')))]"
         ($template.resources.diskEncryptionSet.dependsOn -contains 'keys') | Should -Be $true
         $app.keyManagementStorageAccounts.value | Should -Be 'CustomerManagedHSM'
+    }
+
+    It 'reuses the selected encryption vault for every CMK consumer without redeploying its settings' {
+        $template.parameters.encryptionKeyVaultResourceId.defaultValue | Should -Be ''
+        $template.resources.keyVault.condition | Should -Be "[not(variables('reuseEncryptionKeyVault'))]"
+        $vaultBinding = $template.resources.keys.properties.parameters.keyVaultResourceId
+        $app.encryptionKeyVaultResourceId | Should -Be $vaultBinding
+        $template.resources.diskEncryptionSet.properties.parameters.keyVaultResourceId | Should -Be $vaultBinding
+        $role = $template.resources.keyVaultKeysRoleAssignment
+        $role.subscriptionId | Should -Match "if\(variables\('reuseEncryptionKeyVault'\), split\(trim\(parameters\('encryptionKeyVaultResourceId'\)\)"
+        $role.resourceGroup | Should -Match "split\(trim\(parameters\('encryptionKeyVaultResourceId'\)\), '/'\)\[4\]"
+        $role.properties.parameters.keyVaultName.value | Should -Be "[variables('resolvedNames').keyVaultName]"
+        $role.properties.parameters.keyName.value | Should -Be "[parameters('diskEncryptionSetName')]"
+        $role.properties.template.resources.roleAssignment.scope | Should -Match 'Microsoft.KeyVault/vaults/keys'
+        $app.functionAppAppSettings.value | Should -Match "'name', 'keyVaultResourceId', 'value', parameters\('keyVaultResourceId'\)"
     }
 
     It 'grants the Function runtime workload permissions and scopes optional artifact identity access correctly' {
