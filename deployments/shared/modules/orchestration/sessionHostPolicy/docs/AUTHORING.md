@@ -49,6 +49,7 @@ sessionHostPolicy/
   guestAttestation.bicep
   managedDiskNetworkAccess.bicep
   creationSettings.bicep
+  creationSettingsRemediation.bicep
   scripts/
     Expand-OSDisk.ps1
   modules/
