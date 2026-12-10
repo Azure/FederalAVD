@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "10172238527691227011"
+    },
+    "name": "Windows OS partition expansion remediation",
+    "description": "Deploys Windows system-partition expansion as a managed Run Command."
+  },
+  "parameters": {
+    "virtualMachineName": {
+      "type": "string",
+      "metadata": {
+        "description": "Required. Existing Windows VM name."
+      }
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Required. VM region."
+      }
+    },
+    "diskSizeGB": {
+      "type": "int",
+      "defaultValue": 0,
+      "minValue": 0,
+      "maxValue": 4095,
+      "metadata": {
+        "description": "Optional. Minimum Azure OS disk size in GiB; zero only expands available guest space."
+      }
+    }
+  },
+  "variables": {
+    "$fxv#0": "<#\r\n.SYNOPSIS\r\nExpands the Windows system partition after the Azure managed OS disk has grown.\r\n.DESCRIPTION\r\nUses DiskPart because Get-PartitionSupportedSize has failed during first-boot deployments.\r\nRuns independently of full session-host initialization. An optional positive MinimumDiskSizeGB guards disk readiness;\r\nDiskPart extends into available contiguous space, not to that minimum size.\r\nNever resizes the Azure disk, shrinks a partition, or moves/deletes recovery partitions.\r\n#>\r\n[CmdletBinding()]\r\nparam(\r\n    [ValidateRange(0, 4095)]\r\n    [int]$MinimumDiskSizeGB = 0\r\n)\r\n\r\n$ErrorActionPreference = 'Stop'\r\n$driveLetter = $env:SystemDrive.TrimEnd(':')\r\nUpdate-HostStorageCache -ErrorAction Stop\r\n$partition = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop\r\n$disk = Get-Disk -Number $partition.DiskNumber -ErrorAction Stop\r\nif ($MinimumDiskSizeGB -gt 0 -and $disk.Size -lt ([long]$MinimumDiskSizeGB * 1GB)) {\r\n    throw \"OS disk is smaller than $MinimumDiskSizeGB GiB. Deallocate the VM and grow its Azure OS disk, then start the VM and remediate again.\"\r\n}\r\n\r\nWrite-Output \"System drive ${driveLetter}: on disk $($partition.DiskNumber), partition $($partition.PartitionNumber); current partition size $($partition.Size) bytes.\"\r\nif ($disk.LargestFreeExtent -le 1MB) {\r\n    Write-Output 'OS disk has no significant unallocated space. No partition expansion is needed.'\r\n    return\r\n}\r\n\r\n$scriptPath = Join-Path $env:TEMP (\"FederalAVD-ExpandOSDisk-{0}.txt\" -f [guid]::NewGuid())\r\ntry {\r\n    $diskpartScript = \"select disk $($partition.DiskNumber)`r`nselect partition $($partition.PartitionNumber)`r`nextend`r`n\"\r\n    [IO.File]::WriteAllText($scriptPath, $diskpartScript, [Text.Encoding]::ASCII)\r\n    $diskpartOutput = & diskpart.exe /s $scriptPath 2>&1\r\n    $diskpartExitCode = $LASTEXITCODE\r\n    Write-Output \"Diskpart result: $($diskpartOutput -join ' | ')\"\r\n    if ($diskpartExitCode -ne 0) {\r\n        throw \"Diskpart failed with exit code $diskpartExitCode.\"\r\n    }\r\n} finally {\r\n    Remove-Item -LiteralPath $scriptPath -Force -ErrorAction Stop\r\n}\r\n\r\nUpdate-HostStorageCache -ErrorAction Stop\r\n$partitionAfter = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop\r\n$diskAfter = Get-Disk -Number $partition.DiskNumber -ErrorAction Stop\r\nif ($partitionAfter.Size -le $partition.Size -or $diskAfter.LargestFreeExtent -gt 1MB) {\r\n    throw 'OS partition expansion did not consume the unallocated space. A recovery partition or unsupported layout may block expansion. Resolve the layout manually and remediate again; no partitions were moved or deleted.'\r\n}\r\nWrite-Output \"OS partition expanded from $($partition.Size) to $($partitionAfter.Size) bytes.\"\r\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Compute/virtualMachines/runCommands",
+      "apiVersion": "2023-09-01",
+      "name": "[format('{0}/{1}', parameters('virtualMachineName'), format('ExpandOSDisk-{0}', parameters('diskSizeGB')))]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "source": {
+          "script": "[variables('$fxv#0')]"
+        },
+        "parameters": [
+          {
+            "name": "MinimumDiskSizeGB",
+            "value": "[string(parameters('diskSizeGB'))]"
+          }
+        ],
+        "timeoutInSeconds": 300,
+        "asyncExecution": false,
+        "treatFailureAsDeploymentFailure": true
+      }
+    }
+  ]
+}

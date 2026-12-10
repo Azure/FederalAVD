@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "9646228395906867146"
+      "templateHash": "16333487785321629431"
     }
   },
   "definitions": {
@@ -2242,10 +2242,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "3881104354286983188"
+              "templateHash": "7146159004182339620"
             },
             "name": "Resource group role assignment",
-            "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+            "description": "Assigns an existing role at resource-group scope."
           },
           "parameters": {
             "roleDefinitionId": {
@@ -2394,10 +2394,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "11950023327212436100"
+              "templateHash": "13534597006655877579"
             },
             "name": "Windows virtual machine",
-            "description": "Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations."
+            "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
           },
           "definitions": {
             "extensionType": {
@@ -2978,10 +2978,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "11950023327212436100"
+              "templateHash": "13534597006655877579"
             },
             "name": "Windows virtual machine",
-            "description": "Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations."
+            "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
           },
           "definitions": {
             "extensionType": {
@@ -3522,10 +3522,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "4277251283559766277"
+              "templateHash": "972403510915859246"
             },
             "name": "Virtual machine Run Command",
-            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+            "description": "Deploys a managed Run Command on an existing VM."
           },
           "definitions": {
             "runCommandParameterType": {
@@ -6638,10 +6638,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "4277251283559766277"
+              "templateHash": "972403510915859246"
             },
             "name": "Virtual machine Run Command",
-            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+            "description": "Deploys a managed Run Command on an existing VM."
           },
           "definitions": {
             "runCommandParameterType": {

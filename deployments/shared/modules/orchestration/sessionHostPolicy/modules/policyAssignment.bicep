@@ -1,5 +1,8 @@
 metadata name = 'Session host policy assignment'
-metadata description = 'Assigns a supplied definition or initiative at the dedicated session-host resource-group scope using an existing user-assigned identity and deterministic ownership metadata.'
+metadata description = 'Assigns session-host policy with a supplied identity and ownership label.'
+
+// Assigns a supplied definition or initiative at dedicated session-host resource-group
+// scope using an existing user-assigned identity and deterministic ownership metadata.
 
 targetScope = 'resourceGroup'
 

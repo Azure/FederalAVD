@@ -1,5 +1,8 @@
 metadata name = 'Shared Key Vault orchestration'
-metadata description = 'Deploys one Premium vault for credentials and encryption, with optional credential secrets, diagnostics, firewall allowances, and a private endpoint.'
+metadata description = 'Composes a Premium Key Vault for credentials and encryption.'
+
+// Deploys one Premium vault for credentials and encryption, with optional credential
+// secrets, diagnostics, firewall allowances, and a private endpoint.
 
 targetScope = 'subscription'
 import { servicePublicNetworkAccessMode, resolveNetworkAccess, serviceEndpointSubnetIds } from '../networking/functions.bicep'

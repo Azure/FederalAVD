@@ -1,5 +1,8 @@
 metadata name = 'Managed identity resource role assignments'
-metadata description = 'Applies role assignments scoped to an existing user-assigned identity resource; these authorize principals over the identity rather than granting the identity access to other resources.'
+metadata description = 'Assigns roles over an existing user-assigned identity resource.'
+
+// These role assignments authorize principals over the identity rather than granting
+// the identity access to other resources.
 
 import { roleAssignmentType } from '../../authorization/roleAssignments/types.bicep'
 

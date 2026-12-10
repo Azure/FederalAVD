@@ -1,5 +1,9 @@
 metadata name = 'AVD monitoring orchestration'
-metadata description = 'Creates a Log Analytics workspace, data collection endpoint, and AVD Insights data collection rule in an existing monitoring resource group, optionally adding them to an existing Azure Monitor Private Link Scope.'
+metadata description = 'Composes AVD Insights monitoring with optional Private Link integration.'
+
+// Creates a Log Analytics workspace, data collection endpoint, and AVD Insights rule
+// in an existing monitoring resource group, optionally adding them to an existing
+// Azure Monitor Private Link Scope.
 
 targetScope = 'subscription'
 

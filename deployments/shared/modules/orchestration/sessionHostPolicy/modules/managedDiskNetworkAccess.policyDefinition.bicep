@@ -1,5 +1,8 @@
 metadata name = 'Managed disk network policy definition'
-metadata description = 'Defines a subscription Modify policy that sets managed disk public network access to Disabled and network access policy to DenyAll; assign only within the dedicated session-host resource group.'
+metadata description = 'Defines policy disabling managed-disk public and export access.'
+
+// Subscription Modify policy sets managed disk public network access to Disabled
+// and network access policy to DenyAll. Assign only within the dedicated host group.
 
 targetScope = 'subscription'
 

@@ -1,5 +1,8 @@
 metadata name = 'Session host configuration remediation template'
-metadata description = 'Deploys automated session-host initialization as a named Run Command on an existing VM for policy remediation.'
+metadata description = 'Deploys automated session-host initialization as a managed Run Command.'
+
+// Deploys automated session-host initialization as a named Run Command on an existing
+// VM for policy remediation.
 
 import { validateObjectSpecificSettings } from '../../../../fslogix/fslogix.bicep'
 

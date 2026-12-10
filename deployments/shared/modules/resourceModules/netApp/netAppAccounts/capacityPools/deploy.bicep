@@ -1,5 +1,8 @@
 metadata name = 'NetApp capacity pool'
-metadata description = 'Deploys a capacity pool under an existing NetApp account in the deployment resource group, converting the caller-supplied TiB capacity to bytes.'
+metadata description = 'Deploys a NetApp capacity pool from a TiB capacity value.'
+
+// Targets an existing NetApp account in the deployment resource group, converting
+// the caller-supplied TiB capacity to bytes.
 
 @description('Required. Name of the existing parent NetApp account in the deployment resource group.')
 param netAppAccountName string

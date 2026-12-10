@@ -1,5 +1,8 @@
 metadata name = 'VM Applications policy assignment'
-metadata description = 'Assigns the supplied VM Application Modify definition at the dedicated session-host resource group with ownership metadata and an optional deterministic remediation task.'
+metadata description = 'Assigns VM Application policy with optional deterministic remediation.'
+
+// Assigns the supplied VM Application Modify definition at the dedicated session-host
+// resource group with ownership metadata and an optional deterministic remediation task.
 
 targetScope = 'resourceGroup'
 

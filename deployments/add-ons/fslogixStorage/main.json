@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "5905350544349068998"
+      "templateHash": "16439496536795195565"
     }
   },
   "definitions": {
@@ -3368,10 +3368,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15575170420369594572"
+              "templateHash": "13787519660151574456"
             },
             "name": "Resource group",
-            "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+            "description": "Deploys a resource group with a supplied name, region, and tags."
           },
           "parameters": {
             "name": {
@@ -3449,10 +3449,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15575170420369594572"
+              "templateHash": "13787519660151574456"
             },
             "name": "Resource group",
-            "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+            "description": "Deploys a resource group with a supplied name, region, and tags."
           },
           "parameters": {
             "name": {
@@ -3603,10 +3603,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "4436230740419635407"
+              "templateHash": "12683375627150760286"
             },
             "name": "Deployment helper orchestration",
-            "description": "Deploys a temporary Windows helper VM and managed identity in an existing deployment resource group, with feature-dependent permissions and optional domain join for deployment-time operations."
+            "description": "Deploys a temporary Windows helper and its required permissions."
           },
           "parameters": {
             "confidentialVMOSDiskEncryption": {
@@ -3868,10 +3868,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "4675357121791106424"
+                      "templateHash": "8718230567899004767"
                     },
                     "name": "User-assigned managed identity",
-                    "description": "Deploys a user-assigned managed identity and returns its resource ID, name, client ID and principal ID. Resource attachments and permissions are managed separately."
+                    "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
                   },
                   "parameters": {
                     "name": {
@@ -3969,10 +3969,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3881104354286983188"
+                      "templateHash": "7146159004182339620"
                     },
                     "name": "Resource group role assignment",
-                    "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+                    "description": "Assigns an existing role at resource-group scope."
                   },
                   "parameters": {
                     "roleDefinitionId": {
@@ -4133,10 +4133,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11950023327212436100"
+                      "templateHash": "13534597006655877579"
                     },
                     "name": "Windows virtual machine",
-                    "description": "Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations."
+                    "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
                   },
                   "definitions": {
                     "extensionType": {
@@ -4726,10 +4726,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15698147818888287846"
+              "templateHash": "12111443376536089645"
             },
             "name": "Storage encryption key orchestration",
-            "description": "Creates keys in an existing Key Vault and a shared user-assigned encryption identity in an existing target resource group, granting that identity encryption access to every requested key."
+            "description": "Composes storage encryption keys, identity, and key permissions."
           },
           "parameters": {
             "resourceGroupName": {
@@ -4869,10 +4869,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9250259685917170013"
+                      "templateHash": "10814021483788668965"
                     },
                     "name": "Key Vault key",
-                    "description": "Creates or updates a key under an existing Key Vault in the deployment resource group, with optional rotation and release policies. Vault SKU and permissions must support the selected key type."
+                    "description": "Deploys a Key Vault key with optional rotation and release policies."
                   },
                   "parameters": {
                     "keyVaultName": {
@@ -5022,10 +5022,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "4675357121791106424"
+                      "templateHash": "8718230567899004767"
                     },
                     "name": "User-assigned managed identity",
-                    "description": "Deploys a user-assigned managed identity and returns its resource ID, name, client ID and principal ID. Resource attachments and permissions are managed separately."
+                    "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
                   },
                   "parameters": {
                     "name": {
@@ -5131,10 +5131,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11386957120088039996"
+                      "templateHash": "14487663415159270722"
                     },
                     "name": "Key Vault key role assignments",
-                    "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
+                    "description": "Assigns roles on an existing Key Vault key."
                   },
                   "definitions": {
                     "roleAssignmentType": {
@@ -5307,10 +5307,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15575170420369594572"
+              "templateHash": "13787519660151574456"
             },
             "name": "Resource group",
-            "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+            "description": "Deploys a resource group with a supplied name, region, and tags."
           },
           "parameters": {
             "name": {
@@ -5431,10 +5431,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15499534620677939271"
+              "templateHash": "4219102706097984440"
             },
             "name": "FSLogix Azure Files Recovery Services vault",
-            "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
+            "description": "Creates or adopts an FSLogix backup vault and daily snapshot policy."
           },
           "parameters": {
             "createVault": {
@@ -5636,10 +5636,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "5342044481972282498"
+                      "templateHash": "10089908485940178046"
                     },
                     "name": "Recovery Services vault",
-                    "description": "Deploys a Recovery Services vault with backup storage, security settings and optional diagnostics or CMK. Key access must be granted separately; system-identity CMK can require staged deployment."
+                    "description": "Deploys a Recovery Services vault with optional diagnostics or CMK."
                   },
                   "definitions": {
                     "_1.logCategoryType": {
@@ -5968,10 +5968,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "5233015135582439641"
+                      "templateHash": "13492551300784421265"
                     },
                     "name": "Recovery Services backup policy",
-                    "description": "Creates or updates a backup policy under an existing Recovery Services vault in the deployment resource group using caller-supplied workload-specific properties."
+                    "description": "Deploys a workload-specific policy in an existing backup vault."
                   },
                   "parameters": {
                     "recoveryServicesVaultName": {
@@ -6065,10 +6065,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9996145834195031428"
+                      "templateHash": "3489950890918245725"
                     },
                     "name": "Private endpoint",
-                    "description": "Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones."
+                    "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
                   },
                   "parameters": {
                     "name": {
@@ -6403,10 +6403,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "9863073882636563613"
+              "templateHash": "17458284752620097606"
             },
             "name": "FSLogix storage orchestration",
-            "description": "Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group."
+            "description": "Composes FSLogix storage with optional Azure Files backup registration."
           },
           "definitions": {
             "entraGroupType": {
@@ -7049,10 +7049,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12145326314811493893"
+                      "templateHash": "10842755693179201184"
                     },
                     "name": "FSLogix NetApp storage orchestration",
-                    "description": "Optionally creates a NetApp account and capacity pool, creates SMB volumes, and configures share permissions through an existing helper VM using supplied domain credentials."
+                    "description": "Composes FSLogix NetApp SMB volumes and share permissions."
                   },
                   "parameters": {
                     "activeDirectoryConnection": {
@@ -7244,10 +7244,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "17335454286937088109"
+                              "templateHash": "5892213781993613806"
                             },
                             "name": "Azure NetApp Files account",
-                            "description": "Deploys an Azure NetApp Files account with optional Active Directory settings for SMB; capacity pools, volumes and required directory connectivity are managed separately."
+                            "description": "Deploys a NetApp account with optional Active Directory settings."
                           },
                           "parameters": {
                             "name": {
@@ -7346,10 +7346,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "5363648465388347039"
+                              "templateHash": "6763083070635420762"
                             },
                             "name": "NetApp capacity pool",
-                            "description": "Deploys a capacity pool under an existing NetApp account in the deployment resource group, converting the caller-supplied TiB capacity to bytes."
+                            "description": "Deploys a NetApp capacity pool from a TiB capacity value."
                           },
                           "parameters": {
                             "netAppAccountName": {
@@ -7479,10 +7479,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "7840306197007635803"
+                              "templateHash": "10460271281129502119"
                             },
                             "name": "NetApp volume",
-                            "description": "Deploys a volume under an existing NetApp capacity pool using an existing delegated subnet. SMB requires account-level Active Directory setup; the module returns the first mount target SMB FQDN."
+                            "description": "Deploys a NetApp volume using an existing pool and delegated subnet."
                           },
                           "parameters": {
                             "netAppAccountName": {
@@ -7677,10 +7677,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "4277251283559766277"
+                              "templateHash": "972403510915859246"
                             },
                             "name": "Virtual machine Run Command",
-                            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                            "description": "Deploys a managed Run Command on an existing VM."
                           },
                           "definitions": {
                             "runCommandParameterType": {
@@ -8058,10 +8058,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3550851840355277128"
+                      "templateHash": "1781877609835718362"
                     },
                     "name": "FSLogix Azure Files orchestration",
-                    "description": "Creates indexed storage accounts, SMB shares, optional private endpoints, administrator RBAC, and identity-dependent configuration through an existing deployment helper VM."
+                    "description": "Composes FSLogix Azure Files storage and helper-based configuration."
                   },
                   "definitions": {
                     "_1.filesConfigurationType": {
@@ -8742,10 +8742,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "13363292188005692168"
+                              "templateHash": "15320992199999520338"
                             },
                             "name": "Storage account",
-                            "description": "Deploys a storage account with caller-controlled network access, authentication, encryption and optional diagnostics; exports Azure Files sizing and SKU resolution."
+                            "description": "Deploys a storage account with network, identity, and encryption settings."
                           },
                           "definitions": {
                             "filesConfigurationType": {
@@ -9304,10 +9304,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "2898246623845933000"
+                              "templateHash": "3848103744154424473"
                             },
                             "name": "Azure Files service settings",
-                            "description": "Configures the default File service on an existing storage account with optional SMB settings, share soft delete and diagnostics. File shares and identity authentication are managed separately."
+                            "description": "Configures Azure Files SMB, share soft delete, and diagnostics."
                           },
                           "definitions": {
                             "smbSettingsType": {
@@ -9617,10 +9617,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "10967093958881257494"
+                              "templateHash": "11153143844772683958"
                             },
                             "name": "Azure file share",
-                            "description": "Deploys a share in the default File service of an existing storage account with caller-selected quota, tier and protocol; the account must support those settings."
+                            "description": "Deploys an Azure file share with a selected quota, tier, and protocol."
                           },
                           "parameters": {
                             "storageAccountName": {
@@ -9767,10 +9767,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "9996145834195031428"
+                              "templateHash": "3489950890918245725"
                             },
                             "name": "Private endpoint",
-                            "description": "Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones."
+                            "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
                           },
                           "parameters": {
                             "name": {
@@ -9934,10 +9934,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "3881104354286983188"
+                              "templateHash": "7146159004182339620"
                             },
                             "name": "Resource group role assignment",
-                            "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+                            "description": "Assigns an existing role at resource-group scope."
                           },
                           "parameters": {
                             "roleDefinitionId": {
@@ -10111,10 +10111,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "4277251283559766277"
+                              "templateHash": "972403510915859246"
                             },
                             "name": "Virtual machine Run Command",
-                            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                            "description": "Deploys a managed Run Command on an existing VM."
                           },
                           "definitions": {
                             "runCommandParameterType": {
@@ -10404,10 +10404,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "4277251283559766277"
+                              "templateHash": "972403510915859246"
                             },
                             "name": "Virtual machine Run Command",
-                            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                            "description": "Deploys a managed Run Command on an existing VM."
                           },
                           "definitions": {
                             "runCommandParameterType": {
@@ -10671,10 +10671,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "4277251283559766277"
+                              "templateHash": "972403510915859246"
                             },
                             "name": "Virtual machine Run Command",
-                            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                            "description": "Deploys a managed Run Command on an existing VM."
                           },
                           "definitions": {
                             "runCommandParameterType": {
@@ -10962,10 +10962,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "4277251283559766277"
+                              "templateHash": "972403510915859246"
                             },
                             "name": "Virtual machine Run Command",
-                            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                            "description": "Deploys a managed Run Command on an existing VM."
                           },
                           "definitions": {
                             "runCommandParameterType": {
@@ -11224,10 +11224,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "4277251283559766277"
+                              "templateHash": "972403510915859246"
                             },
                             "name": "Virtual machine Run Command",
-                            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                            "description": "Deploys a managed Run Command on an existing VM."
                           },
                           "definitions": {
                             "runCommandParameterType": {
@@ -11487,10 +11487,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "13377468297212196903"
+                      "templateHash": "16979267539253381608"
                     },
                     "name": "FSLogix file share backup registration",
-                    "description": "Registers existing Azure Files storage accounts and requested non-Office shares with an existing Recovery Services vault and backup policy."
+                    "description": "Registers FSLogix Azure Files shares with an existing backup policy."
                   },
                   "parameters": {
                     "vaultName": {
@@ -11665,10 +11665,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "6373755344153719134"
+              "templateHash": "8722210773558003713"
             },
             "name": "NetApp SMB endpoint lookup",
-            "description": "Reads the first mount-target SMB FQDN for existing local and remote NetApp volumes across resource groups, enforcing one volume per share in each nonempty input array."
+            "description": "Resolves SMB server names for existing FSLogix NetApp volumes."
           },
           "parameters": {
             "localNetAppVolumeResourceIds": {
@@ -11765,10 +11765,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "13920840382901868948"
+              "templateHash": "12836348014348987004"
             },
             "name": "Deployment helper cleanup orchestration",
-            "description": "Runs cleanup on an existing helper VM for session-host Run Commands, supplied role assignments, and the deployment resource group."
+            "description": "Cleans up deployment-helper resources and supplied role assignments."
           },
           "parameters": {
             "location": {
@@ -11890,10 +11890,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "4277251283559766277"
+                      "templateHash": "972403510915859246"
                     },
                     "name": "Virtual machine Run Command",
-                    "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                    "description": "Deploys a managed Run Command on an existing VM."
                   },
                   "definitions": {
                     "runCommandParameterType": {
@@ -12133,10 +12133,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "4277251283559766277"
+                      "templateHash": "972403510915859246"
                     },
                     "name": "Virtual machine Run Command",
-                    "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                    "description": "Deploys a managed Run Command on an existing VM."
                   },
                   "definitions": {
                     "runCommandParameterType": {
@@ -12376,10 +12376,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "4277251283559766277"
+                      "templateHash": "972403510915859246"
                     },
                     "name": "Virtual machine Run Command",
-                    "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+                    "description": "Deploys a managed Run Command on an existing VM."
                   },
                   "definitions": {
                     "runCommandParameterType": {

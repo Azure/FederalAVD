@@ -1,5 +1,8 @@
 metadata name = 'User-assigned managed identity'
-metadata description = 'Deploys a user-assigned managed identity and returns its resource ID, name, client ID and principal ID. Resource attachments and permissions are managed separately.'
+metadata description = 'Deploys a user-assigned identity and returns its resource and principal IDs.'
+
+// Also returns its name and client ID. Resource attachments and permissions are
+// managed separately.
 
 @description('Required. Name of the user-assigned managed identity to deploy.')
 param name string

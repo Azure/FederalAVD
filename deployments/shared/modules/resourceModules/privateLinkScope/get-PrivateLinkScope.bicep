@@ -1,5 +1,8 @@
 metadata name = 'Cross-scope Azure Monitor resource links'
-metadata description = 'Uses subscription scope to route linked-resource deployment to the subscription and resource group parsed from an existing Azure Monitor Private Link Scope ID.'
+metadata description = 'Routes Azure Monitor Private Link resource links to the scope owner.'
+
+// Uses subscription scope to route deployment to the subscription and resource group
+// parsed from an existing Azure Monitor Private Link Scope ID.
 
 targetScope = 'subscription'
 

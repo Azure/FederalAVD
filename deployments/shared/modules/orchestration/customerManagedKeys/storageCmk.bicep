@@ -1,5 +1,8 @@
 metadata name = 'Storage encryption key orchestration'
-metadata description = 'Creates keys in an existing Key Vault and a shared user-assigned encryption identity in an existing target resource group, granting that identity encryption access to every requested key.'
+metadata description = 'Composes storage encryption keys, identity, and key permissions.'
+
+// Creates keys in an existing Key Vault and a shared user-assigned encryption identity
+// in an existing target resource group, granting it access to every requested key.
 
 targetScope = 'subscription'
 

@@ -1,5 +1,8 @@
 metadata name = 'Session host configuration policy definition'
-metadata description = 'Defines a subscription DeployIfNotExists policy for the session-host initialization Run Command.'
+metadata description = 'Defines session-host initialization Run Command policy.'
+
+// Defines a subscription DeployIfNotExists policy for the session-host initialization
+// Run Command; partition expansion is a separate policy.
 
 targetScope = 'subscription'
 
@@ -9,7 +12,7 @@ param policyDefinitionName string = 'avdSessionHostConfiguration-ProfileAccounts
 @description('Optional. Display name stored on the subscription policy definition.')
 param policyDefinitionDisplayName string = 'Configure automated AVD session host virtual machines'
 @description('Optional. Description stored on the subscription policy definition; does not change its policy rule.')
-param policyDefinitionDescription string = 'Deploys a VM Run Command that configures the time zone, enables time zone redirection, optionally configures FSLogix, and expands the OS partition.'
+param policyDefinitionDescription string = 'Deploys a VM Run Command that configures the time zone, enables time zone redirection, and optionally configures FSLogix.'
 
 var configureSessionHostTemplate = loadJsonContent('templates/RunCommand/ConfigureSessionHost.json')
 

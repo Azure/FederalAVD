@@ -48,6 +48,9 @@ sessionHostPolicy/
   monitoring.bicep
   guestAttestation.bicep
   managedDiskNetworkAccess.bicep
+  creationSettings.bicep
+  scripts/
+    Expand-OSDisk.ps1
   modules/
     *.policyDefinition.bicep
     *.policySetDefinition.bicep
@@ -66,6 +69,40 @@ policy templates. A capability does not need multiple current consumers to belon
 ownership is organized by the session-host governance domain rather than consumer count.
 
 ## Source Of Truth
+
+`creationSettings.bicep` is shared by Automated Host Pools and the standalone add-on. It preserves
+the deterministic `avd-sh-compute`, `avd-sh-disk-encryption`, `avd-sh-availability-set`, and
+`avd-sh-accelerated-network` assignments. Both consumers use dedicated partition expansion;
+Automated Host Pools retain initialization for their other guest configuration only. Both consumers
+assign the `avd-sh-os-disk-sizing` initiative when sizing or expansion is selected. Its
+`configureVmOsDiskSize` member reuses the compute definition with Encryption at Host disabled;
+`expandWindowsOsPartition` uses DINE. Automated pools always enable expansion, including for a
+zero target, preserving the previous initialization behavior without duplicating execution. The separate
+`avd-sh-compute` assignment handles only Encryption at Host with disk sizing disabled. VM-request
+sizing preserves larger disks. There is no separate managed-disk growth policy. Modify operation
+conditions must not use `field()`; field-dependent size preservation belongs in the operation value.
+Initiative remediations must select the corresponding stable member reference ID. Assignments
+share the dedicated resource-group scope and remediation identity; initiatives do not sequence
+guest execution or manage VM power state.
+
+Both callers grant VM Contributor before invoking `creationSettings.bicep`; the shared
+module still grants Network Contributor when accelerated networking is selected.
+`creationSettingsRemediation.bicep` owns optional deployment-time compute and disk tasks.
+The standalone add-on invokes it only when requested, after policy assignment deployment
+completes. Automated pools do not embed it. This separation removes unused conditional
+templates without removing the policies' Azure Policy remediation capability. Tasks retain
+their deterministic names and initiative member references; they do not sequence disk
+growth, VM power state, or guest expansion.
+
+The standalone expansion command is intentionally named `ExpandOSDisk-<diskSizeGB>`. A changed
+size is a new requested growth operation; script/version changes alone do not force reruns.
+The target is optional at every expansion boundary and defaults to zero. `ExpandOSDisk-0` expands
+only existing space; a positive target adds a capacity-readiness check and a size-specific marker.
+Zero does not change Azure disk capacity. Existing hosts require explicit remediation as needed;
+an assignment update or periodic evaluation alone does not execute DINE on existing resources.
+Compliance checks successful provisioning of that size-specific command, not the live guest volume.
+Never add Availability Set placement to remediation tasks: existing VMs require recreation.
+See the [standalone provisioning and maintenance contract](../../../../../add-ons/sessionHostPolicy/README.md#os-disk-sizing-and-partition-expansion).
 
 - Policy definitions and initiatives under `modules/` directly declare
   `Microsoft.Authorization/policyDefinitions` or
@@ -129,6 +166,7 @@ are:
 | --- | --- |
 | `modules/templates/RunCommand/ConfigureSessionHost.bicep` | Adjacent `ConfigureSessionHost.json` |
 | `modules/templates/RunCommand/PrivateCustomization.bicep` | Adjacent `PrivateCustomization.json` |
+| `modules/templates/RunCommand/ExpandOSDisk.bicep` | Adjacent `ExpandOSDisk.json` |
 | `modules/templates/Extensions/AzureMonitorWindowsAgent.bicep` | Adjacent `AzureMonitorWindowsAgent.json` |
 | `modules/templates/Extensions/GuestAttestation.bicep` | Adjacent `GuestAttestation.json` |
 | `modules/templates/Associations/DataCollectionAssociation.bicep` | Adjacent `DataCollectionAssociation.json` |

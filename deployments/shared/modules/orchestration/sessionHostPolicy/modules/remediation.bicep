@@ -1,5 +1,8 @@
 metadata name = 'Session host policy remediation task'
-metadata description = 'Creates a resource-group remediation task that reevaluates compliance for a supplied policy assignment or a selected initiative member.'
+metadata description = 'Creates a policy assignment or initiative-member remediation task.'
+
+// Creates a resource-group remediation task that reevaluates compliance for a supplied
+// policy assignment or a selected initiative member.
 
 targetScope = 'resourceGroup'
 

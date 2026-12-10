@@ -1,5 +1,9 @@
 metadata name = 'Session host monitoring policy orchestration'
-metadata description = 'Composes monitoring definitions, an initiative, scoped identity permissions, and assignments for a dedicated session-host resource group, with optional system identity assignment and remediation tasks.'
+metadata description = 'Composes session-host monitoring policy, identity, and remediation.'
+
+// Composes monitoring definitions, an initiative, scoped identity permissions, and
+// assignments for a dedicated host resource group, optionally assigning system identity
+// and creating remediation tasks.
 
 targetScope = 'subscription'
 

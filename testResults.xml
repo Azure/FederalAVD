@@ -1,0 +1,42 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<test-results xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="nunit_schema_2.5.xsd" name="Pester" total="17" errors="0" failures="0" not-run="0" inconclusive="0" ignored="0" skipped="0" invalid="0" date="2026-12-09" time="19:50:06">
+  <environment machine-name="SHMEYER-LT6" platform="Microsoft Windows 11 Enterprise|C:\WINDOWS|\Device\Harddisk0\Partition3" user="shmeyer" user-domain="NORTHAMERICA" clr-version="11.0.0" nunit-version="2.5.8.0" cwd="C:\repos\FederalAVD" os-version="10.0.26300" />
+  <culture-info current-culture="en-US" current-uiculture="en-US" />
+  <test-suite type="TestFixture" name="Pester" executed="True" result="Success" success="True" time="7.9996" asserts="0" description="Pester">
+    <results>
+      <test-suite type="TestFixture" name="C:\repos\FederalAVD\tests\SessionHost.ComputePolicies.Tests.ps1" executed="True" result="Success" success="True" time="7.9996" asserts="0" description="C:\repos\FederalAVD\tests\SessionHost.ComputePolicies.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Session-host compute policy contracts" executed="True" result="Success" success="True" time="0.887" asserts="0" description="Session-host compute policy contracts">
+            <results>
+              <test-case description="keeps all new capabilities opt-in and accepts each as the only capability" name="Session-host compute policy contracts.keeps all new capabilities opt-in and accepts each as the only capability" time="0.4303" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="preserves deterministic names and never remediates availability-set placement" name="Session-host compute policy contracts.preserves deterministic names and never remediates availability-set placement" time="0.0602" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="grants both VM/disk and NIC remediation roles before assignments" name="Session-host compute policy contracts.grants both VM/disk and NIC remediation roles before assignments" time="0.0401" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="uses grow-only values even when encryption at host independently triggers compute modification" name="Session-host compute policy contracts.uses grow-only values even when encryption at host independently triggers compute modification" time="0.066" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="embeds only the dedicated expansion script and fails the Run Command on script failure" name="Session-host compute policy contracts.embeds only the dedicated expansion script and fails the Run Command on script failure" time="0.0776" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="uses successful size-specific completion only after a Windows managed disk reaches the minimum" name="Session-host compute policy contracts.uses successful size-specific completion only after a Windows managed disk reaches the minimum" time="0.0393" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Session-host compute Portal controls" executed="True" result="Success" success="True" time="4.7341" asserts="0" description="Session-host compute Portal controls">
+            <results>
+              <test-case description="maps every parameter and gates optional selections" name="Session-host compute Portal controls.maps every parameter and gates optional selections" time="0.2088" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="accepts exactly positive integers from 1 through 4095 in the sizing control" name="Session-host compute Portal controls.accepts exactly positive integers from 1 through 4095 in the sizing control" time="3.5733" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="keeps the existing capabilities separate and all new switches disabled by default" name="Session-host compute Portal controls.keeps the existing capabilities separate and all new switches disabled by default" time="0.056" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Standalone Windows OS partition expansion" executed="True" result="Success" success="True" time="6.2236" asserts="0" description="Standalone Windows OS partition expansion">
+            <results>
+              <test-case description="expands the discovered system partition and verifies capacity without assuming C or disk zero" name="Standalone Windows OS partition expansion.expands the discovered system partition and verifies capacity without assuming C or disk zero" time="0.8343" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="is idempotent when no significant unallocated space remains, including larger disks" name="Standalone Windows OS partition expansion.is idempotent when no significant unallocated space remains, including larger disks" time="0.0448" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails before DiskPart when the Azure disk has not reached the requested minimum" name="Standalone Windows OS partition expansion.fails before DiskPart when the Azure disk has not reached the requested minimum" time="0.1498" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="does not hide DiskPart failures and cleans up its unique script" name="Standalone Windows OS partition expansion.does not hide DiskPart failures and cleans up its unique script" time="0.0964" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails when DiskPart reports success but a blocked layout leaves the partition unchanged" name="Standalone Windows OS partition expansion.fails when DiskPart reports success but a blocked layout leaves the partition unchanged" time="0.1013" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails if only part of the unallocated space was consumed" name="Standalone Windows OS partition expansion.fails if only part of the unallocated space was consumed" time="0.09" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="propagates storage enumeration errors rather than claiming success" name="Standalone Windows OS partition expansion.propagates storage enumeration errors rather than claiming success" time="0.079" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="has valid PowerShell syntax and ASCII-only content" name="Standalone Windows OS partition expansion.has valid PowerShell syntax and ASCII-only content" time="0.0634" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+    </results>
+  </test-suite>
+</test-results>

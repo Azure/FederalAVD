@@ -1,5 +1,8 @@
 metadata name = 'Guest Attestation policy orchestration'
-metadata description = 'Creates the subscription Guest Attestation policy definition, grants remediation permissions, assigns it to a dedicated session-host resource group, and optionally creates a remediation task.'
+metadata description = 'Composes Guest Attestation policy, permissions, and remediation.'
+
+// Creates the subscription Guest Attestation policy definition, grants remediation
+// permissions, assigns it to a dedicated host resource group, and optionally remediates.
 
 targetScope = 'subscription'
 

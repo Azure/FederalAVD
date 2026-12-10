@@ -1,5 +1,8 @@
 metadata name = 'NetApp SMB endpoint lookup'
-metadata description = 'Reads the first mount-target SMB FQDN for existing local and remote NetApp volumes across resource groups, enforcing one volume per share in each nonempty input array.'
+metadata description = 'Resolves SMB server names for existing FSLogix NetApp volumes.'
+
+// Reads the first mount-target SMB FQDN for existing local and remote NetApp volumes
+// across resource groups, enforcing one volume per share in each nonempty input array.
 
 targetScope = 'subscription'
 

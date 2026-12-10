@@ -5,10 +5,10 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "16657132971031846804"
+      "templateHash": "11378803302831950162"
     },
     "name": "Guest Attestation remediation template",
-    "description": "Deploys the Guest Attestation extension on an existing VM in the deployment resource group for Azure Policy remediation."
+    "description": "Deploys Guest Attestation on an existing VM for policy remediation."
   },
   "parameters": {
     "location": {

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10113804683952376409"
+      "templateHash": "11205891232541561078"
     }
   },
   "definitions": {
@@ -844,7 +844,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "2264181704411167632"
+              "templateHash": "2416700314886070588"
             },
             "name": "Session host deployment orchestration",
             "description": "Batches session-host deployment in the current resource group, composing availability sets, optional NetApp endpoint lookups, VM initialization, and ordered VM-name outputs."
@@ -1442,10 +1442,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9428460447385678609"
+                      "templateHash": "3618749427083182227"
                     },
                     "name": "Availability set",
-                    "description": "Deploys an availability set with caller-selected fault and update domains; virtual machines are associated separately."
+                    "description": "Deploys an Availability Set with selected fault and update domains."
                   },
                   "parameters": {
                     "name": {
@@ -1559,10 +1559,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "6373755344153719134"
+                      "templateHash": "8722210773558003713"
                     },
                     "name": "NetApp SMB endpoint lookup",
-                    "description": "Reads the first mount-target SMB FQDN for existing local and remote NetApp volumes across resource groups, enforcing one volume per share in each nonempty input array."
+                    "description": "Resolves SMB server names for existing FSLogix NetApp volumes."
                   },
                   "parameters": {
                     "localNetAppVolumeResourceIds": {

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "774401548613242113"
+      "templateHash": "13027290485210545458"
     }
   },
   "definitions": {
@@ -107,6 +107,50 @@
         "description": "Optional. Disable public network and export access on managed disks in the target resource group."
       }
     },
+    "encryptionAtHost": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Optional. Enforce encryption at host. Existing VMs require deallocation and a supported VM size; false leaves the setting unmanaged."
+      }
+    },
+    "diskEncryptionSetResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Existing Disk Encryption Set assigned to VM OS disks. The set and its key permissions must already be configured."
+      }
+    },
+    "availabilitySetResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Existing managed Availability Set assigned at VM creation only. Existing VMs cannot be moved into the set."
+      }
+    },
+    "enableAcceleratedNetworking": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Optional. Enable accelerated networking on NICs in the dedicated resource group. Requires supported VMs and operator-managed deallocation for existing hosts."
+      }
+    },
+    "diskSizeGB": {
+      "type": "int",
+      "defaultValue": 0,
+      "minValue": 0,
+      "maxValue": 4095,
+      "metadata": {
+        "description": "Optional. Minimum OS disk capacity in GiB on VM creation/update requests, with dedicated Windows partition expansion. Zero leaves sizing unmanaged. Never shrinks disks or manages VM power state."
+      }
+    },
+    "enableOsDiskExpansion": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Optional. Expand available Windows system-partition space without requiring a target capacity. Positive diskSizeGB also enables expansion."
+      }
+    },
     "createRemediation": {
       "type": "bool",
       "defaultValue": false,
@@ -123,7 +167,7 @@
     }
   },
   "variables": {
-    "atLeastOneCapabilityEnabled": "[if(or(or(or(not(empty(parameters('vmApplications'))), parameters('enableMonitoring')), parameters('enableGuestAttestation')), parameters('enableManagedDiskNetworkAccess')), true(), fail('Select at least one policy capability: VM Applications, monitoring, Guest Attestation, or managed-disk network isolation.'))]",
+    "atLeastOneCapabilityEnabled": "[if(or(or(or(or(or(or(or(or(or(not(empty(parameters('vmApplications'))), parameters('enableMonitoring')), parameters('enableGuestAttestation')), parameters('enableManagedDiskNetworkAccess')), parameters('encryptionAtHost')), not(empty(parameters('diskEncryptionSetResourceId')))), not(empty(parameters('availabilitySetResourceId')))), parameters('enableAcceleratedNetworking')), greater(parameters('diskSizeGB'), 0)), parameters('enableOsDiskExpansion')), true(), fail('Select at least one policy capability: VM Applications, monitoring, Guest Attestation, managed-disk isolation, encryption at host, Disk Encryption Set, Availability Set, accelerated networking, or OS disk sizing.'))]",
     "monitoringConfigurationIsValid": "[if(or(not(parameters('enableMonitoring')), not(empty(parameters('dataCollectionRuleResourceId')))), true(), fail('dataCollectionRuleResourceId is required when enableMonitoring is true.'))]",
     "ownershipTagName": "FederalAVD-SessionHostPolicy-Owner",
     "resolvedPolicyIdentityName": "[if(empty(parameters('policyIdentityName')), take(format('{0}-policy-remediation', parameters('targetResourceGroupName')), 128), parameters('policyIdentityName'))]"
@@ -163,10 +207,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15575170420369594572"
+              "templateHash": "13787519660151574456"
             },
             "name": "Resource group",
-            "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+            "description": "Deploys a resource group with a supplied name, region, and tags."
           },
           "parameters": {
             "name": {
@@ -245,10 +289,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "4675357121791106424"
+              "templateHash": "8718230567899004767"
             },
             "name": "User-assigned managed identity",
-            "description": "Deploys a user-assigned managed identity and returns its resource ID, name, client ID and principal ID. Resource attachments and permissions are managed separately."
+            "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
           },
           "parameters": {
             "name": {
@@ -333,10 +377,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "8767206405141619102"
+              "templateHash": "5810978174243908871"
             },
             "name": "VM system identity policy definition",
-            "description": "Defines a subscription Modify policy adding system-assigned identity to VMs while retaining user-assigned identity type; the caller owns assignment and remediation permissions."
+            "description": "Defines policy adding VM system identity while preserving user identities."
           },
           "parameters": {
             "policyDefinitionName": {
@@ -462,10 +506,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "14780931257325203340"
+              "templateHash": "2273611939841188135"
             },
             "name": "VM Applications policy orchestration",
-            "description": "Validates an authoritative Gallery application list and resource-group ownership, creates its Modify definition and assignment, grants scoped permissions, and optionally remediates existing session hosts."
+            "description": "Composes authoritative VM Application policy and scoped permissions."
           },
           "definitions": {
             "vmApplicationAssignmentType": {
@@ -601,10 +645,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15575170420369594572"
+                      "templateHash": "13787519660151574456"
                     },
                     "name": "Resource group",
-                    "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+                    "description": "Deploys a resource group with a supplied name, region, and tags."
                   },
                   "parameters": {
                     "name": {
@@ -676,10 +720,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12835964120346351507"
+                      "templateHash": "10770577132250880803"
                     },
                     "name": "VM Applications policy definition",
-                    "description": "Defines a subscription Modify policy maintaining the authoritative ordered Gallery application references, including latest-version matching, on VMs; the caller owns assignment and permissions."
+                    "description": "Defines authoritative ordered VM Application policy with latest matching."
                   },
                   "parameters": {
                     "policyDefinitionName": {
@@ -864,10 +908,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3881104354286983188"
+                      "templateHash": "7146159004182339620"
                     },
                     "name": "Resource group role assignment",
-                    "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+                    "description": "Assigns an existing role at resource-group scope."
                   },
                   "parameters": {
                     "roleDefinitionId": {
@@ -971,10 +1015,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "8979134249628690402"
+                      "templateHash": "6759085091542965919"
                     },
                     "name": "Compute gallery role assignments",
-                    "description": "Applies deterministic role assignments at an existing compute gallery in the deployment resource group."
+                    "description": "Assigns roles on an existing Compute Gallery."
                   },
                   "definitions": {
                     "roleAssignmentType": {
@@ -1124,10 +1168,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3010124637031311835"
+                      "templateHash": "612361687313022758"
                     },
                     "name": "VM Applications policy assignment",
-                    "description": "Assigns the supplied VM Application Modify definition at the dedicated session-host resource group with ownership metadata and an optional deterministic remediation task."
+                    "description": "Assigns VM Application policy with optional deterministic remediation."
                   },
                   "definitions": {
                     "vmApplicationAssignmentType": {
@@ -1374,10 +1418,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "16938601439996251477"
+              "templateHash": "11698565557075447817"
             },
             "name": "Session host monitoring policy orchestration",
-            "description": "Composes monitoring definitions, an initiative, scoped identity permissions, and assignments for a dedicated session-host resource group, with optional system identity assignment and remediation tasks."
+            "description": "Composes session-host monitoring policy, identity, and remediation."
           },
           "parameters": {
             "location": {
@@ -1467,10 +1511,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11467579060765888272"
+                      "templateHash": "1467421425815147103"
                     },
                     "name": "Azure Monitor Agent policy definition",
-                    "description": "Defines a subscription DeployIfNotExists policy for Azure Monitor Agent on VMs with system-assigned identity; assignment and remediation permissions are owned by the caller."
+                    "description": "Defines Azure Monitor Agent deployment policy for system-identity VMs."
                   },
                   "parameters": {
                     "policyDefinitionName": {
@@ -1489,10 +1533,10 @@
                         "_generator": {
                           "name": "bicep",
                           "version": "0.49.2.45890",
-                          "templateHash": "3046242792864201154"
+                          "templateHash": "6351563511740336260"
                         },
                         "name": "Azure Monitor Agent remediation template",
-                        "description": "Deploys the Azure Monitor Windows Agent extension on an existing VM in the deployment resource group for Azure Policy remediation."
+                        "description": "Deploys Azure Monitor Windows Agent for VM policy remediation."
                       },
                       "parameters": {
                         "location": {
@@ -1639,10 +1683,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "17270476393315603232"
+                      "templateHash": "539433302931001192"
                     },
                     "name": "Monitoring association policy definition",
-                    "description": "Defines a subscription DeployIfNotExists policy associating VMs with a selected data collection rule or endpoint through an embedded remediation template."
+                    "description": "Defines VM data collection rule or endpoint association policy."
                   },
                   "parameters": {
                     "policyDefinitionName": {
@@ -1661,10 +1705,10 @@
                         "_generator": {
                           "name": "bicep",
                           "version": "0.49.2.45890",
-                          "templateHash": "11592685502538258021"
+                          "templateHash": "9436157323904826572"
                         },
                         "name": "Monitoring association remediation template",
-                        "description": "Creates a data collection rule or endpoint association on an existing VM in the deployment resource group according to the supplied association type."
+                        "description": "Associates an existing VM with a data collection rule or endpoint."
                       },
                       "parameters": {
                         "associationType": {
@@ -1835,10 +1879,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7133565535771150694"
+                      "templateHash": "13115639686964789553"
                     },
                     "name": "Session host monitoring initiative",
-                    "description": "Creates a subscription initiative combining supplied Agent and association definitions for Azure Monitor Agent, a data collection rule, and an optional data collection endpoint."
+                    "description": "Groups Azure Monitor Agent and collection-association policies."
                   },
                   "parameters": {
                     "policySetDefinitionName": {
@@ -1991,10 +2035,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3881104354286983188"
+                      "templateHash": "7146159004182339620"
                     },
                     "name": "Resource group role assignment",
-                    "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+                    "description": "Assigns an existing role at resource-group scope."
                   },
                   "parameters": {
                     "roleDefinitionId": {
@@ -2091,10 +2135,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3881104354286983188"
+                      "templateHash": "7146159004182339620"
                     },
                     "name": "Resource group role assignment",
-                    "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+                    "description": "Assigns an existing role at resource-group scope."
                   },
                   "parameters": {
                     "roleDefinitionId": {
@@ -2186,10 +2230,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7967521379307527511"
+                      "templateHash": "2822484145192248761"
                     },
                     "name": "Data collection rule policy permissions",
-                    "description": "Grants Reader on an existing data collection rule in the deployment resource group to the supplied policy identity principal."
+                    "description": "Grants the policy identity Reader on an existing data collection rule."
                   },
                   "parameters": {
                     "dataCollectionRuleName": {
@@ -2249,10 +2293,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "14867303679596145766"
+                      "templateHash": "2497481116371761436"
                     },
                     "name": "Data collection endpoint policy permissions",
-                    "description": "Grants Monitoring Contributor on an existing data collection endpoint in the deployment resource group to the supplied policy identity principal."
+                    "description": "Grants the policy identity Monitoring Contributor on an existing DCE."
                   },
                   "parameters": {
                     "dataCollectionEndpointName": {
@@ -2336,10 +2380,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "16974669378416000663"
+                      "templateHash": "3000250119075583343"
                     },
                     "name": "Session host policy assignment",
-                    "description": "Assigns a supplied definition or initiative at the dedicated session-host resource-group scope using an existing user-assigned identity and deterministic ownership metadata."
+                    "description": "Assigns session-host policy with a supplied identity and ownership label."
                   },
                   "parameters": {
                     "name": {
@@ -2500,10 +2544,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "16974669378416000663"
+                      "templateHash": "3000250119075583343"
                     },
                     "name": "Session host policy assignment",
-                    "description": "Assigns a supplied definition or initiative at the dedicated session-host resource-group scope using an existing user-assigned identity and deterministic ownership metadata."
+                    "description": "Assigns session-host policy with a supplied identity and ownership label."
                   },
                   "parameters": {
                     "name": {
@@ -2636,10 +2680,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7376166935610720218"
+                      "templateHash": "16205956740805067396"
                     },
                     "name": "Session host policy remediation task",
-                    "description": "Creates a resource-group remediation task that reevaluates compliance for a supplied policy assignment or a selected initiative member."
+                    "description": "Creates a policy assignment or initiative-member remediation task."
                   },
                   "parameters": {
                     "name": {
@@ -2718,10 +2762,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7376166935610720218"
+                      "templateHash": "16205956740805067396"
                     },
                     "name": "Session host policy remediation task",
-                    "description": "Creates a resource-group remediation task that reevaluates compliance for a supplied policy assignment or a selected initiative member."
+                    "description": "Creates a policy assignment or initiative-member remediation task."
                   },
                   "parameters": {
                     "name": {
@@ -2801,10 +2845,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7376166935610720218"
+                      "templateHash": "16205956740805067396"
                     },
                     "name": "Session host policy remediation task",
-                    "description": "Creates a resource-group remediation task that reevaluates compliance for a supplied policy assignment or a selected initiative member."
+                    "description": "Creates a policy assignment or initiative-member remediation task."
                   },
                   "parameters": {
                     "name": {
@@ -2884,10 +2928,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7376166935610720218"
+                      "templateHash": "16205956740805067396"
                     },
                     "name": "Session host policy remediation task",
-                    "description": "Creates a resource-group remediation task that reevaluates compliance for a supplied policy assignment or a selected initiative member."
+                    "description": "Creates a policy assignment or initiative-member remediation task."
                   },
                   "parameters": {
                     "name": {
@@ -3012,10 +3056,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "5361626634861666019"
+              "templateHash": "249513952713144044"
             },
             "name": "Guest Attestation policy orchestration",
-            "description": "Creates the subscription Guest Attestation policy definition, grants remediation permissions, assigns it to a dedicated session-host resource group, and optionally creates a remediation task."
+            "description": "Composes Guest Attestation policy, permissions, and remediation."
           },
           "parameters": {
             "location": {
@@ -3075,10 +3119,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3728040967613867610"
+                      "templateHash": "4312623897831132292"
                     },
                     "name": "Guest Attestation policy definition",
-                    "description": "Defines a subscription DeployIfNotExists policy for a successfully provisioned Guest Attestation extension on Trusted Launch and Confidential VMs; the caller owns assignment and permissions."
+                    "description": "Defines Guest Attestation deployment policy for eligible VMs."
                   },
                   "parameters": {
                     "policyDefinitionName": {
@@ -3097,10 +3141,10 @@
                         "_generator": {
                           "name": "bicep",
                           "version": "0.49.2.45890",
-                          "templateHash": "16657132971031846804"
+                          "templateHash": "11378803302831950162"
                         },
                         "name": "Guest Attestation remediation template",
-                        "description": "Deploys the Guest Attestation extension on an existing VM in the deployment resource group for Azure Policy remediation."
+                        "description": "Deploys Guest Attestation on an existing VM for policy remediation."
                       },
                       "parameters": {
                         "location": {
@@ -3277,10 +3321,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3881104354286983188"
+                      "templateHash": "7146159004182339620"
                     },
                     "name": "Resource group role assignment",
-                    "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+                    "description": "Assigns an existing role at resource-group scope."
                   },
                   "parameters": {
                     "roleDefinitionId": {
@@ -3396,10 +3440,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "16974669378416000663"
+                      "templateHash": "3000250119075583343"
                     },
                     "name": "Session host policy assignment",
-                    "description": "Assigns a supplied definition or initiative at the dedicated session-host resource-group scope using an existing user-assigned identity and deterministic ownership metadata."
+                    "description": "Assigns session-host policy with a supplied identity and ownership label."
                   },
                   "parameters": {
                     "name": {
@@ -3528,10 +3572,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7376166935610720218"
+                      "templateHash": "16205956740805067396"
                     },
                     "name": "Session host policy remediation task",
-                    "description": "Creates a resource-group remediation task that reevaluates compliance for a supplied policy assignment or a selected initiative member."
+                    "description": "Creates a policy assignment or initiative-member remediation task."
                   },
                   "parameters": {
                     "name": {
@@ -3647,10 +3691,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "5449791183883803103"
+              "templateHash": "4516604899526251558"
             },
             "name": "Managed disk network policy orchestration",
-            "description": "Creates the subscription managed-disk network-access policy definition and optionally provisions resource-group assignment, remediation identity permissions, and remediation."
+            "description": "Composes managed-disk network isolation policy and remediation."
           },
           "parameters": {
             "location": {
@@ -3717,10 +3761,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "13979714683883884060"
+                      "templateHash": "1376990840020560146"
                     },
                     "name": "Managed disk network policy definition",
-                    "description": "Defines a subscription Modify policy that sets managed disk public network access to Disabled and network access policy to DenyAll; assign only within the dedicated session-host resource group."
+                    "description": "Defines policy disabling managed-disk public and export access."
                   },
                   "parameters": {
                     "policyDefinitionName": {
@@ -3846,10 +3890,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3881104354286983188"
+                      "templateHash": "7146159004182339620"
                     },
                     "name": "Resource group role assignment",
-                    "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+                    "description": "Assigns an existing role at resource-group scope."
                   },
                   "parameters": {
                     "roleDefinitionId": {
@@ -3966,10 +4010,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "16974669378416000663"
+                      "templateHash": "3000250119075583343"
                     },
                     "name": "Session host policy assignment",
-                    "description": "Assigns a supplied definition or initiative at the dedicated session-host resource-group scope using an existing user-assigned identity and deterministic ownership metadata."
+                    "description": "Assigns session-host policy with a supplied identity and ownership label."
                   },
                   "parameters": {
                     "name": {
@@ -4098,10 +4142,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7376166935610720218"
+                      "templateHash": "16205956740805067396"
                     },
                     "name": "Session host policy remediation task",
-                    "description": "Creates a resource-group remediation task that reevaluates compliance for a supplied policy assignment or a selected initiative member."
+                    "description": "Creates a policy assignment or initiative-member remediation task."
                   },
                   "parameters": {
                     "name": {
@@ -4181,6 +4225,1642 @@
         "policyIdentity",
         "policyOwnershipTag"
       ]
+    },
+    "creationSettingsVirtualMachineContributor": {
+      "condition": "[or(or(or(or(parameters('encryptionAtHost'), greater(parameters('diskSizeGB'), 0)), parameters('enableOsDiskExpansion')), not(empty(parameters('diskEncryptionSetResourceId')))), not(empty(parameters('availabilitySetResourceId'))))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('creationSettingsVirtualMachineContributor-{0}', uniqueString('creationSettingsVirtualMachineContributor', deployment().name))]",
+      "resourceGroup": "[parameters('targetResourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "roleDefinitionId": {
+            "value": "9980e02c-c2be-4d73-94e8-173b1dc7cf3c"
+          },
+          "principalId": {
+            "value": "[reference('policyIdentity').outputs.principalId.value]"
+          },
+          "principalType": {
+            "value": "ServicePrincipal"
+          },
+          "assignmentDescription": {
+            "value": "Allows Azure Policy to configure session host compute settings and OS disks."
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "7146159004182339620"
+            },
+            "name": "Resource group role assignment",
+            "description": "Assigns an existing role at resource-group scope."
+          },
+          "parameters": {
+            "roleDefinitionId": {
+              "type": "string",
+              "metadata": {
+                "description": "Role definition GUID or fully-qualified resource ID."
+              }
+            },
+            "principalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal ID of the identity receiving the role."
+              }
+            },
+            "principalType": {
+              "type": "string",
+              "defaultValue": "ServicePrincipal",
+              "allowedValues": [
+                "ServicePrincipal",
+                "Group",
+                "User",
+                "ForeignGroup",
+                "Device",
+                ""
+              ],
+              "metadata": {
+                "description": "Principal type of the assigned principal."
+              }
+            },
+            "assignmentDescription": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional description for the assignment."
+              }
+            }
+          },
+          "variables": {
+            "roleDefinitionIdVar": "[if(contains(parameters('roleDefinitionId'), '/providers/Microsoft.Authorization/roleDefinitions/'), parameters('roleDefinitionId'), format('/providers/Microsoft.Authorization/roleDefinitions/{0}', parameters('roleDefinitionId')))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(resourceGroup().id, parameters('principalId'), variables('roleDefinitionIdVar'))]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleDefinitionIdVar')]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "[if(not(empty(parameters('principalType'))), parameters('principalType'), null())]",
+                "description": "[if(not(empty(parameters('assignmentDescription'))), parameters('assignmentDescription'), null())]"
+              }
+            }
+          ],
+          "outputs": {
+            "resourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the resource group role assignment."
+              },
+              "value": "[resourceId('Microsoft.Authorization/roleAssignments', guid(resourceGroup().id, parameters('principalId'), variables('roleDefinitionIdVar')))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "policyIdentity",
+        "policyOwnershipTag"
+      ]
+    },
+    "creationSettingsPolicy": {
+      "condition": "[or(or(or(or(or(parameters('encryptionAtHost'), greater(parameters('diskSizeGB'), 0)), parameters('enableOsDiskExpansion')), not(empty(parameters('diskEncryptionSetResourceId')))), not(empty(parameters('availabilitySetResourceId')))), parameters('enableAcceleratedNetworking'))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('creationSettingsPolicy-{0}', uniqueString('creationSettingsPolicy', deployment().name))]",
+      "location": "[deployment().location]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "targetResourceGroupName": {
+            "value": "[parameters('targetResourceGroupName')]"
+          },
+          "policyIdentityResourceId": {
+            "value": "[reference('policyIdentity').outputs.resourceId.value]"
+          },
+          "policyIdentityPrincipalId": {
+            "value": "[reference('policyIdentity').outputs.principalId.value]"
+          },
+          "ownerId": {
+            "value": "[parameters('ownerId')]"
+          },
+          "encryptionAtHost": {
+            "value": "[parameters('encryptionAtHost')]"
+          },
+          "diskSizeGB": {
+            "value": "[parameters('diskSizeGB')]"
+          },
+          "diskEncryptionSetResourceId": {
+            "value": "[parameters('diskEncryptionSetResourceId')]"
+          },
+          "availabilitySetResourceId": {
+            "value": "[parameters('availabilitySetResourceId')]"
+          },
+          "enableAcceleratedNetworking": {
+            "value": "[parameters('enableAcceleratedNetworking')]"
+          },
+          "enableOsDiskExpansion": {
+            "value": "[or(parameters('enableOsDiskExpansion'), greater(parameters('diskSizeGB'), 0))]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "17652772061311586603"
+            },
+            "name": "Session host creation settings policy orchestration",
+            "description": "Composes session-host compute, placement, network, and disk policies."
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Region for policy assignments."
+              }
+            },
+            "targetResourceGroupName": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Existing dedicated session-host resource group, including its NICs and managed disks."
+              }
+            },
+            "policyIdentityResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Existing policy remediation identity resource ID."
+              }
+            },
+            "policyIdentityPrincipalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Principal ID of the policy remediation identity."
+              }
+            },
+            "ownerId": {
+              "type": "string",
+              "metadata": {
+                "description": "Required. Stable assignment ownership label."
+              }
+            },
+            "encryptionAtHost": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Optional. Enforce encryption at host; false leaves the setting unmanaged."
+              }
+            },
+            "diskSizeGB": {
+              "type": "int",
+              "defaultValue": 0,
+              "minValue": 0,
+              "maxValue": 4095,
+              "metadata": {
+                "description": "Optional. Minimum OS disk size in GiB; zero leaves sizing unmanaged. Disks are never shrunk."
+              }
+            },
+            "diskEncryptionSetResourceId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional. Existing Disk Encryption Set for VM OS disks."
+              }
+            },
+            "availabilitySetResourceId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional. Existing managed Availability Set for new VMs only."
+              }
+            },
+            "enableAcceleratedNetworking": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Optional. Enforce accelerated networking on NICs in the target resource group."
+              }
+            },
+            "enableOsDiskExpansion": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Optional. Expand available Windows system-partition space, independently of whether a positive disk target is selected."
+              }
+            }
+          },
+          "variables": {
+            "configureCompute": "[or(or(parameters('encryptionAtHost'), greater(parameters('diskSizeGB'), 0)), parameters('enableOsDiskExpansion'))]",
+            "configureOsDiskExpansion": "[parameters('enableOsDiskExpansion')]",
+            "configureOsDiskSizing": "[or(greater(parameters('diskSizeGB'), 0), variables('configureOsDiskExpansion'))]",
+            "computeDefinitionName": "avdSessionHostCompute-Modify",
+            "diskEncryptionSetDefinitionName": "avdSessionHostDiskEncryptionSet-Modify",
+            "availabilitySetDefinitionName": "avdSessionHostAvailabilitySet-Modify",
+            "acceleratedNetworkingDefinitionName": "avdSessionHostAcceleratedNetworking-Modify",
+            "osDiskSizingInitiativeName": "avdSessionHostOsDiskSizing",
+            "assignments": "[concat(if(parameters('encryptionAtHost'), createArray(createObject('name', 'avd-sh-compute', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('computeDefinitionName')), 'displayName', 'Configure AVD session host Encryption at Host', 'description', 'Enforces encryption at host during VM creation or update, independently of OS disk sizing.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'encryptionAtHost', createObject('value', parameters('encryptionAtHost')), 'diskSizeGB', createObject('value', 0)), 'nonComplianceMessage', 'Session host virtual machines must use the selected compute settings.')), createArray()), if(not(empty(parameters('diskEncryptionSetResourceId'))), createArray(createObject('name', 'avd-sh-disk-encryption', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('diskEncryptionSetDefinitionName')), 'displayName', 'Configure AVD session host Disk Encryption Set', 'description', 'Assigns the selected Disk Encryption Set to session host OS disks during creation or update.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'diskEncryptionSetResourceId', createObject('value', parameters('diskEncryptionSetResourceId'))), 'nonComplianceMessage', 'Session host OS disks must use the selected Disk Encryption Set.')), createArray()), if(not(empty(parameters('availabilitySetResourceId'))), createArray(createObject('name', 'avd-sh-availability-set', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('availabilitySetDefinitionName')), 'displayName', 'Assign AVD session hosts to the managed Availability Set', 'description', 'Assigns new session host VMs to the selected managed Availability Set. Existing VMs require recreation.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'availabilitySetResourceId', createObject('value', parameters('availabilitySetResourceId'))), 'nonComplianceMessage', 'Session host virtual machines must use the selected managed Availability Set.')), createArray()), if(parameters('enableAcceleratedNetworking'), createArray(createObject('name', 'avd-sh-accelerated-network', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('acceleratedNetworkingDefinitionName')), 'displayName', 'Configure accelerated networking on AVD session hosts', 'description', 'Enables accelerated networking on session host network interfaces during creation or update.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'enableAcceleratedNetworking', createObject('value', true())), 'nonComplianceMessage', 'Session host network interfaces must enable accelerated networking.')), createArray()), if(variables('configureOsDiskSizing'), createArray(createObject('name', 'avd-sh-os-disk-sizing', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policySetDefinitions', variables('osDiskSizingInitiativeName')), 'displayName', 'Configure AVD session host OS disk sizing', 'description', 'Sets VM-request OS disk capacity with optional dedicated Windows partition expansion.', 'parameters', createObject('diskSizeGB', createObject('value', parameters('diskSizeGB')), 'partitionExpansionEffect', createObject('value', if(variables('configureOsDiskExpansion'), 'DeployIfNotExists', 'Disabled'))), 'nonComplianceMessage', 'Session host OS disk sizing and selected partition expansion must complete.')), createArray()))]",
+            "assignmentNames": "[concat(if(parameters('encryptionAtHost'), createArray('avd-sh-compute'), createArray()), if(not(empty(parameters('diskEncryptionSetResourceId'))), createArray('avd-sh-disk-encryption'), createArray()), if(not(empty(parameters('availabilitySetResourceId'))), createArray('avd-sh-availability-set'), createArray()), if(parameters('enableAcceleratedNetworking'), createArray('avd-sh-accelerated-network'), createArray()), if(variables('configureOsDiskSizing'), createArray('avd-sh-os-disk-sizing'), createArray()))]"
+          },
+          "resources": {
+            "networkContributor": {
+              "condition": "[parameters('enableAcceleratedNetworking')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('networkContributor-{0}', uniqueString('networkContributor', deployment().name))]",
+              "resourceGroup": "[parameters('targetResourceGroupName')]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "roleDefinitionId": {
+                    "value": "4d97b98b-1d4f-4787-a291-c67834d212e7"
+                  },
+                  "principalId": {
+                    "value": "[parameters('policyIdentityPrincipalId')]"
+                  },
+                  "principalType": {
+                    "value": "ServicePrincipal"
+                  },
+                  "assignmentDescription": {
+                    "value": "Allows Azure Policy to enforce network interface settings for AVD session hosts."
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "7146159004182339620"
+                    },
+                    "name": "Resource group role assignment",
+                    "description": "Assigns an existing role at resource-group scope."
+                  },
+                  "parameters": {
+                    "roleDefinitionId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Role definition GUID or fully-qualified resource ID."
+                      }
+                    },
+                    "principalId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Principal ID of the identity receiving the role."
+                      }
+                    },
+                    "principalType": {
+                      "type": "string",
+                      "defaultValue": "ServicePrincipal",
+                      "allowedValues": [
+                        "ServicePrincipal",
+                        "Group",
+                        "User",
+                        "ForeignGroup",
+                        "Device",
+                        ""
+                      ],
+                      "metadata": {
+                        "description": "Principal type of the assigned principal."
+                      }
+                    },
+                    "assignmentDescription": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional description for the assignment."
+                      }
+                    }
+                  },
+                  "variables": {
+                    "roleDefinitionIdVar": "[if(contains(parameters('roleDefinitionId'), '/providers/Microsoft.Authorization/roleDefinitions/'), parameters('roleDefinitionId'), format('/providers/Microsoft.Authorization/roleDefinitions/{0}', parameters('roleDefinitionId')))]"
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "name": "[guid(resourceGroup().id, parameters('principalId'), variables('roleDefinitionIdVar'))]",
+                      "properties": {
+                        "roleDefinitionId": "[variables('roleDefinitionIdVar')]",
+                        "principalId": "[parameters('principalId')]",
+                        "principalType": "[if(not(empty(parameters('principalType'))), parameters('principalType'), null())]",
+                        "description": "[if(not(empty(parameters('assignmentDescription'))), parameters('assignmentDescription'), null())]"
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "resourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Resource ID of the resource group role assignment."
+                      },
+                      "value": "[resourceId('Microsoft.Authorization/roleAssignments', guid(resourceGroup().id, parameters('principalId'), variables('roleDefinitionIdVar')))]"
+                    }
+                  }
+                }
+              }
+            },
+            "sessionHostComputePolicyDefinition": {
+              "condition": "[variables('configureCompute')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('sessionHostComputePolicyDefinition-{0}', uniqueString('sessionHostComputePolicyDefinition', deployment().name))]",
+              "location": "[deployment().location]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "policyDefinitionName": {
+                    "value": "[variables('computeDefinitionName')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "2171520173681290187"
+                    },
+                    "name": "Session host compute policy definition",
+                    "description": "Defines VM Encryption at Host and grow-only OS disk sizing policy."
+                  },
+                  "parameters": {
+                    "policyDefinitionName": {
+                      "type": "string",
+                      "defaultValue": "avdSessionHostCompute-Modify",
+                      "metadata": {
+                        "description": "Optional. Name of the subscription policy definition to create or update."
+                      }
+                    },
+                    "policyDefinitionDisplayName": {
+                      "type": "string",
+                      "defaultValue": "Configure AVD session host compute settings",
+                      "metadata": {
+                        "description": "Optional. Display name stored on the subscription policy definition."
+                      }
+                    },
+                    "policyDefinitionDescription": {
+                      "type": "string",
+                      "defaultValue": "Configures encryption at host and an optional OS disk size during session host virtual machine creation or update.",
+                      "metadata": {
+                        "description": "Optional. Description stored on the subscription policy definition; does not change its policy rule."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/policyDefinitions",
+                      "apiVersion": "2024-05-01",
+                      "name": "[parameters('policyDefinitionName')]",
+                      "properties": {
+                        "description": "[parameters('policyDefinitionDescription')]",
+                        "displayName": "[parameters('policyDefinitionDisplayName')]",
+                        "mode": "Indexed",
+                        "metadata": {
+                          "category": "Azure Virtual Desktop",
+                          "solution": "AVD Session Host Governance",
+                          "component": "Creation Settings",
+                          "version": "1.1.0"
+                        },
+                        "parameters": {
+                          "effect": {
+                            "type": "String",
+                            "allowedValues": [
+                              "Modify",
+                              "Disabled"
+                            ],
+                            "defaultValue": "Modify"
+                          },
+                          "encryptionAtHost": {
+                            "type": "Boolean",
+                            "defaultValue": true
+                          },
+                          "diskSizeGB": {
+                            "type": "Integer",
+                            "defaultValue": 0,
+                            "metadata": {
+                              "description": "OS disk size in GB. Zero preserves the image default."
+                            }
+                          }
+                        },
+                        "policyRule": {
+                          "if": {
+                            "allOf": [
+                              {
+                                "field": "type",
+                                "equals": "Microsoft.Compute/virtualMachines"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.osType",
+                                    "equals": "Windows"
+                                  },
+                                  {
+                                    "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.osType",
+                                    "exists": false
+                                  }
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "value": "[[parameters('encryptionAtHost')]",
+                                        "equals": true
+                                      },
+                                      {
+                                        "field": "Microsoft.Compute/virtualMachines/securityProfile.encryptionAtHost",
+                                        "notEquals": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "value": "[[parameters('diskSizeGB')]",
+                                        "greater": 0
+                                      },
+                                      {
+                                        "value": "[[int(if(empty(string(field('Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'))), '0', string(field('Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'))))]",
+                                        "less": "[[parameters('diskSizeGB')]"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "then": {
+                            "effect": "[[parameters('effect')]",
+                            "details": {
+                              "conflictEffect": "audit",
+                              "roleDefinitionIds": [
+                                "/providers/Microsoft.Authorization/roleDefinitions/9980e02c-c2be-4d73-94e8-173b1dc7cf3c"
+                              ],
+                              "operations": [
+                                {
+                                  "condition": "[[parameters('encryptionAtHost')]",
+                                  "operation": "AddOrReplace",
+                                  "field": "Microsoft.Compute/virtualMachines/securityProfile.encryptionAtHost",
+                                  "value": true
+                                },
+                                {
+                                  "condition": "[[greater(parameters('diskSizeGB'), 0)]",
+                                  "operation": "AddOrReplace",
+                                  "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB",
+                                  "value": "[[max(parameters('diskSizeGB'), int(if(empty(string(field('Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'))), '0', string(field('Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB')))))]"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "policyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Resource ID of the subscription policy definition created by this module."
+                      },
+                      "value": "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', parameters('policyDefinitionName'))]"
+                    }
+                  }
+                }
+              }
+            },
+            "diskEncryptionSetPolicyDefinition": {
+              "condition": "[not(empty(parameters('diskEncryptionSetResourceId')))]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('diskEncryptionSetPolicyDefinition-{0}', uniqueString('diskEncryptionSetPolicyDefinition', deployment().name))]",
+              "location": "[deployment().location]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "policyDefinitionName": {
+                    "value": "[variables('diskEncryptionSetDefinitionName')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "12563323865019918489"
+                    },
+                    "name": "OS disk encryption set policy definition",
+                    "description": "Defines policy assigning the selected DES to VM OS disks."
+                  },
+                  "parameters": {
+                    "policyDefinitionName": {
+                      "type": "string",
+                      "defaultValue": "avdSessionHostDiskEncryptionSet-Modify",
+                      "metadata": {
+                        "description": "Optional. Name of the subscription policy definition to create or update."
+                      }
+                    },
+                    "policyDefinitionDisplayName": {
+                      "type": "string",
+                      "defaultValue": "Configure AVD session host Disk Encryption Set",
+                      "metadata": {
+                        "description": "Optional. Display name stored on the subscription policy definition."
+                      }
+                    },
+                    "policyDefinitionDescription": {
+                      "type": "string",
+                      "defaultValue": "Adds the specified Disk Encryption Set to Windows virtual machine OS disks during resource creation or update.",
+                      "metadata": {
+                        "description": "Optional. Description stored on the subscription policy definition; does not change its policy rule."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/policyDefinitions",
+                      "apiVersion": "2024-05-01",
+                      "name": "[parameters('policyDefinitionName')]",
+                      "properties": {
+                        "description": "[parameters('policyDefinitionDescription')]",
+                        "displayName": "[parameters('policyDefinitionDisplayName')]",
+                        "mode": "Indexed",
+                        "metadata": {
+                          "category": "Azure Virtual Desktop",
+                          "solution": "AVD Session Host Governance",
+                          "component": "Creation Settings",
+                          "version": "1.0.0"
+                        },
+                        "parameters": {
+                          "diskEncryptionSetResourceId": {
+                            "type": "String",
+                            "metadata": {
+                              "displayName": "Disk Encryption Set",
+                              "description": "Resource ID of the existing Disk Encryption Set assigned to virtual machine OS disks.",
+                              "strongType": "Microsoft.Compute/diskEncryptionSets",
+                              "assignPermissions": false
+                            }
+                          },
+                          "effect": {
+                            "type": "String",
+                            "metadata": {
+                              "displayName": "Effect",
+                              "description": "Enable or disable Disk Encryption Set assignment."
+                            },
+                            "allowedValues": [
+                              "Modify",
+                              "Disabled"
+                            ],
+                            "defaultValue": "Modify"
+                          }
+                        },
+                        "policyRule": {
+                          "if": {
+                            "allOf": [
+                              {
+                                "field": "type",
+                                "equals": "Microsoft.Compute/virtualMachines"
+                              },
+                              {
+                                "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.managedDisk.diskEncryptionSet.id",
+                                "notEquals": "[[parameters('diskEncryptionSetResourceId')]"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "effect": "[[parameters('effect')]",
+                            "details": {
+                              "conflictEffect": "audit",
+                              "roleDefinitionIds": [
+                                "/providers/Microsoft.Authorization/roleDefinitions/9980e02c-c2be-4d73-94e8-173b1dc7cf3c"
+                              ],
+                              "operations": [
+                                {
+                                  "operation": "AddOrReplace",
+                                  "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.managedDisk.diskEncryptionSet.id",
+                                  "value": "[[parameters('diskEncryptionSetResourceId')]"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "policyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Resource ID of the subscription policy definition created by this module."
+                      },
+                      "value": "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', parameters('policyDefinitionName'))]"
+                    }
+                  }
+                }
+              }
+            },
+            "availabilitySetPolicyDefinition": {
+              "condition": "[not(empty(parameters('availabilitySetResourceId')))]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('availabilitySetPolicyDefinition-{0}', uniqueString('availabilitySetPolicyDefinition', deployment().name))]",
+              "location": "[deployment().location]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "policyDefinitionName": {
+                    "value": "[variables('availabilitySetDefinitionName')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "4059365389985667690"
+                    },
+                    "name": "Availability set policy definition",
+                    "description": "Defines creation-time VM Availability Set placement policy."
+                  },
+                  "parameters": {
+                    "policyDefinitionName": {
+                      "type": "string",
+                      "defaultValue": "avdSessionHostAvailabilitySet-Modify",
+                      "metadata": {
+                        "description": "Optional. Name of the subscription policy definition to create or update."
+                      }
+                    },
+                    "policyDefinitionDisplayName": {
+                      "type": "string",
+                      "defaultValue": "Assign AVD session hosts to managed availability sets",
+                      "metadata": {
+                        "description": "Optional. Display name stored on the subscription policy definition."
+                      }
+                    },
+                    "policyDefinitionDescription": {
+                      "type": "string",
+                      "defaultValue": "Assigns AVD session hosts to one managed Availability Set during virtual machine creation.",
+                      "metadata": {
+                        "description": "Optional. Description stored on the subscription policy definition; does not change its policy rule."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/policyDefinitions",
+                      "apiVersion": "2024-05-01",
+                      "name": "[parameters('policyDefinitionName')]",
+                      "properties": {
+                        "description": "[parameters('policyDefinitionDescription')]",
+                        "displayName": "[parameters('policyDefinitionDisplayName')]",
+                        "mode": "Indexed",
+                        "metadata": {
+                          "category": "Azure Virtual Desktop",
+                          "solution": "AVD Session Host Governance",
+                          "component": "Creation Settings",
+                          "version": "1.3.0"
+                        },
+                        "parameters": {
+                          "effect": {
+                            "type": "String",
+                            "allowedValues": [
+                              "Modify",
+                              "Disabled"
+                            ],
+                            "defaultValue": "Disabled"
+                          },
+                          "availabilitySetResourceId": {
+                            "type": "String",
+                            "defaultValue": "",
+                            "metadata": {
+                              "description": "Resource ID of the managed Availability Set assigned to session host virtual machines.",
+                              "strongType": "Microsoft.Compute/availabilitySets"
+                            }
+                          }
+                        },
+                        "policyRule": {
+                          "if": {
+                            "allOf": [
+                              {
+                                "field": "type",
+                                "equals": "Microsoft.Compute/virtualMachines"
+                              },
+                              {
+                                "field": "Microsoft.Compute/virtualMachines/availabilitySet.id",
+                                "notEquals": "[[parameters('availabilitySetResourceId')]"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "effect": "[[parameters('effect')]",
+                            "details": {
+                              "conflictEffect": "deny",
+                              "roleDefinitionIds": [
+                                "/providers/Microsoft.Authorization/roleDefinitions/9980e02c-c2be-4d73-94e8-173b1dc7cf3c"
+                              ],
+                              "operations": [
+                                {
+                                  "operation": "AddOrReplace",
+                                  "field": "Microsoft.Compute/virtualMachines/availabilitySet.id",
+                                  "value": "[[parameters('availabilitySetResourceId')]"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "policyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Resource ID of the subscription policy definition created by this module."
+                      },
+                      "value": "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', parameters('policyDefinitionName'))]"
+                    }
+                  }
+                }
+              }
+            },
+            "acceleratedNetworkingPolicyDefinition": {
+              "condition": "[parameters('enableAcceleratedNetworking')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('acceleratedNetworkingPolicyDefinition-{0}', uniqueString('acceleratedNetworkingPolicyDefinition', deployment().name))]",
+              "location": "[deployment().location]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "policyDefinitionName": {
+                    "value": "[variables('acceleratedNetworkingDefinitionName')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "1701134452051954939"
+                    },
+                    "name": "Accelerated networking policy definition",
+                    "description": "Defines policy enforcing the selected NIC accelerated networking setting."
+                  },
+                  "parameters": {
+                    "policyDefinitionName": {
+                      "type": "string",
+                      "defaultValue": "avdSessionHostAcceleratedNetworking-Modify",
+                      "metadata": {
+                        "description": "Optional. Name of the subscription policy definition to create or update."
+                      }
+                    },
+                    "policyDefinitionDisplayName": {
+                      "type": "string",
+                      "defaultValue": "Configure accelerated networking on AVD session hosts",
+                      "metadata": {
+                        "description": "Optional. Display name stored on the subscription policy definition."
+                      }
+                    },
+                    "policyDefinitionDescription": {
+                      "type": "string",
+                      "defaultValue": "Enables or disables accelerated networking on network interfaces in the dedicated session host resource group.",
+                      "metadata": {
+                        "description": "Optional. Description stored on the subscription policy definition; does not change its policy rule."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/policyDefinitions",
+                      "apiVersion": "2024-05-01",
+                      "name": "[parameters('policyDefinitionName')]",
+                      "properties": {
+                        "description": "[parameters('policyDefinitionDescription')]",
+                        "displayName": "[parameters('policyDefinitionDisplayName')]",
+                        "mode": "Indexed",
+                        "metadata": {
+                          "category": "Azure Virtual Desktop",
+                          "solution": "AVD Session Host Governance",
+                          "component": "Creation Settings",
+                          "version": "1.0.0"
+                        },
+                        "parameters": {
+                          "effect": {
+                            "type": "String",
+                            "allowedValues": [
+                              "Modify",
+                              "Disabled"
+                            ],
+                            "defaultValue": "Modify"
+                          },
+                          "enableAcceleratedNetworking": {
+                            "type": "Boolean",
+                            "defaultValue": true
+                          }
+                        },
+                        "policyRule": {
+                          "if": {
+                            "allOf": [
+                              {
+                                "field": "type",
+                                "equals": "Microsoft.Network/networkInterfaces"
+                              },
+                              {
+                                "field": "Microsoft.Network/networkInterfaces/enableAcceleratedNetworking",
+                                "notEquals": "[[parameters('enableAcceleratedNetworking')]"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "effect": "[[parameters('effect')]",
+                            "details": {
+                              "conflictEffect": "audit",
+                              "roleDefinitionIds": [
+                                "/providers/Microsoft.Authorization/roleDefinitions/4d97b98b-1d4f-4787-a291-c67834d212e7"
+                              ],
+                              "operations": [
+                                {
+                                  "operation": "AddOrReplace",
+                                  "field": "Microsoft.Network/networkInterfaces/enableAcceleratedNetworking",
+                                  "value": "[[parameters('enableAcceleratedNetworking')]"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "policyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Resource ID of the subscription policy definition created by this module."
+                      },
+                      "value": "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', parameters('policyDefinitionName'))]"
+                    }
+                  }
+                }
+              }
+            },
+            "osDiskExpansionPolicyDefinition": {
+              "condition": "[variables('configureOsDiskSizing')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('osDiskExpansionPolicyDefinition-{0}', uniqueString('osDiskExpansionPolicyDefinition', deployment().name))]",
+              "location": "[deployment().location]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {},
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "14414709003815589573"
+                    },
+                    "name": "Windows OS partition expansion policy definition",
+                    "description": "Defines Windows partition expansion policy with an optional capacity target."
+                  },
+                  "variables": {
+                    "$fxv#0": {
+                      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                      "contentVersion": "1.0.0.0",
+                      "metadata": {
+                        "_generator": {
+                          "name": "bicep",
+                          "version": "0.49.2.45890",
+                          "templateHash": "10172238527691227011"
+                        },
+                        "name": "Windows OS partition expansion remediation",
+                        "description": "Deploys Windows system-partition expansion as a managed Run Command."
+                      },
+                      "parameters": {
+                        "virtualMachineName": {
+                          "type": "string",
+                          "metadata": {
+                            "description": "Required. Existing Windows VM name."
+                          }
+                        },
+                        "location": {
+                          "type": "string",
+                          "metadata": {
+                            "description": "Required. VM region."
+                          }
+                        },
+                        "diskSizeGB": {
+                          "type": "int",
+                          "defaultValue": 0,
+                          "minValue": 0,
+                          "maxValue": 4095,
+                          "metadata": {
+                            "description": "Optional. Minimum Azure OS disk size in GiB; zero only expands available guest space."
+                          }
+                        }
+                      },
+                      "variables": {
+                        "$fxv#0": "<#\r\n.SYNOPSIS\r\nExpands the Windows system partition after the Azure managed OS disk has grown.\r\n.DESCRIPTION\r\nUses DiskPart because Get-PartitionSupportedSize has failed during first-boot deployments.\r\nRuns independently of full session-host initialization. An optional positive MinimumDiskSizeGB guards disk readiness;\r\nDiskPart extends into available contiguous space, not to that minimum size.\r\nNever resizes the Azure disk, shrinks a partition, or moves/deletes recovery partitions.\r\n#>\r\n[CmdletBinding()]\r\nparam(\r\n    [ValidateRange(0, 4095)]\r\n    [int]$MinimumDiskSizeGB = 0\r\n)\r\n\r\n$ErrorActionPreference = 'Stop'\r\n$driveLetter = $env:SystemDrive.TrimEnd(':')\r\nUpdate-HostStorageCache -ErrorAction Stop\r\n$partition = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop\r\n$disk = Get-Disk -Number $partition.DiskNumber -ErrorAction Stop\r\nif ($MinimumDiskSizeGB -gt 0 -and $disk.Size -lt ([long]$MinimumDiskSizeGB * 1GB)) {\r\n    throw \"OS disk is smaller than $MinimumDiskSizeGB GiB. Deallocate the VM and grow its Azure OS disk, then start the VM and remediate again.\"\r\n}\r\n\r\nWrite-Output \"System drive ${driveLetter}: on disk $($partition.DiskNumber), partition $($partition.PartitionNumber); current partition size $($partition.Size) bytes.\"\r\nif ($disk.LargestFreeExtent -le 1MB) {\r\n    Write-Output 'OS disk has no significant unallocated space. No partition expansion is needed.'\r\n    return\r\n}\r\n\r\n$scriptPath = Join-Path $env:TEMP (\"FederalAVD-ExpandOSDisk-{0}.txt\" -f [guid]::NewGuid())\r\ntry {\r\n    $diskpartScript = \"select disk $($partition.DiskNumber)`r`nselect partition $($partition.PartitionNumber)`r`nextend`r`n\"\r\n    [IO.File]::WriteAllText($scriptPath, $diskpartScript, [Text.Encoding]::ASCII)\r\n    $diskpartOutput = & diskpart.exe /s $scriptPath 2>&1\r\n    $diskpartExitCode = $LASTEXITCODE\r\n    Write-Output \"Diskpart result: $($diskpartOutput -join ' | ')\"\r\n    if ($diskpartExitCode -ne 0) {\r\n        throw \"Diskpart failed with exit code $diskpartExitCode.\"\r\n    }\r\n} finally {\r\n    Remove-Item -LiteralPath $scriptPath -Force -ErrorAction Stop\r\n}\r\n\r\nUpdate-HostStorageCache -ErrorAction Stop\r\n$partitionAfter = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop\r\n$diskAfter = Get-Disk -Number $partition.DiskNumber -ErrorAction Stop\r\nif ($partitionAfter.Size -le $partition.Size -or $diskAfter.LargestFreeExtent -gt 1MB) {\r\n    throw 'OS partition expansion did not consume the unallocated space. A recovery partition or unsupported layout may block expansion. Resolve the layout manually and remediate again; no partitions were moved or deleted.'\r\n}\r\nWrite-Output \"OS partition expanded from $($partition.Size) to $($partitionAfter.Size) bytes.\"\r\n"
+                      },
+                      "resources": [
+                        {
+                          "type": "Microsoft.Compute/virtualMachines/runCommands",
+                          "apiVersion": "2023-09-01",
+                          "name": "[[format('{0}/{1}', parameters('virtualMachineName'), format('ExpandOSDisk-{0}', parameters('diskSizeGB')))]",
+                          "location": "[[parameters('location')]",
+                          "properties": {
+                            "source": {
+                              "script": "[[variables('$fxv#0')]"
+                            },
+                            "parameters": [
+                              {
+                                "name": "MinimumDiskSizeGB",
+                                "value": "[[string(parameters('diskSizeGB'))]"
+                              }
+                            ],
+                            "timeoutInSeconds": 300,
+                            "asyncExecution": false,
+                            "treatFailureAsDeploymentFailure": true
+                          }
+                        }
+                      ]
+                    },
+                    "remediationTemplate": "[variables('$fxv#0')]"
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/policyDefinitions",
+                      "apiVersion": "2024-05-01",
+                      "name": "avdSessionHostOsDiskExpansion-DeployIfNotExists",
+                      "properties": {
+                        "displayName": "Expand AVD Windows OS partitions",
+                        "description": "Expands available Windows system-partition space, optionally waiting for a minimum OS disk capacity.",
+                        "mode": "All",
+                        "metadata": {
+                          "category": "Azure Virtual Desktop",
+                          "solution": "AVD Session Host Governance",
+                          "version": "1.0.0"
+                        },
+                        "parameters": {
+                          "effect": {
+                            "type": "String",
+                            "allowedValues": [
+                              "DeployIfNotExists",
+                              "Disabled"
+                            ],
+                            "defaultValue": "DeployIfNotExists"
+                          },
+                          "diskSizeGB": {
+                            "type": "Integer",
+                            "defaultValue": 0,
+                            "metadata": {
+                              "description": "Optional minimum OS disk size in GiB and Run Command suffix. Zero expands available space without a capacity requirement."
+                            }
+                          }
+                        },
+                        "policyRule": {
+                          "if": {
+                            "allOf": [
+                              {
+                                "field": "type",
+                                "equals": "Microsoft.Compute/virtualMachines"
+                              },
+                              {
+                                "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.osType",
+                                "equals": "Windows"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "value": "[[parameters('diskSizeGB')]",
+                                    "equals": 0
+                                  },
+                                  {
+                                    "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB",
+                                    "greaterOrEquals": "[[parameters('diskSizeGB')]"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "then": {
+                            "effect": "[[parameters('effect')]",
+                            "details": {
+                              "type": "Microsoft.Compute/virtualMachines/runCommands",
+                              "name": "[[concat(field('name'), '/ExpandOSDisk-', string(parameters('diskSizeGB')))]",
+                              "evaluationDelay": "AfterProvisioningSuccess",
+                              "roleDefinitionIds": [
+                                "/providers/Microsoft.Authorization/roleDefinitions/9980e02c-c2be-4d73-94e8-173b1dc7cf3c"
+                              ],
+                              "existenceCondition": {
+                                "field": "Microsoft.Compute/virtualMachines/runCommands/provisioningState",
+                                "equals": "Succeeded"
+                              },
+                              "deployment": {
+                                "properties": {
+                                  "mode": "Incremental",
+                                  "parameters": {
+                                    "location": {
+                                      "value": "[[field('location')]"
+                                    },
+                                    "virtualMachineName": {
+                                      "value": "[[field('name')]"
+                                    },
+                                    "diskSizeGB": {
+                                      "value": "[[parameters('diskSizeGB')]"
+                                    }
+                                  },
+                                  "template": "[variables('remediationTemplate')]"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "policyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Windows partition expansion policy definition resource ID."
+                      },
+                      "value": "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', 'avdSessionHostOsDiskExpansion-DeployIfNotExists')]"
+                    }
+                  }
+                }
+              }
+            },
+            "osDiskSizingInitiative": {
+              "condition": "[variables('configureOsDiskSizing')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('osDiskSizingInitiative-{0}', uniqueString('osDiskSizingInitiative', deployment().name))]",
+              "location": "[deployment().location]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "policySetDefinitionName": {
+                    "value": "[variables('osDiskSizingInitiativeName')]"
+                  },
+                  "sessionHostComputePolicyDefinitionResourceId": {
+                    "value": "[reference('sessionHostComputePolicyDefinition').outputs.policyDefinitionResourceId.value]"
+                  },
+                  "osDiskExpansionPolicyDefinitionResourceId": {
+                    "value": "[reference('osDiskExpansionPolicyDefinition').outputs.policyDefinitionResourceId.value]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "859185710549007593"
+                    },
+                    "name": "Session host OS disk sizing initiative",
+                    "description": "Groups VM OS disk sizing and Windows partition expansion policies."
+                  },
+                  "parameters": {
+                    "policySetDefinitionName": {
+                      "type": "string",
+                      "defaultValue": "avdSessionHostOsDiskSizing",
+                      "metadata": {
+                        "description": "Optional. Name of the subscription OS disk sizing initiative."
+                      }
+                    },
+                    "sessionHostComputePolicyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Shared VM compute Modify definition resource ID."
+                      }
+                    },
+                    "osDiskExpansionPolicyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Dedicated Windows partition expansion definition resource ID."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/policySetDefinitions",
+                      "apiVersion": "2024-05-01",
+                      "name": "[parameters('policySetDefinitionName')]",
+                      "properties": {
+                        "displayName": "Configure AVD session host OS disk sizing",
+                        "description": "Sets a minimum OS disk capacity on VM requests and optionally expands the Windows system partition.",
+                        "metadata": {
+                          "category": "Azure Virtual Desktop",
+                          "solution": "AVD Session Host Governance",
+                          "component": "OS Disk Sizing",
+                          "version": "1.0.0"
+                        },
+                        "parameters": {
+                          "diskSizeGB": {
+                            "type": "Integer",
+                            "defaultValue": 0,
+                            "metadata": {
+                              "description": "Minimum OS disk capacity in GiB. Zero leaves sizing unmanaged."
+                            }
+                          },
+                          "partitionExpansionEffect": {
+                            "type": "String",
+                            "allowedValues": [
+                              "DeployIfNotExists",
+                              "Disabled"
+                            ],
+                            "defaultValue": "Disabled"
+                          }
+                        },
+                        "policyDefinitions": [
+                          {
+                            "policyDefinitionReferenceId": "configureVmOsDiskSize",
+                            "policyDefinitionId": "[parameters('sessionHostComputePolicyDefinitionResourceId')]",
+                            "parameters": {
+                              "effect": {
+                                "value": "Modify"
+                              },
+                              "encryptionAtHost": {
+                                "value": false
+                              },
+                              "diskSizeGB": {
+                                "value": "[[parameters('diskSizeGB')]"
+                              }
+                            }
+                          },
+                          {
+                            "policyDefinitionReferenceId": "expandWindowsOsPartition",
+                            "policyDefinitionId": "[parameters('osDiskExpansionPolicyDefinitionResourceId')]",
+                            "parameters": {
+                              "effect": {
+                                "value": "[[parameters('partitionExpansionEffect')]"
+                              },
+                              "diskSizeGB": {
+                                "value": "[[parameters('diskSizeGB')]"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "policySetDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "OS disk sizing and partition expansion initiative resource ID."
+                      },
+                      "value": "[subscriptionResourceId('Microsoft.Authorization/policySetDefinitions', parameters('policySetDefinitionName'))]"
+                    }
+                  }
+                }
+              },
+              "dependsOn": [
+                "osDiskExpansionPolicyDefinition",
+                "sessionHostComputePolicyDefinition"
+              ]
+            },
+            "policyAssignments": {
+              "copy": {
+                "name": "policyAssignments",
+                "count": "[length(variables('assignmentNames'))]"
+              },
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('policyAssignments-{0}-{1}', copyIndex(), uniqueString('policyAssignments', deployment().name))]",
+              "resourceGroup": "[parameters('targetResourceGroupName')]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "name": {
+                    "value": "[variables('assignmentNames')[copyIndex()]]"
+                  },
+                  "location": {
+                    "value": "[parameters('location')]"
+                  },
+                  "policyIdentityResourceId": {
+                    "value": "[parameters('policyIdentityResourceId')]"
+                  },
+                  "policyDefinitionResourceId": {
+                    "value": "[variables('assignments')[copyIndex()].policyDefinitionResourceId]"
+                  },
+                  "displayName": {
+                    "value": "[variables('assignments')[copyIndex()].displayName]"
+                  },
+                  "description": {
+                    "value": "[variables('assignments')[copyIndex()].description]"
+                  },
+                  "parameters": {
+                    "value": "[variables('assignments')[copyIndex()].parameters]"
+                  },
+                  "nonComplianceMessage": {
+                    "value": "[variables('assignments')[copyIndex()].nonComplianceMessage]"
+                  },
+                  "ownerId": {
+                    "value": "[parameters('ownerId')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "3000250119075583343"
+                    },
+                    "name": "Session host policy assignment",
+                    "description": "Assigns session-host policy with a supplied identity and ownership label."
+                  },
+                  "parameters": {
+                    "name": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Deterministic policy assignment name within the dedicated session-host resource group."
+                      }
+                    },
+                    "location": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Azure region stored on the policy assignment for its managed identity."
+                      }
+                    },
+                    "policyIdentityResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Resource ID of the existing user-assigned identity used by Azure Policy for remediation."
+                      }
+                    },
+                    "policyDefinitionResourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Resource ID of the existing policy definition or initiative to assign."
+                      }
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Human-readable display name for the policy assignment."
+                      }
+                    },
+                    "description": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Description recorded on the policy assignment."
+                      }
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "defaultValue": {},
+                      "metadata": {
+                        "description": "Optional. Policy parameter envelope keyed by definition parameter name, with each entry shaped as { value: ... }."
+                      }
+                    },
+                    "nonComplianceMessage": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Assignment-wide noncompliance message; empty omits custom messages."
+                      }
+                    },
+                    "ownerId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Stable ownership label recorded in policy assignment metadata."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/policyAssignments",
+                      "apiVersion": "2024-05-01",
+                      "name": "[parameters('name')]",
+                      "location": "[parameters('location')]",
+                      "identity": {
+                        "type": "UserAssigned",
+                        "userAssignedIdentities": {
+                          "[format('{0}', parameters('policyIdentityResourceId'))]": {}
+                        }
+                      },
+                      "properties": {
+                        "displayName": "[parameters('displayName')]",
+                        "description": "[parameters('description')]",
+                        "enforcementMode": "Default",
+                        "metadata": {
+                          "category": "Azure Virtual Desktop",
+                          "managedBy": "FederalAVD",
+                          "ownerId": "[parameters('ownerId')]"
+                        },
+                        "policyDefinitionId": "[parameters('policyDefinitionResourceId')]",
+                        "parameters": "[parameters('parameters')]",
+                        "nonComplianceMessages": "[if(empty(parameters('nonComplianceMessage')), createArray(), createArray(createObject('message', parameters('nonComplianceMessage'))))]"
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "resourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Resource ID of the resource-group policy assignment."
+                      },
+                      "value": "[resourceId('Microsoft.Authorization/policyAssignments', parameters('name'))]"
+                    }
+                  }
+                }
+              },
+              "dependsOn": [
+                "acceleratedNetworkingPolicyDefinition",
+                "availabilitySetPolicyDefinition",
+                "diskEncryptionSetPolicyDefinition",
+                "networkContributor",
+                "osDiskSizingInitiative",
+                "sessionHostComputePolicyDefinition"
+              ]
+            }
+          },
+          "outputs": {
+            "sessionHostComputePolicyAssignmentResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Encryption at Host assignment ID, or empty when unmanaged."
+              },
+              "value": "[if(parameters('encryptionAtHost'), resourceId(subscription().subscriptionId, parameters('targetResourceGroupName'), 'Microsoft.Authorization/policyAssignments', 'avd-sh-compute'), '')]"
+            },
+            "diskEncryptionSetPolicyAssignmentResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Disk Encryption Set assignment ID, or empty when unmanaged."
+              },
+              "value": "[if(not(empty(parameters('diskEncryptionSetResourceId'))), resourceId(subscription().subscriptionId, parameters('targetResourceGroupName'), 'Microsoft.Authorization/policyAssignments', 'avd-sh-disk-encryption'), '')]"
+            },
+            "availabilitySetPolicyAssignmentResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Availability Set assignment ID, or empty when unmanaged."
+              },
+              "value": "[if(not(empty(parameters('availabilitySetResourceId'))), resourceId(subscription().subscriptionId, parameters('targetResourceGroupName'), 'Microsoft.Authorization/policyAssignments', 'avd-sh-availability-set'), '')]"
+            },
+            "acceleratedNetworkingPolicyAssignmentResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Accelerated networking assignment ID, or empty when unmanaged."
+              },
+              "value": "[if(parameters('enableAcceleratedNetworking'), resourceId(subscription().subscriptionId, parameters('targetResourceGroupName'), 'Microsoft.Authorization/policyAssignments', 'avd-sh-accelerated-network'), '')]"
+            },
+            "osDiskSizingPolicyAssignmentResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "OS disk initiative assignment ID, or empty when unmanaged."
+              },
+              "value": "[if(variables('configureOsDiskSizing'), resourceId(subscription().subscriptionId, parameters('targetResourceGroupName'), 'Microsoft.Authorization/policyAssignments', 'avd-sh-os-disk-sizing'), '')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "creationSettingsVirtualMachineContributor",
+        "policyIdentity",
+        "policyOwnershipTag"
+      ]
+    },
+    "creationSettingsRemediation": {
+      "condition": "[and(parameters('createRemediation'), or(or(or(or(parameters('encryptionAtHost'), greater(parameters('diskSizeGB'), 0)), parameters('enableOsDiskExpansion')), not(empty(parameters('diskEncryptionSetResourceId')))), parameters('enableAcceleratedNetworking')))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('creationSettingsRemediation-{0}', uniqueString('creationSettingsRemediation', deployment().name))]",
+      "resourceGroup": "[parameters('targetResourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "encryptionAtHost": {
+            "value": "[parameters('encryptionAtHost')]"
+          },
+          "diskSizeGB": {
+            "value": "[parameters('diskSizeGB')]"
+          },
+          "configureDiskEncryptionSet": {
+            "value": "[not(empty(parameters('diskEncryptionSetResourceId')))]"
+          },
+          "enableAcceleratedNetworking": {
+            "value": "[parameters('enableAcceleratedNetworking')]"
+          },
+          "enableOsDiskExpansion": {
+            "value": "[or(parameters('enableOsDiskExpansion'), greater(parameters('diskSizeGB'), 0))]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "14562309585524762491"
+            },
+            "name": "Session host compute remediation",
+            "description": "Creates selected compute and disk policy remediation tasks."
+          },
+          "parameters": {
+            "encryptionAtHost": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Optional. Remediate Encryption at Host."
+              }
+            },
+            "diskSizeGB": {
+              "type": "int",
+              "defaultValue": 0,
+              "minValue": 0,
+              "maxValue": 4095,
+              "metadata": {
+                "description": "Optional. Positive minimum OS disk capacity selects VM disk-size remediation."
+              }
+            },
+            "configureDiskEncryptionSet": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Optional. Remediate the assigned Disk Encryption Set."
+              }
+            },
+            "enableAcceleratedNetworking": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Optional. Remediate accelerated networking."
+              }
+            },
+            "enableOsDiskExpansion": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Optional. Remediate Windows partition expansion, including without a capacity target."
+              }
+            }
+          },
+          "variables": {
+            "remediationTasks": "[concat(if(parameters('encryptionAtHost'), createArray(createObject('name', 'avd-sh-compute', 'assignmentName', 'avd-sh-compute', 'referenceId', '')), createArray()), if(parameters('configureDiskEncryptionSet'), createArray(createObject('name', 'avd-sh-disk-encryption', 'assignmentName', 'avd-sh-disk-encryption', 'referenceId', '')), createArray()), if(parameters('enableAcceleratedNetworking'), createArray(createObject('name', 'avd-sh-accelerated-network', 'assignmentName', 'avd-sh-accelerated-network', 'referenceId', '')), createArray()), if(greater(parameters('diskSizeGB'), 0), createArray(createObject('name', 'avd-sh-os-disk-size', 'assignmentName', 'avd-sh-os-disk-sizing', 'referenceId', 'configureVmOsDiskSize')), createArray()), if(parameters('enableOsDiskExpansion'), createArray(createObject('name', 'avd-sh-os-disk-expand', 'assignmentName', 'avd-sh-os-disk-sizing', 'referenceId', 'expandWindowsOsPartition')), createArray()))]"
+          },
+          "resources": {
+            "remediations": {
+              "copy": {
+                "name": "remediations",
+                "count": "[length(variables('remediationTasks'))]"
+              },
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('remediations-{0}-{1}', copyIndex(), uniqueString('remediations', deployment().name))]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "name": {
+                    "value": "[variables('remediationTasks')[copyIndex()].name]"
+                  },
+                  "policyAssignmentId": {
+                    "value": "[resourceId('Microsoft.Authorization/policyAssignments', variables('remediationTasks')[copyIndex()].assignmentName)]"
+                  },
+                  "policyDefinitionReferenceId": {
+                    "value": "[variables('remediationTasks')[copyIndex()].referenceId]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "16205956740805067396"
+                    },
+                    "name": "Session host policy remediation task",
+                    "description": "Creates a policy assignment or initiative-member remediation task."
+                  },
+                  "parameters": {
+                    "name": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Deterministic remediation task name within the assignment resource group."
+                      }
+                    },
+                    "policyAssignmentId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Required. Resource ID of the existing resource-group policy assignment to remediate."
+                      }
+                    },
+                    "policyDefinitionReferenceId": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Initiative member reference ID to remediate; leave empty for an individual policy definition."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.PolicyInsights/remediations",
+                      "apiVersion": "2021-10-01",
+                      "name": "[parameters('name')]",
+                      "properties": {
+                        "policyAssignmentId": "[parameters('policyAssignmentId')]",
+                        "policyDefinitionReferenceId": "[if(empty(parameters('policyDefinitionReferenceId')), null(), parameters('policyDefinitionReferenceId'))]",
+                        "resourceDiscoveryMode": "ReEvaluateCompliance"
+                      }
+                    }
+                  ],
+                  "outputs": {
+                    "resourceId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Resource ID of the resource-group remediation task."
+                      },
+                      "value": "[resourceId('Microsoft.PolicyInsights/remediations', parameters('name'))]"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "outputs": {
+            "remediationResourceIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "metadata": {
+                "description": "Resource IDs of the selected remediation tasks."
+              },
+              "copy": {
+                "count": "[length(variables('remediationTasks'))]",
+                "input": "[resourceId('Microsoft.PolicyInsights/remediations', variables('remediationTasks')[copyIndex()].name)]"
+              }
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "creationSettingsPolicy"
+      ]
     }
   },
   "outputs": {
@@ -4230,6 +5910,33 @@
     "targetResourceGroupResourceId": {
       "type": "string",
       "value": "[subscriptionResourceId('Microsoft.Resources/resourceGroups', parameters('targetResourceGroupName'))]"
+    },
+    "sessionHostComputePolicyAssignmentResourceId": {
+      "type": "string",
+      "value": "[if(parameters('encryptionAtHost'), reference('creationSettingsPolicy').outputs.sessionHostComputePolicyAssignmentResourceId.value, '')]"
+    },
+    "diskEncryptionSetPolicyAssignmentResourceId": {
+      "type": "string",
+      "value": "[if(not(empty(parameters('diskEncryptionSetResourceId'))), reference('creationSettingsPolicy').outputs.diskEncryptionSetPolicyAssignmentResourceId.value, '')]"
+    },
+    "availabilitySetPolicyAssignmentResourceId": {
+      "type": "string",
+      "value": "[if(not(empty(parameters('availabilitySetResourceId'))), reference('creationSettingsPolicy').outputs.availabilitySetPolicyAssignmentResourceId.value, '')]"
+    },
+    "acceleratedNetworkingPolicyAssignmentResourceId": {
+      "type": "string",
+      "value": "[if(parameters('enableAcceleratedNetworking'), reference('creationSettingsPolicy').outputs.acceleratedNetworkingPolicyAssignmentResourceId.value, '')]"
+    },
+    "osDiskSizingPolicyAssignmentResourceId": {
+      "type": "string",
+      "value": "[if(or(greater(parameters('diskSizeGB'), 0), parameters('enableOsDiskExpansion')), reference('creationSettingsPolicy').outputs.osDiskSizingPolicyAssignmentResourceId.value, '')]"
+    },
+    "creationSettingsRemediationResourceIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "value": "[if(and(parameters('createRemediation'), or(or(or(or(parameters('encryptionAtHost'), greater(parameters('diskSizeGB'), 0)), parameters('enableOsDiskExpansion')), not(empty(parameters('diskEncryptionSetResourceId')))), parameters('enableAcceleratedNetworking'))), reference('creationSettingsRemediation').outputs.remediationResourceIds.value, createArray())]"
     }
   }
 }

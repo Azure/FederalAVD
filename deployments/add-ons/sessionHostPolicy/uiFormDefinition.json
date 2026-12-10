@@ -13,7 +13,7 @@
               "name": "intro",
               "type": "Microsoft.Common.TextBlock",
               "options": {
-                "text": "Applies selected Azure Policy capabilities to every applicable resource in one dedicated session-host resource group. Do not select a resource group containing unrelated VMs or disks."
+                "text": "Applies selected Azure Policy capabilities to every applicable resource in one dedicated session-host resource group. Include its NICs and managed disks. Do not select a resource group containing unrelated resources."
               }
             },
             {
@@ -23,7 +23,10 @@
                 "resourceProviders": [
                   "Microsoft.Authorization/policyAssignments",
                   "Microsoft.Compute/disks",
+                  "Microsoft.Compute/diskEncryptionSets",
+                  "Microsoft.Compute/availabilitySets",
                   "Microsoft.Compute/virtualMachines",
+                  "Microsoft.Network/networkInterfaces",
                   "Microsoft.Insights/dataCollectionEndpoints",
                   "Microsoft.Insights/dataCollectionRules",
                   "Microsoft.ManagedIdentity/userAssignedIdentities",
@@ -85,7 +88,7 @@
               "name": "guidance",
               "type": "Microsoft.Common.TextBlock",
               "options": {
-                "text": "Select one or more independent policy capabilities. Session-host configuration and private customizations are intentionally not exposed by this add-on."
+                "text": "Assign selected capabilities before adding session hosts through the portal or another deployment process. Full session-host initialization, FSLogix, and private customizations are intentionally not exposed by this add-on."
               }
             },
             {
@@ -93,7 +96,7 @@
               "type": "Microsoft.Common.CheckBox",
               "label": "Assign Azure Compute Gallery VM Applications",
               "toolTip": "Preferred for software with install and remove behavior. Azure Policy maintains an authoritative ordered list of Gallery application version references on every session host in the target resource group.",
-              "defaultValue": false
+              "constraints": { "required": false }
             },
             {
               "name": "gallerySubscription",
@@ -220,7 +223,7 @@
               "name": "enableMonitoring",
               "type": "Microsoft.Common.CheckBox",
               "label": "Deploy Azure Monitor Agent and AVD Insights associations",
-              "defaultValue": false
+              "constraints": { "required": false }
             },
             {
               "name": "dataCollectionRule",
@@ -228,10 +231,8 @@
               "label": "AVD Insights Data Collection Rule",
               "resourceType": "Microsoft.Insights/dataCollectionRules",
               "visible": "[steps('applications').enableMonitoring]",
-              "options": {
-                "filter": {
-                  "subscription": "onBasics"
-                }
+              "scope": {
+                "subscriptionId": "[steps('basics').resourceScope.subscription.id]"
               },
               "constraints": {
                 "required": true
@@ -243,10 +244,8 @@
               "label": "Data Collection Endpoint (optional)",
               "resourceType": "Microsoft.Insights/dataCollectionEndpoints",
               "visible": "[steps('applications').enableMonitoring]",
-              "options": {
-                "filter": {
-                  "subscription": "onBasics"
-                }
+              "scope": {
+                "subscriptionId": "[steps('basics').resourceScope.subscription.id]"
               },
               "constraints": {
                 "required": false
@@ -256,19 +255,19 @@
               "name": "enableGuestAttestation",
               "type": "Microsoft.Common.CheckBox",
               "label": "Deploy Guest Attestation to Trusted Launch and Confidential VMs",
-              "defaultValue": false
+              "constraints": { "required": false }
             },
             {
               "name": "enableManagedDiskNetworkAccess",
               "type": "Microsoft.Common.CheckBox",
               "label": "Disable public and export network access on managed disks",
-              "defaultValue": false
+              "constraints": { "required": false }
             },
             {
               "name": "createRemediation",
               "type": "Microsoft.Common.CheckBox",
               "label": "Create remediation tasks for existing noncompliant resources",
-              "defaultValue": false,
+              "constraints": { "required": false },
               "toolTip": "Creates deterministic remediation tasks for the selected capabilities. Policy evaluation and changes are asynchronous."
             },
             {
@@ -280,6 +279,92 @@
                 "required": true,
                 "regex": "^[A-Za-z0-9._:/-]{3,256}$",
                 "validationMessage": "Use 3-256 letters, numbers, periods, underscores, colons, slashes, or hyphens."
+              }
+            }
+          ]
+        },
+        {
+          "name": "compute",
+          "label": "Compute and Placement",
+          "elements": [
+            {
+              "name": "guidance",
+              "type": "Microsoft.Common.TextBlock",
+              "options": {
+                "text": "All settings are opt-in. The add-on does not stop, start, or recreate VMs. Existing-host changes can require a maintenance window and deallocation. Availability-set placement applies at VM creation only; conflicting placement can block later VM updates."
+              }
+            },
+            {
+              "name": "encryptionAtHost",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Enforce Encryption at Host",
+              "constraints": { "required": false },
+              "toolTip": "Requires a supported VM size and subscription feature registration. Not compatible with VMs that currently or previously used Azure Disk Encryption. Existing VMs must be deallocated."
+            },
+            {
+              "name": "enableDiskEncryptionSet",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Assign an existing Disk Encryption Set to OS disks",
+              "constraints": { "required": false }
+            },
+            {
+              "name": "diskEncryptionSet",
+              "type": "Microsoft.Solutions.ResourceSelector",
+              "label": "Disk Encryption Set",
+              "resourceType": "Microsoft.Compute/diskEncryptionSets",
+              "visible": "[equals(steps('compute').enableDiskEncryptionSet, true)]",
+              "scope": { "subscriptionId": "[steps('basics').resourceScope.subscription.id]" },
+              "constraints": { "required": true },
+              "toolTip": "Must be compatible with the target VM disks and region. Configure the set's Key Vault key permissions beforehand. Existing-disk encryption conversion remains an operator-managed maintenance task."
+            },
+            {
+              "name": "enableAvailabilitySet",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Assign new VMs to an existing managed Availability Set",
+              "constraints": { "required": false }
+            },
+            {
+              "name": "availabilitySet",
+              "type": "Microsoft.Solutions.ResourceSelector",
+              "label": "Managed Availability Set",
+              "resourceType": "Microsoft.Compute/availabilitySets",
+              "visible": "[equals(steps('compute').enableAvailabilitySet, true)]",
+              "scope": { "subscriptionId": "[steps('basics').resourceScope.subscription.id]" },
+              "constraints": { "required": true },
+              "toolTip": "Choose an Aligned set in the VM resource group and region. Availability zones cannot be combined with availability-set placement. Existing VMs cannot be moved into the set; no remediation task is created for this capability."
+            },
+            {
+              "name": "enableAcceleratedNetworking",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Enforce Accelerated Networking on session-host NICs",
+              "constraints": { "required": false },
+              "toolTip": "Applies to all NICs in the selected resource group. Requires supported VM sizes and drivers. Existing VMs, including applicable availability-set members, must be deallocated before enabling."
+            },
+            {
+              "name": "enableOsDiskSizing",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Expand the Windows system partition",
+              "constraints": { "required": false }
+            },
+            {
+              "name": "diskSizeGB",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Minimum OS disk size (GiB, optional)",
+              "defaultValue": "",
+              "placeholder": "Leave empty to expand available space",
+              "visible": "[equals(steps('compute').enableOsDiskSizing, true)]",
+              "constraints": {
+                "required": false,
+                "regex": "^(?:[1-9]|[1-9][0-9]{1,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-5])?$",
+                "validationMessage": "Leave empty or enter a whole number from 1 through 4095 without leading zeros. Shrinking is not supported."
+              }
+            },
+            {
+              "name": "diskSizingGuidance",
+              "type": "Microsoft.Common.TextBlock",
+              "visible": "[equals(steps('compute').enableOsDiskSizing, true)]",
+              "options": {
+                "text": "Leave the capacity empty to expand into available contiguous space without changing Azure disk capacity. A positive capacity also sets a minimum on VM creation/update requests and gives expansion a size-specific completion marker. Larger disks are preserved. Existing-host disk growth requires an approved maintenance window; the add-on does not manage VM power state. Recovery partitions are never moved or deleted. Successful commands do not run continuously; increasing the target requests a new expansion command."
               }
             }
           ]
@@ -297,6 +382,12 @@
           "dataCollectionEndpointResourceId": "[if(and(steps('applications').enableMonitoring, not(empty(steps('applications').dataCollectionEndpoint))), steps('applications').dataCollectionEndpoint.id, '')]",
           "enableGuestAttestation": "[steps('applications').enableGuestAttestation]",
           "enableManagedDiskNetworkAccess": "[steps('applications').enableManagedDiskNetworkAccess]",
+          "encryptionAtHost": "[steps('compute').encryptionAtHost]",
+          "diskEncryptionSetResourceId": "[if(equals(steps('compute').enableDiskEncryptionSet, true), steps('compute').diskEncryptionSet.id, '')]",
+          "availabilitySetResourceId": "[if(equals(steps('compute').enableAvailabilitySet, true), steps('compute').availabilitySet.id, '')]",
+          "enableAcceleratedNetworking": "[steps('compute').enableAcceleratedNetworking]",
+          "diskSizeGB": "[if(and(equals(steps('compute').enableOsDiskSizing, true), not(empty(steps('compute').diskSizeGB))), int(steps('compute').diskSizeGB), 0)]",
+          "enableOsDiskExpansion": "[steps('compute').enableOsDiskSizing]",
           "createRemediation": "[steps('applications').createRemediation]",
           "ownerId": "[steps('applications').ownerId]"
         },

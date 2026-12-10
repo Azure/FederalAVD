@@ -1,5 +1,9 @@
 metadata name = 'VM Applications policy orchestration'
-metadata description = 'Validates an authoritative Gallery application list and resource-group ownership, creates its Modify definition and assignment, grants scoped permissions, and optionally remediates existing session hosts.'
+metadata description = 'Composes authoritative VM Application policy and scoped permissions.'
+
+// Validates the Gallery application list and resource-group ownership, creates its
+// Modify definition and assignment, grants scoped permissions, and optionally remediates
+// existing session hosts.
 
 targetScope = 'subscription'
 

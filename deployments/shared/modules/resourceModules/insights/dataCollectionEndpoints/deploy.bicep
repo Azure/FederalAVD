@@ -1,5 +1,8 @@
 metadata name = 'Data collection endpoint'
-metadata description = 'Deploys a regional Azure Monitor data collection endpoint with configurable public network access; rule associations and private links are managed separately.'
+metadata description = 'Deploys a regional Azure Monitor data collection endpoint.'
+
+// Public network access is configurable. Rule associations and private links are
+// managed separately.
 
 @description('Required. Name of the data collection endpoint to deploy.')
 param name string

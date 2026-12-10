@@ -1,5 +1,8 @@
 metadata name = 'Storage account'
-metadata description = 'Deploys a storage account with caller-controlled network access, authentication, encryption and optional diagnostics; exports Azure Files sizing and SKU resolution.'
+metadata description = 'Deploys a storage account with network, identity, and encryption settings.'
+
+// Supports optional diagnostics and exports Azure Files sizing and SKU resolution.
+// Network access, authentication, and encryption remain caller-controlled.
 
 // CMK requires an existing authorized user-assigned identity and key.
 // Services and private endpoints are managed separately.

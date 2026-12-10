@@ -1,5 +1,8 @@
 metadata name = 'Session host compute policy definition'
-metadata description = 'Defines a subscription Modify policy that can enable encryption at host and set a positive OS disk size on Windows or unspecified-OS VM requests.'
+metadata description = 'Defines VM Encryption at Host and grow-only OS disk sizing policy.'
+
+// Subscription Modify policy can enable encryption at host and set a positive OS disk
+// size on Windows or unspecified-OS VM requests.
 
 targetScope = 'subscription'
 
@@ -20,7 +23,7 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
       category: 'Azure Virtual Desktop'
       solution: 'AVD Session Host Governance'
       component: 'Creation Settings'
-      version: '1.0.0'
+      version: '1.1.0'
     }
     parameters: {
       effect: {
@@ -83,8 +86,8 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
                     greater: 0
                   }
                   {
-                    field: 'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'
-                    notEquals: '[parameters(\'diskSizeGB\')]'
+                    value: '[int(if(empty(string(field(\'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB\'))), \'0\', string(field(\'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB\'))))]'
+                    less: '[parameters(\'diskSizeGB\')]'
                   }
                 ]
               }
@@ -110,7 +113,7 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
               condition: '[greater(parameters(\'diskSizeGB\'), 0)]'
               operation: 'AddOrReplace'
               field: 'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'
-              value: '[parameters(\'diskSizeGB\')]'
+              value: '[max(parameters(\'diskSizeGB\'), int(if(empty(string(field(\'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB\'))), \'0\', string(field(\'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB\')))))]'
             }
           ]
         }

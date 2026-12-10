@@ -1,5 +1,8 @@
 metadata name = 'FSLogix Azure Files Recovery Services vault'
-metadata description = 'Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy.'
+metadata description = 'Creates or adopts an FSLogix backup vault and daily snapshot policy.'
+
+// Creates or adopts a Recovery Services vault and optionally manages a daily Azure
+// Files snapshot policy.
 
 // Composes vault, Azure Files snapshot policy, and private-endpoint resource modules.
 // The caller owns the deployment resource group, subnet, DNS zones, and diagnostic workspace.

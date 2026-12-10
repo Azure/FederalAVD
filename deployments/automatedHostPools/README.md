@@ -621,7 +621,7 @@ capabilities are therefore available and are not feature gaps:
 | Capability | Automated implementation |
 | --- | --- |
 | Availability Sets | Creates one managed Availability Set and uses a creation-time `Modify` policy assignment to place every host in it. The configured maximum plus update batch must not exceed 200. |
-| OS disk size and guest partition expansion | Policy modifies the VM creation request and the unified guest configuration expands the Windows partition. |
+| OS disk size and guest partition expansion | The shared OS disk initiative modifies the VM request and deploys a separate Windows partition-expansion Run Command. |
 | Encryption at host and accelerated networking | Policy modifies the VM or NIC creation request. The portal form capability-gates accelerated networking against the selected VM size and gallery image. |
 | Guest Attestation integrity monitoring | Policy deploys the Guest Attestation extension for Trusted Launch and Confidential VMs. |
 | AVD Insights monitoring | Policy deploys Azure Monitor Agent and associates the selected DCR and optional DCE. |
@@ -803,9 +803,14 @@ export access for session-host managed disks. It does not control FSLogix storag
 
 For persistent OS disks, the portal form exposes the same `diskSizeGB` choices as the standard
 host-pool form. The automated deployment uses Azure Policy `Modify` to inject the selected OS disk
-size into each VM creation request, and the unified guest configuration expands the Windows
-partition after provisioning. For Bicep or parameter-file deployments, leave `diskSizeGB` at `0`
-to preserve the image default.
+size into each VM creation request. The shared OS disk initiative deploys a separate partition
+expansion Run Command, using the same script and policy as the standalone Session Host Policy
+add-on. Initialization no longer expands the partition. Leave `diskSizeGB` at `0` to preserve
+image capacity while still expanding available contiguous guest space, including on ephemeral
+OS disks. A positive target adds a capacity-readiness check and size-specific completion marker.
+Check both initialization and expansion success before admitting users. Existing successful
+initialization commands are not forced to rerun by this change; the new expansion member is
+evaluated independently and existing hosts require remediation as needed.
 
 ## Image Versions
 

@@ -1,5 +1,8 @@
 metadata name = 'AVD workspace'
-metadata description = 'Deploys an AVD workspace with caller-supplied application group links and optional diagnostics. Application groups and user access are managed separately.'
+metadata description = 'Deploys an AVD workspace with application group links and diagnostics.'
+
+// Deploys an AVD workspace with caller-supplied application group links and optional
+// diagnostics. Application groups and user access are managed separately.
 
 import { diagnosticSettingsType } from '../../types/diagnosticSettings.bicep'
 

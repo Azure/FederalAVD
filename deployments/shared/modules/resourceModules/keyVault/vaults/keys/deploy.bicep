@@ -1,5 +1,8 @@
 metadata name = 'Key Vault key'
-metadata description = 'Creates or updates a key under an existing Key Vault in the deployment resource group, with optional rotation and release policies. Vault SKU and permissions must support the selected key type.'
+metadata description = 'Deploys a Key Vault key with optional rotation and release policies.'
+
+// Creates or updates a key under an existing Key Vault in the deployment resource
+// group. Vault SKU and permissions must support the selected key type.
 
 @description('Required. Name of the existing parent Key Vault in the deployment resource group.')
 param keyVaultName string

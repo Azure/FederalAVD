@@ -1,5 +1,8 @@
 metadata name = 'NetApp volume'
-metadata description = 'Deploys a volume under an existing NetApp capacity pool using an existing delegated subnet. SMB requires account-level Active Directory setup; the module returns the first mount target SMB FQDN.'
+metadata description = 'Deploys a NetApp volume using an existing pool and delegated subnet.'
+
+// SMB requires account-level Active Directory setup. The module returns the first
+// mount target SMB FQDN.
 
 @description('Required. Name of the existing parent NetApp account in the deployment resource group.')
 param netAppAccountName string

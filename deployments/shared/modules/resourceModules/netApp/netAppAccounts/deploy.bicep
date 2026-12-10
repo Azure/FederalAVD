@@ -1,5 +1,8 @@
 metadata name = 'Azure NetApp Files account'
-metadata description = 'Deploys an Azure NetApp Files account with optional Active Directory settings for SMB; capacity pools, volumes and required directory connectivity are managed separately.'
+metadata description = 'Deploys a NetApp account with optional Active Directory settings.'
+
+// Active Directory settings support SMB. Capacity pools, volumes, and required
+// directory connectivity are managed separately.
 
 @description('Required. Name of the azure NetApp Files account within its parent resource.')
 param name string

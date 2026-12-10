@@ -1,5 +1,8 @@
 metadata name = 'VM system identity policy definition'
-metadata description = 'Defines a subscription Modify policy adding system-assigned identity to VMs while retaining user-assigned identity type; the caller owns assignment and remediation permissions.'
+metadata description = 'Defines policy adding VM system identity while preserving user identities.'
+
+// Subscription Modify policy adds system-assigned identity while retaining user-assigned
+// identity type. The caller owns assignment and remediation permissions.
 
 targetScope = 'subscription'
 

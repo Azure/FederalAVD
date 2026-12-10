@@ -1,5 +1,8 @@
 metadata name = 'Deployment helper orchestration'
-metadata description = 'Deploys a temporary Windows helper VM and managed identity in an existing deployment resource group, with feature-dependent permissions and optional domain join for deployment-time operations.'
+metadata description = 'Deploys a temporary Windows helper and its required permissions.'
+
+// Deploys a temporary Windows helper VM and managed identity in an existing deployment
+// resource group, with feature-dependent permissions and optional domain join.
 
 targetScope = 'subscription'
 

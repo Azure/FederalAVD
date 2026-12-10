@@ -1,5 +1,7 @@
 metadata name = 'Resource group'
-metadata description = 'Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately.'
+metadata description = 'Deploys a resource group with a supplied name, region, and tags.'
+
+// Deploys at subscription scope. Resources within the group are managed separately.
 
 targetScope = 'subscription'
 

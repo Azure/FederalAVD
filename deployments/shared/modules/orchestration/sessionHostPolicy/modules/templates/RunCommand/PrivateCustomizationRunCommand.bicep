@@ -1,5 +1,8 @@
 metadata name = 'Private customization remediation command'
-metadata description = 'Deploys one named customization Run Command on an existing VM, resolving the attached artifact identity client ID for private artifact access.'
+metadata description = 'Runs one private customization using the attached artifact identity.'
+
+// Deploys one named customization Run Command on an existing VM, resolving the attached
+// artifact identity client ID for private artifact access.
 
 @description('Required. URI of the customization artifact read using the VM artifact identity.')
 param artifactUri string

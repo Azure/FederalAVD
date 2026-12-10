@@ -162,7 +162,6 @@ var normalizedArtifactsContainerUri = endsWith(artifactsContainerUri, '/')
 var finalSessionHostCustomizationName = !empty(sessionHostCustomizations)
   ? replace(last(sessionHostCustomizations)!.name, ' ', '-')
   : 'PrivateCustomization-Final'
-var configureSessionHostCompute = encryptionAtHost || diskSizeGB > 0
 var parentResourceTags = empty(hostPoolResourceId) ? {} : { 'cm-resource-parent': hostPoolResourceId }
 var fslogixStorageAccountTags = fslogixConfiguration.storageService == 'AzureFiles' ? {
   fslLocalProfileStorageAccountNames: string(map(fslogixConfiguration.localProfileStorageAccountResourceIds, id => last(split(id, '/'))))
@@ -196,10 +195,6 @@ module policyIdentity '../../shared/modules/resourceModules/managedIdentity/user
   }
 }
 
-module diskEncryptionSetPolicyDefinition '../../shared/modules/orchestration/sessionHostPolicy/modules/virtualMachine-diskEncryptionSet.policyDefinition.bicep' = if (!empty(diskEncryptionSetResourceId)) {
-  params: {}
-}
-
 module sessionHostConfigurationPolicyDefinition '../../shared/modules/orchestration/sessionHostPolicy/modules/configureSessionHost.policyDefinition.bicep' = {
   params: {}
 }
@@ -208,19 +203,7 @@ module privateCustomizationPolicyDefinition '../../shared/modules/orchestration/
   params: {}
 }
 
-module sessionHostComputePolicyDefinition '../../shared/modules/orchestration/sessionHostPolicy/modules/sessionHostCompute.policyDefinition.bicep' = if (configureSessionHostCompute) {
-  params: {}
-}
-
-module availabilitySetPolicyDefinition '../../shared/modules/orchestration/sessionHostPolicy/modules/virtualMachine-availabilitySet.policyDefinition.bicep' = if (!empty(availabilitySetResourceId)) {
-  params: {}
-}
-
 module sessionHostSystemAssignedIdentityPolicyDefinition '../../shared/modules/orchestration/sessionHostPolicy/modules/systemAssignedIdentity.policyDefinition.bicep' = if (enableMonitoring) {
-  params: {}
-}
-
-module acceleratedNetworkingPolicyDefinition '../../shared/modules/orchestration/sessionHostPolicy/modules/networkInterfaceAcceleratedNetworking.policyDefinition.bicep' = if (enableAcceleratedNetworking) {
   params: {}
 }
 
@@ -248,16 +231,6 @@ module policyIdentityStorageKeyOperator '../../shared/modules/resourceModules/st
     ]
   }
 }]
-
-module policyIdentityNetworkContributor '../../shared/modules/resourceModules/authorization/roleAssignments/resourceGroup/deploy.bicep' = if (enableAcceleratedNetworking) {
-  scope: resourceGroup(sessionHostResourceGroupName)
-  params: {
-    roleDefinitionId: '4d97b98b-1d4f-4787-a291-c67834d212e7'
-    principalId: policyIdentity.outputs.principalId
-    principalType: 'ServicePrincipal'
-    assignmentDescription: 'Allows Azure Policy to enforce network interface settings for automated AVD session hosts.'
-  }
-}
 
 module policyIdentityTagContributor '../../shared/modules/resourceModules/authorization/roleAssignments/resourceGroup/deploy.bicep' = if (!empty(hostPoolResourceId)) {
   scope: resourceGroup(sessionHostResourceGroupName)
@@ -287,107 +260,21 @@ module policyIdentityArtifactManagedIdentityOperator '../../shared/modules/resou
   }
 }
 
-module sessionHostComputePolicyAssignment '../../shared/modules/orchestration/sessionHostPolicy/modules/policyAssignment.bicep' = if (configureSessionHostCompute) {
-  scope: resourceGroup(sessionHostResourceGroupName)
+module creationSettingsPolicy '../../shared/modules/orchestration/sessionHostPolicy/creationSettings.bicep' = {
   params: {
-    name: 'avd-sh-compute'
     location: location
+    targetResourceGroupName: sessionHostResourceGroupName
     policyIdentityResourceId: policyIdentity.outputs.resourceId
-    policyDefinitionResourceId: sessionHostComputePolicyDefinition!.outputs.policyDefinitionResourceId
-    displayName: 'Configure AVD session host compute settings'
-    description: 'Configures encryption at host and an optional OS disk size during session host creation or update.'
-    parameters: {
-      effect: {
-        value: 'Modify'
-      }
-      encryptionAtHost: {
-        value: encryptionAtHost
-      }
-      diskSizeGB: {
-        value: diskSizeGB
-      }
-    }
-    nonComplianceMessage: 'Session host virtual machines must use the selected compute settings.'
+    policyIdentityPrincipalId: policyIdentity.outputs.principalId
     ownerId: policyOwnerId
+    encryptionAtHost: encryptionAtHost
+    diskSizeGB: diskSizeGB
+    diskEncryptionSetResourceId: diskEncryptionSetResourceId
+    availabilitySetResourceId: availabilitySetResourceId
+    enableAcceleratedNetworking: enableAcceleratedNetworking
+    enableOsDiskExpansion: true
   }
-  dependsOn: [
-    policyIdentityVirtualMachineContributor
-  ]
-}
-
-module diskEncryptionSetPolicyAssignment '../../shared/modules/orchestration/sessionHostPolicy/modules/policyAssignment.bicep' = if (!empty(diskEncryptionSetResourceId)) {
-  scope: resourceGroup(sessionHostResourceGroupName)
-  params: {
-    name: 'avd-sh-disk-encryption'
-    location: location
-    policyIdentityResourceId: policyIdentity.outputs.resourceId
-    policyDefinitionResourceId: diskEncryptionSetPolicyDefinition!.outputs.policyDefinitionResourceId
-    displayName: 'Configure the AVD session host Disk Encryption Set'
-    description: 'Assigns the selected Disk Encryption Set to session host OS disks during creation or update.'
-    parameters: {
-      effect: {
-        value: 'Modify'
-      }
-      diskEncryptionSetResourceId: {
-        value: diskEncryptionSetResourceId
-      }
-    }
-    nonComplianceMessage: 'Session host OS disks must use the selected Disk Encryption Set.'
-    ownerId: policyOwnerId
-  }
-  dependsOn: [
-    policyIdentityVirtualMachineContributor
-  ]
-}
-
-module acceleratedNetworkingPolicyAssignment '../../shared/modules/orchestration/sessionHostPolicy/modules/policyAssignment.bicep' = if (enableAcceleratedNetworking) {
-  scope: resourceGroup(sessionHostResourceGroupName)
-  params: {
-    name: 'avd-sh-accelerated-network'
-    location: location
-    policyIdentityResourceId: policyIdentity.outputs.resourceId
-    policyDefinitionResourceId: acceleratedNetworkingPolicyDefinition!.outputs.policyDefinitionResourceId
-    displayName: 'Configure accelerated networking on AVD session hosts'
-    description: 'Enables accelerated networking on session host network interfaces during creation or update.'
-    parameters: {
-      effect: {
-        value: 'Modify'
-      }
-      enableAcceleratedNetworking: {
-        value: true
-      }
-    }
-    nonComplianceMessage: 'Session host network interfaces must enable accelerated networking.'
-    ownerId: policyOwnerId
-  }
-  dependsOn: [
-    policyIdentityNetworkContributor
-  ]
-}
-
-module availabilitySetPolicyAssignment '../../shared/modules/orchestration/sessionHostPolicy/modules/policyAssignment.bicep' = if (!empty(availabilitySetResourceId)) {
-  scope: resourceGroup(sessionHostResourceGroupName)
-  params: {
-    name: 'avd-sh-availability-set'
-    location: location
-    policyIdentityResourceId: policyIdentity.outputs.resourceId
-    policyDefinitionResourceId: availabilitySetPolicyDefinition!.outputs.policyDefinitionResourceId
-    displayName: 'Assign AVD session hosts to the managed Availability Set'
-    description: 'Assigns session host virtual machines to the selected managed Availability Set during creation.'
-    parameters: {
-      effect: {
-        value: 'Modify'
-      }
-      availabilitySetResourceId: {
-        value: availabilitySetResourceId
-      }
-    }
-    nonComplianceMessage: 'Session host virtual machines must use the selected managed Availability Set.'
-    ownerId: policyOwnerId
-  }
-  dependsOn: [
-    policyIdentityVirtualMachineContributor
-  ]
+  dependsOn: [policyIdentityVirtualMachineContributor]
 }
 
 module managedDiskNetworkAccessPolicyAssignment '../../shared/modules/orchestration/sessionHostPolicy/managedDiskNetworkAccess.bicep' = if (disableManagedDiskPublicNetworkAccess) {
@@ -481,7 +368,7 @@ module sessionHostConfigurationPolicyAssignment '../../shared/modules/orchestrat
     policyIdentityResourceId: policyIdentity.outputs.resourceId
     policyDefinitionResourceId: sessionHostConfigurationPolicyDefinition.outputs.policyDefinitionResourceId
     displayName: 'Configure automated AVD session hosts'
-    description: 'Configures the time zone, enables time zone redirection, optionally configures FSLogix, and expands the OS partition.'
+    description: 'Configures the time zone, enables time zone redirection, and optionally configures FSLogix. OS partition expansion is managed separately.'
     parameters: {
       effect: {
         value: 'DeployIfNotExists'
@@ -589,13 +476,9 @@ module privateCustomizationPolicyAssignment '../../shared/modules/orchestration/
     ]
 }
 
-output diskEncryptionSetPolicyAssignmentResourceId string = !empty(diskEncryptionSetResourceId)
-  ? diskEncryptionSetPolicyAssignment!.outputs.resourceId
-  : ''
+output diskEncryptionSetPolicyAssignmentResourceId string = creationSettingsPolicy.outputs.diskEncryptionSetPolicyAssignmentResourceId
 output diskEncryptionSetResourceId string = diskEncryptionSetResourceId
-output acceleratedNetworkingPolicyAssignmentResourceId string = enableAcceleratedNetworking
-  ? acceleratedNetworkingPolicyAssignment!.outputs.resourceId
-  : ''
+output acceleratedNetworkingPolicyAssignmentResourceId string = creationSettingsPolicy.outputs.acceleratedNetworkingPolicyAssignmentResourceId
 output dataCollectionEndpointPolicyAssignmentResourceId string = enableMonitoring && !empty(dataCollectionEndpointResourceId)
   ? monitoringPolicyAssignment!.outputs.monitoringPolicyAssignmentResourceId
   : ''
@@ -621,6 +504,4 @@ output sessionHostCustomizationPolicyAssignmentResourceIds array = !empty(sessio
 output sessionHostVmApplicationPolicyAssignmentResourceId string = !empty(sessionHostVmApplications)
   ? sessionHostVmApplicationPolicyAssignment!.outputs.policyAssignmentResourceId
   : ''
-output sessionHostComputePolicyAssignmentResourceId string = configureSessionHostCompute
-  ? sessionHostComputePolicyAssignment!.outputs.resourceId
-  : ''
+output sessionHostComputePolicyAssignmentResourceId string = creationSettingsPolicy.outputs.sessionHostComputePolicyAssignmentResourceId

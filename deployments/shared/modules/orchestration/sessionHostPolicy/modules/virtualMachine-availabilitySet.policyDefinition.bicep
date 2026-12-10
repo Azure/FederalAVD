@@ -1,5 +1,8 @@
 metadata name = 'Availability set policy definition'
-metadata description = 'Defines a subscription Modify policy for a selected VM availability set with deny-on-conflict behavior; the caller owns creation-time assignment within a dedicated session-host resource group.'
+metadata description = 'Defines creation-time VM Availability Set placement policy.'
+
+// Subscription Modify policy for a selected VM availability set with deny-on-conflict
+// behavior. The caller owns creation-time assignment within the dedicated host group.
 
 targetScope = 'subscription'
 

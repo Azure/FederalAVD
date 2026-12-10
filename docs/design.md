@@ -898,7 +898,13 @@ prerequisites, and descriptions for every parameter and output. Preserve these
 contracts when changing a module. Prefer detailed explanations, examples, and
 sequencing guidance in Bicep source comments, which are not transpiled into ARM.
 Keep emitted module metadata and parameter/output descriptions concise while
-retaining the information needed to use the interface correctly. Run
+retaining the information needed to use the interface correctly.
+Keep summaries for modules embedded by automated host pools within 80 characters where
+practical, preserving prerequisites, ownership, examples, and limitations in source comments.
+This reduces repeated emitted content without removing module names, altering resource
+properties, or changing the publisher's annotation-filtering contract.
+
+Run
 `Invoke-Pester -Script tests\SharedModules.Metadata.Tests.ps1` to compile all shared modules
 and check their emitted metadata; Azure CLI and Bicep must already be installed.
 No Azure sign-in or deployment is required. Rebuild affected tracked ARM templates
@@ -912,6 +918,12 @@ nested deployments in the transpiled ARM. Microsoft documents an
 and a separate [Template Spec content limit of approximately 2 MB](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/template-specs).
 The Template Spec budget must include the main template, attached Portal form,
 any packaged linked templates, and publishing metadata/envelope.
+
+Conditional nested templates still occupy serialized package space when their deployment
+condition is false. Keep deployment-time task creation out of consumers that never request
+it. For example, automated pools share session-host compute policies but do not embed the
+standalone add-on's `creationSettingsRemediation.bicep`. Callers grant VM Contributor before
+the shared compute-policy stage, avoiding a second unused conditional role template.
 
 `tools/New-TemplateSpecs.ps1` keeps the full documentation in Bicep source and
 tracked ARM files. Only the temporary publication copy omits nested-template

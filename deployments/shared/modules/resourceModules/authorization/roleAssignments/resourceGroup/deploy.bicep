@@ -1,5 +1,8 @@
 metadata name = 'Resource group role assignment'
-metadata description = 'Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions.'
+metadata description = 'Assigns an existing role at resource-group scope.'
+
+// Assigns an existing role to a principal at the deployment resource group scope.
+// The caller must have role-assignment permissions.
 
 // Example: "/providers/Microsoft.Authorization/roleDefinitions/c2f4ef07-...".
 @description('Role definition GUID or fully-qualified resource ID.')

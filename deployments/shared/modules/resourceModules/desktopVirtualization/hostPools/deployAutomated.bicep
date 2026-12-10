@@ -1,5 +1,8 @@
 metadata name = 'Automated AVD host pool'
-metadata description = 'Deploys an automated pooled host pool with a system-assigned identity and optional diagnostics. Session host configuration and management settings are deployed separately.'
+metadata description = 'Deploys an automated pooled host pool with identity and diagnostics.'
+
+// Deploys an automated pooled host pool with a system-assigned identity and optional
+// diagnostics. Session host configuration and management settings are deployed separately.
 
 import { diagnosticSettingsType } from '../../types/diagnosticSettings.bicep'
 

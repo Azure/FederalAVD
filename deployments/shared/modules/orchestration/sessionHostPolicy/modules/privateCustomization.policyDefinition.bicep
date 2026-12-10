@@ -1,5 +1,8 @@
 metadata name = 'Private customization policy definition'
-metadata description = 'Defines a subscription DeployIfNotExists policy for artifact identity attachment and ordered private customization Run Commands.'
+metadata description = 'Defines policy for artifact identity and ordered private customizations.'
+
+// Subscription DeployIfNotExists policy for artifact identity attachment and ordered
+// private customization Run Commands.
 
 targetScope = 'subscription'
 

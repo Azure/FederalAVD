@@ -1,5 +1,8 @@
 metadata name = 'FSLogix storage orchestration'
-metadata description = 'Composes Azure Files or domain-services Azure NetApp Files storage in an existing storage resource group, with optional Azure Files backup registration in an existing vault resource group.'
+metadata description = 'Composes FSLogix storage with optional Azure Files backup registration.'
+
+// Composes Azure Files or domain-services Azure NetApp Files in an existing storage
+// resource group, with optional Azure Files backup registration in an existing vault.
 
 targetScope = 'subscription'
 

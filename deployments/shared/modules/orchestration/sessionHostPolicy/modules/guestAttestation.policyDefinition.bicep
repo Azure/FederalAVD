@@ -1,5 +1,8 @@
 metadata name = 'Guest Attestation policy definition'
-metadata description = 'Defines a subscription DeployIfNotExists policy for a successfully provisioned Guest Attestation extension on Trusted Launch and Confidential VMs; the caller owns assignment and permissions.'
+metadata description = 'Defines Guest Attestation deployment policy for eligible VMs.'
+
+// Subscription DeployIfNotExists policy for successful Guest Attestation provisioning
+// on Trusted Launch and Confidential VMs. The caller owns assignment and permissions.
 
 targetScope = 'subscription'
 

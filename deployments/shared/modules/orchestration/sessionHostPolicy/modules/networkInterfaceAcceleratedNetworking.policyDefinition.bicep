@@ -1,5 +1,8 @@
 metadata name = 'Accelerated networking policy definition'
-metadata description = 'Defines a subscription Modify policy for the selected accelerated networking setting on NICs; its broad type predicate requires assignment within a dedicated session-host resource group.'
+metadata description = 'Defines policy enforcing the selected NIC accelerated networking setting.'
+
+// Subscription Modify policy for the selected accelerated networking setting on NICs.
+// Its broad type predicate requires assignment within a dedicated session-host group.
 
 targetScope = 'subscription'
 

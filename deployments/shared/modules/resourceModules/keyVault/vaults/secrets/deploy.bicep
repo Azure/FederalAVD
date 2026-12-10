@@ -1,5 +1,8 @@
 metadata name = 'Key Vault secret'
-metadata description = 'Writes a caller-supplied secure secret value to an existing Key Vault in the deployment resource group; returns the secret resource ID and name, not its value.'
+metadata description = 'Writes a Key Vault secret and returns its ID and name, never its value.'
+
+// Writes a caller-supplied secure secret value to an existing Key Vault in the
+// deployment resource group; returns the secret resource ID and name, not its value.
 
 @description('Required. Name of the existing parent Key Vault in the deployment resource group.')
 param keyVaultName string
