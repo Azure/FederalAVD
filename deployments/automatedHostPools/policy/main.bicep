@@ -284,7 +284,6 @@ module managedDiskNetworkAccessPolicyAssignment '../../shared/modules/orchestrat
     policyIdentityResourceId: policyIdentity.outputs.resourceId
     policyIdentityPrincipalId: policyIdentity.outputs.principalId
     createAssignment: true
-    createRemediation: false
     ownerId: policyOwnerId
   }
 }
@@ -322,7 +321,6 @@ module monitoringPolicyAssignment '../../shared/modules/orchestration/sessionHos
     dataCollectionRuleResourceId: monitoringConfigurationIsValid ? dataCollectionRuleResourceId : dataCollectionRuleResourceId
     dataCollectionEndpointResourceId: dataCollectionEndpointResourceId
     assignSystemIdentityPolicy: true
-    createRemediation: false
     ownerId: policyOwnerId
   }
   dependsOn: [
@@ -336,7 +334,6 @@ module guestAttestationPolicyAssignment '../../shared/modules/orchestration/sess
     targetResourceGroupName: sessionHostResourceGroupName
     policyIdentityResourceId: policyIdentity.outputs.resourceId
     policyIdentityPrincipalId: policyIdentity.outputs.principalId
-    createRemediation: false
     ownerId: policyOwnerId
   }
   dependsOn: [
@@ -351,7 +348,6 @@ module sessionHostVmApplicationPolicyAssignment '../../shared/modules/orchestrat
     policyIdentityResourceId: policyIdentity.outputs.resourceId
     policyIdentityPrincipalId: policyIdentity.outputs.principalId
     vmApplications: vmApplicationConfigurationIsValid ? sessionHostVmApplications : []
-    createRemediation: false
     manageVirtualMachineContributorRole: false
     ownerId: policyOwnerId
   }

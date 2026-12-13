@@ -10,12 +10,10 @@ targetScope = 'subscription'
 param location string
 @description('Required. Name of the existing dedicated session-host resource group in this subscription; unrelated resources must not share this policy boundary.')
 param targetResourceGroupName string
-@description('Required. Resource ID of the existing user-assigned identity used by Azure Policy for remediation.')
+@description('Required. Resource ID of the existing user-assigned identity used by Azure Policy.')
 param policyIdentityResourceId string
 @description('Required. Principal object ID of the policy user-assigned identity for role assignments.')
 param policyIdentityPrincipalId string
-@description('Optional. Whether to create deterministic remediation tasks for existing noncompliant resources.')
-param createRemediation bool = false
 @description('Required. Stable ownership label recorded in policy assignment metadata.')
 param ownerId string
 
@@ -44,12 +42,5 @@ module assignment 'modules/policyAssignment.bicep' = {
   }
   dependsOn: [vmContributor]
 }
-module remediation 'modules/remediation.bicep' = if (createRemediation) {
-  scope: resourceGroup(targetResourceGroupName)
-  params: { name: 'avd-sh-attest', policyAssignmentId: assignment.outputs.resourceId }
-}
-
 @description('Resource ID of the session-host policy assignment.')
 output policyAssignmentResourceId string = assignment.outputs.resourceId
-@description('Resource ID of the remediation task, or an empty string when remediation is not requested.')
-output remediationResourceId string = createRemediation ? remediation!.outputs.resourceId : ''

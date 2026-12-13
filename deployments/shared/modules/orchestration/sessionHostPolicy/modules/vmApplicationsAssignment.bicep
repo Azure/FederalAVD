@@ -1,8 +1,8 @@
 metadata name = 'VM Applications policy assignment'
-metadata description = 'Assigns VM Application policy with optional deterministic remediation.'
+metadata description = 'Assigns VM Application policy.'
 
 // Assigns the supplied VM Application Modify definition at the dedicated session-host
-// resource group with ownership metadata and an optional deterministic remediation task.
+// resource group with ownership metadata.
 
 targetScope = 'resourceGroup'
 
@@ -16,8 +16,6 @@ param policyIdentityResourceId string
 param policyDefinitionResourceId string
 @description('Required. Authoritative ordered array of objects with packageReferenceId, order, and treatFailureAsDeploymentFailure for Gallery application versions.')
 param vmApplications vmApplicationAssignmentType[]
-@description('Optional. Whether to create deterministic remediation tasks for existing noncompliant resources.')
-param createRemediation bool = false
 @description('Required. Stable ownership label recorded in policy assignment metadata.')
 param ownerId string
 
@@ -57,15 +55,5 @@ resource policyAssignment 'Microsoft.Authorization/policyAssignments@2024-05-01'
   }
 }
 
-resource remediation 'Microsoft.PolicyInsights/remediations@2021-10-01' = if (createRemediation) {
-  name: 'avd-sh-vm-applications'
-  properties: {
-    policyAssignmentId: policyAssignment.id
-    resourceDiscoveryMode: 'ReEvaluateCompliance'
-  }
-}
-
 @description('Resource ID of the session-host policy assignment.')
 output policyAssignmentResourceId string = policyAssignment.id
-@description('Resource ID of the remediation task, or an empty string when remediation is not requested.')
-output remediationResourceId string = createRemediation ? remediation!.id : ''

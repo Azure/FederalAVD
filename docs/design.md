@@ -921,9 +921,9 @@ any packaged linked templates, and publishing metadata/envelope.
 
 Conditional nested templates still occupy serialized package space when their deployment
 condition is false. Keep deployment-time task creation out of consumers that never request
-it. For example, automated pools share session-host compute policies but do not embed the
-standalone add-on's `creationSettingsRemediation.bicep`. Callers grant VM Contributor before
-the shared compute-policy stage, avoiding a second unused conditional role template.
+it. For example, automated pools and the standalone add-on share session-host compute policies
+without embedding `creationSettingsRemediation.bicep`. Callers grant VM Contributor before the
+shared compute-policy stage, avoiding a second unused conditional role template.
 
 `tools/New-TemplateSpecs.ps1` keeps the full documentation in Bicep source and
 tracked ARM files. Only the temporary publication copy omits nested-template

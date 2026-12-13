@@ -2,8 +2,7 @@ metadata name = 'Session host creation settings policy orchestration'
 metadata description = 'Composes session-host compute, placement, network, and disk policies.'
 
 // Both consumers share policy definitions and deterministic assignments. Callers grant
-// VM Contributor before invoking this module. Explicit remediation task creation lives
-// in creationSettingsRemediation.bicep so automated pools do not embed unused templates.
+// VM Contributor before invoking this module. The module creates assignments only.
 
 targetScope = 'subscription'
 
@@ -31,7 +30,7 @@ param diskSizeGB int = 0
 param diskEncryptionSetResourceId string = ''
 @description('Optional. Existing managed Availability Set for new VMs only.')
 param availabilitySetResourceId string = ''
-@description('Optional. Enforce accelerated networking on NICs in the target resource group.')
+@description('Optional. Enforce accelerated networking on NICs in the target resource group, excluding identified private endpoints.')
 param enableAcceleratedNetworking bool = false
 @description('Optional. Expand available Windows system-partition space, independently of whether a positive disk target is selected.')
 param enableOsDiskExpansion bool = false
@@ -107,7 +106,7 @@ var assignments = concat(
     name: 'avd-sh-accelerated-network'
     policyDefinitionResourceId: subscriptionResourceId('Microsoft.Authorization/policyDefinitions', acceleratedNetworkingDefinitionName)
     displayName: 'Configure accelerated networking on AVD session hosts'
-    description: 'Enables accelerated networking on session host network interfaces during creation or update.'
+    description: 'Enables accelerated networking on NICs except identified private endpoints.'
     parameters: {
       effect: { value: 'Modify' }
       enableAcceleratedNetworking: { value: true }

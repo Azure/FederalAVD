@@ -53,9 +53,6 @@
     "enableOsDiskExpansion": {
       "value": false
     },
-    "createRemediation": {
-      "value": false
-    },
     "ownerId": {
       "value": "FederalAVD-StandaloneSessionHostPolicy"
     }

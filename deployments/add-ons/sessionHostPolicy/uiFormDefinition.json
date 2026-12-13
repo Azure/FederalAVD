@@ -29,8 +29,7 @@
                   "Microsoft.Network/networkInterfaces",
                   "Microsoft.Insights/dataCollectionEndpoints",
                   "Microsoft.Insights/dataCollectionRules",
-                  "Microsoft.ManagedIdentity/userAssignedIdentities",
-                  "Microsoft.PolicyInsights/remediations"
+                  "Microsoft.ManagedIdentity/userAssignedIdentities"
                 ]
               },
               "location": {
@@ -387,7 +386,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enforce Accelerated Networking on session-host NICs",
                   "constraints": { "required": false },
-                  "toolTip": "Applies to all NICs in the selected resource group. Requires supported VM sizes and drivers. Existing VMs, including applicable availability-set members, must be deallocated before enabling."
+                  "toolTip": "Targets NIC requests in the selected resource group unless the request identifies a private endpoint. Requires supported VM sizes and drivers. Existing VMs, including applicable availability-set members, must be deallocated before enabling."
                 },
                 {
                   "name": "enableOsDiskSizing",
@@ -442,10 +441,10 @@
                 }
               ]
             },
-            {
-              "name": "remediationSettings",
+                        {
+              "name": "policyIdentitySettings",
               "type": "Microsoft.Common.Section",
-              "label": "Remediation and Ownership",
+              "label": "Policy Identity and Ownership",
               "elements": [
                 {
                   "name": "policyIdentityName",
@@ -459,14 +458,6 @@
                     "regex": "^[A-Za-z0-9-_]{3,128}$",
                     "validationMessage": "Use 3-128 letters, numbers, hyphens, or underscores. Leave empty for a deterministic generated name."
                   }
-                },
-                {
-                  "name": "createRemediation",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Create remediation tasks for existing noncompliant resources",
-                  "visible": "[or(steps('policySettings').applicationSettings.enableVmApplications, steps('policySettings').platformSettings.enableMonitoring, steps('policySettings').platformSettings.enableGuestAttestation, steps('policySettings').platformSettings.enableManagedDiskNetworkAccess, steps('policySettings').computePlacement.encryptionAtHost, steps('policySettings').computePlacement.enableDiskEncryptionSet, steps('policySettings').computePlacement.enableAcceleratedNetworking, steps('policySettings').computePlacement.enableOsDiskSizing)]",
-                  "constraints": { "required": false },
-                  "toolTip": "Creates deterministic remediation tasks for the selected capabilities. Policy evaluation and changes are asynchronous."
                 },
                 {
                   "name": "ownerId",
@@ -490,7 +481,7 @@
           "location": "[steps('basics').resourceScope.location.name]",
           "targetResourceGroupName": "[steps('basics').targetResourceGroupName]",
           "namingConvention": "[parse('{}')]",
-          "policyIdentityName": "[steps('policySettings').remediationSettings.policyIdentityName]",
+          "policyIdentityName": "[steps('policySettings').policyIdentitySettings.policyIdentityName]",
           "vmApplications": "[if(steps('policySettings').applicationSettings.enableVmApplications, steps('policySettings').applicationSettings.vmApplications, parse('[]'))]",
           "enableMonitoring": "[steps('policySettings').platformSettings.enableMonitoring]",
           "dataCollectionRuleResourceId": "[if(steps('policySettings').platformSettings.enableMonitoring, steps('policySettings').platformSettings.dataCollectionRule, '')]",
@@ -503,8 +494,7 @@
           "enableAcceleratedNetworking": "[steps('policySettings').computePlacement.enableAcceleratedNetworking]",
           "diskSizeGB": "[if(equals(steps('policySettings').computePlacement.enableOsDiskSizing, true), steps('policySettings').computePlacement.diskSizeGB, 0)]",
           "enableOsDiskExpansion": "[steps('policySettings').computePlacement.enableOsDiskSizing]",
-          "createRemediation": "[steps('policySettings').remediationSettings.createRemediation]",
-          "ownerId": "[steps('policySettings').remediationSettings.ownerId]"
+          "ownerId": "[steps('policySettings').policyIdentitySettings.ownerId]"
         },
         "kind": "Subscription",
         "location": "[steps('basics').resourceScope.location.name]",

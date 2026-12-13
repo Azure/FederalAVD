@@ -28,7 +28,7 @@ policy. The assignment evaluates every VM in that resource group. Do not target 
 that contains unrelated VMs.
 
 Both this add-on and Automated Host Pools consume the same shared policy definitions and assignment
-orchestration. Assignments and remediations use deterministic `avd-sh-*` names. The first
+orchestration. Assignments use deterministic `avd-sh-*` names. The first
 deployment records its `ownerId` in the `FederalAVD-SessionHostPolicy-Owner` resource-group tag.
 Later deployments using the same owner are idempotent and update those assignments. A deployment
 using a different owner fails before replacing the assignment, preventing two workflows from
@@ -39,10 +39,10 @@ The add-on creates a user-assigned policy identity in the target resource group 
 assignments and enforcement; the selected policy identity region controls its Azure region. Its name
 is generated with the shared FederalAVD naming convention by default. Pass `namingConvention` to
 use a custom shared convention, or set `policyIdentityName` to override the generated name. The
-identity is required even when remediation task creation is not selected; that option controls
-creating remediation tasks for existing resources, not deployment-time policy assignments. When
-upgrading from the earlier resource-group-based generated name, incremental deployment leaves the
-old identity in place; remove it only after confirming no assignments still reference it.
+identity is required for policy assignments and enforcement. The add-on does not create
+remediation tasks for existing resources. When upgrading from the earlier resource-group-based
+generated name, incremental deployment leaves the old identity in place; remove it only after
+confirming no assignments still reference it.
 
 The VM Application assignment owns the complete ordered
 `Microsoft.Compute/virtualMachines/applicationProfile.galleryApplications` array. Do not manage
@@ -70,10 +70,9 @@ Publishing a version does not change the policy assignment. New or updated VMs r
 through Azure Policy `Modify`. Existing noncompliant VMs change only after an intentional VM update
 or remediation.
 
-Set `createRemediation` to `true` to create or update the deterministic
-remediations for every enabled capability with `ReEvaluateCompliance`. Policy evaluation,
-extension deployment, associations, and application installation are asynchronous. Verify the
-required guest state and policy compliance before admitting users.
+The add-on does not create remediation tasks. Existing tasks are not removed or cancelled. Policy
+evaluation, extension deployment, associations, and application installation are asynchronous.
+Verify the required guest state and policy compliance before admitting users.
 
 ## Monitoring And Attestation
 
@@ -94,15 +93,15 @@ does not change a VM security type or enable Secure Boot or vTPM.
 ### Compute And Placement Parameters
 
 All new capabilities default to off. Omitting a capability does not remove a previously deployed
-assignment under ARM incremental deployment; intentionally retire assignments and outstanding
-remediations before relinquishing their enforcement.
+assignment under ARM incremental deployment; intentionally retire assignments before relinquishing
+their enforcement.
 
 | Parameter | Default | Behavior |
 | --- | --- | --- |
 | `encryptionAtHost` | `false` | Enforces host encryption; false leaves it unmanaged rather than disabling encryption. |
 | `diskEncryptionSetResourceId` | `''` | Assigns an existing DES to VM OS disks during creation/update; does not create a DES or configure key permissions. |
 | `availabilitySetResourceId` | `''` | Assigns new VMs to one existing managed (`Aligned`) Availability Set. No placement remediation is created. |
-| `enableAcceleratedNetworking` | `false` | Enforces accelerated networking on every NIC in the target resource group. |
+| `enableAcceleratedNetworking` | `false` | Targets NIC requests in the target resource group unless the request identifies a private endpoint. |
 | `diskSizeGB` | `0` | Zero leaves sizing unmanaged; 1-4095 specifies the minimum OS disk size in GiB and enables Windows partition expansion. |
 | `enableOsDiskExpansion` | `false` | Expands available Windows system-partition space even when `diskSizeGB` is omitted or zero. |
 
@@ -115,6 +114,11 @@ Encryption at Host requires supported VM sizes, subscription feature registratio
 with the VM's encryption history; Azure Disk Encryption is incompatible. Existing hosts require
 deallocation. Accelerated Networking requires supported VM sizes and drivers; follow Azure's
 deallocation requirements for individual hosts and Availability Set members.
+The accelerated-networking policy excludes a NIC when its request includes a private-endpoint ID;
+it does not require a VM association. Azure Policy evaluates request payloads, and an omitted
+private-endpoint ID may prevent that exclusion. Other NICs in the target resource group are also
+in scope. Validate new host and private-endpoint NIC requests in Azure. This policy does not stop or
+start VMs.
 
 Supply a DES compatible with the VM disks' subscription, region and encryption configuration, with
 its identity already authorized to use the Key Vault key. This policy reuses the automated-host-pool
@@ -171,16 +175,12 @@ as a live resize operation:
 4. Verify the Run Command succeeded and Windows reports the intended system-volume capacity before
    restoring user access.
 
-The add-on does not drain, stop, start, or recreate hosts. Remediation tasks are asynchronous and
-do not provide this maintenance sequencing; setting `createRemediation: true` is not a one-click
-live-host resize. An expansion attempt against a stopped VM may fail and must be remediated again
-after startup. A recovery partition between the system volume and free space requires separate
-operator intervention; the script leaves that partition intact.
+The add-on does not drain, stop, start, or recreate hosts, or create remediation tasks. An expansion
+attempt against a stopped VM may fail. A recovery partition between the system volume and free
+space requires separate operator intervention; the script leaves that partition intact.
 
-The entry template grants VM Contributor before deploying compute policies. When requested,
-it creates compute and disk remediation tasks through a separate shared module after the
-assignments deploy. Automated pools share the same policies but omit this task-creation module;
-their existing VM Contributor grant and Azure Policy remediation remain available.
+The entry template grants VM Contributor before deploying compute policies. Neither this add-on
+nor automated pools create deployment-time remediation tasks.
 
 The completion marker is `ExpandOSDisk-<diskSizeGB>` with successful provisioning; omitted or zero
 targets use `ExpandOSDisk-0`. Changing the
@@ -194,8 +194,7 @@ a successful command. Updating an assignment can mark existing hosts noncomplian
 automatically create a new remediation task for them.
 
 When upgrading an earlier deployment, intentionally retire the superseded individual
-`avd-sh-os-disk-size` and `avd-sh-os-disk-expand` assignments and their outstanding remediation
-tasks. The new initiative does not remove them under incremental deployment. Redeploy this version
+`avd-sh-os-disk-size` and `avd-sh-os-disk-expand` assignments. The new initiative does not remove them under incremental deployment. Redeploy this version
 to update `avd-sh-compute` to encryption-only when Encryption at Host remains selected; otherwise
 retire that old assignment too, so its previous disk-size configuration does not keep enforcing.
 Before updating the shared policy definition, set `diskSizeGB` to zero or retire any legacy
@@ -224,7 +223,7 @@ scope.
 
 The deploying principal must be able to create subscription policy definitions and resource-group
 policy assignments, managed identities, role assignments on the target resource group and each
-referenced Compute Gallery, DCR, and optional DCE, and optional Policy Insights remediations.
+referenced Compute Gallery, DCR, and optional DCE.
 
 ## Cloud Support
 

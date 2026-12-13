@@ -622,7 +622,7 @@ capabilities are therefore available and are not feature gaps:
 | --- | --- |
 | Availability Sets | Creates one managed Availability Set and uses a creation-time `Modify` policy assignment to place every host in it. The configured maximum plus update batch must not exceed 200. |
 | OS disk size and guest partition expansion | The shared OS disk initiative modifies the VM request and deploys a separate Windows partition-expansion Run Command. |
-| Encryption at host and accelerated networking | Policy modifies the VM or NIC creation request. The portal form capability-gates accelerated networking against the selected VM size and gallery image. |
+| Encryption at host and accelerated networking | Policy modifies VM requests for host encryption. Accelerated networking targets NIC requests unless the payload identifies a private endpoint; other NICs are also in scope. Validate new host and private-endpoint NIC requests because Azure Policy evaluates the request payload. The portal form capability-gates the setting against the selected VM size and gallery image. |
 | Guest Attestation integrity monitoring | Policy deploys the Guest Attestation extension for Trusted Launch and Confidential VMs. |
 | AVD Insights monitoring | Policy deploys Azure Monitor Agent and associates the selected DCR and optional DCE. |
 | FSLogix configuration and storage | The deployment composes the shared FSLogix module before host creation, then policy configures the session hosts. |

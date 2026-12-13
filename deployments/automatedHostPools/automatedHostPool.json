@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10495057474007177009"
+      "templateHash": "2182913287050499351"
     }
   },
   "definitions": {
@@ -21462,7 +21462,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "3111404166007068354"
+              "templateHash": "12763454668968405276"
             }
           },
           "definitions": {
@@ -23817,7 +23817,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "12999593485972042086"
+                      "templateHash": "15406474723146344764"
                     },
                     "name": "Session host creation settings policy orchestration",
                     "description": "Composes session-host compute, placement, network, and disk policies."
@@ -23887,7 +23887,7 @@
                       "type": "bool",
                       "defaultValue": false,
                       "metadata": {
-                        "description": "Optional. Enforce accelerated networking on NICs in the target resource group."
+                        "description": "Optional. Enforce accelerated networking on NICs in the target resource group, excluding identified private endpoints."
                       }
                     },
                     "enableOsDiskExpansion": {
@@ -23907,7 +23907,7 @@
                     "availabilitySetDefinitionName": "avdSessionHostAvailabilitySet-Modify",
                     "acceleratedNetworkingDefinitionName": "avdSessionHostAcceleratedNetworking-Modify",
                     "osDiskSizingInitiativeName": "avdSessionHostOsDiskSizing",
-                    "assignments": "[concat(if(parameters('encryptionAtHost'), createArray(createObject('name', 'avd-sh-compute', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('computeDefinitionName')), 'displayName', 'Configure AVD session host Encryption at Host', 'description', 'Enforces encryption at host during VM creation or update, independently of OS disk sizing.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'encryptionAtHost', createObject('value', parameters('encryptionAtHost')), 'diskSizeGB', createObject('value', 0)), 'nonComplianceMessage', 'Session host virtual machines must use the selected compute settings.')), createArray()), if(not(empty(parameters('diskEncryptionSetResourceId'))), createArray(createObject('name', 'avd-sh-disk-encryption', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('diskEncryptionSetDefinitionName')), 'displayName', 'Configure AVD session host Disk Encryption Set', 'description', 'Assigns the selected Disk Encryption Set to session host OS disks during creation or update.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'diskEncryptionSetResourceId', createObject('value', parameters('diskEncryptionSetResourceId'))), 'nonComplianceMessage', 'Session host OS disks must use the selected Disk Encryption Set.')), createArray()), if(not(empty(parameters('availabilitySetResourceId'))), createArray(createObject('name', 'avd-sh-availability-set', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('availabilitySetDefinitionName')), 'displayName', 'Assign AVD session hosts to the managed Availability Set', 'description', 'Assigns new session host VMs to the selected managed Availability Set. Existing VMs require recreation.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'availabilitySetResourceId', createObject('value', parameters('availabilitySetResourceId'))), 'nonComplianceMessage', 'Session host virtual machines must use the selected managed Availability Set.')), createArray()), if(parameters('enableAcceleratedNetworking'), createArray(createObject('name', 'avd-sh-accelerated-network', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('acceleratedNetworkingDefinitionName')), 'displayName', 'Configure accelerated networking on AVD session hosts', 'description', 'Enables accelerated networking on session host network interfaces during creation or update.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'enableAcceleratedNetworking', createObject('value', true())), 'nonComplianceMessage', 'Session host network interfaces must enable accelerated networking.')), createArray()), if(variables('configureOsDiskSizing'), createArray(createObject('name', 'avd-sh-os-disk-sizing', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policySetDefinitions', variables('osDiskSizingInitiativeName')), 'displayName', 'Configure AVD session host OS disk sizing', 'description', 'Sets VM-request OS disk capacity with optional dedicated Windows partition expansion.', 'parameters', createObject('diskSizeGB', createObject('value', parameters('diskSizeGB')), 'partitionExpansionEffect', createObject('value', if(variables('configureOsDiskExpansion'), 'DeployIfNotExists', 'Disabled'))), 'nonComplianceMessage', 'Session host OS disk sizing and selected partition expansion must complete.')), createArray()))]",
+                    "assignments": "[concat(if(parameters('encryptionAtHost'), createArray(createObject('name', 'avd-sh-compute', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('computeDefinitionName')), 'displayName', 'Configure AVD session host Encryption at Host', 'description', 'Enforces encryption at host during VM creation or update, independently of OS disk sizing.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'encryptionAtHost', createObject('value', parameters('encryptionAtHost')), 'diskSizeGB', createObject('value', 0)), 'nonComplianceMessage', 'Session host virtual machines must use the selected compute settings.')), createArray()), if(not(empty(parameters('diskEncryptionSetResourceId'))), createArray(createObject('name', 'avd-sh-disk-encryption', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('diskEncryptionSetDefinitionName')), 'displayName', 'Configure AVD session host Disk Encryption Set', 'description', 'Assigns the selected Disk Encryption Set to session host OS disks during creation or update.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'diskEncryptionSetResourceId', createObject('value', parameters('diskEncryptionSetResourceId'))), 'nonComplianceMessage', 'Session host OS disks must use the selected Disk Encryption Set.')), createArray()), if(not(empty(parameters('availabilitySetResourceId'))), createArray(createObject('name', 'avd-sh-availability-set', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('availabilitySetDefinitionName')), 'displayName', 'Assign AVD session hosts to the managed Availability Set', 'description', 'Assigns new session host VMs to the selected managed Availability Set. Existing VMs require recreation.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'availabilitySetResourceId', createObject('value', parameters('availabilitySetResourceId'))), 'nonComplianceMessage', 'Session host virtual machines must use the selected managed Availability Set.')), createArray()), if(parameters('enableAcceleratedNetworking'), createArray(createObject('name', 'avd-sh-accelerated-network', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('acceleratedNetworkingDefinitionName')), 'displayName', 'Configure accelerated networking on AVD session hosts', 'description', 'Enables accelerated networking on NICs except identified private endpoints.', 'parameters', createObject('effect', createObject('value', 'Modify'), 'enableAcceleratedNetworking', createObject('value', true())), 'nonComplianceMessage', 'Session host network interfaces must enable accelerated networking.')), createArray()), if(variables('configureOsDiskSizing'), createArray(createObject('name', 'avd-sh-os-disk-sizing', 'policyDefinitionResourceId', subscriptionResourceId('Microsoft.Authorization/policySetDefinitions', variables('osDiskSizingInitiativeName')), 'displayName', 'Configure AVD session host OS disk sizing', 'description', 'Sets VM-request OS disk capacity with optional dedicated Windows partition expansion.', 'parameters', createObject('diskSizeGB', createObject('value', parameters('diskSizeGB')), 'partitionExpansionEffect', createObject('value', if(variables('configureOsDiskExpansion'), 'DeployIfNotExists', 'Disabled'))), 'nonComplianceMessage', 'Session host OS disk sizing and selected partition expansion must complete.')), createArray()))]",
                     "assignmentNames": "[concat(if(parameters('encryptionAtHost'), createArray('avd-sh-compute'), createArray()), if(not(empty(parameters('diskEncryptionSetResourceId'))), createArray('avd-sh-disk-encryption'), createArray()), if(not(empty(parameters('availabilitySetResourceId'))), createArray('avd-sh-availability-set'), createArray()), if(parameters('enableAcceleratedNetworking'), createArray('avd-sh-accelerated-network'), createArray()), if(variables('configureOsDiskSizing'), createArray('avd-sh-os-disk-sizing'), createArray()))]"
                   },
                   "resources": {
@@ -24473,7 +24473,7 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "1701134452051954939"
+                              "templateHash": "9345901009153137133"
                             },
                             "name": "Accelerated networking policy definition",
                             "description": "Defines policy enforcing the selected NIC accelerated networking setting."
@@ -24495,7 +24495,7 @@
                             },
                             "policyDefinitionDescription": {
                               "type": "string",
-                              "defaultValue": "Enables or disables accelerated networking on network interfaces in the dedicated session host resource group.",
+                              "defaultValue": "Configures accelerated networking on NICs in the dedicated session host resource group, excluding identified private endpoints.",
                               "metadata": {
                                 "description": "Optional. Description stored on the subscription policy definition; does not change its policy rule."
                               }
@@ -24536,6 +24536,10 @@
                                       {
                                         "field": "type",
                                         "equals": "Microsoft.Network/networkInterfaces"
+                                      },
+                                      {
+                                        "field": "Microsoft.Network/networkInterfaces/privateEndpoint.id",
+                                        "exists": false
                                       },
                                       {
                                         "field": "Microsoft.Network/networkInterfaces/enableAcceleratedNetworking",
@@ -25133,9 +25137,6 @@
                   "createAssignment": {
                     "value": true
                   },
-                  "createRemediation": {
-                    "value": false
-                  },
                   "ownerId": {
                     "value": "[variables('policyOwnerId')]"
                   }
@@ -25148,7 +25149,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "4516604899526251558"
+                      "templateHash": "17325414608414020180"
                     },
                     "name": "Managed disk network policy orchestration",
                     "description": "Composes managed-disk network isolation policy and remediation."
@@ -25169,7 +25170,7 @@
                     "policyIdentityResourceId": {
                       "type": "string",
                       "metadata": {
-                        "description": "Required. Resource ID of the existing user-assigned identity used by Azure Policy for remediation."
+                        "description": "Required. Resource ID of the existing user-assigned identity used by Azure Policy."
                       }
                     },
                     "policyIdentityPrincipalId": {
@@ -25183,13 +25184,6 @@
                       "defaultValue": true,
                       "metadata": {
                         "description": "Optional. Whether to create the resource-group policy assignment and its remediation permissions; the subscription definition is always created."
-                      }
-                    },
-                    "createRemediation": {
-                      "type": "bool",
-                      "defaultValue": false,
-                      "metadata": {
-                        "description": "Optional. Whether to create deterministic remediation tasks for existing noncompliant resources."
                       }
                     },
                     "ownerId": {
@@ -25572,85 +25566,6 @@
                         "definition",
                         "diskOperator"
                       ]
-                    },
-                    "remediation": {
-                      "condition": "[and(parameters('createAssignment'), parameters('createRemediation'))]",
-                      "type": "Microsoft.Resources/deployments",
-                      "apiVersion": "2025-04-01",
-                      "name": "[format('remediation-{0}', uniqueString('remediation', deployment().name))]",
-                      "resourceGroup": "[parameters('targetResourceGroupName')]",
-                      "properties": {
-                        "expressionEvaluationOptions": {
-                          "scope": "inner"
-                        },
-                        "mode": "Incremental",
-                        "parameters": {
-                          "name": {
-                            "value": "avd-sh-managed-disk-network"
-                          },
-                          "policyAssignmentId": {
-                            "value": "[reference('assignment').outputs.resourceId.value]"
-                          }
-                        },
-                        "template": {
-                          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-                          "contentVersion": "1.0.0.0",
-                          "metadata": {
-                            "_generator": {
-                              "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "16205956740805067396"
-                            },
-                            "name": "Session host policy remediation task",
-                            "description": "Creates a policy assignment or initiative-member remediation task."
-                          },
-                          "parameters": {
-                            "name": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Deterministic remediation task name within the assignment resource group."
-                              }
-                            },
-                            "policyAssignmentId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Resource ID of the existing resource-group policy assignment to remediate."
-                              }
-                            },
-                            "policyDefinitionReferenceId": {
-                              "type": "string",
-                              "defaultValue": "",
-                              "metadata": {
-                                "description": "Optional. Initiative member reference ID to remediate; leave empty for an individual policy definition."
-                              }
-                            }
-                          },
-                          "resources": [
-                            {
-                              "type": "Microsoft.PolicyInsights/remediations",
-                              "apiVersion": "2021-10-01",
-                              "name": "[parameters('name')]",
-                              "properties": {
-                                "policyAssignmentId": "[parameters('policyAssignmentId')]",
-                                "policyDefinitionReferenceId": "[if(empty(parameters('policyDefinitionReferenceId')), null(), parameters('policyDefinitionReferenceId'))]",
-                                "resourceDiscoveryMode": "ReEvaluateCompliance"
-                              }
-                            }
-                          ],
-                          "outputs": {
-                            "resourceId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Resource ID of the resource-group remediation task."
-                              },
-                              "value": "[resourceId('Microsoft.PolicyInsights/remediations', parameters('name'))]"
-                            }
-                          }
-                        }
-                      },
-                      "dependsOn": [
-                        "assignment"
-                      ]
                     }
                   },
                   "outputs": {
@@ -25667,13 +25582,6 @@
                         "description": "Resource ID of the managed-disk policy assignment, or an empty string when createAssignment is false."
                       },
                       "value": "[if(parameters('createAssignment'), reference('assignment').outputs.resourceId.value, '')]"
-                    },
-                    "remediationResourceId": {
-                      "type": "string",
-                      "metadata": {
-                        "description": "Remediation task resource ID, or an empty string unless both assignment and remediation are requested."
-                      },
-                      "value": "[if(and(parameters('createAssignment'), parameters('createRemediation')), reference('remediation').outputs.resourceId.value, '')]"
                     }
                   }
                 }
@@ -25874,9 +25782,6 @@
                   "assignSystemIdentityPolicy": {
                     "value": true
                   },
-                  "createRemediation": {
-                    "value": false
-                  },
                   "ownerId": {
                     "value": "[variables('policyOwnerId')]"
                   }
@@ -25889,10 +25794,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11698565557075447817"
+                      "templateHash": "5685949270475441340"
                     },
                     "name": "Session host monitoring policy orchestration",
-                    "description": "Composes session-host monitoring policy, identity, and remediation."
+                    "description": "Composes session-host monitoring policy and identity."
                   },
                   "parameters": {
                     "location": {
@@ -25910,7 +25815,7 @@
                     "policyIdentityResourceId": {
                       "type": "string",
                       "metadata": {
-                        "description": "Required. Resource ID of the existing user-assigned identity used by Azure Policy for remediation."
+                        "description": "Required. Resource ID of the existing user-assigned identity used by Azure Policy."
                       }
                     },
                     "policyIdentityPrincipalId": {
@@ -25943,13 +25848,6 @@
                       "defaultValue": true,
                       "metadata": {
                         "description": "Optional. Whether to assign the supplied system-assigned identity policy before the monitoring initiative."
-                      }
-                    },
-                    "createRemediation": {
-                      "type": "bool",
-                      "defaultValue": false,
-                      "metadata": {
-                        "description": "Optional. Whether to create deterministic remediation tasks for existing noncompliant resources."
                       }
                     },
                     "ownerId": {
@@ -27124,334 +27022,6 @@
                         "monitoringInitiative",
                         "vmContributor"
                       ]
-                    },
-                    "identityRemediation": {
-                      "condition": "[and(parameters('createRemediation'), parameters('assignSystemIdentityPolicy'))]",
-                      "type": "Microsoft.Resources/deployments",
-                      "apiVersion": "2025-04-01",
-                      "name": "[format('identityRemediation-{0}', uniqueString('identityRemediation', deployment().name))]",
-                      "resourceGroup": "[parameters('targetResourceGroupName')]",
-                      "properties": {
-                        "expressionEvaluationOptions": {
-                          "scope": "inner"
-                        },
-                        "mode": "Incremental",
-                        "parameters": {
-                          "name": {
-                            "value": "avd-sh-monitor-identity"
-                          },
-                          "policyAssignmentId": {
-                            "value": "[reference('identityAssignment').outputs.resourceId.value]"
-                          }
-                        },
-                        "template": {
-                          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-                          "contentVersion": "1.0.0.0",
-                          "metadata": {
-                            "_generator": {
-                              "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "16205956740805067396"
-                            },
-                            "name": "Session host policy remediation task",
-                            "description": "Creates a policy assignment or initiative-member remediation task."
-                          },
-                          "parameters": {
-                            "name": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Deterministic remediation task name within the assignment resource group."
-                              }
-                            },
-                            "policyAssignmentId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Resource ID of the existing resource-group policy assignment to remediate."
-                              }
-                            },
-                            "policyDefinitionReferenceId": {
-                              "type": "string",
-                              "defaultValue": "",
-                              "metadata": {
-                                "description": "Optional. Initiative member reference ID to remediate; leave empty for an individual policy definition."
-                              }
-                            }
-                          },
-                          "resources": [
-                            {
-                              "type": "Microsoft.PolicyInsights/remediations",
-                              "apiVersion": "2021-10-01",
-                              "name": "[parameters('name')]",
-                              "properties": {
-                                "policyAssignmentId": "[parameters('policyAssignmentId')]",
-                                "policyDefinitionReferenceId": "[if(empty(parameters('policyDefinitionReferenceId')), null(), parameters('policyDefinitionReferenceId'))]",
-                                "resourceDiscoveryMode": "ReEvaluateCompliance"
-                              }
-                            }
-                          ],
-                          "outputs": {
-                            "resourceId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Resource ID of the resource-group remediation task."
-                              },
-                              "value": "[resourceId('Microsoft.PolicyInsights/remediations', parameters('name'))]"
-                            }
-                          }
-                        }
-                      },
-                      "dependsOn": [
-                        "identityAssignment"
-                      ]
-                    },
-                    "agentRemediation": {
-                      "condition": "[parameters('createRemediation')]",
-                      "type": "Microsoft.Resources/deployments",
-                      "apiVersion": "2025-04-01",
-                      "name": "[format('agentRemediation-{0}', uniqueString('agentRemediation', deployment().name))]",
-                      "resourceGroup": "[parameters('targetResourceGroupName')]",
-                      "properties": {
-                        "expressionEvaluationOptions": {
-                          "scope": "inner"
-                        },
-                        "mode": "Incremental",
-                        "parameters": {
-                          "name": {
-                            "value": "avd-sh-monitor-agent"
-                          },
-                          "policyAssignmentId": {
-                            "value": "[reference('monitoringAssignment').outputs.resourceId.value]"
-                          },
-                          "policyDefinitionReferenceId": {
-                            "value": "deployAzureMonitorAgent"
-                          }
-                        },
-                        "template": {
-                          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-                          "contentVersion": "1.0.0.0",
-                          "metadata": {
-                            "_generator": {
-                              "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "16205956740805067396"
-                            },
-                            "name": "Session host policy remediation task",
-                            "description": "Creates a policy assignment or initiative-member remediation task."
-                          },
-                          "parameters": {
-                            "name": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Deterministic remediation task name within the assignment resource group."
-                              }
-                            },
-                            "policyAssignmentId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Resource ID of the existing resource-group policy assignment to remediate."
-                              }
-                            },
-                            "policyDefinitionReferenceId": {
-                              "type": "string",
-                              "defaultValue": "",
-                              "metadata": {
-                                "description": "Optional. Initiative member reference ID to remediate; leave empty for an individual policy definition."
-                              }
-                            }
-                          },
-                          "resources": [
-                            {
-                              "type": "Microsoft.PolicyInsights/remediations",
-                              "apiVersion": "2021-10-01",
-                              "name": "[parameters('name')]",
-                              "properties": {
-                                "policyAssignmentId": "[parameters('policyAssignmentId')]",
-                                "policyDefinitionReferenceId": "[if(empty(parameters('policyDefinitionReferenceId')), null(), parameters('policyDefinitionReferenceId'))]",
-                                "resourceDiscoveryMode": "ReEvaluateCompliance"
-                              }
-                            }
-                          ],
-                          "outputs": {
-                            "resourceId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Resource ID of the resource-group remediation task."
-                              },
-                              "value": "[resourceId('Microsoft.PolicyInsights/remediations', parameters('name'))]"
-                            }
-                          }
-                        }
-                      },
-                      "dependsOn": [
-                        "identityRemediation",
-                        "monitoringAssignment"
-                      ]
-                    },
-                    "dcrRemediation": {
-                      "condition": "[parameters('createRemediation')]",
-                      "type": "Microsoft.Resources/deployments",
-                      "apiVersion": "2025-04-01",
-                      "name": "[format('dcrRemediation-{0}', uniqueString('dcrRemediation', deployment().name))]",
-                      "resourceGroup": "[parameters('targetResourceGroupName')]",
-                      "properties": {
-                        "expressionEvaluationOptions": {
-                          "scope": "inner"
-                        },
-                        "mode": "Incremental",
-                        "parameters": {
-                          "name": {
-                            "value": "avd-sh-monitor-dcr"
-                          },
-                          "policyAssignmentId": {
-                            "value": "[reference('monitoringAssignment').outputs.resourceId.value]"
-                          },
-                          "policyDefinitionReferenceId": {
-                            "value": "associateDataCollectionRule"
-                          }
-                        },
-                        "template": {
-                          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-                          "contentVersion": "1.0.0.0",
-                          "metadata": {
-                            "_generator": {
-                              "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "16205956740805067396"
-                            },
-                            "name": "Session host policy remediation task",
-                            "description": "Creates a policy assignment or initiative-member remediation task."
-                          },
-                          "parameters": {
-                            "name": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Deterministic remediation task name within the assignment resource group."
-                              }
-                            },
-                            "policyAssignmentId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Resource ID of the existing resource-group policy assignment to remediate."
-                              }
-                            },
-                            "policyDefinitionReferenceId": {
-                              "type": "string",
-                              "defaultValue": "",
-                              "metadata": {
-                                "description": "Optional. Initiative member reference ID to remediate; leave empty for an individual policy definition."
-                              }
-                            }
-                          },
-                          "resources": [
-                            {
-                              "type": "Microsoft.PolicyInsights/remediations",
-                              "apiVersion": "2021-10-01",
-                              "name": "[parameters('name')]",
-                              "properties": {
-                                "policyAssignmentId": "[parameters('policyAssignmentId')]",
-                                "policyDefinitionReferenceId": "[if(empty(parameters('policyDefinitionReferenceId')), null(), parameters('policyDefinitionReferenceId'))]",
-                                "resourceDiscoveryMode": "ReEvaluateCompliance"
-                              }
-                            }
-                          ],
-                          "outputs": {
-                            "resourceId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Resource ID of the resource-group remediation task."
-                              },
-                              "value": "[resourceId('Microsoft.PolicyInsights/remediations', parameters('name'))]"
-                            }
-                          }
-                        }
-                      },
-                      "dependsOn": [
-                        "agentRemediation",
-                        "monitoringAssignment"
-                      ]
-                    },
-                    "dceRemediation": {
-                      "condition": "[and(parameters('createRemediation'), not(empty(parameters('dataCollectionEndpointResourceId'))))]",
-                      "type": "Microsoft.Resources/deployments",
-                      "apiVersion": "2025-04-01",
-                      "name": "[format('dceRemediation-{0}', uniqueString('dceRemediation', deployment().name))]",
-                      "resourceGroup": "[parameters('targetResourceGroupName')]",
-                      "properties": {
-                        "expressionEvaluationOptions": {
-                          "scope": "inner"
-                        },
-                        "mode": "Incremental",
-                        "parameters": {
-                          "name": {
-                            "value": "avd-sh-monitor-dce"
-                          },
-                          "policyAssignmentId": {
-                            "value": "[reference('monitoringAssignment').outputs.resourceId.value]"
-                          },
-                          "policyDefinitionReferenceId": {
-                            "value": "associateDataCollectionEndpoint"
-                          }
-                        },
-                        "template": {
-                          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-                          "contentVersion": "1.0.0.0",
-                          "metadata": {
-                            "_generator": {
-                              "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "16205956740805067396"
-                            },
-                            "name": "Session host policy remediation task",
-                            "description": "Creates a policy assignment or initiative-member remediation task."
-                          },
-                          "parameters": {
-                            "name": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Deterministic remediation task name within the assignment resource group."
-                              }
-                            },
-                            "policyAssignmentId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Resource ID of the existing resource-group policy assignment to remediate."
-                              }
-                            },
-                            "policyDefinitionReferenceId": {
-                              "type": "string",
-                              "defaultValue": "",
-                              "metadata": {
-                                "description": "Optional. Initiative member reference ID to remediate; leave empty for an individual policy definition."
-                              }
-                            }
-                          },
-                          "resources": [
-                            {
-                              "type": "Microsoft.PolicyInsights/remediations",
-                              "apiVersion": "2021-10-01",
-                              "name": "[parameters('name')]",
-                              "properties": {
-                                "policyAssignmentId": "[parameters('policyAssignmentId')]",
-                                "policyDefinitionReferenceId": "[if(empty(parameters('policyDefinitionReferenceId')), null(), parameters('policyDefinitionReferenceId'))]",
-                                "resourceDiscoveryMode": "ReEvaluateCompliance"
-                              }
-                            }
-                          ],
-                          "outputs": {
-                            "resourceId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Resource ID of the resource-group remediation task."
-                              },
-                              "value": "[resourceId('Microsoft.PolicyInsights/remediations', parameters('name'))]"
-                            }
-                          }
-                        }
-                      },
-                      "dependsOn": [
-                        "agentRemediation",
-                        "monitoringAssignment"
-                      ]
                     }
                   },
                   "outputs": {
@@ -27468,16 +27038,6 @@
                         "description": "Resource ID of the system-assigned identity policy assignment, or an empty string when its assignment is disabled."
                       },
                       "value": "[if(parameters('assignSystemIdentityPolicy'), reference('identityAssignment').outputs.resourceId.value, '')]"
-                    },
-                    "remediationResourceIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "metadata": {
-                        "description": "Remediation task resource IDs in identity, Agent, DCR, and optional DCE order; empty when remediation is disabled."
-                      },
-                      "value": "[if(parameters('createRemediation'), concat(if(parameters('assignSystemIdentityPolicy'), createArray(reference('identityRemediation').outputs.resourceId.value), createArray()), createArray(reference('agentRemediation').outputs.resourceId.value, reference('dcrRemediation').outputs.resourceId.value), if(not(empty(parameters('dataCollectionEndpointResourceId'))), createArray(reference('dceRemediation').outputs.resourceId.value), createArray())), createArray())]"
                     }
                   }
                 }
@@ -27512,9 +27072,6 @@
                   "policyIdentityPrincipalId": {
                     "value": "[reference('policyIdentity').outputs.principalId.value]"
                   },
-                  "createRemediation": {
-                    "value": false
-                  },
                   "ownerId": {
                     "value": "[variables('policyOwnerId')]"
                   }
@@ -27527,7 +27084,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "249513952713144044"
+                      "templateHash": "3468481186662449949"
                     },
                     "name": "Guest Attestation policy orchestration",
                     "description": "Composes Guest Attestation policy, permissions, and remediation."
@@ -27548,20 +27105,13 @@
                     "policyIdentityResourceId": {
                       "type": "string",
                       "metadata": {
-                        "description": "Required. Resource ID of the existing user-assigned identity used by Azure Policy for remediation."
+                        "description": "Required. Resource ID of the existing user-assigned identity used by Azure Policy."
                       }
                     },
                     "policyIdentityPrincipalId": {
                       "type": "string",
                       "metadata": {
                         "description": "Required. Principal object ID of the policy user-assigned identity for role assignments."
-                      }
-                    },
-                    "createRemediation": {
-                      "type": "bool",
-                      "defaultValue": false,
-                      "metadata": {
-                        "description": "Optional. Whether to create deterministic remediation tasks for existing noncompliant resources."
                       }
                     },
                     "ownerId": {
@@ -28016,85 +27566,6 @@
                         "definition",
                         "vmContributor"
                       ]
-                    },
-                    "remediation": {
-                      "condition": "[parameters('createRemediation')]",
-                      "type": "Microsoft.Resources/deployments",
-                      "apiVersion": "2025-04-01",
-                      "name": "[format('remediation-{0}', uniqueString('remediation', deployment().name))]",
-                      "resourceGroup": "[parameters('targetResourceGroupName')]",
-                      "properties": {
-                        "expressionEvaluationOptions": {
-                          "scope": "inner"
-                        },
-                        "mode": "Incremental",
-                        "parameters": {
-                          "name": {
-                            "value": "avd-sh-attest"
-                          },
-                          "policyAssignmentId": {
-                            "value": "[reference('assignment').outputs.resourceId.value]"
-                          }
-                        },
-                        "template": {
-                          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-                          "contentVersion": "1.0.0.0",
-                          "metadata": {
-                            "_generator": {
-                              "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "16205956740805067396"
-                            },
-                            "name": "Session host policy remediation task",
-                            "description": "Creates a policy assignment or initiative-member remediation task."
-                          },
-                          "parameters": {
-                            "name": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Deterministic remediation task name within the assignment resource group."
-                              }
-                            },
-                            "policyAssignmentId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Required. Resource ID of the existing resource-group policy assignment to remediate."
-                              }
-                            },
-                            "policyDefinitionReferenceId": {
-                              "type": "string",
-                              "defaultValue": "",
-                              "metadata": {
-                                "description": "Optional. Initiative member reference ID to remediate; leave empty for an individual policy definition."
-                              }
-                            }
-                          },
-                          "resources": [
-                            {
-                              "type": "Microsoft.PolicyInsights/remediations",
-                              "apiVersion": "2021-10-01",
-                              "name": "[parameters('name')]",
-                              "properties": {
-                                "policyAssignmentId": "[parameters('policyAssignmentId')]",
-                                "policyDefinitionReferenceId": "[if(empty(parameters('policyDefinitionReferenceId')), null(), parameters('policyDefinitionReferenceId'))]",
-                                "resourceDiscoveryMode": "ReEvaluateCompliance"
-                              }
-                            }
-                          ],
-                          "outputs": {
-                            "resourceId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Resource ID of the resource-group remediation task."
-                              },
-                              "value": "[resourceId('Microsoft.PolicyInsights/remediations', parameters('name'))]"
-                            }
-                          }
-                        }
-                      },
-                      "dependsOn": [
-                        "assignment"
-                      ]
                     }
                   },
                   "outputs": {
@@ -28104,13 +27575,6 @@
                         "description": "Resource ID of the session-host policy assignment."
                       },
                       "value": "[reference('assignment').outputs.resourceId.value]"
-                    },
-                    "remediationResourceId": {
-                      "type": "string",
-                      "metadata": {
-                        "description": "Resource ID of the remediation task, or an empty string when remediation is not requested."
-                      },
-                      "value": "[if(parameters('createRemediation'), reference('remediation').outputs.resourceId.value, '')]"
                     }
                   }
                 }
@@ -28145,9 +27609,6 @@
                     "value": "[reference('policyIdentity').outputs.principalId.value]"
                   },
                   "vmApplications": "[if(variables('vmApplicationConfigurationIsValid'), createObject('value', parameters('sessionHostVmApplications')), createObject('value', createArray()))]",
-                  "createRemediation": {
-                    "value": false
-                  },
                   "manageVirtualMachineContributorRole": {
                     "value": false
                   },
@@ -28163,7 +27624,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "2273611939841188135"
+                      "templateHash": "1415200722681434365"
                     },
                     "name": "VM Applications policy orchestration",
                     "description": "Composes authoritative VM Application policy and scoped permissions."
@@ -28234,13 +27695,6 @@
                       "maxLength": 25,
                       "metadata": {
                         "description": "Required. Authoritative ordered list of 1-25 Gallery application references using immutable versions or /versions/latest; one version per application."
-                      }
-                    },
-                    "createRemediation": {
-                      "type": "bool",
-                      "defaultValue": false,
-                      "metadata": {
-                        "description": "Optional. Create or update a deterministic remediation task for existing noncompliant VMs."
                       }
                     },
                     "manageVirtualMachineContributorRole": {
@@ -28810,9 +28264,6 @@
                             "value": "[reference('policyDefinition').outputs.policyDefinitionResourceId.value]"
                           },
                           "vmApplications": "[if(variables('configurationIsValid'), createObject('value', parameters('vmApplications')), createObject('value', createArray()))]",
-                          "createRemediation": {
-                            "value": "[parameters('createRemediation')]"
-                          },
                           "ownerId": {
                             "value": "[parameters('ownerId')]"
                           }
@@ -28825,10 +28276,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "612361687313022758"
+                              "templateHash": "16072782002823695943"
                             },
                             "name": "VM Applications policy assignment",
-                            "description": "Assigns VM Application policy with optional deterministic remediation."
+                            "description": "Assigns VM Application policy."
                           },
                           "definitions": {
                             "vmApplicationAssignmentType": {
@@ -28890,13 +28341,6 @@
                                 "description": "Required. Authoritative ordered array of objects with packageReferenceId, order, and treatFailureAsDeploymentFailure for Gallery application versions."
                               }
                             },
-                            "createRemediation": {
-                              "type": "bool",
-                              "defaultValue": false,
-                              "metadata": {
-                                "description": "Optional. Whether to create deterministic remediation tasks for existing noncompliant resources."
-                              }
-                            },
                             "ownerId": {
                               "type": "string",
                               "metadata": {
@@ -28941,19 +28385,6 @@
                                   }
                                 ]
                               }
-                            },
-                            "remediation": {
-                              "condition": "[parameters('createRemediation')]",
-                              "type": "Microsoft.PolicyInsights/remediations",
-                              "apiVersion": "2021-10-01",
-                              "name": "avd-sh-vm-applications",
-                              "properties": {
-                                "policyAssignmentId": "[resourceId('Microsoft.Authorization/policyAssignments', 'avd-sh-vm-applications')]",
-                                "resourceDiscoveryMode": "ReEvaluateCompliance"
-                              },
-                              "dependsOn": [
-                                "policyAssignment"
-                              ]
                             }
                           },
                           "outputs": {
@@ -28963,13 +28394,6 @@
                                 "description": "Resource ID of the session-host policy assignment."
                               },
                               "value": "[resourceId('Microsoft.Authorization/policyAssignments', 'avd-sh-vm-applications')]"
-                            },
-                            "remediationResourceId": {
-                              "type": "string",
-                              "metadata": {
-                                "description": "Resource ID of the remediation task, or an empty string when remediation is not requested."
-                              },
-                              "value": "[if(parameters('createRemediation'), resourceId('Microsoft.PolicyInsights/remediations', 'avd-sh-vm-applications'), '')]"
                             }
                           }
                         }
@@ -29003,13 +28427,6 @@
                         "description": "The supplied policy user-assigned identity resource ID, returned unchanged."
                       },
                       "value": "[parameters('policyIdentityResourceId')]"
-                    },
-                    "remediationResourceId": {
-                      "type": "string",
-                      "metadata": {
-                        "description": "Resource ID of the remediation task, or an empty string when remediation is not requested."
-                      },
-                      "value": "[reference('policyAssignment').outputs.remediationResourceId.value]"
                     },
                     "targetResourceGroupResourceId": {
                       "type": "string",

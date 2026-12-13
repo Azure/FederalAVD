@@ -3,8 +3,8 @@ BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $policyRoot = Join-Path $repoRoot 'deployments\shared\modules\orchestration\sessionHostPolicy'
     $creationSettings = Get-Content -LiteralPath (Join-Path $policyRoot 'creationSettings.bicep') -Raw
-    $creationSettingsRemediation = Get-Content -LiteralPath (Join-Path $policyRoot 'creationSettingsRemediation.bicep') -Raw
     $computeDefinition = Get-Content -LiteralPath (Join-Path $policyRoot 'modules\sessionHostCompute.policyDefinition.bicep') -Raw
+    $acceleratedNetworkingDefinition = Get-Content -LiteralPath (Join-Path $policyRoot 'modules\networkInterfaceAcceleratedNetworking.policyDefinition.bicep') -Raw
     $diskInitiative = Get-Content -LiteralPath (Join-Path $policyRoot 'modules\osDiskSizing.policySetDefinition.bicep') -Raw
     $expansionDefinition = Get-Content -LiteralPath (Join-Path $policyRoot 'modules\osDiskExpansion.policyDefinition.bicep') -Raw
     $expansionTemplate = Get-Content -LiteralPath (Join-Path $policyRoot 'modules\templates\RunCommand\ExpandOSDisk.json') -Raw | ConvertFrom-Json
@@ -18,6 +18,16 @@ BeforeAll {
 }
 
 Describe 'Session-host compute policy contracts' {
+    It 'excludes identified private endpoints without requiring a VM association' {
+        $acceleratedNetworkingDefinition | Should -Match "(?s)field: 'type'\s+equals: 'Microsoft.Network/networkInterfaces'.*?field: 'Microsoft.Network/networkInterfaces/privateEndpoint.id'\s+exists: false.*?field: 'Microsoft.Network/networkInterfaces/enableAcceleratedNetworking'"
+        $acceleratedNetworkingDefinition | Should -Not -Match 'Microsoft.Network/networkInterfaces/virtualMachine.id'
+        $policyResources = $arm.resources.creationSettingsPolicy.properties.template.resources.acceleratedNetworkingPolicyDefinition.properties.template.resources
+        $compiledPolicy = $policyResources | Where-Object type -EQ 'Microsoft.Authorization/policyDefinitions'
+        $privateEndpointCondition = $compiledPolicy.properties.policyRule.if.allOf |
+            Where-Object field -EQ 'Microsoft.Network/networkInterfaces/privateEndpoint.id'
+        $privateEndpointCondition.exists | Should -BeFalse
+    }
+
     It 'keeps all new capabilities opt-in and accepts each as the only capability' {
         foreach ($name in @('encryptionAtHost', 'enableAcceleratedNetworking', 'enableOsDiskExpansion')) {
             $arm.parameters.$name.defaultValue | Should -BeFalse
@@ -34,20 +44,16 @@ Describe 'Session-host compute policy contracts' {
         $addOn | Should -Match 'enableOsDiskExpansion: enableOsDiskExpansion \|\| diskSizeGB > 0'
     }
 
-    It 'preserves deterministic names and never remediates availability-set placement' {
+    It 'preserves deterministic names and never creates remediation resources' {
         foreach ($name in @('avd-sh-compute', 'avd-sh-disk-encryption', 'avd-sh-availability-set', 'avd-sh-accelerated-network', 'avd-sh-os-disk-sizing')) {
             $creationSettings | Should -Match "name: '$name'"
         }
-        $remediationNames = [regex]::Match($creationSettingsRemediation, '(?s)var remediationTasks = (.*?)module remediations').Groups[1].Value
-        $remediationNames | Should -Not -Match 'avd-sh-availability-set'
-        $remediationNames | Should -Match 'avd-sh-os-disk-size'
-        $remediationNames | Should -Match 'avd-sh-os-disk-expand'
         $creationSettings | Should -Not -Match 'createRemediation|module remediations'
-        $addOn | Should -Match 'module creationSettingsRemediation .* = if \(createRemediation &&'
-        $addOn | Should -Match 'dependsOn: \[creationSettingsPolicy\]'
+        $addOn | Should -Not -Match 'createRemediation|Microsoft.PolicyInsights/remediations'
+        @($form.view.outputs.parameters.PSObject.Properties.Name) | Should -Not -Contain 'createRemediation'
     }
 
-    It 'grants both VM and NIC remediation roles before assignments' {
+    It 'grants both VM and NIC policy roles before assignments' {
         $addOn | Should -Match "roleDefinitionId: '9980e02c-c2be-4d73-94e8-173b1dc7cf3c'"
         $creationSettings | Should -Match "roleDefinitionId: '4d97b98b-1d4f-4787-a291-c67834d212e7'"
         $assignmentDependencies = [regex]::Match($creationSettings, '(?s)module policyAssignments .*?dependsOn: \[(.*?)\]').Groups[1].Value
@@ -91,15 +97,10 @@ Describe 'Session-host compute policy contracts' {
         Test-Path -LiteralPath (Join-Path $policyRoot 'modules\managedOsDiskSize.policyDefinition.bicep') | Should -BeFalse
     }
 
-    It 'keeps encryption assignment independent and remediates initiative members explicitly' {
+    It 'keeps encryption assignment independent from disk sizing' {
         $creationSettings | Should -Match "encryptionAtHost \? \[\{\s+name: 'avd-sh-compute'"
         $encryptionAssignment = [regex]::Match($creationSettings, "(?s)encryptionAtHost \? \[\{(.*?)\}\] : \[\]").Groups[1].Value
         $encryptionAssignment | Should -Match 'diskSizeGB: \{ value: 0 \}'
-        $creationSettingsRemediation | Should -Match "(?s)diskSizeGB > 0 \? \[\{\s+name: 'avd-sh-os-disk-size'\s+assignmentName: 'avd-sh-os-disk-sizing'\s+referenceId: 'configureVmOsDiskSize'"
-        $creationSettingsRemediation | Should -Match "(?s)enableOsDiskExpansion \? \[\{\s+name: 'avd-sh-os-disk-expand'\s+assignmentName: 'avd-sh-os-disk-sizing'\s+referenceId: 'expandWindowsOsPartition'"
-        $creationSettingsRemediation | Should -Match 'policyDefinitionReferenceId: task.referenceId'
-        $creationSettingsRemediation | Should -Match "policyAssignmentId: resourceId\('Microsoft.Authorization/policyAssignments', task.assignmentName\)"
-        $creationSettingsRemediation | Should -Not -Match 'availabilitySet'
     }
 
     It 'embeds only the dedicated expansion script and fails the Run Command on script failure' {
@@ -157,7 +158,7 @@ Describe 'Session-host compute Portal controls' {
                     enableOsDiskSizing = $false
                     diskSizeGB = 0
                 }
-                remediationSettings = @{ createRemediation = $false; policyIdentityName = ''; ownerId = 'FederalAVD-StandaloneSessionHostPolicy' }
+                policyIdentitySettings = @{ policyIdentityName = ''; ownerId = 'FederalAVD-StandaloneSessionHostPolicy' }
             }
         }
         foreach ($name in @('diskEncryptionSetResourceId', 'availabilitySetResourceId')) {

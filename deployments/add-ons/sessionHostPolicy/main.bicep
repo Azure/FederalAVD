@@ -43,7 +43,7 @@ param diskEncryptionSetResourceId string = ''
 @description('Optional. Existing managed Availability Set assigned at VM creation only. Existing VMs cannot be moved into the set.')
 param availabilitySetResourceId string = ''
 
-@description('Optional. Enable accelerated networking on NICs in the dedicated resource group. Requires supported VMs and operator-managed deallocation for existing hosts.')
+@description('Optional. Enable accelerated networking on NICs, excluding identified private endpoints. Requires supported VMs and operator-managed deallocation for existing hosts.')
 param enableAcceleratedNetworking bool = false
 
 @minValue(0)
@@ -53,9 +53,6 @@ param diskSizeGB int = 0
 
 @description('Optional. Expand available Windows system-partition space without requiring a target capacity. Positive diskSizeGB also enables expansion.')
 param enableOsDiskExpansion bool = false
-
-@description('Optional. Create or update a deterministic policy remediation task for existing noncompliant VMs.')
-param createRemediation bool = false
 
 @description('Optional. Stable owner label recorded on the shared deterministic policy assignment.')
 param ownerId string = 'FederalAVD-StandaloneSessionHostPolicy'
@@ -85,7 +82,7 @@ var policyIdentityNamingContext = {
 var generatedPolicyIdentityName = resourceNameForType(
   namingConvention,
   'Microsoft.ManagedIdentity/userAssignedIdentities',
-  'session-host-policy-remediation',
+  'session-host-policy',
   policyIdentityNamingContext
 )
 var resolvedPolicyIdentityName = !empty(policyIdentityName) ? policyIdentityName : generatedPolicyIdentityName
@@ -119,7 +116,6 @@ module vmApplicationPolicy '../../shared/modules/orchestration/sessionHostPolicy
     policyIdentityResourceId: policyIdentity.outputs.resourceId
     policyIdentityPrincipalId: policyIdentity.outputs.principalId
     vmApplications: vmApplications
-    createRemediation: createRemediation
     manageVirtualMachineContributorRole: true
     ownerId: ownerId
   }
@@ -136,7 +132,6 @@ module monitoringPolicy '../../shared/modules/orchestration/sessionHostPolicy/mo
     dataCollectionRuleResourceId: monitoringConfigurationIsValid ? dataCollectionRuleResourceId : dataCollectionRuleResourceId
     dataCollectionEndpointResourceId: dataCollectionEndpointResourceId
     assignSystemIdentityPolicy: true
-    createRemediation: createRemediation
     ownerId: ownerId
   }
   dependsOn: [policyOwnershipTag]
@@ -148,7 +143,6 @@ module guestAttestationPolicy '../../shared/modules/orchestration/sessionHostPol
     targetResourceGroupName: targetResourceGroupName
     policyIdentityResourceId: policyIdentity.outputs.resourceId
     policyIdentityPrincipalId: policyIdentity.outputs.principalId
-    createRemediation: createRemediation
     ownerId: ownerId
   }
   dependsOn: [policyOwnershipTag]
@@ -161,7 +155,6 @@ module managedDiskNetworkAccessPolicy '../../shared/modules/orchestration/sessio
     policyIdentityResourceId: policyIdentity.outputs.resourceId
     policyIdentityPrincipalId: policyIdentity.outputs.principalId
     createAssignment: true
-    createRemediation: createRemediation
     ownerId: ownerId
   }
   dependsOn: [policyOwnershipTag]
@@ -195,32 +188,15 @@ module creationSettingsPolicy '../../shared/modules/orchestration/sessionHostPol
   dependsOn: [policyOwnershipTag, creationSettingsVirtualMachineContributor]
 }
 
-module creationSettingsRemediation '../../shared/modules/orchestration/sessionHostPolicy/creationSettingsRemediation.bicep' = if (createRemediation && (encryptionAtHost || diskSizeGB > 0 || enableOsDiskExpansion || !empty(diskEncryptionSetResourceId) || enableAcceleratedNetworking)) {
-  scope: resourceGroup(targetResourceGroupName)
-  params: {
-    encryptionAtHost: encryptionAtHost
-    diskSizeGB: diskSizeGB
-    configureDiskEncryptionSet: !empty(diskEncryptionSetResourceId)
-    enableAcceleratedNetworking: enableAcceleratedNetworking
-    enableOsDiskExpansion: enableOsDiskExpansion || diskSizeGB > 0
-  }
-  dependsOn: [creationSettingsPolicy]
-}
-
 output policyIdentityResourceId string = policyIdentity.outputs.resourceId
 output vmApplicationPolicyDefinitionResourceId string = !empty(vmApplications) ? vmApplicationPolicy!.outputs.policyDefinitionResourceId : ''
 output vmApplicationPolicyAssignmentResourceId string = !empty(vmApplications) ? vmApplicationPolicy!.outputs.policyAssignmentResourceId : ''
-output vmApplicationRemediationResourceId string = !empty(vmApplications) ? vmApplicationPolicy!.outputs.remediationResourceId : ''
 output monitoringPolicyAssignmentResourceId string = enableMonitoring ? monitoringPolicy!.outputs.monitoringPolicyAssignmentResourceId : ''
-output monitoringRemediationResourceIds string[] = enableMonitoring ? monitoringPolicy!.outputs.remediationResourceIds : []
 output guestAttestationPolicyAssignmentResourceId string = enableGuestAttestation ? guestAttestationPolicy!.outputs.policyAssignmentResourceId : ''
-output guestAttestationRemediationResourceId string = enableGuestAttestation ? guestAttestationPolicy!.outputs.remediationResourceId : ''
 output managedDiskNetworkAccessPolicyAssignmentResourceId string = enableManagedDiskNetworkAccess ? managedDiskNetworkAccessPolicy!.outputs.policyAssignmentResourceId : ''
-output managedDiskNetworkAccessRemediationResourceId string = enableManagedDiskNetworkAccess ? managedDiskNetworkAccessPolicy!.outputs.remediationResourceId : ''
 output targetResourceGroupResourceId string = targetResourceGroup.id
 output sessionHostComputePolicyAssignmentResourceId string = encryptionAtHost ? creationSettingsPolicy!.outputs.sessionHostComputePolicyAssignmentResourceId : ''
 output diskEncryptionSetPolicyAssignmentResourceId string = !empty(diskEncryptionSetResourceId) ? creationSettingsPolicy!.outputs.diskEncryptionSetPolicyAssignmentResourceId : ''
 output availabilitySetPolicyAssignmentResourceId string = !empty(availabilitySetResourceId) ? creationSettingsPolicy!.outputs.availabilitySetPolicyAssignmentResourceId : ''
 output acceleratedNetworkingPolicyAssignmentResourceId string = enableAcceleratedNetworking ? creationSettingsPolicy!.outputs.acceleratedNetworkingPolicyAssignmentResourceId : ''
 output osDiskSizingPolicyAssignmentResourceId string = diskSizeGB > 0 || enableOsDiskExpansion ? creationSettingsPolicy!.outputs.osDiskSizingPolicyAssignmentResourceId : ''
-output creationSettingsRemediationResourceIds string[] = createRemediation && (encryptionAtHost || diskSizeGB > 0 || enableOsDiskExpansion || !empty(diskEncryptionSetResourceId) || enableAcceleratedNetworking) ? creationSettingsRemediation!.outputs.remediationResourceIds : []

@@ -1,9 +1,6 @@
 metadata name = 'Accelerated networking policy definition'
 metadata description = 'Defines policy enforcing the selected NIC accelerated networking setting.'
 
-// Subscription Modify policy for the selected accelerated networking setting on NICs.
-// Its broad type predicate requires assignment within a dedicated session-host group.
-
 targetScope = 'subscription'
 
 @description('Optional. Name of the subscription policy definition to create or update.')
@@ -11,7 +8,7 @@ param policyDefinitionName string = 'avdSessionHostAcceleratedNetworking-Modify'
 @description('Optional. Display name stored on the subscription policy definition.')
 param policyDefinitionDisplayName string = 'Configure accelerated networking on AVD session hosts'
 @description('Optional. Description stored on the subscription policy definition; does not change its policy rule.')
-param policyDefinitionDescription string = 'Enables or disables accelerated networking on network interfaces in the dedicated session host resource group.'
+param policyDefinitionDescription string = 'Configures accelerated networking on NICs in the dedicated session host resource group, excluding identified private endpoints.'
 
 resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01' = {
   name: policyDefinitionName
@@ -45,6 +42,10 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
           {
             field: 'type'
             equals: 'Microsoft.Network/networkInterfaces'
+          }
+          {
+            field: 'Microsoft.Network/networkInterfaces/privateEndpoint.id'
+            exists: false
           }
           {
             field: 'Microsoft.Network/networkInterfaces/enableAcceleratedNetworking'

@@ -1,7 +1,7 @@
 # Session Host Policy Authoring
 
 This guide defines the source-of-truth and validation workflow for FederalAVD session-host Azure
-Policy. All policy definitions, initiatives, assignment helpers, remediation helpers, and nested
+Policy. All policy definitions, initiatives, assignment helpers, and nested
 policy deployment templates live in the parent `sessionHostPolicy` directory, even when a capability currently has only one
 consumer.
 
@@ -49,14 +49,12 @@ sessionHostPolicy/
   guestAttestation.bicep
   managedDiskNetworkAccess.bicep
   creationSettings.bicep
-  creationSettingsRemediation.bicep
   scripts/
     Expand-OSDisk.ps1
   modules/
     *.policyDefinition.bicep
     *.policySetDefinition.bicep
     policyAssignment.bicep
-    remediation.bicep
     templates/
       AssignUAI/
       Associations/
@@ -65,7 +63,7 @@ sessionHostPolicy/
 ```
 
 Top-level capability modules provide reusable composition. Files under `modules/` provide the
-canonical definitions, initiatives, assignments, remediation helpers, RBAC helpers, and nested
+canonical definitions, initiatives, assignments, RBAC helpers, and nested
 policy templates. A capability does not need multiple current consumers to belong here; policy
 ownership is organized by the session-host governance domain rather than consumer count.
 
@@ -92,12 +90,13 @@ guest execution or manage VM power state.
 
 Both callers grant VM Contributor before invoking `creationSettings.bicep`; the shared
 module still grants Network Contributor when accelerated networking is selected.
-`creationSettingsRemediation.bicep` owns optional deployment-time compute and disk tasks.
-The standalone add-on invokes it only when requested, after policy assignment deployment
-completes. Automated pools do not embed it. This separation removes unused conditional
-templates without removing the policies' Azure Policy remediation capability. Tasks retain
-their deterministic names and initiative member references; they do not sequence disk
-growth, VM power state, or guest expansion.
+The accelerated-networking Modify policy matches NIC requests unless a private-endpoint ID is
+present. It does not require a VM association, which may be absent during host NIC creation. Since
+Modify evaluates request payloads, an omitted private-endpoint ID can defeat the exclusion, and
+other NICs in the resource group remain in scope. Validate host and private-endpoint requests in
+Azure.
+Neither the standalone add-on nor automated pools create deployment-time remediation tasks.
+Azure Policy assignments can still be remediated separately through Azure Policy operations.
 
 The standalone expansion command is intentionally named `ExpandOSDisk-<diskSizeGB>`. A changed
 size is a new requested growth operation; script/version changes alone do not force reruns.

@@ -28,9 +28,6 @@ param policyIdentityPrincipalId string
 @description('Required. Authoritative ordered list of 1-25 Gallery application references using immutable versions or /versions/latest; one version per application.')
 param vmApplications vmApplicationAssignmentType[]
 
-@description('Optional. Create or update a deterministic remediation task for existing noncompliant VMs.')
-param createRemediation bool = false
-
 @description('Optional. Grant Virtual Machine Contributor to the policy identity at the target resource group. Disable when the caller already owns this role assignment.')
 param manageVirtualMachineContributorRole bool = true
 
@@ -104,7 +101,6 @@ module policyAssignment 'modules/vmApplicationsAssignment.bicep' = {
     policyIdentityResourceId: policyIdentityResourceId
     policyDefinitionResourceId: policyDefinition.outputs.policyDefinitionResourceId
     vmApplications: configurationIsValid ? vmApplications : []
-    createRemediation: createRemediation
     ownerId: ownerId
   }
   dependsOn: [
@@ -120,7 +116,5 @@ output policyDefinitionResourceId string = policyDefinition.outputs.policyDefini
 output policyAssignmentResourceId string = policyAssignment.outputs.policyAssignmentResourceId
 @description('The supplied policy user-assigned identity resource ID, returned unchanged.')
 output policyIdentityResourceId string = policyIdentityResourceId
-@description('Resource ID of the remediation task, or an empty string when remediation is not requested.')
-output remediationResourceId string = policyAssignment.outputs.remediationResourceId
 @description('Resource ID of the existing dedicated session-host resource group governed by the assignment.')
 output targetResourceGroupResourceId string = targetResourceGroup.id
