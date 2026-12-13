@@ -81,8 +81,12 @@ assign the `avd-sh-os-disk-sizing` initiative when sizing or expansion is select
 zero target, preserving the previous initialization behavior without duplicating execution. The separate
 `avd-sh-compute` assignment handles only Encryption at Host with disk sizing disabled. VM-request
 sizing preserves larger disks. There is no separate managed-disk growth policy. Modify operation
-conditions must not use `field()`; field-dependent size preservation belongs in the operation value.
-Initiative remediations must select the corresponding stable member reference ID. Assignments
+conditions must not use `field()`. The disk operation uses the integer parameter directly, matching
+the previously deployed automated-host-pool policy. Grow-only behavior relies on the sizing
+assignment setting Encryption at Host to false and the encryption assignment setting disk size to
+zero; never combine both settings in one assignment. Before updating this definition, review any
+legacy combined `avd-sh-compute` assignment and set its disk size to zero or retire it, then use
+the sizing initiative for the disk target. Initiative remediations must select the corresponding stable member reference ID. Assignments
 share the dedicated resource-group scope and remediation identity; initiatives do not sequence
 guest execution or manage VM power state.
 

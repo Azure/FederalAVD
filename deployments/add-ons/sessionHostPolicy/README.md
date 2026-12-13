@@ -35,6 +35,15 @@ using a different owner fails before replacing the assignment, preventing two wo
 silently competing for the same policy boundary. Remove the existing policy deployment and ownership
 tag intentionally before transferring ownership.
 
+The add-on creates a user-assigned policy identity in the target resource group for policy
+assignments and enforcement; the selected policy identity region controls its Azure region. Its name
+is generated with the shared FederalAVD naming convention by default. Pass `namingConvention` to
+use a custom shared convention, or set `policyIdentityName` to override the generated name. The
+identity is required even when remediation task creation is not selected; that option controls
+creating remediation tasks for existing resources, not deployment-time policy assignments. When
+upgrading from the earlier resource-group-based generated name, incremental deployment leaves the
+old identity in place; remove it only after confirming no assignments still reference it.
+
 The VM Application assignment owns the complete ordered
 `Microsoft.Compute/virtualMachines/applicationProfile.galleryApplications` array. Do not manage
 that VM property independently through another policy, the portal, or external automation.
@@ -72,6 +81,10 @@ Monitoring requires an existing AVD Insights Data Collection Rule. A Data Collec
 optional. The add-on enables a VM system-assigned identity, deploys Azure Monitor Agent, creates the
 DCR association, and creates the DCE association when supplied. The policy identity receives the
 roles declared by those policies at the narrowest required scopes.
+
+In the Portal form, select the session-host region and the subscription containing the DCR and DCE;
+the monitoring subscription can differ from the session-host subscription. The lists filter to the
+selected session-host region, and DCR names must contain `avdi`.
 
 Guest Attestation applies only to eligible Trusted Launch and Confidential VMs. Enabling the policy
 does not change a VM security type or enable Secure Boot or vTPM.
@@ -185,6 +198,10 @@ When upgrading an earlier deployment, intentionally retire the superseded indivi
 tasks. The new initiative does not remove them under incremental deployment. Redeploy this version
 to update `avd-sh-compute` to encryption-only when Encryption at Host remains selected; otherwise
 retire that old assignment too, so its previous disk-size configuration does not keep enforcing.
+Before updating the shared policy definition, set `diskSizeGB` to zero or retire any legacy
+`avd-sh-compute` assignment that combines encryption and disk sizing. Otherwise an encryption
+update can also apply the old disk-size target to a larger disk. The new sizing initiative manages
+disk sizing separately.
 The new output is `osDiskSizingPolicyAssignmentResourceId`, replacing the two individual disk
 assignment outputs from the earlier implementation. No cleanup is needed for a first deployment.
 

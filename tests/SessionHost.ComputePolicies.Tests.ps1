@@ -11,7 +11,8 @@ BeforeAll {
     $addOn = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostPolicy\main.bicep') -Raw
     $form = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostPolicy\uiFormDefinition.json') -Raw | ConvertFrom-Json
     $arm = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostPolicy\main.json') -Raw | ConvertFrom-Json
-    $computeStep = $form.view.properties.steps | Where-Object name -EQ 'compute'
+    $policySettingsStep = $form.view.properties.steps | Where-Object name -EQ 'policySettings'
+    $computeStep = $policySettingsStep.elements | Where-Object name -EQ 'computePlacement'
     $scriptPath = Join-Path $policyRoot 'scripts\Expand-OSDisk.ps1'
     $expansionScript = [scriptblock]::Create((Get-Content -LiteralPath $scriptPath -Raw))
 }
@@ -63,10 +64,18 @@ Describe 'Session-host compute policy contracts' {
         @($core.parameters.PSObject.Properties.Name) | Should -Not -Contain 'manageVirtualMachineContributorRole'
     }
 
-    It 'uses grow-only values even when encryption at host independently triggers compute modification' {
+    It 'uses the integer disk parameter with separate encryption and grow-only sizing assignments' {
         $computeDefinition | Should -Match "less: '\[parameters\(\\'diskSizeGB\\'\)\]'"
-        $computeDefinition | Should -Match "value: '\[max\(parameters\(\\'diskSizeGB\\'\), int\(if\(empty\(string\(field\("
+        $computeDefinition | Should -Match "(?s)field: 'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'\s+value: '\[parameters\(\\'diskSizeGB\\'\)\]'"
         $computeDefinition | Should -Not -Match "condition: '[^\r\n]*field\("
+        $creationSettings | Should -Match "(?s)name: 'avd-sh-compute'.*?encryptionAtHost: \{ value: encryptionAtHost \}.*?diskSizeGB: \{ value: 0 \}"
+        $diskInitiative | Should -Match 'encryptionAtHost: \{ value: false \}'
+        $policyResources = $arm.resources.creationSettingsPolicy.properties.template.resources.sessionHostComputePolicyDefinition.properties.template.resources
+        $compiledPolicy = $policyResources | Where-Object type -EQ 'Microsoft.Authorization/policyDefinitions'
+        $diskOperation = $compiledPolicy.properties.policyRule.then.details.operations |
+            Where-Object field -EQ 'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'
+        $compiledPolicy.properties.parameters.diskSizeGB.type | Should -Be 'Integer'
+        $diskOperation.value | Should -Be "[[parameters('diskSizeGB')]"
     }
 
     It 'groups VM-request sizing and optional partition expansion without managed-disk growth' {
@@ -119,41 +128,226 @@ Describe 'Session-host compute policy contracts' {
 }
 
 Describe 'Session-host compute Portal controls' {
+    It 'uses the ResourceScope subscription ID for resource group inventory and deployment scope' {
+        $basics = $form.view.properties.steps | Where-Object name -EQ 'basics'
+        $resourceGroupsApi = $basics.elements | Where-Object name -EQ 'resourceGroupsApi'
+        $steps = @{ basics = @{ resourceScope = @{ subscription = @{ subscriptionId = 'example' } } } }
+
+        (Invoke-CuiExpression $resourceGroupsApi.condition $steps) | Should -BeTrue
+        (Invoke-CuiExpression $resourceGroupsApi.request.path $steps) | Should -Be '/subscriptions/example/resourcegroups?api-version=2024-03-01'
+        (Invoke-CuiExpression $form.view.outputs.subscriptionId $steps) | Should -Be '/subscriptions/example'
+        $steps.basics.resourceScope.subscription.subscriptionId = ''
+        (Invoke-CuiExpression $resourceGroupsApi.condition $steps) | Should -BeFalse
+    }
+
     It 'maps every parameter and gates optional selections' {
         @($form.view.outputs.parameters.PSObject.Properties.Name | Sort-Object) |
             Should -Be @($arm.parameters.PSObject.Properties.Name | Sort-Object)
-        $steps = @{ compute = @{ enableDiskEncryptionSet = $false; enableAvailabilitySet = $false; enableOsDiskSizing = $false } }
+        $steps = @{
+            policySettings = @{
+                applicationSettings = @{ enableVmApplications = $false }
+                platformSettings = @{
+                    enableMonitoring = $false
+                    enableGuestAttestation = $false
+                    enableManagedDiskNetworkAccess = $false
+                }
+                computePlacement = @{
+                    enableDiskEncryptionSet = $false
+                    enableAvailabilitySet = $false
+                    enableOsDiskSizing = $false
+                    diskSizeGB = 0
+                }
+                remediationSettings = @{ createRemediation = $false; policyIdentityName = ''; ownerId = 'FederalAVD-StandaloneSessionHostPolicy' }
+            }
+        }
         foreach ($name in @('diskEncryptionSetResourceId', 'availabilitySetResourceId')) {
             Invoke-CuiExpression $form.view.outputs.parameters.$name $steps | Should -Be ''
         }
         Invoke-CuiExpression $form.view.outputs.parameters.diskSizeGB $steps | Should -Be 0
         Invoke-CuiExpression $form.view.outputs.parameters.enableOsDiskExpansion $steps | Should -BeFalse
-        $steps.compute.enableOsDiskSizing = $true
-        $steps.compute.diskSizeGB = ''
+        $steps.policySettings.computePlacement.enableOsDiskSizing = $true
+        $steps.policySettings.computePlacement.diskSizeGB = 0
         Invoke-CuiExpression $form.view.outputs.parameters.diskSizeGB $steps | Should -Be 0
         Invoke-CuiExpression $form.view.outputs.parameters.enableOsDiskExpansion $steps | Should -BeTrue
-        $steps.compute.diskSizeGB = '256'
+        $steps.policySettings.computePlacement.diskSizeGB = 256
         Invoke-CuiExpression $form.view.outputs.parameters.diskSizeGB $steps | Should -BeOfType ([int])
         Invoke-CuiExpression $form.view.outputs.parameters.diskSizeGB $steps | Should -Be 256
-        $steps.compute.enableDiskEncryptionSet = $true
-        $steps.compute.diskEncryptionSet = @{ id = '/example/des' }
+        $steps.policySettings.computePlacement.enableDiskEncryptionSet = $true
+        $steps.policySettings.computePlacement.diskEncryptionSet = '/example/des'
         Invoke-CuiExpression $form.view.outputs.parameters.diskEncryptionSetResourceId $steps | Should -Be '/example/des'
-        $steps.compute.enableAvailabilitySet = $true
-        $steps.compute.availabilitySet = @{ id = '/example/set' }
+        $steps.policySettings.computePlacement.enableAvailabilitySet = $true
+        $steps.policySettings.computePlacement.availabilitySet = '/example/set'
         Invoke-CuiExpression $form.view.outputs.parameters.availabilitySetResourceId $steps | Should -Be '/example/set'
     }
 
-    It 'accepts a blank optional target or positive integers from 1 through 4095' {
+    It 'lists Disk Encryption Sets in the host subscription and submits the selected ID' {
+        $diskEncryptionSetId = '/subscriptions/example/resourceGroups/rg-session-hosts/providers/Microsoft.Compute/diskEncryptionSets/des-hosts'
+        $steps = @{
+            basics = @{ resourceScope = @{ subscription = @{ subscriptionId = 'example' } } }
+            policySettings = @{
+                computePlacement = @{
+                    enableDiskEncryptionSet = $true
+                    diskEncryptionSet = $diskEncryptionSetId
+                    diskEncryptionSetsApi = @{ value = @(
+                        @{ name = 'des-hosts'; id = $diskEncryptionSetId; location = 'eastus2' }
+                        @{ name = 'des-shared'; id = '/subscriptions/example/resourceGroups/shared/providers/Microsoft.Compute/diskEncryptionSets/des-shared'; location = 'eastus2' }
+                    ) }
+                }
+            }
+        }
+        $api = $computeStep.elements | Where-Object name -EQ 'diskEncryptionSetsApi'
+        $selector = $computeStep.elements | Where-Object name -EQ 'diskEncryptionSet'
+
+        (Invoke-CuiExpression $api.condition $steps) | Should -BeTrue
+        (Invoke-CuiExpression $api.request.path $steps) | Should -Be '/subscriptions/example/providers/Microsoft.Compute/diskEncryptionSets?api-version=2024-03-02'
+        $choices = @(Invoke-CuiExpression $selector.constraints.allowedValues $steps -PortalLambdaScope)
+        @($choices.label) | Should -Be @('des-hosts', 'des-shared')
+        @($choices.description) | Should -Be @('Resource Group: rg-session-hosts, Location: eastus2', 'Resource Group: shared, Location: eastus2')
+        (Invoke-CuiExpression $form.view.outputs.parameters.diskEncryptionSetResourceId $steps) | Should -Be $diskEncryptionSetId
+
+        $steps.policySettings.computePlacement.enableDiskEncryptionSet = $false
+        (Invoke-CuiExpression $api.condition $steps) | Should -BeFalse
+        (Invoke-CuiExpression $form.view.outputs.parameters.diskEncryptionSetResourceId $steps) | Should -Be ''
+    }
+
+    It 'lists only managed Availability Sets in the selected host resource group' {
+        $availabilitySetId = '/subscriptions/example/resourceGroups/rg-session-hosts/providers/Microsoft.Compute/availabilitySets/avset-hosts'
+        $steps = @{
+            basics = @{
+                targetResourceGroupName = 'rg-session-hosts'
+                resourceScope = @{ subscription = @{ subscriptionId = 'example' } }
+            }
+            policySettings = @{
+                computePlacement = @{
+                    enableAvailabilitySet = $true
+                    availabilitySet = $availabilitySetId
+                    availabilitySetsApi = @{ value = @(
+                        @{ name = 'avset-hosts'; id = $availabilitySetId; location = 'eastus2'; sku = @{ name = 'Aligned' } }
+                        @{ name = 'classic'; id = '/example/classic'; location = 'eastus2'; sku = @{ name = 'Classic' } }
+                    ) }
+                }
+            }
+        }
+        $api = $computeStep.elements | Where-Object name -EQ 'availabilitySetsApi'
+        $selector = $computeStep.elements | Where-Object name -EQ 'availabilitySet'
+
+        (Invoke-CuiExpression $api.condition $steps) | Should -BeTrue
+        (Invoke-CuiExpression $api.request.path $steps) | Should -Be '/subscriptions/example/resourceGroups/rg-session-hosts/providers/Microsoft.Compute/availabilitySets?api-version=2024-03-02'
+        $choices = @(Invoke-CuiExpression $selector.constraints.allowedValues $steps -PortalLambdaScope)
+        @($choices.value) | Should -Be @($availabilitySetId)
+        (Invoke-CuiExpression $form.view.outputs.parameters.availabilitySetResourceId $steps) | Should -Be $availabilitySetId
+
+        $steps.basics.targetResourceGroupName = ''
+        (Invoke-CuiExpression $api.condition $steps) | Should -BeFalse
+        $steps.policySettings.computePlacement.enableAvailabilitySet = $false
+        (Invoke-CuiExpression $form.view.outputs.parameters.availabilitySetResourceId $steps) | Should -Be ''
+    }
+
+    It 'uses the automated host pool Gallery and application dropdown expressions' {
+        $automatedForm = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\automatedHostPools\uiFormDefinition.json') -Raw | ConvertFrom-Json
+        $automatedHosts = $automatedForm.view.properties.steps | Where-Object name -EQ 'hosts'
+        $automatedApplications = $automatedHosts.elements | Where-Object name -EQ 'vmApplications'
+        $applications = $policySettingsStep.elements | Where-Object name -EQ 'applicationSettings'
+        $oldPath = "steps('hosts').vmApplications"
+        $newPath = "steps('policySettings').applicationSettings"
+
+        foreach ($name in @('galleriesApi', 'applicationsApi')) {
+            $reference = $automatedApplications.elements | Where-Object name -EQ $name
+            $actual = $applications.elements | Where-Object name -EQ $name
+            $actual.condition | Should -Be $reference.condition.Replace($oldPath, $newPath)
+            $actual.request.path | Should -Be $reference.request.path.Replace($oldPath, $newPath)
+        }
+        $referenceGallery = $automatedApplications.elements | Where-Object name -EQ 'gallery'
+        $actualGallery = $applications.elements | Where-Object name -EQ 'gallery'
+        $actualGallery.constraints.allowedValues | Should -Be $referenceGallery.constraints.allowedValues.Replace($oldPath, $newPath)
+        $referenceGrid = $automatedApplications.elements | Where-Object name -EQ 'applications'
+        $actualGrid = $applications.elements | Where-Object name -EQ 'vmApplications'
+        $actualGrid.constraints.columns[0].element.constraints.allowedValues |
+            Should -Be $referenceGrid.constraints.columns[0].element.constraints.allowedValues.Replace($oldPath, $newPath)
+        ($applications.elements | Where-Object name -EQ 'applicationsApi').request.transforms.list |
+            Should -Be ($automatedApplications.elements | Where-Object name -EQ 'applicationsApi').request.transforms.list
+    }
+
+    It 'loads regional DCR and DCE choices and maps selected resource IDs' {
+        $dcrId = '/subscriptions/monitoring/resourceGroups/monitoring/providers/Microsoft.Insights/dataCollectionRules/microsoft-avdi-eastus2'
+        $dceId = '/subscriptions/monitoring/resourceGroups/monitoring/providers/Microsoft.Insights/dataCollectionEndpoints/avd-eastus2'
+        $steps = @{
+            basics = @{
+                targetResourceGroupName = 'rg-session-hosts'
+                resourceScope = @{ subscription = @{ subscriptionId = 'example'; displayName = 'Hosts' } }
+                subscriptionsApi = @{ value = @(
+                    @{ displayName = 'Hosts'; id = '/subscriptions/example'; subscriptionId = 'example' }
+                    @{ displayName = 'Monitoring'; id = '/subscriptions/monitoring'; subscriptionId = 'monitoring' }
+                ) }
+                resourceGroupsApi = @{ value = @(@{ name = 'rg-session-hosts'; location = 'westus2' }) }
+            }
+            policySettings = @{
+                platformSettings = @{
+                    enableMonitoring = $true
+                    sessionHostRegion = @{ name = 'eastus2' }
+                    monitoringSubscription = @{ displayName = 'Monitoring'; id = '/subscriptions/monitoring'; subscriptionId = 'monitoring' }
+                    dataCollectionRulesApi = @{
+                        value = @(
+                            @{ name = 'microsoft-avdi-eastus2'; location = 'eastus2'; id = $dcrId }
+                            @{ name = 'microsoft-avdi-westus2'; location = 'westus2'; id = '/example/west-dcr' }
+                            @{ name = 'custom-eastus2'; location = 'eastus2'; id = '/example/custom-dcr' }
+                        )
+                    }
+                    dataCollectionEndpointsApi = @{
+                        value = @(
+                            @{ name = 'avd-eastus2'; location = 'eastus2'; id = $dceId }
+                            @{ name = 'avd-westus2'; location = 'westus2'; id = '/example/west-dce' }
+                        )
+                    }
+                    dataCollectionRule = $dcrId
+                    dataCollectionEndpoint = $dceId
+                }
+            }
+        }
+        $platformSettings = $policySettingsStep.elements | Where-Object name -EQ 'platformSettings'
+        $subscriptionControl = $platformSettings.elements | Where-Object name -EQ 'monitoringSubscription'
+        $dcrApi = $platformSettings.elements | Where-Object name -EQ 'dataCollectionRulesApi'
+        $dceApi = $platformSettings.elements | Where-Object name -EQ 'dataCollectionEndpointsApi'
+        $dcrControl = $platformSettings.elements | Where-Object name -EQ 'dataCollectionRule'
+        $dceControl = $platformSettings.elements | Where-Object name -EQ 'dataCollectionEndpoint'
+        $regionControl = $platformSettings.elements | Where-Object name -EQ 'sessionHostRegion'
+
+        $regionControl.type | Should -Be 'Microsoft.Common.LocationSelector'
+        (Invoke-CuiExpression $regionControl.scope.subscriptionId $steps) | Should -Be 'example'
+        (Invoke-CuiExpression $subscriptionControl.defaultValue $steps) | Should -Be 'Hosts'
+        $subscriptions = @(Invoke-CuiExpression $subscriptionControl.constraints.allowedValues $steps -PortalLambdaScope)
+        @($subscriptions.value.id) | Should -Be @('/subscriptions/example', '/subscriptions/monitoring')
+        (Invoke-CuiExpression $dcrApi.condition $steps) | Should -BeTrue
+        (Invoke-CuiExpression $dceApi.condition $steps) | Should -BeTrue
+        (Invoke-CuiExpression $dcrApi.request.path $steps) | Should -Be '/subscriptions/monitoring/providers/Microsoft.Insights/dataCollectionRules?api-version=2023-03-11'
+        (Invoke-CuiExpression $dceApi.request.path $steps) | Should -Be '/subscriptions/monitoring/providers/Microsoft.Insights/dataCollectionEndpoints?api-version=2023-03-11'
+
+        $dcrChoices = @(Invoke-CuiExpression $dcrControl.constraints.allowedValues $steps -PortalLambdaScope)
+        @($dcrChoices.value) | Should -Be @($dcrId)
+        $dcrControl.defaultValue | Should -Not -BeNullOrEmpty
+        (Invoke-CuiExpression $dcrControl.defaultValue $steps) | Should -Be 'microsoft-avdi-eastus2'
+
+        $dceChoices = @(Invoke-CuiExpression $dceControl.constraints.allowedValues $steps -PortalLambdaScope)
+        @($dceChoices.value) | Should -Be @($dceId)
+        (Invoke-CuiExpression $dceControl.defaultValue $steps) | Should -Be 'avd-eastus2'
+        (Invoke-CuiExpression $form.view.outputs.parameters.dataCollectionRuleResourceId $steps) | Should -Be $dcrId
+        (Invoke-CuiExpression $form.view.outputs.parameters.dataCollectionEndpointResourceId $steps) | Should -Be $dceId
+
+        $steps.policySettings.platformSettings.enableMonitoring = $false
+        (Invoke-CuiExpression $dcrApi.condition $steps) | Should -BeFalse
+        (Invoke-CuiExpression $dceApi.condition $steps) | Should -BeFalse
+        (Invoke-CuiExpression $form.view.outputs.parameters.dataCollectionRuleResourceId $steps) | Should -Be ''
+        (Invoke-CuiExpression $form.view.outputs.parameters.dataCollectionEndpointResourceId $steps) | Should -Be ''
+    }
+
+    It 'offers no minimum and supported OS disk size dropdown choices' {
         $sizeControl = $computeStep.elements | Where-Object name -EQ 'diskSizeGB'
-        $sizeControl.constraints.required | Should -BeFalse
-        $sizeControl.defaultValue | Should -Be ''
-        '' | Should -Match $sizeControl.constraints.regex
-        foreach ($size in 1..4095) {
-            [string]$size | Should -Match $sizeControl.constraints.regex
-        }
-        foreach ($invalid in @('0', '4096', '9999', '-1', '1.5', '01', ' 256', '256 ')) {
-            $invalid | Should -Not -Match $sizeControl.constraints.regex
-        }
+        $sizeControl.type | Should -Be 'Microsoft.Common.DropDown'
+        $sizeControl.label | Should -Be 'Set OS disk size (GiB)'
+        $sizeControl.defaultValue | Should -Be 'No minimum (expand partition only)'
+        $sizeControl.constraints.required | Should -BeTrue
+        @($sizeControl.constraints.allowedValues.value) | Should -Be @(0, 128, 256, 512, 1024, 2048)
+        $sizeControl.constraints.allowedValues[0].label | Should -Be $sizeControl.defaultValue
     }
 
     It 'keeps the existing capabilities separate and all new switches disabled by default' {
@@ -162,9 +356,12 @@ Describe 'Session-host compute Portal controls' {
             $control.constraints.required | Should -BeFalse
             @($control.PSObject.Properties.Name) | Should -Not -Contain 'defaultValue'
         }
-        foreach ($name in @('diskEncryptionSet', 'availabilitySet')) {
+        $diskEncryptionSet = $computeStep.elements | Where-Object name -EQ 'diskEncryptionSet'
+        $diskEncryptionSet.type | Should -Be 'Microsoft.Common.DropDown'
+        $diskEncryptionSet.constraints.required | Should -BeTrue
+        foreach ($name in @('availabilitySet')) {
             $control = $computeStep.elements | Where-Object name -EQ $name
-            $control.type | Should -Be 'Microsoft.Solutions.ResourceSelector'
+            $control.type | Should -Be 'Microsoft.Common.DropDown'
             $control.constraints.required | Should -BeTrue
         }
     }

@@ -51,10 +51,10 @@
             {
               "name": "resourceGroupsApi",
               "type": "Microsoft.Solutions.ArmApiControl",
-              "condition": "[not(empty(steps('basics').resourceScope.subscription))]",
+              "condition": "[not(empty(steps('basics').resourceScope.subscription.subscriptionId))]",
               "request": {
                 "method": "GET",
-                "path": "[concat(steps('basics').resourceScope.subscription.id, '/resourcegroups?api-version=2024-03-01')]"
+                "path": "[concat('/subscriptions/', steps('basics').resourceScope.subscription.subscriptionId, '/resourcegroups?api-version=2024-03-01')]"
               }
             },
             {
@@ -227,28 +227,71 @@
                   "constraints": { "required": false }
                 },
                 {
-                  "name": "dataCollectionRule",
-                  "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "AVD Insights Data Collection Rule",
-                  "resourceType": "Microsoft.Insights/dataCollectionRules",
-                  "visible": "[steps('policySettings').platformSettings.enableMonitoring]",
+                  "name": "sessionHostRegion",
+                  "type": "Microsoft.Common.LocationSelector",
+                  "label": "Session Host Region",
+                  "toolTip": "Select the region of the session hosts to find matching monitoring resources.",
+                  "resourceTypes": [
+                    "Microsoft.Compute/virtualMachines"
+                  ],
                   "scope": {
-                    "subscriptionId": "[steps('basics').resourceScope.subscription.id]"
+                    "subscriptionId": "[steps('basics').resourceScope.subscription.subscriptionId]"
                   },
+                  "visible": "[equals(steps('policySettings').platformSettings.enableMonitoring, true)]"
+                },
+                {
+                  "name": "monitoringSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "AVD Monitoring Subscription",
+                  "defaultValue": "[steps('basics').resourceScope.subscription.displayName]",
+                  "toolTip": "Select the subscription containing the Data Collection Rule and Data Collection Endpoint.",
+                  "visible": "[equals(steps('policySettings').platformSettings.enableMonitoring, true)]",
                   "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":{\"displayName\":\"', sub.displayName, '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}')))]",
                     "required": true
                   }
                 },
                 {
-                  "name": "dataCollectionEndpoint",
-                  "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Data Collection Endpoint (optional)",
-                  "resourceType": "Microsoft.Insights/dataCollectionEndpoints",
-                  "visible": "[steps('policySettings').platformSettings.enableMonitoring]",
-                  "scope": {
-                    "subscriptionId": "[steps('basics').resourceScope.subscription.id]"
-                  },
+                  "name": "dataCollectionRulesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('policySettings').platformSettings.enableMonitoring, true), not(empty(steps('policySettings').platformSettings.monitoringSubscription.id)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('policySettings').platformSettings.monitoringSubscription.id, '/providers/Microsoft.Insights/dataCollectionRules?api-version=2023-03-11')]"
+                  }
+                },
+                {
+                  "name": "dataCollectionRule",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "AVD Insights Data Collection Rule",
+                  "defaultValue": "[first(map(filter(steps('policySettings').platformSettings.dataCollectionRulesApi.value, (dcr) => and(contains(dcr.name, 'avdi'), equals(dcr.location, steps('policySettings').platformSettings.sessionHostRegion.name))), (dcr) => dcr.name))]",
+                  "multiLine": true,
+                  "toolTip": "Select the existing AVD Insights Data Collection Rule. Rules are filtered to names containing 'avdi' in the session-host region.",
+                  "visible": "[equals(steps('policySettings').platformSettings.enableMonitoring, true)]",
                   "constraints": {
+                    "allowedValues": "[map(filter(steps('policySettings').platformSettings.dataCollectionRulesApi.value, (dcr) => and(contains(dcr.name, 'avdi'), equals(dcr.location, steps('policySettings').platformSettings.sessionHostRegion.name))), (dcr) => parse(concat('{\"label\":\"', dcr.name, '\",\"description\":\"Resource Group: ', first(skip(split(dcr.id, '/'), 4)), ', Location: ', dcr.location, '\",\"value\":\"', dcr.id, '\"}')))]",
+                    "required": true
+                  }
+                },
+                {
+                  "name": "dataCollectionEndpointsApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('policySettings').platformSettings.enableMonitoring, true), not(empty(steps('policySettings').platformSettings.monitoringSubscription.id)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('policySettings').platformSettings.monitoringSubscription.id, '/providers/Microsoft.Insights/dataCollectionEndpoints?api-version=2023-03-11')]"
+                  }
+                },
+                {
+                  "name": "dataCollectionEndpoint",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Data Collection Endpoint (optional)",
+                  "defaultValue": "[first(map(filter(steps('policySettings').platformSettings.dataCollectionEndpointsApi.value, (dce) => equals(dce.location, steps('policySettings').platformSettings.sessionHostRegion.name)), (dce) => dce.name))]",
+                  "multiLine": true,
+                  "toolTip": "Optionally select a Data Collection Endpoint in the session-host region.",
+                  "visible": "[equals(steps('policySettings').platformSettings.enableMonitoring, true)]",
+                  "constraints": {
+                    "allowedValues": "[map(filter(steps('policySettings').platformSettings.dataCollectionEndpointsApi.value, (dce) => equals(dce.location, steps('policySettings').platformSettings.sessionHostRegion.name)), (dce) => parse(concat('{\"label\":\"', dce.name, '\",\"description\":\"Resource Group: ', first(skip(split(dce.id, '/'), 4)), ', Location: ', dce.location, '\",\"value\":\"', dce.id, '\"}')))]",
                     "required": false
                   }
                 },
@@ -292,13 +335,24 @@
                   "constraints": { "required": false }
                 },
                 {
+                  "name": "diskEncryptionSetsApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('policySettings').computePlacement.enableDiskEncryptionSet, true), not(empty(steps('basics').resourceScope.subscription.subscriptionId)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('basics').resourceScope.subscription.subscriptionId, '/providers/Microsoft.Compute/diskEncryptionSets?api-version=2024-03-02')]"
+                  }
+                },
+                {
                   "name": "diskEncryptionSet",
-                  "type": "Microsoft.Solutions.ResourceSelector",
+                  "type": "Microsoft.Common.DropDown",
                   "label": "Disk Encryption Set",
-                  "resourceType": "Microsoft.Compute/diskEncryptionSets",
+                  "multiLine": true,
                   "visible": "[equals(steps('policySettings').computePlacement.enableDiskEncryptionSet, true)]",
-                  "scope": { "subscriptionId": "[steps('basics').resourceScope.subscription.id]" },
-                  "constraints": { "required": true },
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[map(steps('policySettings').computePlacement.diskEncryptionSetsApi.value, (des) => parse(concat('{\"label\":\"', des.name, '\",\"description\":\"Resource Group: ', first(skip(split(des.id, '/'), 4)), ', Location: ', des.location, '\",\"value\":\"', des.id, '\"}')))]"
+                  },
                   "toolTip": "Must be compatible with the target VM disks and region. Configure the set's Key Vault key permissions beforehand. Existing-disk encryption conversion remains an operator-managed maintenance task."
                 },
                 {
@@ -308,13 +362,24 @@
                   "constraints": { "required": false }
                 },
                 {
+                  "name": "availabilitySetsApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('policySettings').computePlacement.enableAvailabilitySet, true), not(empty(steps('basics').resourceScope.subscription.subscriptionId)), not(empty(steps('basics').targetResourceGroupName)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/subscriptions/', steps('basics').resourceScope.subscription.subscriptionId, '/resourceGroups/', steps('basics').targetResourceGroupName, '/providers/Microsoft.Compute/availabilitySets?api-version=2024-03-02')]"
+                  }
+                },
+                {
                   "name": "availabilitySet",
-                  "type": "Microsoft.Solutions.ResourceSelector",
+                  "type": "Microsoft.Common.DropDown",
                   "label": "Managed Availability Set",
-                  "resourceType": "Microsoft.Compute/availabilitySets",
+                  "multiLine": true,
                   "visible": "[equals(steps('policySettings').computePlacement.enableAvailabilitySet, true)]",
-                  "scope": { "subscriptionId": "[steps('basics').resourceScope.subscription.id]" },
-                  "constraints": { "required": true },
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[map(filter(steps('policySettings').computePlacement.availabilitySetsApi.value, (set) => equals(set.sku.name, 'Aligned')), (set) => parse(concat('{\"label\":\"', set.name, '\",\"description\":\"Location: ', set.location, '\",\"value\":\"', set.id, '\"}')))]"
+                  },
                   "toolTip": "Choose an Aligned set in the VM resource group and region. Availability zones cannot be combined with availability-set placement. Existing VMs cannot be moved into the set; no remediation task is created for this capability."
                 },
                 {
@@ -385,9 +450,10 @@
                 {
                   "name": "policyIdentityName",
                   "type": "Microsoft.Common.TextBox",
-                  "label": "Policy remediation identity name",
-                  "placeholder": "id-avd-policy-prod-eus2",
-                  "visible": "[or(steps('policySettings').applicationSettings.enableVmApplications, steps('policySettings').platformSettings.enableMonitoring, steps('policySettings').platformSettings.enableGuestAttestation, steps('policySettings').platformSettings.enableManagedDiskNetworkAccess, steps('policySettings').computePlacement.encryptionAtHost, steps('policySettings').computePlacement.enableDiskEncryptionSet, steps('policySettings').computePlacement.enableAcceleratedNetworking, steps('policySettings').computePlacement.enableOsDiskSizing)]",
+                  "label": "Policy identity name override (optional)",
+                  "placeholder": "Leave blank to generate",
+                  "toolTip": "Leave blank to generate the identity name using the shared FederalAVD naming convention. Enter a name only to override the generated name.",
+                  "visible": "[or(steps('policySettings').applicationSettings.enableVmApplications, steps('policySettings').platformSettings.enableMonitoring, steps('policySettings').platformSettings.enableGuestAttestation, steps('policySettings').platformSettings.enableManagedDiskNetworkAccess, steps('policySettings').computePlacement.encryptionAtHost, steps('policySettings').computePlacement.enableDiskEncryptionSet, steps('policySettings').computePlacement.enableAvailabilitySet, steps('policySettings').computePlacement.enableAcceleratedNetworking, steps('policySettings').computePlacement.enableOsDiskSizing)]",
                   "constraints": {
                     "required": false,
                     "regex": "^[A-Za-z0-9-_]{3,128}$",
@@ -423,16 +489,17 @@
         "parameters": {
           "location": "[steps('basics').resourceScope.location.name]",
           "targetResourceGroupName": "[steps('basics').targetResourceGroupName]",
+          "namingConvention": "[parse('{}')]",
           "policyIdentityName": "[steps('policySettings').remediationSettings.policyIdentityName]",
           "vmApplications": "[if(steps('policySettings').applicationSettings.enableVmApplications, steps('policySettings').applicationSettings.vmApplications, parse('[]'))]",
           "enableMonitoring": "[steps('policySettings').platformSettings.enableMonitoring]",
-          "dataCollectionRuleResourceId": "[if(steps('policySettings').platformSettings.enableMonitoring, steps('policySettings').platformSettings.dataCollectionRule.id, '')]",
-          "dataCollectionEndpointResourceId": "[if(and(steps('policySettings').platformSettings.enableMonitoring, not(empty(steps('policySettings').platformSettings.dataCollectionEndpoint))), steps('policySettings').platformSettings.dataCollectionEndpoint.id, '')]",
+          "dataCollectionRuleResourceId": "[if(steps('policySettings').platformSettings.enableMonitoring, steps('policySettings').platformSettings.dataCollectionRule, '')]",
+          "dataCollectionEndpointResourceId": "[if(and(steps('policySettings').platformSettings.enableMonitoring, not(empty(steps('policySettings').platformSettings.dataCollectionEndpoint))), steps('policySettings').platformSettings.dataCollectionEndpoint, '')]",
           "enableGuestAttestation": "[steps('policySettings').platformSettings.enableGuestAttestation]",
           "enableManagedDiskNetworkAccess": "[steps('policySettings').platformSettings.enableManagedDiskNetworkAccess]",
           "encryptionAtHost": "[steps('policySettings').computePlacement.encryptionAtHost]",
-          "diskEncryptionSetResourceId": "[if(equals(steps('policySettings').computePlacement.enableDiskEncryptionSet, true), steps('policySettings').computePlacement.diskEncryptionSet.id, '')]",
-          "availabilitySetResourceId": "[if(equals(steps('policySettings').computePlacement.enableAvailabilitySet, true), steps('policySettings').computePlacement.availabilitySet.id, '')]",
+          "diskEncryptionSetResourceId": "[if(equals(steps('policySettings').computePlacement.enableDiskEncryptionSet, true), steps('policySettings').computePlacement.diskEncryptionSet, '')]",
+          "availabilitySetResourceId": "[if(equals(steps('policySettings').computePlacement.enableAvailabilitySet, true), steps('policySettings').computePlacement.availabilitySet, '')]",
           "enableAcceleratedNetworking": "[steps('policySettings').computePlacement.enableAcceleratedNetworking]",
           "diskSizeGB": "[if(equals(steps('policySettings').computePlacement.enableOsDiskSizing, true), steps('policySettings').computePlacement.diskSizeGB, 0)]",
           "enableOsDiskExpansion": "[steps('policySettings').computePlacement.enableOsDiskSizing]",
@@ -441,7 +508,7 @@
         },
         "kind": "Subscription",
         "location": "[steps('basics').resourceScope.location.name]",
-        "subscriptionId": "[steps('basics').resourceScope.subscription.id]"
+        "subscriptionId": "[concat('/subscriptions/', steps('basics').resourceScope.subscription.subscriptionId)]"
       }
   }
 }

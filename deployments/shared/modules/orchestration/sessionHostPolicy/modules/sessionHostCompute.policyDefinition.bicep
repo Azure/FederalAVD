@@ -113,7 +113,7 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
               condition: '[greater(parameters(\'diskSizeGB\'), 0)]'
               operation: 'AddOrReplace'
               field: 'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'
-              value: '[max(parameters(\'diskSizeGB\'), int(if(empty(string(field(\'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB\'))), \'0\', string(field(\'Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB\')))))]'
+              value: '[parameters(\'diskSizeGB\')]'
             }
           ]
         }

@@ -6,10 +6,150 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "13027290485210545458"
+      "templateHash": "8354435435027956622"
     }
   },
   "definitions": {
+    "_1.namingContext": {
+      "type": "object",
+      "properties": {
+        "subscriptionId": {
+          "type": "string"
+        },
+        "resourceGroupName": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "cloud": {
+          "type": "string"
+        },
+        "namingVariant": {
+          "type": "string",
+          "nullable": true
+        }
+      },
+      "metadata": {
+        "description": "Actual target context for identifier-based naming. Globally named types hash the subscription, owning resource group and location; cloud selects the region map only. Resource groups accept an empty resourceGroupName; scope-local names do not add a hash.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+        }
+      }
+    },
+    "_1.namingConventionConfig": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "array",
+          "allowedValues": [
+            "customToken1",
+            "customToken2",
+            "environment",
+            "freeform1",
+            "freeform2",
+            "location",
+            "none",
+            "purpose",
+            "resourceType",
+            "workload"
+          ],
+          "nullable": true
+        },
+        "delimiter": {
+          "type": "string",
+          "nullable": true
+        },
+        "workload": {
+          "type": "string",
+          "nullable": true
+        },
+        "environment": {
+          "type": "string",
+          "nullable": true
+        },
+        "customToken1": {
+          "type": "string",
+          "nullable": true
+        },
+        "customToken2": {
+          "type": "string",
+          "nullable": true
+        },
+        "freeform1": {
+          "type": "string",
+          "nullable": true
+        },
+        "freeform2": {
+          "type": "string",
+          "nullable": true
+        },
+        "resourceTypeCodes": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "nullable": true
+        },
+        "locationAbbreviation": {
+          "type": "string",
+          "nullable": true
+        },
+        "cpLocationAbbreviation": {
+          "type": "string",
+          "nullable": true
+        },
+        "vmsLocationAbbreviation": {
+          "type": "string",
+          "nullable": true
+        },
+        "fslogixProfileStoragePrefix": {
+          "type": "string",
+          "nullable": true
+        },
+        "fslogixOfficeStoragePrefix": {
+          "type": "string",
+          "nullable": true
+        },
+        "imageManagementStoragePrefix": {
+          "type": "string",
+          "nullable": true
+        },
+        "keyVaultNameOverride": {
+          "type": "string",
+          "nullable": true
+        },
+        "virtualMachineNameConvOverride": {
+          "type": "string",
+          "nullable": true
+        },
+        "virtualMachineDiskNameConvOverride": {
+          "type": "string",
+          "nullable": true
+        },
+        "virtualMachineNicNameConvOverride": {
+          "type": "string",
+          "nullable": true
+        }
+      },
+      "additionalProperties": false,
+      "metadata": {
+        "description": "Shared optional convention settings. Custom tokens can appear anywhere in components; freeform1/freeform2 remain supported aliases. Explicit resource-name patterns are not reformatted.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+        }
+      }
+    },
+    "namingConventionConfig": {
+      "$ref": "#/definitions/_1.namingConventionConfig",
+      "metadata": {
+        "description": "Optional shared convention properties, including customToken1/customToken2 and their legacy freeform aliases. Partial overrides are supported; unknown properties and wrong value types are rejected.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../shared/modules/orchestration/naming/naming.bicep"
+        }
+      }
+    },
     "vmApplicationAssignmentType": {
       "type": "object",
       "properties": {
@@ -41,7 +181,655 @@
       }
     }
   },
+  "functions": [
+    {
+      "namespace": "_1",
+      "members": {
+        "applyTypeFormat": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "object",
+              "name": "rule"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(equals(parameters('rule').format, 'storage'), _1.stripSeps(parameters('value')), if(equals(parameters('rule').format, 'gallery'), replace(parameters('value'), '-', '_'), if(equals(parameters('rule').format, 'hyphen'), _1.kvSanitize(parameters('value')), if(equals(parameters('rule').format, 'literal'), parameters('value'), fail('Unsupported resource-type naming format.')))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "azureResourceTypeKey": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "resourceType"
+            },
+            {
+              "type": "string",
+              "name": "variant"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[coalesce(tryGet(variables('_1.azureResourceTypeKeys'), format('{0}|{1}', toLower(parameters('resourceType')), toLower(parameters('variant')))), fail(format('Unsupported Azure resource type or namingVariant: {0} ({1}). Use a registered official resource type without an API version. Microsoft.Web/sites requires namingVariant functionapp; Microsoft.DesktopVirtualization/applicationGroups requires Desktop or RemoteApp. Legacy naming keys are not accepted.', parameters('resourceType'), parameters('variant'))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "buildCustomName": {
+          "parameters": [
+            {
+              "type": "array",
+              "name": "components"
+            },
+            {
+              "type": "string",
+              "name": "delimiter"
+            },
+            {
+              "type": "string",
+              "name": "rtCode"
+            },
+            {
+              "type": "string",
+              "name": "component"
+            },
+            {
+              "type": "string",
+              "name": "loc"
+            },
+            {
+              "type": "string",
+              "name": "ff1"
+            },
+            {
+              "type": "string",
+              "name": "env"
+            },
+            {
+              "type": "string",
+              "name": "ff2"
+            },
+            {
+              "type": "string",
+              "name": "workload"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[join(filter(map(parameters('components'), lambda('comp', _1.resolveComponent(lambdaVariables('comp'), parameters('rtCode'), parameters('component'), parameters('loc'), parameters('ff1'), parameters('env'), parameters('ff2'), parameters('workload')))), lambda('s', not(empty(lambdaVariables('s'))))), parameters('delimiter'))]"
+          },
+          "metadata": {
+            "description": "Joins the selected component values in order, omitting empty values and unknown component names. Does not sanitize, truncate, or add uniqueness.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "canonicalNamingCloud": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "cloud"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(equals(toLower(parameters('cloud')), 'azurecloud'), 'AzureCloud', if(equals(toLower(parameters('cloud')), 'azureusgovernment'), 'AzureUSGovernment', if(startsWith(toLower(parameters('cloud')), 'us'), parameters('cloud'), fail('Identifier-based naming supports AzureCloud, AzureUSGovernment and US-prefixed air-gapped cloud environments.'))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "cnv": {
+          "parameters": [
+            {
+              "type": "array",
+              "name": "components"
+            },
+            {
+              "type": "string",
+              "name": "delimiter"
+            },
+            {
+              "type": "string",
+              "name": "rtCode"
+            },
+            {
+              "type": "string",
+              "name": "component"
+            },
+            {
+              "type": "string",
+              "name": "loc"
+            },
+            {
+              "type": "string",
+              "name": "ff1"
+            },
+            {
+              "type": "string",
+              "name": "env"
+            },
+            {
+              "type": "string",
+              "name": "ff2"
+            },
+            {
+              "type": "string",
+              "name": "workload"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[_1.buildCustomName(filter(parameters('components'), lambda('s', not(equals(lambdaVariables('s'), 'none')))), parameters('delimiter'), parameters('rtCode'), parameters('component'), parameters('loc'), parameters('ff1'), parameters('env'), parameters('ff2'), parameters('workload'))]"
+          },
+          "metadata": {
+            "description": "Builds a convention-based name after excluding none components. Uses the same argument order as buildCustomName.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "composeTypeName": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "object",
+              "name": "rule"
+            },
+            {
+              "type": "string",
+              "name": "code"
+            },
+            {
+              "type": "string",
+              "name": "region"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "type": "string",
+              "name": "unique"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[_1.formatTypeName(_1.cnv(parameters('convention').components, parameters('convention').delimiter, parameters('code'), if(empty(parameters('unique')), parameters('identifier'), format('{0}{1}{2}', parameters('identifier'), parameters('convention').delimiter, parameters('unique'))), parameters('region'), parameters('convention').freeform1, parameters('convention').environment, parameters('convention').freeform2, parameters('convention').workload), parameters('rule'))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "formatTypeName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "object",
+              "name": "rule"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(or(coalesce(tryGet(parameters('rule'), 'preserveCase'), false()), equals(parameters('rule').format, 'literal')), _1.applyTypeFormat(parameters('value'), parameters('rule')), toLower(_1.applyTypeFormat(parameters('value'), parameters('rule'))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "isNamingToken": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            }
+          ],
+          "output": {
+            "type": "bool",
+            "value": "[and(and(and(not(empty(parameters('value'))), contains('abcdefghijklmnopqrstuvwxyz0123456789', toLower(first(parameters('value'))))), contains('abcdefghijklmnopqrstuvwxyz0123456789', toLower(last(parameters('value'))))), empty(filter(map(range(0, length(parameters('value'))), lambda('i', toLower(substring(parameters('value'), lambdaVariables('i'), 1)))), lambda('character', not(contains('abcdefghijklmnopqrstuvwxyz0123456789-_.', lambdaVariables('character')))))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "kvSanitize": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "s"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[replace(replace(parameters('s'), '_', '-'), '.', '-')]"
+          },
+          "metadata": {
+            "description": "Replaces underscores and dots with hyphens for Key Vault naming. Does not truncate or validate the complete name.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "regionAbbreviation": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "region"
+            },
+            {
+              "type": "string",
+              "name": "cloud"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[variables('_1.locationDefinitions')[if(startsWith(toLower(parameters('cloud')), 'us'), 'other', parameters('cloud'))][if(startsWith(toLower(parameters('cloud')), 'us'), substring(parameters('region'), 5, max(sub(length(parameters('region')), 5), 0)), parameters('region'))].abbreviation]"
+          },
+          "metadata": {
+            "description": "Resolves the target-cloud location abbreviation. Callers apply their existing explicit location-abbreviation overrides before using this result.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "requireNamingToken": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "string",
+              "name": "label"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(_1.isNamingToken(parameters('value')), parameters('value'), fail(format('{0} must contain only ASCII letters, numbers, hyphens, underscores or dots, and start and end with a letter or number.', parameters('label'))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "resolveComponent": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "comp"
+            },
+            {
+              "type": "string",
+              "name": "rtCode"
+            },
+            {
+              "type": "string",
+              "name": "component"
+            },
+            {
+              "type": "string",
+              "name": "loc"
+            },
+            {
+              "type": "string",
+              "name": "ff1"
+            },
+            {
+              "type": "string",
+              "name": "env"
+            },
+            {
+              "type": "string",
+              "name": "ff2"
+            },
+            {
+              "type": "string",
+              "name": "workload"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(equals(parameters('comp'), 'resourceType'), parameters('rtCode'), if(equals(parameters('comp'), 'purpose'), parameters('component'), if(equals(parameters('comp'), 'location'), parameters('loc'), if(contains(createArray('freeform1', 'customToken1'), parameters('comp')), parameters('ff1'), if(equals(parameters('comp'), 'environment'), parameters('env'), if(contains(createArray('freeform2', 'customToken2'), parameters('comp')), parameters('ff2'), if(equals(parameters('comp'), 'workload'), parameters('workload'), '')))))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "resolveConvention": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            }
+          ],
+          "output": {
+            "type": "object",
+            "value": "[union(variables('_1.namingPolicy').defaults, parameters('convention'), createObject('components', map(coalesce(tryGet(parameters('convention'), 'components'), variables('_1.namingPolicy').defaults.components), lambda('component', if(equals(lambdaVariables('component'), 'customToken1'), 'freeform1', if(equals(lambdaVariables('component'), 'customToken2'), 'freeform2', lambdaVariables('component'))))), 'delimiter', coalesce(tryGet(parameters('convention'), 'delimiter'), variables('_1.namingPolicy').defaults.delimiter), 'workload', if(not(empty(coalesce(tryGet(parameters('convention'), 'workload'), ''))), parameters('convention').workload, variables('_1.namingPolicy').defaults.workload), 'freeform1', _1.resolveCustomToken(parameters('convention'), 'customToken1', 'freeform1'), 'environment', coalesce(tryGet(parameters('convention'), 'environment'), ''), 'freeform2', _1.resolveCustomToken(parameters('convention'), 'customToken2', 'freeform2'), 'resourceTypeCodes', union(variables('_1.resourceAbbreviations'), coalesce(tryGet(parameters('convention'), 'resourceTypeCodes'), createObject()))))]"
+          },
+          "metadata": {
+            "description": "Resolves shared defaults, custom-token aliases and partial abbreviation overrides. Conflicting alias values fail; explicit empty delimiters and existing default-workload behavior are preserved.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "resolveCustomToken": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "string",
+              "name": "preferred"
+            },
+            {
+              "type": "string",
+              "name": "legacy"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(and(and(not(equals(tryGet(parameters('convention'), parameters('preferred')), null())), not(equals(tryGet(parameters('convention'), parameters('legacy')), null()))), not(equals(parameters('convention')[parameters('preferred')], parameters('convention')[parameters('legacy')]))), fail(format('namingConvention.{0} and {1} are aliases and must agree when both are supplied.', parameters('preferred'), parameters('legacy'))), coalesce(coalesce(tryGet(parameters('convention'), parameters('preferred')), tryGet(parameters('convention'), parameters('legacy'))), ''))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "resolvedTypeName": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "object",
+              "name": "rule"
+            },
+            {
+              "type": "string",
+              "name": "code"
+            },
+            {
+              "type": "string",
+              "name": "region"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "type": "string",
+              "name": "unique"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[_1.validateTypeName(_1.composeTypeName(parameters('convention'), parameters('rule'), parameters('code'), parameters('region'), parameters('identifier'), parameters('unique')), parameters('rule'))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "resourceNameForType": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "string",
+              "name": "resourceType"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[_1.scopedTypeName(_1.validateConvention(_1.resolveConvention(parameters('convention')), true()), _1.azureResourceTypeKey(parameters('resourceType'), coalesce(tryGet(parameters('context'), 'namingVariant'), '')), parameters('identifier'), _1.validateNamingContext(parameters('context'), parameters('resourceType')))]"
+          },
+          "metadata": {
+            "description": "Names an official Azure resource type without an API version. Ambiguous types require context.namingVariant. Globally named types share a scope hash independent of purpose; scope-local types have no hash. Overlength names fail.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "scopedTypeName": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "string",
+              "name": "resourceType"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(not(contains(variables('_1.namingPolicy').resourceTypes, parameters('resourceType'))), fail('Unsupported identifier-based resource type. Use a resource type registered in namingPolicy.resourceTypes.'), _1.resolvedTypeName(parameters('convention'), variables('_1.namingPolicy').resourceTypes[parameters('resourceType')], _1.requireNamingToken(parameters('convention').resourceTypeCodes[parameters('resourceType')], 'Resource type abbreviation'), _1.typeLocationAbbreviation(parameters('convention'), parameters('context')), _1.requireNamingToken(parameters('identifier'), 'Add-on identifier'), if(coalesce(tryGet(variables('_1.namingPolicy').resourceTypes[parameters('resourceType')], 'globallyUnique'), false()), take(_1.scopeUnique(parameters('context')), coalesce(tryGet(variables('_1.namingPolicy').resourceTypes[parameters('resourceType')], 'uniqueLength'), variables('_1.namingPolicy').limits.defaultUniqueLength)), '')))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "scopeUnique": {
+          "parameters": [
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[uniqueString(toLower(parameters('context').subscriptionId), toLower(parameters('context').resourceGroupName), toLower(parameters('context').location))]"
+          },
+          "metadata": {
+            "description": "One stable resource-scope hash: lowercase subscription, owning resource group and full location. Cloud, purpose, resource type and naming-convention choices never participate. Callers apply their suffix budget.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "stripSeps": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "s"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[replace(replace(replace(parameters('s'), '-', ''), '_', ''), '.', '')]"
+          },
+          "metadata": {
+            "description": "Removes hyphens, underscores, and dots. Callers separately enforce case, length, uniqueness, and the remaining resource naming rules.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "typeLocationAbbreviation": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[_1.requireNamingToken(if(not(empty(coalesce(tryGet(parameters('convention'), 'locationAbbreviation'), ''))), parameters('convention').locationAbbreviation, if(not(empty(coalesce(tryGet(parameters('convention'), 'vmsLocationAbbreviation'), ''))), parameters('convention').vmsLocationAbbreviation, _1.regionAbbreviation(toLower(parameters('context').location), parameters('context').cloud))), 'Location abbreviation')]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "validateConvention": {
+          "parameters": [
+            {
+              "type": "object",
+              "name": "convention"
+            },
+            {
+              "type": "bool",
+              "name": "requirePurpose"
+            }
+          ],
+          "output": {
+            "type": "object",
+            "value": "[if(or(and(parameters('requirePurpose'), not(equals(length(filter(parameters('convention').components, lambda('component', equals(lambdaVariables('component'), 'purpose')))), 1))), greater(length(filter(parameters('convention').components, lambda('component', equals(lambdaVariables('component'), 'purpose')))), 1)), fail('Naming requires exactly one purpose component for resources with a purpose.'), if(empty(filter(parameters('convention').components, lambda('component', not(equals(lambdaVariables('component'), 'none'))))), fail('Naming requires at least one non-none component.'), if(not(empty(filter(parameters('convention').components, lambda('component', not(contains(createArray('resourceType', 'purpose', 'location', 'workload', 'environment', 'freeform1', 'freeform2', 'none'), lambdaVariables('component'))))))), fail('Naming contains an unsupported naming-convention component.'), if(or(greater(length(parameters('convention').delimiter), 3), not(empty(filter(map(range(0, length(parameters('convention').delimiter)), lambda('i', substring(parameters('convention').delimiter, lambdaVariables('i'), 1))), lambda('character', not(contains('-_.', lambdaVariables('character')))))))), fail('Naming delimiter must be empty or contain at most three hyphens, underscores or dots.'), if(not(empty(filter(createArray('workload', 'environment', 'freeform1', 'freeform2'), lambda('component', and(and(contains(parameters('convention').components, lambdaVariables('component')), not(empty(parameters('convention')[lambdaVariables('component')]))), not(_1.isNamingToken(parameters('convention')[lambdaVariables('component')]))))))), fail('Selected naming-convention values must contain only ASCII letters, numbers, hyphens, underscores or dots, and start and end with a letter or number.'), parameters('convention'))))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "validateNamingContext": {
+          "parameters": [
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            },
+            {
+              "type": "string",
+              "name": "resourceType"
+            }
+          ],
+          "output": {
+            "$ref": "#/definitions/_1.namingContext",
+            "value": "[if(or(or(not(empty(filter(createArray(parameters('context').subscriptionId, parameters('context').location, parameters('context').cloud), lambda('value', or(empty(trim(lambdaVariables('value'))), not(equals(lambdaVariables('value'), trim(lambdaVariables('value'))))))))), not(equals(parameters('context').resourceGroupName, trim(parameters('context').resourceGroupName)))), and(empty(parameters('context').resourceGroupName), not(equals(toLower(parameters('resourceType')), 'microsoft.resources/resourcegroups')))), fail('Naming context requires subscriptionId, location and cloud without surrounding whitespace, plus resourceGroupName for resources below subscription scope.'), union(parameters('context'), createObject('cloud', _1.canonicalNamingCloud(parameters('context').cloud))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "validateTypeName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            },
+            {
+              "type": "object",
+              "name": "rule"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[if(coalesce(tryGet(parameters('rule'), 'fragment'), false()), parameters('name'), if(empty(parameters('name')), fail('Generated name must not be empty.'), if(greater(length(parameters('name')), parameters('rule').lengthLimit), fail(format('Generated name exceeds the {0}-character limit. Shorten the identifier or naming-convention values.', parameters('rule').lengthLimit)), if(and(coalesce(tryGet(parameters('rule'), 'startWithLetter'), false()), not(contains('abcdefghijklmnopqrstuvwxyz', toLower(first(parameters('name')))))), fail('This resource type requires a name starting with a letter. Change the first selected component.'), if(and(coalesce(tryGet(parameters('rule'), 'noConsecutiveHyphens'), false()), contains(parameters('name'), '--')), fail('This resource type does not allow consecutive hyphens. Change the identifier, delimiter or selected values.'), parameters('name'))))))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        }
+      }
+    },
+    {
+      "namespace": "__bicep",
+      "members": {
+        "resourceNameForType": {
+          "parameters": [
+            {
+              "$ref": "#/definitions/namingConventionConfig",
+              "name": "convention"
+            },
+            {
+              "type": "string",
+              "name": "resourceType"
+            },
+            {
+              "type": "string",
+              "name": "identifier"
+            },
+            {
+              "$ref": "#/definitions/_1.namingContext",
+              "name": "context"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[_1.resourceNameForType(parameters('convention'), parameters('resourceType'), parameters('identifier'), parameters('context'))]"
+          },
+          "metadata": {
+            "description": "Names an official Azure resource type without an API version. Ambiguous types require context.namingVariant. Retains the complete identifier and fails on overlength names.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/naming/naming.bicep"
+            }
+          }
+        }
+      }
+    }
+  ],
   "parameters": {
+    "namingConvention": {
+      "$ref": "#/definitions/namingConventionConfig",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Optional. Shared FederalAVD naming convention used to generate resource names."
+      }
+    },
     "location": {
       "type": "string",
       "metadata": {
@@ -58,7 +846,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Name of the user-assigned identity used for Azure Policy remediation. A deterministic name is generated when empty."
+        "description": "Optional override. Leave empty to generate the identity name using namingConvention."
       }
     },
     "vmApplications": {
@@ -170,7 +958,870 @@
     "atLeastOneCapabilityEnabled": "[if(or(or(or(or(or(or(or(or(or(not(empty(parameters('vmApplications'))), parameters('enableMonitoring')), parameters('enableGuestAttestation')), parameters('enableManagedDiskNetworkAccess')), parameters('encryptionAtHost')), not(empty(parameters('diskEncryptionSetResourceId')))), not(empty(parameters('availabilitySetResourceId')))), parameters('enableAcceleratedNetworking')), greater(parameters('diskSizeGB'), 0)), parameters('enableOsDiskExpansion')), true(), fail('Select at least one policy capability: VM Applications, monitoring, Guest Attestation, managed-disk isolation, encryption at host, Disk Encryption Set, Availability Set, accelerated networking, or OS disk sizing.'))]",
     "monitoringConfigurationIsValid": "[if(or(not(parameters('enableMonitoring')), not(empty(parameters('dataCollectionRuleResourceId')))), true(), fail('dataCollectionRuleResourceId is required when enableMonitoring is true.'))]",
     "ownershipTagName": "FederalAVD-SessionHostPolicy-Owner",
-    "resolvedPolicyIdentityName": "[if(empty(parameters('policyIdentityName')), take(format('{0}-policy-remediation', parameters('targetResourceGroupName')), 128), parameters('policyIdentityName'))]"
+    "policyIdentityNamingContext": {
+      "subscriptionId": "[subscription().subscriptionId]",
+      "resourceGroupName": "[parameters('targetResourceGroupName')]",
+      "location": "[parameters('location')]",
+      "cloud": "[environment().name]"
+    },
+    "generatedPolicyIdentityName": "[__bicep.resourceNameForType(parameters('namingConvention'), 'Microsoft.ManagedIdentity/userAssignedIdentities', 'session-host-policy-remediation', variables('policyIdentityNamingContext'))]",
+    "resolvedPolicyIdentityName": "[if(not(empty(parameters('policyIdentityName'))), parameters('policyIdentityName'), variables('generatedPolicyIdentityName'))]",
+    "_1._2": {
+      "applicationInsights": "appi",
+      "appServicePlans": "asp",
+      "automationAccounts": "aa",
+      "availabilitySets": "as",
+      "computeGalleries": "gal",
+      "dataCollectionEndpoints": "dce",
+      "dataCollectionRules": "dcr",
+      "desktopApplicationGroups": "vddag",
+      "diskAccesses": "da",
+      "remoteApplicationGroups": "vdrag",
+      "diskEncryptionSets": "des",
+      "functionApps": "fa",
+      "hostPools": "vdpool",
+      "keyVaults": "kv",
+      "logAnalyticsWorkspaces": "law",
+      "natGateways": "ng",
+      "netAppAccounts": "naa",
+      "netAppCapacityPools": "nacp",
+      "networkInterfaces": "nic",
+      "networkSecurityGroups": "nsg",
+      "osdisks": "disk",
+      "privateEndpoints": "pe",
+      "privateLinkScopes": "pls",
+      "publicIPAddresses": "pip",
+      "recoveryServicesVaults": "rsv",
+      "resourceGroups": "rg",
+      "routeTables": "rt",
+      "scalingPlans": "vdscaling",
+      "storageAccounts": "sa",
+      "templateSpecs": "ts",
+      "userAssignedIdentities": "uai",
+      "virtualMachines": "vm",
+      "virtualNetworks": "vnet",
+      "subnets": "snet",
+      "workbooks": "wb",
+      "workspaces": "vdws",
+      "imageDefinitions": "vmid"
+    },
+    "_1._3": {
+      "AzureCloud": {
+        "australiacentral": {
+          "abbreviation": "auc",
+          "recoveryServicesGeo": "acl"
+        },
+        "australiacentral2": {
+          "abbreviation": "auc2",
+          "recoveryServicesGeo": "acl2"
+        },
+        "australiaeast": {
+          "abbreviation": "aue",
+          "recoveryServicesGeo": "ae"
+        },
+        "australiasoutheast": {
+          "abbreviation": "ause",
+          "recoveryServicesGeo": "ase"
+        },
+        "brazilsouth": {
+          "abbreviation": "brs",
+          "recoveryServicesGeo": "brs"
+        },
+        "brazilsoutheast": {
+          "abbreviation": "brse",
+          "recoveryServicesGeo": "bse"
+        },
+        "canadacentral": {
+          "abbreviation": "cac",
+          "recoveryServicesGeo": "cnc"
+        },
+        "canadaeast": {
+          "abbreviation": "cae",
+          "recoveryServicesGeo": "cne"
+        },
+        "centralindia": {
+          "abbreviation": "inc",
+          "recoveryServicesGeo": "inc"
+        },
+        "centralus": {
+          "abbreviation": "usc",
+          "recoveryServicesGeo": "cus"
+        },
+        "eastasia": {
+          "abbreviation": "ase",
+          "recoveryServicesGeo": "ea"
+        },
+        "eastus": {
+          "abbreviation": "use",
+          "recoveryServicesGeo": "eus"
+        },
+        "eastus2": {
+          "abbreviation": "use2",
+          "recoveryServicesGeo": "eus2"
+        },
+        "francecentral": {
+          "abbreviation": "frc",
+          "recoveryServicesGeo": "frc"
+        },
+        "francesouth": {
+          "abbreviation": "frs",
+          "recoveryServicesGeo": "frs"
+        },
+        "germanynorth": {
+          "abbreviation": "den",
+          "recoveryServicesGeo": "gn"
+        },
+        "germanywestcentral": {
+          "abbreviation": "dewc",
+          "recoveryServicesGeo": "gwc"
+        },
+        "israelcentral": {
+          "abbreviation": "ilc",
+          "recoveryServicesGeo": "ilc"
+        },
+        "italynorth": {
+          "abbreviation": "itn",
+          "recoveryServicesGeo": "itn"
+        },
+        "japaneast": {
+          "abbreviation": "jpe",
+          "recoveryServicesGeo": "jpe"
+        },
+        "japanwest": {
+          "abbreviation": "jpw",
+          "recoveryServicesGeo": "jpw"
+        },
+        "jioindiacentral": {
+          "abbreviation": "injc",
+          "recoveryServicesGeo": "jic"
+        },
+        "jioindiawest": {
+          "abbreviation": "injw",
+          "recoveryServicesGeo": "jiw"
+        },
+        "koreacentral": {
+          "abbreviation": "krc",
+          "recoveryServicesGeo": "krc"
+        },
+        "koreasouth": {
+          "abbreviation": "krs",
+          "recoveryServicesGeo": "krs"
+        },
+        "northcentralus": {
+          "abbreviation": "usnc",
+          "recoveryServicesGeo": "ncus"
+        },
+        "northeurope": {
+          "abbreviation": "eun",
+          "recoveryServicesGeo": "ne"
+        },
+        "norwayeast": {
+          "abbreviation": "noe",
+          "recoveryServicesGeo": "nwe"
+        },
+        "norwaywest": {
+          "abbreviation": "now",
+          "recoveryServicesGeo": "nww"
+        },
+        "polandcentral": {
+          "abbreviation": "plc",
+          "recoveryServicesGeo": "plc"
+        },
+        "qatarcentral": {
+          "abbreviation": "qac",
+          "recoveryServicesGeo": "qac"
+        },
+        "southafricanorth": {
+          "abbreviation": "zan",
+          "recoveryServicesGeo": "san"
+        },
+        "southafricawest": {
+          "abbreviation": "zaw",
+          "recoveryServicesGeo": "saw"
+        },
+        "southcentralus": {
+          "abbreviation": "ussc",
+          "recoveryServicesGeo": "scus"
+        },
+        "southeastasia": {
+          "abbreviation": "asse",
+          "recoveryServicesGeo": "sea"
+        },
+        "southindia": {
+          "abbreviation": "ins",
+          "recoveryServicesGeo": "ins"
+        },
+        "swedencentral": {
+          "abbreviation": "sec",
+          "recoveryServicesGeo": "sdc"
+        },
+        "switzerlandnorth": {
+          "abbreviation": "chn",
+          "recoveryServicesGeo": "szn"
+        },
+        "switzerlandwest": {
+          "abbreviation": "chw",
+          "recoveryServicesGeo": "szw"
+        },
+        "uaecentral": {
+          "abbreviation": "aec",
+          "recoveryServicesGeo": "uac"
+        },
+        "uaenorth": {
+          "abbreviation": "aen",
+          "recoveryServicesGeo": "uan"
+        },
+        "uksouth": {
+          "abbreviation": "uks",
+          "recoveryServicesGeo": "uks"
+        },
+        "ukwest": {
+          "abbreviation": "ukw",
+          "recoveryServicesGeo": "ukw"
+        },
+        "westcentralus": {
+          "abbreviation": "uswc",
+          "recoveryServicesGeo": "wcus"
+        },
+        "westeurope": {
+          "abbreviation": "euw",
+          "recoveryServicesGeo": "we"
+        },
+        "westindia": {
+          "abbreviation": "inw",
+          "recoveryServicesGeo": "inw"
+        },
+        "westus": {
+          "abbreviation": "usw",
+          "recoveryServicesGeo": "wus"
+        },
+        "westus2": {
+          "abbreviation": "usw2",
+          "recoveryServicesGeo": "wus2"
+        },
+        "westus3": {
+          "abbreviation": "usw3",
+          "recoveryServicesGeo": "wus3"
+        }
+      },
+      "AzureUSGovernment": {
+        "usdodcentral": {
+          "abbreviation": "dodc",
+          "recoveryServicesGeo": "udc"
+        },
+        "usdodeast": {
+          "abbreviation": "dode",
+          "recoveryServicesGeo": "ude"
+        },
+        "usgovarizona": {
+          "abbreviation": "az",
+          "recoveryServicesGeo": "uga"
+        },
+        "usgovtexas": {
+          "abbreviation": "tx",
+          "recoveryServicesGeo": "ugt"
+        },
+        "usgovvirginia": {
+          "abbreviation": "va",
+          "recoveryServicesGeo": "ugv"
+        }
+      },
+      "other": {
+        "north": {
+          "abbreviation": "no"
+        },
+        "east": {
+          "abbreviation": "ea"
+        },
+        "south": {
+          "abbreviation": "so"
+        },
+        "west": {
+          "abbreviation": "we"
+        },
+        "central": {
+          "abbreviation": "ce"
+        },
+        "northcentral": {
+          "abbreviation": "noce"
+        },
+        "eastcentral": {
+          "abbreviation": "wece"
+        },
+        "southcentral": {
+          "abbreviation": "soce"
+        },
+        "westcentral": {
+          "abbreviation": "wece"
+        }
+      }
+    },
+    "_1.azureResourceTypeKeys": "[toObject(items(variables('_1.namingPolicy').resourceTypes), lambda('rule', format('{0}|{1}', toLower(lambdaVariables('rule').value.azureResourceType), toLower(coalesce(tryGet(lambdaVariables('rule').value, 'namingVariant'), '')))), lambda('rule', lambdaVariables('rule').key))]",
+    "_1.locationDefinitions": "[variables('_1._3')]",
+    "_1.namingPolicy": {
+      "defaults": {
+        "components": [
+          "resourceType",
+          "workload",
+          "purpose",
+          "location"
+        ],
+        "delimiter": "-",
+        "workload": "avd"
+      },
+      "identifiers": {
+        "imageManagement": "image-management",
+        "sessionHostReplacer": "shr",
+        "sharedFslogix": "fslogix"
+      },
+      "limits": {
+        "deploymentVm": 15,
+        "fslogixProfileStoragePrefix": 13,
+        "uniqueSuffix": 6,
+        "defaultUniqueLength": 6,
+        "imageManagementStoragePrefix": 5,
+        "imageManagementStorageLocation": 4
+      },
+      "resourceTypes": {
+        "functionApps": {
+          "azureResourceType": "Microsoft.Web/sites",
+          "namingVariant": "functionapp",
+          "lengthLimit": 60,
+          "format": "hyphen",
+          "globallyUnique": true
+        },
+        "storageAccounts": {
+          "azureResourceType": "Microsoft.Storage/storageAccounts",
+          "lengthLimit": 24,
+          "format": "storage",
+          "globallyUnique": true
+        },
+        "applicationInsights": {
+          "azureResourceType": "Microsoft.Insights/components",
+          "lengthLimit": 260,
+          "format": "hyphen"
+        },
+        "appServicePlans": {
+          "azureResourceType": "Microsoft.Web/serverfarms",
+          "lengthLimit": 60,
+          "format": "hyphen"
+        },
+        "userAssignedIdentities": {
+          "azureResourceType": "Microsoft.ManagedIdentity/userAssignedIdentities",
+          "lengthLimit": 128,
+          "format": "hyphen"
+        },
+        "automationAccounts": {
+          "azureResourceType": "Microsoft.Automation/automationAccounts",
+          "lengthLimit": 50,
+          "format": "hyphen",
+          "startWithLetter": true
+        },
+        "availabilitySets": {
+          "azureResourceType": "Microsoft.Compute/availabilitySets",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "computeGalleries": {
+          "azureResourceType": "Microsoft.Compute/galleries",
+          "lengthLimit": 80,
+          "format": "gallery"
+        },
+        "dataCollectionEndpoints": {
+          "azureResourceType": "Microsoft.Insights/dataCollectionEndpoints",
+          "lengthLimit": 44,
+          "format": "hyphen"
+        },
+        "dataCollectionRules": {
+          "azureResourceType": "Microsoft.Insights/dataCollectionRules",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "desktopApplicationGroups": {
+          "azureResourceType": "Microsoft.DesktopVirtualization/applicationGroups",
+          "namingVariant": "Desktop",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "remoteApplicationGroups": {
+          "azureResourceType": "Microsoft.DesktopVirtualization/applicationGroups",
+          "namingVariant": "RemoteApp",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "diskAccesses": {
+          "azureResourceType": "Microsoft.Compute/diskAccesses",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "diskEncryptionSets": {
+          "azureResourceType": "Microsoft.Compute/diskEncryptionSets",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "hostPools": {
+          "azureResourceType": "Microsoft.DesktopVirtualization/hostPools",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "keyVaults": {
+          "azureResourceType": "Microsoft.KeyVault/vaults",
+          "lengthLimit": 24,
+          "format": "hyphen",
+          "globallyUnique": true,
+          "uniqueLength": 6,
+          "startWithLetter": true,
+          "noConsecutiveHyphens": true
+        },
+        "logAnalyticsWorkspaces": {
+          "azureResourceType": "Microsoft.OperationalInsights/workspaces",
+          "lengthLimit": 63,
+          "format": "hyphen"
+        },
+        "natGateways": {
+          "azureResourceType": "Microsoft.Network/natGateways",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "netAppAccounts": {
+          "azureResourceType": "Microsoft.NetApp/netAppAccounts",
+          "lengthLimit": 128,
+          "format": "hyphen"
+        },
+        "netAppCapacityPools": {
+          "azureResourceType": "Microsoft.NetApp/netAppAccounts/capacityPools",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "networkInterfaces": {
+          "azureResourceType": "Microsoft.Network/networkInterfaces",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "networkSecurityGroups": {
+          "azureResourceType": "Microsoft.Network/networkSecurityGroups",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "osdisks": {
+          "azureResourceType": "Microsoft.Compute/disks",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "privateEndpoints": {
+          "azureResourceType": "Microsoft.Network/privateEndpoints",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "privateLinkScopes": {
+          "azureResourceType": "Microsoft.Insights/privateLinkScopes",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "publicIPAddresses": {
+          "azureResourceType": "Microsoft.Network/publicIPAddresses",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "recoveryServicesVaults": {
+          "azureResourceType": "Microsoft.RecoveryServices/vaults",
+          "lengthLimit": 50,
+          "format": "hyphen",
+          "startWithLetter": true
+        },
+        "resourceGroups": {
+          "azureResourceType": "Microsoft.Resources/resourceGroups",
+          "lengthLimit": 90,
+          "format": "hyphen"
+        },
+        "routeTables": {
+          "azureResourceType": "Microsoft.Network/routeTables",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "scalingPlans": {
+          "azureResourceType": "Microsoft.DesktopVirtualization/scalingPlans",
+          "lengthLimit": 63,
+          "format": "hyphen"
+        },
+        "templateSpecs": {
+          "azureResourceType": "Microsoft.Resources/templateSpecs",
+          "lengthLimit": 90,
+          "format": "hyphen"
+        },
+        "virtualMachines": {
+          "azureResourceType": "Microsoft.Compute/virtualMachines",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "virtualNetworks": {
+          "azureResourceType": "Microsoft.Network/virtualNetworks",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "subnets": {
+          "azureResourceType": "Microsoft.Network/virtualNetworks/subnets",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        },
+        "workspaces": {
+          "azureResourceType": "Microsoft.DesktopVirtualization/workspaces",
+          "lengthLimit": 64,
+          "format": "hyphen"
+        },
+        "imageDefinitions": {
+          "azureResourceType": "Microsoft.Compute/galleries/images",
+          "lengthLimit": 80,
+          "format": "hyphen"
+        }
+      },
+      "resources": {
+        "operationsResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "operations"
+          ]
+        },
+        "monitoringResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "monitoring"
+          ]
+        },
+        "controlPlaneResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "control",
+            "plane"
+          ]
+        },
+        "globalFeedResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "global",
+            "feed"
+          ]
+        },
+        "globalFeedWorkspace": {
+          "type": "workspaces",
+          "purpose": [
+            "global",
+            "feed"
+          ]
+        },
+        "workspace": {
+          "type": "workspaces",
+          "purpose": []
+        },
+        "hostWorkspace": {
+          "type": "workspaces",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "deploymentResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "{identifier}",
+            "deployment"
+          ]
+        },
+        "deploymentVm": {
+          "type": "",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "consolidatedResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "hostsResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "{identifier}",
+            "hosts"
+          ]
+        },
+        "storageResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "{identifier}",
+            "storage"
+          ]
+        },
+        "secretsKeyVault": {
+          "type": "keyVaults",
+          "purpose": [
+            "sec",
+            "{unique}"
+          ]
+        },
+        "encryptionKeyVault": {
+          "type": "keyVaults",
+          "purpose": [
+            "enc",
+            "{unique}"
+          ]
+        },
+        "dataCollectionEndpoint": {
+          "type": "dataCollectionEndpoints",
+          "purpose": []
+        },
+        "logAnalyticsWorkspace": {
+          "type": "logAnalyticsWorkspaces",
+          "purpose": []
+        },
+        "hostPool": {
+          "type": "hostPools",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "desktopApplicationGroup": {
+          "type": "desktopApplicationGroups",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "scalingPlan": {
+          "type": "scalingPlans",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "vmBackupVault": {
+          "type": "recoveryServicesVaults",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "filesBackupVault": {
+          "type": "recoveryServicesVaults",
+          "purpose": [
+            "files"
+          ]
+        },
+        "identityPattern": {
+          "type": "userAssignedIdentities",
+          "purpose": [
+            "{identifier}",
+            "TOKEN"
+          ]
+        },
+        "availabilitySet": {
+          "type": "availabilitySets",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "diskAccess": {
+          "type": "diskAccesses",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "diskEncryptionSetPattern": {
+          "type": "diskEncryptionSets",
+          "purpose": [
+            "{identifier}",
+            "TOKEN"
+          ]
+        },
+        "netAppAccount": {
+          "type": "netAppAccounts",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "netAppCapacityPool": {
+          "type": "netAppCapacityPools",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "imageManagementResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "imageGallery": {
+          "type": "computeGalleries",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "imageBlobIdentity": {
+          "type": "userAssignedIdentities",
+          "purpose": [
+            "{identifier}-blob-access"
+          ]
+        },
+        "imageStorageEncryptionIdentity": {
+          "type": "userAssignedIdentities",
+          "purpose": [
+            "{identifier}-storage-cmk"
+          ]
+        },
+        "imageBuildResourceGroup": {
+          "type": "resourceGroups",
+          "purpose": [
+            "image-builds"
+          ]
+        },
+        "imageGalleryCustomerKeys": {
+          "type": "diskEncryptionSets",
+          "purpose": [
+            "{identifier}-customer-keys"
+          ]
+        },
+        "imageGalleryDoubleEncryptionKeys": {
+          "type": "diskEncryptionSets",
+          "purpose": [
+            "{identifier}-platform-and-customer-keys"
+          ]
+        },
+        "imageGalleryConfidentialKeys": {
+          "type": "diskEncryptionSets",
+          "purpose": [
+            "{identifier}-confidential-vm"
+          ]
+        },
+        "networkNatGateway": {
+          "type": "natGateways",
+          "purpose": []
+        },
+        "networkPublicIP": {
+          "type": "publicIPAddresses",
+          "purpose": []
+        },
+        "networkRouteTable": {
+          "type": "routeTables",
+          "purpose": []
+        },
+        "networkSecurityGroup": {
+          "type": "networkSecurityGroups",
+          "purpose": []
+        },
+        "pocVirtualNetwork": {
+          "type": "virtualNetworks",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "pocHostsSubnet": {
+          "type": "subnets",
+          "purpose": [
+            "{identifier}",
+            "hosts"
+          ]
+        },
+        "pocNatGateway": {
+          "type": "natGateways",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "pocPublicIP": {
+          "type": "publicIPAddresses",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "pocSecurityGroup": {
+          "type": "networkSecurityGroups",
+          "purpose": [
+            "{identifier}"
+          ]
+        },
+        "alertsAutomation": {
+          "type": "automationAccounts",
+          "purpose": [
+            "alerts"
+          ]
+        },
+        "quotaAutomation": {
+          "type": "automationAccounts",
+          "purpose": [
+            "sqm",
+            "{identifier}"
+          ],
+          "omitWorkload": true,
+          "omitEmptyPurposeParts": true
+        },
+        "routesAutomation": {
+          "type": "automationAccounts",
+          "purpose": [
+            "urt",
+            "{unique}"
+          ],
+          "omitWorkload": true
+        }
+      },
+      "patterns": {
+        "virtualMachine": "SHNAME",
+        "osDisk": "[variables('_1.osDiskNamePattern')]",
+        "nic": "SHNAME-nic",
+        "standaloneAvailabilitySet": "avset-##",
+        "privateEndpointFirst": "{privateEndpoints}-RESOURCE-SUBRESOURCE-VNETID",
+        "privateEndpointLast": "RESOURCE-SUBRESOURCE-VNETID-{privateEndpoints}",
+        "privateEndpointNicFirst": "{networkInterfaces}-{endpoint}",
+        "privateEndpointNicLast": "{endpoint}-{networkInterfaces}",
+        "deploymentDisk": "{vm}-{osdisks}",
+        "deploymentNic": "{vm}-{networkInterfaces}",
+        "availabilitySet": "{name}{delimiter}##",
+        "policyIdentityPurpose": "policy{delimiter}remediation",
+        "deploymentIdentityPurpose": "deployment",
+        "monitorIdentityPurpose": "ama",
+        "confidentialDiskPurpose": "confvm{delimiter}customer{delimiter}keys",
+        "customerDiskPurpose": "customer{delimiter}keys",
+        "doubleEncryptionDiskPurpose": "platform{delimiter}and{delimiter}customer{delimiter}keys",
+        "fslogixProfileStoragePrefix": "fslpc{unique}",
+        "fslogixOfficeStoragePrefix": "fsloc{unique}",
+        "fslogixKey": "{identifier}-{storagePrefix}##-cmk",
+        "vmKey": "{identifier}-vm-cmk",
+        "confidentialVmKey": "{identifier}-cvm-cmk",
+        "recoveryServicesKey": "{identifier}-rsv-cmk",
+        "imageStorageKey": "{identifier}-storage-cmk",
+        "storageCmkKey": "{identifier}-storage-cmk",
+        "imageGalleryKey": "{identifier}-gallery-cmk",
+        "imageGalleryConfidentialKey": "{identifier}-gallery-cvm-cmk",
+        "imageStorageFirst": "{storageAccounts}{purpose}{unique}{location}",
+        "imageStorageLast": "{purpose}{unique}{location}{storageAccounts}",
+        "imageStorageCustomPrefix": "{prefix}{purpose}{unique}{location}",
+        "imageBuildResourceGroup": "{resourceGroups}-{prefix}{workload}-image-builds-{location}-{timestamp}-{unique}",
+        "imageBuildCustomResourceGroup": "{name}-{timestamp}-{unique}",
+        "imageBuildVm": "{prefix}img-{unique}",
+        "imageBuildOrchestrationVm": "{prefix}orc-{unique}",
+        "deploymentPrefix": "{prefix}-",
+        "imageDefinition": "{imageDefinitions}-{publisher}-{offer}-{sku}"
+      },
+      "imageStoragePurposes": {
+        "artifacts": "imgassets",
+        "logs": "imglogs"
+      },
+      "templateSpecs": {
+        "sharedServices": "shared-services",
+        "networking": "networking",
+        "imageBuild": "custom-image",
+        "hostPool": "hostpool",
+        "hostPoolPoc": "hostpool-poc",
+        "automatedHostPool": "automated-hostpool",
+        "runCommandsOnVms": "run-commands-on-vms",
+        "updateStorageAccountKeyOnSessionHosts": "update-storage-account-key-on-session-hosts",
+        "fslogixStorage": "fslogix-storage",
+        "fslogixProfileManagement": "fslogix-profile-management",
+        "storageQuotaManager": "storage-quota-manager",
+        "sessionHostReplacer": "session-host-replacer",
+        "sessionHosts": "session-hosts",
+        "sessionHostPolicy": "session-host-policy"
+      }
+    },
+    "_1.osDiskNamePattern": "SHNAME-osdisk",
+    "_1.resourceAbbreviations": "[variables('_1._2')]"
   },
   "resources": {
     "targetResourceGroup": {
@@ -4385,7 +6036,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "17652772061311586603"
+              "templateHash": "12999593485972042086"
             },
             "name": "Session host creation settings policy orchestration",
             "description": "Composes session-host compute, placement, network, and disk policies."
@@ -4603,7 +6254,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "2171520173681290187"
+                      "templateHash": "9569463408509514865"
                     },
                     "name": "Session host compute policy definition",
                     "description": "Defines VM Encryption at Host and grow-only OS disk sizing policy."
@@ -4734,7 +6385,7 @@
                                   "condition": "[[greater(parameters('diskSizeGB'), 0)]",
                                   "operation": "AddOrReplace",
                                   "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB",
-                                  "value": "[[max(parameters('diskSizeGB'), int(if(empty(string(field('Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'))), '0', string(field('Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB')))))]"
+                                  "value": "[[parameters('diskSizeGB')]"
                                 }
                               ]
                             }

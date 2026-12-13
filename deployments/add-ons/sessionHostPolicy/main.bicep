@@ -1,6 +1,10 @@
 targetScope = 'subscription'
 
+import { namingConventionConfig, resourceNameForType } from '../../shared/modules/orchestration/naming/naming.bicep'
 import { vmApplicationAssignmentType } from '../../shared/modules/orchestration/sessionHostPolicy/vmApplicationTypes.bicep'
+
+@description('Optional. Shared FederalAVD naming convention used to generate resource names.')
+param namingConvention namingConventionConfig = {}
 
 @description('Required. Azure region for the policy assignment managed identity.')
 param location string
@@ -8,7 +12,7 @@ param location string
 @description('Required. Dedicated resource group containing the session host VMs to govern. Every VM in this resource group is in scope.')
 param targetResourceGroupName string
 
-@description('Optional. Name of the user-assigned identity used for Azure Policy remediation. A deterministic name is generated when empty.')
+@description('Optional override. Leave empty to generate the identity name using namingConvention.')
 param policyIdentityName string = ''
 
 @maxLength(25)
@@ -72,9 +76,19 @@ var existingOwnerId = targetResourceGroup.tags[?ownershipTagName] ?? ''
 var ownershipIsValid = empty(existingOwnerId) || existingOwnerId == ownerId
   ? true
   : fail('The target resource group is already managed by session-host policy owner "${existingOwnerId}". Use that ownerId or remove the existing policy deployment before assigning a new owner.')
-var resolvedPolicyIdentityName = empty(policyIdentityName)
-  ? take('${targetResourceGroupName}-policy-remediation', 128)
-  : policyIdentityName
+var policyIdentityNamingContext = {
+  subscriptionId: subscription().subscriptionId
+  resourceGroupName: targetResourceGroupName
+  location: location
+  cloud: environment().name
+}
+var generatedPolicyIdentityName = resourceNameForType(
+  namingConvention,
+  'Microsoft.ManagedIdentity/userAssignedIdentities',
+  'session-host-policy-remediation',
+  policyIdentityNamingContext
+)
+var resolvedPolicyIdentityName = !empty(policyIdentityName) ? policyIdentityName : generatedPolicyIdentityName
 
 module policyOwnershipTag '../../shared/modules/resourceModules/resources/resourceGroups/deploy.bicep' = {
   params: {
