@@ -39,10 +39,7 @@ The add-on creates a user-assigned policy identity in the target resource group 
 assignments and enforcement; the selected policy identity region controls its Azure region. Its name
 is generated with the shared FederalAVD naming convention by default. Pass `namingConvention` to
 use a custom shared convention, or set `policyIdentityName` to override the generated name. The
-identity is required for policy assignments and enforcement. The add-on does not create
-remediation tasks for existing resources. When upgrading from the earlier resource-group-based
-generated name, incremental deployment leaves the old identity in place; remove it only after
-confirming no assignments still reference it.
+identity is required for policy assignments and enforcement.
 
 The VM Application assignment owns the complete ordered
 `Microsoft.Compute/virtualMachines/applicationProfile.galleryApplications` array. Do not manage
@@ -68,11 +65,9 @@ version.
 
 Publishing a version does not change the policy assignment. New or updated VMs receive the policy
 through Azure Policy `Modify`. Existing noncompliant VMs change only after an intentional VM update
-or remediation.
-
-The add-on does not create remediation tasks. Existing tasks are not removed or cancelled. Policy
-evaluation, extension deployment, associations, and application installation are asynchronous.
-Verify the required guest state and policy compliance before admitting users.
+or a separate Azure Policy operation. Policy evaluation, extension deployment, associations, and
+application installation are asynchronous. Verify guest state and policy compliance before admitting
+users.
 
 ## Monitoring And Attestation
 
@@ -150,6 +145,9 @@ the same sizing and dedicated expansion members. Automated Host Pools always ena
 including when `diskSizeGB` is zero, and no longer expand inside their full initialization command.
 Initialization and expansion have separate completion states; validate both before admitting users.
 
+<details>
+<summary><b>Expansion implementation and verification details</b></summary>
+
 The script selects the actual system drive, disk, and partition, uses the automated-host-pool
 DiskPart extension approach, and verifies that the partition grew and significant unallocated
 space was consumed. It fails on undersized disks, DiskPart errors, or blocked layouts instead of
@@ -159,6 +157,8 @@ during first-boot deployments. When supplied, the minimum-size argument verifies
 is visible before recording success; DiskPart itself consumes available contiguous space. The VM
 agent and managed Run Command must be available.
 
+</details>
+
 For **new hosts**, assign the initiative first, then add hosts through the portal or the existing
 deployment process. Verify the resulting Azure disk size, successful expansion command, and Windows
 system-volume capacity before admitting users. Policy assignment activation is asynchronous.
@@ -167,20 +167,17 @@ For **existing hosts**, use an approved maintenance window rather than treating 
 as a live resize operation:
 
 1. Back up the disk and drain user sessions.
-2. Deallocate the VM and apply supported Azure OS disk growth as needed. If using the initiative's
-   VM-size remediation member, validate that path for the VM configuration; this add-on provides no
-   separate managed-disk growth task. Verify the Azure disk has reached the requested capacity.
-3. Start the VM, reevaluate compliance, and remediate the initiative's `expandWindowsOsPartition`
-   member if needed.
+2. Deallocate the VM and apply supported Azure OS disk growth as needed. Verify the Azure disk
+   has reached the requested capacity.
+3. Start the VM and allow policy evaluation to continue.
 4. Verify the Run Command succeeded and Windows reports the intended system-volume capacity before
    restoring user access.
 
-The add-on does not drain, stop, start, or recreate hosts, or create remediation tasks. An expansion
-attempt against a stopped VM may fail. A recovery partition between the system volume and free
+The add-on does not drain, stop, start, or recreate hosts. An expansion attempt against a stopped
+VM may fail. A recovery partition between the system volume and free
 space requires separate operator intervention; the script leaves that partition intact.
 
-The entry template grants VM Contributor before deploying compute policies. Neither this add-on
-nor automated pools create deployment-time remediation tasks.
+The entry template grants VM Contributor before deploying compute policies.
 
 The completion marker is `ExpandOSDisk-<diskSizeGB>` with successful provisioning; omitted or zero
 targets use `ExpandOSDisk-0`. Changing the
@@ -190,19 +187,23 @@ reruns, and policy compliance is not continuous measurement of the guest volume.
 resize at the same requested minimum requires explicitly rerunning the expansion command.
 Without a target, a successful no-op is also final for that marker. If capacity is increased later,
 supply a positive target or explicitly rerun the command; periodic evaluation alone does not rerun
-a successful command. Updating an assignment can mark existing hosts noncompliant but does not
-automatically create a new remediation task for them.
+a successful command.
 
-When upgrading an earlier deployment, intentionally retire the superseded individual
-`avd-sh-os-disk-size` and `avd-sh-os-disk-expand` assignments. The new initiative does not remove them under incremental deployment. Redeploy this version
-to update `avd-sh-compute` to encryption-only when Encryption at Host remains selected; otherwise
-retire that old assignment too, so its previous disk-size configuration does not keep enforcing.
-Before updating the shared policy definition, set `diskSizeGB` to zero or retire any legacy
-`avd-sh-compute` assignment that combines encryption and disk sizing. Otherwise an encryption
-update can also apply the old disk-size target to a larger disk. The new sizing initiative manages
-disk sizing separately.
-The new output is `osDiskSizingPolicyAssignmentResourceId`, replacing the two individual disk
-assignment outputs from the earlier implementation. No cleanup is needed for a first deployment.
+<details>
+<summary><b>Upgrade and legacy assignment cleanup</b></summary>
+
+When upgrading an earlier deployment, intentionally retire superseded individual
+`avd-sh-os-disk-size` and `avd-sh-os-disk-expand` assignments. The new initiative does not remove
+those assignments under incremental deployment. Redeploy this version to update
+`avd-sh-compute` to encryption-only when Encryption at Host remains selected; otherwise retire
+that old assignment too so its previous disk-size configuration does not keep enforcing.
+
+Set `diskSizeGB` to zero or retire any legacy `avd-sh-compute` assignment that combines encryption
+and disk sizing. The new sizing initiative manages disk sizing separately. Its output is
+`osDiskSizingPolicyAssignmentResourceId`, replacing the earlier individual disk assignment outputs.
+No cleanup is needed for a first deployment.
+
+</details>
 
 See Microsoft's documentation for [OS disk expansion](https://learn.microsoft.com/azure/virtual-machines/windows/expand-disks),
 [blocked recovery partitions](https://learn.microsoft.com/troubleshoot/azure/virtual-machines/windows/cannot-extend-volume-recovery-partition),

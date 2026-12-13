@@ -20,7 +20,7 @@ Some `DeployIfNotExists` definitions embed an ARM deployment template in
 `policyRule.then.details.deployment`. Those nested templates follow this path:
 
 ```text
-Nested remediation Bicep
+Nested policy deployment Bicep
   -> adjacent generated ARM JSON
   -> loadJsonContent() in a policy-definition module
   -> embedded in the policy definition
@@ -35,7 +35,7 @@ automatedHostPool.bicep
     -> shared sessionHostPolicy definitions and initiatives
     -> shared policyAssignment.bicep
     -> shared capability orchestration where applicable
-    -> remediation identity and required role assignments
+    -> policy identity and required role assignments
 ```
 
 ## Directory Layout
@@ -84,8 +84,8 @@ the previously deployed automated-host-pool policy. Grow-only behavior relies on
 assignment setting Encryption at Host to false and the encryption assignment setting disk size to
 zero; never combine both settings in one assignment. Before updating this definition, review any
 legacy combined `avd-sh-compute` assignment and set its disk size to zero or retire it, then use
-the sizing initiative for the disk target. Initiative remediations must select the corresponding stable member reference ID. Assignments
-share the dedicated resource-group scope and remediation identity; initiatives do not sequence
+the sizing initiative for the disk target. Assignments
+share the dedicated resource-group scope and policy identity; initiatives do not sequence
 guest execution or manage VM power state.
 
 Both callers grant VM Contributor before invoking `creationSettings.bicep`; the shared
@@ -95,8 +95,8 @@ present. It does not require a VM association, which may be absent during host N
 Modify evaluates request payloads, an omitted private-endpoint ID can defeat the exclusion, and
 other NICs in the resource group remain in scope. Validate host and private-endpoint requests in
 Azure.
-Neither the standalone add-on nor automated pools create deployment-time remediation tasks.
-Azure Policy assignments can still be remediated separately through Azure Policy operations.
+Policy assignments apply to new matching requests and can be followed by separate Azure Policy
+operations or VM updates for existing hosts.
 
 The standalone expansion command is intentionally named `ExpandOSDisk-<diskSizeGB>`. A changed
 size is a new requested growth operation; script/version changes alone do not force reruns.
@@ -105,7 +105,7 @@ only existing space; a positive target adds a capacity-readiness check and a siz
 Zero does not change Azure disk capacity. Existing hosts require explicit remediation as needed;
 an assignment update or periodic evaluation alone does not execute DINE on existing resources.
 Compliance checks successful provisioning of that size-specific command, not the live guest volume.
-Never add Availability Set placement to remediation tasks: existing VMs require recreation.
+Never apply Availability Set placement to existing VMs: they require recreation.
 See the [standalone provisioning and maintenance contract](../../../../../add-ons/sessionHostPolicy/README.md#os-disk-sizing-and-partition-expansion).
 
 - Policy definitions and initiatives under `modules/` directly declare
@@ -115,7 +115,7 @@ See the [standalone provisioning and maintenance contract](../../../../../add-on
   adjacent JSON after every Bicep change.
 - `modules/policyAssignment.bicep` is the assignment wrapper for every custom or built-in policy
   assignment in this domain. It records deterministic ownership metadata.
-- Top-level capability modules own reusable assignment, RBAC, ownership, and remediation behavior.
+- Top-level capability modules own reusable assignment, RBAC, ownership, and policy lifecycle behavior.
 - Consumer adapters own input translation and consumer-specific sequencing. They must not contain
   duplicate policy definitions or nested policy templates.
 
@@ -124,7 +124,7 @@ See the [standalone provisioning and maintenance contract](../../../../../add-on
 Use `Modify` when policy must alter fields on the evaluated VM, NIC, identity, or disk request.
 Use `DeployIfNotExists` when compliance requires a related resource such as an extension, Run
 Command, or data-collection association. Use an initiative only when member policies share a
-lifecycle, assignment scope, remediation identity, and sequencing.
+lifecycle, assignment scope, policy identity, and sequencing.
 
 ## Adding Or Changing A Policy
 
@@ -140,7 +140,7 @@ lifecycle, assignment scope, remediation identity, and sequencing.
    conflict effect.
 8. Wire the definition output into its intended initiative or assignment; do not reconstruct a
    definition resource ID when a module exposes it.
-9. Grant every role listed in `roleDefinitionIds` to the remediation identity at the narrowest
+9. Grant every role listed in `roleDefinitionIds` to the policy identity at the narrowest
    workable scope.
 10. Preserve deterministic definition, initiative, assignment, and remediation names unless a
     reviewed replacement is intended.
@@ -152,7 +152,7 @@ correctness boundary because several definitions intentionally use broad resourc
 Do not assign them to a resource group containing unrelated VMs, NICs, or managed disks.
 
 Use `modules/policyAssignment.bicep` for assignments. Pass a stable `ownerId` so assignment metadata
-identifies the owning deployment. Optional definitions, assignments, RBAC, and remediations must use
+identifies the owning deployment. Optional definitions, assignments, and RBAC must use
 the same feature condition so disabled capabilities do not add subscription policy definitions or
 resource-group assignments. Use a top-level capability module when definition, assignment, RBAC,
 and remediation form a reusable lifecycle.
@@ -200,7 +200,7 @@ Bicep entry point.
 ## Managed Identity Responsibilities
 
 FSLogix initialization uses `fslogixContainerType` as the source for fixed share names and Cloud
-Cache. The canonical policy/remediation contract omits the obsolete `fslogixFileShareNames`
+Cache. The canonical policy contract omits the obsolete `fslogixFileShareNames`
 parameter and uses `fslogixLocalProfileStorageAccountResourceIds` and
 `fslogixRemoteProfileStorageAccountResourceIds` at both boundaries.
 
@@ -234,7 +234,7 @@ Before submitting a policy change:
 4. Run the Bicep/ARM synchronization checks.
 5. Confirm each definition output is consumed by the intended initiative or assignment.
 6. Confirm every `roleDefinitionIds` entry has a matching role assignment.
-7. Confirm conditional definitions, assignments, RBAC, and remediations use compatible conditions.
+7. Confirm conditional definitions, assignments, and RBAC use compatible conditions.
 8. Confirm no policy definitions or nested templates remain under consumer-specific directories.
 9. Run focused Pester tests, PowerShell parser and ASCII checks, Markdown checks, and
    `git diff --check`.
@@ -244,7 +244,7 @@ PowerShell loaded with `loadTextContent()` must remain ASCII-only.
 ## Common Mistakes
 
 - Adding a policy implementation under a consumer adapter instead of this domain directory.
-- Loading a remediation Bicep file with `loadJsonContent()` instead of its generated JSON.
+- Loading a policy nested-deployment Bicep file with `loadJsonContent()` instead of its generated JSON.
 - Editing generated nested-template JSON directly.
 - Building a consumer before rebuilding a changed nested template.
 - Adding a role to `roleDefinitionIds` without granting it to the assignment identity.

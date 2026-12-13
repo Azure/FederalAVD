@@ -416,7 +416,7 @@ account in AD and can serve migration goals. AD DS storage authentication remain
 choice for an AD-centric deployment. The current combined FederalAVD host-pool identity parameter
 does not expose a separate hybrid-device-join plus Entra-Kerberos configuration.
 
-Host-pool, additional-session-host, replacement, and policy-remediation configuration enforce this
+Host-pool, additional-session-host, replacement, and policy configuration enforce this
 boundary even when parameter files bypass the Portal. Requested OSS fails explicitly; it is not
 silently converted to permission-based sharding. Disabled session-host FSLogix configuration ignores
 OSS groups. Standalone storage provisioning is separate: it does not configure session hosts and

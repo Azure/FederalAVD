@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "2182913287050499351"
+      "templateHash": "8314246357322548013"
     }
   },
   "definitions": {
@@ -21462,7 +21462,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "12763454668968405276"
+              "templateHash": "12949149702773368113"
             }
           },
           "definitions": {
@@ -23817,7 +23817,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15406474723146344764"
+                      "templateHash": "1100797938607654639"
                     },
                     "name": "Session host creation settings policy orchestration",
                     "description": "Composes session-host compute, placement, network, and disk policies."
@@ -23838,13 +23838,13 @@
                     "policyIdentityResourceId": {
                       "type": "string",
                       "metadata": {
-                        "description": "Required. Existing policy remediation identity resource ID."
+                        "description": "Required. Existing policy identity resource ID."
                       }
                     },
                     "policyIdentityPrincipalId": {
                       "type": "string",
                       "metadata": {
-                        "description": "Required. Principal ID of the policy remediation identity."
+                        "description": "Principal ID of the policy identity."
                       }
                     },
                     "ownerId": {

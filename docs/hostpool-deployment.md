@@ -8,7 +8,7 @@ the session-host VM lifecycle. Before creating a host pool, compare it with the 
 owns VM creation, updates, scaling, and deletion. The management approach can't be changed after
 creation. See [Choose a Host Pool Management Approach](host-pool-management.md).
 
-# 🏢 Host Pool Deployment Guide
+# Host Pool Deployment Guide
 
 ## Overview
 
@@ -66,20 +66,33 @@ The check is outside naming; the template uses explicit location inputs and
 imports the central naming bundle directly, without a naming deployment.
 See the [naming contract](../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
 
-### What Gets Deployed
+### Deployment inputs and resources
+
+```mermaid
+flowchart LR
+    Net[Existing or new VNet and subnet] --> Pool[Host Pool and application groups]
+    Shared[Existing or created Shared Services] --> Pool
+    Image[Marketplace, existing gallery image, or custom image] --> Hosts[Session hosts]
+    Pool --> Hosts
+    Storage[FSLogix storage] --> Hosts
+    Pool --> Storage
+```
+
+<details>
+<summary><b>Resource groups and resource types created by a full deployment</b></summary>
 
 A complete host pool deployment includes:
 
 | Component | Resources Created |
 | --- | --- |
-| **🖥️ AVD Control Plane** | Shared Services-owned workspace plus pool-specific host pool, application group, connection endpoint, and session hosts |
-| **💾 Storage** | FSLogix profile storage (Azure Files or NetApp Files) |
-| **🔐 Security** | Shared Services-owned Secrets and Encryption Key Vaults, disk encryption sets, storage encryption UAI, RBAC assignments |
-| **📊 Monitoring** | Log Analytics workspace, diagnostic settings, Application Insights |
-| **🌐 Networking** | Private endpoints, network security (Zero Trust option) |
-| **💿 Backup** | Recovery Services Vault (optional) — VM backup for **personal** host pools; FSLogix Azure Files file share backup for **pooled** host pools |
+| **AVD Control Plane** | Shared Services-owned workspace plus pool-specific host pool, application group, connection endpoint, and session hosts |
+| **Storage** | FSLogix profile storage (Azure Files or NetApp Files) |
+| **Security** | Shared Services-owned Secrets and Encryption Key Vaults, disk encryption sets, storage encryption UAI, RBAC assignments |
+| **Monitoring** | Log Analytics workspace, diagnostic settings, Application Insights |
+| **Networking** | Private endpoints, network security (Zero Trust option) |
+| **Backup** | Recovery Services Vault (optional) — VM backup for **personal** host pools; FSLogix Azure Files file share backup for **pooled** host pools |
 
----
+</details>
 
 ---
 

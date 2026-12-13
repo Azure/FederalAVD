@@ -258,7 +258,7 @@ For an automated host pool, copy the returned version IDs into the ordered
 `sessionHostVmApplications` parameter and redeploy the automated host pool. Its policy assignment
 owns the complete VM Application array for session hosts in the dedicated resource group. New
 hosts receive the declaration during creation. After an assignment change, create an intentional
-Azure Policy remediation task or update existing VMs; publication alone does not install software.
+update existing VMs separately; publication alone does not install software.
 
 For standard host pools, use direct VM assignment or customer-owned automation. FederalAVD does
 not apply the automated-host-pool assignment policy to standard hosts.

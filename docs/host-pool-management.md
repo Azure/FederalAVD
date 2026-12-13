@@ -132,7 +132,7 @@ VM Application preparation, publication, and assignment are separate controls. R
 resource IDs. For an automated host pool, place those IDs in `sessionHostVmApplications`; the
 FederalAVD policy assignment then owns the complete ordered VM Application array on current and
 future session hosts. New hosts receive the declaration during creation. After changing the list,
-existing hosts require an intentional Azure Policy remediation task or VM update, and application
+existing hosts require a separate VM update or Azure Policy operation, and application
 installation remains asynchronous.
 
 See [Publish Artifact Packages as VM Applications](vm-applications.md) for package eligibility,

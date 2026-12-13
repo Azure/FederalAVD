@@ -468,7 +468,7 @@ If the resource remains non-compliant, trigger a resource-group compliance scan:
 Start-AzPolicyComplianceScan -ResourceGroupName '<session-host-resource-group>'
 ```
 
-After the scan completes, create a remediation task for the non-compliant assignment in the portal.
+After the scan completes, use an authorized Azure Policy or VM update workflow for non-compliant assignments.
 Inspect the nested remediation deployment before retrying; an authorization, identity attachment,
 artifact download, or VM provisioning error requires correcting that cause rather than repeatedly
 starting remediation.

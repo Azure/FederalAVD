@@ -2,6 +2,10 @@
 
 # Parameters Reference
 
+Use this page to find the authoritative parameter reference for a deployment. Core inputs, examples,
+and compatibility notes live with the component; this page provides the navigation and cross-solution
+contracts.
+
 Parameter documentation lives alongside each deployment template. Find the section for your solution below.
 
 The [Session Host Policy parameter reference](../deployments/add-ons/sessionHostPolicy/README.md#compute-and-placement-parameters)
@@ -15,7 +19,7 @@ disks or manage VM power state. Availability Set assignment is creation-time onl
 
 FSLogix `ShardOSS` and nonempty `fslogixOSSGroups` require supported domain-joined session hosts.
 Current `EntraKerberos-Hybrid` means hybrid users on Entra-only joined hosts, so use `ShardPerms`
-instead. Parameter-file and policy-remediation guards reject unsupported OSS requests explicitly.
+instead. Parameter-file and policy guards reject unsupported OSS requests explicitly.
 See [the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
 
 The [Image Validation parameter reference](../deployments/add-ons/imageValidation/README.md#parameters)
@@ -35,13 +39,13 @@ share name across all configured subscriptions and storage accounts.
 
 | Solution | Parameters | Examples |
 | --- | --- | --- |
-| 🌐 **Networking** | [networking/README.md](../deployments/networking/README.md) | [parameter files](../deployments/networking/README.md) |
-| 🧪 **Standard PoC** | [hostpoolPoc/README.md](../deployments/hostpoolPoc/README.md) | [example parameters](../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
-| 🔒 **AVD Shared Services (AVD Workspace, Feed/Global Private Link, Key Vaults, Monitoring, and FSLogix Backup)** | [sharedServices/README.md — Parameters](../deployments/sharedServices/README.md#parameters) | [shared-services examples](../customer-examples/parameters/sharedServices/) |
-| 📦 **Image Management** | [imageManagement/README.md — Parameters](../deployments/imageManagement/README.md#parameters) | [imageManagement/README.md — Examples](../deployments/imageManagement/README.md#examples) |
-| 🎨 **Image Build** | [imageBuild/README.md — Parameters](../deployments/imageBuild/README.md#parameters) | [imageBuild/README.md — Examples](../deployments/imageBuild/README.md#examples) |
-| 🏢 **Host Pool (standard management)** | [hostpools/README.md — Parameters](../deployments/hostpools/README.md#parameters) | [hostpools/README.md — Examples](../deployments/hostpools/README.md#examples) |
-| 🏢 **Automated Host Pool (Session Host Configuration)** | [automatedHostPools/README.md](../deployments/automatedHostPools/README.md) | [starter parameters](../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json) |
+| **Networking** | [networking/README.md](../deployments/networking/README.md) | [parameter files](../deployments/networking/README.md) |
+| **Standard PoC** | [hostpoolPoc/README.md](../deployments/hostpoolPoc/README.md) | [example parameters](../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
+| **AVD Shared Services** | [sharedServices/README.md — Parameters](../deployments/sharedServices/README.md#parameters) | [shared-services examples](../customer-examples/parameters/sharedServices/) |
+| **Image Management** | [imageManagement/README.md — Parameters](../deployments/imageManagement/README.md#parameters) | [imageManagement/README.md — Examples](../deployments/imageManagement/README.md#examples) |
+| **Image Build** | [imageBuild/README.md — Parameters](../deployments/imageBuild/README.md#parameters) | [imageBuild/README.md — Examples](../deployments/imageBuild/README.md#examples) |
+| **Host Pool (standard management)** | [hostpools/README.md — Parameters](../deployments/hostpools/README.md#parameters) | [hostpools/README.md — Examples](../deployments/hostpools/README.md#examples) |
+| **Automated Host Pool (Session Host Configuration)** | [automatedHostPools/README.md](../deployments/automatedHostPools/README.md) | [starter parameters](../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json) |
 
 For automated host pools, `desktopFriendlyName` is optional (default `''`, maximum 20 characters).
 Leave **Session Desktop Friendly Name** blank, omit the deployment parameter, or pass an empty
@@ -78,15 +82,19 @@ See [standard host-pool storage](../deployments/hostpools/README.md#profile-and-
 and the [add-on role-array contract](../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
 The disposable Standard PoC remains Profile-only.
 
-**Breaking change:** `fslogixStorageKerberosEncryptionType` has been removed from the standard
-and automated host-pool templates. Remove that entry from existing parameter files before
-deploying the updated templates. New Azure Files storage always uses AES256 Kerberos tickets;
-there is no encryption selector in the shared FSLogix modules. Azure NetApp Files never consumed
-this parameter and separately enables AES encryption on created AD connections.
-Azure Files requires encrypted SMB 3.1.1 with AES-GCM channels; only the explicit `EntraId`
-storage-key path retains NTLMv2. Existing/adopted storage is not reconfigured.
+<details>
+<summary><b>Compatibility and migration notes</b></summary>
+
+`fslogixStorageKerberosEncryptionType` has been removed from the standard and automated host-pool
+templates. Remove that entry from existing parameter files before deploying the updated templates.
+New Azure Files storage always uses AES256 Kerberos tickets; there is no encryption selector in the
+shared FSLogix modules. Azure NetApp Files never consumed this parameter and separately enables AES
+encryption on created AD connections. Existing/adopted storage is not reconfigured.
+
 See [Azure Files security and client compatibility](design.md#azure-files-security-and-client-compatibility)
-for supported-client prerequisites, migration and per-shard live validation.
+for supported-client prerequisites and per-shard live validation.
+
+</details>
 
 Azure Files media is `Standard` (HDD) or `Premium` (SSD). Billing is independently selected
 with `fslogixProfileStorageBillingModel` (`Legacy`, the Bicep default, or `ProvisionedV2`)
@@ -126,9 +134,15 @@ updating a deployment; changing a prefix creates different account names and doe
 These names, types and meanings are identical across standard host pools, automated host pools and
 the storage add-on. Direct Bicep defaults preserve Standard media for standard/add-on deployments
 and Premium media for automated host pools; all Portal forms retain Premium SSD/provisioned-v2 defaults.
-Generic tuning aliases and composite backend/tier values have been removed, as have account-ID aliases
-and the storage add-on's generic prefix alias. Use the canonical Profile account inputs
+<details>
+<summary><b>Compatibility aliases and migration</b></summary>
+
+Generic tuning aliases and composite backend/tier values have been removed, as have account-ID
+aliases and the storage add-on's generic prefix alias. Use the canonical Profile account inputs
 and tags; see [migration requirements](design.md#consumer-contract-migration-and-consistency).
+
+</details>
+
 Shared authentication, shard count/index and group inputs remain neutral. Backend selection remains in
 `fslogixStorageService`. Profile media is ignored with NetApp; NetApp service level is ignored with
 Azure Files. NetApp rejects nondefault Azure Files billing, performance, redundancy and Office
@@ -150,9 +164,14 @@ FSLogix share names are fixed by `fslogixContainerType`, not independently confi
 Profile modes use `profile-containers`; Profile + Office modes additionally use
 `office-containers`. The same selection determines Cloud Cache. SHR and additional-host templates
 accept only the four canonical container values and explicit local/remote Profile and Office arrays.
+<details>
+<summary><b>Legacy input handling</b></summary>
+
 Generic consumer account input aliases and legacy container labels have been removed.
-The storage add-on retains its derived `fileShareNames` output. Legacy policy share-name
-parameters remain accepted for compatibility but do not override the container type.
+Legacy policy share-name parameters remain accepted for compatibility but do not override the
+container type. The storage add-on retains its derived `fileShareNames` output.
+
+</details>
 See the [container configuration contract](design.md#container-type-is-the-fslogix-configuration-source-of-truth).
 
 ## Naming Convention

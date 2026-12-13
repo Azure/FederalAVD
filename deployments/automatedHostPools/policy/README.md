@@ -57,34 +57,33 @@ Management provisions VMs so new hosts are eligible for post-provisioning evalua
 evaluation and `DeployIfNotExists` remediation are asynchronous and do not gate AVD registration or
 user logon. Existing hosts are reported as noncompliant but are not remediated by this module.
 
-Deployment of the policy definition, assignment, remediation identity, and RBAC is a control-plane
+Deployment of the policy definition, assignment, policy identity, and RBAC is a control-plane
 prerequisite, not proof that a host has converged. Run Command policies determine compliance only
 after their named command reaches successful provisioning. Operators must not infer guest
 configuration readiness from ARM deployment success, VM provisioning success, or AVD session-host
 availability.
 
-The assignments use a user-assigned policy remediation identity with the roles required by the selected
+The assignments use a user-assigned policy identity with the roles required by the selected
 policies. Resource-group scope is the enforcement boundary, so the target resource group must be
 dedicated to resources governed by one automated host-pool configuration. Azure requires the
 Session Host Configuration VM resource group to exist before the configuration references it. The
-same resource group contains the service-managed session hosts, policy remediation identity, and
+same resource group contains the service-managed session hosts, policy identity, and
 optional Disk Encryption Set.
 
-The policy remediation identity follows the host pool naming convention with the purpose component
-`<host-pool>-policy-remediation`. A custom `Modify` policy enables system-assigned identity on every
+The policy identity follows the host pool naming convention and remains dedicated to policy operations. A custom `Modify` policy enables system-assigned identity on every
 session host create request while preserving any existing user-assigned identities. Azure Monitor
 Agent uses that system-assigned identity for authentication.
 
 Azure Policy exposes `identity.type` as a modifiable field but does not expose the VM
 `identity.userAssignedIdentities` map through a modifiable alias. Private customization therefore
 uses one post-provisioning VM update to union the selected artifact identity into the existing map.
-The policy remediation identity receives Managed Identity Operator directly on that artifact
+The policy identity receives Managed Identity Operator directly on that artifact
 identity, and the customization assignment depends on the role assignment. This preserves the
 creation-time system identity and prevents competing full identity updates.
 
 The parent deployment supplies the associated pooled host pool. Its resource ID is applied as the
 `cm-resource-parent` tag to the existing dedicated session-host resource group and to taggable
-resources created by this module: the policy remediation identity, disk-encryption key, and Disk
+resources created by this module: the policy identity, disk-encryption key, and Disk
 Encryption Set. Existing tags on the session-host resource group are
 preserved. A built-in inheritance policy copies the tag to service-created VMs, NICs, and managed
 disks. Policy definitions, policy assignments, and role assignments do not support tags.
@@ -292,8 +291,8 @@ Publish lifecycle-capable software as Compute Gallery VM Applications and declar
 `sessionHostVmApplications`. Use private customizations only for configuration, bootstrap actions,
 or a documented application exception that cannot provide an independent install/remove lifecycle.
 
-The policy module does not create remediation tasks. Existing hosts that lack a successful named Run
-Command are reported as noncompliant during periodic evaluation but are not changed automatically.
+Existing hosts that lack a successful named Run Command are reported as noncompliant during
+periodic evaluation but are not changed automatically.
 Use the `runCommandsOnVms` add-on for intentional updates or reruns on existing hosts.
 
 VM Applications are selected from versions already published in an Azure Compute Gallery; this
@@ -303,10 +302,9 @@ reference can select a specific semantic version or end in `/versions/latest`. A
 to 25 applications per VM, only one version of an application, packages up to 2 GB each, and 50 GB
 total package size. The single
 `avd-sh-vm-applications` assignment replaces the full ordered array, including additions, removals,
-version changes, and order changes. New hosts are modified during creation. For existing hosts,
-create an intentional Azure Policy remediation task or update the VM after changing the array or
-publishing a newer version selected through `latest`; publication alone does not update an existing
-host. Application installation and policy convergence are asynchronous.
+version changes, and order changes. New hosts are modified during creation. For existing hosts, update the VM or use a separate Azure
+Policy operation after changing the array or publishing a newer version selected through `latest`;
+publication alone does not update an existing host. Application installation and policy convergence are asynchronous.
 
 The VM Application, monitoring, Guest Attestation, system-assigned identity, and managed-disk
 network isolation implementations are shared with the standalone Session Host Policy add-on under
@@ -317,4 +315,4 @@ a thin adapter that supplies its dedicated session-host resource group and exist
 
 - [Deploy Azure Virtual Desktop](https://learn.microsoft.com/azure/virtual-desktop/create-host-pool)
 - [Use Azure Policy to install Azure Monitor Agent](https://learn.microsoft.com/azure/azure-monitor/agents/azure-monitor-agent-policy)
-- [Azure Policy remediation](https://learn.microsoft.com/azure/governance/policy/how-to/remediate-resources)
+- [Azure Policy resource remediation](https://learn.microsoft.com/azure/governance/policy/how-to/remediate-resources)

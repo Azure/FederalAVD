@@ -2,11 +2,37 @@
 
 # Quick Start Guide
 
-Get your Azure Virtual Desktop environment deployed. Pick your path below.
+Deploy an AVD environment from a validated, guided Azure Portal form. Start with the smallest path
+that matches the environment you need.
 
----
+## Start Here
 
-## Choose Your Path
+1. Choose one deployment path below.
+2. Publish only that path's Template Specs.
+3. Deploy from the Azure Portal, download the parameter file, and use that file for later deployments.
+4. Carry only the resource IDs documented as outputs into the next component.
+
+For a disposable demo, use **AVD Standard PoC**. For pilot or production, use **AVD Host Pool** or
+**AVD Automated Host Pool** and add prerequisites only when the chosen form requires them.
+
+### Deployment sequence
+
+```mermaid
+flowchart LR
+    Market[Marketplace or existing gallery image] --> Host[4. Host Pool - required]
+    Net[0. Networking - optional] -. approved VNet and subnet .-> Host
+    Shared[1. Shared Services - optional] -. shared outputs .-> Host
+    Shared -. CMK or monitoring .-> Image
+    Image[2. Image Management - optional] --> Build[3. Image Build - optional]
+    Build -. custom image resource ID .-> Host
+    Image -. runtime artifacts or gallery resources .-> Host
+```
+
+The diagram shows deployment dependencies, not a requirement to deploy every step. An existing VNet,
+shared resources, or gallery image can bypass the corresponding optional step.
+
+<details>
+<summary><b>Full deployment path matrix</b></summary>
 
 Choose the smallest matching path below. Standard management supports pooled and personal desktops
 in every cloud. Automated management is a pooled Azure Commercial preview with no PoC path.
@@ -32,6 +58,8 @@ The management approach cannot be changed on an existing pool; compare
 | 🌐 | **Production with no existing VNet** | Add [Step 0: Networking](#step-0-deploy-networking-infrastructure-greenfield) first | Full host-pool paths require an approved VNet and subnet; the disposable PoC creates its own |
 | 💾 | **Shared FSLogix storage with no new CMK, diagnostics, or backup prerequisites** | FSLogix Storage add-on → Step 4 pool(s) | Provision shared profile storage before the consuming pools |
 | 🔐 | **Shared FSLogix storage requiring new Shared Services prerequisites** | Step 1 → FSLogix Storage add-on → Step 4 pool(s) | The storage add-on consumes existing encryption, monitoring, or backup resource IDs |
+
+</details>
 
 ### Choose production PaaS connectivity
 
@@ -78,46 +106,6 @@ Host Pool's exported parameter file **before the first deployment** and deploy t
 Do not deploy permissively just to obtain a parameter file. Keep edited files as the source of
 truth for redeployments because the forms emit their presets again.
 See [networking inputs](parameters.md#standard-host-pool-networking).
-
-### Deployment Decision Flow
-
-<details>
-<summary><b>View the deployment decision flow</b></summary>
-
-```mermaid
-graph TD
-    A[Start] --> GOAL{Deployment goal?}
-    GOAL -->|Demo or first-step<br/>validation| POC[Deploy AVD Standard PoC]
-    POC --> DEMO[Demonstrate connectivity,<br/>FSLogix, SSO, and monitoring]
-    DEMO --> DELETE[Delete the consolidated PoC<br/>resource group and clean up<br/>directory or device records]
-    DELETE --> RESTART[Stop. Start a new pilot or<br/>production design with the<br/>full AVD Host Pool form]
-    GOAL -->|Pilot or production| TYPE{Pooled or<br/>personal?}
-    TYPE -->|Personal| STD[Standard management]
-    TYPE -->|Pooled| OWNER{Who owns the<br/>VM lifecycle?}
-    OWNER -->|FederalAVD, manual,<br/>or customer tooling| STD
-    OWNER -->|Azure Virtual Desktop<br/>Commercial preview| AUTO[Automated management]
-    STD --> B{Have Existing<br/>VNet?}
-    AUTO --> B
-    B -->|No - Greenfield| C[🌐 Step 0: Deploy<br/>Networking]
-    B -->|Yes| SS
-    C --> SS
-    SS{Separate Shared Services?<br/>Enterprise sharing or<br/>Image Management storage/<br/>gallery CMK} -->|Yes| KV2[🔒 Step 1: Deploy<br/>AVD Shared Services]
-    SS -->|No| SOFTWARE
-    KV2 --> SOFTWARE
-    SOFTWARE{Software path?} -->|Marketplace or existing<br/>Compute Gallery image| PROFILE
-    SOFTWARE -->|Runtime host<br/>customizations| IMG[📦 Step 2: Deploy Image<br/>Management + Artifacts]
-    SOFTWARE -->|Build custom image| IMG
-    IMG --> BUILD{Bake a custom image?}
-    BUILD -->|Yes| IB[🎨 Step 3: Build<br/>Custom Image]
-    BUILD -->|No| PROFILE
-    IB --> PROFILE
-    PROFILE{FSLogix storage?} -->|Deploy for this host pool<br/>or select existing| HP
-    PROFILE -->|Provision shared storage;<br/>selected CMK/monitoring/backup<br/>resources must already exist| FS[💾 FSLogix Storage<br/>add-on]
-    FS --> HP
-    HP[🏢 Step 4: Deploy<br/>selected Host Pool]
-```
-
-</details>
 
 For a disposable demo in Azure Commercial or Azure Government, use the dedicated portal form:
 
@@ -167,7 +155,11 @@ access does not grant Key Vault data-plane access. See
 
 ### 60-Second Preflight Checklist {#preflight-checklist}
 
-Complete this checklist before publishing or deploying any template:
+Before deploying, confirm Azure access, provider registration, a session-host network, an Entra user
+security group, the VM SKU quota, and any image or CMK data-plane role.
+
+<details>
+<summary><b>Complete preflight checklist</b></summary>
 
 | # | Check | Quick fix if no |
 | --- | --- | --- |
@@ -184,6 +176,8 @@ Complete this checklist before publishing or deploying any template:
 
 > `Test-AvdVmSize.ps1` checks VM availability and quota, but it does not check
 > `EncryptionAtHost`; register that feature separately when it is enabled.
+
+</details>
 
 ## Recommended First Deployment Workflow
 
@@ -1062,6 +1056,9 @@ Assign these roles so each team can deploy their components without subscription
 
 ---
 
+<details>
+<summary><b>Full automation and pipeline chaining</b></summary>
+
 ## Full Automation
 
 Once you have working manual deployments for each required step, you can chain them together into a
@@ -1087,6 +1084,11 @@ graph LR
 > **Tip:** Export parameter files from the Template Spec UI after each team's first manual deployment. With those files in source control, your pipeline needs only to call `New-AzDeployment` with the right parameter file at each stage.
 
 ---
+
+</details>
+
+<details>
+<summary><b>Validation and operational next steps</b></summary>
 
 ## Validation & Next Steps
 
@@ -1120,7 +1122,10 @@ graph LR
 - ⚙️ **[Parameters Reference](parameters.md)** - Per-solution parameter documentation index
 - 🏷️ **[Naming Convention](naming-convention.md)** - Customize how all resources are named across solutions
 
----
+</details>
+
+<details>
+<summary><b>Quick reference commands and naming examples</b></summary>
 
 ## Quick Reference
 
@@ -1170,7 +1175,7 @@ New-AzDeployment -Location "usgovvirginia" -Name $deploymentName -TemplateFile "
 - 🐛 [Report Issues](https://github.com/Azure/FederalAVD/issues)
 - 💬 [Discussions](https://github.com/Azure/FederalAVD/discussions)
 
----
+</details>
 
 **No custom images?** [Jump to Step 4](#step-4-deploy-host-pool). **Need images?** Follow
 [Steps 2 → 3 → 4](#step-2-deploy-image-management-resources). **Enterprise or multi-team?** See

@@ -81,6 +81,9 @@ and settings are removed, not compatibility aliases.
 
 ## FSLogix storage-key credentials
 
+<details>
+<summary><b>Implementation details: separate Profile and Office Azure Files accounts</b></summary>
+
 ### Separate Profile and Office Azure Files accounts
 
 When Office containers are enabled, each Profile shard has a separate Office account
@@ -146,6 +149,8 @@ remain LRS and ZRS; no geo-redundancy or account-less NFS resources are introduc
 `StorageV2` is an account kind, not provisioned-v2 billing. Microsoft recommends SSD for
 [FSLogix Cloud Cache](https://learn.microsoft.com/azure/storage/files/virtual-desktop-workloads).
 Azure NetApp Files keeps its separate-volume model.
+
+</details>
 
 ### Azure Files security and client compatibility
 
@@ -318,7 +323,7 @@ For automated host pools, the policy uses a new definition identity
 `avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and a new resource-group assignment
 `avd-sh-config-profile`. Microsoft [does not support removing existing policy-definition
 parameters in place](https://learn.microsoft.com/en-us/azure/governance/policy/concepts/definition-structure-parameters#adding-or-removing-parameters).
-Pause host provisioning/replacements and complete or cancel old remediation tasks before migration.
+Pause host provisioning/replacements before migration.
 After confirming ownership and resource-group scope, retire the legacy `avd-sh-config` assignment
 through the approved operator process, then redeploy the automated host pool to create the new
 assignment and refresh tags. Do not leave both assignments active. Remove the old subscription

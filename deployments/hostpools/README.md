@@ -436,6 +436,9 @@ Subscription
 
 #### Profile and Office account separation
 
+<details>
+<summary><b>Separate Profile and Office storage details</b></summary>
+
 `ProfileOfficeContainer` and `CloudCacheProfileOfficeContainer` create separate Azure Files
 accounts for Profile and Office shares. Each role has the same shard count, group ordering, and
 `fslogixStorageIndex`; generated Profile names use `fslpc` prefixes and Office names use `fsloc`.
@@ -522,11 +525,18 @@ For expansion, retain the `fslogixLocalProfileStorageAccountResourceIds`,
 `fslogixRemoteOfficeStorageAccountResourceIds` outputs and pass them to the corresponding consumer
 inputs. Do not substitute Profile IDs for Office IDs.
 
-**No automatic migration:** changing generated names or enabling separation does not move data,
+<details>
+<summary><b>Migration and existing-data notes</b></summary>
+
+Changing generated names or enabling separation does not move data,
 rename accounts, delete old resources, or stop existing backup protection. Before updating an
 existing deployment, preserve its Profile prefix explicitly and plan any data migration and removal
 of previously enrolled Office backup items through an approved operator process. A previously
 co-located Office share cannot be reused by passing its Profile account ID.
+
+</details>
+
+</details>
 
 #### `keyManagementStorage`
 

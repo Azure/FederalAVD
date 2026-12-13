@@ -36,7 +36,7 @@ The canonical remediation template also accepts storage-key `EntraId` configurat
 automated public entry currently exposes identity-based authentication only. Keys for each role
 are supplied in Run Command `protectedParameters`: `LocalProfileStorageAccountKeys`,
 `RemoteProfileStorageAccountKeys`, `LocalOfficeStorageAccountKeys`, and `RemoteOfficeStorageAccountKeys`.
-The policy adapter grants its remediation identity Storage Account Key Operator at each selected
+The policy adapter grants its policy identity Storage Account Key Operator at each selected
 account, only for storage-key configurations. Initialization requires one account/key per role and
 location, installs each credential separately as SYSTEM, and fails missing/overlapping pairs.
 The initializer uses the same self-contained native `CredWriteW` helper as standard initialization

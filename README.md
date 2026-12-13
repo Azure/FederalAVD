@@ -1,4 +1,4 @@
-﻿# 🖥️ Federal Azure Virtual Desktop Automation
+﻿# Federal Azure Virtual Desktop Automation
 
 ![FederalAVD: AI-ready. Secure. Mission-ready desktops. AI networking, a virtual workspace, and a security shield.](docs/images/federalavd-banner.jpg)
 
@@ -12,7 +12,7 @@
 
 ---
 
-## 📋 Overview
+## Overview
 
 FederalAVD is a modular deployment and operations toolkit for Azure Virtual Desktop. It can deploy
 networking and shared prerequisites, image infrastructure, custom images, and either standard- or
@@ -23,17 +23,33 @@ Most components support Azure Commercial, Azure Government, Azure Government Sec
 Government Top Secret. Capabilities that depend on preview services, public service endpoints, or
 cloud-specific extensions have narrower support and are called out below.
 
+### Deployment sequence
+
+```mermaid
+flowchart LR
+    Market[Marketplace or existing gallery image] --> Host[Host Pool - required]
+    Net[Networking - optional] -. approved VNet and subnet .-> Host
+    Shared[Shared Services - optional] -. shared outputs .-> Host
+    Shared -. CMK or monitoring .-> Image
+    Image[Image Management - optional] --> Build[Image Build - optional]
+    Build -. custom image resource ID .-> Host
+    Image -. runtime artifacts or gallery resources .-> Host
+```
+
+Optional steps are added only when the selected environment or lifecycle requires them. The Host Pool
+is the required terminal deployment for a complete AVD environment.
+
 ### What You Can Deploy
 
 | Deployment | What it can create | When to use it | Documentation |
 | --- | --- | --- | --- |
-| 🌐 **Networking** | Resource groups, VNets, purpose-specific subnets, NSGs, NAT Gateway or NVA routing, optional AVD bypass routes, hub peering, DDoS Network Protection, and private DNS zones | Build networking when approved landing-zone networking does not already exist | [Networking](deployments/networking/README.md) |
-| 🔒 **AVD Shared Services** | New or existing managed AVD workspace, feed/global Private Link, separate secrets and encryption Key Vaults, optional Log Analytics and AVD Insights resources, and optional shared FSLogix backup | Own enterprise shared resources independently, or let a host-pool orchestrator compose them with host-pool-specific PoC naming | [Shared Services](deployments/sharedServices/README.md) |
-| 📦 **Image Management** | Azure Compute Gallery, optional artifact and build-log storage, managed identity and RBAC, private endpoints, CMK resources, and a persistent image-build resource group | Host customizations or create and retain custom gallery images | [Image Management](deployments/imageManagement/README.md) |
-| 🎨 **Image Build** | Temporary orchestration and image VMs; software installation; custom artifacts; Windows Update; AppX removal; profile-aware VDI optimization; Sysprep; gallery image capture and replication | Bake a controlled custom image without depending on the Azure VM Image Builder service | [Image Build](docs/image-build.md) |
-| 🏢 **Standard Host Pool** | Orchestrates Shared Services, a pooled or personal control plane, directly managed session hosts, scaling, FSLogix storage, security, and optional backup | Use in every supported cloud when direct VM lifecycle control is required | [Host Pool Deployment](docs/hostpool-deployment.md) |
-| ⚙️ **Automated Host Pool** | Orchestrates Shared Services and a Commercial pooled host pool using Session Host Configuration, native Session Host Update, optional dynamic scaling, storage, security, and policy-managed guest capabilities | Use when Azure Virtual Desktop should own the VM lifecycle and the preview dependency is acceptable | [Automated Host Pool](deployments/automatedHostPools/README.md) |
-| 🔧 **Add-Ons** | Nine independent deployments for alerts, standalone FSLogix storage, policies, additional hosts, image-driven replacement, run commands, and route/quota/key automation | Add only the operational capabilities required by the environment | [Add-Ons](docs/add-ons.md) |
+| **Networking** | Resource groups, VNets, purpose-specific subnets, NSGs, NAT Gateway or NVA routing, optional AVD bypass routes, hub peering, DDoS Network Protection, and private DNS zones | Build networking when approved landing-zone networking does not already exist | [Networking](deployments/networking/README.md) |
+| **AVD Shared Services** | New or existing managed AVD workspace, feed/global Private Link, separate secrets and encryption Key Vaults, optional Log Analytics and AVD Insights resources, and optional shared FSLogix backup | Own enterprise shared resources independently, or let a host-pool orchestrator compose them with host-pool-specific PoC naming | [Shared Services](deployments/sharedServices/README.md) |
+| **Image Management** | Azure Compute Gallery, optional artifact and build-log storage, managed identity and RBAC, private endpoints, CMK resources, and a persistent image-build resource group | Host customizations or create and retain custom gallery images | [Image Management](deployments/imageManagement/README.md) |
+| **Image Build** | Temporary orchestration and image VMs; software installation; custom artifacts; Windows Update; AppX removal; profile-aware VDI optimization; Sysprep; gallery image capture and replication | Bake a controlled custom image without depending on the Azure VM Image Builder service | [Image Build](docs/image-build.md) |
+| **Standard Host Pool** | Orchestrates Shared Services, a pooled or personal control plane, directly managed session hosts, scaling, FSLogix storage, security, and optional backup | Use in every supported cloud when direct VM lifecycle control is required | [Host Pool Deployment](docs/hostpool-deployment.md) |
+| **Automated Host Pool** | Orchestrates Shared Services and a Commercial pooled host pool using Session Host Configuration, native Session Host Update, optional dynamic scaling, storage, security, and policy-managed guest capabilities | Use when Azure Virtual Desktop should own the VM lifecycle and the preview dependency is acceptable | [Automated Host Pool](deployments/automatedHostPools/README.md) |
+| **Add-Ons** | Nine independent deployments for alerts, standalone FSLogix storage, policies, additional hosts, image-driven replacement, run commands, and route/quota/key automation | Add only the operational capabilities required by the environment | [Add-Ons](docs/add-ons.md) |
 
 ### Cloud and Deployment-Method Boundaries
 
@@ -48,17 +64,17 @@ cloud-specific extensions have narrower support and are called out below.
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 Ready to deploy? The **[Quick Start Guide](docs/quick-start.md)** walks you through the complete deployment process with decision trees, prerequisites, and step-by-step instructions.
 
 **New to FederalAVD?** → **[Start with the self-contained PoC](docs/quick-start.md#poc-fast-path)** (standalone NAT-backed VNet + marketplace image, no CMK) | **[Top 5 first-deployment mistakes](docs/troubleshooting.md#top-5-first-deployment-mistakes)**
 
-**👉 [Get Started Now →](docs/quick-start.md)** — choose your path (PoC · custom images · enterprise CMK), review prerequisites, and follow step-by-step instructions. The guide identifies which deployment methods are available in each cloud.
+[Get Started](docs/quick-start.md) — choose your path (PoC · custom images · enterprise CMK), review prerequisites, and follow step-by-step instructions. The guide identifies which deployment methods are available in each cloud.
 
 ---
 
-## 🏗️ Capability Summary
+## Capability Summary
 
 ### Host Pools and Session Hosts
 
@@ -125,7 +141,7 @@ See [Artifacts](docs/artifacts-guide.md), [Image Build](docs/image-build.md), an
 
 ---
 
-## 🔧 Add-Ons
+## Add-Ons
 
 Optional add-ons are independent deployments. Their prerequisites and compatibility boundaries vary:
 
@@ -154,7 +170,7 @@ Optional add-ons are independent deployments. Their prerequisites and compatibil
 
 ---
 
-## 🔒 Zero Trust Security
+## Zero Trust Security
 
 This solution provides controls that can be selected to align a deployment with
 [Microsoft's Zero Trust principles for Azure Virtual Desktop](https://learn.microsoft.com/security/zero-trust/azure-infrastructure-avd).

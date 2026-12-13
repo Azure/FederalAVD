@@ -1018,9 +1018,8 @@ The optional VM Applications policy uses one assignment to own the complete orde
 `applicationProfile.galleryApplications` array. Updating the selected list can add, remove, reorder,
 or replace application versions. It also replaces VM Applications added manually or by another
 tool, so do not use another owner for this property in the dedicated session-host resource group.
-The deployment does not publish applications or create policy remediation tasks. New hosts receive
-the array during creation; run an Azure Policy remediation task or update an existing VM to apply a
-changed list to existing hosts. Application installation remains asynchronous, so verify extension
+The deployment does not publish applications. New hosts receive the array during creation; update
+existing VMs separately to apply a changed list. Application installation remains asynchronous, so verify extension
 state and application readiness before admitting users.
 
 ### Logon Availability And Asynchronous Configuration
@@ -1076,9 +1075,8 @@ assigned application:
   redeploy this solution. To track the newest eligible version, replace the final semantic version
   with `latest`, for example `<applicationResourceId>/versions/latest`. The portal form offers both
   specific versions and `latest` for each application.
-5. Create an intentional Azure Policy remediation task or update existing VMs after changing the
-  assignment or publishing a newer version selected through `latest`. Future hosts receive the
-  policy-owned declaration during creation.
+5. Update existing VMs separately after changing the assignment or publishing a newer version
+  selected through `latest`. Future hosts receive the policy-owned declaration during creation.
 
 ```powershell
 $publishedApplications = .\deployments\Publish-VMApplications.ps1 `

@@ -2,7 +2,7 @@ metadata name = 'Managed disk network policy orchestration'
 metadata description = 'Composes managed-disk network isolation policy and remediation.'
 
 // Creates the subscription managed-disk network-access policy definition and optionally
-// provisions resource-group assignment, remediation identity permissions, and remediation.
+// provisions the resource-group assignment and policy identity permissions.
 
 targetScope = 'subscription'
 

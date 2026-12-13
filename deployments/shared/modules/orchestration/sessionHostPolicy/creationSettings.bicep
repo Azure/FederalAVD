@@ -14,9 +14,9 @@ targetScope = 'subscription'
 param location string
 @description('Required. Existing dedicated session-host resource group, including its NICs and managed disks.')
 param targetResourceGroupName string
-@description('Required. Existing policy remediation identity resource ID.')
+@description('Required. Existing policy identity resource ID.')
 param policyIdentityResourceId string
-@description('Required. Principal ID of the policy remediation identity.')
+@description('Principal ID of the policy identity.')
 param policyIdentityPrincipalId string
 @description('Required. Stable assignment ownership label.')
 param ownerId string

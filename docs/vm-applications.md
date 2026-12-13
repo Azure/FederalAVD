@@ -36,7 +36,7 @@ Gallery so Azure can authorize linked application-version reads during VM creati
 is in another subscription, the deploying identity must be able to create role assignments at that
 gallery scope.
 Changed assignments and newly published versions selected through `latest` require an intentional
-policy remediation task or VM update for existing hosts; publication alone does not update them.
+update existing VMs separately; publication alone does not update them.
 Installation is asynchronous, so application readiness must be part of the pool's admission and
 monitoring process.
 
@@ -53,7 +53,7 @@ FederalAVD also provides the standalone
 [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md) for standard or
 externally managed session hosts. It applies the same deterministic VM Application policy used by
 Automated Host Pools to every VM in one dedicated target resource group and can optionally create
-an intentional remediation task for existing hosts.
+a separate update for existing hosts.
 
 See [Choose a Host Pool Management Approach](host-pool-management.md#choose-application-delivery-separately),
 the [end-to-end automation guide](automation-guide.md#optional-step-3a-publish-vm-applications), and
