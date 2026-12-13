@@ -1,5 +1,8 @@
 metadata name = 'Log Analytics workspace'
-metadata description = 'Deploys a Log Analytics workspace with caller-selected pricing, retention and optional diagnostics; data collection rules and resource diagnostic sources are configured separately.'
+metadata description = 'Deploys a Log Analytics workspace with pricing and retention settings.'
+
+// Optional diagnostics are supported. Data collection rules and resource diagnostic
+// sources are configured separately.
 
 import { diagnosticSettingsType } from '../../types/diagnosticSettings.bicep'
 

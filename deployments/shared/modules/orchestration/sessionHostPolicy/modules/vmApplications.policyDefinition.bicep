@@ -1,5 +1,8 @@
 metadata name = 'VM Applications policy definition'
-metadata description = 'Defines a subscription Modify policy maintaining the authoritative ordered Gallery application references, including latest-version matching, on VMs; the caller owns assignment and permissions.'
+metadata description = 'Defines authoritative ordered VM Application policy with latest matching.'
+
+// Subscription Modify policy maintains authoritative ordered Gallery application
+// references, including latest-version matching. The caller owns assignment and permissions.
 
 targetScope = 'subscription'
 

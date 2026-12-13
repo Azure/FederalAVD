@@ -35,7 +35,22 @@
     "enableManagedDiskNetworkAccess": {
       "value": true
     },
-    "createRemediation": {
+    "encryptionAtHost": {
+      "value": false
+    },
+    "diskEncryptionSetResourceId": {
+      "value": ""
+    },
+    "availabilitySetResourceId": {
+      "value": ""
+    },
+    "enableAcceleratedNetworking": {
+      "value": false
+    },
+    "diskSizeGB": {
+      "value": 0
+    },
+    "enableOsDiskExpansion": {
       "value": false
     },
     "ownerId": {

@@ -1,5 +1,8 @@
 metadata name = 'Recovery Services vault'
-metadata description = 'Deploys a Recovery Services vault with backup storage, security settings and optional diagnostics or CMK. Key access must be granted separately; system-identity CMK can require staged deployment.'
+metadata description = 'Deploys a Recovery Services vault with optional diagnostics or CMK.'
+
+// Configures backup storage and security settings. Key access must be granted
+// separately; system-identity CMK can require staged deployment.
 
 import { diagnosticSettingsType } from '../../types/diagnosticSettings.bicep'
 

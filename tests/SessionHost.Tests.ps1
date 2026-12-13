@@ -225,22 +225,19 @@ Describe 'Shared session-host policy orchestration' {
                 Where-Object { $_.FullName -ne $automatedPolicyPath }
         ).Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path $repoRoot 'deployments\automatedHostPools\policy\AUTHORING.md') | Should -Be $false
-        $sharedAuthoring | Should -Match 'All policy definitions, initiatives, assignment helpers, remediation helpers, and nested'
+        $sharedAuthoring | Should -Match 'All policy definitions, initiatives, assignment helpers, and nested'
         $sharedAuthoring | Should -Match 'does not need multiple current consumers to belong here'
     }
 
-    It 'uses deterministic assignment and remediation names' {
+    It 'uses deterministic assignment names' {
         $sharedPolicy | Should -Match "modules/vmApplicationsAssignment.bicep"
         $sharedPolicy | Should -Match "ownershipTagName = 'FederalAVD-SessionHostPolicy-Owner'"
         $sharedPolicy | Should -Match 'already managed by session-host policy owner'
         $assignmentModule = Get-Content -LiteralPath (Join-Path (Split-Path $sharedDefinitionPath) 'vmApplicationsAssignment.bicep') -Raw
         $assignmentModule | Should -Match "name: 'avd-sh-vm-applications'"
-        $assignmentModule | Should -Match "resource remediation 'Microsoft.PolicyInsights/remediations@2021-10-01'"
-        $assignmentModule | Should -Match "resourceDiscoveryMode: 'ReEvaluateCompliance'"
+        $assignmentModule | Should -Not -Match 'Microsoft.PolicyInsights/remediations|createRemediation'
         $sharedMonitoring | Should -Match "name: 'avd-sh-monitor'"
-        $sharedMonitoring | Should -Match "name: 'avd-sh-monitor-agent'"
-        $sharedMonitoring | Should -Match "name: 'avd-sh-monitor-dcr'"
-        $sharedMonitoring | Should -Match "name: 'avd-sh-monitor-dce'"
+        $sharedMonitoring | Should -Match "name: 'avd-sh-monitor-identity'"
         $sharedGuestAttestation | Should -Match "name: 'avd-sh-attest'"
         $sharedManagedDisk | Should -Match "name: 'avd-sh-managed-disk-network'"
     }
@@ -261,8 +258,10 @@ Describe 'Shared session-host policy orchestration' {
         )
         $formParameterNames | Should -Be $templateParameterNames
 
-        $applicationsStep = $form.view.properties.steps | Where-Object { $_.name -eq 'applications' }
-        $grid = $applicationsStep.elements | Where-Object { $_.name -eq 'vmApplications' }
+        $policyStep = $form.view.properties.steps | Where-Object { $_.name -eq 'policySettings' }
+        $applicationSettings = $policyStep.elements | Where-Object { $_.name -eq 'applicationSettings' }
+        $platformSettings = $policyStep.elements | Where-Object { $_.name -eq 'platformSettings' }
+        $grid = $applicationSettings.elements | Where-Object { $_.name -eq 'vmApplications' }
         @($grid.constraints.columns.id) | Should -Be @(
             'packageReferenceId'
             'order'
@@ -271,26 +270,27 @@ Describe 'Shared session-host policy orchestration' {
         @($grid.constraints.columns.element.type | Select-Object -Unique) |
             Should -Be 'Microsoft.Common.DropDown'
 
-        @($applicationsStep.elements | Where-Object { $_.type -eq 'Microsoft.Common.CheckBox' } | ForEach-Object { $_.name }) |
+        @($applicationSettings.elements + $platformSettings.elements | Where-Object { $_.type -eq 'Microsoft.Common.CheckBox' } | ForEach-Object { $_.name }) |
             Should -Be @(
                 'enableVmApplications'
                 'enableMonitoring'
                 'enableGuestAttestation'
                 'enableManagedDiskNetworkAccess'
-                'createRemediation'
             )
-        ($applicationsStep.elements | Where-Object { $_.name -eq 'dataCollectionRule' }).constraints.required |
+        @($policyStep.elements.elements | Where-Object { $_.name -eq 'createRemediation' }).Count | Should -Be 0
+        ($platformSettings.elements | Where-Object { $_.name -eq 'dataCollectionRule' }).constraints.required |
             Should -Be $true
     }
 
     It 'selects latest VM Applications from an Azure Compute Gallery' {
         $basicsStep = $form.view.properties.steps | Where-Object { $_.name -eq 'basics' }
-        $applicationsStep = $form.view.properties.steps | Where-Object { $_.name -eq 'applications' }
+        $policyStep = $form.view.properties.steps | Where-Object { $_.name -eq 'policySettings' }
+        $applicationSettings = $policyStep.elements | Where-Object { $_.name -eq 'applicationSettings' }
         $subscriptionsApi = $basicsStep.elements | Where-Object { $_.name -eq 'subscriptionsApi' }
-        $gallerySubscription = $applicationsStep.elements | Where-Object { $_.name -eq 'gallerySubscription' }
-        $galleriesApi = $applicationsStep.elements | Where-Object { $_.name -eq 'galleriesApi' }
-        $applicationsApi = $applicationsStep.elements | Where-Object { $_.name -eq 'applicationsApi' }
-        $grid = $applicationsStep.elements | Where-Object { $_.name -eq 'vmApplications' }
+        $gallerySubscription = $applicationSettings.elements | Where-Object { $_.name -eq 'gallerySubscription' }
+        $galleriesApi = $applicationSettings.elements | Where-Object { $_.name -eq 'galleriesApi' }
+        $applicationsApi = $applicationSettings.elements | Where-Object { $_.name -eq 'applicationsApi' }
+        $grid = $applicationSettings.elements | Where-Object { $_.name -eq 'vmApplications' }
 
         $subscriptionsApi.request.path | Should -Be '/subscriptions?api-version=2022-12-01'
         $gallerySubscription.defaultValue | Should -Be "[steps('basics').resourceScope.subscription.displayName]"
@@ -298,7 +298,7 @@ Describe 'Shared session-host policy orchestration' {
         $galleriesApi.request.path | Should -Match '/providers/Microsoft\.Compute/galleries\?api-version=2024-03-03'
         $applicationsApi.request.path | Should -Match '/applications\?api-version=2024-03-03'
         $applicationsApi.request.transforms.list | Should -Be 'value|[*].{label:name, value:id}'
-        $grid.constraints.columns[0].element.constraints.allowedValues | Should -Match "steps\('applications'\)\.applicationsApi\.transformed\.list"
+        $grid.constraints.columns[0].element.constraints.allowedValues | Should -Match "steps\('policySettings'\)\.applicationSettings\.applicationsApi\.transformed\.list"
         $grid.constraints.columns[0].element.constraints.allowedValues | Should -Match '/versions/latest'
     }
 

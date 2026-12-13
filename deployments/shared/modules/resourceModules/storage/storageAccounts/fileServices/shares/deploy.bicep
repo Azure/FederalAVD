@@ -1,5 +1,8 @@
 metadata name = 'Azure file share'
-metadata description = 'Deploys a share in the default File service of an existing storage account with caller-selected quota, tier and protocol; the account must support those settings.'
+metadata description = 'Deploys an Azure file share with a selected quota, tier, and protocol.'
+
+// Targets the default File service of an existing storage account. The account must
+// support the selected settings.
 
 @description('Required. Name of the existing storage account in the deployment resource group.')
 param storageAccountName string

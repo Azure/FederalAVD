@@ -1,5 +1,8 @@
 metadata name = 'Dynamic AVD scaling plan'
-metadata description = 'Deploys a pooled scaling plan linked to one existing host pool and optional create-delete-power-management schedules. Automated host configuration and autoscale permissions are caller prerequisites.'
+metadata description = 'Deploys a pooled scaling plan with optional dynamic schedules.'
+
+// Links one existing host pool and optional create-delete-power-management schedules.
+// Automated host configuration and autoscale permissions are caller prerequisites.
 
 import { dynamicScalingScheduleType } from 'types.bicep'
 

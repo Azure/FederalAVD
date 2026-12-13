@@ -1,5 +1,8 @@
 metadata name = 'OS disk encryption set policy definition'
-metadata description = 'Defines a subscription Modify policy assigning a supplied disk encryption set to VM OS disks; the caller owns assignment and permissions within the session-host resource group.'
+metadata description = 'Defines policy assigning the selected DES to VM OS disks.'
+
+// Subscription Modify policy assigns a supplied disk encryption set to VM OS disks.
+// The caller owns assignment and permissions within the session-host resource group.
 
 targetScope = 'subscription'
 

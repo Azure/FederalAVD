@@ -5,10 +5,10 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "11592685502538258021"
+      "templateHash": "9436157323904826572"
     },
     "name": "Monitoring association remediation template",
-    "description": "Creates a data collection rule or endpoint association on an existing VM in the deployment resource group according to the supplied association type."
+    "description": "Associates an existing VM with a data collection rule or endpoint."
   },
   "parameters": {
     "associationType": {

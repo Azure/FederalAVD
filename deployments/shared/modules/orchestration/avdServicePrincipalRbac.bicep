@@ -1,5 +1,9 @@
 metadata name = 'AVD service principal subscription roles'
-metadata description = 'Assigns subscription-scoped roles to an existing AVD service principal for start VM on connect and the selected scaling method. Does not create the service principal or configure host-pool scaling.'
+metadata description = 'Grants AVD start-on-connect and scaling permissions.'
+
+// Assigns subscription-scoped roles to an existing AVD service principal for start VM
+// on connect and the selected scaling method. Does not create the service principal
+// or configure host-pool scaling.
 
 targetScope = 'subscription'
 

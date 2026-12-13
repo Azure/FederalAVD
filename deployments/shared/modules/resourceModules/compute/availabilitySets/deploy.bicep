@@ -1,5 +1,8 @@
 metadata name = 'Availability set'
-metadata description = 'Deploys an availability set with caller-selected fault and update domains; virtual machines are associated separately.'
+metadata description = 'Deploys an Availability Set with selected fault and update domains.'
+
+// Deploys an availability set with caller-selected fault and update domains.
+// Virtual machines are associated separately.
 
 @description('Required. Name of the availability set to deploy.')
 param name string

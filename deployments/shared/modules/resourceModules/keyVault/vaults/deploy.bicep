@@ -1,5 +1,8 @@
 metadata name = 'Key Vault'
-metadata description = 'Deploys a Key Vault in the subscription tenant with caller-controlled protection, authorization, network access and optional diagnostics.'
+metadata description = 'Deploys a Key Vault with protection, access, and diagnostic settings.'
+
+// Deploys a Key Vault in the subscription tenant with caller-controlled protection,
+// authorization, network access, and optional diagnostics.
 
 // Keys, secrets, role assignments and private endpoints are managed separately.
 

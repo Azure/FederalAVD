@@ -1,5 +1,8 @@
 metadata name = 'Dynamic pooled scaling schedules'
-metadata description = 'Deploys create-delete-power-management schedules under an existing scaling plan in the deployment resource group; returns schedule IDs in input order.'
+metadata description = 'Deploys dynamic schedules and returns their IDs in input order.'
+
+// Deploys create-delete-power-management schedules under an existing scaling plan
+// in the deployment resource group; returns schedule IDs in input order.
 
 import { dynamicScalingScheduleType } from '../types.bicep'
 

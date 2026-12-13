@@ -1,5 +1,8 @@
 metadata name = 'Data collection rule policy permissions'
-metadata description = 'Grants Reader on an existing data collection rule in the deployment resource group to the supplied policy identity principal.'
+metadata description = 'Grants the policy identity Reader on an existing data collection rule.'
+
+// Grants Reader on an existing data collection rule in the deployment resource group
+// to the supplied policy identity principal.
 
 @description('Required. Name of the existing data collection rule in the deployment resource group.')
 param dataCollectionRuleName string

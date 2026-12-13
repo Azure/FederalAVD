@@ -1,5 +1,8 @@
 metadata name = 'Private endpoint'
-metadata description = 'Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones.'
+metadata description = 'Deploys a private endpoint with optional NIC name and DNS zone group.'
+
+// Targets one subresource through an existing subnet. The optional DNS zone group
+// references existing private DNS zones.
 
 @description('Required. Name of the private endpoint to deploy.')
 param name string

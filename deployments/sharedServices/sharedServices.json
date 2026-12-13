@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "15566471282547864534"
+      "templateHash": "12254016086920057153"
     }
   },
   "definitions": {
@@ -2657,10 +2657,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15575170420369594572"
+              "templateHash": "13787519660151574456"
             },
             "name": "Resource group",
-            "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+            "description": "Deploys a resource group with a supplied name, region, and tags."
           },
           "parameters": {
             "name": {
@@ -2741,10 +2741,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15575170420369594572"
+              "templateHash": "13787519660151574456"
             },
             "name": "Resource group",
-            "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+            "description": "Deploys a resource group with a supplied name, region, and tags."
           },
           "parameters": {
             "name": {
@@ -2841,10 +2841,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15657003407725632522"
+              "templateHash": "10673229040814428997"
             },
             "name": "AVD monitoring orchestration",
-            "description": "Creates a Log Analytics workspace, data collection endpoint, and AVD Insights data collection rule in an existing monitoring resource group, optionally adding them to an existing Azure Monitor Private Link Scope."
+            "description": "Composes AVD Insights monitoring with optional Private Link integration."
           },
           "parameters": {
             "azureMonitorPrivateLinkScopeResourceId": {
@@ -2942,10 +2942,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "3128710877620743372"
+                      "templateHash": "13701431213719459635"
                     },
                     "name": "Log Analytics workspace",
-                    "description": "Deploys a Log Analytics workspace with caller-selected pricing, retention and optional diagnostics; data collection rules and resource diagnostic sources are configured separately."
+                    "description": "Deploys a Log Analytics workspace with pricing and retention settings."
                   },
                   "definitions": {
                     "_1.logCategoryType": {
@@ -3239,10 +3239,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "14541027909289879795"
+                      "templateHash": "12326997894597928099"
                     },
                     "name": "Data collection endpoint",
-                    "description": "Deploys a regional Azure Monitor data collection endpoint with configurable public network access; rule associations and private links are managed separately."
+                    "description": "Deploys a regional Azure Monitor data collection endpoint."
                   },
                   "parameters": {
                     "name": {
@@ -3341,10 +3341,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "2744081351174256081"
+                      "templateHash": "7284467766575712040"
                     },
                     "name": "AVD Insights data collection rule",
-                    "description": "Deploys the regional AVD Insights Windows performance and event collection rule targeting an existing Log Analytics workspace. Agent installation and VM associations are managed separately."
+                    "description": "Deploys an AVD Insights performance and event collection rule."
                   },
                   "parameters": {
                     "location": {
@@ -3513,10 +3513,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "1967036401960478131"
+                      "templateHash": "4524988288011141272"
                     },
                     "name": "Cross-scope Azure Monitor resource links",
-                    "description": "Uses subscription scope to route linked-resource deployment to the subscription and resource group parsed from an existing Azure Monitor Private Link Scope ID."
+                    "description": "Routes Azure Monitor Private Link resource links to the scope owner."
                   },
                   "parameters": {
                     "privateLinkScopeResourceId": {
@@ -3559,10 +3559,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "13985939954447630976"
+                              "templateHash": "17390397010822463352"
                             },
                             "name": "Azure Monitor scoped resources",
-                            "description": "Adds linked resources to an existing Azure Monitor Private Link Scope in the deployment resource group. The caller must select the resource group containing the scope."
+                            "description": "Links resources to an existing Azure Monitor Private Link Scope."
                           },
                           "parameters": {
                             "scopedResourceIds": {
@@ -3725,10 +3725,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "14470143987845243080"
+              "templateHash": "7457764365542253761"
             },
             "name": "AVD workspace orchestration",
-            "description": "Creates or updates AVD feed and global workspaces across resource groups with optional private endpoints and diagnostics."
+            "description": "Composes AVD workspaces, private endpoints, and diagnostics."
           },
           "functions": [
             {
@@ -4044,10 +4044,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15575170420369594572"
+                      "templateHash": "13787519660151574456"
                     },
                     "name": "Resource group",
-                    "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+                    "description": "Deploys a resource group with a supplied name, region, and tags."
                   },
                   "parameters": {
                     "name": {
@@ -4132,10 +4132,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11001646228907067917"
+                      "templateHash": "7189287675743697623"
                     },
                     "name": "AVD workspace",
-                    "description": "Deploys an AVD workspace with caller-supplied application group links and optional diagnostics. Application groups and user access are managed separately."
+                    "description": "Deploys an AVD workspace with application group links and diagnostics."
                   },
                   "definitions": {
                     "_1.logCategoryType": {
@@ -4398,10 +4398,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9996145834195031428"
+                      "templateHash": "3489950890918245725"
                     },
                     "name": "Private endpoint",
-                    "description": "Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones."
+                    "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
                   },
                   "parameters": {
                     "name": {
@@ -4559,10 +4559,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15575170420369594572"
+                      "templateHash": "13787519660151574456"
                     },
                     "name": "Resource group",
-                    "description": "Deploys a resource group at subscription scope with caller-supplied name, region and optional tags; resources within the group are managed separately."
+                    "description": "Deploys a resource group with a supplied name, region, and tags."
                   },
                   "parameters": {
                     "name": {
@@ -4653,10 +4653,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11001646228907067917"
+                      "templateHash": "7189287675743697623"
                     },
                     "name": "AVD workspace",
-                    "description": "Deploys an AVD workspace with caller-supplied application group links and optional diagnostics. Application groups and user access are managed separately."
+                    "description": "Deploys an AVD workspace with application group links and diagnostics."
                   },
                   "definitions": {
                     "_1.logCategoryType": {
@@ -4920,10 +4920,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9996145834195031428"
+                      "templateHash": "3489950890918245725"
                     },
                     "name": "Private endpoint",
-                    "description": "Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones."
+                    "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
                   },
                   "parameters": {
                     "name": {
@@ -5190,10 +5190,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "558072997623958153"
+              "templateHash": "8093528234054524604"
             },
             "name": "Shared Key Vault orchestration",
-            "description": "Deploys one Premium vault for credentials and encryption, with optional credential secrets, diagnostics, firewall allowances, and a private endpoint."
+            "description": "Composes a Premium Key Vault for credentials and encryption."
           },
           "definitions": {
             "_2.publicNetworkAccessMode": {
@@ -5653,10 +5653,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9378564306394925568"
+                      "templateHash": "11624583943266771437"
                     },
                     "name": "Key Vault",
-                    "description": "Deploys a Key Vault in the subscription tenant with caller-controlled protection, authorization, network access and optional diagnostics."
+                    "description": "Deploys a Key Vault with protection, access, and diagnostic settings."
                   },
                   "definitions": {
                     "_1.logCategoryType": {
@@ -5987,10 +5987,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9996145834195031428"
+                      "templateHash": "3489950890918245725"
                     },
                     "name": "Private endpoint",
-                    "description": "Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones."
+                    "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
                   },
                   "parameters": {
                     "name": {
@@ -6154,10 +6154,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "7370490485787908267"
+                      "templateHash": "5906321697363940862"
                     },
                     "name": "Key Vault secret",
-                    "description": "Writes a caller-supplied secure secret value to an existing Key Vault in the deployment resource group; returns the secret resource ID and name, not its value."
+                    "description": "Writes a Key Vault secret and returns its ID and name, never its value."
                   },
                   "parameters": {
                     "keyVaultName": {
@@ -6327,10 +6327,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "15499534620677939271"
+              "templateHash": "4219102706097984440"
             },
             "name": "FSLogix Azure Files Recovery Services vault",
-            "description": "Creates or adopts a Recovery Services vault and optionally manages a daily Azure Files snapshot policy."
+            "description": "Creates or adopts an FSLogix backup vault and daily snapshot policy."
           },
           "parameters": {
             "createVault": {
@@ -6532,10 +6532,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "5342044481972282498"
+                      "templateHash": "10089908485940178046"
                     },
                     "name": "Recovery Services vault",
-                    "description": "Deploys a Recovery Services vault with backup storage, security settings and optional diagnostics or CMK. Key access must be granted separately; system-identity CMK can require staged deployment."
+                    "description": "Deploys a Recovery Services vault with optional diagnostics or CMK."
                   },
                   "definitions": {
                     "_1.logCategoryType": {
@@ -6864,10 +6864,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "5233015135582439641"
+                      "templateHash": "13492551300784421265"
                     },
                     "name": "Recovery Services backup policy",
-                    "description": "Creates or updates a backup policy under an existing Recovery Services vault in the deployment resource group using caller-supplied workload-specific properties."
+                    "description": "Deploys a workload-specific policy in an existing backup vault."
                   },
                   "parameters": {
                     "recoveryServicesVaultName": {
@@ -6961,10 +6961,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9996145834195031428"
+                      "templateHash": "3489950890918245725"
                     },
                     "name": "Private endpoint",
-                    "description": "Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones."
+                    "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
                   },
                   "parameters": {
                     "name": {

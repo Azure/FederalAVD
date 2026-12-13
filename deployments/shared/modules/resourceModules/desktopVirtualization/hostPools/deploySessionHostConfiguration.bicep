@@ -1,5 +1,8 @@
 metadata name = 'Automated session host configuration'
-metadata description = 'Creates or updates the default session host configuration under an existing automated host pool in the deployment resource group using caller-supplied properties.'
+metadata description = 'Deploys the default automated-pool session host configuration.'
+
+// Creates or updates the default session host configuration under an existing
+// automated host pool in the deployment resource group using caller-supplied properties.
 
 @description('Required. Name of the parent automated host pool.')
 param hostPoolName string

@@ -1,5 +1,8 @@
 metadata name = 'FSLogix file share backup registration'
-metadata description = 'Registers existing Azure Files storage accounts and requested non-Office shares with an existing Recovery Services vault and backup policy.'
+metadata description = 'Registers FSLogix Azure Files shares with an existing backup policy.'
+
+// Registers existing Azure Files storage accounts and requested non-Office shares
+// with an existing Recovery Services vault and backup policy.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FSLogix Azure Files Backup Registration

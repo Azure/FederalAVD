@@ -1,5 +1,8 @@
 metadata name = 'Private customization remediation orchestration'
-metadata description = 'Attaches an artifact identity to an existing VM and serializes the supplied customization Run Commands in input order for policy remediation.'
+metadata description = 'Attaches artifact identity and runs ordered private customizations.'
+
+// Attaches an artifact identity to an existing VM and serializes the supplied
+// customization Run Commands in input order for policy remediation.
 
 type resolvedPolicyCustomizationType = {
   name: string

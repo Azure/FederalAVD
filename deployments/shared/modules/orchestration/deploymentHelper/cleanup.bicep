@@ -1,5 +1,8 @@
 metadata name = 'Deployment helper cleanup orchestration'
-metadata description = 'Runs cleanup on an existing helper VM for session-host Run Commands, supplied role assignments, and the deployment resource group.'
+metadata description = 'Cleans up deployment-helper resources and supplied role assignments.'
+
+// Runs cleanup on an existing helper VM for session-host Run Commands, supplied
+// role assignments, and the deployment resource group.
 
 targetScope = 'subscription'
 

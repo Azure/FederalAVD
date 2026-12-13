@@ -1,5 +1,8 @@
 metadata name = 'Storage account role assignments'
-metadata description = 'Applies deterministic role assignments at an existing storage account in the deployment resource group.'
+metadata description = 'Assigns roles on an existing storage account.'
+
+// Applies deterministic role assignments at an existing storage account in the
+// deployment resource group.
 
 import { roleAssignmentType } from '../../authorization/roleAssignments/types.bicep'
 

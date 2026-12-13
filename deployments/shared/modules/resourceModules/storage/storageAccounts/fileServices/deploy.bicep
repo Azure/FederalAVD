@@ -1,5 +1,8 @@
 metadata name = 'Azure Files service settings'
-metadata description = 'Configures the default File service on an existing storage account with optional SMB settings, share soft delete and diagnostics. File shares and identity authentication are managed separately.'
+metadata description = 'Configures Azure Files SMB, share soft delete, and diagnostics.'
+
+// Targets the default File service on an existing storage account. File shares and
+// identity authentication are managed separately.
 
 import { diagnosticSettingsType } from '../../../types/diagnosticSettings.bicep'
 

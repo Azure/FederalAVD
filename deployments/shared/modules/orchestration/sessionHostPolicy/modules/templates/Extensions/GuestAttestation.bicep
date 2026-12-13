@@ -1,5 +1,8 @@
 metadata name = 'Guest Attestation remediation template'
-metadata description = 'Deploys the Guest Attestation extension on an existing VM in the deployment resource group for Azure Policy remediation.'
+metadata description = 'Deploys Guest Attestation on an existing VM for policy remediation.'
+
+// Deploys the Guest Attestation extension on an existing VM in the deployment resource
+// group for Azure Policy remediation.
 
 @description('Required. Azure region for the resources deployed by this module.')
 param location string

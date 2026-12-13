@@ -1,5 +1,8 @@
 metadata name = 'AVD Insights data collection rule'
-metadata description = 'Deploys the regional AVD Insights Windows performance and event collection rule targeting an existing Log Analytics workspace. Agent installation and VM associations are managed separately.'
+metadata description = 'Deploys an AVD Insights performance and event collection rule.'
+
+// Targets an existing regional Log Analytics workspace. Agent installation and VM
+// associations are managed separately.
 
 // Opinionated AVD Insights DCR.
 // Deploys the Microsoft-prescribed data collection rule for Azure Virtual Desktop Insights.

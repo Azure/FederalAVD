@@ -1,5 +1,8 @@
 metadata name = 'Windows virtual machine'
-metadata description = 'Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations.'
+metadata description = 'Deploys a Windows VM, private NIC, OS disk, and optional extensions.'
+
+// Requires an existing subnet and image. Domain join and AVD registration are
+// caller-supplied customizations; this module deploys the VM and optional extensions.
 
 @export()
 @description('VM extension handler, upgrade options and public or protected settings.')

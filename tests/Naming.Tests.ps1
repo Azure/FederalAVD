@@ -273,6 +273,7 @@ Describe 'Shared naming and module metadata contracts' {
         @{ Path = 'deployments\sharedServices\sharedServices.bicep'; Functions = @('sharedServicesNames') }
         @{ Path = 'deployments\imageManagement\imageManagement.bicep'; Functions = @('imageManagementNames') }
         @{ Path = 'deployments\add-ons\sessionHostReplacer\main.bicep'; Functions = @('functionAppNames', 'resourceNameForType') }
+        @{ Path = 'deployments\add-ons\sessionHostPolicy\main.bicep'; Functions = @('resourceNameForType') }
         @{ Path = 'deployments\networking\networking.bicep'; Functions = @('resourceName') }
         @{ Path = 'deployments\imageBuild\imageBuild.bicep'; Functions = @('imageBuildRunId', 'namePattern') }
         @{ Path = 'deployments\hostpoolPoc\hostpoolPoc.bicep'; Functions = @('resourceName') }

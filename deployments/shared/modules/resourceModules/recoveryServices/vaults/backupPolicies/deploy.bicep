@@ -1,5 +1,8 @@
 metadata name = 'Recovery Services backup policy'
-metadata description = 'Creates or updates a backup policy under an existing Recovery Services vault in the deployment resource group using caller-supplied workload-specific properties.'
+metadata description = 'Deploys a workload-specific policy in an existing backup vault.'
+
+// Creates or updates a backup policy under an existing Recovery Services vault in
+// the deployment resource group using caller-supplied workload-specific properties.
 
 @description('Required. Name of the existing Recovery Services vault in the deployment resource group.')
 param recoveryServicesVaultName string

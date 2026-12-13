@@ -1,5 +1,8 @@
 metadata name = 'AVD application group'
-metadata description = 'Deploys a Desktop or RemoteApp application group referencing an existing host pool, with optional diagnostics. Workspace links and user assignments are managed separately.'
+metadata description = 'Deploys a Desktop or RemoteApp group for an existing host pool.'
+
+// Deploys a Desktop or RemoteApp application group with optional diagnostics.
+// Workspace links and user assignments are managed separately.
 
 import { diagnosticSettingsType } from '../../types/diagnosticSettings.bicep'
 

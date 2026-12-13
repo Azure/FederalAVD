@@ -1,5 +1,8 @@
 metadata name = 'VM identity lookup'
-metadata description = 'Reads identity type and the user-assigned identity map from an existing VM in the deployment resource group for identity-preserving remediation.'
+metadata description = 'Reads existing VM identities for identity-preserving remediation.'
+
+// Reads identity type and the user-assigned identity map from an existing VM in the
+// deployment resource group for identity-preserving remediation.
 
 @description('Required. Name of the existing VM in the deployment resource group.')
 param vmname string

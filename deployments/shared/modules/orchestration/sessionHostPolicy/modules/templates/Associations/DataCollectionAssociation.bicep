@@ -1,5 +1,8 @@
 metadata name = 'Monitoring association remediation template'
-metadata description = 'Creates a data collection rule or endpoint association on an existing VM in the deployment resource group according to the supplied association type.'
+metadata description = 'Associates an existing VM with a data collection rule or endpoint.'
+
+// Creates a data collection rule or endpoint association on an existing VM in the
+// deployment resource group according to the supplied association type.
 
 @description('Required. Association selector: DataCollectionRule or DataCollectionEndpoint.')
 param associationType string

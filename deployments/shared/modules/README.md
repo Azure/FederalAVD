@@ -152,7 +152,7 @@ adapters around shared AVD API modules. Keep them local because their subscripti
 is required to bridge runtime resource-group names and automated-host sequencing.
 
 Session-host policy implementation is centralized under `orchestration/sessionHostPolicy`. This
-domain directory owns all related definitions, initiatives, assignment and remediation helpers,
+domain directory owns all related definitions, initiatives, assignment helpers,
 nested templates, and reusable capability orchestration, including policies currently used only by
 Automated Host Pools. Consumer-local policy entry points remain thin scope and sequencing adapters.
 

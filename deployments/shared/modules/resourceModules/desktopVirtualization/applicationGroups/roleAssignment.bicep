@@ -1,5 +1,8 @@
 metadata name = 'AVD application group role assignments'
-metadata description = 'Applies deterministic role assignments at an existing AVD application group in the deployment resource group.'
+metadata description = 'Assigns roles on an existing AVD application group.'
+
+// Applies deterministic role assignments at an existing AVD application group in
+// the deployment resource group.
 
 import { roleAssignmentType } from '../../authorization/roleAssignments/types.bicep'
 

@@ -1,5 +1,8 @@
 metadata name = 'Key Vault key role assignments'
-metadata description = 'Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group.'
+metadata description = 'Assigns roles on an existing Key Vault key.'
+
+// Applies deterministic role assignments at an existing key within an existing
+// Key Vault in the deployment resource group.
 
 import { roleAssignmentType } from '../../../authorization/roleAssignments/types.bicep'
 

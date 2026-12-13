@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10831557780498227053"
+      "templateHash": "7947615969563961755"
     }
   },
   "definitions": {
@@ -272,10 +272,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "11950023327212436100"
+              "templateHash": "13534597006655877579"
             },
             "name": "Windows virtual machine",
-            "description": "Deploys a Windows VM, its private NIC and OS disk, plus optional extensions. Requires an existing subnet and image; domain join and AVD registration are caller-supplied customizations."
+            "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
           },
           "definitions": {
             "extensionType": {

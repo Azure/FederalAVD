@@ -1,5 +1,8 @@
 metadata name = 'Azure Monitor Agent remediation template'
-metadata description = 'Deploys the Azure Monitor Windows Agent extension on an existing VM in the deployment resource group for Azure Policy remediation.'
+metadata description = 'Deploys Azure Monitor Windows Agent for VM policy remediation.'
+
+// Deploys the Azure Monitor Windows Agent extension on an existing VM in the
+// deployment resource group for Azure Policy remediation.
 
 @description('Required. Azure region for the resources deployed by this module.')
 param location string

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "3104593722923505432"
+      "templateHash": "891368180007286655"
     }
   },
   "parameters": {
@@ -259,10 +259,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "9378564306394925568"
+              "templateHash": "11624583943266771437"
             },
             "name": "Key Vault",
-            "description": "Deploys a Key Vault in the subscription tenant with caller-controlled protection, authorization, network access and optional diagnostics."
+            "description": "Deploys a Key Vault with protection, access, and diagnostic settings."
           },
           "definitions": {
             "_1.logCategoryType": {
@@ -597,10 +597,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "9996145834195031428"
+              "templateHash": "3489950890918245725"
             },
             "name": "Private endpoint",
-            "description": "Deploys a private endpoint in an existing subnet for one target subresource, with an optional NIC name and DNS zone group referencing existing private DNS zones."
+            "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
           },
           "parameters": {
             "name": {
@@ -771,7 +771,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "12461231352662221557"
+              "templateHash": "5941392300524597447"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -985,10 +985,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9250259685917170013"
+                      "templateHash": "10814021483788668965"
                     },
                     "name": "Key Vault key",
-                    "description": "Creates or updates a key under an existing Key Vault in the deployment resource group, with optional rotation and release policies. Vault SKU and permissions must support the selected key type."
+                    "description": "Deploys a Key Vault key with optional rotation and release policies."
                   },
                   "parameters": {
                     "keyVaultName": {
@@ -1138,10 +1138,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "4675357121791106424"
+                      "templateHash": "8718230567899004767"
                     },
                     "name": "User-assigned managed identity",
-                    "description": "Deploys a user-assigned managed identity and returns its resource ID, name, client ID and principal ID. Resource attachments and permissions are managed separately."
+                    "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
                   },
                   "parameters": {
                     "name": {
@@ -1247,10 +1247,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11386957120088039996"
+                      "templateHash": "14487663415159270722"
                     },
                     "name": "Key Vault key role assignments",
-                    "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
+                    "description": "Assigns roles on an existing Key Vault key."
                   },
                   "definitions": {
                     "roleAssignmentType": {
@@ -1429,10 +1429,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "9250259685917170013"
+                      "templateHash": "10814021483788668965"
                     },
                     "name": "Key Vault key",
-                    "description": "Creates or updates a key under an existing Key Vault in the deployment resource group, with optional rotation and release policies. Vault SKU and permissions must support the selected key type."
+                    "description": "Deploys a Key Vault key with optional rotation and release policies."
                   },
                   "parameters": {
                     "keyVaultName": {
@@ -1596,10 +1596,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "10565702832032312147"
+                      "templateHash": "17107680213269495285"
                     },
                     "name": "Disk encryption set",
-                    "description": "Deploys a disk encryption set referencing an existing Key Vault key, optionally resolving its current version. Key access permissions are managed separately."
+                    "description": "Deploys a DES referencing an existing Key Vault key."
                   },
                   "parameters": {
                     "name": {
@@ -1762,10 +1762,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11386957120088039996"
+                      "templateHash": "14487663415159270722"
                     },
                     "name": "Key Vault key role assignments",
-                    "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
+                    "description": "Assigns roles on an existing Key Vault key."
                   },
                   "definitions": {
                     "roleAssignmentType": {
@@ -1935,10 +1935,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "11386957120088039996"
+                      "templateHash": "14487663415159270722"
                     },
                     "name": "Key Vault key role assignments",
-                    "description": "Applies deterministic role assignments at an existing key within an existing Key Vault in the deployment resource group."
+                    "description": "Assigns roles on an existing Key Vault key."
                   },
                   "definitions": {
                     "roleAssignmentType": {
@@ -2368,7 +2368,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "14687497668891890431"
+              "templateHash": "62090234258995820"
             },
             "name": "Function App infrastructure",
             "description": "Deploys Windows PowerShell Function App infrastructure, runtime storage, storage RBAC, and optional monitoring/private endpoints. Plan, code, and storage CMK provisioning remain caller-owned."
@@ -3156,10 +3156,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "1967036401960478131"
+                      "templateHash": "4524988288011141272"
                     },
                     "name": "Cross-scope Azure Monitor resource links",
-                    "description": "Uses subscription scope to route linked-resource deployment to the subscription and resource group parsed from an existing Azure Monitor Private Link Scope ID."
+                    "description": "Routes Azure Monitor Private Link resource links to the scope owner."
                   },
                   "parameters": {
                     "privateLinkScopeResourceId": {
@@ -3202,10 +3202,10 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.49.2.45890",
-                              "templateHash": "13985939954447630976"
+                              "templateHash": "17390397010822463352"
                             },
                             "name": "Azure Monitor scoped resources",
-                            "description": "Adds linked resources to an existing Azure Monitor Private Link Scope in the deployment resource group. The caller must select the resource group containing the scope."
+                            "description": "Links resources to an existing Azure Monitor Private Link Scope."
                           },
                           "parameters": {
                             "scopedResourceIds": {
@@ -3276,10 +3276,10 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.49.2.45890",
-                      "templateHash": "15304571044385485353"
+                      "templateHash": "12766773315616680612"
                     },
                     "name": "Storage account role assignments",
-                    "description": "Applies deterministic role assignments at an existing storage account in the deployment resource group."
+                    "description": "Assigns roles on an existing storage account."
                   },
                   "definitions": {
                     "roleAssignmentType": {

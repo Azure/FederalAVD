@@ -1,5 +1,8 @@
 metadata name = 'FSLogix NetApp storage orchestration'
-metadata description = 'Optionally creates a NetApp account and capacity pool, creates SMB volumes, and configures share permissions through an existing helper VM using supplied domain credentials.'
+metadata description = 'Composes FSLogix NetApp SMB volumes and share permissions.'
+
+// Optionally creates a NetApp account and capacity pool, creates SMB volumes, and
+// configures share permissions through an existing helper using domain credentials.
 
 @description('Required. Whether to configure an Active Directory connection when creating the NetApp account.')
 param activeDirectoryConnection bool

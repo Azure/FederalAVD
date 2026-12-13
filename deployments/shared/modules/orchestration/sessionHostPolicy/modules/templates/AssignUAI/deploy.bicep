@@ -1,5 +1,8 @@
 metadata name = 'Artifact identity attachment orchestration'
-metadata description = 'Reads an existing VM identity map, unions in the artifact identity, and updates the VM with system-assigned and user-assigned identity types before customization remediation.'
+metadata description = 'Attaches the artifact identity while preserving existing VM identities.'
+
+// Reads an existing VM identity map, unions in the artifact identity, and updates
+// system-assigned and user-assigned identity types before customization remediation.
 
 @description('Required. Resource ID of the existing artifact identity attached to the VM and authorized to read the private artifacts.')
 param userAssignedIdentityResourceId string

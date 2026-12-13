@@ -1,5 +1,8 @@
 metadata name = 'Virtual machine Run Command'
-metadata description = 'Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity.'
+metadata description = 'Deploys a managed Run Command on an existing VM.'
+
+// Targets an existing VM in the deployment resource group. Supply inline script or
+// a reachable script URI and any required blob-access identity.
 
 @export()
 @description('Named string argument passed to a managed Run Command as a regular or protected parameter.')

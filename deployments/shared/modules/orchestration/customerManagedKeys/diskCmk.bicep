@@ -1,5 +1,8 @@
 metadata name = 'Disk encryption key orchestration'
-metadata description = 'Creates a Key Vault key, a disk encryption set in an existing target resource group, and key-scoped encryption permissions across subscription deployment scopes.'
+metadata description = 'Composes a disk encryption key, DES, and key permissions.'
+
+// Creates a Key Vault key, a disk encryption set in an existing target resource
+// group, and key-scoped encryption permissions across subscription deployment scopes.
 
 targetScope = 'subscription'
 

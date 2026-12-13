@@ -1,5 +1,8 @@
 metadata name = 'Data collection endpoint policy permissions'
-metadata description = 'Grants Monitoring Contributor on an existing data collection endpoint in the deployment resource group to the supplied policy identity principal.'
+metadata description = 'Grants the policy identity Monitoring Contributor on an existing DCE.'
+
+// Grants Monitoring Contributor on an existing data collection endpoint in the
+// deployment resource group to the supplied policy identity principal.
 
 @description('Required. Name of the data collection endpoint in the deployment resource group.')
 param dataCollectionEndpointName string

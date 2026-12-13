@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "7357014377225208445"
+      "templateHash": "10586564091642541370"
     }
   },
   "functions": [
@@ -1862,10 +1862,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "3881104354286983188"
+              "templateHash": "7146159004182339620"
             },
             "name": "Resource group role assignment",
-            "description": "Assigns an existing role to a principal at the deployment resource group scope; the caller must have role-assignment permissions."
+            "description": "Assigns an existing role at resource-group scope."
           },
           "parameters": {
             "roleDefinitionId": {

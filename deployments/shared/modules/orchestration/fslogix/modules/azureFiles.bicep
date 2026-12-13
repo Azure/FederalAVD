@@ -1,5 +1,8 @@
 metadata name = 'FSLogix Azure Files orchestration'
-metadata description = 'Creates indexed storage accounts, SMB shares, optional private endpoints, administrator RBAC, and identity-dependent configuration through an existing deployment helper VM.'
+metadata description = 'Composes FSLogix Azure Files storage and helper-based configuration.'
+
+// Creates indexed storage accounts, SMB shares, optional private endpoints,
+// administrator RBAC, and identity-dependent configuration through an existing helper.
 
 import { servicePublicNetworkAccessMode, resolveNetworkAccess, serviceEndpointSubnetIds } from '../../networking/functions.bicep'
 import { resolveFilesConfiguration } from '../../../resourceModules/storage/storageAccounts/deploy.bicep'

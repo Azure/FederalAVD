@@ -1,5 +1,9 @@
 metadata name = 'Session host monitoring policy orchestration'
-metadata description = 'Composes monitoring definitions, an initiative, scoped identity permissions, and assignments for a dedicated session-host resource group, with optional system identity assignment and remediation tasks.'
+metadata description = 'Composes session-host monitoring policy and identity.'
+
+// Composes monitoring definitions, an initiative, scoped identity permissions, and
+// assignments for a dedicated host resource group, optionally assigning system identity
+// and assignments.
 
 targetScope = 'subscription'
 
@@ -7,7 +11,7 @@ targetScope = 'subscription'
 param location string
 @description('Required. Name of the existing dedicated session-host resource group in this subscription; unrelated resources must not share this policy boundary.')
 param targetResourceGroupName string
-@description('Required. Resource ID of the existing user-assigned identity used by Azure Policy for remediation.')
+@description('Required. Resource ID of the existing user-assigned identity used by Azure Policy.')
 param policyIdentityResourceId string
 @description('Required. Principal object ID of the policy user-assigned identity for role assignments.')
 param policyIdentityPrincipalId string
@@ -19,8 +23,6 @@ param dataCollectionRuleResourceId string
 param dataCollectionEndpointResourceId string = ''
 @description('Optional. Whether to assign the supplied system-assigned identity policy before the monitoring initiative.')
 param assignSystemIdentityPolicy bool = true
-@description('Optional. Whether to create deterministic remediation tasks for existing noncompliant resources.')
-param createRemediation bool = false
 @description('Required. Stable ownership label recorded in policy assignment metadata.')
 param ownerId string
 
@@ -109,29 +111,7 @@ module monitoringAssignment 'modules/policyAssignment.bicep' = {
   dependsOn: [identityAssignment, vmContributor, monitoringContributor, dcrReader, dceContributor]
 }
 
-module identityRemediation 'modules/remediation.bicep' = if (createRemediation && assignSystemIdentityPolicy) {
-  scope: resourceGroup(targetResourceGroupName)
-  params: { name: 'avd-sh-monitor-identity', policyAssignmentId: identityAssignment!.outputs.resourceId }
-}
-module agentRemediation 'modules/remediation.bicep' = if (createRemediation) {
-  scope: resourceGroup(targetResourceGroupName)
-  params: { name: 'avd-sh-monitor-agent', policyAssignmentId: monitoringAssignment.outputs.resourceId, policyDefinitionReferenceId: 'deployAzureMonitorAgent' }
-  dependsOn: [identityRemediation]
-}
-module dcrRemediation 'modules/remediation.bicep' = if (createRemediation) {
-  scope: resourceGroup(targetResourceGroupName)
-  params: { name: 'avd-sh-monitor-dcr', policyAssignmentId: monitoringAssignment.outputs.resourceId, policyDefinitionReferenceId: 'associateDataCollectionRule' }
-  dependsOn: [agentRemediation]
-}
-module dceRemediation 'modules/remediation.bicep' = if (createRemediation && !empty(dataCollectionEndpointResourceId)) {
-  scope: resourceGroup(targetResourceGroupName)
-  params: { name: 'avd-sh-monitor-dce', policyAssignmentId: monitoringAssignment.outputs.resourceId, policyDefinitionReferenceId: 'associateDataCollectionEndpoint' }
-  dependsOn: [agentRemediation]
-}
-
 @description('Resource ID of the monitoring initiative assignment in the target session-host resource group.')
 output monitoringPolicyAssignmentResourceId string = monitoringAssignment.outputs.resourceId
 @description('Resource ID of the system-assigned identity policy assignment, or an empty string when its assignment is disabled.')
 output identityPolicyAssignmentResourceId string = assignSystemIdentityPolicy ? identityAssignment!.outputs.resourceId : ''
-@description('Remediation task resource IDs in identity, Agent, DCR, and optional DCE order; empty when remediation is disabled.')
-output remediationResourceIds string[] = createRemediation ? concat(assignSystemIdentityPolicy ? [identityRemediation!.outputs.resourceId] : [], [agentRemediation!.outputs.resourceId, dcrRemediation!.outputs.resourceId], !empty(dataCollectionEndpointResourceId) ? [dceRemediation!.outputs.resourceId] : []) : []

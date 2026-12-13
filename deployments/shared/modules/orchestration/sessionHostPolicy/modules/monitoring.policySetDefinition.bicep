@@ -1,5 +1,8 @@
 metadata name = 'Session host monitoring initiative'
-metadata description = 'Creates a subscription initiative combining supplied Agent and association definitions for Azure Monitor Agent, a data collection rule, and an optional data collection endpoint.'
+metadata description = 'Groups Azure Monitor Agent and collection-association policies.'
+
+// Creates a subscription initiative combining supplied Agent and association definitions
+// for Azure Monitor Agent, a data collection rule, and an optional collection endpoint.
 
 targetScope = 'subscription'
 

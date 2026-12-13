@@ -1,5 +1,8 @@
 metadata name = 'Azure Monitor Agent policy definition'
-metadata description = 'Defines a subscription DeployIfNotExists policy for Azure Monitor Agent on VMs with system-assigned identity; assignment and remediation permissions are owned by the caller.'
+metadata description = 'Defines Azure Monitor Agent deployment policy for system-identity VMs.'
+
+// Subscription DeployIfNotExists policy for Azure Monitor Agent on system-identity VMs.
+// The caller owns assignment and remediation permissions.
 
 targetScope = 'subscription'
 

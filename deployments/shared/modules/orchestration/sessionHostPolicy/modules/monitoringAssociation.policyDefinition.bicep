@@ -1,5 +1,8 @@
 metadata name = 'Monitoring association policy definition'
-metadata description = 'Defines a subscription DeployIfNotExists policy associating VMs with a selected data collection rule or endpoint through an embedded remediation template.'
+metadata description = 'Defines VM data collection rule or endpoint association policy.'
+
+// Subscription DeployIfNotExists policy associates VMs with a selected data collection
+// rule or endpoint through an embedded remediation template.
 
 targetScope = 'subscription'
 

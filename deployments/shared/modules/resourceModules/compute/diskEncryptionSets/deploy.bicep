@@ -1,5 +1,8 @@
 metadata name = 'Disk encryption set'
-metadata description = 'Deploys a disk encryption set referencing an existing Key Vault key, optionally resolving its current version. Key access permissions are managed separately.'
+metadata description = 'Deploys a DES referencing an existing Key Vault key.'
+
+// Deploys a disk encryption set referencing an existing Key Vault key, optionally
+// resolving its current version. Key access permissions are managed separately.
 
 @description('Required. Name of the disk encryption set to deploy.')
 param name string

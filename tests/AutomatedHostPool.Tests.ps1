@@ -9,6 +9,7 @@ BeforeAll {
     $policyAdapterPath = Join-Path $repoRoot 'deployments\automatedHostPools\policy\main.bicep'
     $availabilitySetAdapterPath = Join-Path $repoRoot 'deployments\automatedHostPools\modules\availabilitySet.bicep'
     $availabilitySetPolicyPath = Join-Path $repoRoot 'deployments\shared\modules\orchestration\sessionHostPolicy\modules\virtualMachine-availabilitySet.policyDefinition.bicep'
+    $creationSettings = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\shared\modules\orchestration\sessionHostPolicy\creationSettings.bicep') -Raw
     $controlPlaneModulePath = Join-Path $repoRoot 'deployments\automatedHostPools\modules\controlPlane.bicep'
     $readmePath = Join-Path $repoRoot 'deployments\automatedHostPools\README.md'
     $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -444,11 +445,13 @@ Describe 'Automated host-pool Availability Set placement' {
         $availabilitySetPolicy | Should -Not -Match 'availabilitySetResourceIds'
         $availabilitySetPolicy | Should -Not -Match 'first\(skip\('
         $availabilitySetPolicy | Should -Not -Match 'last\(split\(field\('
-        $policyAdapter | Should -Match "module availabilitySetPolicyDefinition .* = if \(!empty\(availabilitySetResourceId\)\)"
-        $policyAdapter | Should -Match "module availabilitySetPolicyAssignment .* = if \(!empty\(availabilitySetResourceId\)\)"
-        $policyAdapter | Should -Match "name: 'avd-sh-availability-set'"
-        $policyAdapter | Should -Match "policyDefinitionResourceId: availabilitySetPolicyDefinition!\.outputs\.policyDefinitionResourceId"
-        $policyAdapter | Should -Match "value: 'Modify'"
+        $creationSettings | Should -Match "module availabilitySetPolicyDefinition .* = if \(!empty\(availabilitySetResourceId\)\)"
+        $creationSettings | Should -Match "!empty\(availabilitySetResourceId\) \? \[\{\s+name: 'avd-sh-availability-set'"
+        $creationSettings | Should -Match "name: 'avd-sh-availability-set'"
+        $creationSettings | Should -Match "policyDefinitionResourceId: subscriptionResourceId\('Microsoft.Authorization/policyDefinitions', availabilitySetDefinitionName\)"
+        $creationSettings | Should -Match "value: 'Modify'"
+        $policyAdapter | Should -Match "module creationSettingsPolicy '.+/creationSettings.bicep'"
+        $policyAdapter | Should -Match 'availabilitySetResourceId: availabilitySetResourceId'
         $policyAdapter | Should -Not -Match 'availabilitySetResourceIds'
         $bicep | Should -Match "availabilitySetResourceId: deployAvailabilitySet \? availabilitySet!\.outputs\.resourceId : ''"
         $readme | Should -Match 'before the Compute\s+resource provider processes each VM creation request'
@@ -498,15 +501,20 @@ Describe 'Automated host-pool conditional policy capabilities' {
     }
 
     It 'conditions creation-setting definitions and assignments on their capabilities' {
-        $policyAdapter | Should -Match 'var configureSessionHostCompute = encryptionAtHost \|\| diskSizeGB > 0'
-        $policyAdapter | Should -Match "module sessionHostComputePolicyDefinition .* = if \(configureSessionHostCompute\)"
-        $policyAdapter | Should -Match "module sessionHostComputePolicyAssignment .* = if \(configureSessionHostCompute\)"
-        $policyAdapter | Should -Match "module diskEncryptionSetPolicyDefinition .* = if \(!empty\(diskEncryptionSetResourceId\)\)"
-        $policyAdapter | Should -Match "module diskEncryptionSetPolicyAssignment .* = if \(!empty\(diskEncryptionSetResourceId\)\)"
-        $policyAdapter | Should -Match "module acceleratedNetworkingPolicyDefinition .* = if \(enableAcceleratedNetworking\)"
-        $policyAdapter | Should -Match "module acceleratedNetworkingPolicyAssignment .* = if \(enableAcceleratedNetworking\)"
-        $policyAdapter | Should -Match "module availabilitySetPolicyDefinition .* = if \(!empty\(availabilitySetResourceId\)\)"
-        $policyAdapter | Should -Match "module availabilitySetPolicyAssignment .* = if \(!empty\(availabilitySetResourceId\)\)"
+        $creationSettings | Should -Match 'var configureCompute = encryptionAtHost \|\| diskSizeGB > 0 \|\| enableOsDiskExpansion'
+        $creationSettings | Should -Match "module sessionHostComputePolicyDefinition .* = if \(configureCompute\)"
+        $creationSettings | Should -Match "encryptionAtHost \? \[\{\s+name: 'avd-sh-compute'"
+        $creationSettings | Should -Match "configureOsDiskSizing \? \[\{\s+name: 'avd-sh-os-disk-sizing'"
+        $creationSettings | Should -Match "module diskEncryptionSetPolicyDefinition .* = if \(!empty\(diskEncryptionSetResourceId\)\)"
+        $creationSettings | Should -Match "!empty\(diskEncryptionSetResourceId\) \? \[\{\s+name: 'avd-sh-disk-encryption'"
+        $creationSettings | Should -Match "module acceleratedNetworkingPolicyDefinition .* = if \(enableAcceleratedNetworking\)"
+        $creationSettings | Should -Match "enableAcceleratedNetworking \? \[\{\s+name: 'avd-sh-accelerated-network'"
+        $creationSettings | Should -Match "module availabilitySetPolicyDefinition .* = if \(!empty\(availabilitySetResourceId\)\)"
+        $creationSettings | Should -Match "!empty\(availabilitySetResourceId\) \? \[\{\s+name: 'avd-sh-availability-set'"
+        $creationSettings | Should -Not -Match 'manageVirtualMachineContributorRole|createRemediation'
+        $policyAdapter | Should -Match 'dependsOn: \[policyIdentityVirtualMachineContributor\]'
+        $policyAdapter | Should -Match 'enableOsDiskExpansion: true'
+        $creationSettings | Should -Match 'param enableOsDiskExpansion bool = false'
     }
 
     It 'reuses capability modules for monitoring and managed-disk isolation' {

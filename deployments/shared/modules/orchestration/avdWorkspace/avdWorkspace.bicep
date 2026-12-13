@@ -1,5 +1,8 @@
 metadata name = 'AVD workspace orchestration'
-metadata description = 'Creates or updates AVD feed and global workspaces across resource groups with optional private endpoints and diagnostics.'
+metadata description = 'Composes AVD workspaces, private endpoints, and diagnostics.'
+
+// Creates or updates AVD feed and global workspaces across resource groups with
+// optional private endpoints and diagnostics.
 
 // Update mode preserves existing workspace properties unless this module explicitly overrides them.
 // Diagnostic settings are supplied only when creating a workspace; updates leave existing settings alone.

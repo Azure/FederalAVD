@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10508018814224216447"
+      "templateHash": "5478609307993363589"
     }
   },
   "parameters": {
@@ -469,10 +469,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "4277251283559766277"
+              "templateHash": "972403510915859246"
             },
             "name": "Virtual machine Run Command",
-            "description": "Deploys a managed Run Command on an existing VM in the deployment resource group. Supply inline script or a reachable script URI and any required blob-access identity."
+            "description": "Deploys a managed Run Command on an existing VM."
           },
           "definitions": {
             "runCommandParameterType": {

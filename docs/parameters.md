@@ -4,6 +4,15 @@
 
 Parameter documentation lives alongside each deployment template. Find the section for your solution below.
 
+The [Session Host Policy parameter reference](../deployments/add-ons/sessionHostPolicy/README.md#compute-and-placement-parameters)
+covers opt-in `encryptionAtHost`, `diskEncryptionSetResourceId`, `availabilitySetResourceId`,
+`enableAcceleratedNetworking`, `enableOsDiskExpansion`, and optional `diskSizeGB` (zero leaves
+capacity unmanaged; 1-4095 GiB enables grow-only VM-request sizing). Partition expansion can run
+without a capacity target; positive targets also provide a readiness check and rerun marker.
+Assign before adding hosts through the portal or another deployment process. Existing-host
+remediation requires operator-managed maintenance; the add-on does not separately resize managed
+disks or manage VM power state. Availability Set assignment is creation-time only.
+
 FSLogix `ShardOSS` and nonempty `fslogixOSSGroups` require supported domain-joined session hosts.
 Current `EntraKerberos-Hybrid` means hybrid users on Entra-only joined hosts, so use `ShardPerms`
 instead. Parameter-file and policy-remediation guards reject unsupported OSS requests explicitly.
