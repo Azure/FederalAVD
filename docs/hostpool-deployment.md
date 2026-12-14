@@ -69,14 +69,41 @@ See the [naming contract](../deployments/shared/modules/orchestration/naming/REA
 ### Deployment inputs and resources
 
 ```mermaid
-flowchart LR
-    Net[Existing or new VNet and subnet] --> Pool[Host Pool and application groups]
-    Shared[Existing or created Shared Services] --> Pool
-    Image[Marketplace, existing gallery image, or custom image] --> Hosts[Session hosts]
-    Pool --> Hosts
-    Storage[FSLogix storage] --> Hosts
-    Pool --> Storage
+graph TD
+    Start[Deployment goal] --> PoC{Disposable demo?}
+    PoC -->|Yes| PoCDeploy[Disposable Standard PoC]
+    PoC -->|No| HostType{Host-pool type?}
+
+    HostType -->|Standard| Network{Approved VNet and subnets exist?}
+    HostType -->|Automated| Network
+
+    Network -->|No| Networking[0. Deploy Networking]
+    Network -->|Yes| Shared
+    Networking --> Shared
+
+    Shared{Shared resources need separate ownership?}
+    Shared -->|Yes| SharedServices[1. Deploy AVD Shared Services]
+    Shared -->|No| Storage
+    SharedServices --> Storage
+
+    Storage{FSLogix storage needs separate ownership?}
+    Storage -->|Yes| FSLogix[Deploy FSLogix Storage]
+    Storage -->|No| Image
+    FSLogix --> Image
+
+    Image{Image infrastructure or custom image needed?}
+    Image -->|Yes| ImageManagement[2. Deploy Image Management]
+    Image -->|No| Deploy[Deploy selected Host Pool]
+    ImageManagement --> Build{Custom image required?}
+    Build -->|Yes| ImageBuild[3. Deploy Image Build]
+    Build -->|No| Deploy
+    ImageBuild --> Deploy
 ```
+
+The host-pool form can create or adopt many resources inline. Deploy networking only when the
+environment does not already provide the approved VNet and required subnets. Use other standalone
+deployments only for resources that must already exist, are shared by multiple deployments, or need
+a separately owned lifecycle.
 
 <details>
 <summary><b>Resource groups and resource types created by a full deployment</b></summary>

@@ -1,111 +1,86 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 # Quick Start Guide
 
-Deploy an AVD environment from a validated, guided Azure Portal form. Start with the smallest path
-that matches the environment you need.
+Get your Azure Virtual Desktop environment deployed. Pick your path below.
 
-## Start Here
+---
 
-1. Choose one deployment path below.
-2. Publish only that path's Template Specs.
-3. Deploy from the Azure Portal, download the parameter file, and use that file for later deployments.
-4. Carry only the resource IDs documented as outputs into the next component.
+## Choose Your Path
 
-For a disposable demo, use **AVD Standard PoC**. For pilot or production, use **AVD Host Pool** or
-**AVD Automated Host Pool** and add prerequisites only when the chosen form requires them.
+Use the smallest deployment surface that matches the goal:
 
-### Deployment sequence
+- **Disposable first-step demo:** Deploy **AVD Standard PoC**, verify the result, and tear it down.
+- **Pilot or production:** Deploy **AVD Host Pool** for standard management or **AVD Automated Host Pool**
+  for AVD-managed pooled hosts. Use a full host-pool form even for small deployments because it exposes
+  the infrastructure and lifecycle choices that the PoC intentionally omits.
+
+> The full host-pool forms can create or adopt shared resources inline. Deploy a separate prerequisite
+> only when the resource must preexist, serve multiple deployments, or have a separate owner/lifecycle.
+> For example, deploy standalone **AVD Shared Services** for centralized monitoring or a shared
+> Key Vault/backup lifecycle. Deploy the **FSLogix Storage** add-on when profile storage is shared.
+
+### Quick decision table
+
+| Decision | Choose this | Then |
+| --- | --- | --- |
+| Host-pool management | Standard for personal or pooled hosts; Automated for pooled Azure Commercial hosts managed by AVD | Continue to networking |
+| Session-host network | Use an approved existing VNet and required subnets | Continue to shared resources |
+| Session-host network | No approved VNet or required subnets exist | Deploy [Networking](#step-0-deploy-networking-infrastructure-greenfield), then continue |
+| Shared resources | Create or adopt workspace, Key Vault, monitoring, and backup resources in the host-pool form | Continue to software |
+| Shared resources | Reuse central resources or require a separate owner/lifecycle | Deploy [AVD Shared Services](#step-1-deploy-avd-shared-services), then continue |
+| FSLogix storage | Create storage for this host pool or adopt existing storage | Continue to software |
+| FSLogix storage | Share storage across pools or give it a separate lifecycle | Deploy [FSLogix Storage](../deployments/add-ons/fslogixStorage/README.md), then continue |
+| Software and image | Use a marketplace or existing gallery image | Deploy the selected host pool |
+| Software and image | Host artifacts for runtime customization | Deploy [Image Management](#step-2-deploy-image-management-resources), then deploy the selected host pool |
+| Software and image | Bake and publish a custom image | Deploy [Image Management](#step-2-deploy-image-management-resources), deploy [Image Build](#step-3-build-custom-image-optional), then deploy the selected host pool |
+
+<details>
+<summary><b>Visual deployment reference</b></summary>
 
 ```mermaid
-flowchart LR
-    Market[Marketplace or existing gallery image] --> Host[4. Host Pool - required]
-    Net[0. Networking - optional] -. approved VNet and subnet .-> Host
-    Shared[1. Shared Services - optional] -. shared outputs .-> Host
-    Shared -. CMK or monitoring .-> Image
-    Image[2. Image Management - optional] --> Build[3. Image Build - optional]
-    Build -. custom image resource ID .-> Host
-    Image -. runtime artifacts or gallery resources .-> Host
+graph TD
+    Start[Deployment goal] --> PoC{Disposable demo?}
+    PoC -->|Yes| PoCDeploy[Disposable Standard PoC]
+    PoC -->|No| HostType{Host-pool type?}
+
+    HostType -->|Standard| Network{Approved VNet and subnets exist?}
+    HostType -->|Automated| Network
+
+    Network -->|No| Networking[0. Deploy Networking]
+    Network -->|Yes| Shared
+    Networking --> Shared
+
+    Shared{Shared resources need separate ownership?}
+    Shared -->|Yes| SharedServices[1. Deploy AVD Shared Services]
+    Shared -->|No| Storage
+    SharedServices --> Storage
+
+    Storage{FSLogix storage needs separate ownership?}
+    Storage -->|Yes| FSLogix[Deploy FSLogix Storage]
+    Storage -->|No| Image
+    FSLogix --> Image
+
+    Image{Custom image needed?}
+    Image -->|Yes| ImageManagement[2. Deploy Image Management]
+    Image -->|No| Deploy[Deploy selected Host Pool]
+    ImageManagement --> Build{Bake a custom image?}
+    Build -->|Yes| ImageBuild[3. Deploy Image Build]
+    Build -->|No| Deploy
+    ImageBuild --> Deploy
 ```
 
-The diagram shows deployment dependencies, not a requirement to deploy every step. An existing VNet,
-shared resources, or gallery image can bypass the corresponding optional step.
-
-<details>
-<summary><b>Full deployment path matrix</b></summary>
-
-Choose the smallest matching path below. Standard management supports pooled and personal desktops
-in every cloud. Automated management is a pooled Azure Commercial preview with no PoC path.
-The management approach cannot be changed on an existing pool; compare
-[host-pool management approaches](host-pool-management.md) before deploying.
-
-> **Disposable demo only:** Tear down the Standard PoC after validation. Do not expand, harden,
-> reuse, or promote it into a pilot or production environment; start a new deployment with a full
-> host-pool form. The PoC omits production security and operational controls. Use an approved
-> evaluation subscription or documented policy exception; do not weaken production guardrails.
-
-| | Path and deployment surface | Ordered steps | Why this order |
-| --- | --- | --- | --- |
-| 🧪 | **[Disposable Standard PoC demo](#poc-fast-path)** — use **AVD Standard PoC**, then tear it down | One self-contained PoC deployment | Creates its own NAT-backed VNet and demonstrates AVD; it is not a pilot or production starting point |
-| 🏢 | **Production marketplace image, standard management** — use **AVD Host Pool** | Step 4 only when no earlier consumer or separate ownership boundary exists | The full standard form can create or adopt all selected Shared Services resources |
-| 🏢 | **Production marketplace image, automated management** — use **AVD Automated Host Pool** | Step 4 only when no earlier consumer or separate ownership boundary exists | The full automated form can create or adopt all selected Shared Services resources |
-| 🏛️ | **Production with centrally owned or pre-provisioned shared resources** | Step 1 → Step 4 | Deploy workspace, Key Vault, monitoring, or FSLogix backup once, then select those outputs in one or more full host-pool forms |
-| 🖼️ | **Existing Azure Compute Gallery image** — use the selected full host-pool form | Step 4 only | Select the existing image in the full host-pool form |
-| 📦 | **Runtime host customizations with platform-managed keys or approved existing prerequisites** | Step 2 → Step 4 | Image Management hosts artifacts before session hosts consume them |
-| 🖼️ | **[Custom software, no CMK](#step-2-deploy-image-management-resources)** | Step 2 → Step 3 → Step 4 | Upload artifacts, build the image, then deploy the full host-pool form |
-| 🏛️ | **[Compliance / Image Management CMK](#step-1-deploy-avd-shared-services)** | Step 1 → Step 2 → Step 3 if building → Step 4 | Image Management needs the Shared Services encryption Key Vault before applying CMK |
-| ✈️ | **[Air-Gapped (Secret / Top Secret)](#-air-gapped-start-here)** | Step 1 → Step 2 → Step 3 → Step 4 | Pre-stage and separately govern shared, artifact, image, and host-pool resources |
-| 🌐 | **Production with no existing VNet** | Add [Step 0: Networking](#step-0-deploy-networking-infrastructure-greenfield) first | Full host-pool paths require an approved VNet and subnet; the disposable PoC creates its own |
-| 💾 | **Shared FSLogix storage with no new CMK, diagnostics, or backup prerequisites** | FSLogix Storage add-on → Step 4 pool(s) | Provision shared profile storage before the consuming pools |
-| 🔐 | **Shared FSLogix storage requiring new Shared Services prerequisites** | Step 1 → FSLogix Storage add-on → Step 4 pool(s) | The storage add-on consumes existing encryption, monitoring, or backup resource IDs |
+The PoC branch ends in teardown. It is not a pilot or production starting point.
 
 </details>
 
-### Choose production PaaS connectivity
+> **Policy compatibility:** The Standard PoC omits many production controls and may be denied by
+> policy in regulated subscriptions. Use an approved evaluation subscription or documented exception;
+> do not weaken production guardrails to make the PoC deploy.
 
-Choose a networking preset in the **AVD Host Pool** or **AVD Automated Host Pool** form:
-
-| Preset | New Storage and Key Vaults | New Recovery Services vaults | New PaaS private endpoints |
-| --- | --- | --- | --- |
-| **Private connectivity** (default) | Public access disabled | Public access disabled | Created with your selected subnet and DNS |
-| **Public endpoint - restricted access** | Storage requires allowed service-endpoint subnets; Key Vault public access is disabled unless optional client subnets are supplied | Public access disabled (fail closed) | Not created |
-| **Unrestricted public connectivity** (not recommended) | Unrestricted public endpoint access | Public access enabled | Not created |
-
-<details>
-<summary><b>Restricted access prerequisites and backup recovery considerations</b></summary>
-
-For Restricted, select existing allowed subnets for newly created Azure Files accounts.
-Key Vault client subnets are **optional** in both Host Pool forms: leave them
-empty to disable public access on new vaults, or select them to enable deny-by-default
-subnet-restricted public access. Storage subnets need `Microsoft.Storage` in the resource region or
-`Microsoft.Storage.Global`; Key Vault subnets need `Microsoft.KeyVault`. Enable those service
-endpoints through your network owner first. Include the session-host and any initialization/helper
-subnets that actually need access; choosing a host subnet does not automatically authorize it.
-Existing resources retain their owner's networking. Configure AVD Private Link separately.
-The standalone Shared Services form instead requires at least one eligible Key Vault client subnet
-for Restricted. Use a parameter file for IP-only access or disabled public access without private
-endpoints.
-The [Key Vault trusted-service bypass](https://learn.microsoft.com/en-us/azure/key-vault/general/overview-vnet-service-endpoints#grant-access-to-trusted-azure-services)
-supports documented service operations even with public access disabled; it does not authorize
-arbitrary VMs, deployment helpers or administrators. Plan an authorized path for direct key/secret
-management. Shared Services parameter-file IP allowances also keep Restricted public access
-enabled behind the firewall; empty or whitespace-only IP entries do not count.
-
-**Backup in Restricted:** public access is disabled without adding vault private endpoints.
-Microsoft's [workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios)
-states that Azure Files snapshot backup/restore and Azure VM backup/disk restore do not require
-vault private endpoints. VM file-level recovery needs private connectivity when public access is
-disabled. The forms link this guidance beside the networking choices. Check the selected
-workload/cloud requirements and validate backup **and restore**; this is not a guarantee for other
-Backup workloads or recovery methods.
-
-</details>
-
-For IP rules, independent service policies, or different service endpoint placement, edit the
-Host Pool's exported parameter file **before the first deployment** and deploy the same template.
-Do not deploy permissively just to obtain a parameter file. Keep edited files as the source of
-truth for redeployments because the forms emit their presets again.
-See [networking inputs](parameters.md#standard-host-pool-networking).
+For pilot or production planning, also record the image, host-maintenance, capacity, replacement,
+storage, networking, and security owners in
+[Choose a Host Pool Management Approach](host-pool-management.md).
 
 For a disposable demo in Azure Commercial or Azure Government, use the dedicated portal form:
 
@@ -122,10 +97,21 @@ with the full **AVD Host Pool** form.
 > Image Management artifact or build-log storage. When custom images also require CMK, Step 2
 > creates the Disk Encryption Set that Step 3 uses for build VM disks and published gallery image
 > versions. Step 3 remains optional when Image Management is used only to host runtime artifacts.
-> Deploy Step 1 first when a policy-required or centralized Log Analytics Workspace is needed.
-> For IL6 and IL7, Step 1 is the recommended
+> This sequencing requirement does not apply to a self-contained Step 4 deployment, whose
+> orchestrator can create required Shared Services resources inline. A policy-required or
+> centralized Log Analytics Workspace is another reason to deploy Step 1 first. For IL6 and IL7,
+> Step 1 is the recommended
 > baseline even when an individual template could deploy without it; omit it only when approved
 > shared services provide equivalent control coverage.
+>
+> **Host-pool orchestrators:** The full standard and automated entry templates always compose
+> Shared Services before their pool-specific modules. When Step 1 was deployed independently, the
+> full host-pool form selects and reuses its workspace, Key Vault, monitoring, DCR, DCE, and FSLogix
+> backup outputs. When Step 1 was not deployed separately, that same internal Shared Services call
+> creates or reuses the resources selected in the host-pool form. The Standard PoC uses a dedicated
+> entry orchestrator that composes the same lower-level host-pool modules with standalone networking,
+> host-pool-specific naming, and fixed evaluation settings. Automated
+> management intentionally uses only the full automated form.
 >
 > **🔒 Compliance is implemented through parameter choices:** FedRAMP High, DoD IL4/IL5, CMMC,
 > and similar frameworks are enabled by selecting the required controls at each step. Those choices
@@ -155,11 +141,7 @@ access does not grant Key Vault data-plane access. See
 
 ### 60-Second Preflight Checklist {#preflight-checklist}
 
-Before deploying, confirm Azure access, provider registration, a session-host network, an Entra user
-security group, the VM SKU quota, and any image or CMK data-plane role.
-
-<details>
-<summary><b>Complete preflight checklist</b></summary>
+Complete this checklist before publishing or deploying any template:
 
 | # | Check | Quick fix if no |
 | --- | --- | --- |
@@ -176,8 +158,6 @@ security group, the VM SKU quota, and any image or CMK data-plane role.
 
 > `Test-AvdVmSize.ps1` checks VM availability and quota, but it does not check
 > `EncryptionAtHost`; register that feature separately when it is enabled.
-
-</details>
 
 ## Recommended First Deployment Workflow
 
@@ -244,7 +224,8 @@ $templatesToPublish = @('HostPoolPoc') # Replace with the exact list from your c
 Publishing a Template Spec does not deploy the workload; it makes the guided form available in the
 Azure portal. **AVD Standard PoC** publishes its purpose-built form and dedicated PoC entry
 template; **AVD Host Pool** publishes the full production form and production entry template.
-The PoC creates one private session-host subnet with explicit NAT Gateway outbound access, deploys two session hosts when the
+Both entries reuse the lower-level host-pool modules. The PoC form fixes a low-complexity posture,
+creates one private session-host subnet with explicit NAT Gateway outbound access, deploys two session hosts when the
 default FSLogix profile-container option is enabled or one host when local profiles are selected,
 offers optional monitoring, and places persistent PoC resources in one host-pool-specific
 resource group. Because its cloud-only FSLogix option uses storage-account-key authentication, it
@@ -257,7 +238,9 @@ resource group and clean up related directory or device records. Do not reuse it
 generated parameters for a pilot or production deployment.
 **AVD Host Pool** is the full standard production form. **AVD Automated Host Pool** is the full
 automated-management form and is available only in Azure Commercial; there is no automated PoC
-path. Publish the Step 4 form matching the selected management approach and intended purpose.
+path. Publish the Step 4 form matching the selected management approach and intended purpose. The
+underlying standard and automated entry templates directly compose Shared Services and their
+pool-specific modules.
 `AddOns` publishes the complete add-on Template Spec collection, including FSLogix Storage; deploy
 only the add-on selected by the chosen path.
 Only `-Location` is required. The publisher derives its resource-group name from the naming
@@ -273,15 +256,16 @@ To apply an enterprise naming standard to the publishing resource group and Temp
 
 In the Azure portal, open **Template Specs**, select the first required component, and choose
 **Deploy**. Follow the order shown in [Choose Your Path](#choose-your-path). Skip optional components
-rather than filling out forms for resources the environment does not need.
+rather than filling out forms for resources the environment does not need. Deploy AVD Shared
+Services first only when its outputs have an earlier consumer or a separately owned lifecycle.
+Otherwise, the full Step 4 host-pool form can create or reuse the selected workspace, Key Vault,
+monitoring, DCR, DCE, and FSLogix backup resources through its internal Shared Services call. New
+production workspaces use shared naming by default. Evaluation parameters use host-pool-specific
+naming.
 
 ### 3. Save Each Generated Parameter File
 
-For advanced networking, author or export and edit the customer-owned parameter file **before**
-the first deployment, then deploy that file through PowerShell or Azure CLI. Do not first submit
-a permissive preset to obtain an export.
-
-For deployments using the Portal presets, go to **Review + create** and select **Create**. After the deployment is
+After completing a form, go to **Review + create** and select **Create**. After the deployment is
 submitted, select **Download template and parameters**. Rename the downloaded parameter file and
 save it in the matching customer folder:
 
@@ -304,7 +288,7 @@ being committed upstream.
 ### 4. Carry Outputs Forward
 
 After each deployment, copy only the documented outputs required by the next form. For example,
-AVD Shared Services supplies `keyVaultResourceId` for credentials to automated host pools and supplies
+AVD Shared Services supplies `secretsKeyVaultResourceId` to every automated host pool and supplies
 the encryption Key Vault and shared monitoring resource IDs to Image Management and Host Pool;
 Image Management supplies gallery, storage, identity, and build resource IDs to Image Build; Image
 Build supplies `customImageResourceId` to Host Pool. Use the
@@ -347,7 +331,8 @@ replacement and assign the recurring lifecycle owner.
 - 🔒 **Domain Join Account** with permissions ([setup guide](hostpool-deployment.md#domain-permissions))
 - 🔒 **Entra Kerberos** for Azure Files - [Hybrid Guide](entra-kerberos-hybrid.md) | [Cloud-Only Guide](entra-kerberos-cloud-only.md)
 - 🔒 **Key Vaults** (Secrets & Encryption) — needed upfront when Image Management artifact storage
-    or gallery image versions use CMK — see [Step 1](#step-1-deploy-avd-shared-services)
+    or gallery image versions use CMK; a host-pool orchestrator can create host-pool-specific Key
+    Vaults through its Shared Services phase — see [Step 1](#step-1-deploy-avd-shared-services)
 
 ### Detailed Setup Guides
 
@@ -529,7 +514,11 @@ New-AzDeployment `
 ## Step 1: Deploy AVD Shared Services {#step-1-deploy-avd-shared-services}
 
 **⏭️ Skip this standalone step if:** No component needs Shared Services outputs before the host pool
-and the organization does not require a separate shared-resource lifecycle.
+and the organization does not require a separate shared-resource ownership boundary. This applies
+to both evaluation and production. The full standard and automated Step 4 entry orchestrators call
+Shared Services internally and can create or reuse the selected workspace, Key Vault, monitoring,
+DCR, DCE, and FSLogix backup resources. The Standard PoC uses a separate, constrained orchestrator
+that composes only the lower-level modules required for its host-pool-specific deployment.
 
 > **IL6/IL7 recommendation:** Do not skip Step 1 by default in Secret or Top Secret. Its centralized
 > logging, monitoring, secrets, and key-management resources support the expected high-impact
@@ -540,10 +529,13 @@ and the organization does not require a separate shared-resource lifecycle.
 gallery image versions, because Image Management requires an existing encryption Key Vault.
 Also deploy Step 1 first whenever assigned policy requires a Log Analytics Workspace before
 diagnostic-enabled resources are created. See
-[Compliance — Log Analytics Workspace prerequisite](compliance.md#built-in-and-default-security-capabilities).
+[Compliance — Log Analytics Workspace prerequisite](compliance.md#always-on-controls-no-configuration-required).
 Use Step 1 by choice when multiple host pools or supporting components should share an AVD
-workspace, Key Vaults, monitoring, or the FSLogix Azure Files Recovery Services vault and policy under a
-separate lifecycle.
+workspace, Key Vaults, monitoring, or the FSLogix Azure Files backup vault and policy under a
+separate lifecycle. Production does not require standalone Step 1 merely because those resources
+are selected: each full Step 4 orchestrator composes the same lower-level Shared Services capability
+modules and can create or reuse them when no earlier dependency exists. The Step 4 templates do not
+embed the standalone Step 1 entry template.
 
 > **⚠️ Common mistake — sequence matters with Image Management CMK:** Deploy AVD Shared Services
 > (this step) **before** Image Management (Step 2). Image Management needs the encryption Key Vault
@@ -560,7 +552,7 @@ separate lifecycle.
 3. At **Review + create**, select **Create**. After submission, select **Download template and
     parameters** and save them as
     `customer\parameters\sharedServices\<environment>.sharedServices.parameters.json`.
-4. Retain the Key Vault, monitoring, FSLogix Recovery Services vault, and policy outputs required
+4. Retain the Key Vault, monitoring, FSLogix backup vault, and policy outputs required
     by downstream forms.
 
 When updating an existing workspace, feed/global networking and workspace public access are
@@ -640,9 +632,9 @@ After deployment, note the resource IDs from the deployment outputs:
 
 | AVD Shared Services Output | Used In |
 | :-------------- | :------ |
-| `keyVaultResourceId` | Image Management deployment (`encryptionKeyVaultResourceId`, for CMK) |
-| `keyVaultResourceId` | Standard host pool (`existingCredentialsKeyVaultResourceId`) or automated host pool (`credentialsKeyVaultResourceId`, required) |
-| `keyVaultResourceId` | Host pool deployment (`existingEncryptionKeyVaultResourceId`) |
+| `encryptionKeyVaultResourceId` | Image Management deployment (CMK for artifact/build-log storage and gallery image versions) |
+| `secretsKeyVaultResourceId` | Standard host pool (`existingCredentialsKeyVaultResourceId`) or automated host pool (`credentialsKeyVaultResourceId`, required) |
+| `encryptionKeyVaultResourceId` | Host pool deployment (`existingEncryptionKeyVaultResourceId`) |
 | `logAnalyticsWorkspaceResourceId` | Image Management deployment (`logAnalyticsWorkspaceResourceId`) and Host pool deployment (`existingLogAnalyticsWorkspaceResourceId`) — only present when `deployMonitoring` was `true` |
 | `avdInsightsDataCollectionRuleResourceId` | Host pool deployment (`existingAVDInsightsDataCollectionRuleResourceId`) — only present when `deployMonitoring` was `true` |
 | `dataCollectionEndpointResourceId` | Host pool deployment (`existingDataCollectionEndpointResourceId`) — only present when `deployMonitoring` was `true` |
@@ -862,8 +854,12 @@ consolidated PoC resource group and clean up related Microsoft Entra device or o
 records. Do not continue configuring that deployment as a pilot. Return to
 [Choose Your Path](#choose-your-path) and begin a new design with the full **AVD Host Pool** form.
 
-If multiple host pools register application groups to one workspace, deploy the pools serially
-to avoid concurrent updates to the workspace reference list.
+The selected standard or automated entry Template Spec is an orchestrator that calls Shared
+Services and then its pool-specific modules. The full forms expose whether those resources are
+created by this deployment or reused from standalone Step 1. New pilot and production workspaces
+use shared names by default; disposable PoC parameters use host-pool-specific names. If multiple
+host pools register application groups to one workspace, deploy them serially to avoid a
+read-modify-write race on the workspace reference list.
 
 <a id="poc-fast-path"></a>
 <details>
@@ -1056,9 +1052,6 @@ Assign these roles so each team can deploy their components without subscription
 
 ---
 
-<details>
-<summary><b>Full automation and pipeline chaining</b></summary>
-
 ## Full Automation
 
 Once you have working manual deployments for each required step, you can chain them together into a
@@ -1084,11 +1077,6 @@ graph LR
 > **Tip:** Export parameter files from the Template Spec UI after each team's first manual deployment. With those files in source control, your pipeline needs only to call `New-AzDeployment` with the right parameter file at each stage.
 
 ---
-
-</details>
-
-<details>
-<summary><b>Validation and operational next steps</b></summary>
 
 ## Validation & Next Steps
 
@@ -1122,10 +1110,7 @@ graph LR
 - ⚙️ **[Parameters Reference](parameters.md)** - Per-solution parameter documentation index
 - 🏷️ **[Naming Convention](naming-convention.md)** - Customize how all resources are named across solutions
 
-</details>
-
-<details>
-<summary><b>Quick reference commands and naming examples</b></summary>
+---
 
 ## Quick Reference
 
@@ -1175,7 +1160,7 @@ New-AzDeployment -Location "usgovvirginia" -Name $deploymentName -TemplateFile "
 - 🐛 [Report Issues](https://github.com/Azure/FederalAVD/issues)
 - 💬 [Discussions](https://github.com/Azure/FederalAVD/discussions)
 
-</details>
+---
 
 **No custom images?** [Jump to Step 4](#step-4-deploy-host-pool). **Need images?** Follow
 [Steps 2 → 3 → 4](#step-2-deploy-image-management-resources). **Enterprise or multi-team?** See

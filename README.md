@@ -26,18 +26,41 @@ cloud-specific extensions have narrower support and are called out below.
 ### Deployment sequence
 
 ```mermaid
-flowchart LR
-    Market[Marketplace or existing gallery image] --> Host[Host Pool - required]
-    Net[Networking - optional] -. approved VNet and subnet .-> Host
-    Shared[Shared Services - optional] -. shared outputs .-> Host
-    Shared -. CMK or monitoring .-> Image
-    Image[Image Management - optional] --> Build[Image Build - optional]
-    Build -. custom image resource ID .-> Host
-    Image -. runtime artifacts or gallery resources .-> Host
+graph TD
+    Start[Deployment goal] --> PoC{Disposable demo?}
+    PoC -->|Yes| PoCDeploy[Disposable Standard PoC]
+    PoC -->|No| HostType{Host-pool type?}
+
+    HostType -->|Standard| Network{Approved VNet and subnets exist?}
+    HostType -->|Automated| Network
+
+    Network -->|No| Networking[0. Deploy Networking]
+    Network -->|Yes| Shared
+    Networking --> Shared
+
+    Shared{Shared resources need separate ownership?}
+    Shared -->|Yes| SharedServices[1. Deploy AVD Shared Services]
+    Shared -->|No| Storage
+    SharedServices --> Storage
+
+    Storage{FSLogix storage needs separate ownership?}
+    Storage -->|Yes| FSLogix[Deploy FSLogix Storage]
+    Storage -->|No| Image
+    FSLogix --> Image
+
+    Image{Image infrastructure or custom image needed?}
+    Image -->|Yes| ImageManagement[2. Deploy Image Management]
+    Image -->|No| Deploy[Deploy selected Host Pool]
+    ImageManagement --> Build{Custom image required?}
+    Build -->|Yes| ImageBuild[3. Deploy Image Build]
+    Build -->|No| Deploy
+    ImageBuild --> Deploy
 ```
 
-Optional steps are added only when the selected environment or lifecycle requires them. The Host Pool
-is the required terminal deployment for a complete AVD environment.
+Networking is primarily needed when no approved VNet and required subnets already exist. Standalone
+deployments are otherwise used only when a resource must preexist, serve multiple consumers, or
+have a separate lifecycle. The selected Host Pool is the required terminal deployment for a
+complete production or pilot environment.
 
 ### What You Can Deploy
 
