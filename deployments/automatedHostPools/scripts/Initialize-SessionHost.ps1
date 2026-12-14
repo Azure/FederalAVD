@@ -802,7 +802,13 @@ try {
         If ($IdentitySolution -match 'EntraKerberos') {
             Write-Log -message "Adding Entra Kerberos Cloud Kerberos Ticket Retrieval Local Group Policy"
             Set-LocalMachinePolicyValue -Key 'Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters' -Name 'CloudKerberosTicketRetrievalEnabled' -Value 1
-            Write-Log -message "Adding Entra Kerberos Load Cred Key From Profile Setting"
+        }
+
+        # Non-ADMX: load the Entra DPAPI credential key from the roaming FSLogix profile.
+        # This does not control Azure Files authentication.
+        # https://learn.microsoft.com/fslogix/how-to-configure-profile-container-entra-id-hybrid
+        If ($IdentitySolution -in @('EntraId', 'EntraKerberos-Hybrid', 'EntraKerberos-CloudOnly')) {
+            Write-Log -message "Adding Entra Load Cred Key From Profile Setting"
             $RegSettings.Add([PSCustomObject]@{ Name = 'LoadCredKeyFromProfile'; Path = 'HKLM:\Software\Policies\Microsoft\AzureADAccount'; PropertyType = 'DWord'; Value = 1 })
         }
 

@@ -1,3 +1,87 @@
+Describe 'FSLogix Entra credential-key configuration in <RelativePath>' -ForEach @(
+    @{ RelativePath = 'deployments\shared\scripts\Initialize-SessionHost.ps1' }
+    @{ RelativePath = 'deployments\automatedHostPools\scripts\Initialize-SessionHost.ps1' }
+) {
+    BeforeAll {
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        $source = Get-Content -LiteralPath (Join-Path $repoRoot $RelativePath) -Raw
+        $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$parseErrors)
+        if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
+        $fslogixBlock = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.IfStatementAst] -and
+                $node.Clauses[0].Item1.Extent.Text -eq '$ConfigureFSLogixBool'
+        }, $true)
+        $identityBranches = @($fslogixBlock.Clauses[0].Item2.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.IfStatementAst] -and
+                ($_.Extent.Text.Contains("Name = 'LoadCredKeyFromProfile'") -or
+                 $_.Extent.Text.Contains("-Name 'CloudKerberosTicketRetrievalEnabled'"))
+        })
+        if ($identityBranches.Count -ne 2) { throw 'Expected separate credential-key and Kerberos branches directly inside the FSLogix block.' }
+        $configuration = [scriptblock]::Create(
+            'if (' + $fslogixBlock.Clauses[0].Item1.Extent.Text + ") {`n" +
+            ($identityBranches.Extent.Text -join "`n") + "`n}"
+        )
+        $registryHelper = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -eq 'Set-RegistryValue'
+        }, $true)
+        . ([scriptblock]::Create($registryHelper.Extent.Text))
+        function Write-Log { param($Message) }
+        function Set-LocalMachinePolicyValue { param($Key, $Name, $Value) }
+    }
+
+    It 'configures the expected policies for <IdentitySolution> only when FSLogix is enabled' -TestCases @(
+        @{ IdentitySolution = 'EntraId'; LoadKey = $true; CloudKerberos = $false }
+        @{ IdentitySolution = 'EntraKerberos-Hybrid'; LoadKey = $true; CloudKerberos = $true }
+        @{ IdentitySolution = 'EntraKerberos-CloudOnly'; LoadKey = $true; CloudKerberos = $true }
+        @{ IdentitySolution = 'ActiveDirectoryDomainServices'; LoadKey = $false; CloudKerberos = $false }
+        @{ IdentitySolution = 'EntraDomainServices'; LoadKey = $false; CloudKerberos = $false }
+        @{ IdentitySolution = ''; LoadKey = $false; CloudKerberos = $false }
+    ) {
+        param($IdentitySolution, $LoadKey, $CloudKerberos)
+        Mock Write-Log {}
+        Mock Set-LocalMachinePolicyValue {}
+        Mock Test-Path { $true }
+        Mock Get-ItemProperty { $null }
+        Mock New-ItemProperty {}
+        Mock Set-ItemProperty {}
+
+        foreach ($ConfigureFSLogixBool in @($true, $false)) {
+            $RegSettings = [System.Collections.ArrayList]::new()
+            & $configuration
+            $settings = @($RegSettings | Where-Object Name -EQ 'LoadCredKeyFromProfile')
+            $settings.Count | Should -Be ([int]($ConfigureFSLogixBool -and $LoadKey))
+            foreach ($setting in $settings) {
+                $setting.Path | Should -Be 'HKLM:\Software\Policies\Microsoft\AzureADAccount'
+                $setting.PropertyType | Should -Be 'DWord'
+                $setting.Value | Should -Be 1
+                Set-RegistryValue -Name $setting.Name -Path $setting.Path -PropertyType $setting.PropertyType -Value $setting.Value
+            }
+        }
+
+        Should -Invoke New-ItemProperty -Times ([int]$LoadKey) -Exactly -ParameterFilter {
+            $Path -eq 'HKLM:\Software\Policies\Microsoft\AzureADAccount' -and
+            $Name -eq 'LoadCredKeyFromProfile' -and $PropertyType -eq 'DWord' -and $Value -eq 1
+        }
+        Should -Invoke Set-ItemProperty -Times 0 -Exactly
+        Should -Invoke Set-LocalMachinePolicyValue -Times ([int]$CloudKerberos) -Exactly -ParameterFilter {
+            $Key -eq 'Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters' -and
+            $Name -eq 'CloudKerberosTicketRetrievalEnabled' -and $Value -eq 1
+        }
+        Should -Invoke Set-LocalMachinePolicyValue -Times 0 -Exactly -ParameterFilter {
+            $Name -eq 'LoadCredKeyFromProfile'
+        }
+    }
+
+    It 'keeps one credential-key setting and preserves ASCII-only scripts' {
+        ([regex]::Matches($source, "Name = 'LoadCredKeyFromProfile'")).Count | Should -Be 1
+        $source | Should -Not -Match '[^\x00-\x7F]'
+    }
+}
+
 Describe 'FSLogix native storage credentials' {
     BeforeAll {
         $repoRoot = Split-Path -Parent $PSScriptRoot
