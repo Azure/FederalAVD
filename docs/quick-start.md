@@ -15,25 +15,43 @@ Use the smallest deployment surface that matches the goal:
   for AVD-managed pooled hosts. Use a full host-pool form even for small deployments because it exposes
   the infrastructure and lifecycle choices that the PoC intentionally omits.
 
-> The full host-pool forms can create or adopt shared resources inline. Deploy a separate prerequisite
-> only when the resource must preexist, serve multiple deployments, or have a separate owner/lifecycle.
-> For example, deploy standalone **AVD Shared Services** for centralized monitoring or a shared
-> Key Vault/backup lifecycle. Deploy the **FSLogix Storage** add-on when profile storage is shared.
+### What Do You Need Before the Host Pool?
 
-### Quick decision table
+**Already have a network and a suitable image? You can start with the full host-pool deployment.**
+It can create its own FSLogix storage, AVD Workspace, Key Vault, monitoring, and backup resources,
+or use existing ones. You do not need to deploy every component below.
 
-| Decision | Choose this | Then |
+Work down this table and deploy only the components that meet your needs. The numbered steps
+later in this guide are references, not a mandatory checklist.
+
+| I need to... | Deploy first | Why it comes before the host pool |
 | --- | --- | --- |
-| Host-pool management | Standard for personal or pooled hosts; Automated for pooled Azure Commercial hosts managed by AVD | Continue to networking |
-| Session-host network | Use an approved existing VNet and required subnets | Continue to shared resources |
-| Session-host network | No approved VNet or required subnets exist | Deploy [Networking](#step-0-deploy-networking-infrastructure-greenfield), then continue |
-| Shared resources | Create or adopt workspace, Key Vault, monitoring, and backup resources in the host-pool form | Continue to software |
-| Shared resources | Reuse central resources or require a separate owner/lifecycle | Deploy [AVD Shared Services](#step-1-deploy-avd-shared-services), then continue |
-| FSLogix storage | Create storage for this host pool or adopt existing storage | Continue to software |
-| FSLogix storage | Share storage across pools or give it a separate lifecycle | Deploy [FSLogix Storage](../deployments/add-ons/fslogixStorage/README.md), then continue |
-| Software and image | Use a marketplace or existing gallery image | Deploy the selected host pool |
-| Software and image | Host artifacts for runtime customization | Deploy [Image Management](#step-2-deploy-image-management-resources), then deploy the selected host pool |
-| Software and image | Bake and publish a custom image | Deploy [Image Management](#step-2-deploy-image-management-resources), deploy [Image Build](#step-3-build-custom-image-optional), then deploy the selected host pool |
+| Create a network because no approved VNet and required subnets exist | [Networking](#step-0-deploy-networking-infrastructure-greenfield) | Session hosts and private endpoints need their network in place. Skip this deployment when suitable networking already exists. |
+| Protect Image Management storage and custom images with customer-managed keys (CMK) | [AVD Shared Services](#step-1-deploy-avd-shared-services), before Image Management | The encryption Key Vault must exist before Image Management configures storage encryption and, for CMK image builds, the Disk Encryption Set. Reuse an approved existing vault instead when available. |
+| Give multiple host pools a shared AVD Workspace and feed endpoints, or centrally own Key Vault, monitoring, and backup resources | [AVD Shared Services](#step-1-deploy-avd-shared-services) | Create shared resources independently, then select them in each consuming deployment. Deploy monitoring first when policy requires an existing Log Analytics workspace. This is separate from the encryption prerequisite above. |
+| Build and maintain our own custom image | [Image Management](#step-2-deploy-image-management-resources), then [Image Build](#step-3-build-custom-image-optional) | Image Management provides artifact storage and the compute gallery; Image Build bakes the software and publishes an image version for either host-pool type to use. Skip both when using a marketplace image or an existing gallery image. |
+| Apply software or configuration artifacts when session hosts deploy, without baking a custom image | [Image Management](#step-2-deploy-image-management-resources) only | It hosts the runtime artifacts. Upload them before deploying the host pool; Image Build is not needed. |
+| Share FSLogix storage across pools, or create profile storage in another region without deploying a host pool there | [FSLogix Storage](../deployments/add-ons/fslogixStorage/README.md) | Provision storage independently, then select it in either host-pool form. Secondary-region storage can be used as a remote Cloud Cache location for profile resilience. Create any required encryption vault or monitoring workspace first, or reuse existing resources. |
+| Deploy desktops using a marketplace or custom image, with dedicated or shared FSLogix storage | **AVD Host Pool** or **AVD Automated Host Pool** | This is where the session hosts are deployed. Select the image, shared resources, and local or remote FSLogix storage prepared above, or create pool-specific resources inline. |
+
+**Choose the host-pool type:** Standard supports personal or pooled hosts. Automated supports
+pooled hosts managed by AVD in Azure Commercial. Both full forms can consume an existing custom
+image, shared FSLogix storage, and remote storage for Cloud Cache.
+
+Typical paths, assuming networking already exists:
+
+- **Marketplace image and storage for one pool:** Host Pool only.
+- **Custom image without CMK:** Image Management -> upload artifacts -> Image Build -> Host Pool.
+- **Custom image with CMK:** Shared Services (encryption Key Vault) -> Image Management -> upload
+    artifacts -> Image Build -> Host Pool. Skip standalone Shared Services if an approved vault exists.
+- **Shared AVD Workspace and shared profiles:** Shared Services -> FSLogix Storage -> Host Pool(s).
+- **Profiles in a second region:** FSLogix Storage in that region -> Host Pool with local profile
+    storage and the remote location selected for Cloud Cache. No host pool is required in the storage
+    region just to create that storage.
+
+> **Cloud Cache is profile resilience, not a complete HA deployment.** Session hosts need network,
+> DNS, and authentication access to every configured storage location. Secondary-region host pools,
+> capacity, and failover procedures are separate decisions. See [BCDR](bcdr.md).
 
 <details>
 <summary><b>Visual deployment reference</b></summary>
@@ -51,17 +69,17 @@ graph TD
     Network -->|Yes| Shared
     Networking --> Shared
 
-    Shared{Shared resources need separate ownership?}
+    Shared{Need CMK vault before Image Management or other shared prerequisites?}
     Shared -->|Yes| SharedServices[1. Deploy AVD Shared Services]
     Shared -->|No| Storage
     SharedServices --> Storage
 
-    Storage{FSLogix storage needs separate ownership?}
+    Storage{Need shared or secondary-region FSLogix storage?}
     Storage -->|Yes| FSLogix[Deploy FSLogix Storage]
     Storage -->|No| Image
     FSLogix --> Image
 
-    Image{Custom image needed?}
+    Image{Need custom image or runtime artifact hosting?}
     Image -->|Yes| ImageManagement[2. Deploy Image Management]
     Image -->|No| Deploy[Deploy selected Host Pool]
     ImageManagement --> Build{Bake a custom image?}
