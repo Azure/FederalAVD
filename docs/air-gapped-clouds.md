@@ -621,13 +621,17 @@ During session host deployment (host pool creation and Session Host Replacer ope
 
 **AVD Agent:**
 
-1. Always attempts to download the latest agent version from the host pool API endpoint first
-2. If endpoint fails → uses `agentDownloadUrl` (if provided) OR the `https://aka.<cloudsuffix>/RdAgent_latest` permalink
+1. Downloads and installs from `agentDownloadUrl` first, or the cloud-specific default URL when no override is supplied.
+2. If the URL download or installation fails, discovers an installer through the host pool API endpoint and tries to download and install it. If both sources fail, deployment stops. MSI exit code `3010` (restart required) counts as success.
+
+A successful install from an internally hosted URL avoids broker download discovery. The URL is not
+an exclusive-source setting: failures still trigger endpoint access, which must remain within the
+target cloud's approved network boundary. Boot Loader failures do not trigger agent-source fallback.
 
 | Component | Storage Account</br>Provided | Instructions |
 | :-- | :--: | :-- |
-| **AVD Agent &</br>Boot Loader** | Yes | Running `Update-ImageArtifacts.ps1` automatically downloads the AVD Agent and Bootloader from the air-gapped cloud URLs and uploads them to the artifacts storage account — no manual steps required. After running the script, set `agentBootLoaderDownloadUrl` and `agentDownloadUrl` to the corresponding blob storage URLs (e.g., `https://<storageAccount>.blob.<env-suffix>/artifacts/Microsoft.RDInfra.RDAgentBootLoader.Installer-x64.msi`) to override the default permalinks.<br/><br/>If the air-gapped URLs are not reachable from the management system, download both MSI files manually, place them in `customer/artifacts/`, and run `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`.<br/><br/>**Note:** The Agent download always tries the host pool API endpoint first for the latest version, then falls back to the URL you configure. See [Parameters](parameters.md) for details. |
-| **AVD Agent &</br>Boot Loader** | No | The deployment uses the default cloud-specific permalinks (see network requirements above) for both components. For the Agent, the deployment always attempts the host pool API endpoint first for the latest version before falling back to the permalink. |
+| **AVD Agent &</br>Boot Loader** | Yes | Running `Update-ImageArtifacts.ps1` automatically downloads the AVD Agent and Bootloader from the air-gapped cloud URLs and uploads them to the artifacts storage account — no manual steps required. After running the script, set `agentBootLoaderDownloadUrl` and `agentDownloadUrl` to the corresponding blob storage URLs (e.g., `https://<storageAccount>.blob.<env-suffix>/artifacts/Microsoft.RDInfra.RDAgentBootLoader.Installer-x64.msi`) to override the default permalinks.<br/><br/>If the air-gapped URLs are not reachable from the management system, download both MSI files manually, place them in `customer/artifacts/`, and run `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`.<br/><br/>**Note:** The Agent uses your configured URL first. Download or installation failure triggers host pool API endpoint discovery and another installation attempt. See [Parameters](parameters.md) for details. |
+| **AVD Agent &</br>Boot Loader** | No | The deployment uses the default cloud-specific permalinks (see network requirements above) for both components. For the Agent, download or installation failure triggers host pool API endpoint discovery and another installation attempt. |
 
 📖 **Parameter Reference:** See
 [Host Pool Deployment - Air-Gapped Cloud Support](hostpool-deployment.md#air-gapped-cloud-support).

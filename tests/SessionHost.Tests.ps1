@@ -79,6 +79,33 @@ Describe 'SessionHost script regression checks' {
 
 
 
+Describe 'Session-host FSLogix antivirus exclusions' {
+    It 'omits temporary VHDX exclusions while retaining FSLogix directories in <RelativePath>' -TestCases @(
+        @{ RelativePath = 'deployments\shared\scripts\Initialize-SessionHost.ps1' }
+        @{ RelativePath = 'deployments\automatedHostPools\scripts\Initialize-SessionHost.ps1' }
+    ) {
+        param($RelativePath)
+        $source = Get-Content -LiteralPath (Join-Path $repoRoot $RelativePath) -Raw
+        $parseErrors = $null
+        $ast = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$parseErrors)
+        $parseErrors.Count | Should -Be 0
+        $source | Should -Not -Match '[^\x00-\x7F]'
+        $assignments = @($ast.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left.Extent.Text -eq '$LocalPathExclusions'
+        }, $true))
+        $assignments.Count | Should -Be 1
+        $paths = & ([scriptblock]::Create($assignments[0].Extent.Text + "`n`$LocalPathExclusions"))
+        $paths.Count | Should -Be 3
+        $paths | Should -Contain "$env:ProgramData\FSLogix"
+        $paths | Should -Contain "$env:ProgramFiles\FSLogix\Apps"
+        $paths | Should -Contain "$env:SystemDrive\Users\*\AppData\Local\FSLogix"
+        $source.Contains('"$env:SystemRoot\Temp\*\*.vhdx"') | Should -BeFalse
+        $source.Contains('"$env:SystemDrive\Users\*\AppData\Local\Temp\*\*.vhdx"') | Should -BeFalse
+    }
+}
+
 Describe 'Session-host MSI failure propagation' {
     BeforeAll {
         $scriptPath = Join-Path $repoRoot 'deployments\shared\scripts\Initialize-SessionHost.ps1'
@@ -157,6 +184,127 @@ Describe 'Session-host MSI failure propagation' {
         } | Should -Throw '*MSI process launch failed*'
         Should -Invoke Start-Process -Times 1 -Exactly
         Should -Invoke Start-Sleep -Times 0 -Exactly
+    }
+}
+
+Describe 'Session-host agent source fallback' {
+    BeforeAll {
+        $scriptPath = Join-Path $repoRoot 'deployments\shared\scripts\Initialize-SessionHost.ps1'
+        $source = Get-Content -LiteralPath $scriptPath -Raw
+        $ast = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
+        foreach ($helperName in @('Invoke-MsiWithRetry', 'Get-InstallerFromUrl', 'Get-LatestAgentInstaller')) {
+            $helper = $ast.Find({
+                param($node)
+                $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $helperName
+            }, $true)
+            . ([scriptblock]::Create($helper.Extent.Text))
+        }
+        function Write-Log { param($Message, $Category) }
+        $start = $source.IndexOf('$AgentInstalled = $false', [StringComparison]::Ordinal)
+        $end = $source.IndexOf('# Wait for and start the boot loader service', $start, [StringComparison]::Ordinal)
+        if ($start -lt 0 -or $end -lt 0) { throw 'Agent installation block was not found.' }
+        $installAgent = [scriptblock]::Create($source.Substring($start, $end - $start))
+    }
+
+    BeforeEach {
+        $AgentUrl = 'https://example.invalid/custom-agent.msi'
+        $AgentBootLoaderUrl = 'https://example.invalid/bootloader.msi'
+        $RegistrationToken = 'test-registration-token'
+        $DownloadFolder = $TestDrive
+        $script:agentEvents = [System.Collections.Generic.List[string]]::new()
+        $script:urlDownloadSucceeds = $true
+        $script:endpointDownloadSucceeds = $true
+        $script:bootLoaderDownloadSucceeds = $true
+        $script:agentMsiExitCodes = @(0)
+        $script:agentMsiCalls = 0
+        Mock Write-Log {}
+        Mock Start-Sleep {}
+        Mock Get-InstallerFromUrl {
+            param($Url, $DestinationPath, $DisplayName)
+            if ($DisplayName -eq 'RD Agent Boot Loader') {
+                $script:agentEvents.Add('BootLoaderDownload')
+                return $script:bootLoaderDownloadSucceeds
+            }
+            $script:agentEvents.Add('UrlDownload')
+            return $script:urlDownloadSucceeds
+        }
+        Mock Get-LatestAgentInstaller {
+            $script:agentEvents.Add('EndpointDownload')
+            if ($script:endpointDownloadSucceeds) { Join-Path $TestDrive 'RDAgent.msi' }
+        }
+        Mock Start-Process {
+            param($FilePath, $ArgumentList)
+            if ($ArgumentList -contains "REGISTRATIONTOKEN=$RegistrationToken") {
+                $script:agentEvents.Add('AgentInstall')
+                $exitCode = $script:agentMsiExitCodes[$script:agentMsiCalls]
+                $script:agentMsiCalls++
+                return [pscustomobject]@{ ExitCode = $exitCode }
+            }
+            $script:agentEvents.Add('BootLoaderInstall')
+            [pscustomobject]@{ ExitCode = 0 }
+        }
+    }
+
+    It 'uses the provided <Kind> URL without endpoint discovery on MSI success <ExitCode>' -TestCases @(
+        @{ Kind = 'custom'; Url = 'https://example.invalid/custom-agent.msi'; ExitCode = 0 }
+        @{ Kind = 'default'; Url = 'https://go.microsoft.com/fwlink/?linkid=2310011'; ExitCode = 0 }
+        @{ Kind = 'custom requiring restart'; Url = 'https://example.invalid/custom-agent.msi'; ExitCode = 3010 }
+    ) {
+        param($Kind, $Url, $ExitCode)
+        $AgentUrl = $Url
+        $script:agentMsiExitCodes = @($ExitCode)
+        & $installAgent
+        ($script:agentEvents -join ',') | Should -Be 'UrlDownload,AgentInstall,BootLoaderDownload,BootLoaderInstall'
+        Should -Invoke Get-InstallerFromUrl -Times 1 -Exactly -ParameterFilter { $Url -eq $AgentUrl -and $DisplayName -eq 'RD Agent' }
+        Should -Invoke Get-LatestAgentInstaller -Times 0 -Exactly
+    }
+
+    It 'falls back to the endpoint after a URL download failure' {
+        $script:urlDownloadSucceeds = $false
+        & $installAgent
+        ($script:agentEvents -join ',') | Should -Be 'UrlDownload,EndpointDownload,AgentInstall,BootLoaderDownload,BootLoaderInstall'
+    }
+
+    It 'falls back to the endpoint after a thrown URL download error' {
+        Mock Get-InstallerFromUrl { throw 'URL unavailable' } -ParameterFilter { $DisplayName -eq 'RD Agent' }
+        & $installAgent
+        ($script:agentEvents -join ',') | Should -Be 'EndpointDownload,AgentInstall,BootLoaderDownload,BootLoaderInstall'
+    }
+
+    It 'falls back to the endpoint after URL MSI exit code <ExitCode>' -TestCases @(
+        @{ ExitCode = 1603 }
+        @{ ExitCode = 1619 }
+    ) {
+        param($ExitCode)
+        $script:agentMsiExitCodes = @($ExitCode, 0)
+        & $installAgent
+        ($script:agentEvents -join ',') | Should -Be 'UrlDownload,AgentInstall,EndpointDownload,AgentInstall,BootLoaderDownload,BootLoaderInstall'
+    }
+
+    It 'uses endpoint discovery directly when no URL is provided' {
+        $AgentUrl = ''
+        & $installAgent
+        ($script:agentEvents -join ',') | Should -Be 'EndpointDownload,AgentInstall,BootLoaderDownload,BootLoaderInstall'
+    }
+
+    It 'stops before boot-loader work when both downloads fail' {
+        $script:urlDownloadSucceeds = $false
+        $script:endpointDownloadSucceeds = $false
+        { & $installAgent } | Should -Throw '*Failed to download or install RD Agent from all available sources*'
+        ($script:agentEvents -join ',') | Should -Be 'UrlDownload,EndpointDownload'
+    }
+
+    It 'stops before boot-loader work when both installations fail' {
+        $script:agentMsiExitCodes = @(1603, 1603)
+        { & $installAgent } | Should -Throw '*Failed to download or install RD Agent from all available sources*'
+        ($script:agentEvents -join ',') | Should -Be 'UrlDownload,AgentInstall,EndpointDownload,AgentInstall'
+    }
+
+    It 'does not retry the agent when the boot-loader download fails' {
+        $script:bootLoaderDownloadSucceeds = $false
+        { & $installAgent } | Should -Throw '*Failed to download RD Agent Boot Loader*'
+        ($script:agentEvents -join ',') | Should -Be 'UrlDownload,AgentInstall,BootLoaderDownload'
+        Should -Invoke Get-LatestAgentInstaller -Times 0 -Exactly
     }
 }
 

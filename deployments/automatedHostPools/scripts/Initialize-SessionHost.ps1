@@ -813,12 +813,12 @@ try {
         }
 
         # Microsoft Defender Antivirus Local Group Policy exclusions for FSLogix
+        # Omit broad temporary VHDX exclusions: defaults use direct access, not differencing disks.
+        # Keep temporary locations scanned; see docs/hostpool-deployment.md for the rationale.
         $LocalPathExclusions = @(
             "$env:ProgramData\FSLogix",
             "$env:ProgramFiles\FSLogix\Apps",
-            "$env:SystemDrive\Users\*\AppData\Local\FSLogix",
-            "$env:SystemRoot\Temp\*\*.vhdx",
-            "$env:SystemDrive\Users\*\AppData\Local\Temp\*\*.vhdx"
+            "$env:SystemDrive\Users\*\AppData\Local\FSLogix"
         )
         
         # Build UNC path exclusions for containers and their companion files.

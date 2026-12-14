@@ -1108,12 +1108,12 @@ try {
         }
 
         # Microsoft Defender Antivirus Local Group Policy exclusions for FSLogix
+        # Omit broad temporary VHDX exclusions: defaults use direct access, not differencing disks.
+        # Keep temporary locations scanned; see docs/hostpool-deployment.md for the rationale.
         $LocalPathExclusions = @(
             "$env:ProgramData\FSLogix",
             "$env:ProgramFiles\FSLogix\Apps",
-            "$env:SystemDrive\Users\*\AppData\Local\FSLogix",
-            "$env:SystemRoot\Temp\*\*.vhdx",
-            "$env:SystemDrive\Users\*\AppData\Local\Temp\*\*.vhdx"
+            "$env:SystemDrive\Users\*\AppData\Local\FSLogix"
         )
         
         # Build UNC path exclusions for containers and their companion files.
@@ -1245,28 +1245,43 @@ try {
     $DownloadFolder = Join-Path -Path $env:TEMP -ChildPath "AVDAgentInstall_$(Get-Date -Format 'yyyyMMddHHmmss')"
     New-Item -Path $DownloadFolder -ItemType Directory -Force | Out-Null
     
-    # Get Agent Installer with endpoint-first, URL-fallback logic
-    $AgentInstallerPath = $null
+    $AgentInstalled = $false
     $BootLoaderInstallerPath = $null
-    
-    # Try endpoint first
-    Write-Log -Message 'Attempting to download latest agent from Azure endpoint'
-    $AgentInstallerPath = Get-LatestAgentInstaller -RegistrationToken $RegistrationToken -DownloadFolder $DownloadFolder
-        
-    # If endpoint failed and we have a URL, fall back to URL
-    if (-not $AgentInstallerPath -and -not [string]::IsNullOrEmpty($AgentUrl)) {
-        Write-Log -Message 'Endpoint download failed. Falling back to provided AgentUrl'
-        $AgentInstallerPath = Join-Path -Path $DownloadFolder -ChildPath 'RDAgent.msi'
-        $Success = Get-InstallerFromUrl -Url $AgentUrl -DestinationPath $AgentInstallerPath -DisplayName 'RD Agent'            
-        if (-not $Success) {
-            $AgentInstallerPath = $null
-            Write-Log -Category Warning -Message "Failed to download RD Agent from fallback URL: $AgentUrl"
+
+    ForEach ($AgentSource in @('AgentUrl', 'Endpoint')) {
+        Try {
+            $AgentInstallerPath = Join-Path -Path $DownloadFolder -ChildPath 'RDAgent.msi'
+            Remove-Item -Path $AgentInstallerPath -Force -ErrorAction SilentlyContinue
+            If ($AgentSource -eq 'AgentUrl') {
+                If ([string]::IsNullOrWhiteSpace($AgentUrl)) { Continue }
+                Write-Log -Message 'Downloading RD Agent from provided AgentUrl'
+                If (-not (Get-InstallerFromUrl -Url $AgentUrl -DestinationPath $AgentInstallerPath -DisplayName 'RD Agent')) {
+                    Throw 'Failed to download RD Agent from provided AgentUrl.'
+                }
+            }
+            Else {
+                Write-Log -Message 'Falling back to RD Agent download from Azure endpoint'
+                $AgentInstallerPath = Get-LatestAgentInstaller -RegistrationToken $RegistrationToken -DownloadFolder $DownloadFolder
+                If (-not $AgentInstallerPath) {
+                    Throw 'Failed to download RD Agent from Azure endpoint.'
+                }
+            }
+
+            Write-Log -Message "Installing RD Infra Agent from: $AgentInstallerPath"
+            Invoke-MsiWithRetry `
+                -DisplayName 'RD Infra Agent' `
+                -ArgumentList @('/i', $AgentInstallerPath, '/quiet', '/qn', '/norestart', '/passive', "REGISTRATIONTOKEN=$RegistrationToken") `
+                -LogPath "$env:TEMP\RDAgentInstall.log" | Out-Null
+            $AgentInstalled = $true
+            Break
+        }
+        Catch {
+            Write-Log -Category Warning -Message "RD Agent download or installation failed using ${AgentSource}: $($_.Exception.Message)"
         }
     }
-    
-    # Final check - if we still don't have the agent installer, fail
-    if (-not $AgentInstallerPath) {
-        throw 'Failed to obtain RD Agent installer from all available sources (Azure endpoint and AgentUrl)'
+
+    If (-not $AgentInstalled) {
+        Throw 'Failed to download or install RD Agent from all available sources (AgentUrl and Azure endpoint).'
     }
     
     # Get Agent Boot Loader Installer
@@ -1278,19 +1293,6 @@ try {
         throw 'Failed to download RD Agent Boot Loader'
     }
 
-    # Final verification that we have both installers
-    if (-not $AgentInstallerPath -or -not $BootLoaderInstallerPath) {
-        throw 'Failed to obtain required installers. Agent: ' + $(if ($AgentInstallerPath) { 'OK' } else { 'FAILED' }) + ', BootLoader: ' + $(if ($BootLoaderInstallerPath) { 'OK' } else { 'FAILED' })
-    }
-    
-    # Install RD Infra Agent
-    Write-Log -Message "Installing RD Infra Agent from: $AgentInstallerPath"
-    
-    Invoke-MsiWithRetry `
-        -DisplayName 'RD Infra Agent' `
-        -ArgumentList @("/i", $AgentInstallerPath, "/quiet", "/qn", "/norestart", "/passive", "REGISTRATIONTOKEN=$RegistrationToken") `
-        -LogPath "$env:TEMP\RDAgentInstall.log"
-    
     # Install RD Agent Boot Loader
     Write-Log -Message "Installing RD Agent Boot Loader from: $BootLoaderInstallerPath"
     

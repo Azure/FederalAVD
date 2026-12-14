@@ -1198,13 +1198,41 @@ Only the Azure NetApp Files workflow domain-joins the temporary VM. These script
 
 📖 **[Azure service tags overview](https://learn.microsoft.com/azure/virtual-network/service-tags-overview)**
 
+#### FSLogix Antivirus Exclusion Scope
+
+Both standard and automated session-host initializers intentionally omit these broad Microsoft
+Defender Antivirus exclusions:
+
+- `%SystemRoot%\Temp\*\*.vhdx`
+- `%SystemDrive%\Users\*\AppData\Local\Temp\*\*.vhdx`
+
+This narrows Microsoft's general
+[FSLogix antivirus recommendations](https://learn.microsoft.com/fslogix/overview-prerequisites#configure-antivirus-file-and-folder-exclusions).
+The user-temp exclusion was reported as flagged by Microsoft Defender for Endpoint. Leaving these
+temporary locations scanned avoids an unconditional scanning exception, particularly in user-writable
+folders. FederalAVD does not configure the differencing-disk modes that would justify these paths
+for ordinary direct-access containers: the documented defaults for
+[`ProfileType` and `VHDAccessMode`](https://learn.microsoft.com/fslogix/reference-configuration-settings)
+are `0`, unless another policy or configuration overrides them. This is not a claim that FSLogix
+never creates temporary VHDX files, or that Cloud Cache alone determines whether an exclusion is needed.
+
+Existing exclusions for FSLogix directories, services, and configured container share locations remain.
+If you enable differencing-disk modes, review the actual disk location and security requirements before
+adding a narrowly scoped exception. Validate profile attachment, sign-in, sign-out, and reconnect on
+representative hosts; static checks do not prove runtime compatibility.
+
+**Existing hosts:** This change stops adding the two exclusions; it does not remove previously
+configured entries. The initialization policy helper preserves other local policy entries. Have the
+policy owner remove obsolete exclusions from their owning local, domain, or Intune policy and verify
+the effective Defender configuration. Rerunning initialization alone is not a cleanup mechanism.
+
 #### AVD Agent Installation
 
 Session hosts require network access to download and install the AVD Agent and Boot Loader during deployment.
 
 **Download Behavior:**
 
-- **AVD Agent:** The deployment always attempts to download the latest agent version from the host pool API endpoint first. If the endpoint is unavailable or fails, it falls back to the `agentDownloadUrl` parameter (if provided) or cloud-specific default URLs
+- **AVD Agent:** The deployment first downloads and installs from `agentDownloadUrl`, or the cloud-specific default URL when no override is supplied. If that download or installation fails, it discovers an installer through the host pool API endpoint and tries to download and install it. If both sources fail, deployment stops. MSI exit code `3010` (restart required) counts as success and does not trigger fallback.
 - **Boot Loader:** The deployment uses the `agentBootLoaderDownloadUrl` parameter (if provided) or cloud-specific default URLs
 
 **Custom Agent URLs (Optional):**
@@ -1212,7 +1240,11 @@ Session hosts require network access to download and install the AVD Agent and B
 For air-gapped environments or when you need to override default URLs, configure these parameters:
 
 - `agentBootLoaderDownloadUrl` - Custom URL or blob name for AVD Agent Boot Loader MSI
-- `agentDownloadUrl` - Custom URL or blob name for AVD Agent MSI (used as fallback after endpoint attempt)
+- `agentDownloadUrl` - Custom URL or blob name for AVD Agent MSI (tried before endpoint discovery)
+
+A custom agent URL is the preferred source, not an exclusive source or guaranteed version pin:
+download or installation failure triggers endpoint fallback. Agent fallback does not retry a failed
+Boot Loader download or installation.
 
 📖 **For Air-Gapped Clouds:** See [Air-Gapped Cloud Considerations](air-gapped-clouds.md) for complete setup instructions, including agent download URLs and storage account configuration.
 
