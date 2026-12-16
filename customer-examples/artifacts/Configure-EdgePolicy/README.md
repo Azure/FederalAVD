@@ -12,43 +12,6 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 - Allow popups for specific trusted URLs
 - Optimize Edge for AVD environments
 
-## Where to get the Edge Administrative Templates
-
-This example includes ready-to-copy ADMX and matching English ADML in [AdminTemplates](AdminTemplates/).
-Copy the complete folder, including
-[MicrosoftEdgePolicyTemplates.NOTICE.txt](MicrosoftEdgePolicyTemplates.NOTICE.txt), into
-`customer/artifacts/Configure-EdgePolicy/` before customization. No template download is required
-for this snapshot. The [package inventory](../policy-packages.json) records the source CAB, version,
-source hash and length, per-file hashes, and vendor terms. This is a fixed template snapshot, not an Edge browser
-installer or a guarantee of compatibility with every installed Edge version.
-
-Microsoft publishes ADMX/ADML templates as a CAB file discovered through an API, not a static
-URL. The refresh tool, not this artifact script, acquires and validates that package:
-
-- API endpoint: `https://edgeupdates.microsoft.com/api/products?view=enterprise` (the refresh tool
-  queries this for the latest `Policy` release and downloads the returned CAB)
-- Manual download page: [Configure Microsoft Edge policy settings](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies)
-- Full policy reference: [Microsoft Edge Browser Policy Documentation](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies)
-
-Maintainers can refresh the reviewed snapshot from the repository root on a connected Windows
-system, after establishing redistribution/repackaging rights:
-
-```powershell
-& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Edge `
-    -ApprovalReference 'Your actual redistribution/repackaging approval record'
-```
-
-The refresh validates Microsoft's signature and vendor SHA-256 before expanding the CAB and
-selecting only ADMX, English ADML, and supplied vendor notices. The source CAB stays in temporary
-storage. The artifact only copies local templates and fails if required files or English resources
-are missing. It never downloads or extracts templates on the image VM.
-
-For all clouds, transfer the complete artifact into `customer/artifacts/Configure-EdgePolicy/`
-and run `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. Remove old CABs and the obsolete
-`EdgeEnterpriseAdministrativeTemplates` entry from customer download manifests. See the
-[scheduled refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) and
-[Air-Gapped Cloud Guide](../../../docs/air-gapped-clouds.md).
-
 ## Parameters
 
 ### `AllowDeveloperTools`
@@ -349,7 +312,7 @@ Log entries include:
 Transfer the complete artifact folder, including `AdminTemplates` and the provenance notice.
 The script copies those local templates and requires no network access. Already-installed
 templates alone do not replace the required artifact folder. See
-[Where to get the Edge Administrative Templates](#where-to-get-the-edge-administrative-templates).
+[Updating Administrative Templates](#updating-administrative-templates).
 
 ```powershell
 .\Configure-EdgePolicy.ps1
@@ -426,3 +389,21 @@ gpresult /h C:\Temp\gpresult.html
 ## Support
 
 For issues or questions related to this script, refer to the main repository documentation or contact your IT support team.
+
+## Updating Administrative Templates
+
+The ADMX and English ADML files are already included in [AdminTemplates](AdminTemplates/).
+To refresh them, run the [Prepare bundled artifact refresh PR workflow](../../../.github/workflows/refresh-bundled-artifacts.yml),
+or run this command from the repository root on a connected Windows system after establishing
+redistribution/repackaging rights:
+
+```powershell
+& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Edge `
+  -ApprovalReference 'Your actual redistribution/repackaging approval record'
+```
+
+Review the changes, then copy the updated `AdminTemplates` folder and
+[MicrosoftEdgePolicyTemplates.NOTICE.txt](MicrosoftEdgePolicyTemplates.NOTICE.txt) into
+`customer/artifacts/Configure-EdgePolicy/` and rerun `Update-ImageArtifacts.ps1`.
+For disconnected environments, transfer the complete updated artifact through the approved process.
+See [scheduled artifact refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) for workflow setup.

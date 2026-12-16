@@ -11,7 +11,7 @@ Describe 'Repository artifact snapshot refresh' {
         foreach ($name in @('prerequisite-packages.json', 'public.downloads.parameters.json')) {
             Copy-Item -LiteralPath (Join-Path $repoRoot "deployments/shared/data/$name") -Destination (Join-Path $fixture 'deployments/shared/data')
         }
-        foreach ($folder in @('Configure-AVDSessionHostPolicy', 'Configure-EdgePolicy', 'Configure-Office365Policy')) {
+        foreach ($folder in @('Configure-AVDSessionHostPolicy', 'Configure-EdgePolicy', 'Configure-ChromePolicy', 'Configure-Office365Policy')) {
             $null = New-Item -Path (Join-Path $fixture "customer-examples/artifacts/$folder") -ItemType Directory -Force
         }
         Copy-Item (Join-Path $repoRoot 'customer-examples/artifacts/policy-packages.json') -Destination (Join-Path $fixture 'customer-examples/artifacts')
@@ -165,6 +165,95 @@ Describe 'Repository artifact snapshot refresh' {
         }
         { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge } | Should -Throw '*SHA256 does not match the vendor metadata*'
         Should -Invoke Get-AuthenticodeSignature -Times 0
+    }
+
+    It 'handles Chrome <Scenario> through the shared refresh entry point' -TestCases @(
+        @{ Scenario = 'refresh and unchanged inventory'; Problem = ''; Expected = '' },
+        @{ Scenario = 'version downgrade'; Problem = 'Downgrade'; Expected = '*version downgrade*' },
+        @{ Scenario = 'missing VERSION'; Problem = 'MissingVersion'; Expected = '*Missing or invalid upstream VERSION*' },
+        @{ Scenario = 'invalid VERSION'; Problem = 'InvalidVersion'; Expected = '*Invalid upstream VERSION component*' },
+        @{ Scenario = 'missing English resources'; Problem = 'MissingEnglish'; Expected = '*Missing matching English ADML*' },
+        @{ Scenario = 'missing parent template'; Problem = 'MissingDependency'; Expected = '*Required template dependency is missing*' },
+        @{ Scenario = 'selected file size budget'; Problem = 'Budget'; Expected = '*package limit*' },
+        @{ Scenario = 'unexpected notice destination'; Problem = 'NoticePath'; Expected = '*Unexpected notice path*' },
+        @{ Scenario = 'unsafe archive path'; Problem = 'UnsafePath'; Expected = '*Unsafe upstream archive path*' },
+        @{ Scenario = 'later package acquisition failure'; Problem = 'LaterOffice'; Expected = '*Office acquisition failed*' }
+    ) {
+        param($Scenario, $Problem, $Expected)
+        Mock Invoke-WebRequest {
+            if ($Problem -eq 'LaterOffice' -and $Uri -ne 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip') {
+                throw 'Office acquisition failed'
+            }
+            $archive = [IO.Compression.ZipFile]::Open($OutFile, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+                $entries = [ordered]@{
+                    'VERSION' = "MAJOR=160`nMINOR=0`nBUILD=1`nPATCH=0"
+                    'windows/admx/chrome.admx' = '<policyDefinitions />'
+                    'windows/admx/google.admx' = '<policyDefinitions />'
+                    'windows/admx/en-us/chrome.adml' = '<policyDefinitionResources />'
+                    'windows/admx/en-us/google.adml' = '<policyDefinitionResources />'
+                    'windows/admx/fr-fr/chrome.adml' = 'Excluded French fixture'
+                    'NOTICE.txt' = 'Google vendor notice fixture'
+                }
+                switch ($Problem) {
+                    'Downgrade' { $entries['VERSION'] = "MAJOR=158`nMINOR=0`nBUILD=1`nPATCH=0" }
+                    'MissingVersion' { $entries.Remove('VERSION') }
+                    'InvalidVersion' { $entries['VERSION'] = 'MAJOR=invalid' }
+                    'MissingEnglish' { $entries.Remove('windows/admx/en-us/chrome.adml') }
+                    'MissingDependency' { $entries.Remove('windows/admx/google.admx') }
+                    'UnsafePath' { $entries['windows/admx/../bad.admx'] = '<policyDefinitions />' }
+                }
+                foreach ($entry in $entries.GetEnumerator()) {
+                    $zipEntry = $archive.CreateEntry($entry.Key)
+                    $zipEntry.LastWriteTime = [DateTimeOffset]'2026-01-01T00:00:00Z'
+                    $writer = [IO.StreamWriter]::new($zipEntry.Open())
+                    try { $writer.Write($entry.Value) } finally { $writer.Dispose() }
+                }
+            }
+            finally { $archive.Dispose() }
+        }
+        $inventoryPath = Join-Path $fixture 'customer-examples/artifacts/policy-packages.json'
+        if ($Problem -in @('Budget', 'NoticePath')) {
+            $inventory = Get-Content $inventoryPath -Raw | ConvertFrom-Json
+            if ($Problem -eq 'Budget') { $inventory.maximumArchiveBytes = 1 }
+            else { ($inventory.packages | Where-Object path -EQ 'Configure-ChromePolicy/AdminTemplates').noticePath = '../../outside.txt' }
+            $inventory | ConvertTo-Json -Depth 20 | Set-Content $inventoryPath
+        }
+        $destination = Join-Path $fixture 'customer-examples/artifacts/Configure-ChromePolicy/AdminTemplates'
+        $null = New-Item -Path $destination -ItemType Directory
+        Set-Content (Join-Path $destination 'previous.txt') 'Previously approved snapshot'
+        $before = (Get-FileHash $inventoryPath).Hash
+        if ($Expected) {
+            $selectedPackages = if ($Problem -eq 'LaterOffice') { @('Chrome', 'Office') } else { @('Chrome') }
+            { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'Chrome review record' -PackageNames $selectedPackages } | Should -Throw $Expected
+            (Get-FileHash $inventoryPath).Hash | Should -Be $before
+            (Get-Content (Join-Path $destination 'previous.txt') -Raw).Trim() | Should -Be 'Previously approved snapshot'
+            @(Get-ChildItem $destination).Count | Should -Be 1
+            Test-Path (Join-Path $fixture 'customer-examples/artifacts/Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt') | Should -BeFalse
+            return
+        }
+        $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'Chrome review record' -PackageNames Chrome
+        $result.ChangedPackages | Should -Be 1
+        $inventory = Get-Content $inventoryPath -Raw | ConvertFrom-Json
+        $record = $inventory.packages | Where-Object path -EQ 'Configure-ChromePolicy/AdminTemplates'
+        $record.upstreamRevision | Should -Be '160.0.1.0'
+        $record.redistributionApproval | Should -Be 'Chrome review record'
+        $record.sourceUrl | Should -Be 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip'
+        $record.sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'
+        $record.files.Count | Should -Be 5
+        foreach ($entry in $record.files) {
+            (Get-FileHash (Join-Path $fixture "customer-examples/artifacts/$($record.path)/$($entry.path)")).Hash | Should -Be $entry.sha256
+        }
+        Test-Path (Join-Path $fixture "customer-examples/artifacts/$($record.path)/fr-fr") | Should -BeFalse
+        $notice = Get-Content (Join-Path $fixture "customer-examples/artifacts/$($record.noticePath)") -Raw
+        $notice | Should -Match 'Google Chrome'
+        $notice | Should -Match 'Chrome review record'
+        $before = (Get-FileHash $inventoryPath).Hash
+        $unchanged = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'Chrome review record' -PackageNames Chrome
+        $unchanged.ChangedPackages | Should -Be 0
+        (Get-FileHash $inventoryPath).Hash | Should -Be $before
+        Should -Invoke Get-AuthenticodeSignature -Times 0
+        Should -Invoke Start-Process -Times 0
     }
 
     It 'pins the AVD CAB and license to the same resolved upstream commit' {

@@ -62,55 +62,9 @@ jobs:
           }
           if ($approval -match '[\r\n]') { throw 'The approval reference must be a single line.' }
           "PACKAGE_APPROVAL=$approval" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Build English Chrome template folder and update provenance
+      - name: Refresh all bundled policy and prerequisite snapshots
         run: |
           $ErrorActionPreference = 'Stop'
-          $result = & tools/New-ChromePolicyPackage.ps1 -OutputPath customer-examples/artifacts/Configure-ChromePolicy/AdminTemplates
-          $inventoryPath = 'customer-examples/artifacts/policy-packages.json'
-          $inventory = Get-Content -LiteralPath $inventoryPath -Raw | ConvertFrom-Json
-          $packagePath = 'Configure-ChromePolicy/AdminTemplates'
-          $previous = $inventory.packages | Where-Object path -in @($packagePath, 'Configure-ChromePolicy/policy_templates.zip')
-          if ($previous.sha256 -eq $result.Sha256 -and $previous.sourceSha256 -eq $result.SourceSha256) {
-            Write-Host 'The upstream source and Windows-only package are unchanged.'
-            return
-          }
-          $approval = $env:PACKAGE_APPROVAL
-          $record = [pscustomobject][ordered]@{
-            path = $packagePath
-            sourceUrl = $result.SourceUrl
-            upstreamRevision = $result.Version
-            acquiredOn = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
-            sourceLength = $result.SourceLength
-            sourceSha256 = $result.SourceSha256
-            files = $result.Files
-            layout = 'EnglishAdmxV1'
-            length = $result.Length
-            sha256 = $result.Sha256
-            license = 'Google publisher terms; inspect any retained upstream notices'
-            licenseUrl = 'https://policies.google.com/terms'
-            noticePath = 'Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt'
-            vendorNoticePaths = @($result.NoticePaths)
-            redistributionApproval = $approval
-            repackaged = $true
-          }
-          $inventory.packages = @($inventory.packages | Where-Object path -notin @($packagePath, 'Configure-ChromePolicy/policy_templates.zip')) + @($record)
-          $inventory | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $inventoryPath -Encoding utf8
-          @(
-            'Google Chrome Windows administrative policy templates'
-            "Version: $($result.Version)"
-            "Source: $($result.SourceUrl)"
-            "Source SHA-256: $($result.SourceSha256)"
-            "File manifest SHA-256: $($result.Sha256)"
-            ("Retained vendor notices: $(@($result.NoticePaths) -join ', ')").TrimEnd()
-            'Windows ADMX and matching English (en-us) ADML are retained without changing file contents.'
-            'Other languages, platforms, browser binaries, and general documentation are omitted.'
-            'If no vendor notice is listed, the upstream ZIP supplied no separately named notice file.'
-            'Publisher terms: https://policies.google.com/terms'
-            "Redistribution/repackaging approval record: $approval"
-            'This provenance notice and the workflow approval do not grant any additional license.'
-          ) | Set-Content -LiteralPath (Join-Path 'customer-examples/artifacts' $record.noticePath) -Encoding utf8
-      - name: Refresh the other bundled policy and prerequisite snapshots
-        run: |
           & tools/Update-RepositoryArtifactSnapshots.ps1 -ApprovalReference $env:PACKAGE_APPROVAL |
             Format-List | Out-String | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
       - name: Validate before publishing a branch

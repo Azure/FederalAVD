@@ -15,50 +15,6 @@ Chrome's registry root and policy names.
 - Allow popups for specific trusted URLs
 - Optionally enforce address-bar search availability and a single default search provider
 
-## Where to get the Chrome Administrative Templates
-
-This example includes ready-to-copy ADMX and matching English ADML in [AdminTemplates](AdminTemplates/),
-including the required `chrome.admx` and parent `google.admx` dependency. Copy this complete folder, including
-[ChromePolicyTemplates.NOTICE.txt](ChromePolicyTemplates.NOTICE.txt), into
-`customer/artifacts/Configure-ChromePolicy/` before customization; no template download is
-required for this snapshot.
-
-The [package inventory](../policy-packages.json) records the source ZIP version, length and hash,
-plus a hash and length for every retained file.
-Use the [Chrome package refresh workflow](../../../docs/artifacts-guide.md#refresh-chrome-policy-templates)
-to prepare updates for review. It checks every Monday at 06:23 UTC using the recorded approval,
-also supports manual runs, preserves upstream notices, and opens a draft PR after tests pass.
-It never auto-merges. After merging an update, replace the customer artifact's `AdminTemplates`
-folder and notice before packaging/uploading it. Do not stage the source ZIP on the image VM.
-
-Google publishes ADMX/ADML templates as a single ZIP (not a CAB like Edge):
-
-- Download page: [Set Chrome browser policies on managed PCs](https://support.google.com/chrome/a/answer/187202)
-- Direct download: `https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip`
-- Full policy reference: [Chrome Enterprise policy list](https://chromeenterprise.google/policies/)
-
-Maintainers can generate a reviewed folder from the repository root on a connected system:
-
-```powershell
-& ./tools/New-ChromePolicyPackage.ps1 `
-  -OutputPath ./customer/artifacts/Configure-ChromePolicy/AdminTemplates
-```
-
-The tool downloads Google's ZIP into temporary storage, validates template XML and dependencies,
-and retains only Windows ADMX, matching English ADML, and supplied vendor notices within 25 MiB.
-`VERSION` is recorded in provenance rather than deployed as an artifact file. Other languages,
-platforms, browser binaries, and general documentation are omitted. Publisher terms apply;
-maintainers must establish redistribution/repackaging rights before publication.
-
-The artifact script only copies `AdminTemplates/*.admx` and `AdminTemplates/en-us/*.adml` into
-`PolicyDefinitions` and its `en-us` subdirectory. Missing required templates or English resources
-fail the artifact; there is no download, ZIP extraction, or missing-package fallback.
-
-For all clouds, transfer the complete artifact into `customer/artifacts/Configure-ChromePolicy/`
-and run `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. Remove old ZIPs and
-`ChromeEnterpriseAdministrativeTemplates` entries from customer manifests. The separate Chrome
-browser installer remains available. See the [Air-Gapped Cloud Guide](../../../docs/air-gapped-clouds.md).
-
 ## Parameters
 
 ### `AllowDeveloperTools`
@@ -224,4 +180,22 @@ Chrome and Edge are both Chromium-based, but they diverge in a few relevant plac
 
 Transfer the complete artifact folder, including `AdminTemplates` and its provenance notice.
 The script copies local templates and makes no network requests. Missing files fail clearly.
-See [Where to get the Chrome Administrative Templates](#where-to-get-the-chrome-administrative-templates).
+See [Updating Administrative Templates](#updating-administrative-templates).
+
+## Updating Administrative Templates
+
+The ADMX and English ADML files are already included in [AdminTemplates](AdminTemplates/).
+To refresh them, run the [Prepare bundled artifact refresh PR workflow](../../../.github/workflows/refresh-bundled-artifacts.yml),
+or run this command from the repository root on a connected Windows system after establishing
+redistribution/repackaging rights:
+
+```powershell
+& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Chrome `
+  -ApprovalReference 'Your actual redistribution/repackaging approval record'
+```
+
+Review the changes, then copy the updated `AdminTemplates` folder and
+[ChromePolicyTemplates.NOTICE.txt](ChromePolicyTemplates.NOTICE.txt) into
+`customer/artifacts/Configure-ChromePolicy/` and rerun `Update-ImageArtifacts.ps1`.
+For disconnected environments, transfer the complete updated artifact through the approved process.
+See [scheduled artifact refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) for workflow setup.

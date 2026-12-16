@@ -121,6 +121,15 @@ Describe 'Bundled artifact refresh automation' {
         }
     }
 
+    It 'refreshes every template family through one shared script call' {
+        [regex]::Matches($workflow, '& tools/Update-RepositoryArtifactSnapshots\.ps1').Count | Should -Be 1
+        $workflow | Should -Not -Match 'New-ChromePolicyPackage\.ps1|Build English Chrome'
+        $scriptAst = [Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $repoRoot 'tools/Update-RepositoryArtifactSnapshots.ps1'), [ref]$null, [ref]$null)
+        $defaults = ($scriptAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'PackageNames' }).DefaultValue.SafeGetValue()
+        foreach ($name in @('AVD', 'Edge', 'Chrome', 'Office')) { $defaults | Should -Contain $name }
+    }
+
     It 'checks weekly on Monday and retains manual dispatch' {
         $workflow | Should -Match "cron: '23 6 \* \* 1'"
         $workflow | Should -Match 'workflow_dispatch:'
@@ -216,9 +225,9 @@ Describe 'English-only policy template folder builder' {
     }
 }
 
-Describe 'Chrome Windows-only policy package builder' {
+Describe 'Chrome layout in the shared policy snapshot builder' {
     BeforeAll {
-        $builder = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools\New-ChromePolicyPackage.ps1'
+        $builder = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools\New-PolicyTemplateSnapshot.ps1'
         function New-ChromeSourceArchive {
             param([switch]$OmitGoogle, [switch]$MalformedXml, [switch]$UnsafePath)
             $source = Join-Path $TestDrive "$([guid]::NewGuid()).zip"
@@ -249,13 +258,12 @@ Describe 'Chrome Windows-only policy package builder' {
         }
     }
 
-    It 'retains Windows templates, languages, VERSION and vendor notices without executables' {
+    It 'retains English Windows templates and vendor notices without VERSION or executables' {
         $source = New-ChromeSourceArchive
         $output = Join-Path $TestDrive 'windows-only.zip'
-        $result = & $builder -SourceArchivePath $source -OutputPath $output
-        $result.Version | Should -Be '159.0.8154.59'
-        $result.SourceSha256 | Should -Be (Get-FileHash $source).Hash
+        $result = & $builder -SourceArchivePath $source -OutputPath $output -RequiredTemplates chrome.admx,google.admx
         $result.FileCount | Should -Be 5
+        $result.Files.path | Should -Not -Contain 'VERSION'
         $result.Files.path | Should -Contain 'google.admx'
         $result.Files.path | Should -Contain 'en-us/google.adml'
         $result.Files.path | Should -Not -Contain 'windows/admx/fr-FR/chrome.adml'
@@ -268,8 +276,8 @@ Describe 'Chrome Windows-only policy package builder' {
 
     It 'produces deterministic packages from the same upstream archive' {
         $source = New-ChromeSourceArchive
-        $first = & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'first.zip')
-        $second = & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'second.zip')
+        $first = & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'first.zip') -RequiredTemplates chrome.admx,google.admx
+        $second = & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'second.zip') -RequiredTemplates chrome.admx,google.admx
         $first.Sha256 | Should -Be $second.Sha256
     }
 
@@ -278,7 +286,7 @@ Describe 'Chrome Windows-only policy package builder' {
         $output = Join-Path $TestDrive 'approved.zip'
         $null = New-Item -Path $output -ItemType Directory
         Set-Content -LiteralPath (Join-Path $output 'approved.txt') -Value 'approved package'
-        { & $builder -SourceArchivePath $source -OutputPath $output } | Should -Throw '*dependency is missing*'
+        { & $builder -SourceArchivePath $source -OutputPath $output -RequiredTemplates chrome.admx,google.admx } | Should -Throw '*dependency is missing*'
         (Get-Content (Join-Path $output 'approved.txt') -Raw).Trim() | Should -Be 'approved package'
     }
 
@@ -290,18 +298,18 @@ Describe 'Chrome Windows-only policy package builder' {
         Mock Get-Item { [pscustomobject]@{ Length = 26MB } } -ParameterFilter {
             $LiteralPath -like '*FederalAVD-PolicySource-*chrome.admx'
         }
-        { & $builder -SourceArchivePath $source -OutputPath $output } | Should -Throw '*25 MiB*'
+        { & $builder -SourceArchivePath $source -OutputPath $output -RequiredTemplates chrome.admx,google.admx } | Should -Throw '*25 MiB*'
         (Get-Content (Join-Path $output 'approved.txt') -Raw).Trim() | Should -Be 'approved package'
     }
 
     It 'rejects malformed template XML' {
         $source = New-ChromeSourceArchive -MalformedXml
-        { & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'bad-xml.zip') } | Should -Throw
+        { & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'bad-xml.zip') -RequiredTemplates chrome.admx,google.admx } | Should -Throw
     }
 
     It 'rejects traversal paths in the upstream archive' {
         $source = New-ChromeSourceArchive -UnsafePath
-        { & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'unsafe.zip') } | Should -Throw '*Unsafe upstream archive path*'
+        { & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'unsafe.zip') -RequiredTemplates chrome.admx,google.admx } | Should -Throw '*Unsafe upstream archive path*'
     }
 }
 

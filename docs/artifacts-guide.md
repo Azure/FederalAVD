@@ -140,25 +140,26 @@ entries from customer manifests. Already-installed templates do not substitute f
 folder, except AVD's explicit `-InstallAdministrativeTemplate $false` mode, which requires an
 installed AVD ADMX and matching English ADML.
 
-#### Refresh Chrome Policy Templates
+#### Refresh Administrative Templates
 
 The [Prepare bundled artifact refresh PR workflow](../.github/workflows/refresh-bundled-artifacts.yml)
-runs every Monday at 06:23 UTC and can also be started manually. It now covers the other bundled
-snapshots as well. GitHub may delay scheduled runs.
-It downloads Google's full ZIP into runner temporary storage and uses
-[New-ChromePolicyPackage.ps1](../tools/New-ChromePolicyPackage.ps1) to prepare the English Windows folder.
+runs every Monday at 06:23 UTC and can also be started manually. GitHub may delay scheduled runs.
+It calls [Update-RepositoryArtifactSnapshots.ps1](../tools/Update-RepositoryArtifactSnapshots.ps1)
+once to refresh AVD, Edge, Chrome, and Office templates, plus the bundled VC++ and WebRTC installers.
+Vendor-specific downloads and extraction stay inside the script; every template family uses
+[New-PolicyTemplateSnapshot.ps1](../tools/New-PolicyTemplateSnapshot.ps1) to build the English
+ADMX/ADML folder.
 Scheduled runs require the administrator-configured `ARTIFACT_REDISTRIBUTION_APPROVAL` repository
 variable covering every selected vendor package. A historical inclusion request in an inventory is
 not used as standing redistribution approval. Maintainers must keep the approval and rights current.
 Manual runs still require explicit redistribution/repackaging approval and an approval record or
 issue reference. Neither the recorded approval nor the schedule grants a license.
 
-The builder validates template XML, the Chrome/Google dependencies and matching English ADML,
+The shared builder validates template XML, required dependencies and matching English ADML,
 rejects unsafe archive paths, retains only English Windows templates and supplied vendor notices,
-and produces a folder within 25 MiB. It shares
-[New-PolicyTemplateSnapshot.ps1](../tools/New-PolicyTemplateSnapshot.ps1) with the other three
-refresh paths. Source and folder SHA-256 hashes, per-file hashes and lengths, and the upstream
-VERSION are recorded separately. A failed build leaves an existing output unchanged.
+and produces a folder within 25 MiB. Source and folder SHA-256 hashes, per-file hashes and lengths,
+and upstream revisions are recorded separately. All selected packages are validated before the
+script replaces checked-in snapshots or updates their inventories.
 
 The schedule becomes active after the workflow is merged into the default branch and Actions
 is enabled. Manual runs are available from GitHub Actions as well.
@@ -284,27 +285,26 @@ Set-AzContext -SubscriptionId '<approved-subscription-id>'
 High-side scheduling, network access, identity/RBAC, and private manifests require customer setup;
 no customer job or Azure deployment is enabled by merging these repository workflows.
 
-To prepare a package locally, from the repository root:
+To refresh all four template families locally, run from the repository root on a connected
+Windows system after establishing redistribution/repackaging rights:
 
 ```powershell
-& .\tools\New-ChromePolicyPackage.ps1 -OutputPath "$env:TEMP\Chrome-WindowsPolicy.zip"
+& .\tools\Update-RepositoryArtifactSnapshots.ps1 -PackageNames AVD,Edge,Chrome,Office `
+   -ApprovalReference 'Your actual redistribution/repackaging approval record'
 ```
 
-Use `-SourceArchivePath <downloaded-policy_templates.zip>` to build from a pre-staged source
-without downloading. Local preparation writes a ZIP and returns provenance; it does not change
-the inventory, create a branch, or publish anything. Review and update provenance when replacing
-a snapshot manually. The image-build script does not invoke this preparation tool.
+Use a single `-PackageNames` value to refresh only that family. The script updates the repository's
+template folders, associated notices, and inventory together; it does not create a branch or publish
+anything. Review the diff before committing. The image-build scripts only consume staged templates
+and do not invoke the refresh tools.
 
-To refresh an approved archive, download from the authoritative publisher, review changes and
-license terms, and update the package, its notice, and its inventory record together. Never raise
-the size budget just to accommodate a larger installer. The example `downloads.json` deliberately
-omits Chrome administrative templates so ordinary artifact updates do not overwrite the compact
-ZIP with Google's full archive. Remove `ChromeEnterpriseAdministrativeTemplates` from existing
-customer-owned copies of that manifest too; repository updates do not edit customer files.
-After merging a refresh PR, copy the updated Chrome package and notice into the customer artifact
-folder and run `Update-ImageArtifacts.ps1` to package/upload it. Customer copies are not updated
-automatically. Other connected download entries can still replace their staged packages; exported
-runtime artifacts must be inventoried separately from checked-in snapshots.
+After reviewing a local refresh or merging a refresh PR, replace the customer artifact's entire
+`AdminTemplates` folder and associated notice, then run `Update-ImageArtifacts.ps1` to package/upload
+it. Customer copies are not updated automatically. Never raise the size budget just to accommodate
+a larger installer. Keep obsolete administrative-template download entries out of customer manifests
+so ordinary artifact updates do not overwrite the selected snapshot. Other connected download
+entries can still replace their staged packages; exported runtime artifacts must be inventoried
+separately from checked-in snapshots.
 
 ### How It Works
 

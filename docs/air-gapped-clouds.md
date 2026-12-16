@@ -23,20 +23,15 @@ artifact refresh, builds, pilot validation, and an approval-gated production SHR
 
 ## AVD Session Host Policy Templates
 
-The `Configure-AVDSessionHostPolicy` artifact uses a staged `AVDGPTemplate.cab` or supported local
-ADMX definitions before attempting a public template download. If that attempt fails, it keeps
-supported local Group Policy edits and uses direct registry writes for unsupported settings.
-The tracked example now includes the approved CAB and its MIT notice: copy the complete folder
-to `customer/artifacts/Configure-AVDSessionHostPolicy/` to avoid that template download. Passing
-`-InstallAdministrativeTemplate $false` also skips acquisition while retaining local-definition
-detection. The Office and Edge examples also include their original policy packages and notices;
-Chrome includes a compact Windows-only ZIP. Copy each complete selected example folder into
-`customer/artifacts/` and use the normal packaging workflow. See the
-[policy package review](artifacts-guide.md#package-review-2026-12-15) for versions, sizes, and vendor
-terms, and the [Chrome refresh workflow](artifacts-guide.md#refresh-chrome-policy-templates) for
-connected preparation and approval. Product installers remain separate dependencies. Windows
-inbox and installed OneDrive templates are not bundled.
-See the [artifact's template and fallback behavior](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md#administrative-template).
+The AVD, Office, Edge, and Chrome policy examples include ready-to-copy ADMX and matching English
+ADML in `AdminTemplates`, with their associated notices. Copy each complete selected example folder
+into `customer/artifacts/` and use the normal packaging workflow; no template download or archive
+extraction runs on the image VM. See the [bundled template layout](artifacts-guide.md#bundled-template-layout)
+for package details and the [unified template refresh](artifacts-guide.md#refresh-administrative-templates)
+for connected preparation and approval. Transfer complete reviewed updates through the approved
+process. Product installers remain separate dependencies. Windows inbox and installed OneDrive
+templates are not bundled. AVD also supports an explicit installed-template mode; see
+[template installation](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md#template-installation).
 
 ## Storage Quota Manager Code Staging
 

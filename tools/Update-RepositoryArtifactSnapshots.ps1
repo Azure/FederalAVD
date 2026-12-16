@@ -7,8 +7,8 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$ApprovalReference,
 
-    [ValidateSet('AVD', 'Edge', 'Office', 'VisualStudioRedistributables', 'RemoteDesktopWebRTCRedirectorService')]
-    [string[]]$PackageNames = @('AVD', 'Edge', 'Office', 'VisualStudioRedistributables', 'RemoteDesktopWebRTCRedirectorService')
+    [ValidateSet('AVD', 'Edge', 'Chrome', 'Office', 'VisualStudioRedistributables', 'RemoteDesktopWebRTCRedirectorService')]
+    [string[]]$PackageNames = @('AVD', 'Edge', 'Chrome', 'Office', 'VisualStudioRedistributables', 'RemoteDesktopWebRTCRedirectorService')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -84,11 +84,12 @@ try {
     $policyInventoryPath = Join-Path $RepositoryRoot 'customer-examples/artifacts/policy-packages.json'
     $policyInventory = $null
     $policyChanged = $false
-    foreach ($packageName in @('AVD', 'Edge', 'Office') | Where-Object { $_ -in $PackageNames }) {
+    foreach ($packageName in @('AVD', 'Edge', 'Chrome', 'Office') | Where-Object { $_ -in $PackageNames }) {
         if (-not $policyInventory) { $policyInventory = Get-Content -LiteralPath $policyInventoryPath -Raw | ConvertFrom-Json }
         $legacyPath = switch ($packageName) {
             'AVD' { 'Configure-AVDSessionHostPolicy/AVDGPTemplate.cab' }
             'Edge' { 'Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.cab' }
+            'Chrome' { 'Configure-ChromePolicy/policy_templates.zip' }
             'Office' { 'Configure-Office365Policy/AdminTemplates_x64.exe' }
         }
         $expectedPath = "$(Split-Path $legacyPath -Parent)/AdminTemplates".Replace('\', '/')
@@ -97,6 +98,7 @@ try {
         if ($records.Count -ne 1) { throw "Expected exactly one policy inventory entry: $expectedPath" }
         $record = $records[0]
         $vendorHash = $null
+        $upstreamVersion = $null
         switch ($packageName) {
             'AVD' {
                 $commits = @(Invoke-RestMethod -Uri 'https://api.github.com/repos/Azure/RDS-Templates/commits?path=wvd-templates/wvd-grouppolicy-template/AVDGPTemplate.cab&per_page=1')
@@ -119,6 +121,9 @@ try {
                 $vendorHash = [string]$artifact[0].Hash
                 $upstreamVersion = [string]$release.ProductVersion
             }
+            'Chrome' {
+                $sourceUrl = 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip'
+            }
             'Office' {
                 $page = Invoke-WebRequest -Uri 'https://www.microsoft.com/en-us/download/details.aspx?id=49030' -TimeoutSec 120
                 $metadata = [regex]::Matches([string]$page.Content, '(?is)<script\b[^>]*>\s*window\.__DLCDetails__\s*=\s*(?<json>\{.*?\})\s*;?\s*</script>')
@@ -137,33 +142,52 @@ try {
             }
         }
         if ($sourceUrl -notmatch '^https://') { throw "Policy source must use HTTPS: $packageName" }
-        if ($packageName -ne 'AVD' -and [version]$upstreamVersion -lt [version]$record.upstreamRevision) {
+        if ($packageName -in @('Edge', 'Office') -and [version]$upstreamVersion -lt [version]$record.upstreamRevision) {
             throw "Refusing policy version downgrade: $packageName"
         }
         $payloadName = Split-Path $legacyPath -Leaf
         $payload = Join-Path $workRoot $payloadName
         Invoke-WebRequest -Uri $sourceUrl -OutFile $payload -TimeoutSec 300
         $file = Get-Item -LiteralPath $payload
-        if ($file.Length -le 0 -or $file.Length -gt [math]::Min(25MB, $policyInventory.maximumArchiveBytes)) {
+        if ($file.Length -le 0 -or ($packageName -ne 'Chrome' -and $file.Length -gt [math]::Min(25MB, $policyInventory.maximumArchiveBytes))) {
             throw "Policy package is outside the Git snapshot budget: $packageName"
         }
         $hash = (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash
         if ($vendorHash -and $hash -ne $vendorHash) { throw 'Edge policy SHA256 does not match the vendor metadata.' }
-        if ($packageName -ne 'AVD') {
+        if ($packageName -in @('Edge', 'Office')) {
             $signature = Get-AuthenticodeSignature -LiteralPath $payload
             if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(?:^|,\s*)O=Microsoft Corporation(?:,|$)') {
                 throw "Policy package is not validly signed by Microsoft: $packageName"
             }
         }
-        if ($hash -eq $record.sourceSha256 -and $record.layout -eq 'EnglishAdmxV1') { continue }
         $snapshotPath = Join-Path $workRoot "$packageName-templates"
+        if ($packageName -eq 'Chrome') {
+            $archive = [IO.Compression.ZipFile]::OpenRead($payload)
+            try {
+                $versionEntry = $archive.GetEntry('VERSION')
+                if (-not $versionEntry -or $versionEntry.Length -gt 4KB) { throw 'Missing or invalid upstream VERSION.' }
+                $reader = [IO.StreamReader]::new($versionEntry.Open())
+                try { $versionData = ConvertFrom-StringData -StringData $reader.ReadToEnd() }
+                finally { $reader.Dispose() }
+                $versionParts = foreach ($component in @('MAJOR', 'MINOR', 'BUILD', 'PATCH')) {
+                    if ($versionData[$component] -notmatch '^\d+$') { throw "Invalid upstream VERSION component: $component" }
+                    $versionData[$component]
+                }
+                $upstreamVersion = ([version]($versionParts -join '.')).ToString()
+            }
+            finally { $archive.Dispose() }
+            if ([version]$upstreamVersion -lt [version]$record.upstreamRevision) { throw 'Refusing policy version downgrade: Chrome' }
+            $snapshot = & (Join-Path $PSScriptRoot 'New-PolicyTemplateSnapshot.ps1') -SourceArchivePath $payload -OutputPath $snapshotPath -RequiredTemplates chrome.admx,google.admx -MaximumBytes $policyInventory.maximumArchiveBytes
+        }
+        if ($hash -eq $record.sourceSha256 -and $record.layout -eq 'EnglishAdmxV1' -and
+            ($packageName -ne 'Chrome' -or $snapshot.Sha256 -eq $record.sha256)) { continue }
         if ($packageName -eq 'Office') {
             $extractRoot = Join-Path $workRoot 'Office-source'
             $extraction = Start-Process -FilePath $payload -ArgumentList "/extract:`"$extractRoot`" /quiet" -Wait -PassThru
             if ($extraction.ExitCode -ne 0) { throw "Office template self-extraction failed with exit code $($extraction.ExitCode)." }
             $snapshot = & (Join-Path $PSScriptRoot 'New-PolicyTemplateSnapshot.ps1') -TemplateDirectory (Join-Path $extractRoot 'admx') -NoticeDirectory $extractRoot -OutputPath $snapshotPath -RequiredTemplates office16.admx,outlk16.admx -MaximumBytes $policyInventory.maximumArchiveBytes
         }
-        else {
+        elseif ($packageName -ne 'Chrome') {
             $zipPath = Join-Path $workRoot "$packageName.zip"
             $extraction = Start-Process -FilePath "$env:WINDIR/System32/expand.exe" -ArgumentList "`"$payload`" `"$zipPath`"" -Wait -PassThru -NoNewWindow
             if ($extraction.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $zipPath -PathType Leaf)) { throw "Cannot extract the $packageName policy CAB." }
@@ -181,6 +205,23 @@ try {
             Invoke-WebRequest -Uri $licenseUrl -OutFile $notice -TimeoutSec 120
             if ((Get-Content $notice -Raw) -notmatch 'MIT License') { throw 'AVD upstream license changed; manual review is required.' }
             $record.licenseUrl = $licenseUrl
+        }
+        elseif ($packageName -eq 'Chrome') {
+            $notice = Join-Path $workRoot 'Chrome.NOTICE.txt'
+            @(
+                'Google Chrome Windows administrative policy templates'
+                "Version: $upstreamVersion"
+                "Source: $sourceUrl"
+                "Source SHA-256: $hash"
+                "File manifest SHA-256: $($snapshot.Sha256)"
+                ("Retained vendor notices: $(@($snapshot.NoticePaths) -join ', ')").TrimEnd()
+                'Windows ADMX and matching English (en-us) ADML are retained without changing file contents.'
+                'Other languages, platforms, browser binaries, and general documentation are omitted.'
+                'If no vendor notice is listed, the upstream ZIP supplied no separately named notice file.'
+                "Publisher terms: $($record.licenseUrl)"
+                "Redistribution/repackaging approval record: $ApprovalReference"
+                'This provenance notice and the workflow approval do not grant any additional license.'
+            ) | Set-Content -LiteralPath $notice -Encoding utf8
         }
         else {
             $notice = Join-Path $workRoot "$packageName.NOTICE.txt"
@@ -201,6 +242,7 @@ try {
         $expectedNotice = switch ($packageName) {
             'AVD' { 'Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt' }
             'Edge' { 'Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt' }
+            'Chrome' { 'Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt' }
             'Office' { 'Configure-Office365Policy/AdminTemplates.NOTICE.txt' }
         }
         if ($record.noticePath -cne $expectedNotice) { throw "Unexpected notice path: $($record.noticePath)" }

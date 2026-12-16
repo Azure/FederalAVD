@@ -12,41 +12,6 @@ This PowerShell script configures Microsoft Office 365 (Microsoft 365) policies 
 - Configure Outlook calendar synchronization settings
 - Improve Outlook performance in AVD environments
 
-## Where to get the Office Administrative Templates
-
-This example includes Office templates 5568.1000 in [AdminTemplates](AdminTemplates/):
-12 ADMX files and their 12 matching English ADML files, totaling 7.9 MiB. Other languages,
-Office Customization Tool files, DLLs, and spreadsheets are not included. Copy the complete folder,
-including [AdminTemplates.NOTICE.txt](AdminTemplates.NOTICE.txt), into
-`customer/artifacts/Configure-Office365Policy/` before customization. No download or EXE extraction
-runs on the image VM. The [package inventory](../policy-packages.json) records the source EXE
-version, length and hash, plus every retained file's length and hash. Publisher terms apply;
-these templates must suit your licensed Office version.
-
-Microsoft publishes the Office ADMX/ADML templates as a self-extracting EXE:
-
-- Download page: [Administrative Template files (ADMX/ADML) for Microsoft 365 Apps](https://www.microsoft.com/en-us/download/details.aspx?id=49030)
-- The exact version-specific x64 source URL is recorded in the package inventory.
-- The [scheduled refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) prepares reviewed updates.
-
-Maintainers can refresh only Office from a connected Windows system, from the repository root,
-after establishing redistribution/repackaging rights:
-
-```powershell
-& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Office `
-  -ApprovalReference 'Your actual redistribution/repackaging approval record'
-```
-
-The refresh resolves Microsoft's current Download Center metadata, downloads `AdminTemplates_x64.exe`
-into temporary storage, validates Microsoft's signature, and runs its `/extract:<directory> /quiet`
-switch there. The shared builder retains only ADMX, matching English ADML, and supplied vendor
-notices, validates XML and the 25 MiB limit, then replaces the folder and updates provenance.
-No separately named license file or 7-Zip installation is assumed.
-
-After reviewing a refresh, replace the customer artifact's `AdminTemplates` folder and provenance
-notice. Remove obsolete `Office365AdministrativeTemplates` entries from customer download manifests
-and legacy `AdminTemplates_x64.exe` files from the customer artifact; the script no longer consumes EXEs.
-
 ## Parameters
 
 ### `DisableUpdates`
@@ -389,3 +354,21 @@ gpresult /h C:\Temp\gpresult.html
 ## Support
 
 For issues or questions related to this script, refer to the main repository documentation or contact your IT support team.
+
+## Updating Administrative Templates
+
+The ADMX and English ADML files are already included in [AdminTemplates](AdminTemplates/).
+To refresh them, run the [Prepare bundled artifact refresh PR workflow](../../../.github/workflows/refresh-bundled-artifacts.yml),
+or run this command from the repository root on a connected Windows system after establishing
+redistribution/repackaging rights:
+
+```powershell
+& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Office `
+  -ApprovalReference 'Your actual redistribution/repackaging approval record'
+```
+
+Review the changes, then copy the updated `AdminTemplates` folder and
+[AdminTemplates.NOTICE.txt](AdminTemplates.NOTICE.txt) into
+`customer/artifacts/Configure-Office365Policy/` and rerun `Update-ImageArtifacts.ps1`.
+For disconnected environments, transfer the complete updated artifact through the approved process.
+See [scheduled artifact refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) for workflow setup.

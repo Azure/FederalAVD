@@ -1,11 +1,5 @@
 # Configure-AVDSessionHostPolicy
 
-> **Before you start:** Copy this folder to
-> `customer/artifacts/Configure-AVDSessionHostPolicy/`, including `AdminTemplates` and its MIT
-> notice, then run `Update-ImageArtifacts.ps1`. The artifact requires the staged templates;
-> no CAB download or extraction runs on the image VM. Remove the obsolete
-> `AVDAdministrativeTemplates` entry from older customer download manifests.
-
 Configures Azure Virtual Desktop session-host settings through Local Group Policy or direct
 HKLM registry edits without requiring LGPO.exe. The artifact covers the settings exposed by
 Microsoft's current
@@ -24,37 +18,6 @@ still apply settings with higher precedence.
 - HEVC/H.265 hardware encoding
 - Connection graphics data logging
 - RDP Shortpath listener, client port range, and network paths
-
-## Administrative template
-
-This example includes ready-to-copy ADMX and English ADML in [AdminTemplates](AdminTemplates/),
-extracted from the Microsoft Azure/RDS-Templates package pinned in the inventory.
-The upstream MIT notice is preserved in [AVDGPTemplate.LICENSE.txt](AVDGPTemplate.LICENSE.txt).
-The [package inventory](../policy-packages.json) records the source CAB hash, pinned source and
-license URLs, and each retained file's length and hash. See the
-[scheduled refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) for reviewed updates.
-Only ADMX, matching English ADML, and supplied vendor notices are retained; archives and other
-languages are not bundled. Keep the MIT notice with the artifact.
-
-`InstallAdministrativeTemplate` defaults to `$true`. It copies `AdminTemplates/terminalserver-avd.admx`
-and `AdminTemplates/en-us/terminalserver-avd.adml` into `C:\Windows\PolicyDefinitions` and its
-`en-us` subdirectory. Missing staged files fail the artifact before policy configuration.
-
-Set `-InstallAdministrativeTemplate $false` only when the AVD ADMX and English ADML are already
-installed. This explicit installed-template mode also fails if those files are missing.
-Neither mode downloads or extracts a package on the image VM. Policy-specific handling for
-settings absent from older or inbox templates remains separate from package availability.
-
-The expected local files are `terminalserver-avd.admx` for AVD-specific settings and
-`TerminalServer.admx` for inbox clipboard settings. The script checks actual Computer/Machine
-(or Both) DWORD definitions, the registry key, and individual value names, including option
-elements; filename existence alone is not sufficient. Older templates can therefore result in
-mixed policy/registry mode. An installed ADMX does not prove that the Windows/AVD version supports
-the feature; the operating-system and client requirements still apply.
-
-ADMX/ADML files provide Group Policy Editor visibility. Although Windows does not require these
-files to process `Registry.pol`, this artifact deliberately uses direct registry edits for values
-not covered by the installed definitions.
 
 ## Parameters
 
@@ -227,21 +190,6 @@ For multiple source subnets, pass a PowerShell string array to `ManagedShortpath
     -ShortpathClientPortCount 1000
 ```
 
-## Stage the administrative template
-
-Copy the complete example folder, including `AdminTemplates` and the MIT notice, into
-`customer/artifacts/Configure-AVDSessionHostPolicy/`. Run the artifact update from the repository root:
-
-```powershell
-./deployments/Update-ImageArtifacts.ps1 `
-    -StorageAccountResourceId '<artifactsStorageAccountResourceId>' `
-    -SkipDownloadingNewSources
-```
-
-For disconnected management, transfer that complete artifact folder through your approved process.
-No template download manifest entry is required. Missing files fail rather than triggering a download
-or silently changing the policy-application path.
-
 ## Policy processing
 
 For settings covered by the installed ADMX, the script writes machine settings to
@@ -274,3 +222,43 @@ Logs are written to `C:\Windows\Logs\Configure-AVDSessionHostPolicy-<timestamp>.
 - [New-NetFirewallRule and persistent local rules](https://learn.microsoft.com/powershell/module/netsecurity/new-netfirewallrule)
 - [Windows Firewall rule precedence and local policy merging](https://learn.microsoft.com/windows/security/operating-system-security/network-security/windows-firewall/rules)
 - [GPU acceleration](https://learn.microsoft.com/azure/virtual-desktop/graphics-enable-gpu-acceleration)
+
+## Updating Administrative Templates
+
+The ADMX and English ADML files are already included in [AdminTemplates](AdminTemplates/).
+To refresh them, run the [Prepare bundled artifact refresh PR workflow](../../../.github/workflows/refresh-bundled-artifacts.yml),
+or run this command from the repository root on a connected Windows system after establishing
+redistribution/repackaging rights:
+
+```powershell
+& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames AVD `
+    -ApprovalReference 'Your actual redistribution/repackaging approval record'
+```
+
+Review the changes, then copy the updated `AdminTemplates` folder and
+[AVDGPTemplate.LICENSE.txt](AVDGPTemplate.LICENSE.txt) into
+`customer/artifacts/Configure-AVDSessionHostPolicy/` and rerun `Update-ImageArtifacts.ps1`.
+For disconnected environments, transfer the complete updated artifact through the approved process.
+See [scheduled artifact refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) for workflow setup.
+
+### Template Installation
+
+`InstallAdministrativeTemplate` defaults to `$true`. It copies `AdminTemplates/terminalserver-avd.admx`
+and `AdminTemplates/en-us/terminalserver-avd.adml` into `C:\Windows\PolicyDefinitions` and its
+`en-us` subdirectory. Missing staged files fail the artifact before policy configuration.
+
+Set `-InstallAdministrativeTemplate $false` only when the AVD ADMX and English ADML are already
+installed. This explicit installed-template mode also fails if those files are missing.
+Neither mode downloads or extracts a package on the image VM. Policy-specific handling for
+settings absent from older or inbox templates remains separate from package availability.
+
+The expected local files are `terminalserver-avd.admx` for AVD-specific settings and
+`TerminalServer.admx` for inbox clipboard settings. The script checks actual Computer/Machine
+(or Both) DWORD definitions, the registry key, and individual value names, including option
+elements; filename existence alone is not sufficient. Older templates can therefore result in
+mixed policy/registry mode. An installed ADMX does not prove that the Windows/AVD version supports
+the feature; the operating-system and client requirements still apply.
+
+ADMX/ADML files provide Group Policy Editor visibility. Although Windows does not require these
+files to process `Registry.pol`, this artifact deliberately uses direct registry edits for values
+not covered by the installed definitions.
