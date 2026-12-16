@@ -14,6 +14,14 @@ This PowerShell script configures Microsoft Office 365 (Microsoft 365) policies 
 
 ## Where to get the Office Administrative Templates
 
+This example includes the original `AdminTemplates_x64.exe` package 5486.1000 (12.7 MiB), not
+an Office application installer. Copy the complete folder, including the extracted upstream
+[AdminTemplates.LICENSE.txt](AdminTemplates.LICENSE.txt), into
+`customer/artifacts/Configure-Office365Policy/` before customization. No template download is
+required for this snapshot. The [package inventory](../policy-packages.json) records its source,
+version, byte length, SHA-256, and applicable Office supplement terms. The original signed EXE
+is unchanged; the templates must still be suitable for your licensed Office version.
+
 Microsoft publishes the Office ADMX/ADML templates as a self-extracting EXE:
 
 - Download page: [Administrative Template files (ADMX/ADML) for Microsoft 365 Apps](https://www.microsoft.com/en-us/download/details.aspx?id=49030)
@@ -21,7 +29,7 @@ Microsoft publishes the Office ADMX/ADML templates as a self-extracting EXE:
 - Maintained download definition: the `Office365AdministrativeTemplates` entry in
   [downloads.json](../../parameters/imageManagement/downloads.json)
 
-For connected environments, copy the example `downloads.json` to
+For an optional connected refresh, copy the example `downloads.json` to
 `customer/parameters/imageManagement/downloads.json` and run `Update-ImageArtifacts.ps1`.
 The script downloads the package as `AdminTemplates_x64.exe` and adds it to the
 `Configure-Office365Policy` artifact automatically.

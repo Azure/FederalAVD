@@ -296,6 +296,37 @@ portal selects Outlook (Classic) and leaves new Outlook unchecked by default. Wh
 - **Default:** `false`
 - **Description:** Install New Teams for VDI with media optimizations
 
+#### `requireTeamsWebRtc`
+
+- **Type:** Boolean
+- **Default:** `false`
+- **Description:** Require the WebRTC Redirector Service for supported Linux thin clients or
+  other approved WebRTC endpoints. Enable **Require Teams WebRTC optimization** in the Template
+  Spec form, then export its parameter file for subsequent PowerShell or CI/CD deployments.
+  This requirement depends on client endpoints, not the Azure cloud or whether it is air-gapped.
+
+Teams requires machine-wide WebView2 and an installed x64 VC++ 14.x runtime. Existing registrations
+are reused without downloading their installers. WebView2 must report a valid version greater than
+`0.0.0.0`; VC++ must report `Installed = 1` with a valid 14.x version. WebRTC must report version
+`1.54.2408.19001` or later. These are presence/family checks, not proof that the image meets the
+latest Microsoft servicing or organizational security baseline. Validate and service the actual
+Marketplace or custom source image; do not infer runtime state from its SKU.
+
+Missing prerequisite blobs are tolerated when the required runtimes are already installed.
+Otherwise available payloads are installed and registration is checked again. Required runtime
+absence, required installer failure, or Teams bootstrapper/MSIX download or installation failure
+stops the build. Missing or failed optional WebRTC logs a warning and continues; this does not
+validate SlimCore support for the selected endpoint or cloud. Successful installer code `3010`
+is accepted, and the existing post-Microsoft-software restart handles the pending restart.
+
+See [bundled Teams prerequisites](../../docs/artifacts-guide.md#bundled-teams-prerequisites)
+for the mirrorable VC++ and WebRTC snapshots and replacement/staging rules. Microsoft's
+[AVD prerequisites](https://learn.microsoft.com/en-us/azure/virtual-desktop/teams-on-avd#prerequisites),
+[VDI endpoint requirements](https://learn.microsoft.com/en-us/microsoftteams/teams-client-vdi-requirements-deploy),
+[WebView2 detection](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#detect-if-a-webview2-runtime-is-already-installed),
+and [VC++ detection guidance](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files#install-the-redistributable-packages)
+define the upstream requirements and detection sources.
+
 #### `teamsCloudType`
 
 - **Type:** String

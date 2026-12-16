@@ -21,6 +21,23 @@ For an already deployed image-managed fleet, follow the
 [Monthly Image Operations operator's guide](monthly-image-operations.md) for low-to-high transfer,
 artifact refresh, builds, pilot validation, and an approval-gated production SHR rollout.
 
+## AVD Session Host Policy Templates
+
+The `Configure-AVDSessionHostPolicy` artifact uses a staged `AVDGPTemplate.cab` or supported local
+ADMX definitions before attempting a public template download. If that attempt fails, it keeps
+supported local Group Policy edits and uses direct registry writes for unsupported settings.
+The tracked example now includes the approved CAB and its MIT notice: copy the complete folder
+to `customer/artifacts/Configure-AVDSessionHostPolicy/` to avoid that template download. Passing
+`-InstallAdministrativeTemplate $false` also skips acquisition while retaining local-definition
+detection. The Office and Edge examples also include their original policy packages and notices;
+Chrome includes a compact Windows-only ZIP. Copy each complete selected example folder into
+`customer/artifacts/` and use the normal packaging workflow. See the
+[policy package review](artifacts-guide.md#package-review-2026-12-15) for versions, sizes, and vendor
+terms, and the [Chrome refresh workflow](artifacts-guide.md#refresh-chrome-policy-templates) for
+connected preparation and approval. Product installers remain separate dependencies. Windows
+inbox and installed OneDrive templates are not bundled.
+See the [artifact's template and fallback behavior](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md#administrative-template).
+
 ## Storage Quota Manager Code Staging
 
 Storage Quota Manager now uses SHR's shared Function App infrastructure. Transfer its generated
@@ -153,163 +170,161 @@ within high instead:
 Apply this rule to content **inside customer ZIPs** as well. Packaging public Office, OneDrive,
 or Teams MSIX payloads as customer artifacts does not make them target-cloud equivalents.
 
-### Combined prerequisite transfer ZIP
+### Release Mirror Staging
 
-[New-AirGappedArtifactPackage.ps1](../tools/New-AirGappedArtifactPackage.ps1) builds a
-connected-side `FederalAVD-AirGapPrerequisites.zip` and `.zip.sha256` without Azure access.
-It reuses the standalone WinGet builder and includes only:
+A code-only GitLab repository mirror carries committed files, branches, and tags, not GitHub
+Releases or their attached assets. Use the approved mirrored revision and verify included payloads
+against their inventories. The bundled VC++ and WebRTC snapshots travel with code and are staged
+automatically by the existing uploader; see [bundled Teams prerequisites](artifacts-guide.md#bundled-teams-prerequisites).
+For other prerequisites, download the approved prerequisite release bundle on low, verify it,
+and transfer it through the authorized low-to-high process. A separately configured release-asset
+mirror can replace that transport step, but must be verified explicitly.
 
-- `artifacts/Microsoft-WinGet.zip`, with one release's matching bundle, dependencies and offline license.
-- `artifacts/WebView2.exe` and `artifacts/vc_redist.x64.exe`.
-- `artifacts/MsRdcWebRTCSvc.msi`, included by default for the current air-gapped Teams path.
-- A root `transfer-manifest.json` recording source revision, resolved versions, sizes, hashes,
-  destinations and unresolved approvals/support checks. Loose installers must have valid Microsoft
-  signatures; this does not claim every inner WinGet payload was independently signature-validated.
+- Copy complete selected example artifacts, including bundled policy packages and notices, into
+   the high-side customer artifact folder. Do not copy connected-side customer configuration.
+- Obtain `WebView2.exe` when the image needs it installed or serviced. VC++ and WebRTC snapshots
+   are already in `deployments/shared/artifacts/`; no manual copy is needed for those versions.
+   Place approved replacements with the same loose filenames in `customer/artifacts/` to override
+   snapshots. WebView2 is not bundled in Git because of its size.
+- Use the standalone WinGet or UWP artifact builders when those complete packages are needed.
+   Preserve matching dependencies and applicable offline licenses; the repository source alone
+   does not include those vendor payloads. Installing WinGet does not enable public sources on high.
+- Continue obtaining target-cloud Microsoft application and agent packages through the existing
+   high-side workflow. Public packages in a mirrored release are not automatically target-cloud
+   equivalents. Redistribution and deployment approvals still apply.
 
-**Store/UWP apps and codecs are excluded**, including `BuiltIn-UWP-Apps.zip` and its frameworks.
-The combined builder and release workflow do not call the Store APIs, run `winget download`,
-or acquire Store licenses. The `AppStoreIds` parameter and workflow's `app_store_ids` input have
-been removed. The standalone UWP tooling is separate and unchanged; this bundle does not supply
-or approve its payloads. Microsoft-WinGet remains an offline artifact obtained from its GitHub
-release, with that release's dependencies and license; WinGet is not executed during this build.
+Follow [Stage and Upload on High](#stage-and-upload-on-high) for destinations and upload commands.
 
-On a connected Windows workstation with PowerShell 7.2+ (no installed WinGet or Store sign-in required):
+**WebRTC is an endpoint requirement, not an air-gapped requirement.** Set
+`requireTeamsWebRtc = true` for supported Linux thin clients or other approved WebRTC endpoints,
+in any cloud. Secret/Top Secret builds do not force this parameter. The Windows session host
+accepts an existing suitable WebRTC Redirector Service installation or its staged MSI; the MSI
+is not installed on the Linux endpoint. Otherwise a missing or failed optional WebRTC installation
+warns and continues. Omitting the MSI does not validate or configure Windows App/SlimCore support.
+Validate the approved endpoint, host components and service connectivity separately; general
+[Teams VDI guidance](https://learn.microsoft.com/en-us/microsoftteams/teams-client-vdi-requirements-deploy)
+does not establish target-cloud support. See the [runtime checks](../deployments/imageBuild/README.md#requireteamswebrtc).
+
+### Air-Gapped Prerequisite Release Publisher
+
+The manual [Build approved air-gapped artifact bundle workflow](../.github/workflows/release-airgap-artifacts.yml)
+attaches an inventoried transfer package to an existing, published FederalAVD release. It does not
+commit vendor binaries into Git or deploy Azure resources. The package includes:
+
+| Payload | Included Content | Destination After Extracting the Outer ZIP |
+| --- | --- | --- |
+| `Microsoft-WinGet.zip` | Complete App Installer MSIX bundle, matching dependency archive, dependency metadata, offline license, runtime installer, and inventory from one stable winget-cli release | `customer/artifacts/Microsoft-WinGet.zip`; keep this inner ZIP intact |
+| `WebView2.exe` | Evergreen standalone x64 offline installer, not the online bootstrapper | `customer/artifacts/WebView2.exe` |
+| `vc_redist.x64.exe` | Complete x64 Visual C++ Redistributable installer | `customer/artifacts/vc_redist.x64.exe` |
+| `MsRdcWebRTCSvc.msi` | Complete WebRTC Redirector Service MSI, included by default | `customer/artifacts/MsRdcWebRTCSvc.msi` |
+
+WinGet is not just a dependency bundle. The publisher checks that all four upstream assets
+are present and match the inner inventory's lengths and SHA-256 values before packaging.
+The standalone WinGet builder verifies publisher-provided release digests when available;
+this does not independently validate every inner package's signature. Loose prerequisite installers
+must have valid Microsoft signatures. No installer is executed during collection.
+
+Store/UWP apps and codecs, Teams MSIX, Office, OneDrive, AVD agents, Boot Loader, and FSLogix
+are not included. Continue obtaining target-cloud packages from approved high-side sources.
+The VC++ installer here is x64; applications requiring the x86 runtime need it staged separately.
+WinGet installation supplies the package manager, not an offline catalog of application installers.
+
+#### Publish for Transfer
+
+1. Merge the workflow, builders, and joiner into the default branch and publish a release whose
+   commit includes those tools. Manual dispatch uses that release's immutable commit, not whatever
+   happens to be on the default branch when the build starts.
+2. Establish redistribution rights for every selected vendor payload. The workflow checkbox and
+   repository license do not grant those rights. Configure the GitHub environment
+   `airgap-artifact-publication` with required maintainer reviewers and appropriate default-branch
+   restrictions; naming the environment in YAML alone does not configure protection.
+3. Confirm Actions policy permits the Windows runner and the job's `contents: write` permission.
+   Run **Build approved air-gapped artifact bundle** from Actions, select the existing release tag,
+   optionally pin the stable WinGet tag, and attest redistribution approval. Include WebRTC when
+   the destination serves supported Linux thin clients or other approved WebRTC endpoints.
+4. Approve the environment job, review and download the resulting assets and inventory on low,
+   then transfer them through the approved low-to-high process. A code-only GitLab mirror will
+   not carry these assets. If an independently configured release-asset mirror is used instead,
+   synchronize it after the workflow finishes attaching assets to the existing release.
+
+This manual publisher does not run automatically on releases, pushes, or tags. The separate
+[scheduled artifact refresh](artifacts-guide.md#scheduled-artifact-refresh) prepares dated offline
+draft releases weekly when payload identity changes, with a monthly checkpoint and protected
+publication approval. Configure the standing redistribution approval and environment protections
+before enabling publication. Release assets still require a separate transfer from a code-only mirror.
+
+The manual publisher records the repository
+revision, resolved versions, sizes, sources, hashes, destinations, and unresolved approvals/support
+checks in `transfer-manifest.json`. Evergreen URLs and an unpinned WinGet tag resolve at build time;
+retain the approved assets and inventory rather than assuming a source tag reproduces their bytes.
+Existing release assets are never overwritten. For partial upload, explicitly inspect and remove
+incomplete assets before retrying. When public redistribution is not approved, use the local builder
+with an approved private publication process instead.
+
+For connected-side local collection with PowerShell 7.2+ on Windows:
 
 ```powershell
 .\tools\New-AirGappedArtifactPackage.ps1 `
-    -OutputPath 'C:\AirGapTransfer\FederalAVD-AirGapPrerequisites.zip' `
-    -SourceRevision '<repository-release-tag-or-commit>' `
-    -WinGetReleaseTag '<approved-stable-winget-tag>'
+   -OutputPath 'C:\AirGapTransfer\FederalAVD-AirGapPrerequisites.zip' `
+   -SourceRevision '<repository-release-tag-or-commit>' `
+   -WinGetReleaseTag '<approved-stable-winget-tag>'
 ```
 
-Omit `-WinGetReleaseTag` to resolve the latest stable release.
-WebRTC is included without an extra switch; `-IncludeWebRtc` remains valid for explicit inclusion.
-Use `-IncludeWebRtc:$false` only when an approved deployment path does not require this MSI.
-The builder warns on omission and records the selection as `includeWebRtc` in the transfer
-manifest. Existing bundles are not changed by updating the script: rebuild and reapprove them
-to adopt the new default.
-The WinGet release and evergreen prerequisite URLs resolve at build time: a repository tag alone does
-not reproduce their versions. Retain the approved ZIP and inventory. Existing outputs are not
-overwritten without `-Force`; if final publication of the ZIP/checksum pair fails, inspect and
-discard any incomplete output set before retrying. Large bundles are automatically split into
-1.5 GiB release parts, with a `.zip.parts.json` containing ordered filenames, sizes and hashes.
-The complete local ZIP and its checksum are also retained. Each published file stays below
-GitHub's 2 GiB limit; splitting does not drop included files or dependencies. Allow disk space for both the ZIP
-and its parts, plus build-time downloads and staging.
+Omit `-WinGetReleaseTag` to select the latest stable WinGet release. WebRTC is included by default;
+`-IncludeWebRtc:$false` omits it when the destination does not need WebRTC endpoints and produces an informational warning. Existing
+local outputs require `-Force`. Failed final publication can leave incomplete output sets; inspect
+and discard them before retrying.
 
-Do not remove App Installer's matching dependencies to reduce size. Omitting them can break
-offline provisioning. Splitting changes only transport, not runtime installation.
+#### Verify and Stage on High
 
-For a multipart release, download every `.zip.partNNN`, the `.zip.parts.json`, and the
-`.zip.sha256` into the same directory, then use the repository revision matching that release:
+Small packages publish the ZIP and `.zip.sha256`. Packages larger than 1.5 GiB publish numbered
+parts, `.zip.parts.json`, and the complete ZIP's `.zip.sha256`, keeping each asset below 2 GiB.
+Preserve every part and both manifests together; parts are not separately extractable ZIPs.
+Use the matching mirrored release's joiner when reassembly is required:
 
 ```powershell
-# On the connected side, download into a fresh directory. The part* pattern includes
-# both the numbered parts and the .parts.json manifest, not an ordinary ZIP.
-gh release download '<published-release-tag>' --repo Azure/FederalAVD `
-    --dir 'C:\AirGapTransfer' `
-    --pattern 'FederalAVD-AirGapPrerequisites.zip.part*' `
-    --pattern 'FederalAVD-AirGapPrerequisites.zip.sha256'
-
 .\tools\Join-AirGappedArtifactPackage.ps1 `
-    -PartsManifest 'C:\AirGapTransfer\FederalAVD-AirGapPrerequisites.zip.parts.json'
+   -PartsManifest 'C:\MirroredRelease\FederalAVD-AirGapPrerequisites.zip.parts.json'
 ```
 
-Obtain the repository source archive for the same release to get the matching join script.
-GitHub CLI is optional: selecting the same named assets in the release page is equivalent.
-
-[Join-AirGappedArtifactPackage.ps1](../tools/Join-AirGappedArtifactPackage.ps1) checks each part
-and the reassembled ZIP before publishing the ZIP. Existing ZIPs require `-Force`; a downloaded
-checksum record must agree with the parts manifest. Parts are not separate extractable ZIPs.
-Continue with the independent approved-checksum verification below. For a smaller bundle,
-download the ordinary ZIP and checksum directly; no reassembly is needed.
+The joiner verifies each part and the assembled ZIP. Independently compare the checksum with the
+approved record; files and hashes received together do not establish provenance by themselves.
+Before staging an ordinary or reassembled ZIP, verify its contents against the inventory:
 
 ```powershell
-gh release download '<published-release-tag>' --repo Azure/FederalAVD `
-    --dir 'C:\AirGapTransfer' `
-    --pattern 'FederalAVD-AirGapPrerequisites.zip' `
-    --pattern 'FederalAVD-AirGapPrerequisites.zip.sha256'
-```
-
-**This is a transport envelope, not an installation artifact.** Verify its outer checksum against
-the separately approved record, then extract into a fresh staging directory:
-
-```powershell
-$zip = 'C:\AirGapTransfer\FederalAVD-AirGapPrerequisites.zip'
+$zip = 'C:\MirroredRelease\FederalAVD-AirGapPrerequisites.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
-    throw 'Transfer bundle checksum mismatch.'
+   throw 'Prerequisite ZIP checksum mismatch.'
 }
-Expand-Archive -LiteralPath $zip -DestinationPath 'C:\VerifiedTransfer'
-$manifest = Get-Content 'C:\VerifiedTransfer\transfer-manifest.json' -Raw | ConvertFrom-Json
+Expand-Archive -LiteralPath $zip -DestinationPath 'C:\VerifiedPrerequisites'
+$manifest = Get-Content 'C:\VerifiedPrerequisites\transfer-manifest.json' -Raw | ConvertFrom-Json
 foreach ($item in $manifest.artifacts) {
-    $path = Join-Path 'C:\VerifiedTransfer\artifacts' $item.fileName
-    if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $item.sha256) {
-        throw "Transferred artifact checksum mismatch: $($item.fileName)"
-    }
-    Copy-Item -LiteralPath $path -Destination 'C:\ApprovedCustomer\artifacts' -ErrorAction Stop
+   $path = Join-Path 'C:\VerifiedPrerequisites\artifacts' $item.fileName
+   if ((Get-Item -LiteralPath $path).Length -ne $item.sizeBytes -or
+      (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $item.sha256) {
+      throw "Prerequisite integrity check failed: $($item.fileName)"
+   }
 }
 ```
 
-Use a clean, existing destination and follow [Stage and Upload on High](#stage-and-upload-on-high).
-Do not upload the outer ZIP, extract the inner artifact ZIPs, or add a combined customization.
-WinGet remains its own customization; Teams prerequisites remain loose files. Installing
-WinGet does not enable public package sources in the enclave.
+After all checks pass, copy the four explicitly listed payloads into a clean customer artifact
+root and follow [Stage and Upload on High](#stage-and-upload-on-high). Do not upload the outer ZIP,
+unpack `Microsoft-WinGet.zip`, or add a combined customization. This is packaging validation, not
+proof of successful target-cloud deployment or service support.
 
-Store/UWP apps and codecs, public Teams MSIX, Office, OneDrive, AVD Agent, Boot Loader and FSLogix are not included.
-Obtain the approved target-cloud base files through the existing high-side workflow.
-**Current Secret/Top Secret operating assumption:** retain WebRTC for this air-gapped Teams
-deployment path. Windows App support in these clouds is awaiting product-group confirmation.
-Do not treat [Microsoft's general Teams VDI guidance](https://learn.microsoft.com/en-us/microsoftteams/teams-client-vdi-requirements-deploy)
-as confirmation that Windows App or another optimization stack is available in the target enclave.
-This is the repository's current deployment assumption, not a declaration of Microsoft support.
-Revisit the prerequisite only after explicit product-group confirmation and validation of the
-approved client, host components and service connectivity in the target cloud.
-The built-in Teams installation still expects the WebRTC MSI; omitting it does not migrate that
-installation to Windows App or SlimCore. Endpoint-side components remain outside this bundle.
+#### Other Release Candidates
 
-#### Maintainer publication
+Keep these separate and optional; they are not added to the prerequisite publisher:
 
-The independent [manual workflow](../.github/workflows/release-airgap-artifacts.yml) does not run
-on pushes, PRs, tags or release publication. Its **Include WebRTC** input defaults to enabled;
-leave it enabled for the current air-gapped Teams path. Before enabling the workflow:
+| Candidate | Value and Review Boundary |
+| --- | --- |
+| Management-workstation tools | PowerShell 7, Az modules, optional Graph modules, and CLI/Bicep where used; include complete offline dependencies and record tested versions. |
+| Hardening tools and content | LGPO and explicitly selected, approved STIG/baseline versions; keep OS applicability and baseline review separate from runtime prerequisites. |
+| OS-specific servicing packages | Approved cumulative updates and their required servicing/checkpoint prerequisites; separate by Windows build and architecture rather than offering a universal patch bundle. |
 
-1. **Merge the workflow and tools into the repository's default branch (`main` here).**
-   GitHub only enables `workflow_dispatch` when the workflow exists on the default branch;
-   a missing workflow or **Run workflow** button before merge is expected, not a build failure.
-   See [GitHub's manual workflow requirements](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
-2. Establish public redistribution rights for **every selected payload**. A successful download,
-   `--skip-license`, App Installer's offline license, or the repository MIT license is not a grant
-   to redistribute vendor binaries.
-3. A repository administrator must create or verify **Settings -> Environments ->
-   airgap-artifact-publication**, configure required maintainer reviewers, and allow deployment
-   from the default branch selected for dispatch. Enable prevention of self-review when independent
-   approval is required by the organization's process. Confirm these settings before the first run;
-   an environment API `404` does not verify that protections exist.
-   Merely naming an environment does not configure protections; workflow dispatch write access
-   and a checkbox are not substitutes for legal review.
-   See [GitHub's environment setup requirements](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
-4. Confirm repository/organization Actions policy permits this workflow, its pinned checkout action,
-   the GitHub-hosted Windows runner, and the job's `contents: write` token for attaching release
-   assets. The dispatcher needs repository write access; the environment reviewer must approve the
-   waiting job. No Azure credentials or customer files are required.
-5. Publish the first release, or select an existing published release, whose commit includes the
-   combined builder, standalone WinGet builder, and the join tool. An empty release/tag list before
-   the first publication is expected.
-   In Actions, select **Build approved air-gapped artifact bundle -> Run workflow**, choose the
-   default branch, enter the published release tag, optional WinGet tag and WebRTC choice,
-   and explicitly affirm redistribution approval. The dispatch branch supplies the workflow;
-   checkout uses the commit resolved from the release tag, not the dispatch branch's current code.
-
-The job rejects missing approval or a draft/missing release, resolves its immutable commit, and
-builds on GitHub's connected Windows runner without installing or executing WinGet or downloading
-Store/UWP apps. It attaches the ZIP and checksum for small bundles, or
-all release parts, their manifest and the ZIP checksum for large bundles; the oversized complete
-ZIP is not uploaded. It never overwrites assets or deploys Azure resources.
-The remaining prerequisite downloads, signatures and release upload still require live validation
-for the selected release. For partial upload, maintainers must explicitly remove incomplete assets
-before rerunning; do not silently replace an approved package. When public redistribution is not
-approved, use the local builder and an organization-approved private transfer/publication process.
+Existing bundled policy templates already travel with repository source releases. Do not duplicate
+target-cloud application or agent distribution merely to increase the contents of the transfer ZIP.
 
 ### Prepare and Select Files on Low
 
@@ -363,7 +378,7 @@ The package layout determines its destination:
 | Transferred content | High-side destination | Upload behavior |
 | --- | --- | --- |
 | Selected prebuilt artifact ZIP, such as `BuiltIn-UWP-Apps.zip` or `Configure-EdgePolicy.zip` | `customer/artifacts/` root | Uploaded unchanged; do not wrap it in another artifact folder |
-| Manually staged `WebView2.exe`, `vc_redist.x64.exe`, `MsRdcWebRTCSvc.msi` when Teams is selected | `customer/artifacts/` root | Uploaded as individual files for the built-in Teams installation |
+| Optional WebView2 installer and approved VC++/WebRTC replacements | `customer/artifacts/` root | Uploaded as loose files; customer VC++/WebRTC files override the bundled repository snapshots |
 | Optional transferred AVD Agent MSI, Boot Loader MSI, `FSLogix.zip`, or `teamsbootstrapper.exe` | `customer/artifacts/` root, using the exact filenames above | Stage as individual base files; use the download-skipping workflow below to retain the selected versions |
 | Complete unpackaged customer artifact, including its root script and all payloads | `customer/artifacts/<ArtifactName>/` | Compressed to `<ArtifactName>.zip` |
 
@@ -483,7 +498,7 @@ inventories and parameter details for each step.
    | `imageBuildResourceGroupResourceId` | `imageBuildResourceGroupId` |
 
 6. **For a custom image, complete the artifact inventory and upload.** Review the
-   [manual items](#items-that-must-be-placed-manually), the
+   [runtime prerequisites](#runtime-prerequisite-staging), the
    [air-gapped URL items](#items-downloaded-automatically-from-air-gapped-network-urls), and any
    copied customer-example artifacts. Upload the staged content:
 
@@ -714,17 +729,22 @@ artifact is not a reason to suppress the remaining base downloads.
 
 ---
 
-### Items That Must Be Placed Manually
+### Runtime Prerequisite Staging
 
-The following artifacts have empty `DownloadUrl` entries in the secret and top secret downloads files — no automated download source is configured. If you wish, you can obtain these files from a reachable source (internet-connected system, Azure Toolbox, vendor portal, etc.) and place them at the paths shown before running `Update-ImageArtifacts.ps1`.
+These entries have empty `DownloadUrl` values in the Secret and Top Secret base manifests; no
+public download is attempted there. VC++ and WebRTC snapshots are already staged from repository
+artifacts. Add approved replacements or missing WebView2 to `customer/artifacts/` before running
+`Update-ImageArtifacts.ps1` when the source image requires them.
 
 | Software | Destination Filename | Place In | Notes |
 | --- | --- | --- | --- |
-| **WebView2 Runtime** | `WebView2.exe` | `customer/artifacts/` | Required by Teams. Download the [Evergreen Standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701) on an internet-connected system, not the small online bootstrapper. |
-| **Visual Studio Redistributables** | `vc_redist.x64.exe` | `customer/artifacts/` | Required by Teams. Download from [aka.ms/vs/17/release/vc_redist.x64.exe](https://aka.ms/vs/17/release/vc_redist.x64.exe) on an internet-connected system. |
-| **Remote Desktop WebRTC Service** | `MsRdcWebRTCSvc.msi` | `customer/artifacts/` | Required for Teams media optimizations. Download from [aka.ms/msrdcwebrtcsvc/msi](https://aka.ms/msrdcwebrtcsvc/msi) on an internet-connected system. |
+| **WebView2 Runtime** | `WebView2.exe` | `customer/artifacts/` | Required runtime, not a mandatory blob when already installed. Use the [standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701), not the online bootstrapper, when installation or servicing is needed. |
+| **Visual Studio Redistributables** | `vc_redist.x64.exe` | Repository snapshot; optional override in `customer/artifacts/` | Required x64 runtime. Snapshot version 14.44.35211.0 is bundled; installed 14.x runtimes are reused. [Official refresh source](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
+| **Remote Desktop WebRTC Service** | `MsRdcWebRTCSvc.msi` | Repository snapshot; optional override in `customer/artifacts/` | Snapshot version 1.56.2603.20001 is bundled. Required when explicitly selected for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud. [Official refresh source](https://aka.ms/msrdcwebrtcsvc/msi). |
 
-> **Transfer tip:** Download all of the above on an internet-connected system, copy them to the air-gapped network, then drop them into the `customer/artifacts/` directory before running the upload script.
+> **Transfer tip:** Verify the actual image's runtime versions first. Transfer missing installers or
+> approved servicing replacements only; bundled VC++ and WebRTC snapshots already follow the code
+> mirror. Runtime presence does not prove that the image meets the latest servicing baseline.
 
 ---
 
@@ -1108,6 +1128,7 @@ The image build template has first-class support for M365 Apps, Teams, and OneDr
 | `office365AppsToInstall` | M365 apps to install (Excel, Outlook, Word, etc.) | `["Excel", "Outlook", "PowerPoint", "Word"]` |
 | `installOneDrive` | Install OneDrive per-machine for VDI | `true` |
 | `installTeams` | Install New Teams for VDI | `true` |
+| `requireTeamsWebRtc` | Require WebRTC optimization for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud | `false`; set `true` when required by the client endpoints |
 | `teamsCloudType` | Teams cloud variant | `GovSecret` for Azure Government Secret (IL6); `GovTopSecret` for Azure Government Top Secret (IL7) |
 | `downloadLatestMicrosoftContent` | Download from web instead of storage account | `false` — **do not change this** in air-gapped environments |
 
@@ -1136,15 +1157,20 @@ The following files are fetched automatically by `Update-ImageArtifacts.ps1` fro
 | `teamsbootstrapper.exe` | Yes | New Teams bootstrapper |
 | `MSTeams-x64.msix` | Yes | New Teams MSIX package |
 
-The following are **required by Teams** and must be staged manually:
+The following runtime installers are used only when their machine-wide component is missing.
+WebRTC is required only when selected for the client endpoints, not because this is a classified cloud. See the
+[runtime baseline checks](../deployments/imageBuild/README.md#requireteamswebrtc).
 
 | File | Place In | Source |
 | --- | --- | --- |
 | `WebView2.exe` | `customer/artifacts/` | [Evergreen Standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701) |
-| `vc_redist.x64.exe` | `customer/artifacts/` | [aka.ms/vs/17/release/vc_redist.x64.exe](https://aka.ms/vs/17/release/vc_redist.x64.exe) |
-| `MsRdcWebRTCSvc.msi` | `customer/artifacts/` | [aka.ms/msrdcwebrtcsvc/msi](https://aka.ms/msrdcwebrtcsvc/msi) |
+| `vc_redist.x64.exe` | Already bundled; optional override in `customer/artifacts/` | [aka.ms/vs/17/release/vc_redist.x64.exe](https://aka.ms/vs/17/release/vc_redist.x64.exe) |
+| `MsRdcWebRTCSvc.msi` | Already bundled; optional override in `customer/artifacts/` | [aka.ms/msrdcwebrtcsvc/msi](https://aka.ms/msrdcwebrtcsvc/msi) |
 
-Download all three on an internet-connected system, copy them to the air-gapped network, and place them in `customer/artifacts/` before running `Update-ImageArtifacts.ps1`.
+Transfer WebView2 or approved replacement installers from low only when needed. The uploader stages
+the repository VC++ and WebRTC snapshots automatically, with customer replacements taking precedence.
+Missing blobs do not fail a Teams build if the required runtimes are already installed. Missing
+required runtimes still fail; no public fallback download is introduced for a failed storage source.
 
 #### Image build parameter notes
 

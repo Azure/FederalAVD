@@ -5,7 +5,9 @@
     [string]$UserAssignedIdentityClientId = '',
     [string]$TeamsCloudType,
     [string]$Uris,
-    [string]$DestFileNames
+    [string]$DestFileNames,
+    [ValidateSet('true', 'false')]
+    [string]$RequireWebRtc = 'false'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +26,96 @@ function Write-Log {
     Write-Output $Entry
 }
 
+function Get-TeamsPrerequisiteVersion {
+    param([ValidateSet('WebView2', 'VC++', 'WebRTC')][string]$Name)
+
+    $versions = @()
+    switch ($Name) {
+        'WebView2' {
+            foreach ($path in @(
+                'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+                'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+            )) {
+                $registration = Get-ItemProperty -LiteralPath $path -ErrorAction SilentlyContinue
+                $version = $null
+                if ([version]::TryParse([string]$registration.pv, [ref]$version) -and $version -gt [version]'0.0.0.0') {
+                    $versions += $version
+                }
+            }
+        }
+        'VC++' {
+            foreach ($path in @(
+                'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64',
+                'HKLM:\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+            )) {
+                $registration = Get-ItemProperty -LiteralPath $path -ErrorAction SilentlyContinue
+                $version = $null
+                if ($registration.Installed -eq 1 -and
+                    [version]::TryParse(([string]$registration.Version).TrimStart('v', 'V'), [ref]$version) -and
+                    $version.Major -eq 14) {
+                    $versions += $version
+                }
+            }
+        }
+        'WebRTC' {
+            foreach ($path in @(
+                'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+            )) {
+                foreach ($registration in Get-ItemProperty -Path $path -ErrorAction SilentlyContinue) {
+                    $version = $null
+                    if ($registration.DisplayName -eq 'Remote Desktop WebRTC Redirector Service' -and
+                        [version]::TryParse([string]$registration.DisplayVersion, [ref]$version) -and
+                        $version -ge [version]'1.54.2408.19001') {
+                        $versions += $version
+                    }
+                }
+            }
+        }
+    }
+    $versions | Sort-Object -Descending | Select-Object -First 1
+}
+
+function Install-TeamsPrerequisites {
+    param([hashtable[]]$Prerequisites)
+
+    foreach ($prerequisite in $Prerequisites) {
+        $installedVersion = Get-TeamsPrerequisiteVersion -Name $prerequisite.Name
+        if ($installedVersion) {
+            Write-Log "Reusing machine-wide $($prerequisite.Name) version $installedVersion."
+            continue
+        }
+        $payloadPath = $prerequisite.Path
+        if ([string]::IsNullOrWhiteSpace($payloadPath) -or -not (Test-Path -LiteralPath $payloadPath -PathType Leaf)) {
+            $message = "$($prerequisite.Name) is not installed at the required baseline and no installer payload is available."
+            if ($prerequisite.Required) { throw $message }
+            Write-Log "WARNING: $message WebRTC optimization will not be available; use a supported SlimCore endpoint."
+            continue
+        }
+        try {
+            Write-Log "Installing $($prerequisite.Name) from '$payloadPath'."
+            if ($prerequisite.Name -eq 'WebRTC') {
+                $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$payloadPath`" /quiet /norestart" -Wait -PassThru
+            }
+            else {
+                $process = Start-Process -FilePath $payloadPath -ArgumentList $prerequisite.Arguments -Wait -PassThru
+            }
+            if ($process.ExitCode -notin @(0, 3010)) {
+                throw "$($prerequisite.Name) installer failed with exit code $($process.ExitCode)."
+            }
+            $installedVersion = Get-TeamsPrerequisiteVersion -Name $prerequisite.Name
+            if (-not $installedVersion) {
+                throw "$($prerequisite.Name) was not detected at the required baseline after installation."
+            }
+            Write-Log "Installed $($prerequisite.Name) version $installedVersion. Exit code: $($process.ExitCode)."
+        }
+        catch {
+            if ($prerequisite.Required) { throw }
+            Write-Log "WARNING: Optional WebRTC installation failed: $($_.Exception.Message)"
+        }
+    }
+}
+
 try {
     Write-Log ($PSBoundParameters | Format-Table -AutoSize | Out-String)
     If ($null -ne $BuildDir -and $BuildDir -ne '') {
@@ -40,114 +132,70 @@ try {
         Write-Log " $Uri"
     }
     [array]$DestFileNames = $DestFileNames.Replace('\"', '"') | ConvertFrom-Json
+    if ($Uris.Count -lt 2 -or $Uris.Count -ne $DestFileNames.Count) {
+        throw 'Teams requires matching URI and filename arrays with bootstrapper and MSIX entries first.'
+    }
     Write-Log "DestFileNames:"
     ForEach ($DestFileName in $DestFileNames) {
         Write-Log " $DestFileName"
     }
+    $prerequisites = @(
+        @{ Name = 'WebView2'; Index = 2; Required = $true; Arguments = '/silent /install'; Path = '' },
+        @{ Name = 'VC++'; Index = 3; Required = $true; Arguments = '/install /quiet /norestart'; Path = '' },
+        @{ Name = 'WebRTC'; Index = 4; Required = [bool]::Parse($RequireWebRtc); Arguments = ''; Path = '' }
+    )
+    foreach ($prerequisite in $prerequisites) {
+        if ($prerequisite.Index -lt $DestFileNames.Count) {
+            $prerequisite.Path = Join-Path $TempDir $DestFileNames[$prerequisite.Index]
+        }
+    }
     # Force TLS 1.2  -  fresh marketplace images default to TLS 1.0/1.1 which Azure Storage rejects.
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     For ($i = 0; $i -lt $Uris.Length; $i++) {
+        $prerequisite = $prerequisites | Where-Object Index -EQ $i
+        if ($prerequisite -and (Get-TeamsPrerequisiteVersion -Name $prerequisite.Name)) {
+            Write-Log "Skipping '$($DestFileNames[$i])' download; machine-wide $($prerequisite.Name) is already installed."
+            continue
+        }
         $WebClient = New-Object System.Net.WebClient
         $Uri = $Uris[$i]
         $DestFileName = $DestFileNames[$i]
-        if ($Uri -match $BlobStorageSuffix) {
-            $StorageEndpoint = ($Uri -split "://")[0] + "://" + ($Uri -split "/")[2] + "/"
-            $TokenUri = "http://169.254.169.254/metadata/identity/oauth2/token?api-version=$APIVersion&resource=$StorageEndpoint&client_id=$UserAssignedIdentityClientId"
-            $AccessToken = ((Invoke-WebRequest -Headers @{Metadata = $true } -Uri $TokenUri -UseBasicParsing).Content | ConvertFrom-Json).access_token
-            $WebClient.Headers.Add('x-ms-version', '2017-11-09')
-            $webClient.Headers.Add("Authorization", "Bearer $AccessToken")
-        }
         $DestFile = Join-Path -Path $TempDir -ChildPath $DestFileName
-        Write-Log "Downloading '$Uri' to '$DestFile'."
-        $ErrorActionPreference = 'SilentlyContinue'
-        $webClient.DownloadFile($Uri, $DestFile)
-        Unblock-File -Path $DestFile
-        $ErrorActionPreference = 'Stop'
-        $WebClient = $null
+        try {
+            if ([string]::IsNullOrWhiteSpace($Uri)) {
+                throw "No source was provided for '$DestFileName'."
+            }
+            if ($BlobStorageSuffix -and ([uri]$Uri).Host.EndsWith(".$BlobStorageSuffix")) {
+                $StorageEndpoint = ([uri]$Uri).GetLeftPart([System.UriPartial]::Authority) + '/'
+                $TokenUri = "http://169.254.169.254/metadata/identity/oauth2/token?api-version=$APIVersion&resource=$StorageEndpoint&client_id=$UserAssignedIdentityClientId"
+                $AccessToken = ((Invoke-WebRequest -Headers @{Metadata = $true } -Uri $TokenUri -UseBasicParsing).Content | ConvertFrom-Json).access_token
+                $WebClient.Headers.Add('x-ms-version', '2017-11-09')
+                $WebClient.Headers.Add('Authorization', "Bearer $AccessToken")
+            }
+            Write-Log "Downloading '$Uri' to '$DestFile'."
+            $WebClient.DownloadFile($Uri, $DestFile)
+            if ((Get-Item -LiteralPath $DestFile).Length -eq 0) {
+                throw "Downloaded file '$DestFileName' is empty."
+            }
+            Unblock-File -LiteralPath $DestFile
+        }
+        catch {
+            Remove-Item -LiteralPath $DestFile -Force -ErrorAction SilentlyContinue
+            if ($i -lt 2) { throw }
+            Write-Log "WARNING: Prerequisite payload '$DestFileName' is unavailable: $($_.Exception.Message). Installed components will be checked."
+        }
+        finally {
+            $WebClient.Dispose()
+        }
     }
     $BootStrapperFile = Join-Path -Path $TempDir -ChildPath $DestFileNames[0]
-    If (!(Test-Path -Path $BootStrapperFile)) {
-        Write-Log "Failed to download the Teams bootstrapper file."
-        Exit 1
-    }
     $MSIXFile = Join-Path -Path $TempDir -ChildPath $DestFileNames[1]
-    If (!(Test-Path -Path $MSIXFile)) {
-        Write-Log "Failed to download the Teams MSIX file."
-        Exit 1
-    }
-    If ($Uris.Length -gt 2) {
-        $WebView2File = Join-Path -Path $TempDir -ChildPath $DestFileNames[2]
-        If (!(Test-Path -Path $WebView2File)) {
-            Write-Log -Message "Failed to download the WebView2 file."
-            $WebView2File = $null
-        }    
-        $vcRedistFile = Join-Path -Path $TempDir -ChildPath $DestFileNames[3]
-        If (!(Test-Path -Path $vcRedistFile)) {
-            Write-Log -Message "Failed to download the Visual C++ Redistributable file."
-            $vcRedistFile = $null
-        }
-        $webRTCFile = Join-Path -Path $TempDir -ChildPath $DestFileNames[4]
-        If (!(Test-Path -Path $webRTCFile)) {
-            Write-Log -Message "Failed to download the WebRTC file."
-            $webRTCFile = $null
-        }
-    }
-    Else {
-        $WebView2File = $null
-        $vcRedistFile = $null
-        $webRTCFile = $null
-    }
-
-    If ($WebView2File -or $vcRedistFile -or $webRTCFile) {
-        Write-Log "Starting installation of Teams dependencies."
-    }
-    Else {
-        Write-Log "No dependencies to install."
-    }
+    Install-TeamsPrerequisites -Prerequisites $prerequisites
 
     # Enable media optimizations for Team
     New-Item -Path "HKLM:\SOFTWARE\Microsoft\Teams" -Force | Out-Null
     New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Teams" -Name IsWVDEnvironment -PropertyType DWORD -Value 1 -Force | Out-Null
 
-    # Check to see if WebView2 is already installed
-    Write-Log "Checking if WebView2 Runtime is already installed."
-    If (Test-Path -Path 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') {
-        If (Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -Name pv -ErrorAction SilentlyContinue) {
-            $WebView2Installed = $True
-            $InstalledVersion = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -Name pv).pv
-            Write-Log "WebView2 Runtime is already installed. Version: $InstalledVersion"
-        }
-    }
-    If (-not $WebView2Installed -and $null -ne $WebView2File) {
-        Write-Log "WebView2 runtime not installed, installing the latest version."
-        $WebView2Installer = Start-Process -FilePath $WebView2File -ArgumentList "/silent /install" -Wait -PassThru
-        If ($($WebView2Installer.ExitCode) -eq 0 ) {
-            Write-Log "Installed the latest version of the Microsoft WebView2 Runtime"
-        }
-        Else {
-            Write-Log "Installion of the Microsoft WebView2 Runtime failed with exit code $($WebView2Installer.ExitCode)"
-        }
-    }
-    If ($null -ne $vcRedistFile) {
-        Write-Log "Installing Microsoft Visual C++ Redistributables."
-        $VCRedistInstall = Start-Process -FilePath $vcRedistFile -ArgumentList "/install /passive /norestart" -Wait -PassThru
-        If ($VCRedistInstall.ExitCode -eq 0 ) {
-            Write-Log "Installed the latest version of Microsoft Visual C++ Redistributable"
-        }
-        Else {
-            Write-Log "Installion of the Microsoft Visual C++ Redistributable failed with exit code $($VCRedistInstall.ExitCode)"
-        }
-    }
-    If ($null -ne $webRTCFile) {
-        Write-Log "Installing the Remote Desktop WebRTC Redirector Service"
-        $WebRTCInstall = Start-Process -FilePath msiexec.exe -ArgumentList "/i $webRTCFile /quiet /norestart" -Wait -PassThru
-        If ($($WebRTCInstall.ExitCode) -eq 0) {
-            Write-Log "Installed the Remote Desktop WebRTC Redirector Service"
-        }
-        Else {
-            Write-Log "Installation of the Remote Desktop WebRTC Redirector Service failed with exit code $($WebRTCInstall.ExitCode)"
-        }
-    }
     Write-Log "Starting Teams installation."
     $TeamsInstall = Start-Process -FilePath "$BootStrapperFile" -ArgumentList "-p -o `"$MSIXFile`"" -Wait -PassThru
     If ($($TeamsInstall.ExitCode) -eq 0) {
@@ -156,7 +204,7 @@ try {
         Write-Log "Installed Teams Version $TeamsVersion successfully."
     }
     Else {
-        Write-Log "Teams installation failed with exit code $($TeamsInstall.ExitCode)"
+        throw "Teams installation failed with exit code $($TeamsInstall.ExitCode)"
     }
 
     Switch ($TeamsCloudType) {

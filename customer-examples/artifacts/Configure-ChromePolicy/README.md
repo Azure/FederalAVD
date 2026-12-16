@@ -17,6 +17,22 @@ Chrome's registry root and policy names.
 
 ## Where to get the Chrome Administrative Templates
 
+This example includes a 2.7 MiB Windows-only `policy_templates.zip` for Chrome 159.0.8154.59,
+prepared from Google's 117.8 MiB cross-platform download. All 38 Windows ADMX/ADML files and
+their supplied languages are preserved unchanged, together with the upstream `VERSION` file.
+The runtime script still installs English ADML as before. Copy this complete folder, including
+[ChromePolicyTemplates.NOTICE.txt](ChromePolicyTemplates.NOTICE.txt), into
+`customer/artifacts/Configure-ChromePolicy/` before customization; no template download is
+required for this snapshot.
+
+The [package inventory](../policy-packages.json) records separate upstream and Windows-ZIP hashes.
+Use the [Chrome package refresh workflow](../../../docs/artifacts-guide.md#refresh-chrome-policy-templates)
+to prepare updates for review. It checks every Monday at 06:23 UTC using the recorded approval,
+also supports manual runs, preserves upstream notices, and opens a draft PR after tests pass.
+It never auto-merges. After merging an update, copy the refreshed package and notice into your
+customer artifact folder before packaging/uploading it. Do not commit the full cross-platform
+download into this example folder.
+
 Google publishes ADMX/ADML templates as a single ZIP (not a CAB like Edge):
 
 - Download page: [Set Chrome browser policies on managed PCs](https://support.google.com/chrome/a/answer/187202)
@@ -31,19 +47,21 @@ $url = 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip'
 Invoke-WebRequest -Uri $url -OutFile '.\policy_templates.zip'
 ```
 
-The `-OutFile` value writes `policy_templates.zip` into the current folder. Keep that filename
-and location: the policy script searches its own folder for a `*.zip` file, and the example
-`downloads.json` uses the same destination filename.
+This optional manual command downloads Google's full archive, not the compact repository ZIP;
+use it only in your customer artifact folder, not this tracked example. The `-OutFile` value
+writes `policy_templates.zip` into the current folder, where the script searches for a `*.zip`.
+The example [downloads.json](../../parameters/imageManagement/downloads.json) intentionally has
+no Chrome template entry, preventing routine downloads from replacing the compact snapshot.
+Remove `ChromeEnterpriseAdministrativeTemplates` from older customer manifest copies as well.
+The separate Chrome browser installer entry remains available.
 
 The ZIP contains a `windows/admx/chrome.admx` and `windows/admx/google.admx` (the parent
 category Chrome's ADMX depends on) plus per-language `.adml` files under
 `windows/admx/<lang>/`. This script looks for the templates in this order:
 
-1. A bundled `*.zip` file next to this script in the artifact folder (staged automatically
-   via the `ChromeEnterpriseAdministrativeTemplates` entry in
-   [downloads.json](../../parameters/imageManagement/downloads.json) - copy that file to
-   `customer/parameters/imageManagement/downloads.json` and run `Update-ImageArtifacts.ps1`
-   to pre-stage it in blob storage before an image build).
+1. A bundled `*.zip` file next to this script in the artifact folder. Copy this complete example
+  folder into `customer/artifacts/Configure-ChromePolicy/`, then run `Update-ImageArtifacts.ps1`
+  to package and upload it before an image build.
 2. An already-installed `chrome.admx` in `PolicyDefinitions`.
 3. A direct download from Google at run time.
 

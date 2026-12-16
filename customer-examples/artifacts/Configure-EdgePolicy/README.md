@@ -14,8 +14,16 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 
 ## Where to get the Edge Administrative Templates
 
+This example includes the original `MicrosoftEdgePolicyTemplates.cab` for Stable 159.0.4402.55
+(18.5 MiB), unchanged from Microsoft. Copy the complete folder, including
+[MicrosoftEdgePolicyTemplates.NOTICE.txt](MicrosoftEdgePolicyTemplates.NOTICE.txt), into
+`customer/artifacts/Configure-EdgePolicy/` before customization. No template download is required
+for this snapshot. The [package inventory](../policy-packages.json) records the source, version,
+byte length, SHA-256, and vendor terms. This is a fixed template snapshot, not an Edge browser
+installer or a guarantee of compatibility with every installed Edge version.
+
 Microsoft publishes ADMX/ADML templates as a CAB file discovered through an API, not a static
-URL:
+URL. For an optional connected refresh:
 
 - API endpoint: `https://edgeupdates.microsoft.com/api/products?view=enterprise` (the script
   queries this for the latest `Policy` release and downloads the returned CAB)

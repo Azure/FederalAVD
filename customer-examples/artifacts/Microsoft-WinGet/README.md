@@ -31,11 +31,14 @@ mechanism.
 
 ### Standalone transfer builder
 
-For a combined WinGet/UWP/Teams-prerequisite transfer ZIP, see the
-[connected builder and gated release workflow](../../../docs/air-gapped-clouds.md#combined-prerequisite-transfer-zip).
-It reuses this builder and keeps `Microsoft-WinGet.zip` unchanged inside the outer envelope.
-Large combined releases use hash-verified transport parts; reassemble them before extracting
-the envelope. App Installer's matching dependencies and license remain inside this artifact.
+For environments that mirror repository releases to the high side, see
+[Release Mirror Staging](../../../docs/air-gapped-clouds.md#release-mirror-staging).
+The repository source alone does not include App Installer's binaries, matching dependencies,
+or offline license. Obtain the complete artifact through an approved source or this standalone
+builder before staging it. The optional
+[prerequisite release publisher](../../../docs/air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
+reuses this builder and includes the complete `Microsoft-WinGet.zip`, not just dependencies,
+alongside the Teams prerequisites. Keep the inner WinGet ZIP intact when staging from that release.
 
 The `_build` folder contains a connected-workstation builder that resolves all four assets from one
 stable official release, verifies GitHub-published SHA256 digests when available, copies the runtime

@@ -8,6 +8,10 @@ contracts.
 
 Parameter documentation lives alongside each deployment template. Find the section for your solution below.
 
+The [Image Build Teams prerequisite reference](../deployments/imageBuild/README.md#requireteamswebrtc)
+covers `requireTeamsWebRtc` (default `false`) and installed-runtime reuse. Enable it for host pools
+serving supported Linux thin clients or other approved WebRTC endpoints, independently of cloud.
+
 The [Session Host Policy parameter reference](../deployments/add-ons/sessionHostPolicy/README.md#compute-and-placement-parameters)
 covers opt-in `encryptionAtHost`, `diskEncryptionSetResourceId`, `availabilitySetResourceId`,
 `enableAcceleratedNetworking`, `enableOsDiskExpansion`, and optional `diskSizeGB` (zero leaves

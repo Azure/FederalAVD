@@ -4,8 +4,8 @@
 Builds one connected-side transfer bundle of offline artifact prerequisites.
 .DESCRIPTION
 Reuses the WinGet builder, then adds Microsoft-signed WebView2
-and Visual C++ installers. WebRTC is included by default for the current air-gapped
-Teams path while Windows App support awaits product-group confirmation. No Azure resources are
+and Visual C++ installers. WebRTC is included by default for supported Linux thin clients
+and other approved WebRTC endpoints, independently of cloud. No Azure resources are
 accessed and no installer is executed. Extract the outer ZIP before staging on high.
 Store-delivered UWP apps, codecs and their frameworks are excluded.
 Downloading packages does not grant redistribution or deployment rights.
@@ -16,8 +16,8 @@ Repository release tag or commit used to build the package.
 .PARAMETER WinGetReleaseTag
 Optional exact stable microsoft/winget-cli tag. Empty selects latest stable.
 .PARAMETER IncludeWebRtc
-Includes the WebRTC MSI by default. Use -IncludeWebRtc:$false only for an approved
-alternative; omission does not migrate the built-in Teams installation.
+Includes the WebRTC MSI by default. Use -IncludeWebRtc:$false when the destination
+does not serve supported Linux thin clients or other approved WebRTC endpoints.
 .PARAMETER ReleasePartSizeBytes
 Maximum size of each release part (default 1.5 GiB). Larger ZIPs are also split
 for publication; the complete local ZIP and all runtime dependencies are retained.
@@ -54,7 +54,7 @@ foreach ($path in @($outputFile, "$outputFile.sha256", "$outputFile.parts.json")
     }
 }
 if (-not $IncludeWebRtc) {
-    Write-Warning 'WebRTC was explicitly omitted. The current air-gapped Teams path requires this MSI; omission does not migrate it to Windows App or another optimization stack.'
+    Write-Warning 'WebRTC was explicitly omitted. Include it when staging for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud.'
 }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $examples = Join-Path $repoRoot 'customer-examples\artifacts'
@@ -63,7 +63,7 @@ $sources = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\shared\dat
     ConvertFrom-Json
 
 function Read-ArtifactInventory {
-    param([string]$Path, [string]$Installer)
+    param([string]$Path, [string]$Installer, [string[]]$RequiredAssetPatterns)
 
     $archive = [IO.Compression.ZipFile]::OpenRead($Path)
     try {
@@ -71,7 +71,25 @@ function Read-ArtifactInventory {
         $entry = $archive.GetEntry('transfer-manifest.json')
         if (-not $entry) { throw "Artifact is missing transfer-manifest.json: $Path" }
         $reader = [IO.StreamReader]::new($entry.Open())
-        try { return $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+        try { $inventory = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+        foreach ($pattern in $RequiredAssetPatterns) {
+            $assets = @($inventory.assets | Where-Object name -Like $pattern)
+            if ($assets.Count -ne 1 -or $assets[0].name -match '[/\\]' -or
+                $assets[0].sha256 -notmatch '^[A-Fa-f0-9]{64}$') {
+                throw "Artifact must inventory exactly one complete asset matching '$pattern': $Path"
+            }
+            $asset = $assets[0]
+            $payload = $archive.GetEntry($asset.name)
+            if (-not $payload -or $payload.Length -le 0 -or $payload.Length -ne $asset.sizeBytes) {
+                throw "Artifact payload is missing or has an invalid size: $($asset.name)"
+            }
+            $stream = $payload.Open()
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $hash = [Convert]::ToHexString($sha.ComputeHash($stream)) }
+            finally { $sha.Dispose(); $stream.Dispose() }
+            if ($hash -ne $asset.sha256) { throw "Artifact payload hash mismatch: $($asset.name)" }
+        }
+        return $inventory
     } finally { $archive.Dispose() }
 }
 
@@ -116,7 +134,10 @@ try {
     $arguments = @{ OutputPath = $winGetZip }
     if ($WinGetReleaseTag) { $arguments.ReleaseTag = $WinGetReleaseTag }
     & $winGetBuilder @arguments | Out-Host
-    $winGetInventory = Read-ArtifactInventory -Path $winGetZip -Installer 'Install-MicrosoftWinGet.ps1'
+    $winGetInventory = Read-ArtifactInventory -Path $winGetZip -Installer 'Install-MicrosoftWinGet.ps1' -RequiredAssetPatterns @(
+        'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle',
+        'DesktopAppInstaller_Dependencies.zip', 'DesktopAppInstaller_Dependencies.json', '*_License1.xml'
+    )
     if (-not $winGetInventory.releaseTag -or @($winGetInventory.assets).Count -ne 4) {
         throw 'WinGet artifact inventory must identify one release and its four assets.'
     }
@@ -166,7 +187,7 @@ try {
             publisher = $signature.SignerCertificate.Subject
             destination = "customer/artifacts/$($file.Name)"
             consumer = if ($name -eq 'RemoteDesktopWebRTCRedirectorService') {
-                'Current air-gapped Teams WebRTC optimization; Windows App support awaits product-group confirmation'
+                'Windows session-host WebRTC optimization for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud'
             } else { 'Built-in Teams image installation' }
         })
     }

@@ -16,9 +16,17 @@ applications.
 
 ## Notes
 
-- For one explicitly selected WinGet/UWP/Teams-prerequisite transfer envelope, use the
-  [combined prerequisite builder](air-gapped-clouds.md#combined-prerequisite-transfer-zip).
-  Extract its outer ZIP before staging; this uploader does not unpack a transfer envelope.
+- For recurring operation, see [scheduled artifact refresh](artifacts-guide.md#scheduled-artifact-refresh).
+    Repository snapshot PRs and offline releases have schedules; customer application staging runs in
+    customer-controlled private scheduling and does not become automatic merely by merging workflows.
+
+- A code-only GitLab mirror carries committed files, not GitHub release assets. The
+    [bundled VC++ and WebRTC snapshots](artifacts-guide.md#bundled-teams-prerequisites) are staged
+    automatically from repository artifacts. Obtain other prerequisites through approved sources.
+    The optional [prerequisite release publisher](air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
+    supplies complete offline WebView2, VC++, WebRTC, and WinGet packages for a separate approved
+    low-to-high transfer. Extract its outer ZIP before staging; this uploader does not unpack it.
+    See [Release Mirror Staging](air-gapped-clouds.md#release-mirror-staging).
 
 - In air-gapped clouds (Secret/Top Secret), the script selects the target-cloud base manifest and downloads from its endpoints when reachable. The standard high-side workflow needs **no customer `downloads.json`**; use `-CustomerDownloadsMode None` to ignore customer download overlays without disabling base downloads or customer artifacts. Pre-stage manual prerequisites and complete selected customer packages under `customer/artifacts/` (or `<CustomerRootPath>\artifacts\`). See [Prepare the Low-to-High Transfer Bundle](air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
 - `-PackageOnly` output is a **low-side working directory**, not a transfer bundle. It uses the public base manifest and can include public OneDrive, Teams, Office Deployment Tool, AVD Agent/Boot Loader, and FSLogix outputs. Do not transfer the entire directory or use `*.zip`; explicitly select approved customer packages and manual prerequisites, leaving public base Microsoft files on low.
@@ -570,7 +578,7 @@ Use `""` (empty string) as one of the folder names to also place the file direct
 The script stages a merged view — `deployments/shared/artifacts/` first, then `customer/artifacts/` on top — then packages the result. Currently `deployments/shared/artifacts/` is empty, so all content comes from `customer/artifacts/`.
 
 > **Where to place pre-staged files:**
-> - **Required air-gapped artifacts** (WebView2, VC Redist, WebRTC): place the file directly in `customer/artifacts/` using the exact filename specified in the downloads file (e.g., `WebView2.exe`). The script picks them up by filename from the root of the artifacts directory.
+> - **Teams runtime installers:** VC++ and WebRTC snapshots are staged from repository artifacts. Put missing WebView2 or approved replacement installers directly in `customer/artifacts/` using the exact base-manifest filenames. Required installed runtimes can be reused without their blobs; see the [Teams runtime contract](../deployments/imageBuild/README.md#requireteamswebrtc).
 > - **Custom application packages**: place the installer and any scripts in a named subdirectory, e.g., `customer/artifacts/Google-Chrome-Enterprise/`. The subdirectory name becomes the zip/package name.
 > - **Prebuilt artifact ZIPs transferred from low**: place only selected approved ZIPs at the root of `customer/artifacts/`; they are uploaded unchanged. Do not copy the full local-package output, and do not also stage the same artifact's source folder.
 > - If you use `-CustomerRootPath`, substitute `<CustomerRootPath>\artifacts\` for `customer/artifacts/` in both cases above.

@@ -135,12 +135,11 @@ file.
 
 #### Standalone transfer builder
 
-For a combined UWP/WinGet/Teams-prerequisite transfer ZIP, see the
-[connected builder and gated release workflow](../../../docs/air-gapped-clouds.md#combined-prerequisite-transfer-zip).
-It reuses this builder, supports a subset of the existing app selection, excludes HEVC, and keeps
-`BuiltIn-UWP-Apps.zip` as a separate inner artifact.
-Large combined releases use hash-verified transport parts that must be reassembled before
-extracting the outer ZIP. Shared framework dependencies remain included for offline provisioning.
+For environments that mirror repository releases to the high side, see
+[Release Mirror Staging](../../../docs/air-gapped-clouds.md#release-mirror-staging).
+The repository source alone does not include Store application payloads or their dependencies.
+Use this standalone builder or another approved source to prepare the complete selected artifact,
+including its required frameworks and applicable offline licenses, before staging it.
 
 The `_build` folder contains a connected-workstation builder that does not depend on
 `Update-ImageArtifacts.ps1` or `downloads.json`. By default it includes every Store ID in the table

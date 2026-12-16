@@ -650,6 +650,14 @@
                                     "toolTip": "Select to install the New Teams client for VDI."
                                 },
                                 {
+                                    "name": "requireTeamsWebRtc",
+                                    "type": "Microsoft.Common.CheckBox",
+                                    "label": "Require Teams WebRTC optimization",
+                                    "defaultValue": false,
+                                    "toolTip": "Require an installed WebRTC Redirector Service or its staged MSI for supported Linux thin clients and other approved WebRTC endpoints. This requirement depends on client endpoints, not the Azure cloud or network connectivity.",
+                                    "visible": "[steps('imageCustomizations').office.installTeams]"
+                                },
+                                {
                                     "name": "teamsCloudType",
                                     "type": "Microsoft.Common.DropDown",
                                     "label": "Teams Cloud Type",
@@ -695,8 +703,8 @@
                                     "visible": "[and(equals(steps('prereqs').storage.enableZeroTrustStorage, false), steps('imageCustomizations').office.installTeams, or(contains(steps('basics').meApi.transformed.context, 'scloud'), contains(steps('basics').meApi.transformed.context, 'eaglex')), steps('imageCustomizations').downloadLatestMicrosoftContent)]",
                                     "options": {
                                         "style": "Warning",
-                                        "text": "Teams will not be installed with the media optimizations enabled as the required installers are not available on Air-Gapped clouds. In order to support optimizations, you should download Webview2, the WebRTC Redirector Service, and the latest Visual Studio C++ Redistributables, and put them in a storage account and then set up the zero trust configuration with a user-assigned managed identity.",
-                                        "uri": "https://www.github.com/azure/federalavd/docs/airgapped.md"
+                                        "text": "Teams requires machine-wide WebView2 and x64 Visual C++ runtimes. Existing installations are reused; missing runtimes need approved installers in artifact storage. Require the WebRTC Redirector Service for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud. Configure artifact storage and its user-assigned managed identity when installers are needed.",
+                                        "uri": "https://github.com/azure/FederalAVD/blob/main/docs/air-gapped-clouds.md"
                                     }
                                 }
                             ]
@@ -2298,6 +2306,7 @@
                 "office365AppsToInstall": "[if(contains(steps('imageSource').sku, 'm365'), parse('[]'), steps('imageCustomizations').office.office365AppsToInstall)]",
                 "installOneDrive": "[if(contains(steps('imageSource').sku, 'm365'), false, steps('imageCustomizations').office.installOneDrive)]",
                 "installTeams": "[if(contains(steps('imageSource').sku, 'm365'), false, steps('imageCustomizations').office.installTeams)]",
+                "requireTeamsWebRtc": "[and(steps('imageCustomizations').office.installTeams, steps('imageCustomizations').office.requireTeamsWebRtc)]",
                 "teamsCloudType": "[if(steps('imageCustomizations').office.installTeams, steps('imageCustomizations').office.teamsCloudType, 'Commercial')]",
                 "appsToRemove": "[steps('imageCustomizations').customizations.appsToRemove]",
                 "vdiOptimizationProfile": "[steps('imageCustomizations').vdiOptimizations.vdiOptimizationProfile]",

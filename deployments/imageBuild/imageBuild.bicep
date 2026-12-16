@@ -97,6 +97,9 @@ param installOneDrive bool = false
 @description('Optional. Install Microsoft Teams.')
 param installTeams bool = false
 
+@description('Require Teams WebRTC optimization for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud.')
+param requireTeamsWebRtc bool = false
+
 @allowed([
   'Commercial'
   'GCC'
@@ -827,6 +830,7 @@ module customizeImage 'modules/customizeImage.bicep' = {
     installFsLogix: installFsLogix
     installOneDrive: installOneDrive
     installTeams: installTeams
+    requireTeamsWebRtc: requireTeamsWebRtc
     vdiOptimizationProfile: vdiOptimizationProfile
     vdiOptimizationAirGapped: vdiOptimizationAirGapped
     userAssignedIdentityClientId: empty(imageBuildResourceGroupId)

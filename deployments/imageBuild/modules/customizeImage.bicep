@@ -28,6 +28,7 @@ param imageVmName string
 param installFsLogix bool
 param installOneDrive bool
 param installTeams bool
+param requireTeamsWebRtc bool = false
 param installUpdates bool
 param office365AppsToInstall string[]
 param teamsCloudType string
@@ -398,6 +399,10 @@ resource teams 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' = if (
       {
         name: 'TeamsCloudType'
         value: teamsCloudType
+      }
+      {
+        name: 'RequireWebRtc'
+        value: string(requireTeamsWebRtc)
       }
     ])
     source: {

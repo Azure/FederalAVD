@@ -402,24 +402,45 @@ No shared runtime module is packaged or downloaded. See the
 [artifact authoring contract](artifacts-guide.md#reusable-application-helpers) for matching,
 ambiguity, success-code, and error-handling requirements.
 
-## Air-gapped prerequisite packaging
+## Air-gapped release staging
 
-The [combined transfer bundle](air-gapped-clouds.md#combined-prerequisite-transfer-zip)
-is a connected-side transport envelope, not another customization or deployment mode. It preserves
-independent WinGet/UWP ZIPs and loose Teams prerequisite filenames consumed by existing deployments.
-The builder reuses the artifact-local builders, records resolved payload identities and hashes,
-and excludes public target-cloud application payloads. Publication is manually triggered and
-gated on redistribution approval; it is independent of SHR releases and Azure deployments.
-Large bundles are byte-split for release transport and hash-verified during reassembly.
-Inner packages and their offline dependencies remain unchanged; size limits must not be met
-by silently removing runtime requirements.
-WebRTC is included by default for the current Secret/Top Secret Teams path while Windows App
-support awaits product-group confirmation. Explicit omission requires an approved alternative;
-it does not migrate the existing Teams installation. The linked transfer guide owns this
-operating assumption and its target-cloud validation requirements.
+Code-only GitLab mirrors carry committed repository files, not GitHub release assets. Approved
+unchanged VC++ and WebRTC snapshots are staged automatically from shared artifacts, with a
+[separate inventory and 25 MiB per-file budget](artifacts-guide.md#bundled-teams-prerequisites).
+Customer files override snapshots; connected downloads may refresh the staging copy. The optional
+[prerequisite release publisher](air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
+collects complete offline WebView2, VC++, WebRTC, and WinGet installers into an inventoried transfer
+envelope attached to an existing release; separately download and transfer it through the approved
+low-to-high process when needed. The
+[release mirror staging guide](air-gapped-clouds.md#release-mirror-staging) distinguishes included
+repository payloads from prerequisites that must still be obtained separately. Mirroring source
+does not download missing vendor packages or establish redistribution rights or target-cloud support.
+The publisher reuses the standalone WinGet builder and requires its App Installer bundle, matching
+dependency archive and metadata, and offline license with verified inventory hashes. UWP application
+payloads remain separate. Teams prerequisites retain the loose filenames consumed by existing
+deployments. Existing-release publication is manually triggered and approval-gated; large ZIPs are split for release
+transport and verified by the matching joiner. A separately configured release-asset mirror must
+synchronize after publication completes; it is not implied by a Git repository mirror.
+The linked guide owns offline staging and target-cloud validation requirements.
+Teams accepts missing prerequisite blobs when required machine-wide runtimes are already installed.
+WebRTC is optional unless explicitly required for supported Linux thin clients or other approved
+WebRTC endpoints, independently of cloud. Missing WebView2 or VC++ runtimes still fail rather than capturing an
+unusable Teams installation. See the [runtime contract](../deployments/imageBuild/README.md#requireteamswebrtc).
 The UWP runtime defaults to upgrading existing image-provisioned apps; adding missing apps
 requires an explicit `-InstallMissing` opt-in. This does not implement per-user update selection.
 Package availability does not prove classified-cloud service support or offline application UX.
+
+### Scheduled Refresh Ownership
+
+[Artifact refresh operations](artifacts-guide.md#scheduled-artifact-refresh) separates three paths:
+reviewed weekly PRs for the six bundled vendor snapshots; weekly changed-payload/monthly checkpoint
+offline candidates with protected publication; and privately scheduled customer artifact staging.
+The manual existing-release publisher remains available. A shared default-branch source revision,
+stable payload identity and immutable dated offline tags make provenance explicit without adopting
+vendor updates or deploying images automatically. Explicit standing redistribution approval is
+required for unattended preparation; historical inclusion requests are not standing approval.
+Daily freshness checks alert on failed/missing runs, publication and review backlogs. An independent
+external heartbeat is still required because GitHub cannot reliably monitor its own scheduling loss.
 
 ## Monitoring table prerequisites
 

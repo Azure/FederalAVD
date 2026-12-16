@@ -42,9 +42,16 @@ OneDrive installation does not configure Known Folder Move. See the
 Installs the new Microsoft Teams client and AVD media optimization components.
 
 - **Parameters:** `APIVersion`, `BlobStorageSuffix`, `BuildDir`,
-  `UserAssignedIdentityClientId`, `TeamsCloudType`, `Uris`, `DestFileNames`
+  `UserAssignedIdentityClientId`, `TeamsCloudType`, `Uris`, `DestFileNames`, `RequireWebRtc`
 - **Behavior:** Supports Commercial, government, air-gapped, and Gallatin Teams cloud variants.
 - **Output:** `C:\Windows\Logs\Install-Teams.log`
+
+Reuses installed machine-wide WebView2 and x64 VC++ runtimes without downloading their payloads;
+otherwise installs staged payloads and verifies registration. WebRTC is optional unless
+`RequireWebRtc` is `true` for supported Linux thin clients or other approved WebRTC endpoints,
+independently of the selected cloud or network connectivity. The Run Command parameter accepts
+the strings `true` and `false`, parsed explicitly rather than cast as PowerShell truthiness.
+See the [runtime checks and WebRTC parameter contract](../README.md#requireteamswebrtc).
 
 ### [Remove-AppXPackages.ps1](Remove-AppXPackages.ps1)
 

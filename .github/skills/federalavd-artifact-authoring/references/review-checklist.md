@@ -11,5 +11,8 @@
 - `DestinationFolders` uses the exact artifact folder name.
 - The README gives a command that writes the payload into the folder containing the README.
 - Public endpoints have an air-gapped pre-staging path.
-- No downloaded binary, customer parameter file, credential, or secret is committed.
+- No downloaded binary is committed except an approved small policy-template package that meets
+  the [bundled policy template requirements](../../../../docs/artifacts-guide.md#bundled-policy-templates)
+  or one of the two explicitly inventoried [Teams prerequisite snapshots](../../../../docs/artifacts-guide.md#bundled-teams-prerequisites).
+  No customer parameter file, credential, or secret is committed.
 - Documentation links and Markdown validation pass.

@@ -1,0 +1,111 @@
+name: Prepare offline artifact release
+
+on:
+  schedule:
+    - cron: '41 7 * * 3'
+  workflow_dispatch:
+    inputs:
+      force_candidate:
+        description: Prepare a candidate even when payloads and the monthly checkpoint are unchanged
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-artifact-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    outputs:
+      release_tag: ${{ steps.candidate.outputs.release_tag }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      APPROVAL_REFERENCE: ${{ vars.ARTIFACT_REDISTRIBUTION_APPROVAL }}
+      FORCE_CANDIDATE: ${{ inputs.force_candidate }}
+    steps:
+      - name: Require default-branch execution and standing redistribution approval
+        run: |
+          if ($env:GITHUB_REF -ne "refs/heads/$env:DEFAULT_BRANCH") { throw 'Run this workflow from the default branch only.' }
+          if ([string]::IsNullOrWhiteSpace($env:APPROVAL_REFERENCE) -or $env:APPROVAL_REFERENCE -match '[\r\n]') {
+            throw 'Configure ARTIFACT_REDISTRIBUTION_APPROVAL with a single-line approval reference covering all published payloads. This does not grant a license.'
+          }
+      - name: Check out the exact default-branch revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate builders and snapshot inventories
+        run: |
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force
+          Import-Module Pester -RequiredVersion 5.7.1
+          $result = Invoke-Pester -Path tests/Artifacts.AirGappedPackage.Tests.ps1,tests/Artifacts.Refresh.Tests.ps1,tests/Artifacts.ConfigurePolicy.Tests.ps1,tests/ImageBuild.Teams.Tests.ps1 -Output Detailed -PassThru
+          if ($result.FailedCount -or $result.PassedCount -eq 0) { throw 'Artifact validation failed or did not run.' }
+      - name: Build and compare an immutable offline candidate
+        id: candidate
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $bundle = & tools/New-AirGappedArtifactPackage.ps1 -OutputPath (Join-Path $env:RUNNER_TEMP 'FederalAVD-AirGapPrerequisites.zip') -SourceRevision $env:GITHUB_SHA
+          $state = & tools/Get-ArtifactBundleFingerprint.ps1 -BundlePath $bundle.OutputPath
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,publishedAt | ConvertFrom-Json
+          $previous = $releases | Where-Object { -not $_.isDraft -and $_.tagName -like 'offline-*' } |
+            Sort-Object publishedAt -Descending | Select-Object -First 1
+          if ($previous) {
+            $previousDirectory = Join-Path $env:RUNNER_TEMP 'previous-offline-state'
+            $null = New-Item -Path $previousDirectory -ItemType Directory
+            gh release download $previous.tagName --repo $env:GITHUB_REPOSITORY --pattern refresh-state.json --dir $previousDirectory
+            $previousState = Get-Content (Join-Path $previousDirectory 'refresh-state.json') -Raw | ConvertFrom-Json
+            $sameMonth = ([DateTimeOffset]$previousState.CheckedUtc).ToString('yyyy-MM') -eq [DateTimeOffset]::UtcNow.ToString('yyyy-MM')
+            if ($env:FORCE_CANDIDATE -ne 'true' -and $state.Fingerprint -eq $previousState.Fingerprint -and $sameMonth) {
+              "Upstream payloads and source revision are unchanged; this month's checkpoint already exists. Sources checked at $($state.CheckedUtc)." |
+                Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+              exit 0
+            }
+          }
+          $state | Add-Member -NotePropertyName ApprovalReference -NotePropertyValue $env:APPROVAL_REFERENCE
+          $statePath = Join-Path $env:RUNNER_TEMP 'refresh-state.json'
+          $state | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $statePath -Encoding utf8
+          $assets = @($bundle.ReleaseFiles) + @($statePath)
+          foreach ($asset in $assets) {
+            if ((Get-Item -LiteralPath $asset).Length -ge 2GB) { throw 'A release asset reaches the 2 GiB limit.' }
+          }
+          $tag = "offline-$([DateTime]::UtcNow.ToString('yyyy-MM-dd'))-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          $notes = "Offline prerequisite snapshot. Source commit: $env:GITHUB_SHA. Fingerprint: $($state.Fingerprint). Redistribution approval: $env:APPROVAL_REFERENCE. Inventory, hashes, destinations and exclusions are included. No image deployment or live workload validation was performed. Transfer release assets separately from a Git-only mirror."
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Offline prerequisites $tag" --notes $notes --draft --latest=false
+          "release_tag=$tag" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+          "Draft candidate $tag prepared. Public publication awaits the airgap-artifact-publication environment approval." |
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+
+  publish:
+    needs: prepare
+    if: needs.prepare.outputs.release_tag != ''
+    runs-on: windows-latest
+    timeout-minutes: 10
+    environment: airgap-artifact-publication
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+      SOURCE_REVISION: ${{ github.sha }}
+    steps:
+      - name: Publish the approved candidate without replacing assets or the latest code release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,targetCommitish | ConvertFrom-Json
+          if (-not $release.isDraft -or $release.targetCommitish -ne $env:SOURCE_REVISION) { throw 'Candidate source or draft state changed; inspect it before publication.' }
+          gh release edit $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --draft=false --latest=false
+          "Published $env:RELEASE_TAG from $env:SOURCE_REVISION after environment approval." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY

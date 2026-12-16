@@ -11,7 +11,7 @@ on:
         description: Exact stable microsoft/winget-cli tag (empty selects latest stable)
         type: string
       include_webrtc:
-        description: Include WebRTC (required by the current air-gapped Teams path)
+        description: Include WebRTC for supported Linux thin clients or other approved WebRTC endpoints
         type: boolean
         default: true
       redistribution_approved:

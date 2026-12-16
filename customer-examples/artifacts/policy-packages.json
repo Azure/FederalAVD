@@ -1,0 +1,60 @@
+{
+    "schemaVersion": 1,
+    "maximumArchiveBytes": 26214400,
+    "packages": [
+        {
+            "path": "Configure-AVDSessionHostPolicy/AVDGPTemplate.cab",
+            "sourceUrl": "https://raw.githubusercontent.com/Azure/RDS-Templates/7b32abff4132451f040b2c55d70c9c150f2989fb/wvd-templates/wvd-grouppolicy-template/AVDGPTemplate.cab",
+            "upstreamRevision": "7b32abff4132451f040b2c55d70c9c150f2989fb",
+            "acquiredOn": "2026-12-15",
+            "length": 122850,
+            "sha256": "B435A6E996F65D9F87373B2CA9AB7AC44F835569F93CB308AF012A11442350B2",
+            "license": "MIT",
+            "licenseUrl": "https://raw.githubusercontent.com/Azure/RDS-Templates/7b32abff4132451f040b2c55d70c9c150f2989fb/LICENSE",
+            "noticePath": "Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt",
+            "repackaged": false
+        },
+        {
+            "path": "Configure-Office365Policy/AdminTemplates_x64.exe",
+            "sourceUrl": "https://download.microsoft.com/download/2/e/e/2eeec938-c014-419d-bb4b-d184871450f1/admintemplates_x64_5486-1000_en-us.exe",
+            "upstreamRevision": "5486.1000",
+            "acquiredOn": "2026-12-15",
+            "length": 13296736,
+            "sha256": "6A3D04C5A000506F4814948F4D86C31B7759BEBC526811C731DC9B18434D0328",
+            "license": "Microsoft Office supplement license; underlying Office terms apply",
+            "licenseUrl": "https://www.microsoft.com/en-us/download/details.aspx?id=49030",
+            "noticePath": "Configure-Office365Policy/AdminTemplates.LICENSE.txt",
+            "redistributionApproval": "Maintainer requested inclusion on 2026-12-15; no additional publisher rights are asserted.",
+            "repackaged": false
+        },
+        {
+            "path": "Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.cab",
+            "sourceUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/ffbfa53c-41dc-4dd1-a650-b6aeeeec9c66/MicrosoftEdgePolicyTemplates.cab",
+            "upstreamRevision": "159.0.4402.55",
+            "acquiredOn": "2026-12-15",
+            "length": 19383968,
+            "sha256": "4008A0A72046FF9ECBC7B2F4C5F52F8EEBE04C5412B9B0576840F3F21C1DC950",
+            "license": "Microsoft publisher terms; see original package and download page",
+            "licenseUrl": "https://www.microsoft.com/en-us/edge/business/download",
+            "noticePath": "Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt",
+            "redistributionApproval": "Maintainer requested inclusion on 2026-12-15; no additional publisher rights are asserted.",
+            "repackaged": false
+        },
+        {
+            "path": "Configure-ChromePolicy/policy_templates.zip",
+            "sourceUrl": "https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip",
+            "upstreamRevision": "159.0.8154.59",
+            "acquiredOn": "2026-12-15",
+            "sourceLength": 123568080,
+            "sourceSha256": "F81860B6FE184AF7A0BC6DCA737687726B346EFFC4FEE61663EF8D8DABC465AC",
+            "length": 2855666,
+            "sha256": "847192DBF0D7535841B377BB3450029D05F993B2944583EC66621571552050BD",
+            "license": "Google publisher terms; no separate license file supplied in the upstream ZIP",
+            "licenseUrl": "https://policies.google.com/terms",
+            "noticePath": "Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt",
+            "vendorNoticePaths": [],
+            "redistributionApproval": "Maintainer requested inclusion on 2026-12-15; no additional publisher rights are asserted.",
+            "repackaged": true
+        }
+    ]
+}

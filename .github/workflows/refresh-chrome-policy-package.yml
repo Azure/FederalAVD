@@ -1,0 +1,145 @@
+name: Prepare bundled artifact refresh PR
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      redistribution_approved:
+        description: Necessary rights for public redistribution and repackaging have been established
+        type: boolean
+        required: true
+        default: false
+      approval_reference:
+        description: Approval record or issue reference (this input does not grant a license)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bundled-artifact-refresh
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REDISTRIBUTION_APPROVED: ${{ inputs.redistribution_approved }}
+      APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+      APPROVER: ${{ github.actor }}
+      EVENT_NAME: ${{ github.event_name }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      STANDING_APPROVAL: ${{ vars.ARTIFACT_REDISTRIBUTION_APPROVAL }}
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Require redistribution approval
+        run: |
+          if ($env:EVENT_NAME -eq 'schedule') {
+            if ([string]::IsNullOrWhiteSpace($env:STANDING_APPROVAL)) {
+              throw 'Scheduled refresh requires the ARTIFACT_REDISTRIBUTION_APPROVAL standing approval reference covering every bundled package.'
+            }
+            $approval = $env:STANDING_APPROVAL
+          }
+          else {
+            if ($env:REDISTRIBUTION_APPROVED -ne 'true' -or [string]::IsNullOrWhiteSpace($env:APPROVAL_REFERENCE)) {
+              throw 'Redistribution and repackaging approval with a reference is required. This workflow does not grant a license.'
+            }
+            $approval = "$($env:APPROVER): $($env:APPROVAL_REFERENCE)"
+          }
+          if ($approval -match '[\r\n]') { throw 'The approval reference must be a single line.' }
+          "PACKAGE_APPROVAL=$approval" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build Windows-only ZIP and update provenance
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $result = & tools/New-ChromePolicyPackage.ps1 -OutputPath customer-examples/artifacts/Configure-ChromePolicy/policy_templates.zip
+          $inventoryPath = 'customer-examples/artifacts/policy-packages.json'
+          $inventory = Get-Content -LiteralPath $inventoryPath -Raw | ConvertFrom-Json
+          $packagePath = 'Configure-ChromePolicy/policy_templates.zip'
+          $previous = $inventory.packages | Where-Object path -eq $packagePath
+          if ($previous.sha256 -eq $result.Sha256 -and $previous.sourceSha256 -eq $result.SourceSha256) {
+            Write-Host 'The upstream source and Windows-only package are unchanged.'
+            return
+          }
+          $approval = $env:PACKAGE_APPROVAL
+          $record = [pscustomobject][ordered]@{
+            path = $packagePath
+            sourceUrl = $result.SourceUrl
+            upstreamRevision = $result.Version
+            acquiredOn = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+            sourceLength = $result.SourceLength
+            sourceSha256 = $result.SourceSha256
+            length = $result.Length
+            sha256 = $result.Sha256
+            license = 'Google publisher terms; inspect any upstream notices retained in the ZIP'
+            licenseUrl = 'https://policies.google.com/terms'
+            noticePath = 'Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt'
+            vendorNoticePaths = @($result.NoticePaths)
+            redistributionApproval = $approval
+            repackaged = $true
+          }
+          $inventory.packages = @($inventory.packages | Where-Object path -ne $packagePath) + @($record)
+          $inventory | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $inventoryPath -Encoding utf8
+          @(
+            'Google Chrome Windows administrative policy templates'
+            "Version: $($result.Version)"
+            "Source: $($result.SourceUrl)"
+            "Source SHA-256: $($result.SourceSha256)"
+            "Windows ZIP SHA-256: $($result.Sha256)"
+            "Retained vendor notices: $(@($result.NoticePaths) -join ', ')"
+            'All Windows ADMX/ADML languages and VERSION are retained without changing file contents.'
+            'Other platforms, browser binaries, and general documentation are omitted.'
+            'If no vendor notice is listed, the upstream ZIP supplied no separately named notice file.'
+            'Publisher terms: https://policies.google.com/terms'
+            "Redistribution/repackaging approval record: $approval"
+            'This provenance notice and the workflow approval do not grant any additional license.'
+          ) | Set-Content -LiteralPath (Join-Path 'customer-examples/artifacts' $record.noticePath) -Encoding utf8
+      - name: Refresh the other bundled policy and prerequisite snapshots
+        run: |
+          & tools/Update-RepositoryArtifactSnapshots.ps1 -ApprovalReference $env:PACKAGE_APPROVAL |
+            Format-List | Out-String | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+      - name: Validate before publishing a branch
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force
+          Import-Module Pester -RequiredVersion 5.7.1
+          $result = Invoke-Pester -Path tests/Artifacts.ConfigurePolicy.Tests.ps1,tests/Artifacts.Refresh.Tests.ps1,tests/ImageBuild.Teams.Tests.ps1 -Output Detailed -PassThru
+          if ($result.FailedCount -or $result.PassedCount -eq 0) { throw 'Policy package validation failed or did not run.' }
+      - name: Open a draft review PR without changing the default branch
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git add -- customer-examples/artifacts/Configure-ChromePolicy/policy_templates.zip customer-examples/artifacts/Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt customer-examples/artifacts/Configure-AVDSessionHostPolicy/AVDGPTemplate.cab customer-examples/artifacts/Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt customer-examples/artifacts/Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.cab customer-examples/artifacts/Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt customer-examples/artifacts/Configure-Office365Policy/AdminTemplates_x64.exe customer-examples/artifacts/Configure-Office365Policy/AdminTemplates.LICENSE.txt customer-examples/artifacts/policy-packages.json deployments/shared/artifacts/vc_redist.x64.exe deployments/shared/artifacts/MsRdcWebRTCSvc.msi deployments/shared/data/prerequisite-packages.json
+          $changes = @(git diff --cached --name-only)
+          if (-not $changes.Count) { Write-Host 'No policy package changes to propose.'; exit 0 }
+          $existing = @(gh pr list --state open --base $env:DEFAULT_BRANCH --search '"Update bundled artifact snapshots" in:title' --json number | ConvertFrom-Json)
+          if ($existing.Count) {
+            "Review the existing artifact refresh PR #$($existing[0].number) before proposing another snapshot. Today's source checks and tests succeeded; the existing PR was not changed." |
+              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          gh auth setup-git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          $branch = "automation/artifact-snapshots-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          git switch -c $branch
+          git commit -m 'Update bundled artifact snapshots'
+          git push --set-upstream origin $branch
+          gh pr create --draft --base $env:DEFAULT_BRANCH --head $branch --title 'Update bundled artifact snapshots' --body "Official AVD, Edge, Office and Windows-only Chrome policy packages plus VC++ and WebRTC snapshots checked and validated. Inventories record source versions and SHA-256 hashes. Review vendor terms, approval records, compatibility, and live behavior before merging. Approval: $($env:PACKAGE_APPROVAL). No auto-merge is configured. Inline tests run before PR creation; review any additional Actions approval needed for bot-created PR checks."
+      - name: Record successful upstream check
+        run: |
+          "All bundled upstream sources checked and local tests passed at $([DateTimeOffset]::UtcNow.ToString('o')). This records a source check, not automatic package adoption." |
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY

@@ -1,3 +1,580 @@
+Describe 'Bundled policy template packages' {
+    BeforeAll {
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        $artifactsRoot = Join-Path $repoRoot 'customer-examples\artifacts'
+        $inventory = Get-Content -LiteralPath (Join-Path $artifactsRoot 'policy-packages.json') -Raw | ConvertFrom-Json
+    }
+
+    It 'records an explicit archive allowlist and upstream provenance' {
+        $inventory.schemaVersion | Should -Be 1
+        $inventory.maximumArchiveBytes | Should -Be 25MB
+        @($inventory.packages).Count | Should -BeGreaterThan 0
+        @($inventory.packages.path | Sort-Object -Unique).Count | Should -Be @($inventory.packages).Count
+        foreach ($package in $inventory.packages) {
+            $package.path | Should -Match '^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+\.(cab|zip|exe)$'
+            $package.sourceUrl | Should -Match '^https://'
+            $package.upstreamRevision | Should -Not -BeNullOrEmpty
+            $package.acquiredOn | Should -Match '^\d{4}-\d{2}-\d{2}$'
+            $package.sha256 | Should -Match '^[A-Fa-f0-9]{64}$'
+            $package.repackaged | Should -BeOfType bool
+        }
+    }
+
+    It 'keeps every approved archive within budget and matches its reviewed bytes' {
+        foreach ($package in $inventory.packages) {
+            $path = Join-Path $artifactsRoot $package.path
+            $file = Get-Item -LiteralPath $path
+            $file.Length | Should -BeGreaterThan 0
+            $file.Length | Should -BeLessOrEqual $inventory.maximumArchiveBytes
+            $file.Length | Should -Be $package.length
+            (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash | Should -Be $package.sha256
+        }
+    }
+
+    It 'preserves a redistribution notice with every approved package' {
+        foreach ($package in $inventory.packages) {
+            $package.license | Should -Not -BeNullOrEmpty
+            $package.licenseUrl | Should -Match '^https://'
+            $package.noticePath | Should -Match '^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+\.txt$'
+            $notice = Get-Content -LiteralPath (Join-Path $artifactsRoot $package.noticePath) -Raw
+            $notice | Should -Not -BeNullOrEmpty
+            if ($package.license -eq 'MIT') {
+                $notice | Should -Match 'Permission is hereby granted'
+                $notice | Should -Match 'Copyright'
+            }
+            else {
+                $package.redistributionApproval | Should -Not -BeNullOrEmpty
+            }
+        }
+    }
+
+    It 'records Chrome source and output hashes and retains the required Windows layout' {
+        $chrome = @($inventory.packages | Where-Object path -eq 'Configure-ChromePolicy/policy_templates.zip')
+        $chrome.Count | Should -Be 1
+        $chrome[0].repackaged | Should -BeTrue
+        $chrome[0].sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'
+        $chrome[0].sourceLength | Should -BeGreaterThan 0
+        $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $artifactsRoot $chrome[0].path))
+        try {
+            foreach ($required in @('VERSION', 'windows/admx/chrome.admx', 'windows/admx/google.admx',
+                    'windows/admx/en-US/chrome.adml', 'windows/admx/en-US/google.adml')) {
+                $archive.GetEntry($required) | Should -Not -BeNullOrEmpty
+            }
+            $reader = [IO.StreamReader]::new($archive.GetEntry('VERSION').Open())
+            try { $parts = ConvertFrom-StringData -StringData $reader.ReadToEnd() } finally { $reader.Dispose() }
+            "$($parts.MAJOR).$($parts.MINOR).$($parts.BUILD).$($parts.PATCH)" | Should -Be $chrome[0].upstreamRevision
+        }
+        finally { $archive.Dispose() }
+    }
+
+    It 'rejects tracked archives and installer binaries outside the approved allowlist' {
+        $trackedFiles = @(git -C $repoRoot ls-files -- customer-examples/artifacts)
+        $LASTEXITCODE | Should -Be 0
+        $allowedPaths = @($inventory.packages | ForEach-Object { "customer-examples/artifacts/$($_.path)" })
+        foreach ($path in $trackedFiles | Where-Object { [IO.Path]::GetExtension($_) -in @('.cab', '.zip', '.exe', '.msi', '.msix', '.msixbundle', '.appx', '.appxbundle', '.7z') }) {
+            $path | Should -BeIn $allowedPaths
+        }
+    }
+}
+
+Describe 'Bundled artifact refresh automation' {
+    BeforeAll {
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        $workflow = Get-Content (Join-Path $repoRoot '.github/workflows/refresh-chrome-policy-package.yml') -Raw
+        $match = [regex]::Match($workflow, '(?ms)^      - name: Require redistribution approval\r?\n        run: \|\r?\n(?<body>.*?)(?=^      - name:)')
+        if (-not $match.Success) { throw 'Cannot find the workflow approval step.' }
+        $approvalStep = [scriptblock]::Create(($match.Groups['body'].Value -replace '(?m)^          ', ''))
+    }
+
+    BeforeEach {
+        $savedEnvironment = @{}
+        foreach ($name in @('EVENT_NAME', 'GITHUB_ENV', 'REDISTRIBUTION_APPROVED', 'APPROVAL_REFERENCE', 'APPROVER', 'STANDING_APPROVAL')) {
+            $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
+        }
+        $env:GITHUB_ENV = Join-Path $TestDrive "$([guid]::NewGuid()).env"
+        $env:EVENT_NAME = 'schedule'
+        $env:REDISTRIBUTION_APPROVED = 'false'
+        $env:APPROVAL_REFERENCE = ''
+        $env:APPROVER = 'reviewer'
+        $env:STANDING_APPROVAL = ''
+        Push-Location $repoRoot
+    }
+
+    AfterEach {
+        Pop-Location
+        foreach ($name in $savedEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name])
+        }
+    }
+
+    It 'checks weekly on Monday and retains manual dispatch' {
+        $workflow | Should -Match "cron: '23 6 \* \* 1'"
+        $workflow | Should -Match 'workflow_dispatch:'
+    }
+
+    It 'omits the full template download but keeps the Chrome application installer' {
+        $downloads = Get-Content 'customer-examples/parameters/imageManagement/downloads.json' -Raw | ConvertFrom-Json
+        $downloads.PSObject.Properties.Name | Should -Not -Contain 'ChromeEnterpriseAdministrativeTemplates'
+        $downloads.GoogleChromeEnterprise.DestinationFileName | Should -Be 'GoogleChromeEnterprise.msi'
+        @($downloads.PSObject.Properties.Value.DownloadUrl) | Should -Not -Contain 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip'
+    }
+
+    It 'uses the explicit standing approval for unattended refreshes' {
+        $expected = 'Legal approval record 123 covering all bundled packages'
+        $env:STANDING_APPROVAL = $expected
+        & $approvalStep
+        (Get-Content $env:GITHUB_ENV -Raw).Trim() | Should -Be "PACKAGE_APPROVAL=$expected"
+    }
+
+    It 'rejects scheduled refreshes without an explicit standing approval' {
+        { & $approvalStep } | Should -Throw '*ARTIFACT_REDISTRIBUTION_APPROVAL standing approval*'
+    }
+
+    It 'still requires explicit approval for manual refreshes' {
+        $env:EVENT_NAME = 'workflow_dispatch'
+        { & $approvalStep } | Should -Throw '*approval with a reference is required*'
+        $env:REDISTRIBUTION_APPROVED = 'true'
+        $env:APPROVAL_REFERENCE = 'Approved in issue 123'
+        & $approvalStep
+        (Get-Content $env:GITHUB_ENV -Raw).Trim() | Should -Be 'PACKAGE_APPROVAL=reviewer: Approved in issue 123'
+    }
+
+    It 'rejects multiline approval references before exporting environment variables' {
+        $env:EVENT_NAME = 'workflow_dispatch'
+        $env:REDISTRIBUTION_APPROVED = 'true'
+        $env:APPROVAL_REFERENCE = "approval`nOTHER=value"
+        { & $approvalStep } | Should -Throw '*single line*'
+        Test-Path $env:GITHUB_ENV | Should -BeFalse
+    }
+}
+
+Describe 'Chrome Windows-only policy package builder' {
+    BeforeAll {
+        $builder = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools\New-ChromePolicyPackage.ps1'
+        function New-ChromeSourceArchive {
+            param([switch]$OmitGoogle, [switch]$MalformedXml, [switch]$UnsafePath)
+            $source = Join-Path $TestDrive "$([guid]::NewGuid()).zip"
+            $files = [ordered]@{
+                'VERSION' = "MAJOR=159`nMINOR=0`nBUILD=8154`nPATCH=59"
+                'windows/admx/chrome.admx' = '<policyDefinitions />'
+                'windows/admx/google.admx' = '<policyDefinitions />'
+                'windows/admx/en-US/chrome.adml' = '<policyDefinitionResources />'
+                'windows/admx/en-US/google.adml' = '<policyDefinitionResources />'
+                'windows/admx/fr-FR/chrome.adml' = '<policyDefinitionResources />'
+                'LICENSE.txt' = 'Upstream license fixture'
+                'mac/policy.plist' = 'Not a Windows template'
+                'windows/browser.exe' = 'Not a template'
+                'LICENSE.exe' = 'Not a license document'
+            }
+            if ($OmitGoogle) { $files.Remove('windows/admx/google.admx') }
+            if ($MalformedXml) { $files['windows/admx/chrome.admx'] = '<broken' }
+            if ($UnsafePath) { $files['windows/admx/../bad.admx'] = '<policyDefinitions />' }
+            $archive = [IO.Compression.ZipFile]::Open($source, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+                foreach ($file in $files.GetEnumerator()) {
+                    $writer = [IO.StreamWriter]::new($archive.CreateEntry($file.Key).Open())
+                    try { $writer.Write($file.Value) } finally { $writer.Dispose() }
+                }
+            }
+            finally { $archive.Dispose() }
+            return $source
+        }
+    }
+
+    It 'retains Windows templates, languages, VERSION and vendor notices without executables' {
+        $source = New-ChromeSourceArchive
+        $output = Join-Path $TestDrive 'windows-only.zip'
+        $result = & $builder -SourceArchivePath $source -OutputPath $output
+        $result.Version | Should -Be '159.0.8154.59'
+        $result.SourceSha256 | Should -Be (Get-FileHash $source).Hash
+        $result.Sha256 | Should -Be (Get-FileHash $output).Hash
+        $result.FileCount | Should -Be 7
+        $archive = [IO.Compression.ZipFile]::OpenRead($output)
+        try {
+            $archive.Entries.FullName | Should -Contain 'windows/admx/google.admx'
+            $archive.Entries.FullName | Should -Contain 'windows/admx/en-US/google.adml'
+            $archive.Entries.FullName | Should -Contain 'windows/admx/fr-FR/chrome.adml'
+            $archive.Entries.FullName | Should -Contain 'LICENSE.txt'
+            $archive.Entries.FullName | Should -Not -Contain 'mac/policy.plist'
+            $archive.Entries.FullName | Should -Not -Contain 'windows/browser.exe'
+            $archive.Entries.FullName | Should -Not -Contain 'LICENSE.exe'
+        }
+        finally { $archive.Dispose() }
+    }
+
+    It 'produces deterministic packages from the same upstream archive' {
+        $source = New-ChromeSourceArchive
+        $first = & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'first.zip')
+        $second = & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'second.zip')
+        $first.Sha256 | Should -Be $second.Sha256
+    }
+
+    It 'rejects missing dependencies without overwriting an approved output' {
+        $source = New-ChromeSourceArchive -OmitGoogle
+        $output = Join-Path $TestDrive 'approved.zip'
+        Set-Content -LiteralPath $output -Value 'approved package'
+        { & $builder -SourceArchivePath $source -OutputPath $output } | Should -Throw '*dependency is missing*'
+        (Get-Content $output -Raw).Trim() | Should -Be 'approved package'
+    }
+
+    It 'rejects oversized output without overwriting an approved package' {
+        $source = New-ChromeSourceArchive
+        $output = Join-Path $TestDrive 'size-approved.zip'
+        Set-Content -LiteralPath $output -Value 'approved package'
+        Mock Get-Item { [pscustomobject]@{ Length = 26MB } } -ParameterFilter {
+            $LiteralPath -like '*FederalAVD-ChromePolicy-*policy_templates.zip'
+        }
+        { & $builder -SourceArchivePath $source -OutputPath $output } | Should -Throw '*25 MiB*'
+        (Get-Content $output -Raw).Trim() | Should -Be 'approved package'
+    }
+
+    It 'rejects malformed template XML' {
+        $source = New-ChromeSourceArchive -MalformedXml
+        { & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'bad-xml.zip') } | Should -Throw
+    }
+
+    It 'rejects traversal paths in the upstream archive' {
+        $source = New-ChromeSourceArchive -UnsafePath
+        { & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'unsafe.zip') } | Should -Throw '*Unsafe upstream archive path*'
+    }
+}
+
+Describe 'AVD administrative template routing' {
+    BeforeAll {
+        $artifactPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'customer-examples\artifacts\Configure-AVDSessionHostPolicy\Configure-AVDSessionHostPolicy.ps1'
+        $tokens = $null
+        $parseErrors = $null
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($artifactPath, [ref]$tokens, [ref]$parseErrors)
+        if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
+        foreach ($definition in $artifactAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] }) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        $PolicyKey = 'Software\Policies\Microsoft\Windows NT\Terminal Services'
+        $Utf16 = [Text.Encoding]::Unicode
+        $TemplateCabName = 'AVDGPTemplate.cab'
+    }
+
+    BeforeEach {
+        $PolicyDefinitionsRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path $PolicyDefinitionsRoot -ItemType Directory
+        $script:SupportedPolicyValues = @{}
+        $script:PolicyEntriesChanged = $false
+        $entries = [Collections.Generic.List[hashtable]]::new()
+        Mock Write-Log {}
+        Mock New-Item {} -ParameterFilter { $Path -like 'HKLM:*' }
+        Mock New-ItemProperty {}
+        Mock Remove-ItemProperty {}
+        Mock Get-ItemProperty { [pscustomobject]@{} }
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
+        Mock Invoke-WebRequest { throw 'Unexpected network request' }
+    }
+
+    It 'uses direct registry edits without creating GPO entries when no ADMX is installed' {
+        $script:SupportedPolicyValues = Get-SupportedPolicyValues
+        Set-PolicyDwordEntry -Entries $entries -Name 'directUDP' -Value 2
+        $entries.Count | Should -Be 0
+        $script:PolicyEntriesChanged | Should -BeFalse
+        Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter {
+            $LiteralPath -eq 'HKLM:\Software\Policies\Microsoft\Windows NT\Terminal Services' -and
+            $Name -eq 'directUDP' -and $Value -eq 2 -and $PropertyType -eq 'DWord' -and $Force
+        }
+    }
+
+    It 'detects actual machine policy and option coverage rather than accepting a filename' {
+        $template = @'
+<policyDefinitions xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policies>
+    <policy class="Machine" key="SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" valueName="fUseUdpPortRedirector">
+      <enabledValue><decimal value="1" /></enabledValue>
+      <elements><decimal valueName="UdpRedirectorPort" /></elements>
+    </policy>
+    <policy class="User" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="directUDP"><enabledValue><decimal value="1" /></enabledValue></policy>
+    <policy class="Machine" key="Software\Unrelated" valueName="relayUDP"><enabledValue><decimal value="1" /></enabledValue></policy>
+    <policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services"><elements><text valueName="publicUDP" /></elements></policy>
+    <policy class="Both" key="Software\Policies\Microsoft\Windows NT\Terminal Services"><elements><enum valueName="fEnableScreenCaptureProtect"><item><value><decimal value="1" /></value></item></enum></elements></policy>
+  </policies>
+</policyDefinitions>
+'@
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value $template
+        $script:SupportedPolicyValues = Get-SupportedPolicyValues
+        $script:SupportedPolicyValues.Count | Should -Be 3
+        Set-PolicyDwordEntry -Entries $entries -Name 'fUseUdpPortRedirector' -Value 1
+        Set-PolicyDwordEntry -Entries $entries -Name 'UdpRedirectorPort' -Value 3391
+        Set-PolicyDwordEntry -Entries $entries -Name 'directUDP' -Value 2
+        $entries.Count | Should -Be 2
+        $entries[0].Key | Should -Be $PolicyKey
+        $entries[0].Type | Should -Be 4
+        [BitConverter]::ToUInt32($entries[1].Data, 0) | Should -Be 3391
+        Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'directUDP' -and $Value -eq 2 }
+    }
+
+    It 'reads inbox clipboard definitions independently of the AVD template' {
+        $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="fDisableClip"><enabledValue><decimal value="1" /></enabledValue></policy></policies></policyDefinitions>'
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'TerminalServer.admx') -Value $template
+        $script:SupportedPolicyValues = Get-SupportedPolicyValues
+        $script:SupportedPolicyValues.ContainsKey('fDisableClip') | Should -BeTrue
+        $script:SupportedPolicyValues.ContainsKey('SCClipLevel') | Should -BeFalse
+        Set-PolicyDwordEntry -Entries $entries -Name 'fDisableClip' -Value $null
+        $entries.Count | Should -Be 1
+        $entries[0].Name | Should -Be '**Del.fDisableClip'
+        Should -Invoke New-ItemProperty -Exactly -Times 0
+    }
+
+    It 'uses registry fallback for malformed templates and logs a warning' {
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value '<broken'
+        (Get-SupportedPolicyValues).Count | Should -Be 0
+        Should -Invoke Write-Log -Times 1 -ParameterFilter { $Category -eq 'Warning' }
+    }
+
+    It 'removes stale managed policy values and deletion markers when switching to registry edits' {
+        $entries.Add(@{ Key = $PolicyKey; Name = 'directUDP'; Type = 4; Data = [BitConverter]::GetBytes([uint32]1) })
+        $entries.Add(@{ Key = $PolicyKey; Name = '**Del.directUDP'; Type = 1; Data = $Utf16.GetBytes(' ') })
+        $entries.Add(@{ Key = $PolicyKey; Name = 'Unrelated'; Type = 4; Data = [BitConverter]::GetBytes([uint32]1) })
+        Set-PolicyDwordEntry -Entries $entries -Name 'directUDP' -Value 2
+        $entries.Count | Should -Be 1
+        $entries[0].Name | Should -Be 'Unrelated'
+        $script:PolicyEntriesChanged | Should -BeTrue
+        Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'directUDP' -and $Value -eq 2 }
+    }
+
+    It 'removes only the selected live registry value for NotConfigured in fallback mode' {
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
+        Mock Get-ItemProperty { [pscustomobject]@{ directUDP = 1; Unrelated = 42 } }
+        Set-PolicyDwordEntry -Entries $entries -Name 'directUDP' -Value $null
+        $entries.Count | Should -Be 0
+        Should -Invoke Remove-ItemProperty -Exactly -Times 1 -ParameterFilter {
+            $LiteralPath -eq 'HKLM:\Software\Policies\Microsoft\Windows NT\Terminal Services' -and $Name -eq 'directUDP'
+        }
+    }
+
+    It 'attempts a bounded download and falls back when the CAB and installed templates are absent' {
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AVDGPTemplate.cab' }
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot (Join-Path $TestDrive 'MissingCabGroupPolicy') -ShortpathDirect Disabled
+            Should -Invoke Invoke-WebRequest -Exactly -Times 1 -ParameterFilter {
+                $Uri -eq 'https://aka.ms/avdgpo' -and $TimeoutSec -eq 30
+            }
+            Should -Invoke Write-Log -Times 1 -ParameterFilter { $Category -eq 'Warning' -and $Message -like 'Could not install AVD administrative templates*' }
+            Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'directUDP' -and $Value -eq 2 }
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'runs the complete missing-template path without writing Registry.pol or changing the firewall by default' {
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            Mock Get-NetFirewallRule { throw 'Unexpected firewall access' }
+            $groupPolicyPath = Join-Path $TestDrive 'NoTemplateGroupPolicy'
+            & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
+            Test-Path -LiteralPath (Join-Path $groupPolicyPath 'Machine\Registry.pol') | Should -BeFalse
+            Test-Path -LiteralPath (Join-Path $groupPolicyPath 'gpt.ini') | Should -BeFalse
+            Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'directUDP' -and $Value -eq 2 }
+            Should -Invoke Get-NetFirewallRule -Exactly -Times 0
+            Should -Invoke Invoke-WebRequest -Exactly -Times 0
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'reuses a complete local AVD template without downloading' {
+        $names = @(
+            'HEVCHardwareEncodePreferred', 'fEnableScreenCaptureProtect', 'fEnableWatermarking',
+            'WatermarkingQrScale', 'WatermarkingOpacity', 'WatermarkingWidthFactor',
+            'WatermarkingHeightFactor', 'WatermarkingContent', 'fEnableConnectionIntervalGraphicsData',
+            'fUseUdpPortRedirector', 'UdpRedirectorPort', 'ICEEnableClientPortRange',
+            'ICEClientPortBase', 'ICEClientPortRange', 'directUDP', 'publicUDP', 'relayUDP'
+        )
+        $policies = foreach ($name in $names) {
+            '<policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="{0}"><enabledValue><decimal value="1" /></enabledValue></policy>' -f $name
+        }
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value ("<policyDefinitions><policies>$($policies -join '')</policies></policyDefinitions>")
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AVDGPTemplate.cab' }
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            $groupPolicyPath = Join-Path $TestDrive 'SupportedGroupPolicy'
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
+            $writtenEntries = Read-PolicyEntries -Path (Join-Path $groupPolicyPath 'Machine\Registry.pol')
+            $entry = @($writtenEntries | Where-Object Name -eq 'directUDP')
+            $entry.Count | Should -Be 1
+            [BitConverter]::ToUInt32($entry[0].Data, 0) | Should -Be 2
+            Should -Invoke Invoke-WebRequest -Exactly -Times 0
+            Should -Invoke New-ItemProperty -Exactly -Times 0
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'keeps supported local GPO edits when downloading an update to an older template fails' {
+        $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="directUDP"><enabledValue><decimal value="1" /></enabledValue></policy></policies></policyDefinitions>'
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value $template
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AVDGPTemplate.cab' }
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            $groupPolicyPath = Join-Path $TestDrive 'OlderTemplateGroupPolicy'
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled -ShortpathRelay Disabled
+            $writtenEntries = Read-PolicyEntries -Path (Join-Path $groupPolicyPath 'Machine\Registry.pol')
+            @($writtenEntries | Where-Object Name -eq 'directUDP').Count | Should -Be 1
+            @($writtenEntries | Where-Object Name -eq 'relayUDP').Count | Should -Be 0
+            Should -Invoke Invoke-WebRequest -Exactly -Times 1
+            Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'relayUDP' -and $Value -eq 2 }
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'installs the bundled CAB and writes supported GPO settings without downloading' {
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            $groupPolicyPath = Join-Path $TestDrive 'BundledTemplateGroupPolicy'
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
+            [xml]$admx = Get-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Raw
+            [xml]$adml = Get-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'en-US\terminalserver-avd.adml') -Raw
+            @($admx.policyDefinitions.policies.policy).Count | Should -BeGreaterThan 0
+            @($adml.policyDefinitionResources.resources.stringTable.string).Count | Should -BeGreaterThan 0
+            $writtenEntries = Read-PolicyEntries -Path (Join-Path $groupPolicyPath 'Machine\Registry.pol')
+            $entry = @($writtenEntries | Where-Object Name -eq 'directUDP')
+            $entry.Count | Should -Be 1
+            [BitConverter]::ToUInt32($entry[0].Data, 0) | Should -Be 2
+            Should -Invoke Invoke-WebRequest -Exactly -Times 0
+            Should -Invoke New-ItemProperty -Exactly -Times 0
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'does not accept an unrelated ADMX filename as the expected AVD template' {
+        $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="directUDP"><enabledValue><decimal value="1" /></enabledValue></policy></policies></policyDefinitions>'
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'Unrelated.admx') -Value $template
+        (Get-SupportedPolicyValues).Count | Should -Be 0
+    }
+}
+
+Describe 'AVD managed Shortpath firewall' {
+    BeforeAll {
+        $artifactPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'customer-examples\artifacts\Configure-AVDSessionHostPolicy\Configure-AVDSessionHostPolicy.ps1'
+        $tokens = $null
+        $parseErrors = $null
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($artifactPath, [ref]$tokens, [ref]$parseErrors)
+        if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
+        $firewallFunction = $artifactAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -eq 'Set-ManagedShortpathFirewallRule'
+        }, $true)
+        . ([scriptblock]::Create($firewallFunction.Extent.Text))
+        function Write-Log { param($Message) }
+    }
+
+    BeforeEach {
+        $ManagedShortpathListener = 'Enabled'
+        $ManagedShortpathPort = 3390
+        $ManagedShortpathRemoteAddress = @('192.0.2.0/24', '198.51.100.0/24')
+        Mock Get-NetFirewallRule { [pscustomobject]@{ Name = 'Unrelated-Rule' } }
+        Mock New-NetFirewallRule {}
+        Mock Set-NetFirewallRule {}
+        Mock Remove-NetFirewallRule {}
+    }
+
+    It 'defaults to leaving firewall rules untouched and invokes the firewall configuration' {
+        $parameter = $artifactAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'ManagedShortpathListener' }
+        $parameter.DefaultValue.SafeGetValue() | Should -Be 'NotConfigured'
+        @($artifactAst.EndBlock.Statements | Where-Object { $_.Extent.Text -eq 'Set-ManagedShortpathFirewallRule' }).Count | Should -Be 1
+        $ManagedShortpathListener = 'NotConfigured'
+        Set-ManagedShortpathFirewallRule
+        Should -Invoke Get-NetFirewallRule -Times 0 -Exactly
+        Should -Invoke New-NetFirewallRule -Times 0 -Exactly
+        Should -Invoke Set-NetFirewallRule -Times 0 -Exactly
+        Should -Invoke Remove-NetFirewallRule -Times 0 -Exactly
+    }
+
+    It 'creates a persistent source-scoped UDP rule restricted to the listener service' {
+        Set-ManagedShortpathFirewallRule
+        Should -Invoke New-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
+            $Name -eq 'FederalAVD-ManagedShortpath-In-UDP' -and
+            $PolicyStore -eq 'PersistentStore' -and $Direction -eq 'Inbound' -and
+            $Action -eq 'Allow' -and "$Enabled" -eq 'True' -and "$Profile" -eq 'Any' -and
+            $Protocol -eq 'UDP' -and $LocalPort -eq 3390 -and
+            ($RemoteAddress -join ',') -eq '192.0.2.0/24,198.51.100.0/24' -and
+            $Service -eq 'TermService' -and $Program -eq "$env:SystemRoot\System32\svchost.exe" -and
+            "$EdgeTraversalPolicy" -eq 'Block'
+        }
+        Should -Invoke Set-NetFirewallRule -Times 0 -Exactly
+        Should -Invoke Remove-NetFirewallRule -Times 0 -Exactly
+    }
+
+    It 'updates the same rule with a changed port and source rather than duplicating it' {
+        Mock Get-NetFirewallRule { [pscustomobject]@{ Name = 'FederalAVD-ManagedShortpath-In-UDP' } }
+        $ManagedShortpathPort = 3391
+        $ManagedShortpathRemoteAddress = @('203.0.113.0/24')
+        Set-ManagedShortpathFirewallRule
+        Should -Invoke Set-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
+            $Name -eq 'FederalAVD-ManagedShortpath-In-UDP' -and $PolicyStore -eq 'PersistentStore' -and
+            $LocalPort -eq 3391 -and ($RemoteAddress -join ',') -eq '203.0.113.0/24' -and
+            $Protocol -eq 'UDP' -and $Service -eq 'TermService'
+        }
+        Should -Invoke New-NetFirewallRule -Times 0 -Exactly
+    }
+
+    It 'removes only its own persistent rule when explicitly disabled' {
+        Mock Get-NetFirewallRule {
+            [pscustomobject]@{ Name = 'Unrelated-Rule' }
+            [pscustomobject]@{ Name = 'FederalAVD-ManagedShortpath-In-UDP' }
+        }
+        $ManagedShortpathListener = 'Disabled'
+        Set-ManagedShortpathFirewallRule
+        Should -Invoke Remove-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
+            $Name -eq 'FederalAVD-ManagedShortpath-In-UDP' -and $PolicyStore -eq 'PersistentStore'
+        }
+        Should -Invoke New-NetFirewallRule -Times 0 -Exactly
+        Should -Invoke Set-NetFirewallRule -Times 0 -Exactly
+    }
+
+    It 'does not remove unrelated rules when its rule is already absent' {
+        $ManagedShortpathListener = 'Disabled'
+        Set-ManagedShortpathFirewallRule
+        Should -Invoke Remove-NetFirewallRule -Times 0 -Exactly
+    }
+
+    It 'automatically allows Any source when the address parameter is omitted' {
+        $parameter = $artifactAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'ManagedShortpathRemoteAddress' }
+        $ManagedShortpathRemoteAddress = $parameter.DefaultValue.SafeGetValue()
+        ($ManagedShortpathRemoteAddress -join ',') | Should -Be 'Any'
+        Set-ManagedShortpathFirewallRule
+        Should -Invoke New-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
+            ($RemoteAddress -join ',') -eq 'Any' -and $LocalPort -eq 3390
+        }
+    }
+
+    It 'rejects missing or blank source addresses' {
+        foreach ($addresses in @(@(), @(' '))) {
+            $ManagedShortpathRemoteAddress = $addresses
+            { Set-ManagedShortpathFirewallRule } | Should -Throw '*cannot be empty or blank*'
+        }
+        Should -Invoke Get-NetFirewallRule -Times 0 -Exactly
+    }
+
+    It 'propagates firewall errors rather than reporting success' {
+        Mock New-NetFirewallRule { throw 'Firewall write failed' }
+        { Set-ManagedShortpathFirewallRule } | Should -Throw '*Firewall write failed*'
+    }
+
+    It 'keeps the script ASCII-only' {
+        (Get-Content -LiteralPath $artifactPath -Raw) | Should -Not -Match '[^\x00-\x7E]'
+    }
+}
+
 Describe 'Configure artifact policy regressions' {
     BeforeAll {
         $repoRoot = Split-Path -Parent $PSScriptRoot

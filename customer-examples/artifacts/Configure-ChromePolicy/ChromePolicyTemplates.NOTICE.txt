@@ -1,0 +1,21 @@
+Google Chrome Windows administrative policy templates
+
+Original publisher: Google
+Version: 159.0.8154.59
+Acquired: 2026-12-15
+Source: https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip
+Source SHA-256: F81860B6FE184AF7A0BC6DCA737687726B346EFFC4FEE61663EF8D8DABC465AC
+Windows ZIP SHA-256: 847192DBF0D7535841B377BB3450029D05F993B2944583EC66621571552050BD
+
+Prepared by tools/New-ChromePolicyPackage.ps1. The Windows ZIP preserves all
+38 upstream Windows ADMX/ADML files, including all supplied language files,
+and the upstream VERSION file. The template file contents are unchanged.
+Other platforms, browser binaries, and general documentation are omitted.
+No separate license or notice file was present in the reviewed upstream ZIP.
+The builder retains any such files supplied by future upstream packages.
+
+Publisher terms: https://policies.google.com/terms
+Policy documentation: https://support.google.com/chrome/a/answer/187202
+This provenance notice is not a license grant. The repository maintainer
+requested inclusion; maintainers must establish the necessary rights before
+public redistribution. Keep this notice with the prepared Windows package.

@@ -1,0 +1,58 @@
+name: Monitor artifact automation freshness
+
+on:
+  schedule:
+    - cron: '19 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: artifact-freshness-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      ARTIFACT_MAINTAINER: ${{ vars.ARTIFACT_MAINTAINER }}
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Report failed checks, missing runs and review backlogs
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $report = & tools/Test-ArtifactAutomationFreshness.ps1 -Repository $env:GITHUB_REPOSITORY -DefaultBranch $env:DEFAULT_BRANCH
+          $title = 'Artifact automation needs attention'
+          $issues = @(gh issue list --repo $env:GITHUB_REPOSITORY --state open --search '"Artifact automation needs attention" in:title' --json number,title | ConvertFrom-Json)
+          $issue = $issues | Where-Object title -EQ $title | Select-Object -First 1
+          if ($report.Healthy) {
+            "Artifact freshness checks passed at $($report.CheckedUtc)." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            if ($issue) { gh issue close $issue.number --repo $env:GITHUB_REPOSITORY --comment 'Workflow freshness, review backlog and offline publication checks are healthy again.' }
+            exit 0
+          }
+          $body = "$env:ARTIFACT_MAINTAINER`n`nArtifact automation requires attention. Checked: $($report.CheckedUtc).`n`n" +
+            (($report.Problems | ForEach-Object { "- $_" }) -join "`n") +
+            "`n`nInspect workflow logs and approvals. An old package version alone is not evidence that an upstream check is stale."
+          $body | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          if ($issue) { gh issue edit $issue.number --repo $env:GITHUB_REPOSITORY --body $body }
+          else { gh issue create --repo $env:GITHUB_REPOSITORY --title $title --body $body }
+          throw 'Artifact automation freshness or review requirements are overdue; see the tracking issue.'

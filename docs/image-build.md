@@ -311,8 +311,14 @@ Key parameters in `<prefix>.imageBuild.parameters.json`:
 | **office365AppsToInstall** | M365 Apps to install; `Outlook` is classic Outlook and `OutlookForWindows` is new Outlook | `["Excel", "Outlook", "PowerPoint", "Word"]` |
 | **installOneDrive** | Install OneDrive per-machine (VDI) | `true` |
 | **installTeams** | Install New Teams for VDI | `true` |
+| **requireTeamsWebRtc** | Require WebRTC optimization for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud | `false` |
 | **teamsCloudType** | Teams government cloud variant | `GCCH` (default: `Commercial`) |
 | **downloadLatestMicrosoftContent** | Download latest FSLogix/M365/Teams from web instead of storage | `false` |
+
+Teams reuses installed machine-wide WebView2 and x64 VC++ runtimes. Their installer blobs are
+not mandatory when the runtime checks pass. Missing required runtimes still fail the build;
+optional WebRTC absence warns and continues. Enable **Require Teams WebRTC optimization** for
+supported Linux thin clients. See the [runtime baselines and endpoint requirements](../deployments/imageBuild/README.md#requireteamswebrtc).
 
 The portal selects Outlook (Classic) and leaves new Outlook unchecked by default. When
 `OutlookForWindows` is not selected, Microsoft 365 Apps setup receives an

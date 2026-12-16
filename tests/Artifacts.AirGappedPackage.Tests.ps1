@@ -27,7 +27,22 @@ $stage = Join-Path (Split-Path $OutputPath) 'winGet-stage'
 Set-Content (Join-Path $stage 'Install-MicrosoftWinGet.ps1') -Value 'runtime installer'
 [IO.Directory]::CreateDirectory((Join-Path $stage 'Dependencies')) | Out-Null
 Set-Content (Join-Path $stage 'Dependencies\framework.appx') -Value 'required App Installer framework'
-@{releaseTag='v1.29.380';assets=@(1,2,3,4)} | ConvertTo-Json | Set-Content (Join-Path $stage 'transfer-manifest.json')
+$assets = foreach ($name in @('Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle',
+        'DesktopAppInstaller_Dependencies.zip', 'DesktopAppInstaller_Dependencies.json', 'test_License1.xml')) {
+    $path = Join-Path $stage $name
+    Set-Content -LiteralPath $path -Value "payload for $name"
+    @{name=$name;sizeBytes=(Get-Item $path).Length;sha256=(Get-FileHash $path).Hash}
+}
+@{releaseTag='v1.29.380';assets=@($assets)} | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $stage 'transfer-manifest.json')
+if ($global:airgapTest.OmitWinGetBundle) {
+    Remove-Item (Join-Path $stage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle')
+}
+if ($global:airgapTest.TamperWinGetBundle) {
+    $path = Join-Path $stage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+    $bytes = [IO.File]::ReadAllBytes($path)
+    $bytes[0] = $bytes[0] -bxor 1
+    [IO.File]::WriteAllBytes($path, $bytes)
+}
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $OutputPath)
 Remove-Item -LiteralPath $stage -Recurse -Force
 '@ | Set-Content -LiteralPath (Join-Path $fakeRepo 'customer-examples\artifacts\Microsoft-WinGet\_build\Build-MicrosoftWinGet.ps1') -Encoding ascii
@@ -46,7 +61,7 @@ throw 'Store/UWP builder must not execute in the combined prerequisite build'
     }
     BeforeEach {
         $output = Join-Path $TestDrive "$([guid]::NewGuid()).zip"
-        $global:airgapTest = @{FailBuilder=$false; ReleaseTag=''; BadSignature=$false}
+        $global:airgapTest = @{FailBuilder=$false; ReleaseTag=''; BadSignature=$false; OmitWinGetBundle=$false; TamperWinGetBundle=$false}
         Mock Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value 'downloaded payload' }
         Mock Get-AuthenticodeSignature {
             [pscustomobject]@{
@@ -126,7 +141,19 @@ throw 'Store/UWP builder must not execute in the combined prerequisite build'
             Should -Be "$($result.SHA256)  $([IO.Path]::GetFileName($output))"
         Read-TransferEntry $output 'LICENSE' | Should -Be (Get-Content (Join-Path $repoRoot 'LICENSE') -Raw)
     }
-    It 'includes WebRTC by default for the current air-gapped Teams path' {
+    It 'rejects a dependencies-only WinGet package before downloading loose prerequisites' {
+        $global:airgapTest.OmitWinGetBundle = $true
+        { & $testBuilder -OutputPath $output -SourceRevision 'test' } | Should -Throw '*payload is missing*'
+        Test-Path -LiteralPath $output | Should -BeFalse
+        Assert-MockCalled Invoke-WebRequest -Times 0 -Exactly -Scope It
+    }
+    It 'rejects a modified WinGet installer bundle even when its size is unchanged' {
+        $global:airgapTest.TamperWinGetBundle = $true
+        { & $testBuilder -OutputPath $output -SourceRevision 'test' } | Should -Throw '*hash mismatch*'
+        Test-Path -LiteralPath $output | Should -BeFalse
+        Assert-MockCalled Invoke-WebRequest -Times 0 -Exactly -Scope It
+    }
+    It 'includes WebRTC by default for Linux and other approved WebRTC endpoints' {
         $result = & $testBuilder -OutputPath $output -SourceRevision 'test'
         $result.IncludeWebRtc | Should -Be $true
         $result.ArtifactCount | Should -Be 4
@@ -135,10 +162,10 @@ throw 'Store/UWP builder must not execute in the combined prerequisite build'
         $manifest.includeWebRtc | Should -Be $true
         $manifest.artifacts.fileName | Should -Contain 'MsRdcWebRTCSvc.msi'
         ($manifest.artifacts | Where-Object fileName -eq 'MsRdcWebRTCSvc.msi').consumer |
-            Should -Match 'Windows App support awaits product-group confirmation'
+            Should -Match 'supported Linux thin clients.*independently of cloud'
         Assert-MockCalled Invoke-WebRequest -Times 3 -Exactly -Scope It
     }
-    It 'honors explicit WebRTC omission and warns that it does not migrate the Teams path' {
+    It 'honors explicit WebRTC omission and warns about Linux endpoint requirements' {
         Mock Write-Warning {}
         $result = & $testBuilder -OutputPath $output -SourceRevision 'test' -IncludeWebRtc:$false
         $result.IncludeWebRtc | Should -Be $false
@@ -148,7 +175,7 @@ throw 'Store/UWP builder must not execute in the combined prerequisite build'
         $manifest.artifacts.fileName | Should -Not -Contain 'MsRdcWebRTCSvc.msi'
         Assert-MockCalled Invoke-WebRequest -Times 2 -Exactly -Scope It
         Assert-MockCalled Write-Warning -Times 1 -Exactly -Scope It -ParameterFilter {
-            $Message -like '*current air-gapped Teams path requires this MSI*'
+            $Message -like '*supported Linux thin clients*independently of cloud*'
         }
     }
     It 'rejects the removed Store selection parameter before publishing output' {
@@ -256,6 +283,28 @@ throw 'Store/UWP builder must not execute in the combined prerequisite build'
             ConvertFrom-Json
         $source.WebView2Runtime.DownloadUrl | Should -Be 'https://go.microsoft.com/fwlink/?linkid=2124701'
         $source.WebView2Runtime.DestinationFileName | Should -Be 'WebView2.exe'
+    }
+
+    It 'compares payload identities rather than nondeterministic container hashes' {
+        $fingerprintScript = Join-Path $repoRoot 'tools/Get-ArtifactBundleFingerprint.ps1'
+        $first = & $testBuilder -OutputPath $output -SourceRevision 'same-commit'
+        $firstIdentity = & $fingerprintScript -BundlePath $first.OutputPath
+        $otherOutput = Join-Path $TestDrive "$([guid]::NewGuid()).zip"
+        $second = & $testBuilder -OutputPath $otherOutput -SourceRevision 'same-commit'
+        $secondIdentity = & $fingerprintScript -BundlePath $second.OutputPath
+        $firstIdentity.Fingerprint | Should -Be $secondIdentity.Fingerprint
+        $firstIdentity.Artifacts.Count | Should -Be 4
+    }
+
+    It 'includes source code revision and optional WebRTC in the release identity' {
+        $fingerprintScript = Join-Path $repoRoot 'tools/Get-ArtifactBundleFingerprint.ps1'
+        $first = & $testBuilder -OutputPath $output -SourceRevision 'first-commit'
+        $firstIdentity = & $fingerprintScript -BundlePath $first.OutputPath
+        foreach ($variant in @(@{ Revision = 'other-commit'; Include = $true }, @{ Revision = 'first-commit'; Include = $false })) {
+            $otherOutput = Join-Path $TestDrive "$([guid]::NewGuid()).zip"
+            $other = & $testBuilder -OutputPath $otherOutput -SourceRevision $variant.Revision -IncludeWebRtc:$variant.Include
+            (& $fingerprintScript -BundlePath $other.OutputPath).Fingerprint | Should -Not -Be $firstIdentity.Fingerprint
+        }
     }
 }
 

@@ -1,0 +1,65 @@
+name: Validate bundled artifacts
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/validate-policy-packages.yml'
+      - '.github/workflows/refresh-chrome-policy-package.yml'
+      - '.github/workflows/refresh-offline-artifacts.yml'
+      - '.github/workflows/monitor-artifact-freshness.yml'
+      - 'tools/*Artifact*.ps1'
+      - 'tools/New-ChromePolicyPackage.ps1'
+      - 'customer-examples/artifacts/**'
+      - 'deployments/shared/artifacts/**'
+      - 'deployments/shared/data/prerequisite-packages.json'
+      - 'tests/Artifacts.Refresh.Tests.ps1'
+      - 'tests/Artifacts.AirGappedPackage.Tests.ps1'
+      - 'tests/ImageBuild.Teams.Tests.ps1'
+      - 'tests/Artifacts.ConfigurePolicy.Tests.ps1'
+      - 'docs/artifacts-guide.md'
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - '.github/workflows/validate-policy-packages.yml'
+      - '.github/workflows/refresh-chrome-policy-package.yml'
+      - '.github/workflows/refresh-offline-artifacts.yml'
+      - '.github/workflows/monitor-artifact-freshness.yml'
+      - 'tools/*Artifact*.ps1'
+      - 'tools/New-ChromePolicyPackage.ps1'
+      - 'customer-examples/artifacts/**'
+      - 'deployments/shared/artifacts/**'
+      - 'deployments/shared/data/prerequisite-packages.json'
+      - 'tests/Artifacts.Refresh.Tests.ps1'
+      - 'tests/Artifacts.AirGappedPackage.Tests.ps1'
+      - 'tests/ImageBuild.Teams.Tests.ps1'
+      - 'tests/Artifacts.ConfigurePolicy.Tests.ps1'
+      - 'docs/artifacts-guide.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the repository Pester version
+        run: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force
+      - name: Validate archive inventory and staged policy behavior
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module Pester -RequiredVersion 5.7.1
+          $result = Invoke-Pester -Path tests/Artifacts.ConfigurePolicy.Tests.ps1,tests/Artifacts.Refresh.Tests.ps1,tests/Artifacts.AirGappedPackage.Tests.ps1,tests/ImageBuild.Teams.Tests.ps1 -Output Detailed -PassThru
+          if ($result.FailedCount -or $result.PassedCount -eq 0) {
+            throw 'Policy package validation failed or did not run.'
+          }

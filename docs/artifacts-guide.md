@@ -37,6 +37,259 @@ host pool.
 | **VM Application manifest** | Customer-owned `vmApplications.json` that selects ZIPs and defines immutable versions, lifecycle commands, and replication regions |
 | **Package reference ID** | Gallery application-version resource ID returned by `Publish-VMApplications.ps1` and assigned to VMs |
 
+### Bundled Teams Prerequisites
+
+Two unchanged Microsoft installers are approved repository snapshot exceptions for code-only
+Git mirroring. They live at the root of `deployments/shared/artifacts/`, so the existing uploader
+automatically stages them as loose base files; no new upload command or customer copy is needed.
+Customer files with the same names override these snapshots. Connected base downloads can refresh
+them during staging without changing the checked-in snapshots. In Secret/Top Secret, the existing
+base manifest entries have no public download URL and retain the staged files.
+
+| File | Version | Size | Purpose |
+| --- | --- | ---: | --- |
+| `vc_redist.x64.exe` | 14.44.35211.0 | 24.45 MiB | x64 VC++ runtime for Teams media optimization |
+| `MsRdcWebRTCSvc.msi` | 1.56.2603.20001 | 1.68 MiB | Windows session-host redirector for supported WebRTC endpoints, including Linux thin clients |
+
+[prerequisite-packages.json](../deployments/shared/data/prerequisite-packages.json) records source
+and resolved URLs, versions, acquisition dates, lengths, SHA-256 values, Microsoft signature status,
+and redistribution review notes. Both signatures were valid at acquisition. Keep the original signed
+installers unchanged, including embedded terms. Microsoft licensing applies; maintainer inclusion
+approval and a public download do not establish redistribution rights. VC++ redistribution is subject
+to the licensed-user restrictions in Microsoft's linked guidance. Establish applicable rights before
+public publication. This exception does not authorize other installer binaries.
+
+Each snapshot is limited to 25 MiB. Refresh deliberately from the inventory's official `sourceUrl`
+with `Invoke-WebRequest -Uri <sourceUrl> -OutFile <recorded path>`, verify a valid Microsoft
+Authenticode signature, read the EXE file version or MSI ProductVersion without executing it, then
+update the inventory and rerun `Invoke-Pester -Path tests/ImageBuild.Teams.Tests.ps1` with Pester
+5.7.1. Reject oversize or signature-invalid replacements. Preserve the signed originals and review
+vendor terms on every refresh. The [scheduled refresh](#scheduled-artifact-refresh) prepares reviewed
+PRs rather than automatically adopting new binaries on the default branch.
+
+The roughly 282 MiB WebView2 standalone installer remains outside ordinary Git. Transfer it only
+when needed to install or service the actual image's runtime, using the
+[prerequisite transfer publisher](air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
+or an approved source. Git mirroring does not carry GitHub release assets. See the
+[Teams runtime and optional WebRTC contract](../deployments/imageBuild/README.md#requireteamswebrtc).
+
+### Bundled Policy Templates
+
+Small administrative-template packages may be tracked with their owning example artifact to
+support reproducible, offline policy configuration. This policy exception does not cover application
+installers, security-tool executables, generated artifact ZIPs, or customer content; the two
+[Teams prerequisite snapshots](#bundled-teams-prerequisites) have a separate explicit exception.
+The Office administrative-template self-extracting EXE is a policy package, not an Office installer.
+
+- Limit each approved policy package to 25 MiB. Keep larger vendor packages outside Git.
+- Record the authoritative source, upstream version or revision, acquisition date, byte length,
+   SHA-256, redistribution terms, and any repackaging in the package inventory.
+- Preserve applicable license and copyright notices, vendor terms, and the maintainer's approval
+   record. A public download URL, this repository's license, and a workflow checkbox do not grant
+   redistribution rights. Maintainers must establish those rights before public publication.
+- If redistributable templates are repackaged, retain the required ADMX dependencies, matching
+   ADML files, notices, and the folder layout expected by the consuming script. Do not silently
+   replace a vendor package with an incomplete archive.
+- Update packages deliberately and validate their hashes, contents, size, and staged-package
+   behavior before merging. Existing connected download paths remain available for refreshes.
+- Use Windows inbox templates for Windows policies and installed-product templates where the
+   artifact requires a matching build, such as OneDrive. Do not bundle those files merely because
+   they are small.
+
+Copy the complete example folder, including its approved policy package and notices, into
+`customer/artifacts/` before customization. Bundling templates does not install the application,
+validate operating-system support, or establish that a policy takes effect on a live host.
+
+The allowlist and provenance are maintained in
+[`policy-packages.json`](../customer-examples/artifacts/policy-packages.json). The policy artifact
+tests enforce the 25 MiB limit, recorded lengths and SHA-256 hashes, notices, and the tracked
+binary allowlist. GitHub Actions runs those tests for artifact changes. Validate locally with:
+
+```powershell
+Import-Module Pester -RequiredVersion 5.7.1
+Invoke-Pester -Path tests/Artifacts.ConfigurePolicy.Tests.ps1
+```
+
+#### Package Review: 2026-12-15
+
+| Policy source | Source / checked-in size | Repository treatment |
+| --- | ---: | --- |
+| Azure Virtual Desktop | 120 KiB | Original CAB bundled unchanged, pinned to an Azure/RDS-Templates commit with its MIT notice. |
+| Microsoft Office templates 5486.1000 | 12.7 MiB | Original self-extracting EXE bundled unchanged, with the extracted vendor EULA. Office itself is not included. |
+| Microsoft Edge Stable 159.0.4402.55 | 18.5 MiB | Original CAB bundled unchanged. Source URL and publisher API SHA-256 are recorded; publisher terms apply. |
+| Google Chrome 159.0.8154.59 | 117.8 / 2.7 MiB | Only the Windows ADMX/ADML tree, all supplied languages, upstream VERSION, and any supplied notices are retained. The full cross-platform ZIP is not checked in. |
+| Windows Remote Desktop Services and Windows Update | No separate package | Use the target Windows image's inbox templates; do not redistribute a second Windows template set. |
+| OneDrive | No separate package | Keep the artifact's installed-build ADMX/ADML prerequisite rather than freezing templates independently. |
+| FSLogix, LGPO, and DoD STIG packages | Not standalone template-only archives | Keep existing download/staging workflows. Installer/tool and baseline bundles are outside this small-template exception. |
+
+Office, Edge, and Chrome are included at the maintainer's request. Their inventory records and
+notices describe the applicable vendor terms without asserting any additional license grant.
+The 25 MiB limit is a project budget, not GitHub's limit: GitHub warns above 50 MiB and blocks
+files above 100 MiB in regular Git. Office and Edge fit unchanged; Chrome is repackaged solely
+to omit unrelated platforms, binaries, and general documentation.
+
+#### Refresh Chrome Policy Templates
+
+The [Prepare bundled artifact refresh PR workflow](../.github/workflows/refresh-chrome-policy-package.yml)
+runs every Monday at 06:23 UTC and can also be started manually. It now covers the other bundled
+snapshots as well. GitHub may delay scheduled runs.
+It downloads Google's full ZIP into runner temporary storage and uses
+[New-ChromePolicyPackage.ps1](../tools/New-ChromePolicyPackage.ps1) to prepare the Windows subset.
+Scheduled runs require the administrator-configured `ARTIFACT_REDISTRIBUTION_APPROVAL` repository
+variable covering every selected vendor package. A historical inclusion request in an inventory is
+not used as standing redistribution approval. Maintainers must keep the approval and rights current.
+Manual runs still require explicit redistribution/repackaging approval and an approval record or
+issue reference. Neither the recorded approval nor the schedule grants a license.
+
+The builder validates template XML, the Chrome/Google dependencies and matching English ADML,
+rejects unsafe archive paths, retains all supplied Windows template languages and vendor notices,
+and produces deterministic ZIPs within 25 MiB. Source and output SHA-256 hashes, lengths, and the
+upstream VERSION are recorded separately. A failed build leaves an existing output unchanged.
+
+The schedule becomes active after the workflow is merged into the default branch and Actions
+is enabled. Manual runs are available from GitHub Actions as well.
+Enable **Allow GitHub Actions to create and approve pull requests** in the repository's Actions
+settings. The job requests content and PR write permissions only for its own execution. It runs
+the policy, prerequisite and automation tests before pushing a uniquely named automation branch and opens a **draft PR**;
+it never merges or writes directly to the default branch. Unchanged packages do not create PRs.
+Do not depend on bot-created PR events for required checks; GitHub may require approval or suppress
+dependent runs. For a separate required check, manually run **Validate bundled artifacts** on the
+proposed PR branch. Review any Actions approval requests shown on the PR.
+
+### Scheduled Artifact Refresh
+
+Repository snapshots, offline transfer releases, and customer artifacts have different owners and
+approval boundaries. None of these schedules deploys an image, promotes a gallery version, or
+updates a customer host pool automatically.
+
+| Workflow | UTC Schedule | Result |
+| --- | --- | --- |
+| [Prepare bundled artifact refresh PR](../.github/workflows/refresh-chrome-policy-package.yml) | Monday 06:23 | Review PR for changed AVD, Edge, Office, Chrome, x64 VC++, and WebRTC snapshots |
+| [Prepare offline artifact release](../.github/workflows/refresh-offline-artifacts.yml) | Wednesday 07:41 | Dated draft when payload identity/source revision changes, or the first successful check of a new month; protected public publication follows approval |
+| [Monitor artifact automation freshness](../.github/workflows/monitor-artifact-freshness.yml) | Daily 09:19 | One tracking issue for failed/disabled/stale checks, overdue reviews or missing publication |
+
+The snapshot refresh resolves official sources, verifies Microsoft signatures for Edge, Office,
+VC++ and WebRTC, checks Edge's vendor SHA-256, pins AVD to an upstream commit with its MIT notice,
+and refreshes inventories and notices together. Office's embedded license is extracted with 7-Zip,
+without executing its EXE. The Windows runner needs `7z.exe` on PATH. Source-resolution failures,
+license extraction ambiguity, invalid signatures, version downgrades and packages above 25 MiB fail
+the refresh rather than silently accepting stale or oversized replacements. Chrome retains its
+deterministic Windows-only repackaging and XML checks. Existing Windows policy mappings are not
+automatically changed. Validate actual application and policy behavior before merging a refresh.
+
+Unchanged bytes do not create inventory-only commits. The workflow retains an existing open
+**Update bundled artifact snapshots** PR instead of creating duplicates or force-pushing reviewed
+commits. A successful newer check does not update that old PR: merge or close it after review, then
+rerun to propose subsequent changes. Copy approved example-folder updates into customer-owned
+artifacts deliberately; a repository update never overwrites `customer/`.
+
+#### Activate and Operate
+
+1. Merge the workflows, tools and tests onto the default branch; enable Actions and its Windows
+   runners. Permit Actions to create PRs. All checkout actions are pinned and credentials are not
+   persisted in the checkout.
+2. Establish redistribution and any repackaging rights for all selected vendor payloads. Set the
+   repository Actions variable `ARTIFACT_REDISTRIBUTION_APPROVAL` to the approval record/reference.
+   This is a nonsecret, single-line audit reference, not a license grant. Remove it if approval is
+   revoked; scheduled preparation fails closed without it. Manual snapshot refresh also supports
+   explicit approval inputs.
+3. Before enabling offline publication, configure `airgap-artifact-publication` with required
+   reviewers, prevent self-review where appropriate, restrict it to the default branch, and disable
+   bypass if required by policy. Merely naming an environment in YAML does **not** configure these
+   protections. Draft assets are available to repository-authorized maintainers before publication.
+4. Set `ARTIFACT_MAINTAINER` to an owning GitHub user/team mention, such as `@organization/team`.
+   Enable Issues and workflow-failure notifications. Perform the first manual source check and
+   candidate run, inspect inventories and signatures, approve a candidate, and verify downloading,
+   joining and unpacking its assets. The monitor reports missing initial successful runs/releases
+   until bootstrap is complete.
+5. Review and merge snapshot PRs, approve offline publication after review, and perform the
+   environment-approved low-to-high transfer and pilot image validation. The workflows are not
+   considered operational merely because offline tests pass.
+
+The scheduled offline builder uses the exact default-branch commit and the existing complete
+WinGet/WebView2/VC++/WebRTC builder. It compares normalized source revision and payload identities,
+including individual WinGet asset hashes, not timestamp-sensitive outer ZIP hashes. Even with no
+changes, a new calendar month triggers a candidate. Manual dispatch can force another candidate.
+Tags use `offline-<date>-<run-id>-<attempt>`; reserve this prefix for the scheduled publisher. Assets
+are never overwritten and offline releases do not replace the repository's latest code release.
+`refresh-state.json` records the successful acquisition check, payload identity and approval reference;
+the transfer ZIP still contains its full inventory. Waiting for environment approval holds subsequent
+runs in the workflow concurrency group; reviewers must clear the backlog. Failed uploads can leave
+a partial draft: inspect or delete it before retrying. Do not publish a partial draft manually.
+
+The daily monitor reports no successful default-branch check within 10 days, the latest failed check,
+review PRs/drafts older than 14 days, disabled workflows, or no published offline snapshot within
+40 days. It updates one issue instead of posting daily duplicate issues and closes it when healthy.
+Package acquisition age is not used as a freshness failure: unchanged upstream content can be current.
+API or notification failures fail the monitoring job and require workflow-failure notification handling.
+
+GitHub schedules are best-effort, run only from the default branch, and can be disabled after public
+repository inactivity. A monitor hosted in the same repository cannot detect its own complete loss
+of scheduling. Configure an independent organizational scheduler to run
+[Test-ArtifactAutomationFreshness.ps1](../tools/Test-ArtifactAutomationFreshness.ps1), check its
+`Healthy` result, and alert the owner; also monitor that external job's heartbeat. GitHub CLI read
+access is sufficient for the standalone report. See GitHub's
+[schedule limitations](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+
+#### Customer Application Refresh
+
+Customer software manifests and payloads stay in private customer-controlled scheduling, not these
+public workflows. Schedule the [artifact updater](update-image-artifacts.md) before each monthly
+image cycle, with an additional approved emergency refresh path. Dynamic URLs/GitHub/WinGet sources
+resolve on each run; pinned URLs and versions still need deliberate review and editing. Assign an
+owner, alert on failed or missed runs, and retain an inventory of versions/hashes for each image cycle.
+
+On a connected private preparation runner, use the existing private customer root and a unique
+working directory:
+
+```powershell
+$work = Join-Path $env:TEMP "FederalAVD-Refresh-$([guid]::NewGuid().ToString('N'))"
+& .\deployments\Update-ImageArtifacts.ps1 -PackageOnly `
+    -CustomerRootPath 'C:\FederalAVD-Customer' `
+    -OutputPath (Join-Path $work 'output') -TempDir (Join-Path $work 'temp')
+```
+
+This output is a working directory, **not an approved transfer bundle**. Select and verify approved
+customer packages only; do not transfer public base Microsoft packages as classified-cloud packages.
+Use the [monthly operations runbook](monthly-image-operations.md) for controlled transfer, upload,
+image build, pilot and promotion. Git-only mirrors carry merged snapshot files, not release assets.
+
+On an authorized high-side runner with a managed identity and required storage data-plane RBAC,
+authenticate to the correct cloud and subscription, then stage approved files and run:
+
+```powershell
+Connect-AzAccount -Identity -Environment '<authorized-Azure-environment>'
+Set-AzContext -SubscriptionId '<approved-subscription-id>'
+& .\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountResourceId '<artifacts-storage-resource-id>' `
+    -CustomerRootPath 'C:\FederalAVD-Customer' -CustomerDownloadsMode None
+```
+
+High-side scheduling, network access, identity/RBAC, and private manifests require customer setup;
+no customer job or Azure deployment is enabled by merging these repository workflows.
+
+To prepare a package locally, from the repository root:
+
+```powershell
+& .\tools\New-ChromePolicyPackage.ps1 -OutputPath "$env:TEMP\Chrome-WindowsPolicy.zip"
+```
+
+Use `-SourceArchivePath <downloaded-policy_templates.zip>` to build from a pre-staged source
+without downloading. Local preparation writes a ZIP and returns provenance; it does not change
+the inventory, create a branch, or publish anything. Review and update provenance when replacing
+a snapshot manually. The image-build script does not invoke this preparation tool.
+
+To refresh an approved archive, download from the authoritative publisher, review changes and
+license terms, and update the package, its notice, and its inventory record together. Never raise
+the size budget just to accommodate a larger installer. The example `downloads.json` deliberately
+omits Chrome administrative templates so ordinary artifact updates do not overwrite the compact
+ZIP with Google's full archive. Remove `ChromeEnterpriseAdministrativeTemplates` from existing
+customer-owned copies of that manifest too; repository updates do not edit customer files.
+After merging a refresh PR, copy the updated Chrome package and notice into the customer artifact
+folder and run `Update-ImageArtifacts.ps1` to package/upload it. Customer copies are not updated
+automatically. Other connected download entries can still replace their staged packages; exported
+runtime artifacts must be inventoried separately from checked-in snapshots.
+
 ### How It Works
 
 **Image builds and standard session-host customizations use the same provisioning mechanism:**
