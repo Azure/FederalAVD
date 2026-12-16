@@ -1,60 +1,272 @@
 {
-    "schemaVersion": 1,
-    "maximumArchiveBytes": 26214400,
-    "packages": [
+  "schemaVersion": 1,
+  "maximumArchiveBytes": 26214400,
+  "packages": [
+    {
+      "path": "Configure-AVDSessionHostPolicy/AdminTemplates",
+      "sourceUrl": "https://raw.githubusercontent.com/Azure/RDS-Templates/7b32abff4132451f040b2c55d70c9c150f2989fb/wvd-templates/wvd-grouppolicy-template/AVDGPTemplate.cab",
+      "upstreamRevision": "7b32abff4132451f040b2c55d70c9c150f2989fb",
+      "acquiredOn": "2026-12-16",
+      "length": 30652.0,
+      "sha256": "ABD50C4D9639FE0F560F8FB9FA118F995F97185080ECD9EBD3C3BACEE173CE3F",
+      "license": "MIT",
+      "licenseUrl": "https://raw.githubusercontent.com/Azure/RDS-Templates/7b32abff4132451f040b2c55d70c9c150f2989fb/LICENSE",
+      "noticePath": "Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt",
+      "repackaged": true,
+      "vendorNoticePaths": [],
+      "sourceSha256": "B435A6E996F65D9F87373B2CA9AB7AC44F835569F93CB308AF012A11442350B2",
+      "layout": "EnglishAdmxV1",
+      "files": [
         {
-            "path": "Configure-AVDSessionHostPolicy/AVDGPTemplate.cab",
-            "sourceUrl": "https://raw.githubusercontent.com/Azure/RDS-Templates/7b32abff4132451f040b2c55d70c9c150f2989fb/wvd-templates/wvd-grouppolicy-template/AVDGPTemplate.cab",
-            "upstreamRevision": "7b32abff4132451f040b2c55d70c9c150f2989fb",
-            "acquiredOn": "2026-12-15",
-            "length": 122850,
-            "sha256": "B435A6E996F65D9F87373B2CA9AB7AC44F835569F93CB308AF012A11442350B2",
-            "license": "MIT",
-            "licenseUrl": "https://raw.githubusercontent.com/Azure/RDS-Templates/7b32abff4132451f040b2c55d70c9c150f2989fb/LICENSE",
-            "noticePath": "Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt",
-            "repackaged": false
+          "path": "en-us/terminalserver-avd.adml",
+          "length": 11233,
+          "sha256": "F6E6B80B4F0D57128820B435D9ABBFAF5297CAC29F610DC2F66D7A899CA2B858"
         },
         {
-            "path": "Configure-Office365Policy/AdminTemplates_x64.exe",
-            "sourceUrl": "https://download.microsoft.com/download/2/e/e/2eeec938-c014-419d-bb4b-d184871450f1/admintemplates_x64_5486-1000_en-us.exe",
-            "upstreamRevision": "5486.1000",
-            "acquiredOn": "2026-12-15",
-            "length": 13296736,
-            "sha256": "6A3D04C5A000506F4814948F4D86C31B7759BEBC526811C731DC9B18434D0328",
-            "license": "Microsoft Office supplement license; underlying Office terms apply",
-            "licenseUrl": "https://www.microsoft.com/en-us/download/details.aspx?id=49030",
-            "noticePath": "Configure-Office365Policy/AdminTemplates.LICENSE.txt",
-            "redistributionApproval": "Maintainer requested inclusion on 2026-12-15; no additional publisher rights are asserted.",
-            "repackaged": false
+          "path": "en-us/windowsapp.adml",
+          "length": 5067,
+          "sha256": "107C59CD3E658D1B69F0606B05D2185CE8D6E200FAB592F1DEAA65B310514168"
         },
         {
-            "path": "Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.cab",
-            "sourceUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/ffbfa53c-41dc-4dd1-a650-b6aeeeec9c66/MicrosoftEdgePolicyTemplates.cab",
-            "upstreamRevision": "159.0.4402.55",
-            "acquiredOn": "2026-12-15",
-            "length": 19383968,
-            "sha256": "4008A0A72046FF9ECBC7B2F4C5F52F8EEBE04C5412B9B0576840F3F21C1DC950",
-            "license": "Microsoft publisher terms; see original package and download page",
-            "licenseUrl": "https://www.microsoft.com/en-us/edge/business/download",
-            "noticePath": "Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt",
-            "redistributionApproval": "Maintainer requested inclusion on 2026-12-15; no additional publisher rights are asserted.",
-            "repackaged": false
+          "path": "terminalserver-avd.admx",
+          "length": 9198,
+          "sha256": "02664F63365FB29037C56C5999FD5EF15580E7D131EEFDD344CF095A38C68BA4"
         },
         {
-            "path": "Configure-ChromePolicy/policy_templates.zip",
-            "sourceUrl": "https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip",
-            "upstreamRevision": "159.0.8154.59",
-            "acquiredOn": "2026-12-15",
-            "sourceLength": 123568080,
-            "sourceSha256": "F81860B6FE184AF7A0BC6DCA737687726B346EFFC4FEE61663EF8D8DABC465AC",
-            "length": 2855666,
-            "sha256": "847192DBF0D7535841B377BB3450029D05F993B2944583EC66621571552050BD",
-            "license": "Google publisher terms; no separate license file supplied in the upstream ZIP",
-            "licenseUrl": "https://policies.google.com/terms",
-            "noticePath": "Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt",
-            "vendorNoticePaths": [],
-            "redistributionApproval": "Maintainer requested inclusion on 2026-12-15; no additional publisher rights are asserted.",
-            "repackaged": true
+          "path": "windowsapp.admx",
+          "length": 5154,
+          "sha256": "01562F088CDCD903BE86EE20DDA757FA13F96AD46757E109956CD843C7C39BD8"
         }
-    ]
+      ],
+      "sourceLength": 122850,
+      "redistributionApproval": "Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted."
+    },
+    {
+      "path": "Configure-Office365Policy/AdminTemplates",
+      "sourceUrl": "https://download.microsoft.com/download/cd208613-5ca8-445f-9855-5081666d124e/admintemplates_x64_5568_1000_en-us.exe",
+      "upstreamRevision": "5568.1000",
+      "acquiredOn": "2026-12-16",
+      "length": 8288388.0,
+      "sha256": "0A1C6F60D4A9653EFF765392CB9D1B0EAF53A5A8E890022C4977CF43EF25E034",
+      "license": "Microsoft publisher terms; see the download page and any supplied vendor notices",
+      "licenseUrl": "https://www.microsoft.com/en-us/download/details.aspx?id=49030",
+      "noticePath": "Configure-Office365Policy/AdminTemplates.NOTICE.txt",
+      "repackaged": true,
+      "vendorNoticePaths": [],
+      "sourceSha256": "A775828C86808BED55343C4738BED9458825D6FB7FA1948C2726E0B38DC45CFA",
+      "layout": "EnglishAdmxV1",
+      "files": [
+        {
+          "path": "access16.admx",
+          "length": 120462,
+          "sha256": "8A4F1A5DB453E86AAF217117172F2DD7C901419C5E5F7210B35F3417CDFFD9D6"
+        },
+        {
+          "path": "en-us/access16.adml",
+          "length": 130174,
+          "sha256": "BB0EA4FCA70C20BCECC7C757469E242AAFC0DC3F16C30DFCFB66C07A0C024851"
+        },
+        {
+          "path": "en-us/excel16.adml",
+          "length": 277896,
+          "sha256": "FDF98796C06A9EC99B0ABA5D483EBCFF2BC08F68EF958C68E49EB0DDCC024702"
+        },
+        {
+          "path": "en-us/lync16.adml",
+          "length": 24966,
+          "sha256": "C2D77D866AAAEFB55F04F7372CFCED3593798C07100CFC75AC3686B49EE89F78"
+        },
+        {
+          "path": "en-us/office16.adml",
+          "length": 1558892,
+          "sha256": "417050310C0149B4BC2CEE465F767F0A5669FE4529424F9CCEAF2B64AFAB31C4"
+        },
+        {
+          "path": "en-us/onent16.adml",
+          "length": 111680,
+          "sha256": "6571A28752D26AE6C733E2C1EFDAD0A7C2CAEA097AA4DB0CB21853252EB0C443"
+        },
+        {
+          "path": "en-us/outlk16.adml",
+          "length": 702756,
+          "sha256": "21C01CDB621B80BF178D121EC799F1F59AD8E7B0C2172091DE2F183DAAC5B6C7"
+        },
+        {
+          "path": "en-us/ppt16.adml",
+          "length": 234238,
+          "sha256": "67B3B8B448F46A0EB8A7C139289D50E54D412CA15E15F81BDBBD83B50BFEDFAC"
+        },
+        {
+          "path": "en-us/proj16.adml",
+          "length": 221324,
+          "sha256": "BB618C2BB710E6C4A6F3DFAAB74ED50EFDB89B86BC402B113BBF644D92D03385"
+        },
+        {
+          "path": "en-us/pub16.adml",
+          "length": 61832,
+          "sha256": "03B8E3FD3C96E75C7209498E1B136FFF3BF7864ABF9D55A1746529C2AC4A18B4"
+        },
+        {
+          "path": "en-us/teams16.adml",
+          "length": 5682,
+          "sha256": "A475FFAE4DE691F391F1562B0069BD52D5A081CB658EE9FD64B02F2970C88E28"
+        },
+        {
+          "path": "en-us/visio16.adml",
+          "length": 144564,
+          "sha256": "B32565A44FE9AF6204F0F8E037BE44206175799017DBABD5336A10A2C1FFAF8E"
+        },
+        {
+          "path": "en-us/word16.adml",
+          "length": 352162,
+          "sha256": "A146E178E95A269CC9D70C72FA5466CF6C27DBB5BF2B89DC89DFA81C1F5E53C2"
+        },
+        {
+          "path": "excel16.admx",
+          "length": 295140,
+          "sha256": "792E3CCF98ABCF63EA17DB94FBCA361BDF354FE3B57FE1A55A917580194F44B8"
+        },
+        {
+          "path": "lync16.admx",
+          "length": 35768,
+          "sha256": "6325019035DFDDFF888DA1F015B78B1B19F092BCD91332D32216478140FD58A4"
+        },
+        {
+          "path": "office16.admx",
+          "length": 1975302,
+          "sha256": "8D1992FEB234D680D3FCE83E6CE6E16EF731FCCB09A1221A62AE1E0D51D8F3C5"
+        },
+        {
+          "path": "onent16.admx",
+          "length": 130796,
+          "sha256": "CD3AC15EA9145289331DE273EB17373E89E13701C4838A046DE4977EB500349B"
+        },
+        {
+          "path": "outlk16.admx",
+          "length": 691962,
+          "sha256": "BAC9B7FA994AB45627AF3746EC394282DCA48DB882026591DC28D62FA2018BF8"
+        },
+        {
+          "path": "ppt16.admx",
+          "length": 231494,
+          "sha256": "D857BCB5E80541C72BACE16E42A5DB9A23B4BAFBDE8101A574E6882405257EF9"
+        },
+        {
+          "path": "proj16.admx",
+          "length": 284912,
+          "sha256": "5AA60DA20A19B16F45175AEDDA0D810A313BC49D31734BFB831347B29A7468AC"
+        },
+        {
+          "path": "pub16.admx",
+          "length": 64358,
+          "sha256": "B2FDAB057DEF23606BF33D57D0C7B038963E9673BA2B908DD9D73A8E4D549383"
+        },
+        {
+          "path": "teams16.admx",
+          "length": 3376,
+          "sha256": "FCB4DD6479A6F7CB32833B16A62853EDF86612C8345FCC8BC72126703D2B0287"
+        },
+        {
+          "path": "visio16.admx",
+          "length": 151902,
+          "sha256": "0CEF4F955742254EE29F0C8DA76E7F0E9ACBCD311234669E14AB77DCAF2C23E3"
+        },
+        {
+          "path": "word16.admx",
+          "length": 476750,
+          "sha256": "9E818C0EBC624CD733C5C241B89B311D2AA08899970FEF92F05C700D146A97CD"
+        }
+      ],
+      "sourceLength": 13617072,
+      "redistributionApproval": "Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted."
+    },
+    {
+      "path": "Configure-EdgePolicy/AdminTemplates",
+      "sourceUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/ffbfa53c-41dc-4dd1-a650-b6aeeeec9c66/MicrosoftEdgePolicyTemplates.cab",
+      "upstreamRevision": "159.0.4402.55",
+      "acquiredOn": "2026-12-16",
+      "length": 3294194.0,
+      "sha256": "80C0AEEF2BCB877F74D1FA8E69362DC999788E562E746E302A1F53D217E77E1F",
+      "license": "Microsoft publisher terms; see original package and download page",
+      "licenseUrl": "https://www.microsoft.com/en-us/edge/business/download",
+      "noticePath": "Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt",
+      "repackaged": true,
+      "vendorNoticePaths": [],
+      "sourceSha256": "4008A0A72046FF9ECBC7B2F4C5F52F8EEBE04C5412B9B0576840F3F21C1DC950",
+      "layout": "EnglishAdmxV1",
+      "files": [
+        {
+          "path": "en-us/msedge.adml",
+          "length": 1840752,
+          "sha256": "5D38AC4D5737EF68036F4C8859897F611F7E9F6E477EB2E7B980E3429D1ED2F0"
+        },
+        {
+          "path": "en-us/msedgeupdate.adml",
+          "length": 154902,
+          "sha256": "537FDE93D1C3AAA4082D91EB04C8D9453B91FEFF31B05B2C4E30B0059FED7242"
+        },
+        {
+          "path": "en-us/msedgewebview2.adml",
+          "length": 47282,
+          "sha256": "1FBCE02BD704790FAFD946361945737723605090A9E4E57267EC9A0866F86749"
+        },
+        {
+          "path": "msedge.admx",
+          "length": 1131936,
+          "sha256": "85008D1F63871DA8894836B5B8FC859CF75AFF9AAF09438E1B830BBA01562B4B"
+        },
+        {
+          "path": "msedgeupdate.admx",
+          "length": 96152,
+          "sha256": "E0CE554C1C524048D8324687D9C3559AB3E6A59BB21B8194334E9C998B66509A"
+        },
+        {
+          "path": "msedgewebview2.admx",
+          "length": 23170,
+          "sha256": "B2E0E0855097BED7749BD81B1E7786804F9983F136290D43BC70526418788375"
+        }
+      ],
+      "sourceLength": 19383968,
+      "redistributionApproval": "Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted."
+    },
+    {
+      "path": "Configure-ChromePolicy/AdminTemplates",
+      "sourceUrl": "https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip",
+      "upstreamRevision": "159.0.8154.108",
+      "acquiredOn": "2026-12-16",
+      "sourceLength": 123568182,
+      "sourceSha256": "2C106BFEE12BD86AF7C6A8DF7279BE878960A766A838A6518EEAC54E9E42865E",
+      "files": [
+        {
+          "path": "chrome.admx",
+          "length": 931790,
+          "sha256": "0F4A857F0A937997FEF6F7834A7502E989AB4EFF26C5AB10D5791C174B66052F"
+        },
+        {
+          "path": "en-us/chrome.adml",
+          "length": 1226700,
+          "sha256": "62499EABC03575B040E588CE0E25D4D82B36EBE2D7A3A19EA6AF216349537A5E"
+        },
+        {
+          "path": "en-us/google.adml",
+          "length": 267,
+          "sha256": "4CFE0F3717C5ECE8A10F8F974B1B9610FFEA610B8A2CDF3FCF62A337D78088ED"
+        },
+        {
+          "path": "google.admx",
+          "length": 348,
+          "sha256": "539928AD612BEDA392074652158C20428E238896360711C932CD461D1673F347"
+        }
+      ],
+      "layout": "EnglishAdmxV1",
+      "length": 2159105.0,
+      "sha256": "494BEC00C8488A2B7A0793BA25DF752B690C5D5CBABC61A27CDA8F3A31861788",
+      "license": "Google publisher terms; inspect any retained upstream notices",
+      "licenseUrl": "https://policies.google.com/terms",
+      "noticePath": "Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt",
+      "vendorNoticePaths": [],
+      "redistributionApproval": "Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted.",
+      "repackaged": true
+    }
+  ]
 }

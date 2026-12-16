@@ -1,21 +1,12 @@
 Google Chrome Windows administrative policy templates
-
-Original publisher: Google
-Version: 159.0.8154.59
-Acquired: 2026-12-15
+Version: 159.0.8154.108
 Source: https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip
-Source SHA-256: F81860B6FE184AF7A0BC6DCA737687726B346EFFC4FEE61663EF8D8DABC465AC
-Windows ZIP SHA-256: 847192DBF0D7535841B377BB3450029D05F993B2944583EC66621571552050BD
-
-Prepared by tools/New-ChromePolicyPackage.ps1. The Windows ZIP preserves all
-38 upstream Windows ADMX/ADML files, including all supplied language files,
-and the upstream VERSION file. The template file contents are unchanged.
-Other platforms, browser binaries, and general documentation are omitted.
-No separate license or notice file was present in the reviewed upstream ZIP.
-The builder retains any such files supplied by future upstream packages.
-
+Source SHA-256: 2C106BFEE12BD86AF7C6A8DF7279BE878960A766A838A6518EEAC54E9E42865E
+File manifest SHA-256: 494BEC00C8488A2B7A0793BA25DF752B690C5D5CBABC61A27CDA8F3A31861788
+Retained vendor notices:
+Windows ADMX and matching English (en-us) ADML are retained without changing file contents.
+Other languages, platforms, browser binaries, and general documentation are omitted.
+If no vendor notice is listed, the upstream ZIP supplied no separately named notice file.
 Publisher terms: https://policies.google.com/terms
-Policy documentation: https://support.google.com/chrome/a/answer/187202
-This provenance notice is not a license grant. The repository maintainer
-requested inclusion; maintainers must establish the necessary rights before
-public redistribution. Keep this notice with the prepared Windows package.
+Redistribution/repackaging approval record: Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted.
+This provenance notice and the workflow approval do not grant any additional license.

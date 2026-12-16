@@ -94,8 +94,6 @@ param (
 $ErrorActionPreference = 'Stop'
 $Script:Name = 'Configure-AVDSessionHostPolicy'
 $PolicyKey = 'Software\Policies\Microsoft\Windows NT\Terminal Services'
-$TemplateDownloadUrl = 'https://aka.ms/avdgpo'
-$TemplateCabName = 'AVDGPTemplate.cab'
 $Utf16 = [System.Text.Encoding]::Unicode
 
 function Write-Log {
@@ -135,71 +133,16 @@ function New-Log {
 }
 
 function Install-AvdAdministrativeTemplate {
-    $cabPath = Join-Path $PSScriptRoot $TemplateCabName
-    $stagedCabPresent = Test-Path -LiteralPath $cabPath -PathType Leaf
-    if (-not $stagedCabPresent) {
-        $installedValues = Get-SupportedPolicyValues -TemplateNames @('terminalserver-avd.admx')
-        $expectedValues = @(
-            'HEVCHardwareEncodePreferred', 'fEnableScreenCaptureProtect', 'fEnableWatermarking',
-            'WatermarkingQrScale', 'WatermarkingOpacity', 'WatermarkingWidthFactor',
-            'WatermarkingHeightFactor', 'WatermarkingContent', 'fEnableConnectionIntervalGraphicsData',
-            'fUseUdpPortRedirector', 'UdpRedirectorPort', 'ICEEnableClientPortRange',
-            'ICEClientPortBase', 'ICEClientPortRange', 'directUDP', 'publicUDP', 'relayUDP'
-        )
-        if (@($expectedValues | Where-Object { -not $installedValues.ContainsKey($_) }).Count -eq 0) {
-            Write-Log -Message 'Installed terminalserver-avd.admx supports the artifact settings; reusing it without a download.'
-            return
-        }
+    $templateRoot = Join-Path $PSScriptRoot 'AdminTemplates'
+    $admx = Join-Path $templateRoot 'terminalserver-avd.admx'
+    foreach ($required in @($admx, (Join-Path $templateRoot 'en-us/terminalserver-avd.adml'))) {
+        if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required staged AVD template is missing: $required" }
     }
-
-    $workRoot = Join-Path $env:TEMP "$Script:Name-$([guid]::NewGuid().ToString('N'))"
-    $zipPath = Join-Path $workRoot 'AVDGPTemplate.zip'
-    $extractPath = Join-Path $workRoot 'Template'
-    try {
-        $null = New-Item -Path $workRoot -ItemType Directory -Force
-        if ($stagedCabPresent) {
-            Write-Log -Message "Using pre-staged administrative template '$cabPath'."
-        }
-        else {
-            $cabPath = Join-Path $workRoot $TemplateCabName
-            Write-Log -Message "Downloading the Azure Virtual Desktop administrative template from '$TemplateDownloadUrl'."
-            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            Invoke-WebRequest -Uri $TemplateDownloadUrl -OutFile $cabPath -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
-        }
-        $signature = [System.IO.File]::ReadAllBytes($cabPath)[0..3]
-        if ([System.Text.Encoding]::ASCII.GetString($signature) -ne 'MSCF') {
-            throw "The administrative template payload '$cabPath' is not a valid CAB file."
-        }
-        & expand.exe $cabPath $zipPath | Out-Null
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
-            throw "Failed to extract AVDGPTemplate.zip from '$cabPath'."
-        }
-
-        Expand-Archive -LiteralPath $zipPath -DestinationPath $extractPath -Force
-        $admxSource = Join-Path $extractPath 'terminalserver-avd.admx'
-        if (-not (Test-Path -LiteralPath $admxSource -PathType Leaf)) {
-            throw "The archive '$cabPath' does not contain terminalserver-avd.admx."
-        }
-
-        $null = New-Item -Path $PolicyDefinitionsRoot -ItemType Directory -Force
-        Copy-Item -LiteralPath $admxSource -Destination (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Force
-
-        foreach ($languageFolder in Get-ChildItem -LiteralPath $extractPath -Directory) {
-            $admlSource = Join-Path $languageFolder.FullName 'terminalserver-avd.adml'
-            if (-not (Test-Path -LiteralPath $admlSource -PathType Leaf)) {
-                continue
-            }
-
-            $languageDestination = Join-Path $PolicyDefinitionsRoot $languageFolder.Name
-            $null = New-Item -Path $languageDestination -ItemType Directory -Force
-            Copy-Item -LiteralPath $admlSource -Destination (Join-Path $languageDestination 'terminalserver-avd.adml') -Force
-        }
-    }
-    finally {
-        Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
-    Write-Log -Message 'Installed the Azure Virtual Desktop administrative template.'
+    $englishRoot = Join-Path $PolicyDefinitionsRoot 'en-us'
+    $null = New-Item -Path $PolicyDefinitionsRoot,$englishRoot -ItemType Directory -Force
+    Copy-Item -LiteralPath $admx -Destination $PolicyDefinitionsRoot -Force
+    Copy-Item -LiteralPath (Join-Path $templateRoot 'en-us/terminalserver-avd.adml') -Destination $englishRoot -Force
+    Write-Log -Message 'Copied the staged Azure Virtual Desktop administrative template and English resources.'
 }
 
 function Get-SupportedPolicyValues {
@@ -489,12 +432,10 @@ New-Log
 Write-Log -Message "Starting '$PSCommandPath'."
 
 if ($InstallAdministrativeTemplate) {
-    try {
-        Install-AvdAdministrativeTemplate
-    }
-    catch {
-        Write-Log -Category Warning -Message "Could not install AVD administrative templates: $($_.Exception.Message). Using installed definitions with direct registry fallback."
-    }
+    Install-AvdAdministrativeTemplate
+}
+foreach ($required in @('terminalserver-avd.admx', 'en-us/terminalserver-avd.adml')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $PolicyDefinitionsRoot $required) -PathType Leaf)) { throw "Required installed AVD template is missing: $required" }
 }
 $script:SupportedPolicyValues = Get-SupportedPolicyValues
 $script:PolicyEntriesChanged = $false

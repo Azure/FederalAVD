@@ -651,6 +651,22 @@ function Get-RelativePolicyKeyPath {
 
 #endregion RegistryPol
 
+function Copy-EdgeAdministrativeTemplates {
+    param([string]$TemplateRoot, [string]$PolicyDefinitionsRoot)
+    foreach ($required in @('msedge.admx', 'en-us/msedge.adml')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot $required) -PathType Leaf)) { throw "Required staged Edge template is missing: $required" }
+    }
+    foreach ($template in Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx') {
+        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot "en-us/$($template.BaseName).adml") -PathType Leaf)) { throw "Missing English Edge ADML: $($template.Name)" }
+    }
+    $englishRoot = Join-Path $PolicyDefinitionsRoot 'en-us'
+    $null = New-Item -Path $PolicyDefinitionsRoot,$englishRoot -ItemType Directory -Force
+    Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $PolicyDefinitionsRoot -Force }
+    Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $englishRoot -Force }
+}
+
 #region Initialization
 [string]$Script:Name = "Configure-EdgePolicy"
 [string]$Script:TempDir = Join-Path -Path $env:Temp -ChildPath $Script:Name
@@ -662,56 +678,7 @@ Write-Log -Category Info -Message "Starting '$PSCommandPath'."
 
 Write-Log -Category Info -Message "Running Script to Configure Microsoft Edge Policies."
 $Script:EdgeAdmx = "$env:WINDIR\PolicyDefinitions\msedge.admx"
-$edgeCabs = @(Get-ChildItem -Path $PSScriptRoot -Filter '*.cab' | Sort-Object LastWriteTime -Descending)
-If ($edgeCabs.Count -gt 1) {
-    Write-Log -Category Warning -Message "Multiple CAB files found in '$PSScriptRoot'. Using newest: '$($edgeCabs[0].Name)'. Remove older files to avoid ambiguity."
-}
-$EdgeTemplatesCab = ($edgeCabs | Select-Object -First 1).FullName
-If ($null -ne $EdgeTemplatesCab) {
-    Write-Log -Category Info -Message "Bundled Edge policy CAB found: '$EdgeTemplatesCab'."
-} ElseIf (-not (Test-Path $Script:EdgeAdmx)) {
-    Write-Log -Category Info -Message "'msedge.admx' not found in PolicyDefinitions and no bundled CAB present. Attempting to download Edge policy templates."
-    try {
-        $APIUrl = "https://edgeupdates.microsoft.com/api/products?view=enterprise"
-        $EdgeUpdatesJSON = Invoke-WebRequest -Uri $APIUrl -UseBasicParsing
-        $content = $EdgeUpdatesJSON.content | ConvertFrom-Json      
-        $Edgereleases = ($content | Where-Object { $_.Product -eq 'Stable' }).releases
-        $latestrelease = $Edgereleases | Where-Object { $_.Platform -eq 'Windows' -and $_.Architecture -eq 'x64' } | Sort-Object ProductVersion | Select-Object -last 1
-        $EdgeLatestStableVersion = $latestrelease.ProductVersion
-        $policyfiles = ($content | Where-Object { $_.Product -eq 'Policy' }).releases
-        $latestPolicyFile = $policyfiles | Where-Object { $_.ProductVersion -eq $EdgeLatestStableVersion }
-        If (-not($latestPolicyFile)) {   
-            $latestpolicyfile = $policyfiles | Sort-Object ProductVersion | Select-Object -last 1
-        }  
-        $EdgeTemplatesUrl = $latestpolicyfile.artifacts.Location
-        If ($null -eq $EdgeTemplatesUrl) {
-            Write-Log -Category Warning -Message "Unable to get download Url for Edge Policy Templates."
-        } Else {
-            Write-Log -Category Info -Message "Getting download Urls for latest Edge browser and policy templates from '$APIUrl'."
-            $EdgeTemplatesCab = Get-InternetFile -Url $EdgeTemplatesUrl -OutputDirectory $Script:TempDir -Verbose
-        }
-    } catch {
-        Write-Log -Category Warning -Message "Failed to download Edge policy templates: $_. Continuing without ADMX."
-    }
-} Else {
-    Write-Log -Category Info -Message "'msedge.admx' already present in PolicyDefinitions and no bundled CAB to apply. Skipping template download."
-}
-If ($null -ne $EdgeTemplatesCab) {
-    $TemplatesDir = Join-Path -Path $Script:TempDir -ChildPath 'Templates'
-    New-Item -Path $TemplatesDir -ItemType Directory -Force | out-null
-    Write-Log -Category Info -Message "Expanding `"$EdgeTemplatesCab`" into `"$TemplatesDir`"."
-    & cmd /c extrac32 /Y /E $EdgeTemplatesCab /L "$TemplatesDir"
-    $EdgeTemplatesZip = Get-ChildItem -Path "$TemplatesDir" -Filter '*.zip' -Recurse | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    If ($null -eq $EdgeTemplatesZip) {
-        Write-Log -Category Warning -Message "No ZIP file found in '$TemplatesDir' after extracting '$EdgeTemplatesCab'. Edge policy templates will not be installed."
-    } Else {
-        $EdgeTemplatesZip = $EdgeTemplatesZip.FullName
-        Expand-Archive -Path $EdgeTemplatesZip -DestinationPath "$TemplatesDir" -force
-        Write-Log -Category Info -Message "Copy ADMX and ADML files to PolicyDefinition Folders."
-        $null = Get-ChildItem -Path "$TemplatesDir" -File -Recurse -Filter '*.admx' | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:WINDIR\PolicyDefinitions\" -Force }
-        $null = Get-ChildItem -Path "$TemplatesDir" -Directory -Recurse | Where-Object { $_.Name -eq 'en-us' } | Get-ChildItem -File -recurse -filter '*.adml' | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:WINDIR\PolicyDefinitions\en-us\" -Force }
-    }
-}
+Copy-EdgeAdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
 $Script:AdmxImported = Test-Path $Script:EdgeAdmx
 
 Write-Log -Category Info -Message "Now Configuring Edge Group Policy."

@@ -15,9 +15,29 @@ Describe 'Repository artifact snapshot refresh' {
             $null = New-Item -Path (Join-Path $fixture "customer-examples/artifacts/$folder") -ItemType Directory -Force
         }
         Copy-Item (Join-Path $repoRoot 'customer-examples/artifacts/policy-packages.json') -Destination (Join-Path $fixture 'customer-examples/artifacts')
+        $policyInventoryPath = Join-Path $fixture 'customer-examples/artifacts/policy-packages.json'
+        $policyInventory = Get-Content $policyInventoryPath -Raw | ConvertFrom-Json
+        $office = $policyInventory.packages | Where-Object path -Like 'Configure-Office365Policy/*'
+        $office.upstreamRevision = '5486.1000'
+        $office | Add-Member -NotePropertyName sourceSha256 -NotePropertyValue ('0' * 64) -Force
+        $policyInventory | ConvertTo-Json -Depth 20 | Set-Content $policyInventoryPath
         Mock Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value 'test payload' -Encoding ascii }
         Mock Get-AuthenticodeSignature {
             [pscustomobject]@{ Status = 'NotSigned'; SignerCertificate = $null }
+        }
+        Mock Start-Process {
+            $arguments = [regex]::Match([string]$ArgumentList, '^"(?<source>[^"]+)" "(?<zip>[^"]+)"$')
+            if (-not $arguments.Success) { throw 'Unexpected extraction arguments.' }
+            $name = if ($arguments.Groups['source'].Value -like '*Edge*') { 'msedge' } else { 'terminalserver-avd' }
+            $archive = [IO.Compression.ZipFile]::Open($arguments.Groups['zip'].Value, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+                foreach ($entry in @(@{ Path = "$name.admx"; Xml = '<policyDefinitions />' },@{ Path = "en-us/$name.adml"; Xml = '<policyDefinitionResources />' })) {
+                    $writer = [IO.StreamWriter]::new($archive.CreateEntry($entry.Path).Open())
+                    try { $writer.Write($entry.Xml) } finally { $writer.Dispose() }
+                }
+            }
+            finally { $archive.Dispose() }
+            [pscustomobject]@{ ExitCode = 0 }
         }
     }
 
@@ -162,34 +182,116 @@ Describe 'Repository artifact snapshot refresh' {
         Should -Invoke Get-AuthenticodeSignature -Times 0
     }
 
-    It 'updates Office together with the license extracted without executing its EXE' {
+    It 'stages only Office ADMX, English ADML and supplied notices with the <Separator> filename separator' -TestCases @(
+        @{ Separator = '_' }, @{ Separator = '-' }
+    ) {
+        param($Separator)
         Mock Invoke-WebRequest {
-            if (-not $OutFile) { return [pscustomobject]@{ Links = @(@{ href = 'https://download.microsoft.com/test/admintemplates_x64_5487-1000_en-us.exe' }) } }
+            if (-not $OutFile) {
+                $name = "admintemplates_x64_5487${Separator}1000_en-us.exe"
+                $metadata = @{ dlcDetailsView = @{ downloadFile = @(
+                    @{ name = 'admintemplates_x86_5487_1000_en-us.exe'; url = 'https://download.microsoft.com/test/admintemplates_x86_5487_1000_en-us.exe'; version = '5487.1000' },
+                    @{ name = $name; url = "https://download.microsoft.com/test/$name"; version = '5487.1000' }
+                ) } } | ConvertTo-Json -Depth 8 -Compress
+                return [pscustomobject]@{ Content = "<script>window.__DLCDetails__=$metadata</script>" }
+            }
             Set-Content $OutFile -Value 'test payload' -Encoding ascii
         }
         Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'Valid'; SignerCertificate = [pscustomobject]@{ Subject = 'O=Microsoft Corporation' } } }
-        $fakeSevenZip = Join-Path $TestDrive 'fake-sevenzip.ps1'
-        @'
-$destination = $args[2].Substring(2)
-$null = New-Item -Path $destination -ItemType Directory -Force
-Set-Content (Join-Path $destination 'license.txt') -Value 'Microsoft Office vendor license updated'
-$global:LASTEXITCODE = 0
-'@ | Set-Content -LiteralPath $fakeSevenZip -Encoding ascii
-        $global:federalAvdSevenZipTestPath = $fakeSevenZip
-        try {
-            Mock Get-Command { [pscustomobject]@{ Source = $global:federalAvdSevenZipTestPath } } -ParameterFilter { $Name -eq '7z.exe' }
-            $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office
-            $result.ChangedPackages | Should -Be 1
-            (Get-Content (Join-Path $fixture 'customer-examples/artifacts/Configure-Office365Policy/AdminTemplates.LICENSE.txt') -Raw) | Should -Match 'vendor license updated'
-            Should -Invoke Get-Command -Times 1 -ParameterFilter { $Name -eq '7z.exe' }
+        Mock Start-Process {
+            $ArgumentList | Should -Match '^/extract:"(?<destination>[^"]+)" /quiet$'
+            $destination = [regex]::Match($ArgumentList, '^/extract:"(?<destination>[^"]+)" /quiet$').Groups['destination'].Value
+            $null = New-Item -Path (Join-Path $destination 'admx/en-us'),(Join-Path $destination 'admx/fr-fr'),(Join-Path $destination 'admin') -ItemType Directory -Force
+            foreach ($name in @('office16', 'outlk16')) {
+                Set-Content (Join-Path $destination "admx/$name.admx") '<policyDefinitions />'
+                Set-Content (Join-Path $destination "admx/en-us/$name.adml") '<policyDefinitionResources />'
+            }
+            Set-Content (Join-Path $destination 'admin/setup.opax') 'Microsoft OCT fixture'
+            Set-Content (Join-Path $destination 'admx/fr-fr/office16.adml') 'Excluded French fixture'
+            Set-Content (Join-Path $destination 'admin/setup.dll') 'Excluded DLL fixture'
+            Set-Content (Join-Path $destination 'settings.xlsx') 'Excluded spreadsheet fixture'
+            Set-Content (Join-Path $destination 'vendor-notice.txt') 'Vendor notice fixture'
+            [pscustomobject]@{ ExitCode = 0 }
         }
-        finally { Remove-Variable federalAvdSevenZipTestPath -Scope Global -ErrorAction SilentlyContinue }
+        $destination = Join-Path $fixture 'customer-examples/artifacts/Configure-Office365Policy/AdminTemplates'
+        $null = New-Item -Path $destination -ItemType Directory
+        Set-Content (Join-Path $destination 'obsolete.admx') 'Old file'
+        $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office
+        $result.ChangedPackages | Should -Be 1
+        Test-Path (Join-Path $destination 'obsolete.admx') | Should -BeFalse
+        Test-Path (Join-Path $destination 'admin') | Should -BeFalse
+        Test-Path (Join-Path $destination 'admx/fr-fr') | Should -BeFalse
+        Test-Path (Join-Path $destination 'settings.xlsx') | Should -BeFalse
+        (Get-Content (Join-Path $destination 'Notices/vendor-notice.txt') -Raw) | Should -Match 'Vendor notice fixture'
+        $inventory = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
+        $office = $inventory.packages | Where-Object path -EQ 'Configure-Office365Policy/AdminTemplates'
+        $office.files.Count | Should -Be 5
+        $office.sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'
+        foreach ($entry in $office.files) { (Get-FileHash (Join-Path $destination $entry.path)).Hash | Should -Be $entry.sha256 }
+        (Get-Content (Join-Path $fixture 'customer-examples/artifacts/Configure-Office365Policy/AdminTemplates.NOTICE.txt') -Raw) | Should -Match 'does not grant additional license rights'
+        $unchanged = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office
+        $unchanged.ChangedPackages | Should -Be 0
+        Should -Invoke Start-Process -Exactly -Times 1 -ParameterFilter { $FilePath -like '*AdminTemplates_x64.exe' -and $Wait -and $PassThru }
+        Should -Invoke Invoke-WebRequest -Exactly -Times 2 -ParameterFilter { $Uri -eq 'https://www.microsoft.com/en-us/download/details.aspx?id=49030' }
+    }
+
+    It 'rejects untrusted Office payloads before self-extraction' {
+        Mock Invoke-WebRequest {
+            if (-not $OutFile) {
+                return [pscustomobject]@{ Content = '<script>window.__DLCDetails__={"dlcDetailsView":{"downloadFile":[{"name":"admintemplates_x64_5487_1000_en-us.exe","url":"https://download.microsoft.com/test/admintemplates_x64_5487_1000_en-us.exe","version":"5487.1000"}]}}</script>' }
+            }
+            Set-Content $OutFile -Value 'test payload' -Encoding ascii
+        }
+        Mock Start-Process { throw 'Untrusted packages must never execute.' }
+        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office } | Should -Throw '*not validly signed by Microsoft*'
+        Should -Invoke Start-Process -Times 0
+    }
+
+    It 'preserves the Office inventory when Microsoft self-extraction fails' {
+        Mock Invoke-WebRequest {
+            if (-not $OutFile) {
+                return [pscustomobject]@{ Content = '<script>window.__DLCDetails__={"dlcDetailsView":{"downloadFile":[{"name":"admintemplates_x64_5487_1000_en-us.exe","url":"https://download.microsoft.com/test/admintemplates_x64_5487_1000_en-us.exe","version":"5487.1000"}]}}</script>' }
+            }
+            Set-Content $OutFile -Value 'test payload' -Encoding ascii
+        }
+        Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'Valid'; SignerCertificate = [pscustomobject]@{ Subject = 'O=Microsoft Corporation' } } }
+        Mock Start-Process { [pscustomobject]@{ ExitCode = 5 } }
+        $inventory = Join-Path $fixture 'customer-examples/artifacts/policy-packages.json'
+        $before = (Get-FileHash $inventory).Hash
+        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office } | Should -Throw '*self-extraction failed with exit code 5*'
+        (Get-FileHash $inventory).Hash | Should -Be $before
+        @(Get-ChildItem (Join-Path $fixture 'customer-examples/artifacts/Configure-Office365Policy')).Count | Should -Be 0
     }
 
     It 'fails visibly instead of reusing a stale Office URL when its current link cannot be resolved' {
-        Mock Invoke-WebRequest { [pscustomobject]@{ Links = @() } }
-        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office } | Should -Throw '*Cannot resolve one current Office*'
+        Mock Invoke-WebRequest { [pscustomobject]@{ Content = '<html>No download metadata</html>' } }
+        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office } | Should -Throw '*Cannot resolve Office download metadata*'
         Should -Invoke Get-AuthenticodeSignature -Times 0
+    }
+
+    It 'rejects malformed Office metadata without evaluating page JavaScript' {
+        Mock Invoke-WebRequest { [pscustomobject]@{ Content = '<script>window.__DLCDetails__={invalid}</script>' } }
+        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office } | Should -Throw '*Cannot parse Office download metadata*'
+        Should -Invoke Get-AuthenticodeSignature -Times 0
+    }
+
+    It 'rejects Office download metadata with <Problem>' -TestCases @(
+        @{ Problem = 'an untrusted host'; HostName = 'example.invalid'; MetadataVersion = '5487.1000'; Copies = 1; Expected = '*Cannot resolve one current Office*' },
+        @{ Problem = 'duplicate x64 installers'; HostName = 'download.microsoft.com'; MetadataVersion = '5487.1000'; Copies = 2; Expected = '*Cannot resolve one current Office*' },
+        @{ Problem = 'a mismatched version'; HostName = 'download.microsoft.com'; MetadataVersion = '5488.1000'; Copies = 1; Expected = '*version does not match*' }
+    ) {
+        param($Problem, $HostName, $MetadataVersion, $Copies, $Expected)
+        Mock Invoke-WebRequest {
+            $metadata = @{ dlcDetailsView = @{ downloadFile = @(1..$Copies | ForEach-Object {
+                @{ name = 'admintemplates_x64_5487_1000_en-us.exe'; url = "https://$HostName/test/admintemplates_x64_5487_1000_en-us.exe"; version = $MetadataVersion }
+            }) } } | ConvertTo-Json -Depth 8 -Compress
+            [pscustomobject]@{ Content = "<script>window.__DLCDetails__=$metadata;</script>" }
+        }
+        $inventory = Join-Path $fixture 'customer-examples/artifacts/policy-packages.json'
+        $before = (Get-FileHash $inventory).Hash
+        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office } | Should -Throw $Expected
+        Should -Invoke Invoke-WebRequest -Times 0 -ParameterFilter { -not [string]::IsNullOrWhiteSpace($OutFile) }
+        (Get-FileHash $inventory).Hash | Should -Be $before
     }
 }
 

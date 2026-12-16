@@ -86,12 +86,14 @@ try {
     $policyChanged = $false
     foreach ($packageName in @('AVD', 'Edge', 'Office') | Where-Object { $_ -in $PackageNames }) {
         if (-not $policyInventory) { $policyInventory = Get-Content -LiteralPath $policyInventoryPath -Raw | ConvertFrom-Json }
-        $expectedPath = switch ($packageName) {
+        $legacyPath = switch ($packageName) {
             'AVD' { 'Configure-AVDSessionHostPolicy/AVDGPTemplate.cab' }
             'Edge' { 'Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.cab' }
             'Office' { 'Configure-Office365Policy/AdminTemplates_x64.exe' }
         }
-        $records = @($policyInventory.packages | Where-Object path -CEQ $expectedPath)
+        $expectedPath = "$(Split-Path $legacyPath -Parent)/AdminTemplates".Replace('\', '/')
+        $acceptedPaths = @($expectedPath, $legacyPath)
+        $records = @($policyInventory.packages | Where-Object path -CIn $acceptedPaths)
         if ($records.Count -ne 1) { throw "Expected exactly one policy inventory entry: $expectedPath" }
         $record = $records[0]
         $vendorHash = $null
@@ -118,19 +120,28 @@ try {
                 $upstreamVersion = [string]$release.ProductVersion
             }
             'Office' {
-                $page = Invoke-WebRequest -Uri 'https://www.microsoft.com/en-us/download/confirmation.aspx?id=49030' -TimeoutSec 120
-                $links = @($page.Links.href | Where-Object { $_ -match '^https://download\.microsoft\.com/.*/admintemplates_x64_\d+-\d+_en-us\.exe$' } | Select-Object -Unique)
-                if ($links.Count -ne 1) { throw 'Cannot resolve one current Office x64 template installer from the official download page.' }
-                $sourceUrl = [string]$links[0]
-                $null = $sourceUrl -match 'admintemplates_x64_(\d+)-(\d+)_en-us\.exe$'
+                $page = Invoke-WebRequest -Uri 'https://www.microsoft.com/en-us/download/details.aspx?id=49030' -TimeoutSec 120
+                $metadata = [regex]::Matches([string]$page.Content, '(?is)<script\b[^>]*>\s*window\.__DLCDetails__\s*=\s*(?<json>\{.*?\})\s*;?\s*</script>')
+                if ($metadata.Count -ne 1) { throw 'Cannot resolve Office download metadata from the official details page.' }
+                try { $details = $metadata[0].Groups['json'].Value | ConvertFrom-Json -ErrorAction Stop }
+                catch { throw 'Cannot parse Office download metadata from the official details page.' }
+                $downloads = @($details.dlcDetailsView.downloadFile | Where-Object {
+                    $_.name -match '^admintemplates_x64_\d+[-_]\d+_en-us\.exe$' -and
+                    $_.url -match ('^https://download\.microsoft\.com/.*/' + [regex]::Escape($_.name) + '$')
+                })
+                if ($downloads.Count -ne 1) { throw 'Cannot resolve one current Office x64 template installer from the official download metadata.' }
+                $sourceUrl = [string]$downloads[0].url
+                $null = $downloads[0].name -match '^admintemplates_x64_(\d+)[-_](\d+)_en-us\.exe$'
                 $upstreamVersion = "$($Matches[1]).$($Matches[2])"
+                if ($downloads[0].version -ne $upstreamVersion) { throw 'Office download metadata version does not match the installer filename.' }
             }
         }
         if ($sourceUrl -notmatch '^https://') { throw "Policy source must use HTTPS: $packageName" }
         if ($packageName -ne 'AVD' -and [version]$upstreamVersion -lt [version]$record.upstreamRevision) {
             throw "Refusing policy version downgrade: $packageName"
         }
-        $payload = Join-Path $workRoot (Split-Path $expectedPath -Leaf)
+        $payloadName = Split-Path $legacyPath -Leaf
+        $payload = Join-Path $workRoot $payloadName
         Invoke-WebRequest -Uri $sourceUrl -OutFile $payload -TimeoutSec 300
         $file = Get-Item -LiteralPath $payload
         if ($file.Length -le 0 -or $file.Length -gt [math]::Min(25MB, $policyInventory.maximumArchiveBytes)) {
@@ -144,7 +155,26 @@ try {
                 throw "Policy package is not validly signed by Microsoft: $packageName"
             }
         }
-        if ($hash -eq $record.sha256) { continue }
+        if ($hash -eq $record.sourceSha256 -and $record.layout -eq 'EnglishAdmxV1') { continue }
+        $snapshotPath = Join-Path $workRoot "$packageName-templates"
+        if ($packageName -eq 'Office') {
+            $extractRoot = Join-Path $workRoot 'Office-source'
+            $extraction = Start-Process -FilePath $payload -ArgumentList "/extract:`"$extractRoot`" /quiet" -Wait -PassThru
+            if ($extraction.ExitCode -ne 0) { throw "Office template self-extraction failed with exit code $($extraction.ExitCode)." }
+            $snapshot = & (Join-Path $PSScriptRoot 'New-PolicyTemplateSnapshot.ps1') -TemplateDirectory (Join-Path $extractRoot 'admx') -NoticeDirectory $extractRoot -OutputPath $snapshotPath -RequiredTemplates office16.admx,outlk16.admx -MaximumBytes $policyInventory.maximumArchiveBytes
+        }
+        else {
+            $zipPath = Join-Path $workRoot "$packageName.zip"
+            $extraction = Start-Process -FilePath "$env:WINDIR/System32/expand.exe" -ArgumentList "`"$payload`" `"$zipPath`"" -Wait -PassThru -NoNewWindow
+            if ($extraction.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $zipPath -PathType Leaf)) { throw "Cannot extract the $packageName policy CAB." }
+            $required = if ($packageName -eq 'AVD') { 'terminalserver-avd.admx' } else { 'msedge.admx' }
+            $snapshot = & (Join-Path $PSScriptRoot 'New-PolicyTemplateSnapshot.ps1') -SourceArchivePath $zipPath -OutputPath $snapshotPath -RequiredTemplates $required -MaximumBytes $policyInventory.maximumArchiveBytes
+        }
+        $record.path = $expectedPath
+        $record.repackaged = $true
+        foreach ($property in @{ sourceSha256 = $hash; sourceLength = $file.Length; files = $snapshot.Files; vendorNoticePaths = $snapshot.NoticePaths; layout = 'EnglishAdmxV1' }.GetEnumerator()) {
+            $record | Add-Member -NotePropertyName $property.Key -NotePropertyValue $property.Value -Force
+        }
         if ($packageName -eq 'AVD') {
             $licenseUrl = "https://raw.githubusercontent.com/Azure/RDS-Templates/$upstreamVersion/LICENSE"
             $notice = Join-Path $workRoot 'AVDGPTemplate.LICENSE.txt'
@@ -152,45 +182,39 @@ try {
             if ((Get-Content $notice -Raw) -notmatch 'MIT License') { throw 'AVD upstream license changed; manual review is required.' }
             $record.licenseUrl = $licenseUrl
         }
-        elseif ($packageName -eq 'Office') {
-            $sevenZip = Get-Command 7z.exe -ErrorAction Stop
-            $extractRoot = Join-Path $workRoot 'office-license'
-            & $sevenZip.Source x '-y' "-o$extractRoot" $payload | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the Office template license without executing the installer.' }
-            $licenses = @(Get-ChildItem -LiteralPath $extractRoot -Recurse -File |
-                Where-Object Name -Match '^(license|eula)\.(txt|rtf)$')
-            $english = @($licenses | Where-Object FullName -Match '[\\/](en-us|1033)[\\/]')
-            if ($english.Count -eq 1) { $licenses = $english }
-            if ($licenses.Count -ne 1 -or (Get-Content $licenses[0].FullName -Raw) -notmatch 'Microsoft') {
-                throw 'Cannot identify one Office vendor license; manual license review is required.'
-            }
-            $notice = $licenses[0].FullName
-        }
         else {
             $notice = Join-Path $workRoot "$packageName.NOTICE.txt"
             @("Microsoft $packageName administrative templates", "Version: $upstreamVersion", "Source: $sourceUrl",
-                "SHA-256: $hash", "Publisher terms: $($record.licenseUrl)", "Redistribution approval record: $ApprovalReference",
-                'Original package and embedded terms are retained unchanged. No additional license rights are granted.') |
+                "Source SHA-256: $hash", "File manifest SHA-256: $($snapshot.Sha256)",
+                "Publisher terms: $($record.licenseUrl)", "Redistribution approval record: $ApprovalReference",
+                'Only ADMX, matching English ADML, and supplied vendor notices are retained unchanged.',
+                'This provenance notice does not grant additional license rights.') |
                 Set-Content -LiteralPath $notice -Encoding ascii
         }
         $record.sourceUrl = $sourceUrl
         $record.upstreamRevision = $upstreamVersion
         $record.acquiredOn = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
-        $record.length = $file.Length
-        $record.sha256 = $hash
+        $record.length = $snapshot.Length
+        $record.sha256 = $snapshot.Sha256
         $record | Add-Member -NotePropertyName redistributionApproval -NotePropertyValue $ApprovalReference -Force
-        $updates.Add([pscustomobject]@{ Source = $payload; Destination = Join-Path $RepositoryRoot "customer-examples/artifacts/$expectedPath" })
+        $updates.Add([pscustomobject]@{ Source = $snapshotPath; Destination = Join-Path $RepositoryRoot "customer-examples/artifacts/$expectedPath" })
         $expectedNotice = switch ($packageName) {
             'AVD' { 'Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt' }
             'Edge' { 'Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt' }
-            'Office' { 'Configure-Office365Policy/AdminTemplates.LICENSE.txt' }
+            'Office' { 'Configure-Office365Policy/AdminTemplates.NOTICE.txt' }
         }
         if ($record.noticePath -cne $expectedNotice) { throw "Unexpected notice path: $($record.noticePath)" }
         $updates.Add([pscustomobject]@{ Source = $notice; Destination = Join-Path $RepositoryRoot "customer-examples/artifacts/$expectedNotice" })
         $changedPackages++
         $policyChanged = $true
     }
-    foreach ($update in $updates) { Copy-Item -LiteralPath $update.Source -Destination $update.Destination -Force }
+    foreach ($update in $updates) {
+        if (Test-Path -LiteralPath $update.Source -PathType Container) {
+            if (Test-Path -LiteralPath $update.Destination) { Remove-Item -LiteralPath $update.Destination -Recurse -Force }
+            Copy-Item -LiteralPath $update.Source -Destination $update.Destination -Recurse -Force
+        }
+        else { Copy-Item -LiteralPath $update.Source -Destination $update.Destination -Force }
+    }
     if ($prerequisitesChanged) { $inventory | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $inventoryPath -Encoding utf8 }
     if ($policyChanged) { $policyInventory | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $policyInventoryPath -Encoding utf8 }
     [pscustomobject]@{ ChangedPackages = $changedPackages; CheckedUtc = [DateTimeOffset]::UtcNow.ToString('o') }

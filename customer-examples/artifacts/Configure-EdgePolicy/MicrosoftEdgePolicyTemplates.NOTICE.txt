@@ -1,17 +1,9 @@
-Microsoft Edge administrative policy templates
-
-Original publisher: Microsoft
-Version: 159.0.4402.55 (matched to the Stable Windows x64 release)
-Acquired: 2026-12-15
-Package: MicrosoftEdgePolicyTemplates.cab (unchanged)
-SHA-256: 4008A0A72046FF9ECBC7B2F4C5F52F8EEBE04C5412B9B0576840F3F21C1DC950
-
-Discovery: https://edgeupdates.microsoft.com/api/products?view=enterprise
-Publisher download page: https://www.microsoft.com/en-us/edge/business/download
-Exact download URL is recorded in ../policy-packages.json.
-
-All original files remain in the CAB. No separate license or notice file was
-found in the reviewed archive. This provenance notice is not a license grant
-and does not replace the publisher's applicable terms. The repository maintainer
-requested inclusion; maintainers must establish the necessary rights before
-public redistribution. Keep this notice with the original package.
+Microsoft Edge administrative templates
+Version: 159.0.4402.55
+Source: https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/ffbfa53c-41dc-4dd1-a650-b6aeeeec9c66/MicrosoftEdgePolicyTemplates.cab
+Source SHA-256: 4008A0A72046FF9ECBC7B2F4C5F52F8EEBE04C5412B9B0576840F3F21C1DC950
+File manifest SHA-256: 80C0AEEF2BCB877F74D1FA8E69362DC999788E562E746E302A1F53D217E77E1F
+Publisher terms: https://www.microsoft.com/en-us/edge/business/download
+Redistribution approval record: Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted.
+Only ADMX, matching English ADML, and supplied vendor notices are retained unchanged.
+This provenance notice does not grant additional license rights.

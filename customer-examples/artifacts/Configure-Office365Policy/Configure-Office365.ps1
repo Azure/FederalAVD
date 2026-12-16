@@ -64,8 +64,8 @@
 .NOTES
     Must be run during image build as SYSTEM or a local administrator.
     Microsoft 365 Apps for Enterprise must be installed on the image before this script runs.
-    For air-gapped images, place the Office Administrative Templates installer EXE
-    (admintemplates_x64*.exe) in the same directory as this script to avoid internet access.
+    Copy the complete AdminTemplates folder beside this script before staging the artifact.
+    Template files are copied locally; no download or EXE extraction runs on the image VM.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
@@ -822,6 +822,24 @@ Function Invoke-WithDefaultUserHive {
     }
 }
 
+function Copy-OfficeAdministrativeTemplates {
+    param([string]$TemplateRoot, [string]$PolicyDefinitionsRoot)
+
+    foreach ($required in @('office16.admx', 'outlk16.admx', 'en-us/office16.adml', 'en-us/outlk16.adml')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot $required) -PathType Leaf)) { throw "Required staged Office template is missing: $required" }
+    }
+    foreach ($template in Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx') {
+        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot "en-us/$($template.BaseName).adml") -PathType Leaf)) { throw "Missing English Office ADML: $($template.Name)" }
+    }
+    $null = New-Item -Path $PolicyDefinitionsRoot -ItemType Directory -Force
+    $englishRoot = Join-Path $PolicyDefinitionsRoot 'en-us'
+    $null = New-Item -Path $englishRoot -ItemType Directory -Force
+    Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $PolicyDefinitionsRoot -Force }
+    Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $englishRoot -Force }
+}
+
 #region Initialization
 [string]$Script:Name = "Configure-Office365Policy"
 [string]$Script:TempDir = Join-Path -Path $env:Temp -ChildPath $Script:Name
@@ -833,35 +851,7 @@ Write-Log -category Info -message "Starting '$PSCommandPath'."
 Write-Log -category Info -message "Running Script to Configure Microsoft Office 365 Policies and registry settings."
 
 $Script:O365AdmxRequired = @("$env:WINDIR\PolicyDefinitions\office16.admx", "$env:WINDIR\PolicyDefinitions\outlk16.admx")
-$Script:O365AdmxMissing = $Script:O365AdmxRequired | Where-Object { -not (Test-Path $_) }
-$O365TemplatesExe = (Get-ChildItem -Path $PSScriptRoot -Filter '*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
-If ($null -ne $O365TemplatesExe) {
-    Write-Log -Category Info -Message "Bundled Office 365 templates EXE found: '$O365TemplatesExe'."
-}
-ElseIf ($Script:O365AdmxMissing) {
-    Write-Log -Category Info -Message "Office 365 ADMX templates not found in PolicyDefinitions ($($Script:O365AdmxMissing | Split-Path -Leaf)) and no bundled EXE present. Attempting to download."
-    try {
-        $WebsiteUrl = "https://www.microsoft.com/en-us/download/details.aspx?id=49030"
-        $SearchString = "admintemplates_x64*.exe"
-        $O365TemplatesDownloadUrl = Get-InternetUrl -WebSiteUrl $WebsiteUrl -SearchString $SearchString
-        If ($O365TemplatesDownloadUrl) {
-            $O365TemplatesExe = Get-InternetFile -Url $O365TemplatesDownloadUrl -OutputDirectory $Script:TempDir
-        }
-    } catch {
-        Write-Log -Category Warning -Message "Failed to download Office 365 policy templates: $_. Continuing without ADMX."
-    }
-}
-Else {
-    Write-Log -Category Info -Message "'office16.admx' and 'outlk16.admx' already present in PolicyDefinitions and no bundled EXE to apply. Skipping template download."
-}
-If ($null -ne $O365TemplatesExe) {
-    $DirTemplates = Join-Path -Path $Script:TempDir -ChildPath 'Office365Templates'
-    $null = New-Item -Path $DirTemplates -ItemType Directory -Force
-    $null = Start-Process -FilePath $O365TemplatesExe -ArgumentList "/extract:$DirTemplates /quiet" -Wait -PassThru
-    Write-Log -message "Copying ADMX and ADML files to PolicyDefinitions folder."
-    $null = Get-ChildItem -Path $DirTemplates -File -Recurse -Filter '*.admx' | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:WINDIR\PolicyDefinitions\" -Force }
-    $null = Get-ChildItem -Path $DirTemplates -Directory -Recurse | Where-Object { $_.Name -eq 'en-us' } | Get-ChildItem -File -recurse -filter '*.adml' | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:WINDIR\PolicyDefinitions\en-us\" -Force }
-}
+Copy-OfficeAdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
 $Script:O365AdmxMissing = $Script:O365AdmxRequired | Where-Object { -not (Test-Path $_) }
 $Script:AdmxImported = -not $Script:O365AdmxMissing
 

@@ -62,14 +62,14 @@ jobs:
           }
           if ($approval -match '[\r\n]') { throw 'The approval reference must be a single line.' }
           "PACKAGE_APPROVAL=$approval" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Build Windows-only ZIP and update provenance
+      - name: Build English Chrome template folder and update provenance
         run: |
           $ErrorActionPreference = 'Stop'
-          $result = & tools/New-ChromePolicyPackage.ps1 -OutputPath customer-examples/artifacts/Configure-ChromePolicy/policy_templates.zip
+          $result = & tools/New-ChromePolicyPackage.ps1 -OutputPath customer-examples/artifacts/Configure-ChromePolicy/AdminTemplates
           $inventoryPath = 'customer-examples/artifacts/policy-packages.json'
           $inventory = Get-Content -LiteralPath $inventoryPath -Raw | ConvertFrom-Json
-          $packagePath = 'Configure-ChromePolicy/policy_templates.zip'
-          $previous = $inventory.packages | Where-Object path -eq $packagePath
+          $packagePath = 'Configure-ChromePolicy/AdminTemplates'
+          $previous = $inventory.packages | Where-Object path -in @($packagePath, 'Configure-ChromePolicy/policy_templates.zip')
           if ($previous.sha256 -eq $result.Sha256 -and $previous.sourceSha256 -eq $result.SourceSha256) {
             Write-Host 'The upstream source and Windows-only package are unchanged.'
             return
@@ -82,26 +82,28 @@ jobs:
             acquiredOn = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
             sourceLength = $result.SourceLength
             sourceSha256 = $result.SourceSha256
+            files = $result.Files
+            layout = 'EnglishAdmxV1'
             length = $result.Length
             sha256 = $result.Sha256
-            license = 'Google publisher terms; inspect any upstream notices retained in the ZIP'
+            license = 'Google publisher terms; inspect any retained upstream notices'
             licenseUrl = 'https://policies.google.com/terms'
             noticePath = 'Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt'
             vendorNoticePaths = @($result.NoticePaths)
             redistributionApproval = $approval
             repackaged = $true
           }
-          $inventory.packages = @($inventory.packages | Where-Object path -ne $packagePath) + @($record)
+          $inventory.packages = @($inventory.packages | Where-Object path -notin @($packagePath, 'Configure-ChromePolicy/policy_templates.zip')) + @($record)
           $inventory | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $inventoryPath -Encoding utf8
           @(
             'Google Chrome Windows administrative policy templates'
             "Version: $($result.Version)"
             "Source: $($result.SourceUrl)"
             "Source SHA-256: $($result.SourceSha256)"
-            "Windows ZIP SHA-256: $($result.Sha256)"
-            "Retained vendor notices: $(@($result.NoticePaths) -join ', ')"
-            'All Windows ADMX/ADML languages and VERSION are retained without changing file contents.'
-            'Other platforms, browser binaries, and general documentation are omitted.'
+            "File manifest SHA-256: $($result.Sha256)"
+            ("Retained vendor notices: $(@($result.NoticePaths) -join ', ')").TrimEnd()
+            'Windows ADMX and matching English (en-us) ADML are retained without changing file contents.'
+            'Other languages, platforms, browser binaries, and general documentation are omitted.'
             'If no vendor notice is listed, the upstream ZIP supplied no separately named notice file.'
             'Publisher terms: https://policies.google.com/terms'
             "Redistribution/repackaging approval record: $approval"
@@ -122,7 +124,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          git add -- customer-examples/artifacts/Configure-ChromePolicy/policy_templates.zip customer-examples/artifacts/Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt customer-examples/artifacts/Configure-AVDSessionHostPolicy/AVDGPTemplate.cab customer-examples/artifacts/Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt customer-examples/artifacts/Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.cab customer-examples/artifacts/Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt customer-examples/artifacts/Configure-Office365Policy/AdminTemplates_x64.exe customer-examples/artifacts/Configure-Office365Policy/AdminTemplates.LICENSE.txt customer-examples/artifacts/policy-packages.json deployments/shared/artifacts/vc_redist.x64.exe deployments/shared/artifacts/MsRdcWebRTCSvc.msi deployments/shared/data/prerequisite-packages.json
+          git add -- customer-examples/artifacts/Configure-ChromePolicy/AdminTemplates customer-examples/artifacts/Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt customer-examples/artifacts/Configure-AVDSessionHostPolicy/AdminTemplates customer-examples/artifacts/Configure-AVDSessionHostPolicy/AVDGPTemplate.LICENSE.txt customer-examples/artifacts/Configure-EdgePolicy/AdminTemplates customer-examples/artifacts/Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt customer-examples/artifacts/Configure-Office365Policy/AdminTemplates customer-examples/artifacts/Configure-Office365Policy/AdminTemplates.NOTICE.txt customer-examples/artifacts/policy-packages.json deployments/shared/artifacts/vc_redist.x64.exe deployments/shared/artifacts/MsRdcWebRTCSvc.msi deployments/shared/data/prerequisite-packages.json
           $changes = @(git diff --cached --name-only)
           if (-not $changes.Count) { Write-Host 'No policy package changes to propose.'; exit 0 }
           $existing = @(gh pr list --state open --base $env:DEFAULT_BRANCH --search '"Update bundled artifact snapshots" in:title' --json number | ConvertFrom-Json)

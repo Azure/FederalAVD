@@ -618,6 +618,22 @@ function Get-RelativePolicyKeyPath {
 
 #endregion RegistryPol
 
+function Copy-ChromeAdministrativeTemplates {
+    param([string]$TemplateRoot, [string]$PolicyDefinitionsRoot)
+    foreach ($required in @('chrome.admx', 'google.admx', 'en-us/chrome.adml', 'en-us/google.adml')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot $required) -PathType Leaf)) { throw "Required staged Chrome template is missing: $required" }
+    }
+    foreach ($template in Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx') {
+        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot "en-us/$($template.BaseName).adml") -PathType Leaf)) { throw "Missing English Chrome ADML: $($template.Name)" }
+    }
+    $englishRoot = Join-Path $PolicyDefinitionsRoot 'en-us'
+    $null = New-Item -Path $PolicyDefinitionsRoot,$englishRoot -ItemType Directory -Force
+    Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $PolicyDefinitionsRoot -Force }
+    Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $englishRoot -Force }
+}
+
 #region Initialization
 [string]$Script:Name = "Configure-ChromePolicy"
 [string]$Script:TempDir = Join-Path -Path $env:Temp -ChildPath $Script:Name
@@ -629,43 +645,7 @@ Write-Log -Category Info -Message "Starting '$PSCommandPath'."
 
 Write-Log -Category Info -Message "Running Script to Configure Google Chrome Policies."
 $Script:ChromeAdmx = "$env:WINDIR\PolicyDefinitions\chrome.admx"
-# Google publishes a single zip (not a cab) containing ADMX/ADML for all platforms.
-# https://support.google.com/chrome/a/answer/187202
-$Script:ChromeTemplatesUrl = 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip'
-# Lookup order: 1) bundled next to this script (staged via downloads.json), 2) already
-# installed in PolicyDefinitions, 3) download from Google. If none are available, policies
-# fall back to direct registry writes further below.
-$chromeZips = @(Get-ChildItem -Path $PSScriptRoot -Filter '*.zip' | Sort-Object LastWriteTime -Descending)
-If ($chromeZips.Count -gt 1) {
-    Write-Log -Category Warning -Message "Multiple ZIP files found in '$PSScriptRoot'. Using newest: '$($chromeZips[0].Name)'. Remove older files to avoid ambiguity."
-}
-$ChromeTemplatesZip = ($chromeZips | Select-Object -First 1).FullName
-If ($null -ne $ChromeTemplatesZip) {
-    Write-Log -Category Info -Message "Bundled Chrome policy template ZIP found: '$ChromeTemplatesZip'."
-} ElseIf (Test-Path $Script:ChromeAdmx) {
-    Write-Log -Category Info -Message "'chrome.admx' already present in PolicyDefinitions and no bundled ZIP to apply. Skipping template download."
-} Else {
-    Write-Log -Category Info -Message "'chrome.admx' not found in PolicyDefinitions and no bundled ZIP present in '$PSScriptRoot'. Attempting to download Chrome policy templates from '$Script:ChromeTemplatesUrl'."
-    try {
-        $ChromeTemplatesZip = Get-InternetFile -Url $Script:ChromeTemplatesUrl -OutputDirectory $Script:TempDir -OutputFileName 'policy_templates.zip' -Verbose
-    } catch {
-        Write-Log -Category Warning -Message "Failed to download Chrome policy templates: $_. Continuing without ADMX."
-    }
-}
-If ($null -ne $ChromeTemplatesZip) {
-    $TemplatesDir = Join-Path -Path $Script:TempDir -ChildPath 'Templates'
-    New-Item -Path $TemplatesDir -ItemType Directory -Force | Out-Null
-    Write-Log -Category Info -Message "Expanding `"$ChromeTemplatesZip`" into `"$TemplatesDir`"."
-    Expand-Archive -Path $ChromeTemplatesZip -DestinationPath $TemplatesDir -Force
-    $admxSourceDir = Get-ChildItem -Path $TemplatesDir -Directory -Recurse -Filter 'admx' | Select-Object -First 1
-    If ($null -eq $admxSourceDir) {
-        Write-Log -Category Warning -Message "No 'admx' folder found under '$TemplatesDir' after extracting '$ChromeTemplatesZip'. Chrome policy templates will not be installed."
-    } Else {
-        Write-Log -Category Info -Message "Copy ADMX and ADML files to PolicyDefinition Folders."
-        $null = Get-ChildItem -Path $admxSourceDir.FullName -File -Filter '*.admx' | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:WINDIR\PolicyDefinitions\" -Force }
-        $null = Get-ChildItem -Path $admxSourceDir.FullName -Directory | Where-Object { $_.Name -eq 'en-US' } | Get-ChildItem -File -Filter '*.adml' | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:WINDIR\PolicyDefinitions\en-US\" -Force }
-    }
-}
+Copy-ChromeAdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
 $Script:AdmxImported = Test-Path $Script:ChromeAdmx
 
 Write-Log -Category Info -Message "Now Configuring Chrome Group Policy."

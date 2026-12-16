@@ -1,13 +1,10 @@
 # Configure-AVDSessionHostPolicy
 
 > **Before you start:** Copy this folder to
-> `customer/artifacts/Configure-AVDSessionHostPolicy/`, including the bundled CAB and its license
-> notice, then run `Update-ImageArtifacts.ps1`. No optional template download entry is needed
-> to use this checked-in snapshot. For a connected refresh, add the
-> `AVDAdministrativeTemplates` entry from
-> [`customer-examples/parameters/imageManagement/downloads.json`](../../../customer-examples/parameters/imageManagement/downloads.json)
-> to `customer/parameters/imageManagement/downloads.json`, then run
-> `Update-ImageArtifacts.ps1` to replace the staged CAB with the current upstream package.
+> `customer/artifacts/Configure-AVDSessionHostPolicy/`, including `AdminTemplates` and its MIT
+> notice, then run `Update-ImageArtifacts.ps1`. The artifact requires the staged templates;
+> no CAB download or extraction runs on the image VM. Remove the obsolete
+> `AVDAdministrativeTemplates` entry from older customer download manifests.
 
 Configures Azure Virtual Desktop session-host settings through Local Group Policy or direct
 HKLM registry edits without requiring LGPO.exe. The artifact covers the settings exposed by
@@ -30,33 +27,23 @@ still apply settings with higher precedence.
 
 ## Administrative template
 
-This example includes the original 122,850-byte `AVDGPTemplate.cab` from Microsoft
-Azure/RDS-Templates revision `7b32abff4132451f040b2c55d70c9c150f2989fb`, acquired on
-2026-12-15. It is not repackaged. Its SHA-256 is
-`B435A6E996F65D9F87373B2CA9AB7AC44F835569F93CB308AF012A11442350B2`.
+This example includes ready-to-copy ADMX and English ADML in [AdminTemplates](AdminTemplates/),
+extracted from the Microsoft Azure/RDS-Templates package pinned in the inventory.
 The upstream MIT notice is preserved in [AVDGPTemplate.LICENSE.txt](AVDGPTemplate.LICENSE.txt).
-See the [package inventory](../policy-packages.json) for the immutable source and license URLs,
-and the [bundling rules](../../../docs/artifacts-guide.md#bundled-policy-templates) for refresh
-and validation requirements. Keep the notice with the CAB when copying or distributing this
-artifact. The unchanged CAB also contains Windows App templates; this script installs only the
-AVD template and its languages.
+The [package inventory](../policy-packages.json) records the source CAB hash, pinned source and
+license URLs, and each retained file's length and hash. See the
+[scheduled refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) for reviewed updates.
+Only ADMX, matching English ADML, and supplied vendor notices are retained; archives and other
+languages are not bundled. Keep the MIT notice with the artifact.
 
-`InstallAdministrativeTemplate` defaults to `$true`. Template acquisition follows this order:
+`InstallAdministrativeTemplate` defaults to `$true`. It copies `AdminTemplates/terminalserver-avd.admx`
+and `AdminTemplates/en-us/terminalserver-avd.adml` into `C:\Windows\PolicyDefinitions` and its
+`en-us` subdirectory. Missing staged files fail the artifact before policy configuration.
 
-1. If `AVDGPTemplate.cab` is present beside the script, install its `terminalserver-avd.admx` and
-    included ADML languages under `C:\Windows\PolicyDefinitions`.
-2. Otherwise, reuse the installed `terminalserver-avd.admx` without downloading if its machine
-    definitions cover all AVD registry values managed by this artifact.
-3. If definitions are missing or incomplete, attempt to download the current CAB from
-    `https://aka.ms/avdgpo`, with a 30-second web-request timeout, then extract and install it.
-4. If acquisition or installation fails, log a warning and continue with installed definitions
-    and direct registry fallback for unsupported settings. Temporary download/extraction files
-    are cleaned up.
-
-Set `-InstallAdministrativeTemplate $false` to skip installation and downloads, while still using
-any supported local definitions. This avoids an unnecessary network attempt in air-gapped builds.
-The bundled CAB already makes template installation independent of internet access when the
-complete artifact folder is copied. If it is omitted, the download and fallback paths still apply.
+Set `-InstallAdministrativeTemplate $false` only when the AVD ADMX and English ADML are already
+installed. This explicit installed-template mode also fails if those files are missing.
+Neither mode downloads or extracts a package on the image VM. Policy-specific handling for
+settings absent from older or inbox templates remains separate from package availability.
 
 The expected local files are `terminalserver-avd.admx` for AVD-specific settings and
 `TerminalServer.admx` for inbox clipboard settings. The script checks actual Computer/Machine
@@ -242,37 +229,18 @@ For multiple source subnets, pass a PowerShell string array to `ManagedShortpath
 
 ## Stage the administrative template
 
-Add this entry to `customer/parameters/imageManagement/downloads.json`:
-
-```json
-"AVDAdministrativeTemplates": {
-    "Description": "Azure Virtual Desktop Group Policy administrative templates.",
-    "DownloadUrl": "https://aka.ms/avdgpo",
-    "DestinationFileName": "AVDGPTemplate.cab",
-    "DestinationFolders": [
-        "Configure-AVDSessionHostPolicy"
-    ]
-}
-```
-
-Run the artifact update from the repository root:
+Copy the complete example folder, including `AdminTemplates` and the MIT notice, into
+`customer/artifacts/Configure-AVDSessionHostPolicy/`. Run the artifact update from the repository root:
 
 ```powershell
 ./deployments/Update-ImageArtifacts.ps1 `
-    -StorageAccountResourceId '<artifactsStorageAccountResourceId>'
+    -StorageAccountResourceId '<artifactsStorageAccountResourceId>' `
+    -SkipDownloadingNewSources
 ```
 
-For a disconnected management environment, download the CAB on an internet-connected machine and
-transfer the artifact folder through your approved process:
-
-```powershell
-Invoke-WebRequest 'https://aka.ms/avdgpo' -OutFile 'AVDGPTemplate.cab'
-```
-
-Place `AVDGPTemplate.cab` beside `Configure-AVDSessionHostPolicy.ps1` before packaging. No internet
-access is then required during image build or session-host customization. Without a staged CAB or
-a complete installed AVD template, the default execution attempts a download before falling back.
-Use `-InstallAdministrativeTemplate $false` to skip that attempt in a disconnected environment.
+For disconnected management, transfer that complete artifact folder through your approved process.
+No template download manifest entry is required. Missing files fail rather than triggering a download
+or silently changing the policy-application path.
 
 ## Policy processing
 

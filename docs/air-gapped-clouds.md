@@ -699,20 +699,22 @@ do not transfer it into the high-side customer location. For example:
 | Artifact | What to pre-stage | Public source (download on a connected system) |
 | --- | --- | --- |
 | [Adobe-Acrobat-Reader-DC](../customer-examples/artifacts/Adobe-Acrobat-Reader-DC/README.md) | Full x64 installer as `AcrobatRdrDCx64.exe`, not the Store download bootstrapper | WinGet `Adobe.Acrobat.Reader.64-bit` from source `winget`, resolving to Adobe's versioned CDN installer; see the artifact README for direct download and transfer instructions |
-| [Configure-AVDSessionHostPolicy](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md) | `AVDGPTemplate.cab` | `https://aka.ms/avdgpo`; bundle it beside the script when installing the administrative template |
-| [Configure-EdgePolicy](../customer-examples/artifacts/Configure-EdgePolicy/README.md) | `MicrosoftEdgePolicyTemplates.cab` | Edge Updates API; use the README's PowerShell resolver because the API endpoint is not the CAB URL |
-| [Configure-ChromePolicy](../customer-examples/artifacts/Configure-ChromePolicy/README.md) | Chrome Enterprise ADMX/ADML ZIP | `https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip` |
-| [Configure-Office365Policy](../customer-examples/artifacts/Configure-Office365Policy/README.md) | `AdminTemplates_x64.exe` | Microsoft Download Center; use the current direct URL and PowerShell command in the README |
+| [Configure-AVDSessionHostPolicy](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and MIT notice | Already bundled from pinned Microsoft Azure/RDS-Templates source; no runtime CAB download |
+| [Configure-EdgePolicy](../customer-examples/artifacts/Configure-EdgePolicy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and provenance notice | Already bundled; reviewed refresh resolves and validates Microsoft's CAB on a connected system |
+| [Configure-ChromePolicy](../customer-examples/artifacts/Configure-ChromePolicy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and provenance notice | Already bundled, including `google.admx`; reviewed refresh selects English Windows files from Google's ZIP |
+| [Configure-Office365Policy](../customer-examples/artifacts/Configure-Office365Policy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and provenance notice | Already bundled; reviewed refresh self-extracts Microsoft's signed EXE on a connected system |
 | [Microsoft-WSL2](../customer-examples/artifacts/Microsoft-WSL2/README.md) | `WSL-x64.msi` and exactly one distribution package; Rocky Linux 9 uses `Rocky-9-WSL-Base.latest.x86_64.wsl` | Microsoft WSL GitHub release plus the selected distribution's Microsoft or Rocky Linux source; use the artifact README's exact staging and checksum instructions |
 
-The example `downloads.json` is the maintained inventory of public sources and destination
-filenames. On a connected management system, it can download and package these items
+The example `downloads.json` is the maintained inventory of optional public download sources and destination
+filenames; the four bundled policy folders need no download entries. On a connected management system, it can download and package other selected items
 automatically on low. Bundle the downloaded payload beside its artifact script before packaging,
 then transfer only the selected complete artifact ZIP, or the complete source folder. Place ZIPs
 at the high-side artifact root and source folders under their artifact names. Run
 `Update-ImageArtifacts.ps1 -CustomerDownloadsMode None` with the required storage-account parameter
-so cloud-specific base downloads still run. Each listed policy script can use its bundled template
-instead of downloading it during the image build.
+so cloud-specific base downloads still run. The four listed policy scripts only copy their bundled
+ADMX and English ADML; they never download or extract a source package on the image VM. Missing
+required files fail the artifact. See [bundled policy templates](artifacts-guide.md#bundled-policy-templates)
+for refresh and migration requirements.
 
 The other Configure policy examples do not require a separately downloaded template package:
 

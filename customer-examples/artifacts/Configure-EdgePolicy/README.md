@@ -14,71 +14,40 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 
 ## Where to get the Edge Administrative Templates
 
-This example includes the original `MicrosoftEdgePolicyTemplates.cab` for Stable 159.0.4402.55
-(18.5 MiB), unchanged from Microsoft. Copy the complete folder, including
+This example includes ready-to-copy ADMX and matching English ADML in [AdminTemplates](AdminTemplates/).
+Copy the complete folder, including
 [MicrosoftEdgePolicyTemplates.NOTICE.txt](MicrosoftEdgePolicyTemplates.NOTICE.txt), into
 `customer/artifacts/Configure-EdgePolicy/` before customization. No template download is required
-for this snapshot. The [package inventory](../policy-packages.json) records the source, version,
-byte length, SHA-256, and vendor terms. This is a fixed template snapshot, not an Edge browser
+for this snapshot. The [package inventory](../policy-packages.json) records the source CAB, version,
+source hash and length, per-file hashes, and vendor terms. This is a fixed template snapshot, not an Edge browser
 installer or a guarantee of compatibility with every installed Edge version.
 
 Microsoft publishes ADMX/ADML templates as a CAB file discovered through an API, not a static
-URL. For an optional connected refresh:
+URL. The refresh tool, not this artifact script, acquires and validates that package:
 
-- API endpoint: `https://edgeupdates.microsoft.com/api/products?view=enterprise` (the script
+- API endpoint: `https://edgeupdates.microsoft.com/api/products?view=enterprise` (the refresh tool
   queries this for the latest `Policy` release and downloads the returned CAB)
 - Manual download page: [Configure Microsoft Edge policy settings](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies)
 - Full policy reference: [Microsoft Edge Browser Policy Documentation](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies)
 
-The API endpoint returns metadata rather than the CAB itself. On an internet-connected
-Windows system, open PowerShell in the folder containing this README and
-`Configure-EdgePolicy.ps1`, then run:
+Maintainers can refresh the reviewed snapshot from the repository root on a connected Windows
+system, after establishing redistribution/repackaging rights:
 
 ```powershell
-$apiUrl = 'https://edgeupdates.microsoft.com/api/products?view=enterprise'
-$products = Invoke-RestMethod -Uri $apiUrl
-$stableVersion = ($products | Where-Object Product -eq 'Stable').releases |
-  Where-Object { $_.Platform -eq 'Windows' -and $_.Architecture -eq 'x64' } |
-  Sort-Object { [version]$_.ProductVersion } |
-  Select-Object -Last 1 -ExpandProperty ProductVersion
-$policyRelease = ($products | Where-Object Product -eq 'Policy').releases |
-  Where-Object ProductVersion -eq $stableVersion |
-  Select-Object -First 1
-if (-not $policyRelease) {
-  $policyRelease = ($products | Where-Object Product -eq 'Policy').releases |
-    Sort-Object { [version]$_.ProductVersion } |
-    Select-Object -Last 1
-}
-$downloadUrl = $policyRelease.artifacts[0].Location
-Invoke-WebRequest -Uri $downloadUrl -OutFile '.\MicrosoftEdgePolicyTemplates.cab'
+& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Edge `
+    -ApprovalReference 'Your actual redistribution/repackaging approval record'
 ```
 
-The `-OutFile` value writes `MicrosoftEdgePolicyTemplates.cab` into the current folder. Keep
-that filename and location: the policy script searches its own folder for a `*.cab` file, and
-the example `downloads.json` uses the same destination filename.
+The refresh validates Microsoft's signature and vendor SHA-256 before expanding the CAB and
+selecting only ADMX, English ADML, and supplied vendor notices. The source CAB stays in temporary
+storage. The artifact only copies local templates and fails if required files or English resources
+are missing. It never downloads or extracts templates on the image VM.
 
-This script looks for the templates in this order:
-
-1. A bundled `*.cab` file next to this script in the artifact folder (staged automatically via
-   the `EdgeEnterpriseAdministrativeTemplates` entry in
-   [downloads.json](../../parameters/imageManagement/downloads.json) - copy that file to
-   `customer/parameters/imageManagement/downloads.json` and run `Update-ImageArtifacts.ps1` to
-   pre-stage it in blob storage before an image build).
-2. An already-installed `msedge.admx` in `PolicyDefinitions`.
-3. A live query to `edgeupdates.microsoft.com` at run time.
-
-If none of the three are available, the script falls back to writing settings directly to the
-registry (no ADMX-backed Group Policy).
-
-> **Air-gapped clouds (Azure Government Secret / Top Secret):** `edgeupdates.microsoft.com` is
-> not reachable from these networks. Use the PowerShell example above to download the CAB on
-> an internet-connected system, transfer `MicrosoftEdgePolicyTemplates.cab` to the air-gapped
-> network, and place it in `customer/artifacts/Configure-EdgePolicy/` before running
-> `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. See
-> [Air-Gapped Cloud Guide](../../../docs/air-gapped-clouds.md) for the general pre-staging
-> pattern. If you skip pre-staging, the script does not fail - it silently takes the
-> [Registry-Write Fallback](#3-registry-write-fallback-no-admx-available) instead, which
-> applies the same settings without ADMX-backed Group Policy.
+For all clouds, transfer the complete artifact into `customer/artifacts/Configure-EdgePolicy/`
+and run `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. Remove old CABs and the obsolete
+`EdgeEnterpriseAdministrativeTemplates` entry from customer download manifests. See the
+[scheduled refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) and
+[Air-Gapped Cloud Guide](../../../docs/air-gapped-clouds.md).
 
 ## Parameters
 
@@ -258,27 +227,11 @@ older staged administrative templates will not display the new policy in Group P
 - Updates `gpt.ini` so the Group Policy client on deployed session hosts knows to process the Registry CSE
 - `gpupdate` is intentionally not called during image build; the GP client processes `Registry.pol` automatically at startup/logon on deployed machines
 
-### 3. Registry-Write Fallback (No ADMX Available)
+### 3. Rejects Incomplete Template Packages
 
-This is the path taken whenever no ADMX can be located - most commonly in **offline or
-air-gapped builds** where `customer/artifacts/Configure-EdgePolicy/` has no pre-staged `*.cab`
-and `edgeupdates.microsoft.com` is unreachable, but also whenever a bundled CAB is simply
-missing and `msedge.admx` isn't already installed. If no `msedge.admx` can be found or
-obtained (see [Where to get the Edge Administrative
-Templates](#where-to-get-the-edge-administrative-templates)), the script skips
-`Registry.pol` entirely and writes every setting with `Set-ItemProperty` directly to
-`HKLM:\SOFTWARE\Policies\Microsoft\Edge`. This path behaves differently from the ADMX path:
-
-- **Takes effect immediately** — no `gpupdate`, logon, or reboot needed. Edge reads its policy
-  values straight from that registry key on every launch, whether they got there via the GP
-  client processing `Registry.pol` or via a direct write.
-- **Not visible as a "Group Policy"** — `gpedit.msc`, `rsop.msc`, and `gpresult` won't show
-  these as configured policies, since `gpt.ini`/`Registry.pol` were never touched. The settings
-  are still enforced by Edge, just not through the GP client.
-- **No automatic cleanup** — if you later manage Edge with a real GPO/Intune policy targeting
-  the same values, the GPO's next refresh overwrites these registry values (no conflict). But
-  if that GPO/Intune policy is later removed, these directly-written values are **not** cleared
-  automatically the way GP-tattooed values would be, since they were never GP-managed to begin with.
+The artifact requires the staged Edge templates and matching English resources. Missing files
+terminate execution before policy configuration; an incomplete package never silently switches
+to direct registry writes.
 
 ## Policy Settings Applied
 
@@ -393,15 +346,10 @@ Log entries include:
 
 ## Offline Usage
 
-Once `msedge.admx`/`.adml` are present in `PolicyDefinitions` (or a bundled `*.cab` is staged
-next to this script), the script needs no network access at all - it writes directly to
-`Registry.pol`. If neither is present and there's no network access to
-`edgeupdates.microsoft.com` (the normal state in an air-gapped cloud without pre-staging),
-the script does not fail - it automatically takes the [Registry-Write
-Fallback](#3-registry-write-fallback-no-admx-available) and writes the same settings straight
-to the registry instead. See [Where to get the Edge Administrative
-Templates](#where-to-get-the-edge-administrative-templates) for the air-gapped pre-staging
-steps if you want the ADMX-backed path instead of the fallback.
+Transfer the complete artifact folder, including `AdminTemplates` and the provenance notice.
+The script copies those local templates and requires no network access. Already-installed
+templates alone do not replace the required artifact folder. See
+[Where to get the Edge Administrative Templates](#where-to-get-the-edge-administrative-templates).
 
 ```powershell
 .\Configure-EdgePolicy.ps1

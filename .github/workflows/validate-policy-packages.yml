@@ -8,7 +8,7 @@ on:
       - '.github/workflows/refresh-offline-artifacts.yml'
       - '.github/workflows/monitor-artifact-freshness.yml'
       - 'tools/*Artifact*.ps1'
-      - 'tools/New-ChromePolicyPackage.ps1'
+      - 'tools/*Policy*.ps1'
       - 'customer-examples/artifacts/**'
       - 'deployments/shared/artifacts/**'
       - 'deployments/shared/data/prerequisite-packages.json'
@@ -27,7 +27,7 @@ on:
       - '.github/workflows/refresh-offline-artifacts.yml'
       - '.github/workflows/monitor-artifact-freshness.yml'
       - 'tools/*Artifact*.ps1'
-      - 'tools/New-ChromePolicyPackage.ps1'
+      - 'tools/*Policy*.ps1'
       - 'customer-examples/artifacts/**'
       - 'deployments/shared/artifacts/**'
       - 'deployments/shared/data/prerequisite-packages.json'
@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
       - name: Install the repository Pester version
         run: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force
-      - name: Validate archive inventory and staged policy behavior
+      - name: Validate folder inventory and staged policy behavior
         run: |
           $ErrorActionPreference = 'Stop'
           Import-Module Pester -RequiredVersion 5.7.1

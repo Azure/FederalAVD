@@ -17,21 +17,19 @@ Chrome's registry root and policy names.
 
 ## Where to get the Chrome Administrative Templates
 
-This example includes a 2.7 MiB Windows-only `policy_templates.zip` for Chrome 159.0.8154.59,
-prepared from Google's 117.8 MiB cross-platform download. All 38 Windows ADMX/ADML files and
-their supplied languages are preserved unchanged, together with the upstream `VERSION` file.
-The runtime script still installs English ADML as before. Copy this complete folder, including
+This example includes ready-to-copy ADMX and matching English ADML in [AdminTemplates](AdminTemplates/),
+including the required `chrome.admx` and parent `google.admx` dependency. Copy this complete folder, including
 [ChromePolicyTemplates.NOTICE.txt](ChromePolicyTemplates.NOTICE.txt), into
 `customer/artifacts/Configure-ChromePolicy/` before customization; no template download is
 required for this snapshot.
 
-The [package inventory](../policy-packages.json) records separate upstream and Windows-ZIP hashes.
+The [package inventory](../policy-packages.json) records the source ZIP version, length and hash,
+plus a hash and length for every retained file.
 Use the [Chrome package refresh workflow](../../../docs/artifacts-guide.md#refresh-chrome-policy-templates)
 to prepare updates for review. It checks every Monday at 06:23 UTC using the recorded approval,
 also supports manual runs, preserves upstream notices, and opens a draft PR after tests pass.
-It never auto-merges. After merging an update, copy the refreshed package and notice into your
-customer artifact folder before packaging/uploading it. Do not commit the full cross-platform
-download into this example folder.
+It never auto-merges. After merging an update, replace the customer artifact's `AdminTemplates`
+folder and notice before packaging/uploading it. Do not stage the source ZIP on the image VM.
 
 Google publishes ADMX/ADML templates as a single ZIP (not a CAB like Edge):
 
@@ -39,48 +37,27 @@ Google publishes ADMX/ADML templates as a single ZIP (not a CAB like Edge):
 - Direct download: `https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip`
 - Full policy reference: [Chrome Enterprise policy list](https://chromeenterprise.google/policies/)
 
-On an internet-connected Windows system, open PowerShell in the folder containing this README
-and `Configure-ChromePolicy.ps1`, then run:
+Maintainers can generate a reviewed folder from the repository root on a connected system:
 
 ```powershell
-$url = 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip'
-Invoke-WebRequest -Uri $url -OutFile '.\policy_templates.zip'
+& ./tools/New-ChromePolicyPackage.ps1 `
+  -OutputPath ./customer/artifacts/Configure-ChromePolicy/AdminTemplates
 ```
 
-This optional manual command downloads Google's full archive, not the compact repository ZIP;
-use it only in your customer artifact folder, not this tracked example. The `-OutFile` value
-writes `policy_templates.zip` into the current folder, where the script searches for a `*.zip`.
-The example [downloads.json](../../parameters/imageManagement/downloads.json) intentionally has
-no Chrome template entry, preventing routine downloads from replacing the compact snapshot.
-Remove `ChromeEnterpriseAdministrativeTemplates` from older customer manifest copies as well.
-The separate Chrome browser installer entry remains available.
+The tool downloads Google's ZIP into temporary storage, validates template XML and dependencies,
+and retains only Windows ADMX, matching English ADML, and supplied vendor notices within 25 MiB.
+`VERSION` is recorded in provenance rather than deployed as an artifact file. Other languages,
+platforms, browser binaries, and general documentation are omitted. Publisher terms apply;
+maintainers must establish redistribution/repackaging rights before publication.
 
-The ZIP contains a `windows/admx/chrome.admx` and `windows/admx/google.admx` (the parent
-category Chrome's ADMX depends on) plus per-language `.adml` files under
-`windows/admx/<lang>/`. This script looks for the templates in this order:
+The artifact script only copies `AdminTemplates/*.admx` and `AdminTemplates/en-us/*.adml` into
+`PolicyDefinitions` and its `en-us` subdirectory. Missing required templates or English resources
+fail the artifact; there is no download, ZIP extraction, or missing-package fallback.
 
-1. A bundled `*.zip` file next to this script in the artifact folder. Copy this complete example
-  folder into `customer/artifacts/Configure-ChromePolicy/`, then run `Update-ImageArtifacts.ps1`
-  to package and upload it before an image build.
-2. An already-installed `chrome.admx` in `PolicyDefinitions`.
-3. A direct download from Google at run time.
-
-If none of the three are available, the script falls back to writing settings directly to
-the registry (no ADMX-backed Group Policy, same fallback behavior as `Configure-EdgePolicy.ps1`).
-To pin a specific version instead of always pulling latest, download the ZIP yourself and
-place it alongside this script in the artifact folder - the script always prefers a bundled
-`*.zip` over PolicyDefinitions or downloading.
-
-> **Air-gapped clouds (Azure Government Secret / Top Secret):** `dl.google.com` is not
-> reachable from these networks. Download `policy_templates.zip` from
-> `https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip` on an
-> internet-connected system, transfer it to the air-gapped network, and place it in
-> `customer/artifacts/Configure-ChromePolicy/` before running
-> `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. See
-> [Air-Gapped Cloud Guide](../../../docs/air-gapped-clouds.md) for the general pre-staging
-> pattern. If you skip pre-staging, the script does not fail - it silently takes the
-> [Registry-Write Fallback](#4-registry-write-fallback-no-admx-available) instead, which
-> applies the same settings without ADMX-backed Group Policy.
+For all clouds, transfer the complete artifact into `customer/artifacts/Configure-ChromePolicy/`
+and run `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. Remove old ZIPs and
+`ChromeEnterpriseAdministrativeTemplates` entries from customer manifests. The separate Chrome
+browser installer remains available. See the [Air-Gapped Cloud Guide](../../../docs/air-gapped-clouds.md).
 
 ## Parameters
 
@@ -160,11 +137,10 @@ place it alongside this script in the artifact folder - the script always prefer
 
 ## What the Script Does
 
-### 1. Locates or Downloads Chrome ADMX/ADML Templates
+### 1. Copies Staged Chrome ADMX/ADML Templates
 
-Checks for a bundled `*.zip` next to the script first, then an already-installed
-`chrome.admx` in `PolicyDefinitions`, and finally downloads the official templates ZIP from
-Google if neither is found.
+Copies the local `AdminTemplates` ADMX files and matching English ADML files into
+`PolicyDefinitions` and its `en-us` subdirectory, including the `google.admx` dependency.
 
 ### 2. Applies Policy Settings
 
@@ -177,28 +153,10 @@ Updates `gpt.ini` so the Group Policy client on deployed session hosts knows to 
 Registry CSE. `gpupdate` is intentionally not called during image build; the GP client
 processes `Registry.pol` automatically at startup/logon on deployed machines.
 
-### 4. Registry-Write Fallback (No ADMX Available)
+### 4. Rejects Incomplete Template Packages
 
-This is the path taken whenever no ADMX can be located - most commonly in **offline or
-air-gapped builds** where `customer/artifacts/Configure-ChromePolicy/` has no pre-staged
-`*.zip` and `dl.google.com` is unreachable, but also whenever a bundled ZIP is simply missing
-and `chrome.admx` isn't already installed. If no `chrome.admx` can be found or obtained (see
-[Where to get the Chrome Administrative
-Templates](#where-to-get-the-chrome-administrative-templates)), the script skips
-`Registry.pol` entirely and writes every setting with `Set-ItemProperty` directly to
-`HKLM:\SOFTWARE\Policies\Google\Chrome`. This path behaves differently from the ADMX path:
-
-- **Takes effect immediately** — no `gpupdate`, logon, or reboot needed. Chrome reads its
-  policy values straight from that registry key on every launch, whether they got there via
-  the GP client processing `Registry.pol` or via a direct write.
-- **Not visible as a "Group Policy"** — `gpedit.msc`, `rsop.msc`, and `gpresult` won't show
-  these as configured policies, since `gpt.ini`/`Registry.pol` were never touched. The settings
-  are still enforced by Chrome, just not through the GP client.
-- **No automatic cleanup** — if you later manage Chrome with a real GPO/Chrome Browser Cloud
-  Management policy targeting the same values, the next refresh overwrites these registry
-  values (no conflict). But if that management is later removed, these directly-written values
-  are **not** cleared automatically the way GP-tattooed values would be, since they were never
-  GP-managed to begin with.
+Missing required templates or English resources fail the artifact before policy configuration.
+An incomplete package never silently switches to direct registry writes.
 
 ## Registry Locations
 
@@ -250,7 +208,7 @@ Chrome and Edge are both Chromium-based, but they diverge in a few relevant plac
 | --- | --- | --- |
 | Managed search engine list | `ManagedSearchEngines` (up to 100 engines) | Not available - only a single `DefaultSearchProvider*` provider |
 | Trusted-domain warning bypass | `SmartScreenAllowListDomains` | `SafeBrowsingAllowlistDomains` |
-| ADMX source | `edgeupdates.microsoft.com` API returns a CAB containing a ZIP | Direct ZIP from `dl.google.com` |
+| Staged templates | Local `AdminTemplates` ADMX and English ADML | Local `AdminTemplates` ADMX and English ADML, including `google.admx` |
 | Registry root | `HKLM:\SOFTWARE\Policies\Microsoft\Edge` | `HKLM:\SOFTWARE\Policies\Google\Chrome` |
 
 ## Requirements
@@ -260,15 +218,10 @@ Chrome and Edge are both Chromium-based, but they diverge in a few relevant plac
 - **PowerShell:** 5.1 or higher
 - **Google Chrome:** Must be installed for policies to take effect (see the
   `Google-Chrome-Enterprise` example artifact for an install script)
-- **Network Access:** Required only if no `chrome.admx` or bundled ZIP is already present
+- **Network Access:** Not required; the complete staged artifact is required
 
 ## Offline Usage
 
-Place a copy of `policy_templates.zip` alongside this script in the artifact folder to avoid
-any network dependency during image build - the script prefers a bundled ZIP over downloading.
-If you don't stage a copy and there's no network access to `dl.google.com` (the normal state
-in an air-gapped cloud without pre-staging), the script does not fail - it automatically takes
-the [Registry-Write Fallback](#4-registry-write-fallback-no-admx-available) and writes the
-same settings straight to the registry instead. See [Where to get the Chrome Administrative
-Templates](#where-to-get-the-chrome-administrative-templates) for the air-gapped pre-staging
-steps if you want the ADMX-backed path instead of the fallback.
+Transfer the complete artifact folder, including `AdminTemplates` and its provenance notice.
+The script copies local templates and makes no network requests. Missing files fail clearly.
+See [Where to get the Chrome Administrative Templates](#where-to-get-the-chrome-administrative-templates).

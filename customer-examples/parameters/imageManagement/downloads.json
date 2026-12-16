@@ -16,14 +16,6 @@
             "Microsoft-AzCLI"
         ]
     },
-    "AVDAdministrativeTemplates": {
-        "Description": "Azure Virtual Desktop Group Policy administrative templates. Configure-AVDSessionHostPolicy.ps1 also downloads this at image build time if not pre-staged.",
-        "DownloadUrl": "https://aka.ms/avdgpo",
-        "DestinationFileName": "AVDGPTemplate.cab",
-        "DestinationFolders": [
-            "Configure-AVDSessionHostPolicy"
-        ]
-    },
     "DoDInstallRoot": {
         "Description": "DoD InstallRoot Application",
         "DownloadUrl": "https://dl.dod.cyber.mil/wp-content/uploads/pki-pke/msi/InstallRoot_5.6x64.msi",
@@ -34,18 +26,27 @@
     },
     "DoDSTIGGPOPackage": {
         "Description": "DoD STIG GPO Package - Keep it updated! Used for applying STIGs via LGPO.",
-        "DownloadUrl": "https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/U_STIG_GPO_Package_July_2026.zip",
+        "JsonApi": {
+            "Uri": "https://www.cyber.mil/webruntime/api/apex/execute?language=en-US&asGuest=true&htmlEncode=false",
+            "Method": "POST",
+            "Body": {
+                "namespace": "",
+                "classname": "@udd/01pRw0000002mOj",
+                "method": "getCyberDocumentCatalogByDownloadType",
+                "isContinuation": false,
+                "params": {
+                    "downloadType": "Group Policy Objects (GPO)"
+                },
+                "cacheable": false
+            },
+            "ItemsPath": "returnValue",
+            "UrlProperty": "DownloadLink",
+            "UrlPattern": "https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/U_STIG_GPO_Package_*.zip",
+            "DateProperty": "UploadDate"
+        },
         "DestinationFileName": "STIGs.zip",
         "DestinationFolders": [
             "DoD-STIGs"
-        ]
-    },
-    "EdgeEnterpriseAdministrativeTemplates": {
-        "Description": "Microsoft Edge Enterprise Administrative Templates. Used for Edge policy configuration via LGPO.",
-        "APIUrl": "https://edgeupdates.microsoft.com/api/products?view=enterprise",
-        "DestinationFileName": "MicrosoftEdgePolicyTemplates.cab",
-        "DestinationFolders": [
-            "Configure-EdgePolicy"
         ]
     },
     "MicrosoftEdgeEnterprise": {
@@ -148,14 +149,6 @@
         "DestinationFileName": "NotepadPlusPlus.exe",
         "DestinationFolders": [
             "Notepad-PlusPlus"
-        ]
-    },
-    "Office365AdministrativeTemplates": {
-        "Description": "Office 365 Administrative Templates. Used for Office 365 policy configuration via LGPO.",
-        "DownloadUrl": "https://download.microsoft.com/download/2/e/e/2eeec938-c014-419d-bb4b-d184871450f1/admintemplates_x64_5486-1000_en-us.exe",
-        "DestinationFileName": "AdminTemplates_x64.exe",
-        "DestinationFolders": [
-            "Configure-Office365Policy"
         ]
     },
     "PowerBIDesktop": {

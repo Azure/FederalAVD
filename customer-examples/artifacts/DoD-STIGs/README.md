@@ -12,6 +12,33 @@ This PowerShell script automates the application of Defense Information Systems 
 - Implement additional security mitigations beyond standard STIG GPOs
 - Record the applied version of each STIG for deployment evidence
 
+## Package Acquisition
+
+Copy this complete example into `customer/artifacts/DoD-STIGs/` before customization.
+The authoritative GPO source is the [Cyber Exchange GPO page](https://www.cyber.mil/stigs/gpo/).
+The `DoDSTIGGPOPackage` entry in the
+[example download manifest](../../parameters/imageManagement/downloads.json) queries its public
+JSON catalog, selects the newest GPO ZIP by publication date, and stages it as `STIGs.zip`.
+It excludes the separate Intune policy package and retains revision suffixes in the source URL.
+Add that entry and the required `LGPO` entry to your customer manifest on a connected preparation
+system. See [JSON download fields](../../../docs/update-image-artifacts.md#general-json-endpoints).
+
+To stage the inspected October 2026 revision manually instead, run from the repository root:
+
+```powershell
+Invoke-WebRequest `
+  -Uri 'https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/U_STIG_GPO_Package_October_2026%20(2).zip' `
+  -OutFile './customer/artifacts/DoD-STIGs/STIGs.zip'
+```
+
+For disconnected use, stage `STIGs.zip` and LGPO in the complete customer artifact on the connected
+side, then transfer only the approved package through your normal process. Do not transfer a
+public download manifest to high or rely on reaching the public catalog from the image VM.
+Use the [air-gapped staging workflow](../../../docs/air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
+The artifact's `STIGsUrl` parameter is its separate runtime download fallback, not this catalog
+resolver. Review and test new GPO releases before production use; catalog resolution does not
+validate their suitability or policy effects.
+
 ## Parameters
 
 ### `ApplicationsToSTIG`

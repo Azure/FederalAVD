@@ -106,6 +106,146 @@ Describe 'Artifact updater portable path initialization' {
     }
 }
 
+Describe 'Artifact updater JSON download resolution' {
+    BeforeAll {
+        $definition = $ast.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-JsonDownloadUrl'
+        }, $true)
+        . ([scriptblock]::Create($definition.Extent.Text))
+        $jsonClause = @(
+            $ast.FindAll({ param($node) $node -is [Management.Automation.Language.IfStatementAst] }, $true) |
+                ForEach-Object { $_.Clauses } |
+                Where-Object { $_.Item1.Extent.Text -eq '$null -ne $Download.JsonApi' }
+        )
+        if ($jsonClause.Count -ne 1) { throw 'Expected exactly one JsonApi download branch.' }
+        $blockText = $jsonClause[0].Item2.Extent.Text
+        $jsonDownloadBlock = [scriptblock]::Create($blockText.Substring(1, $blockText.Length - 2))
+    }
+    BeforeEach {
+        $parameters = @{
+            Uri = 'https://catalog.example/api'
+            ItemsPath = 'returnValue'
+            UrlProperty = 'DownloadLink'
+            UrlPattern = 'https://downloads.example/U_STIG_GPO_Package_*.zip'
+            DateProperty = 'UploadDate'
+        }
+        $response = [pscustomobject]@{ returnValue = @(
+            [pscustomobject]@{ DownloadLink = 'https://downloads.example/U_STIG_GPO_Package_July_2026.zip'; UploadDate = '2026-07-15' },
+            [pscustomobject]@{ DownloadLink = 'https://downloads.example/U_STIG_GPO_Package_October_2026 (2).zip'; UploadDate = '2026-11-06' },
+            [pscustomobject]@{ DownloadLink = 'https://downloads.example/U_Intune_Policy_Package_October_2026.zip'; UploadDate = '2026-12-01' }
+        ) }
+        Mock Invoke-RestMethod { $response }
+    }
+    It 'selects the newest GPO ZIP, excludes Intune, and escapes spaces' {
+        Get-JsonDownloadUrl @parameters | Should -BeExactly 'https://downloads.example/U_STIG_GPO_Package_October_2026%20(2).zip'
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Method -eq 'GET' -and $TimeoutSec -eq 60 }
+    }
+    It 'serializes a structured POST body as JSON' {
+        $parameters.Method = 'POST'
+        $parameters.Body = [pscustomobject]@{ method = 'getCatalog'; params = [pscustomobject]@{ downloadType = 'Group Policy Objects (GPO)' }; cacheable = $false }
+        Get-JsonDownloadUrl @parameters | Should -Not -BeNullOrEmpty
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'POST' -and $ContentType -eq 'application/json' -and
+            ($Body | ConvertFrom-Json).params.downloadType -eq 'Group Policy Objects (GPO)' -and
+            ($Body | ConvertFrom-Json).cacheable -eq $false
+        }
+    }
+    It 'supports a root array without date selection and deduplicates URLs' {
+        $response = @($response.returnValue[1], $response.returnValue[1])
+        $parameters.Remove('ItemsPath')
+        $parameters.Remove('DateProperty')
+        Get-JsonDownloadUrl @parameters | Should -BeExactly 'https://downloads.example/U_STIG_GPO_Package_October_2026%20(2).zip'
+    }
+    It 'supports a dotted response path' {
+        $response = [pscustomobject]@{ data = $response }
+        $parameters.ItemsPath = 'data.returnValue'
+        Get-JsonDownloadUrl @parameters | Should -Not -BeNullOrEmpty
+    }
+    It 'rejects multiple matches when no publication date is configured' {
+        $parameters.Remove('DateProperty')
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*multiple*'
+    }
+    It 'rejects different download URLs tied for the latest date' {
+        $response.returnValue[0].UploadDate = '2026-11-06'
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*multiple*'
+    }
+    It 'treats differently cased URL paths as distinct downloads' {
+        $response.returnValue[0].DownloadLink = $response.returnValue[1].DownloadLink.Replace('October', 'october')
+        $response.returnValue[0].UploadDate = $response.returnValue[1].UploadDate
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*multiple*'
+    }
+    It 'rejects missing or invalid publication dates: <Date>' -TestCases @(@{ Date = '' }, @{ Date = 'not-a-date' }) {
+        param($Date)
+        $response.returnValue[1].UploadDate = $Date
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*invalid*date*'
+    }
+    It 'fails when no GPO URL matches' {
+        $response.returnValue = @($response.returnValue[2])
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*no download URLs*'
+    }
+    It 'fails when the response shape changes' {
+        $response = [pscustomobject]@{ unexpected = @() }
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*missing ItemsPath*'
+    }
+    It 'propagates request and invalid JSON errors' {
+        Mock Invoke-RestMethod { throw 'Invalid JSON from catalog' }
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*Invalid JSON*'
+    }
+    It 'rejects a non-HTTPS catalog before requesting it' {
+        $parameters.Uri = 'http://catalog.example/api'
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*HTTPS*'
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
+    }
+    It 'rejects non-HTTPS download URLs' {
+        $parameters.UrlPattern = '*'
+        $response.returnValue = @([pscustomobject]@{ DownloadLink = 'http://downloads.example/package.zip'; UploadDate = '2026-11-06' })
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*HTTPS*'
+    }
+    It 'rejects a body on GET rather than appending query parameters' {
+        $parameters.Body = @{ key = 'value' }
+        { Get-JsonDownloadUrl @parameters } | Should -Throw '*Body requires Method POST*'
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
+    }
+    It 'routes JsonApi entries into the existing single-file download path' {
+        $Download = [pscustomobject]@{ JsonApi = [pscustomobject]$parameters; DownloadUrl = 'https://stale.example/old.zip' }
+        $SoftwareName = 'Example'
+        $DownloadUrl = $null
+        . $jsonDownloadBlock
+        $DownloadUrl | Should -BeExactly 'https://downloads.example/U_STIG_GPO_Package_October_2026%20(2).zip'
+    }
+    It 'does not fall back to a fixed URL when the JSON catalog fails' {
+        $Download = [pscustomobject]@{ JsonApi = [pscustomobject]$parameters; DownloadUrl = 'https://stale.example/old.zip' }
+        $SoftwareName = 'Example'
+        Mock Invoke-RestMethod { throw 'Catalog unavailable' }
+        { . $jsonDownloadBlock } | Should -Throw '*Catalog unavailable*'
+    }
+    It 'rejects missing <Property> configuration without an interactive prompt' -TestCases @(
+        @{ Property = 'Uri' }, @{ Property = 'UrlProperty' }, @{ Property = 'UrlPattern' }
+    ) {
+        param($Property)
+        $parameters.Remove($Property)
+        $Download = [pscustomobject]@{ JsonApi = [pscustomobject]$parameters }
+        $SoftwareName = 'Example'
+        { . $jsonDownloadBlock } | Should -Throw "*JsonApi requires '$Property'*"
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
+    }
+    It 'resolves the maintained STIG definition to the GPO package, not Intune' {
+        $manifest = Get-Content (Join-Path $repoRoot 'customer-examples/parameters/imageManagement/downloads.json') -Raw | ConvertFrom-Json
+        $Download = $manifest.DoDSTIGGPOPackage
+        $SoftwareName = 'DoDSTIGGPOPackage'
+        $response.returnValue | ForEach-Object { $_.DownloadLink = $_.DownloadLink.Replace('https://downloads.example/', 'https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/') }
+        . $jsonDownloadBlock
+        $DownloadUrl | Should -BeExactly 'https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/U_STIG_GPO_Package_October_2026%20(2).zip'
+        $Download.DestinationFileName | Should -BeExactly 'STIGs.zip'
+        $Download.DestinationFolders | Should -Contain 'DoD-STIGs'
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'POST' -and ($Body | ConvertFrom-Json).method -eq 'getCyberDocumentCatalogByDownloadType' -and
+            ($Body | ConvertFrom-Json).params.downloadType -eq 'Group Policy Objects (GPO)'
+        }
+    }
+}
+
 Describe 'Artifact updater Windows-only WinGet setup' {
     It 'leaves PATH and Windows tooling untouched on non-Windows systems' {
         $RunningOnWindows = $false

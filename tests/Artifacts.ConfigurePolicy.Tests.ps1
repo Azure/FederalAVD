@@ -11,7 +11,13 @@ Describe 'Bundled policy template packages' {
         @($inventory.packages).Count | Should -BeGreaterThan 0
         @($inventory.packages.path | Sort-Object -Unique).Count | Should -Be @($inventory.packages).Count
         foreach ($package in $inventory.packages) {
-            $package.path | Should -Match '^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+\.(cab|zip|exe)$'
+            if ($package.path -like '*/AdminTemplates') {
+                $package.repackaged | Should -BeTrue
+                $package.sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'
+                if ($package.path -ne 'Configure-ChromePolicy/AdminTemplates') { $package.sourceLength | Should -BeLessOrEqual $inventory.maximumArchiveBytes }
+                @($package.files).Count | Should -BeGreaterThan 0
+            }
+            else { $package.path | Should -Match '^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+\.(cab|zip)$' }
             $package.sourceUrl | Should -Match '^https://'
             $package.upstreamRevision | Should -Not -BeNullOrEmpty
             $package.acquiredOn | Should -Match '^\d{4}-\d{2}-\d{2}$'
@@ -23,6 +29,22 @@ Describe 'Bundled policy template packages' {
     It 'keeps every approved archive within budget and matches its reviewed bytes' {
         foreach ($package in $inventory.packages) {
             $path = Join-Path $artifactsRoot $package.path
+            if ($package.path -like '*/AdminTemplates') {
+                $package.length | Should -BeLessOrEqual $inventory.maximumArchiveBytes
+                ($package.files | Measure-Object length -Sum).Sum | Should -Be $package.length
+                $actualPaths = @(Get-ChildItem -LiteralPath $path -File -Recurse -Force | ForEach-Object { [IO.Path]::GetRelativePath($path, $_.FullName).Replace('\', '/') })
+                Compare-Object @($package.files.path) $actualPaths | Should -BeNullOrEmpty
+                foreach ($entry in $package.files) {
+                    $entry.path | Should -Not -Match '(^/|\\|(^|/)\.\.(/|$)|:)'
+                    $entry.path | Should -Match '(?i)(^[^/]+\.admx$|^en-us/[^/]+\.adml$|^Notices/.*(licen[cs]e|eula|notice|copyright|copying).*\.(txt|rtf|htm|html|pdf)$)'
+                    $file = Get-Item -LiteralPath (Join-Path $path $entry.path)
+                    $file.Length | Should -Be $entry.length
+                    (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash | Should -Be $entry.sha256
+                }
+                $manifestJson = ConvertTo-Json -InputObject @($package.files) -Depth 4 -Compress
+                [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($manifestJson))) | Should -Be $package.sha256
+                continue
+            }
             $file = Get-Item -LiteralPath $path
             $file.Length | Should -BeGreaterThan 0
             $file.Length | Should -BeLessOrEqual $inventory.maximumArchiveBytes
@@ -48,30 +70,22 @@ Describe 'Bundled policy template packages' {
         }
     }
 
-    It 'records Chrome source and output hashes and retains the required Windows layout' {
-        $chrome = @($inventory.packages | Where-Object path -eq 'Configure-ChromePolicy/policy_templates.zip')
+    It 'records Chrome source and output hashes and retains the required English template dependencies' {
+        $chrome = @($inventory.packages | Where-Object path -eq 'Configure-ChromePolicy/AdminTemplates')
         $chrome.Count | Should -Be 1
         $chrome[0].repackaged | Should -BeTrue
         $chrome[0].sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'
         $chrome[0].sourceLength | Should -BeGreaterThan 0
-        $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $artifactsRoot $chrome[0].path))
-        try {
-            foreach ($required in @('VERSION', 'windows/admx/chrome.admx', 'windows/admx/google.admx',
-                    'windows/admx/en-US/chrome.adml', 'windows/admx/en-US/google.adml')) {
-                $archive.GetEntry($required) | Should -Not -BeNullOrEmpty
-            }
-            $reader = [IO.StreamReader]::new($archive.GetEntry('VERSION').Open())
-            try { $parts = ConvertFrom-StringData -StringData $reader.ReadToEnd() } finally { $reader.Dispose() }
-            "$($parts.MAJOR).$($parts.MINOR).$($parts.BUILD).$($parts.PATCH)" | Should -Be $chrome[0].upstreamRevision
+        foreach ($required in @('chrome.admx', 'google.admx', 'en-us/chrome.adml', 'en-us/google.adml')) {
+            Test-Path -LiteralPath (Join-Path $artifactsRoot "$($chrome[0].path)/$required") | Should -BeTrue
         }
-        finally { $archive.Dispose() }
     }
 
     It 'rejects tracked archives and installer binaries outside the approved allowlist' {
         $trackedFiles = @(git -C $repoRoot ls-files -- customer-examples/artifacts)
         $LASTEXITCODE | Should -Be 0
         $allowedPaths = @($inventory.packages | ForEach-Object { "customer-examples/artifacts/$($_.path)" })
-        foreach ($path in $trackedFiles | Where-Object { [IO.Path]::GetExtension($_) -in @('.cab', '.zip', '.exe', '.msi', '.msix', '.msixbundle', '.appx', '.appxbundle', '.7z') }) {
+        foreach ($path in $trackedFiles | Where-Object { [IO.Path]::GetExtension($_) -in @('.cab', '.zip', '.exe', '.dll', '.msi', '.msix', '.msixbundle', '.appx', '.appxbundle', '.7z') -and (Test-Path -LiteralPath (Join-Path $repoRoot $_)) }) {
             $path | Should -BeIn $allowedPaths
         }
     }
@@ -148,6 +162,60 @@ Describe 'Bundled artifact refresh automation' {
     }
 }
 
+Describe 'English-only policy template folder builder' {
+    BeforeAll {
+        $folderBuilder = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools/New-PolicyTemplateSnapshot.ps1'
+    }
+    BeforeEach {
+        $source = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $destination = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path "$source/en-us","$source/fr-fr" -ItemType Directory -Force
+        foreach ($name in @('chrome', 'google')) {
+            Set-Content "$source/$name.admx" '<policyDefinitions />'
+            Set-Content "$source/en-us/$name.adml" '<policyDefinitionResources />'
+            Set-Content "$source/fr-fr/$name.adml" 'Other language'
+        }
+        Set-Content "$source/LICENSE.txt" 'Vendor license fixture'
+        Set-Content "$source/LICENSE.exe" 'Not a notice document'
+        Set-Content "$source/setup.dll" 'Not a policy template'
+    }
+    It 'keeps templates, English resources and vendor notices with deterministic file hashes' {
+        $first = & $folderBuilder -TemplateDirectory $source -OutputPath $destination -RequiredTemplates chrome.admx,google.admx
+        $first.FileCount | Should -Be 5
+        Test-Path "$destination/en-us/chrome.adml" | Should -BeTrue
+        Test-Path "$destination/fr-fr" | Should -BeFalse
+        Test-Path "$destination/setup.dll" | Should -BeFalse
+        Test-Path "$destination/Notices/LICENSE.exe" | Should -BeFalse
+        (Get-Content "$destination/Notices/LICENSE.txt" -Raw) | Should -Match 'Vendor license fixture'
+        $second = & $folderBuilder -TemplateDirectory $source -OutputPath $destination -RequiredTemplates chrome.admx,google.admx
+        $second.Sha256 | Should -Be $first.Sha256
+    }
+    It 'rejects missing English dependencies without replacing an approved folder' {
+        $null = New-Item $destination -ItemType Directory
+        Set-Content "$destination/approved.txt" 'Previous snapshot'
+        Remove-Item "$source/en-us/google.adml"
+        { & $folderBuilder -TemplateDirectory $source -OutputPath $destination } | Should -Throw '*Missing matching English ADML*'
+        (Get-Content "$destination/approved.txt" -Raw) | Should -Match 'Previous snapshot'
+    }
+    It 'rejects malformed template XML' {
+        Set-Content "$source/chrome.admx" '<broken'
+        { & $folderBuilder -TemplateDirectory $source -OutputPath $destination } | Should -Throw
+        Test-Path $destination | Should -BeFalse
+    }
+    It 'reads ZIP sources without retaining other languages or binaries' {
+        $archive = Join-Path $TestDrive "$([guid]::NewGuid()).zip"
+        [IO.Compression.ZipFile]::CreateFromDirectory($source, $archive)
+        $result = & $folderBuilder -SourceArchivePath $archive -OutputPath $destination -RequiredTemplates chrome.admx,google.admx
+        $result.FileCount | Should -Be 5
+        Test-Path "$destination/en-us/google.adml" | Should -BeTrue
+        Test-Path "$destination/fr-fr" | Should -BeFalse
+    }
+    It 'enforces the selected file size budget' {
+        { & $folderBuilder -TemplateDirectory $source -OutputPath $destination -MaximumBytes 1 } | Should -Throw '*package limit*'
+        Test-Path $destination | Should -BeFalse
+    }
+}
+
 Describe 'Chrome Windows-only policy package builder' {
     BeforeAll {
         $builder = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools\New-ChromePolicyPackage.ps1'
@@ -187,19 +255,15 @@ Describe 'Chrome Windows-only policy package builder' {
         $result = & $builder -SourceArchivePath $source -OutputPath $output
         $result.Version | Should -Be '159.0.8154.59'
         $result.SourceSha256 | Should -Be (Get-FileHash $source).Hash
-        $result.Sha256 | Should -Be (Get-FileHash $output).Hash
-        $result.FileCount | Should -Be 7
-        $archive = [IO.Compression.ZipFile]::OpenRead($output)
-        try {
-            $archive.Entries.FullName | Should -Contain 'windows/admx/google.admx'
-            $archive.Entries.FullName | Should -Contain 'windows/admx/en-US/google.adml'
-            $archive.Entries.FullName | Should -Contain 'windows/admx/fr-FR/chrome.adml'
-            $archive.Entries.FullName | Should -Contain 'LICENSE.txt'
-            $archive.Entries.FullName | Should -Not -Contain 'mac/policy.plist'
-            $archive.Entries.FullName | Should -Not -Contain 'windows/browser.exe'
-            $archive.Entries.FullName | Should -Not -Contain 'LICENSE.exe'
-        }
-        finally { $archive.Dispose() }
+        $result.FileCount | Should -Be 5
+        $result.Files.path | Should -Contain 'google.admx'
+        $result.Files.path | Should -Contain 'en-us/google.adml'
+        $result.Files.path | Should -Not -Contain 'windows/admx/fr-FR/chrome.adml'
+        $result.Files.path | Should -Contain 'Notices/LICENSE.txt'
+        $result.Files.path | Should -Not -Contain 'mac/policy.plist'
+        $result.Files.path | Should -Not -Contain 'windows/browser.exe'
+        $result.Files.path | Should -Not -Contain 'LICENSE.exe'
+        foreach ($entry in $result.Files) { (Get-FileHash (Join-Path $output $entry.path)).Hash | Should -Be $entry.sha256 }
     }
 
     It 'produces deterministic packages from the same upstream archive' {
@@ -212,20 +276,22 @@ Describe 'Chrome Windows-only policy package builder' {
     It 'rejects missing dependencies without overwriting an approved output' {
         $source = New-ChromeSourceArchive -OmitGoogle
         $output = Join-Path $TestDrive 'approved.zip'
-        Set-Content -LiteralPath $output -Value 'approved package'
+        $null = New-Item -Path $output -ItemType Directory
+        Set-Content -LiteralPath (Join-Path $output 'approved.txt') -Value 'approved package'
         { & $builder -SourceArchivePath $source -OutputPath $output } | Should -Throw '*dependency is missing*'
-        (Get-Content $output -Raw).Trim() | Should -Be 'approved package'
+        (Get-Content (Join-Path $output 'approved.txt') -Raw).Trim() | Should -Be 'approved package'
     }
 
     It 'rejects oversized output without overwriting an approved package' {
         $source = New-ChromeSourceArchive
         $output = Join-Path $TestDrive 'size-approved.zip'
-        Set-Content -LiteralPath $output -Value 'approved package'
+        $null = New-Item -Path $output -ItemType Directory
+        Set-Content -LiteralPath (Join-Path $output 'approved.txt') -Value 'approved package'
         Mock Get-Item { [pscustomobject]@{ Length = 26MB } } -ParameterFilter {
-            $LiteralPath -like '*FederalAVD-ChromePolicy-*policy_templates.zip'
+            $LiteralPath -like '*FederalAVD-PolicySource-*chrome.admx'
         }
         { & $builder -SourceArchivePath $source -OutputPath $output } | Should -Throw '*25 MiB*'
-        (Get-Content $output -Raw).Trim() | Should -Be 'approved package'
+        (Get-Content (Join-Path $output 'approved.txt') -Raw).Trim() | Should -Be 'approved package'
     }
 
     It 'rejects malformed template XML' {
@@ -236,6 +302,80 @@ Describe 'Chrome Windows-only policy package builder' {
     It 'rejects traversal paths in the upstream archive' {
         $source = New-ChromeSourceArchive -UnsafePath
         { & $builder -SourceArchivePath $source -OutputPath (Join-Path $TestDrive 'unsafe.zip') } | Should -Throw '*Unsafe upstream archive path*'
+    }
+}
+
+Describe 'Office pre-extracted templates' {
+    BeforeAll {
+        $artifactPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'customer-examples/artifacts/Configure-Office365Policy/Configure-Office365.ps1'
+        $artifactText = Get-Content -LiteralPath $artifactPath -Raw
+        $parseErrors = $null
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($artifactPath, [ref]$null, [ref]$parseErrors)
+        if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
+        $definition = $artifactAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Copy-OfficeAdministrativeTemplates' }, $true)
+        . ([scriptblock]::Create($definition.Extent.Text))
+        function Write-Log { param($Category, $Message) }
+    }
+
+    It 'copies ADMX and English ADML from the staged tree without copying other content' {
+        $source = Join-Path $TestDrive 'AdminTemplates'
+        $destination = Join-Path $TestDrive 'PolicyDefinitions'
+        $null = New-Item -Path "$source/en-us","$source/fr-fr" -ItemType Directory -Force
+        Set-Content "$source/office16.admx" '<policyDefinitions />'
+        Set-Content "$source/outlk16.admx" '<policyDefinitions />'
+        Set-Content "$source/en-us/office16.adml" '<policyDefinitionResources />'
+        Set-Content "$source/en-us/outlk16.adml" '<policyDefinitionResources />'
+        Set-Content "$source/fr-fr/office16.adml" 'French fixture'
+        Set-Content "$source/vendor-notice.txt" 'Microsoft fixture'
+        Copy-OfficeAdministrativeTemplates -TemplateRoot $source -PolicyDefinitionsRoot $destination
+        (Get-Content "$destination/office16.admx" -Raw).Trim() | Should -Be '<policyDefinitions />'
+        Test-Path "$destination/outlk16.admx" | Should -BeTrue
+        Test-Path "$destination/en-us/office16.adml" | Should -BeTrue
+        Test-Path "$destination/fr-fr" | Should -BeFalse
+        Test-Path "$destination/vendor-notice.txt" | Should -BeFalse
+    }
+
+    It 'fails before copying when the staged tree is absent' {
+        $destination = Join-Path $TestDrive 'no-staged-templates'
+        { Copy-OfficeAdministrativeTemplates -TemplateRoot (Join-Path $TestDrive 'missing') -PolicyDefinitionsRoot $destination } | Should -Throw '*Required staged Office template is missing*'
+        Test-Path $destination | Should -BeFalse
+    }
+
+    It 'does not download or self-extract templates at image-build runtime' {
+        $initialization = $artifactText.Substring($artifactText.IndexOf('#region Initialization'))
+        $initialization | Should -Match "Join-Path \`$PSScriptRoot 'AdminTemplates'"
+        $initialization | Should -Not -Match 'Start-Process|Get-InternetUrl|Get-InternetFile|/extract:'
+    }
+}
+
+Describe 'Browser staged template copying' {
+    BeforeAll {
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        foreach ($browser in @('Edge', 'Chrome')) {
+            $path = Join-Path $repoRoot "customer-examples/artifacts/Configure-${browser}Policy/Configure-${browser}Policy.ps1"
+            $errors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+            $functionName = "Copy-${browser}AdministrativeTemplates"
+            $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName }, $true)
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+    }
+    It 'copies the actual staged <Browser> templates and English resources' -TestCases @(@{ Browser = 'Edge'; Template = 'msedge' }, @{ Browser = 'Chrome'; Template = 'chrome' }) {
+        param($Browser, $Template)
+        $source = Join-Path $repoRoot "customer-examples/artifacts/Configure-${Browser}Policy/AdminTemplates"
+        $destination = Join-Path $TestDrive "$Browser-installed"
+        & "Copy-${Browser}AdministrativeTemplates" -TemplateRoot $source -PolicyDefinitionsRoot $destination
+        Test-Path "$destination/$Template.admx" | Should -BeTrue
+        Test-Path "$destination/en-us/$Template.adml" | Should -BeTrue
+        @(Get-ChildItem $destination -Directory).Name | Should -Be 'en-us'
+        Test-Path "$destination/Notices" | Should -BeFalse
+    }
+    It 'fails before copying when the <Browser> template folder is absent' -TestCases @(@{ Browser = 'Edge' }, @{ Browser = 'Chrome' }) {
+        param($Browser)
+        $destination = Join-Path $TestDrive "$Browser-incomplete"
+        { & "Copy-${Browser}AdministrativeTemplates" -TemplateRoot (Join-Path $TestDrive 'missing') -PolicyDefinitionsRoot $destination } | Should -Throw '*Required staged*template is missing*'
+        Test-Path $destination | Should -BeFalse
     }
 }
 
@@ -347,17 +487,14 @@ Describe 'AVD administrative template routing' {
         }
     }
 
-    It 'attempts a bounded download and falls back when the CAB and installed templates are absent' {
-        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AVDGPTemplate.cab' }
+    It 'fails without configuring policies when the staged AVD templates are absent' {
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
         $previousSuppressFileLog = $env:SUPPRESS_FILELOG
         try {
             $env:SUPPRESS_FILELOG = '1'
-            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot (Join-Path $TestDrive 'MissingCabGroupPolicy') -ShortpathDirect Disabled
-            Should -Invoke Invoke-WebRequest -Exactly -Times 1 -ParameterFilter {
-                $Uri -eq 'https://aka.ms/avdgpo' -and $TimeoutSec -eq 30
-            }
-            Should -Invoke Write-Log -Times 1 -ParameterFilter { $Category -eq 'Warning' -and $Message -like 'Could not install AVD administrative templates*' }
-            Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'directUDP' -and $Value -eq 2 }
+            { & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot (Join-Path $TestDrive 'MissingCabGroupPolicy') -ShortpathDirect Disabled } | Should -Throw '*Required staged AVD template is missing*'
+            Should -Invoke Invoke-WebRequest -Exactly -Times 0
+            Should -Invoke New-ItemProperty -Exactly -Times 0
         }
         finally {
             $env:SUPPRESS_FILELOG = $previousSuppressFileLog
@@ -370,10 +507,10 @@ Describe 'AVD administrative template routing' {
             $env:SUPPRESS_FILELOG = '1'
             Mock Get-NetFirewallRule { throw 'Unexpected firewall access' }
             $groupPolicyPath = Join-Path $TestDrive 'NoTemplateGroupPolicy'
-            & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
+            { & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled } | Should -Throw '*Required installed AVD template is missing*'
             Test-Path -LiteralPath (Join-Path $groupPolicyPath 'Machine\Registry.pol') | Should -BeFalse
             Test-Path -LiteralPath (Join-Path $groupPolicyPath 'gpt.ini') | Should -BeFalse
-            Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'directUDP' -and $Value -eq 2 }
+            Should -Invoke New-ItemProperty -Exactly -Times 0
             Should -Invoke Get-NetFirewallRule -Exactly -Times 0
             Should -Invoke Invoke-WebRequest -Exactly -Times 0
         }
@@ -394,12 +531,14 @@ Describe 'AVD administrative template routing' {
             '<policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="{0}"><enabledValue><decimal value="1" /></enabledValue></policy>' -f $name
         }
         Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value ("<policyDefinitions><policies>$($policies -join '')</policies></policyDefinitions>")
-        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AVDGPTemplate.cab' }
+        $null = New-Item -Path (Join-Path $PolicyDefinitionsRoot 'en-us') -ItemType Directory -Force
+        Set-Content (Join-Path $PolicyDefinitionsRoot 'en-us/terminalserver-avd.adml') '<policyDefinitionResources />'
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
         $previousSuppressFileLog = $env:SUPPRESS_FILELOG
         try {
             $env:SUPPRESS_FILELOG = '1'
             $groupPolicyPath = Join-Path $TestDrive 'SupportedGroupPolicy'
-            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
+            & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
             $writtenEntries = Read-PolicyEntries -Path (Join-Path $groupPolicyPath 'Machine\Registry.pol')
             $entry = @($writtenEntries | Where-Object Name -eq 'directUDP')
             $entry.Count | Should -Be 1
@@ -412,19 +551,21 @@ Describe 'AVD administrative template routing' {
         }
     }
 
-    It 'keeps supported local GPO edits when downloading an update to an older template fails' {
+    It 'keeps supported local GPO edits with an older installed template and no staged update' {
         $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="directUDP"><enabledValue><decimal value="1" /></enabledValue></policy></policies></policyDefinitions>'
         Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value $template
-        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AVDGPTemplate.cab' }
+        $null = New-Item -Path (Join-Path $PolicyDefinitionsRoot 'en-us') -ItemType Directory -Force
+        Set-Content (Join-Path $PolicyDefinitionsRoot 'en-us/terminalserver-avd.adml') '<policyDefinitionResources />'
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
         $previousSuppressFileLog = $env:SUPPRESS_FILELOG
         try {
             $env:SUPPRESS_FILELOG = '1'
             $groupPolicyPath = Join-Path $TestDrive 'OlderTemplateGroupPolicy'
-            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled -ShortpathRelay Disabled
+            & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled -ShortpathRelay Disabled
             $writtenEntries = Read-PolicyEntries -Path (Join-Path $groupPolicyPath 'Machine\Registry.pol')
             @($writtenEntries | Where-Object Name -eq 'directUDP').Count | Should -Be 1
             @($writtenEntries | Where-Object Name -eq 'relayUDP').Count | Should -Be 0
-            Should -Invoke Invoke-WebRequest -Exactly -Times 1
+            Should -Invoke Invoke-WebRequest -Exactly -Times 0
             Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'relayUDP' -and $Value -eq 2 }
         }
         finally {
@@ -432,7 +573,7 @@ Describe 'AVD administrative template routing' {
         }
     }
 
-    It 'installs the bundled CAB and writes supported GPO settings without downloading' {
+    It 'copies the staged AVD templates and writes supported GPO settings without downloading' {
         $previousSuppressFileLog = $env:SUPPRESS_FILELOG
         try {
             $env:SUPPRESS_FILELOG = '1'

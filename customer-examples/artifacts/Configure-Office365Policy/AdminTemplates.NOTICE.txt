@@ -1,0 +1,9 @@
+Microsoft Office administrative templates
+Version: 5568.1000
+Source: https://download.microsoft.com/download/cd208613-5ca8-445f-9855-5081666d124e/admintemplates_x64_5568_1000_en-us.exe
+Source SHA-256: A775828C86808BED55343C4738BED9458825D6FB7FA1948C2726E0B38DC45CFA
+File manifest SHA-256: 0A1C6F60D4A9653EFF765392CB9D1B0EAF53A5A8E890022C4977CF43EF25E034
+Publisher terms: https://www.microsoft.com/en-us/download/details.aspx?id=49030
+Redistribution approval record: Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted.
+Only ADMX, matching English ADML, and supplied vendor notices are retained unchanged.
+This provenance notice does not grant additional license rights.

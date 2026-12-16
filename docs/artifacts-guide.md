@@ -79,7 +79,9 @@ Small administrative-template packages may be tracked with their owning example 
 support reproducible, offline policy configuration. This policy exception does not cover application
 installers, security-tool executables, generated artifact ZIPs, or customer content; the two
 [Teams prerequisite snapshots](#bundled-teams-prerequisites) have a separate explicit exception.
-The Office administrative-template self-extracting EXE is a policy package, not an Office installer.
+AVD, Edge, Chrome, and Office are staged as ready-to-copy `AdminTemplates` folders, not CAB,
+ZIP, or self-extracting EXE files. Only ADMX, matching English (`en-us`) ADML, and supplied
+vendor notices are retained. The source archives are used only during connected refreshes.
 
 - Limit each approved policy package to 25 MiB. Keep larger vendor packages outside Git.
 - Record the authoritative source, upstream version or revision, acquisition date, byte length,
@@ -89,9 +91,10 @@ The Office administrative-template self-extracting EXE is a policy package, not 
    redistribution rights. Maintainers must establish those rights before public publication.
 - If redistributable templates are repackaged, retain the required ADMX dependencies, matching
    ADML files, notices, and the folder layout expected by the consuming script. Do not silently
-   replace a vendor package with an incomplete archive.
+   replace a vendor package with an incomplete template folder.
 - Update packages deliberately and validate their hashes, contents, size, and staged-package
-   behavior before merging. Existing connected download paths remain available for refreshes.
+   behavior before merging. Connected refresh tools acquire vendor sources; the four artifact
+   scripts only copy staged templates and fail if required files or English resources are missing.
 - Use Windows inbox templates for Windows policies and installed-product templates where the
    artifact requires a matching build, such as OneDrive. Do not bundle those files merely because
    they are small.
@@ -110,14 +113,14 @@ Import-Module Pester -RequiredVersion 5.7.1
 Invoke-Pester -Path tests/Artifacts.ConfigurePolicy.Tests.ps1
 ```
 
-#### Package Review: 2026-12-15
+#### Bundled Template Layout
 
-| Policy source | Source / checked-in size | Repository treatment |
+| Policy source | Checked-in payload | Repository treatment |
 | --- | ---: | --- |
-| Azure Virtual Desktop | 120 KiB | Original CAB bundled unchanged, pinned to an Azure/RDS-Templates commit with its MIT notice. |
-| Microsoft Office templates 5486.1000 | 12.7 MiB | Original self-extracting EXE bundled unchanged, with the extracted vendor EULA. Office itself is not included. |
-| Microsoft Edge Stable 159.0.4402.55 | 18.5 MiB | Original CAB bundled unchanged. Source URL and publisher API SHA-256 are recorded; publisher terms apply. |
-| Google Chrome 159.0.8154.59 | 117.8 / 2.7 MiB | Only the Windows ADMX/ADML tree, all supplied languages, upstream VERSION, and any supplied notices are retained. The full cross-platform ZIP is not checked in. |
+| Azure Virtual Desktop | `AdminTemplates` | English templates from a pinned Azure/RDS-Templates CAB; upstream MIT notice retained. |
+| Microsoft Office templates 5568.1000 | 24 files / 7.9 MiB | 12 ADMX and 12 English ADML; no EXE, OCT files, DLLs, spreadsheets, or other languages. Publisher terms apply. |
+| Microsoft Edge Stable 159.0.4402.55 | `AdminTemplates` | ADMX and English ADML from the signed CAB; source URL and publisher SHA-256 recorded. Publisher terms apply. |
+| Google Chrome 159.0.8154.108 | `AdminTemplates` | Windows ADMX and English ADML, including `google.admx`, plus supplied notices. Source VERSION is recorded in provenance, not copied into the artifact. |
 | Windows Remote Desktop Services and Windows Update | No separate package | Use the target Windows image's inbox templates; do not redistribute a second Windows template set. |
 | OneDrive | No separate package | Keep the artifact's installed-build ADMX/ADML prerequisite rather than freezing templates independently. |
 | FSLogix, LGPO, and DoD STIG packages | Not standalone template-only archives | Keep existing download/staging workflows. Installer/tool and baseline bundles are outside this small-template exception. |
@@ -125,8 +128,17 @@ Invoke-Pester -Path tests/Artifacts.ConfigurePolicy.Tests.ps1
 Office, Edge, and Chrome are included at the maintainer's request. Their inventory records and
 notices describe the applicable vendor terms without asserting any additional license grant.
 The 25 MiB limit is a project budget, not GitHub's limit: GitHub warns above 50 MiB and blocks
-files above 100 MiB in regular Git. Office and Edge fit unchanged; Chrome is repackaged solely
-to omit unrelated platforms, binaries, and general documentation.
+files above 100 MiB in regular Git. All four folders omit source archives, other languages,
+unrelated platforms, binaries, and general documentation. The inventory records source and
+folder hashes separately, with a length and SHA-256 for every retained file.
+
+Replace the customer artifact's entire `AdminTemplates` folder and associated notices after a
+reviewed refresh; do not merge files over an old snapshot. Remove legacy CAB/ZIP/EXE files and
+the obsolete `AVDAdministrativeTemplates`, `EdgeEnterpriseAdministrativeTemplates`,
+`ChromeEnterpriseAdministrativeTemplates`, and `Office365AdministrativeTemplates` download
+entries from customer manifests. Already-installed templates do not substitute for the staged
+folder, except AVD's explicit `-InstallAdministrativeTemplate $false` mode, which requires an
+installed AVD ADMX and matching English ADML.
 
 #### Refresh Chrome Policy Templates
 
@@ -134,7 +146,7 @@ The [Prepare bundled artifact refresh PR workflow](../.github/workflows/refresh-
 runs every Monday at 06:23 UTC and can also be started manually. It now covers the other bundled
 snapshots as well. GitHub may delay scheduled runs.
 It downloads Google's full ZIP into runner temporary storage and uses
-[New-ChromePolicyPackage.ps1](../tools/New-ChromePolicyPackage.ps1) to prepare the Windows subset.
+[New-ChromePolicyPackage.ps1](../tools/New-ChromePolicyPackage.ps1) to prepare the English Windows folder.
 Scheduled runs require the administrator-configured `ARTIFACT_REDISTRIBUTION_APPROVAL` repository
 variable covering every selected vendor package. A historical inclusion request in an inventory is
 not used as standing redistribution approval. Maintainers must keep the approval and rights current.
@@ -142,9 +154,11 @@ Manual runs still require explicit redistribution/repackaging approval and an ap
 issue reference. Neither the recorded approval nor the schedule grants a license.
 
 The builder validates template XML, the Chrome/Google dependencies and matching English ADML,
-rejects unsafe archive paths, retains all supplied Windows template languages and vendor notices,
-and produces deterministic ZIPs within 25 MiB. Source and output SHA-256 hashes, lengths, and the
-upstream VERSION are recorded separately. A failed build leaves an existing output unchanged.
+rejects unsafe archive paths, retains only English Windows templates and supplied vendor notices,
+and produces a folder within 25 MiB. It shares
+[New-PolicyTemplateSnapshot.ps1](../tools/New-PolicyTemplateSnapshot.ps1) with the other three
+refresh paths. Source and folder SHA-256 hashes, per-file hashes and lengths, and the upstream
+VERSION are recorded separately. A failed build leaves an existing output unchanged.
 
 The schedule becomes active after the workflow is merged into the default branch and Actions
 is enabled. Manual runs are available from GitHub Actions as well.
@@ -170,11 +184,13 @@ updates a customer host pool automatically.
 
 The snapshot refresh resolves official sources, verifies Microsoft signatures for Edge, Office,
 VC++ and WebRTC, checks Edge's vendor SHA-256, pins AVD to an upstream commit with its MIT notice,
-and refreshes inventories and notices together. Office's embedded license is extracted with 7-Zip,
-without executing its EXE. The Windows runner needs `7z.exe` on PATH. Source-resolution failures,
-license extraction ambiguity, invalid signatures, version downgrades and packages above 25 MiB fail
-the refresh rather than silently accepting stale or oversized replacements. Chrome retains its
-deterministic Windows-only repackaging and XML checks. Existing Windows policy mappings are not
+and refreshes inventories and notices together. After Microsoft signature validation, Office's
+templates are extracted using its EXE's `/extract:<directory> /quiet` switch; 7-Zip is not required.
+AVD and Edge use native CAB expansion; Chrome uses ZIP APIs. Only ADMX, matching English ADML,
+and supplied vendor notices are selected. No standalone Office license filename is assumed.
+Source-resolution failures, missing dependencies or English resources, invalid XML or signatures,
+version downgrades and packages above 25 MiB fail the refresh rather than accepting stale,
+incomplete, or oversized replacements. Existing Windows policy mappings are not
 automatically changed. Validate actual application and policy behavior before merging a refresh.
 
 Unchanged bytes do not create inventory-only commits. The workflow retains an existing open
@@ -480,7 +496,7 @@ Repo-provided artifacts live at `deployments/shared/artifacts/` (currently empty
 
 ### Getting Software Into Artifact Folders
 
-`Update-ImageArtifacts.ps1` can automatically download software before packaging. Place a `downloads.json` file at `customer/parameters/imageManagement/downloads.json` (a ready-to-use example is at `customer-examples/parameters/imageManagement/downloads.json`) to define what to download and where to place it. Supported download methods include direct URL, web scraping, GitHub Releases API, winget, and winget preserve-layout for MSIX/UWP packages.
+`Update-ImageArtifacts.ps1` can automatically download software before packaging. Place a `downloads.json` file at `customer/parameters/imageManagement/downloads.json` (a ready-to-use example is at `customer-examples/parameters/imageManagement/downloads.json`) to define what to download and where to place it. Supported download methods include direct URL, web scraping, configurable JSON GET/POST APIs, the Edge Updates API, GitHub Releases API, winget, and winget preserve-layout for MSIX/UWP packages.
 
 For a complete reference of all download methods, `downloads.json` fields, pipeline usage with `-CustomerRootPath`, and the full script parameter reference, see the **[Update-ImageArtifacts.ps1 Script Guide](update-image-artifacts.md)**.
 

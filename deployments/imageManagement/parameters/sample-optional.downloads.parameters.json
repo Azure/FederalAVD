@@ -21,24 +21,6 @@
             "STIGs"
         ]
     },
-    "Office365AdministrativeTemplates": {
-        "Description": "Optional: Office 365 Administrative Templates. Used for Office 365 policy configuration via LGPO.",
-        "DownloadUrl": "https://download.microsoft.com/download/2/e/e/2eeec938-c014-419d-bb4b-d184871450f1/admintemplates_x64_5486-1000_en-us.exe",
-        "WebsiteUrl": "https://www.microsoft.com/en-us/download/details.aspx?id=49030",
-        "SearchString": "*admintemplates_x64*.exe",
-        "DestinationFileName": "AdminTemplates_x64.exe",
-        "DestinationFolders": [
-            "Configure-Office365Policy"
-        ]
-    },
-    "EdgeEnterpriseAdministrativeTemplates": {
-        "Description": "Optional: Microsoft Edge Enterprise Administrative Templates. Used for Edge policy configuration via LGPO.",
-        "APIUrl": "https://edgeupdates.microsoft.com/api/products?view=enterprise",
-        "DestinationFileName": "EdgeEnterprisePolicyTemplates.cab",
-        "DestinationFolders": [
-            "Configure-EdgePolicy"
-        ]
-    },
     "PowerShellAzModule": {
         "Description": "Optional: PowerShell Az Module",
         "GitHubRepo": "Azure/azure-powershell",

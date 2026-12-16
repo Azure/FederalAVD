@@ -14,40 +14,38 @@ This PowerShell script configures Microsoft Office 365 (Microsoft 365) policies 
 
 ## Where to get the Office Administrative Templates
 
-This example includes the original `AdminTemplates_x64.exe` package 5486.1000 (12.7 MiB), not
-an Office application installer. Copy the complete folder, including the extracted upstream
-[AdminTemplates.LICENSE.txt](AdminTemplates.LICENSE.txt), into
-`customer/artifacts/Configure-Office365Policy/` before customization. No template download is
-required for this snapshot. The [package inventory](../policy-packages.json) records its source,
-version, byte length, SHA-256, and applicable Office supplement terms. The original signed EXE
-is unchanged; the templates must still be suitable for your licensed Office version.
+This example includes Office templates 5568.1000 in [AdminTemplates](AdminTemplates/):
+12 ADMX files and their 12 matching English ADML files, totaling 7.9 MiB. Other languages,
+Office Customization Tool files, DLLs, and spreadsheets are not included. Copy the complete folder,
+including [AdminTemplates.NOTICE.txt](AdminTemplates.NOTICE.txt), into
+`customer/artifacts/Configure-Office365Policy/` before customization. No download or EXE extraction
+runs on the image VM. The [package inventory](../policy-packages.json) records the source EXE
+version, length and hash, plus every retained file's length and hash. Publisher terms apply;
+these templates must suit your licensed Office version.
 
 Microsoft publishes the Office ADMX/ADML templates as a self-extracting EXE:
 
 - Download page: [Administrative Template files (ADMX/ADML) for Microsoft 365 Apps](https://www.microsoft.com/en-us/download/details.aspx?id=49030)
-- Current x64 package used by this repository: `https://download.microsoft.com/download/2/e/e/2eeec938-c014-419d-bb4b-d184871450f1/admintemplates_x64_5486-1000_en-us.exe`
-- Maintained download definition: the `Office365AdministrativeTemplates` entry in
-  [downloads.json](../../parameters/imageManagement/downloads.json)
+- The exact version-specific x64 source URL is recorded in the package inventory.
+- The [scheduled refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) prepares reviewed updates.
 
-For an optional connected refresh, copy the example `downloads.json` to
-`customer/parameters/imageManagement/downloads.json` and run `Update-ImageArtifacts.ps1`.
-The script downloads the package as `AdminTemplates_x64.exe` and adds it to the
-`Configure-Office365Policy` artifact automatically.
-
-To prepare the package manually on an internet-connected Windows system, open PowerShell in
-the folder containing this README and `Configure-Office365.ps1`, then run:
+Maintainers can refresh only Office from a connected Windows system, from the repository root,
+after establishing redistribution/repackaging rights:
 
 ```powershell
-$url = 'https://download.microsoft.com/download/2/e/e/2eeec938-c014-419d-bb4b-d184871450f1/admintemplates_x64_5486-1000_en-us.exe'
-Invoke-WebRequest -Uri $url -OutFile '.\AdminTemplates_x64.exe'
+& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Office `
+  -ApprovalReference 'Your actual redistribution/repackaging approval record'
 ```
 
-The `-OutFile` value writes `AdminTemplates_x64.exe` into the current folder. Keep that
-filename and location: the policy script searches its own folder for
-`admintemplates_x64*.exe`, and the example `downloads.json` uses the same destination filename.
+The refresh resolves Microsoft's current Download Center metadata, downloads `AdminTemplates_x64.exe`
+into temporary storage, validates Microsoft's signature, and runs its `/extract:<directory> /quiet`
+switch there. The shared builder retains only ADMX, matching English ADML, and supplied vendor
+notices, validates XML and the 25 MiB limit, then replaces the folder and updates provenance.
+No separately named license file or 7-Zip installation is assumed.
 
-Microsoft can replace the version-specific package URL. If the direct URL no longer works,
-use the download page and update the `Office365AdministrativeTemplates` manifest entry.
+After reviewing a refresh, replace the customer artifact's `AdminTemplates` folder and provenance
+notice. Remove obsolete `Office365AdministrativeTemplates` entries from customer download manifests
+and legacy `AdminTemplates_x64.exe` files from the customer artifact; the script no longer consumes EXEs.
 
 ## Parameters
 
@@ -138,13 +136,9 @@ use the download page and update the `Office365AdministrativeTemplates` manifest
 
 ### 1. Office Administrative Templates
 
-Locates Office ADMX/ADML templates using the following priority order:
-
-1. A bundled `admintemplates_x64*.exe` installer in the script directory (air-gapped friendly)
-2. Already-present `office16.admx` / `outlk16.admx` in `C:\Windows\PolicyDefinitions` (no-op)
-3. Download from Microsoft if the ADMX files are missing and no bundled installer is found
-
-Once resolved, extracts and copies templates to `C:\Windows\PolicyDefinitions`.
+Copies local `AdminTemplates/*.admx` into `C:\Windows\PolicyDefinitions` and matching
+`AdminTemplates/en-us/*.adml` into its `en-us` subdirectory. Missing required templates or English
+resources fail the artifact before policy configuration; no download or extraction runs on the VM.
 
 ### 2. Policy Configuration
 
@@ -333,30 +327,15 @@ Log entries include:
 - **Permissions:** Administrator / SYSTEM
 - **PowerShell:** 5.1 or higher
 - **Microsoft 365:** Office 2016, 2019, 2021, or Microsoft 365 Apps
-- **Network Access:** Required for downloading Office ADMX files (or pre-stage them offline)
+- **Network Access:** Not required; the complete staged artifact is required
 
 ## Offline Usage
 
-The Registry.pol write step requires no internet access.
-
-For air-gapped environments, one of the following is sufficient to avoid download attempts:
-
-**Option A — Bundled installer (recommended):** Download the Office Administrative Templates
-package on a connected machine using the instructions in
-[Where to get the Office Administrative Templates](#where-to-get-the-office-administrative-templates).
-Transfer `AdminTemplates_x64.exe` to the air-gapped network, place it in
-`customer/artifacts/Configure-Office365Policy/`, and run
-`Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. The policy script detects and extracts
-the bundled installer during the image build.
-
-- Expected filename: `AdminTemplates_x64.exe` (the script accepts `admintemplates_x64*.exe`)
-
-**Option B — Pre-staged ADMX files:** Copy `office16.admx`, `outlk16.admx`, and their
-corresponding `.adml` files into `C:\Windows\PolicyDefinitions` (and `en-us\` subdirectory)
-before running the script. The script detects the files and skips the download.
-
-**Option C — No ADMX available:** If neither option is feasible, the script falls back to
-writing all settings directly to the registry (User-scope values go to the Default User hive).
+Transfer the complete artifact folder, including `AdminTemplates` and its provenance notice,
+into `customer/artifacts/Configure-Office365Policy/`, then run
+`Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. The script only copies local templates;
+it never downloads or extracts an EXE. Missing required files fail rather than silently switching
+to a registry-only path. Already-installed templates do not replace the required artifact folder.
 
 ## Troubleshooting
 

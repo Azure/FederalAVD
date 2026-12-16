@@ -310,20 +310,77 @@ Searches a web page for a download link that matches a string pattern.
 
 #### 3. API
 
-Retrieves the latest version from a JSON API endpoint.
+The legacy `APIUrl` field handles Microsoft Edge Updates metadata specifically. Use `JsonApi`
+for other JSON endpoints, including APIs that require a POST body.
 
 ```json
-"EdgeEnterpriseAdministrativeTemplates": {
-    "Description": "Microsoft Edge Enterprise Administrative Templates",
+"MicrosoftEdgeEnterprise": {
+    "Description": "Microsoft Edge Enterprise Stable x64 MSI",
     "APIUrl": "https://edgeupdates.microsoft.com/api/products?view=enterprise",
-    "DestinationFileName": "EdgeEnterprisePolicyTemplates.cab",
-    "DestinationFolders": [ "Configure-EdgePolicy" ]
+    "APIArtifact": "msi",
+    "DestinationFileName": "MicrosoftEdgeEnterpriseX64.msi",
+    "DestinationFolders": [ "Microsoft-Edge-Enterprise" ]
 }
 ```
 
 | Field | Description |
 | --- | --- |
-| `APIUrl` | JSON API endpoint that returns version/download metadata |
+| `APIUrl` | Edge Updates API endpoint |
+| `APIArtifact` | Optional artifact name, such as `msi`; omission retains legacy policy-CAB selection |
+
+##### General JSON Endpoints
+
+`JsonApi` resolves a download URL from a JSON response, then uses the normal file download,
+rename, copy, and packaging flow. It does not evaluate PowerShell expressions from the manifest.
+For example, the [Cyber Exchange GPO page](https://www.cyber.mil/stigs/gpo/) loads its download
+table dynamically, so HTML scraping cannot see the ZIP link. Its public catalog can be queried
+without browser cookies:
+
+```json
+"DoDSTIGGPOPackage": {
+    "JsonApi": {
+        "Uri": "https://www.cyber.mil/webruntime/api/apex/execute?language=en-US&asGuest=true&htmlEncode=false",
+        "Method": "POST",
+        "Body": {
+            "namespace": "",
+            "classname": "@udd/01pRw0000002mOj",
+            "method": "getCyberDocumentCatalogByDownloadType",
+            "isContinuation": false,
+            "params": { "downloadType": "Group Policy Objects (GPO)" },
+            "cacheable": false
+        },
+        "ItemsPath": "returnValue",
+        "UrlProperty": "DownloadLink",
+        "UrlPattern": "https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/U_STIG_GPO_Package_*.zip",
+        "DateProperty": "UploadDate"
+    },
+    "DestinationFileName": "STIGs.zip",
+    "DestinationFolders": [ "DoD-STIGs" ]
+}
+```
+
+| `JsonApi` field | Required | Behavior |
+| --- | --- | --- |
+| `Uri` | Yes | Absolute HTTPS catalog endpoint; requests time out after 60 seconds |
+| `Method` | No | `GET` (default) or `POST` |
+| `Body` | No | Structured JSON value serialized for a POST request; not allowed with GET |
+| `ItemsPath` | No | Dot-separated property path to the catalog items; omit for a root object or array. No array indexes, wildcards, or full JSONPath expressions |
+| `UrlProperty` | Yes | Property on each item containing its download URL |
+| `UrlPattern` | Yes | PowerShell wildcard filter on that URL; include the expected HTTPS host, path, and filename prefix |
+| `DateProperty` | No | Publication-date field; selects the newest matching date. Use ISO 8601 dates/timestamps with explicit offsets for times; dates without an offset are interpreted as UTC |
+
+Duplicate URLs are collapsed. Without `DateProperty`, exactly one distinct URL must match.
+With it, invalid/missing dates or distinct URLs tied for newest cause an error rather than
+arbitrary selection. Zero matches, unexpected response shape, request failures, and non-HTTPS
+download links also fail. Spaces in returned URLs are escaped without losing revision suffixes
+such as `(2)`. This GPO pattern excludes the separately listed Intune package.
+
+Source precedence is `WingetId`, `JsonApi`, website scraping, direct URL, legacy Edge API, then
+GitHub. Configure one method per entry. A failed `JsonApi` request never falls back to
+`DownloadUrl`. Cyber Exchange's API and class ID are internal website details, not a documented
+stable contract; re-inspect the page's network request if they change. Do not put credentials
+or secrets in manifest bodies. These public requests belong on a connected preparation system;
+pre-stage approved complete packages for disconnected environments.
 
 #### 4. GitHub Releases
 

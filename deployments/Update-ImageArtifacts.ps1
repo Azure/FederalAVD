@@ -348,6 +348,65 @@ function Get-InternetUrl {
     Return [string]$ResolvedUrls[0]
 }
 
+function Get-JsonDownloadUrl {
+    [CmdletBinding()]
+    param (
+        [Parameter(Mandatory)][uri]$Uri,
+        [ValidateSet('GET', 'POST')][string]$Method = 'GET',
+        [object]$Body,
+        [ValidatePattern('^$|^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$')][string]$ItemsPath = '',
+        [Parameter(Mandatory)][ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*$')][string]$UrlProperty,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$UrlPattern,
+        [ValidatePattern('^$|^[A-Za-z_][A-Za-z0-9_]*$')][string]$DateProperty = ''
+    )
+    if (-not $Uri.IsAbsoluteUri -or $Uri.Scheme -ne 'https') {
+        throw 'JsonApi Uri must be an absolute HTTPS URL.'
+    }
+    $request = @{ Uri = $Uri; Method = $Method; TimeoutSec = 60; ErrorAction = 'Stop' }
+    if ($PSBoundParameters.ContainsKey('Body')) {
+        if ($Method -ne 'POST') { throw 'JsonApi Body requires Method POST.' }
+        $request.ContentType = 'application/json'
+        $request.Body = $Body | ConvertTo-Json -Depth 20 -Compress
+    }
+    $items = Invoke-RestMethod @request
+    if ($ItemsPath) {
+        foreach ($segment in $ItemsPath.Split('.')) {
+            if ($null -eq $items -or $null -eq $items.PSObject.Properties[$segment]) {
+                throw "JsonApi response is missing ItemsPath '$ItemsPath'."
+            }
+            $items = $items.PSObject.Properties[$segment].Value
+        }
+    }
+    $candidates = @(
+        foreach ($item in $items) {
+            if ($null -eq $item) { continue }
+            $link = [string]$item.PSObject.Properties[$UrlProperty].Value
+            if ([string]::IsNullOrWhiteSpace($link) -or $link -notlike $UrlPattern) { continue }
+            $downloadUri = $null
+            if (-not [uri]::TryCreate($link, [UriKind]::Absolute, [ref]$downloadUri) -or $downloadUri.Scheme -ne 'https') {
+                throw 'JsonApi returned a matching download URL that is not absolute HTTPS.'
+            }
+            $published = [datetimeoffset]::MinValue
+            if ($DateProperty -and -not [datetimeoffset]::TryParse(
+                [string]$item.PSObject.Properties[$DateProperty].Value,
+                [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::AssumeUniversal,
+                [ref]$published)) {
+                throw "JsonApi matching item has a missing or invalid '$DateProperty' date."
+            }
+            [pscustomobject]@{ Url = $downloadUri.AbsoluteUri; Published = $published }
+        }
+    )
+    if (-not $candidates.Count) { throw "JsonApi returned no download URLs matching '$UrlPattern'." }
+    if ($DateProperty) {
+        $latest = ($candidates | Sort-Object Published -Descending | Select-Object -First 1).Published
+        $candidates = @($candidates | Where-Object Published -eq $latest)
+    }
+    $urls = @($candidates.Url | Sort-Object -Unique -CaseSensitive)
+    if ($urls.Count -ne 1) { throw "JsonApi returned multiple matching download URLs ($($urls.Count))." }
+    return [string]$urls[0]
+}
+
 function Get-GitHubAssetRelease {
     [CmdletBinding()]
     param (
@@ -1359,6 +1418,20 @@ if ((!$SkipDownloadingNewSources) -and (Test-Path -Path $downloadFilePath)) {
         $UseWinget = $false
         If ($null -ne $Download.WingetId -and $Download.WingetId -ne '') {
             $UseWinget = $true
+        }
+        ElseIf ($null -ne $Download.JsonApi) {
+            Write-Output "[$SoftwareName] Resolving download URL from JSON API..."
+            $JsonApiParameters = @{}
+            foreach ($property in $Download.JsonApi.PSObject.Properties) {
+                $JsonApiParameters[$property.Name] = $property.Value
+            }
+            foreach ($requiredProperty in @('Uri', 'UrlProperty', 'UrlPattern')) {
+                if ([string]::IsNullOrWhiteSpace([string]$JsonApiParameters[$requiredProperty])) {
+                    throw "[$SoftwareName] JsonApi requires '$requiredProperty'."
+                }
+            }
+            $DownloadUrl = Get-JsonDownloadUrl @JsonApiParameters
+            Write-Verbose "[$SoftwareName] Resolved URL: $DownloadUrl"
         }
         ElseIf (($null -ne $Download.WebSiteUrl -and $Download.WebSiteUrl -ne '') -and ($null -ne $Download.SearchString -and $Download.SearchString -ne '')) {
             $WebSiteUrl = $Download.WebSiteUrl
