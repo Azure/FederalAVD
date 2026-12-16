@@ -30,7 +30,7 @@ extraction runs on the image VM. See the [bundled template layout](artifacts-gui
 for package details and the [unified template refresh](artifacts-guide.md#refresh-administrative-templates)
 for connected preparation and approval. Transfer complete reviewed updates through the approved
 process. Product installers remain separate dependencies. Windows inbox and installed OneDrive
-templates are not bundled. AVD also supports an explicit installed-template mode; see
+templates are not bundled. AVD always copies its bundled templates before configuring policies; see
 [template installation](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md#template-installation).
 
 ## Storage Quota Manager Code Staging
@@ -725,7 +725,6 @@ The other Configure policy examples do not require a separately downloaded templ
 | Artifact | Template source |
 | --- | --- |
 | [Configure-OneDrivePolicy](../customer-examples/artifacts/Configure-OneDrivePolicy/README.md) | Copies `OneDrive.admx` and its ADML files from the installed OneDrive client |
-| [Configure-RemoteDesktopPolicy](../customer-examples/artifacts/Configure-RemoteDesktopPolicy/README.md) | Uses Remote Desktop policy definitions included with Windows |
 | [Configure-WindowsUpdatePolicy](../customer-examples/artifacts/Configure-WindowsUpdatePolicy/README.md) | Uses Windows Update policy definitions included with Windows |
 
 For other customer-example artifacts, prepare the complete selected package on low using its README.

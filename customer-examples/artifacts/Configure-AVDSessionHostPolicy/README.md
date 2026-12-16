@@ -3,15 +3,21 @@
 Configures Azure Virtual Desktop session-host settings through Local Group Policy or direct
 HKLM registry edits without requiring LGPO.exe. The artifact covers the settings exposed by
 Microsoft's current
-`terminalserver-avd.admx` template and the related inbox clipboard policies, including separate
-session-host-to-client and client-to-session-host content restrictions.
+`terminalserver-avd.admx` template and related Windows inbox Remote Desktop Services policies,
+including session limits, lock behavior, time-zone redirection, RemoteApp shell, and separate
+session-host-to-client and client-to-session-host clipboard restrictions.
 
-All policy parameters default to `NotConfigured`. Running the artifact with defaults removes
-these settings through the selected policy or registry path. Domain Group Policy and Intune can
-still apply settings with higher precedence.
+Policy choices have no defaults. Omitted policy parameters leave existing settings untouched;
+explicit `NotConfigured` removes the selected managed setting through the policy or registry
+path. A run with no policy parameters only installs the bundled templates. Numeric and content
+options have defaults that apply only when their parent feature is explicitly enabled.
+Domain Group Policy and Intune can still apply settings with higher precedence.
 
 ## Policy areas
 
+- Session time limits and end-session behavior
+- Entra ID session-lock behavior
+- Time-zone redirection and enhanced RemoteApp shell
 - Clipboard redirection and directional content restrictions
 - Screen capture protection
 - Watermarking
@@ -21,27 +27,95 @@ still apply settings with higher precedence.
 
 ## Parameters
 
-### Clipboard
+### Session behavior
 
 | Parameter | Default | Values |
 | --- | --- | --- |
-| `ClipboardRedirection` | `NotConfigured` | `NotConfigured`, `Allow`, `Block` |
-| `ServerToClientClipboard` | `NotConfigured` | `NotConfigured`, `Disabled`, `PlainText`, `PlainTextAndImages`, `PlainTextImagesAndRtf`, `PlainTextImagesRtfAndHtml` |
-| `ClientToServerClipboard` | `NotConfigured` | Same values as `ServerToClientClipboard` |
+| `MaxIdleTime` | Omitted | `NotConfigured`, `Never`, or a duration below |
+| `MaxDisconnectionTime` | Omitted | `NotConfigured`, `Never`, or a duration below |
+| `EndSessionOnLimit` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `DisconnectOnLockMsIdentity` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `TimeZoneRedirection` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `RemoteAppShell` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 
-Directional clipboard values map to the following DWORD data:
+Timeout durations match the Windows ADMX choices: `1 Minute`, `5 Minutes`, `10 Minutes`,
+`15 Minutes`, `30 Minutes`, `1 Hour`, `2 Hours`, `3 Hours`, `6 Hours`, `8 Hours`, `12 Hours`,
+`16 Hours`, `18 Hours`, `1 Day`, `2 Days`, `3 Days`, `4 Days`, and `5 Days`. The script converts
+these to DWORD milliseconds. `Never` explicitly writes zero; `NotConfigured` removes the value.
+No three-hour timeout or time-zone-redirection baseline is applied implicitly.
 
-| Value | DWORD | Allowed content |
+All six settings target Computer policy under
+`Software\Policies\Microsoft\Windows NT\Terminal Services` in the inbox `TerminalServer.admx`
+and matching English `TerminalServer.adml`:
+
+| Parameter | Windows policy | DWORD value | Encoding |
+| --- | --- | --- | --- |
+| `MaxIdleTime` | Set time limit for active but idle Remote Desktop Services sessions | `MaxIdleTime` | Duration in milliseconds; `Never` = `0` |
+| `MaxDisconnectionTime` | Set time limit for disconnected sessions | `MaxDisconnectionTime` | Duration in milliseconds; `Never` = `0` |
+| `EndSessionOnLimit` | End session when time limits are reached | `fResetBroken` | Enabled = `1`; Disabled = `0` |
+| `DisconnectOnLockMsIdentity` | Disconnect remote session on lock for Microsoft identity platform authentication | `fDisconnectOnLockMicrosoftIdentity` | Enabled = `1`; Disabled = `0` |
+| `TimeZoneRedirection` | Allow time zone redirection | `fEnableTimeZoneRedirection` | Enabled = `1`; Disabled = `0` |
+| `RemoteAppShell` | Enable enhanced shell experience for RemoteApp | `UseShellAppRuntimeRemoteApp` | Enabled = `1`; Disabled = `0` |
+
+`EndSessionOnLimit Enabled` ends sessions at the configured active/idle limit instead of
+disconnecting them. Disconnected-session limits end the disconnected session independently.
+Session termination can discard unsaved work. Computer timeout policy takes precedence over
+the corresponding User policy.
+
+`DisconnectOnLockMsIdentity` applies to Microsoft identity platform authentication, not legacy
+authentication protocols. `Enabled` disconnects on lock; `Disabled` shows the remote lock screen,
+which does not provide the same passwordless and Conditional Access reevaluation experience.
+Windows 11 requires the May 2024 cumulative update or later; Windows 10 21H2+ requires the June
+2024 update or later; Windows Server 2022 requires the May 2024 update or later. Restart session
+hosts after applying this policy. A machine inactivity policy can lock the session before the
+RDS idle limit is reached, so validate the combined lock/disconnect behavior.
+
+`TimeZoneRedirection Enabled` permits capable RDP clients to redirect their time zone.
+`RemoteAppShell` controls the enhanced shell only for RemoteApp sessions. Microsoft's OneDrive
+RemoteApp scenario requires Windows 11 Enterprise 24H2, or 22H2/23H2 with KB5040442 or later,
+a compatible Windows client and side-by-side stack, and a session-host restart. Enabling this
+policy alone does not configure OneDrive startup; use the OneDrive artifact for that setting.
+Verify target Windows and client prerequisites using the references below; copying an ADMX or
+writing a DWORD does not establish feature support.
+
+### Clipboard
+
+| Parameter | Default | Group Policy setting |
+| --- | --- | --- |
+| `ServerToClientClipboard` | Omitted | Restrict clipboard transfer from server to client |
+| `ClientToServerClipboard` | Omitted | Restrict clipboard transfer from client to server |
+
+The five restriction choices use the exact English dropdown labels from Windows
+`TerminalServer.admx` and its matching `en-US\TerminalServer.adml`. Selecting one corresponds to
+enabling the named restriction policy and choosing that dropdown option in Group Policy Editor.
+The script applies Computer policy under **Windows Components > Remote Desktop Services >
+Remote Desktop Session Host > Device and Resource Redirection**.
+
+| Choice | DWORD | Allowed content |
 | --- | ---: | --- |
-| `Disabled` | `0` | Nothing |
-| `PlainText` | `1` | Plain text |
-| `PlainTextAndImages` | `2` | Plain text and images |
-| `PlainTextImagesAndRtf` | `3` | Plain text, images, and Rich Text Format |
-| `PlainTextImagesRtfAndHtml` | `4` | Plain text, images, Rich Text Format, and HTML |
+| `Disable clipboard transfers from server to client` | `0` | Nothing from server to client; valid only for `ServerToClientClipboard` |
+| `Disable clipboard transfers from client to server` | `0` | Nothing from client to server; valid only for `ClientToServerClipboard` |
+| `Allow plain text` | `1` | Plain text |
+| `Allow plain text and images` | `2` | Plain text and images |
+| `Allow plain text, images and Rich Text Format` | `3` | Plain text, images, and Rich Text Format |
+| `Allow plain text, images, Rich Text Format and HTML` | `4` | Plain text, images, Rich Text Format, and HTML |
 
-When either directional parameter is configured, the script sets `fDisableClip = 0` so the
-session-host policy permits clipboard redirection. `ClipboardRedirection Block` can't be combined
-with directional settings.
+Both parameters also accept `Disabled` and `NotConfigured` (Group Policy's **Not Configured**).
+**`Disabled` turns off the restriction, allowing arbitrary clipboard content; it does not block
+clipboard transfers.** `NotConfigured` removes the managed restriction. Omission leaves it unchanged.
+The directional DWORDs are `SCClipLevel` and `CSClipLevel`, respectively, under
+`HKLM\Software\Policies\Microsoft\Windows NT\Terminal Services`.
+
+The overall clipboard policy is derived automatically. Selecting **Disable clipboard transfers**
+for both directions writes `fDisableClip = 1`; any other explicit choice except `NotConfigured`
+writes `fDisableClip = 0`. `Disabled` removes that direction's content restriction rather than
+using the highest restricted level, which still excludes some clipboard formats. An omitted
+direction retains its existing content restriction. Changing either direction can therefore
+change the overall clipboard policy.
+
+Setting one direction to `NotConfigured` removes only that direction's restriction and leaves
+the overall policy unchanged. Setting both directions to `NotConfigured` removes both restrictions
+and the overall clipboard policy. Domain/User policies and host-pool restrictions still apply.
 
 The host pool must also permit clipboard redirection:
 
@@ -56,19 +130,23 @@ Directional clipboard control requires one of the following session-host operati
 - Windows 11 Enterprise or Enterprise multi-session 21H2 with KB5039213 or later.
 - Windows Server 2022 with KB5040437 or later.
 
+After applying the settings, refresh Group Policy and restart the session hosts, then test both
+allowed and blocked clipboard formats in a new remote session. The installed ADMX determines
+whether the policy is visible in Group Policy Editor; writing its DWORD does not establish support.
+
 ### Security and graphics
 
 | Parameter | Default | Values or range |
 | --- | --- | --- |
-| `ScreenCaptureProtection` | `NotConfigured` | `NotConfigured`, `Disabled`, `ClientOnly`, `ClientAndServer` |
-| `Watermarking` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
+| `ScreenCaptureProtection` | Omitted | `NotConfigured`, `Disabled`, `ClientOnly`, `ClientAndServer` |
+| `Watermarking` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 | `WatermarkingQrScale` | `4` | `1-10` |
 | `WatermarkingOpacity` | `2000` | `100-9999` |
 | `WatermarkingWidthFactor` | `320` | `100-1000` |
 | `WatermarkingHeightFactor` | `180` | `100-1000` |
 | `WatermarkingContent` | `ConnectionId` | `ConnectionId`, `DeviceId` |
-| `HevcHardwareEncoding` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
-| `GraphicsDataLogging` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
+| `HevcHardwareEncoding` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `GraphicsDataLogging` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 
 Screen capture protection can block connections from unsupported clients. Watermarking requires a
 supported client and Azure Virtual Desktop Insights to resolve a Connection ID. `DeviceId` content
@@ -83,30 +161,30 @@ used with multimedia redirection. Do not enable `HevcHardwareEncoding` on an ima
 
 | Parameter | Default | Values or range |
 | --- | --- | --- |
-| `ManagedShortpathListener` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
+| `ManagedShortpathListener` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 | `ManagedShortpathPort` | `3390` | `1024-65535` |
 | `ManagedShortpathRemoteAddress` | `Any` | Optional client IP addresses, CIDR subnets, or Windows Firewall address ranges/keywords |
-| `ShortpathClientPortRange` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
+| `ShortpathClientPortRange` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 | `ShortpathClientPortBase` | `38300` | `1024-49151` |
 | `ShortpathClientPortCount` | `1000` | `100-64512`; the effective maximum also depends on the base port, and the resulting range can't exceed port `65535` |
-| `ShortpathDirect` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
-| `ShortpathPublic` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
-| `ShortpathRelay` | `NotConfigured` | `NotConfigured`, `Enabled`, `Disabled` |
+| `ShortpathDirect` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `ShortpathPublic` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `ShortpathRelay` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 
 Setting `ManagedShortpathListener` to `Enabled` configures both the session-host listener policy
 and its local Windows Firewall exception on `ManagedShortpathPort`. The AVD administrative
 template does not create the exception itself; the script uses PowerShell NetSecurity cmdlets.
 Run elevated or as SYSTEM on the image VM or session host. There is no separate firewall switch.
 
-The rule `FederalAVD-ManagedShortpath-In-UDP` is an inbound UDP allow rule in `PersistentStore`,
+The rule `AVD-DS-Shortpath-Managed-Networks-In-UDP` is an inbound UDP allow rule in `PersistentStore`,
 restricted to `svchost.exe`, service `TermService`, the selected `ManagedShortpathPort`, and the
 supplied remote addresses. It applies on all profiles to support domain and Entra joined hosts.
 When `ManagedShortpathRemoteAddress` is omitted, the rule allows **Any source address**; supply
 approved client/VPN subnets to restrict access. Reruns update the same rule, including changed
 ports and sources. Omitting the address parameter on a later run resets its source scope to `Any`.
-Setting `ManagedShortpathListener` to `NotConfigured` leaves firewall rules untouched, unlike
-the policy settings that are removed from local policy. Setting it to `Disabled` removes only
-this named local rule; it does not block traffic allowed by other rules.
+Omitting `ManagedShortpathListener` leaves firewall rules untouched. Explicit `NotConfigured`
+removes the listener policy values and this named local rule. `Disabled` writes the disabled
+policy and also removes the rule. Neither blocks traffic allowed by other rules.
 
 This is a local persistent firewall rule, not a Local Group Policy firewall rule or an ADMX
 setting. If domain GPO or Intune disables local firewall rule merging, deliver the exception
@@ -129,6 +207,25 @@ from the other enabled/disabled policies in this artifact, which use DWORD `1` a
 
 ## Examples
 
+### Configure session behavior
+
+```powershell
+./Configure-AVDSessionHostPolicy.ps1 `
+    -MaxIdleTime '1 Hour' `
+    -MaxDisconnectionTime '3 Hours' `
+    -EndSessionOnLimit Enabled `
+    -TimeZoneRedirection Enabled
+```
+
+For a RemoteApp pool, specify `-RemoteAppShell Enabled` explicitly. To remove selected managed
+policies without changing the others:
+
+```powershell
+./Configure-AVDSessionHostPolicy.ps1 `
+    -MaxIdleTime NotConfigured `
+    -RemoteAppShell NotConfigured
+```
+
 ### Restrict clipboard to plain text
 
 This permits plain text in both directions while blocking images, RTF, HTML, and clipboard file
@@ -136,22 +233,22 @@ transfer:
 
 ```powershell
 ./Configure-AVDSessionHostPolicy.ps1 `
-    -ClipboardRedirection Allow `
-    -ServerToClientClipboard PlainText `
-    -ClientToServerClipboard PlainText
+    -ServerToClientClipboard 'Allow plain text' `
+    -ClientToServerClipboard 'Allow plain text'
 ```
 
 The corresponding customization argument string is:
 
 ```text
--ClipboardRedirection Allow -ServerToClientClipboard PlainText -ClientToServerClipboard PlainText
+-ServerToClientClipboard 'Allow plain text' -ClientToServerClipboard 'Allow plain text'
 ```
 
 ### Protect a sensitive desktop
 
 ```powershell
 ./Configure-AVDSessionHostPolicy.ps1 `
-    -ClipboardRedirection Block `
+    -ServerToClientClipboard 'Disable clipboard transfers from server to client' `
+    -ClientToServerClipboard 'Disable clipboard transfers from client to server' `
     -ScreenCaptureProtection ClientAndServer `
     -Watermarking Enabled
 ```
@@ -214,6 +311,9 @@ Logs are written to `C:\Windows\Logs\Configure-AVDSessionHostPolicy-<timestamp>.
 ## References
 
 - [Azure Virtual Desktop administrative template](https://learn.microsoft.com/azure/virtual-desktop/administrative-template)
+- [Windows Remote Desktop Services policy mappings](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-terminalserver)
+- [Session-lock behavior and prerequisites](https://learn.microsoft.com/azure/virtual-desktop/configure-session-lock-behavior)
+- [Enhanced RemoteApp shell and OneDrive prerequisites](https://learn.microsoft.com/azure/virtual-desktop/onedrive-remoteapp)
 - [Clipboard redirection](https://learn.microsoft.com/azure/virtual-desktop/redirection-configure-clipboard)
 - [Clipboard transfer direction](https://learn.microsoft.com/azure/virtual-desktop/clipboard-transfer-direction-data-types)
 - [Screen capture protection](https://learn.microsoft.com/azure/virtual-desktop/screen-capture-protection)
@@ -243,13 +343,11 @@ See [scheduled artifact refresh](../../../docs/artifacts-guide.md#scheduled-arti
 
 ### Template Installation
 
-`InstallAdministrativeTemplate` defaults to `$true`. It copies `AdminTemplates/terminalserver-avd.admx`
-and `AdminTemplates/en-us/terminalserver-avd.adml` into `C:\Windows\PolicyDefinitions` and its
-`en-us` subdirectory. Missing staged files fail the artifact before policy configuration.
-
-Set `-InstallAdministrativeTemplate $false` only when the AVD ADMX and English ADML are already
-installed. This explicit installed-template mode also fails if those files are missing.
-Neither mode downloads or extracts a package on the image VM. Policy-specific handling for
+The script always copies all bundled ADMX files from `AdminTemplates` into
+`C:\Windows\PolicyDefinitions` and English ADML files from `AdminTemplates/en-us` into its
+`en-us` subdirectory, overwriting existing copies. Missing or empty template folders and copy
+errors fail the artifact before policy configuration. No package is downloaded or extracted
+on the image VM. Policy-specific handling for
 settings absent from older or inbox templates remains separate from package availability.
 
 The expected local files are `terminalserver-avd.admx` for AVD-specific settings and

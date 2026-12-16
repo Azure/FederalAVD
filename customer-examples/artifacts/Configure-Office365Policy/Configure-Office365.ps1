@@ -822,22 +822,18 @@ Function Invoke-WithDefaultUserHive {
     }
 }
 
-function Copy-OfficeAdministrativeTemplates {
+function Copy-AdministrativeTemplates {
     param([string]$TemplateRoot, [string]$PolicyDefinitionsRoot)
 
-    foreach ($required in @('office16.admx', 'outlk16.admx', 'en-us/office16.adml', 'en-us/outlk16.adml')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot $required) -PathType Leaf)) { throw "Required staged Office template is missing: $required" }
+    $admxFiles = @(Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' -ErrorAction Stop)
+    $admlFiles = @(Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' -ErrorAction Stop)
+    if (-not $admxFiles.Count -or -not $admlFiles.Count) {
+        throw 'Staged administrative templates must contain ADMX and English ADML files.'
     }
-    foreach ($template in Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx') {
-        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot "en-us/$($template.BaseName).adml") -PathType Leaf)) { throw "Missing English Office ADML: $($template.Name)" }
-    }
-    $null = New-Item -Path $PolicyDefinitionsRoot -ItemType Directory -Force
     $englishRoot = Join-Path $PolicyDefinitionsRoot 'en-us'
-    $null = New-Item -Path $englishRoot -ItemType Directory -Force
-    Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $PolicyDefinitionsRoot -Force }
-    Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $englishRoot -Force }
+    $null = New-Item -Path $PolicyDefinitionsRoot, $englishRoot -ItemType Directory -Force -ErrorAction Stop
+    Copy-Item -LiteralPath $admxFiles.FullName -Destination $PolicyDefinitionsRoot -Force -ErrorAction Stop
+    Copy-Item -LiteralPath $admlFiles.FullName -Destination $englishRoot -Force -ErrorAction Stop
 }
 
 #region Initialization
@@ -851,7 +847,7 @@ Write-Log -category Info -message "Starting '$PSCommandPath'."
 Write-Log -category Info -message "Running Script to Configure Microsoft Office 365 Policies and registry settings."
 
 $Script:O365AdmxRequired = @("$env:WINDIR\PolicyDefinitions\office16.admx", "$env:WINDIR\PolicyDefinitions\outlk16.admx")
-Copy-OfficeAdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
+Copy-AdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
 $Script:O365AdmxMissing = $Script:O365AdmxRequired | Where-Object { -not (Test-Path $_) }
 $Script:AdmxImported = -not $Script:O365AdmxMissing
 

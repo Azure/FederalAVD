@@ -651,20 +651,18 @@ function Get-RelativePolicyKeyPath {
 
 #endregion RegistryPol
 
-function Copy-EdgeAdministrativeTemplates {
+function Copy-AdministrativeTemplates {
     param([string]$TemplateRoot, [string]$PolicyDefinitionsRoot)
-    foreach ($required in @('msedge.admx', 'en-us/msedge.adml')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot $required) -PathType Leaf)) { throw "Required staged Edge template is missing: $required" }
-    }
-    foreach ($template in Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx') {
-        if (-not (Test-Path -LiteralPath (Join-Path $TemplateRoot "en-us/$($template.BaseName).adml") -PathType Leaf)) { throw "Missing English Edge ADML: $($template.Name)" }
+
+    $admxFiles = @(Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' -ErrorAction Stop)
+    $admlFiles = @(Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' -ErrorAction Stop)
+    if (-not $admxFiles.Count -or -not $admlFiles.Count) {
+        throw 'Staged administrative templates must contain ADMX and English ADML files.'
     }
     $englishRoot = Join-Path $PolicyDefinitionsRoot 'en-us'
-    $null = New-Item -Path $PolicyDefinitionsRoot,$englishRoot -ItemType Directory -Force
-    Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $PolicyDefinitionsRoot -Force }
-    Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $englishRoot -Force }
+    $null = New-Item -Path $PolicyDefinitionsRoot, $englishRoot -ItemType Directory -Force -ErrorAction Stop
+    Copy-Item -LiteralPath $admxFiles.FullName -Destination $PolicyDefinitionsRoot -Force -ErrorAction Stop
+    Copy-Item -LiteralPath $admlFiles.FullName -Destination $englishRoot -Force -ErrorAction Stop
 }
 
 #region Initialization
@@ -678,7 +676,7 @@ Write-Log -Category Info -Message "Starting '$PSCommandPath'."
 
 Write-Log -Category Info -Message "Running Script to Configure Microsoft Edge Policies."
 $Script:EdgeAdmx = "$env:WINDIR\PolicyDefinitions\msedge.admx"
-Copy-EdgeAdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
+Copy-AdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
 $Script:AdmxImported = Test-Path $Script:EdgeAdmx
 
 Write-Log -Category Info -Message "Now Configuring Edge Group Policy."

@@ -3,15 +3,26 @@
     Configures Azure Virtual Desktop session-host settings through policy or registry edits.
 
 .DESCRIPTION
-    Optionally installs a staged or downloaded Azure Virtual Desktop administrative template. Settings
+    Copies the bundled Azure Virtual Desktop administrative templates and English resources. Settings
     supported by installed machine ADMX definitions are written to Registry.pol; other
-    settings are written directly to HKLM. Existing supported templates are reused.
-    Settings left as NotConfigured are removed through the selected configuration path.
+    settings are written directly to HKLM.
+    Explicit NotConfigured settings are removed through the selected configuration path.
+    Omitted policy parameters leave existing settings untouched.
     Enabling the managed Shortpath listener also configures its local UDP firewall rule.
 
 .EXAMPLE
-    .\Configure-AVDSessionHostPolicy.ps1 -ClipboardRedirection Allow `
-        -ServerToClientClipboard PlainText -ClientToServerClipboard PlainText
+    .\Configure-AVDSessionHostPolicy.ps1 `
+        -ServerToClientClipboard 'Allow plain text' -ClientToServerClipboard 'Allow plain text'
+
+.PARAMETER ServerToClientClipboard
+    Uses the dropdown labels from 'Restrict clipboard transfer from server to client'.
+    Disabled turns off the restriction, allowing arbitrary clipboard content. NotConfigured
+    removes the managed restriction. Omission leaves it unchanged.
+
+.PARAMETER ClientToServerClipboard
+    Uses the dropdown labels from 'Restrict clipboard transfer from client to server'.
+    Disabled turns off the restriction, allowing arbitrary clipboard content. NotConfigured
+    removes the managed restriction. Omission leaves it unchanged.
 
 .NOTES
     Domain Group Policy and Intune can override Local Group Policy. Host-pool RDP and
@@ -19,22 +30,45 @@
 #>
 [CmdletBinding()]
 param (
-    [bool]$InstallAdministrativeTemplate = $true,
+    [ValidateSet('NotConfigured', 'Never', '1 Minute', '5 Minutes', '10 Minutes', '15 Minutes',
+        '30 Minutes', '1 Hour', '2 Hours', '3 Hours', '6 Hours', '8 Hours', '12 Hours',
+        '16 Hours', '18 Hours', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days')]
+    [string]$MaxIdleTime,
 
-    [ValidateSet('NotConfigured', 'Allow', 'Block')]
-    [string]$ClipboardRedirection = 'NotConfigured',
-
-    [ValidateSet('NotConfigured', 'Disabled', 'PlainText', 'PlainTextAndImages', 'PlainTextImagesAndRtf', 'PlainTextImagesRtfAndHtml')]
-    [string]$ServerToClientClipboard = 'NotConfigured',
-
-    [ValidateSet('NotConfigured', 'Disabled', 'PlainText', 'PlainTextAndImages', 'PlainTextImagesAndRtf', 'PlainTextImagesRtfAndHtml')]
-    [string]$ClientToServerClipboard = 'NotConfigured',
-
-    [ValidateSet('NotConfigured', 'Disabled', 'ClientOnly', 'ClientAndServer')]
-    [string]$ScreenCaptureProtection = 'NotConfigured',
+    [ValidateSet('NotConfigured', 'Never', '1 Minute', '5 Minutes', '10 Minutes', '15 Minutes',
+        '30 Minutes', '1 Hour', '2 Hours', '3 Hours', '6 Hours', '8 Hours', '12 Hours',
+        '16 Hours', '18 Hours', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days')]
+    [string]$MaxDisconnectionTime,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$Watermarking = 'NotConfigured',
+    [string]$EndSessionOnLimit,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$DisconnectOnLockMsIdentity,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$TimeZoneRedirection,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$RemoteAppShell,
+
+    [ValidateSet('NotConfigured', 'Disabled', 'Disable clipboard transfers from server to client',
+        'Allow plain text', 'Allow plain text and images',
+        'Allow plain text, images and Rich Text Format',
+        'Allow plain text, images, Rich Text Format and HTML')]
+    [string]$ServerToClientClipboard,
+
+    [ValidateSet('NotConfigured', 'Disabled', 'Disable clipboard transfers from client to server',
+        'Allow plain text', 'Allow plain text and images',
+        'Allow plain text, images and Rich Text Format',
+        'Allow plain text, images, Rich Text Format and HTML')]
+    [string]$ClientToServerClipboard,
+
+    [ValidateSet('NotConfigured', 'Disabled', 'ClientOnly', 'ClientAndServer')]
+    [string]$ScreenCaptureProtection,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$Watermarking,
 
     [ValidateRange(1, 10)]
     [int]$WatermarkingQrScale = 4,
@@ -52,13 +86,13 @@ param (
     [string]$WatermarkingContent = 'ConnectionId',
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$HevcHardwareEncoding = 'NotConfigured',
+    [string]$HevcHardwareEncoding,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$GraphicsDataLogging = 'NotConfigured',
+    [string]$GraphicsDataLogging,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$ManagedShortpathListener = 'NotConfigured',
+    [string]$ManagedShortpathListener,
 
     [ValidateRange(1024, 65535)]
     [int]$ManagedShortpathPort = 3390,
@@ -67,7 +101,7 @@ param (
     [string[]]$ManagedShortpathRemoteAddress = @('Any'),
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$ShortpathClientPortRange = 'NotConfigured',
+    [string]$ShortpathClientPortRange,
 
     [ValidateRange(1024, 49151)]
     [int]$ShortpathClientPortBase = 38300,
@@ -76,13 +110,13 @@ param (
     [int]$ShortpathClientPortCount = 1000,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$ShortpathDirect = 'NotConfigured',
+    [string]$ShortpathDirect,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$ShortpathPublic = 'NotConfigured',
+    [string]$ShortpathPublic,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
-    [string]$ShortpathRelay = 'NotConfigured',
+    [string]$ShortpathRelay,
 
     [Parameter(DontShow = $true)]
     [string]$GroupPolicyRoot = "$env:SystemRoot\System32\GroupPolicy",
@@ -132,17 +166,18 @@ function New-Log {
     Add-Content -LiteralPath $Script:Log -Value "Date`t`t`tCategory`t`tDetails"
 }
 
-function Install-AvdAdministrativeTemplate {
-    $templateRoot = Join-Path $PSScriptRoot 'AdminTemplates'
-    $admx = Join-Path $templateRoot 'terminalserver-avd.admx'
-    foreach ($required in @($admx, (Join-Path $templateRoot 'en-us/terminalserver-avd.adml'))) {
-        if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required staged AVD template is missing: $required" }
+function Copy-AdministrativeTemplates {
+    param([string]$TemplateRoot, [string]$PolicyDefinitionsRoot)
+
+    $admxFiles = @(Get-ChildItem -LiteralPath $TemplateRoot -File -Filter '*.admx' -ErrorAction Stop)
+    $admlFiles = @(Get-ChildItem -LiteralPath (Join-Path $TemplateRoot 'en-us') -File -Filter '*.adml' -ErrorAction Stop)
+    if (-not $admxFiles.Count -or -not $admlFiles.Count) {
+        throw 'Staged administrative templates must contain ADMX and English ADML files.'
     }
     $englishRoot = Join-Path $PolicyDefinitionsRoot 'en-us'
-    $null = New-Item -Path $PolicyDefinitionsRoot,$englishRoot -ItemType Directory -Force
-    Copy-Item -LiteralPath $admx -Destination $PolicyDefinitionsRoot -Force
-    Copy-Item -LiteralPath (Join-Path $templateRoot 'en-us/terminalserver-avd.adml') -Destination $englishRoot -Force
-    Write-Log -Message 'Copied the staged Azure Virtual Desktop administrative template and English resources.'
+    $null = New-Item -Path $PolicyDefinitionsRoot, $englishRoot -ItemType Directory -Force -ErrorAction Stop
+    Copy-Item -LiteralPath $admxFiles.FullName -Destination $PolicyDefinitionsRoot -Force -ErrorAction Stop
+    Copy-Item -LiteralPath $admlFiles.FullName -Destination $englishRoot -Force -ErrorAction Stop
 }
 
 function Get-SupportedPolicyValues {
@@ -241,10 +276,10 @@ function Set-PolicyDwordEntry {
 
     $deleteName = "**Del.$Name"
     @($Entries | Where-Object { $_.Key -ieq $PolicyKey -and ($_.Name -ieq $Name -or $_.Name -ieq $deleteName) }) |
-        ForEach-Object {
-            $Entries.Remove($_) | Out-Null
-            $script:PolicyEntriesChanged = $true
-        }
+    ForEach-Object {
+        $Entries.Remove($_) | Out-Null
+        $script:PolicyEntriesChanged = $true
+    }
 
     if (-not $script:SupportedPolicyValues.ContainsKey($Name)) {
         $registryPath = "HKLM:\$PolicyKey"
@@ -349,21 +384,21 @@ function Update-GptIni {
 }
 
 function Set-ManagedShortpathFirewallRule {
-    if ($ManagedShortpathListener -eq 'NotConfigured') {
+    if ([string]::IsNullOrEmpty($ManagedShortpathListener)) {
         return
     }
 
     if ($ManagedShortpathListener -eq 'Enabled') {
         if ($ManagedShortpathRemoteAddress.Count -eq 0 -or
             @($ManagedShortpathRemoteAddress | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
-            throw 'ManagedShortpathRemoteAddress cannot be empty or blank. Omit it to allow Any source.'
+            throw 'ManagedShortpathRemoteAddress cannot be empty or blank. Specify approved source addresses explicitly.'
         }
     }
 
-    $ruleName = 'FederalAVD-ManagedShortpath-In-UDP'
+    $ruleName = 'AVD-DS-Shortpath-Managed-Networks-In-UDP'
     $existingRule = Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction Stop |
-        Where-Object { $_.Name -eq $ruleName }
-    if ($ManagedShortpathListener -eq 'Disabled') {
+    Where-Object { $_.Name -eq $ruleName }
+    if ($ManagedShortpathListener -in @('Disabled', 'NotConfigured')) {
         if ($existingRule) {
             Remove-NetFirewallRule -Name $ruleName -PolicyStore PersistentStore -ErrorAction Stop
         }
@@ -372,19 +407,19 @@ function Set-ManagedShortpathFirewallRule {
     }
 
     $ruleParameters = @{
-        Name = $ruleName
-        PolicyStore = 'PersistentStore'
-        Direction = 'Inbound'
-        Action = 'Allow'
-        Enabled = 'True'
-        Profile = 'Any'
-        Protocol = 'UDP'
-        LocalPort = $ManagedShortpathPort
-        RemoteAddress = $ManagedShortpathRemoteAddress
-        Program = "$env:SystemRoot\System32\svchost.exe"
-        Service = 'TermService'
+        Name                = $ruleName
+        PolicyStore         = 'PersistentStore'
+        Direction           = 'Inbound'
+        Action              = 'Allow'
+        Enabled             = 'True'
+        Profile             = 'Any'
+        Protocol            = 'UDP'
+        LocalPort           = $ManagedShortpathPort
+        RemoteAddress       = $ManagedShortpathRemoteAddress
+        Program             = "$env:SystemRoot\System32\svchost.exe"
+        Service             = 'TermService'
         EdgeTraversalPolicy = 'Block'
-        ErrorAction = 'Stop'
+        ErrorAction         = 'Stop'
     }
     if ($existingRule) {
         Set-NetFirewallRule @ruleParameters | Out-Null
@@ -412,6 +447,20 @@ function Get-TriStateValue {
     }
 }
 
+function Get-SessionTimeoutValue {
+    param([string]$State)
+
+    if ($State -eq 'NotConfigured') { return $null }
+    $timeoutMilliseconds = @{
+        'Never' = 0; '1 Minute' = 60000; '5 Minutes' = 300000; '10 Minutes' = 600000
+        '15 Minutes' = 900000; '30 Minutes' = 1800000; '1 Hour' = 3600000; '2 Hours' = 7200000
+        '3 Hours' = 10800000; '6 Hours' = 21600000; '8 Hours' = 28800000; '12 Hours' = 43200000
+        '16 Hours' = 57600000; '18 Hours' = 64800000; '1 Day' = 86400000; '2 Days' = 172800000
+        '3 Days' = 259200000; '4 Days' = 345600000; '5 Days' = 432000000
+    }
+    return [uint32]$timeoutMilliseconds[$State]
+}
+
 function Get-ClipboardLevel {
     param (
         [Parameter(Mandatory = $true)]
@@ -419,94 +468,126 @@ function Get-ClipboardLevel {
     )
 
     switch ($State) {
-        'Disabled' { return [Nullable[uint32]]0 }
-        'PlainText' { return [Nullable[uint32]]1 }
-        'PlainTextAndImages' { return [Nullable[uint32]]2 }
-        'PlainTextImagesAndRtf' { return [Nullable[uint32]]3 }
-        'PlainTextImagesRtfAndHtml' { return [Nullable[uint32]]4 }
+        'Disable clipboard transfers from server to client' { return [Nullable[uint32]]0 }
+        'Disable clipboard transfers from client to server' { return [Nullable[uint32]]0 }
+        'Allow plain text' { return [Nullable[uint32]]1 }
+        'Allow plain text and images' { return [Nullable[uint32]]2 }
+        'Allow plain text, images and Rich Text Format' { return [Nullable[uint32]]3 }
+        'Allow plain text, images, Rich Text Format and HTML' { return [Nullable[uint32]]4 }
         default { return $null }
     }
+}
+
+foreach ($setting in @(
+        @{ Name = 'Watermarking'; Options = @('WatermarkingQrScale', 'WatermarkingOpacity', 'WatermarkingWidthFactor', 'WatermarkingHeightFactor', 'WatermarkingContent') },
+        @{ Name = 'ManagedShortpathListener'; Options = @('ManagedShortpathPort', 'ManagedShortpathRemoteAddress') },
+        @{ Name = 'ShortpathClientPortRange'; Options = @('ShortpathClientPortBase', 'ShortpathClientPortCount') }
+    )) {
+    foreach ($option in $setting.Options) {
+        if ($PSBoundParameters.ContainsKey($option) -and $PSBoundParameters[$setting.Name] -ne 'Enabled') {
+            throw "$option requires $($setting.Name) = Enabled."
+        }
+    }
+}
+if ($ManagedShortpathListener -eq 'Enabled' -and
+    (-not $ManagedShortpathRemoteAddress -or @($ManagedShortpathRemoteAddress | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count)) {
+    throw 'ManagedShortpathRemoteAddress cannot be empty or blank when ManagedShortpathListener is Enabled.'
+}
+if ($ShortpathClientPortRange -eq 'Enabled' -and $ShortpathClientPortBase + $ShortpathClientPortCount - 1 -gt 65535) {
+    throw 'ShortpathClientPortBase plus ShortpathClientPortCount exceeds port 65535.'
 }
 
 New-Log
 Write-Log -Message "Starting '$PSCommandPath'."
 
-if ($InstallAdministrativeTemplate) {
-    Install-AvdAdministrativeTemplate
-}
-foreach ($required in @('terminalserver-avd.admx', 'en-us/terminalserver-avd.adml')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $PolicyDefinitionsRoot $required) -PathType Leaf)) { throw "Required installed AVD template is missing: $required" }
-}
+Copy-AdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot $PolicyDefinitionsRoot
+Write-Log -Message 'Copied the staged Azure Virtual Desktop administrative templates and English resources.'
 $script:SupportedPolicyValues = Get-SupportedPolicyValues
 $script:PolicyEntriesChanged = $false
 
-if ($ClipboardRedirection -eq 'Block' -and
-    ($ServerToClientClipboard -ne 'NotConfigured' -or $ClientToServerClipboard -ne 'NotConfigured')) {
-    throw 'Directional clipboard settings cannot be combined with ClipboardRedirection = Block.'
-}
-
+$directionalClipboardConfigured = ($PSBoundParameters.ContainsKey('ServerToClientClipboard') -and $ServerToClientClipboard -ne 'NotConfigured') -or
+($PSBoundParameters.ContainsKey('ClientToServerClipboard') -and $ClientToServerClipboard -ne 'NotConfigured')
 $policyPath = Join-Path $GroupPolicyRoot 'Machine\Registry.pol'
 $entries = Read-PolicyEntries -Path $policyPath
 
-$directionalClipboardConfigured = $ServerToClientClipboard -ne 'NotConfigured' -or $ClientToServerClipboard -ne 'NotConfigured'
-$clipboardValue = switch ($ClipboardRedirection) {
-    'Allow' { [Nullable[uint32]]0 }
-    'Block' { [Nullable[uint32]]1 }
-    default { if ($directionalClipboardConfigured) { [Nullable[uint32]]0 } else { $null } }
-}
-Set-PolicyDwordEntry -Entries $entries -Name 'fDisableClip' -Value $clipboardValue
-Set-PolicyDwordEntry -Entries $entries -Name 'SCClipLevel' -Value (Get-ClipboardLevel -State $ServerToClientClipboard)
-Set-PolicyDwordEntry -Entries $entries -Name 'CSClipLevel' -Value (Get-ClipboardLevel -State $ClientToServerClipboard)
-
-$screenCaptureValue = switch ($ScreenCaptureProtection) {
-    'Disabled' { [Nullable[uint32]]0 }
-    'ClientOnly' { [Nullable[uint32]]1 }
-    'ClientAndServer' { [Nullable[uint32]]2 }
-    default { $null }
-}
-Set-PolicyDwordEntry -Entries $entries -Name 'fEnableScreenCaptureProtect' -Value $screenCaptureValue
-
-Set-PolicyDwordEntry -Entries $entries -Name 'fEnableWatermarking' -Value (Get-TriStateValue -State $Watermarking)
-if ($Watermarking -eq 'Enabled') {
-    Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingQrScale' -Value ([uint32]$WatermarkingQrScale)
-    Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingOpacity' -Value ([uint32]$WatermarkingOpacity)
-    Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingWidthFactor' -Value ([uint32]$WatermarkingWidthFactor)
-    Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingHeightFactor' -Value ([uint32]$WatermarkingHeightFactor)
-    Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingContent' -Value ([uint32]($WatermarkingContent -eq 'DeviceId'))
-}
-else {
-    foreach ($name in 'WatermarkingQrScale', 'WatermarkingOpacity', 'WatermarkingWidthFactor', 'WatermarkingHeightFactor', 'WatermarkingContent') {
-        Set-PolicyDwordEntry -Entries $entries -Name $name -Value $null
+foreach ($parameterName in @('MaxIdleTime', 'MaxDisconnectionTime')) {
+    if ($PSBoundParameters.ContainsKey($parameterName)) {
+        Set-PolicyDwordEntry -Entries $entries -Name $parameterName -Value (Get-SessionTimeoutValue -State $PSBoundParameters[$parameterName])
     }
 }
 
-Set-PolicyDwordEntry -Entries $entries -Name 'HEVCHardwareEncodePreferred' -Value (Get-TriStateValue -State $HevcHardwareEncoding)
-Set-PolicyDwordEntry -Entries $entries -Name 'fEnableConnectionIntervalGraphicsData' -Value (Get-TriStateValue -State $GraphicsDataLogging)
-
-Set-PolicyDwordEntry -Entries $entries -Name 'fUseUdpPortRedirector' -Value (Get-TriStateValue -State $ManagedShortpathListener)
-if ($ManagedShortpathListener -eq 'Enabled') {
-    Set-PolicyDwordEntry -Entries $entries -Name 'UdpRedirectorPort' -Value ([uint32]$ManagedShortpathPort)
+if ($directionalClipboardConfigured) {
+    $blockBothDirections = $ServerToClientClipboard -eq 'Disable clipboard transfers from server to client' -and
+    $ClientToServerClipboard -eq 'Disable clipboard transfers from client to server'
+    Set-PolicyDwordEntry -Entries $entries -Name 'fDisableClip' -Value ([uint32]$blockBothDirections)
 }
-else {
-    Set-PolicyDwordEntry -Entries $entries -Name 'UdpRedirectorPort' -Value $null
+elseif ($ServerToClientClipboard -eq 'NotConfigured' -and $ClientToServerClipboard -eq 'NotConfigured') {
+    Set-PolicyDwordEntry -Entries $entries -Name 'fDisableClip' -Value $null
+}
+if ($PSBoundParameters.ContainsKey('ServerToClientClipboard')) {
+    Set-PolicyDwordEntry -Entries $entries -Name 'SCClipLevel' -Value (Get-ClipboardLevel -State $ServerToClientClipboard)
+}
+if ($PSBoundParameters.ContainsKey('ClientToServerClipboard')) {
+    Set-PolicyDwordEntry -Entries $entries -Name 'CSClipLevel' -Value (Get-ClipboardLevel -State $ClientToServerClipboard)
 }
 
-Set-PolicyDwordEntry -Entries $entries -Name 'ICEEnableClientPortRange' -Value (Get-TriStateValue -State $ShortpathClientPortRange)
-if ($ShortpathClientPortRange -eq 'Enabled') {
-    if ($ShortpathClientPortBase + $ShortpathClientPortCount - 1 -gt 65535) {
-        throw 'ShortpathClientPortBase plus ShortpathClientPortCount exceeds port 65535.'
+if ($PSBoundParameters.ContainsKey('ScreenCaptureProtection')) {
+    $screenCaptureValue = switch ($ScreenCaptureProtection) {
+        'Disabled' { [Nullable[uint32]]0 }
+        'ClientOnly' { [Nullable[uint32]]1 }
+        'ClientAndServer' { [Nullable[uint32]]2 }
+        default { $null }
     }
-    Set-PolicyDwordEntry -Entries $entries -Name 'ICEClientPortBase' -Value ([uint32]$ShortpathClientPortBase)
-    Set-PolicyDwordEntry -Entries $entries -Name 'ICEClientPortRange' -Value ([uint32]$ShortpathClientPortCount)
-}
-else {
-    Set-PolicyDwordEntry -Entries $entries -Name 'ICEClientPortBase' -Value $null
-    Set-PolicyDwordEntry -Entries $entries -Name 'ICEClientPortRange' -Value $null
+    Set-PolicyDwordEntry -Entries $entries -Name 'fEnableScreenCaptureProtect' -Value $screenCaptureValue
 }
 
-Set-PolicyDwordEntry -Entries $entries -Name 'directUDP' -Value (Get-TriStateValue -State $ShortpathDirect -DisabledValue 2)
-Set-PolicyDwordEntry -Entries $entries -Name 'publicUDP' -Value (Get-TriStateValue -State $ShortpathPublic -DisabledValue 2)
-Set-PolicyDwordEntry -Entries $entries -Name 'relayUDP' -Value (Get-TriStateValue -State $ShortpathRelay -DisabledValue 2)
+if ($PSBoundParameters.ContainsKey('Watermarking')) {
+    Set-PolicyDwordEntry -Entries $entries -Name 'fEnableWatermarking' -Value (Get-TriStateValue -State $Watermarking)
+    if ($Watermarking -eq 'Enabled') {
+        Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingQrScale' -Value ([uint32]$WatermarkingQrScale)
+        Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingOpacity' -Value ([uint32]$WatermarkingOpacity)
+        Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingWidthFactor' -Value ([uint32]$WatermarkingWidthFactor)
+        Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingHeightFactor' -Value ([uint32]$WatermarkingHeightFactor)
+        Set-PolicyDwordEntry -Entries $entries -Name 'WatermarkingContent' -Value ([uint32]($WatermarkingContent -eq 'DeviceId'))
+    }
+    else {
+        foreach ($name in 'WatermarkingQrScale', 'WatermarkingOpacity', 'WatermarkingWidthFactor', 'WatermarkingHeightFactor', 'WatermarkingContent') {
+            Set-PolicyDwordEntry -Entries $entries -Name $name -Value $null
+        }
+    }
+}
+
+if ($PSBoundParameters.ContainsKey('ManagedShortpathListener')) {
+    Set-PolicyDwordEntry -Entries $entries -Name 'fUseUdpPortRedirector' -Value (Get-TriStateValue -State $ManagedShortpathListener)
+    $listenerPort = if ($ManagedShortpathListener -eq 'Enabled') { [Nullable[uint32]]$ManagedShortpathPort } else { $null }
+    Set-PolicyDwordEntry -Entries $entries -Name 'UdpRedirectorPort' -Value $listenerPort
+}
+
+if ($PSBoundParameters.ContainsKey('ShortpathClientPortRange')) {
+    Set-PolicyDwordEntry -Entries $entries -Name 'ICEEnableClientPortRange' -Value (Get-TriStateValue -State $ShortpathClientPortRange)
+    $clientPortBase = if ($ShortpathClientPortRange -eq 'Enabled') { [Nullable[uint32]]$ShortpathClientPortBase } else { $null }
+    $clientPortCount = if ($ShortpathClientPortRange -eq 'Enabled') { [Nullable[uint32]]$ShortpathClientPortCount } else { $null }
+    Set-PolicyDwordEntry -Entries $entries -Name 'ICEClientPortBase' -Value $clientPortBase
+    Set-PolicyDwordEntry -Entries $entries -Name 'ICEClientPortRange' -Value $clientPortCount
+}
+
+$triStatePolicies = [ordered]@{
+    EndSessionOnLimit          = 'fResetBroken'
+    DisconnectOnLockMsIdentity = 'fDisconnectOnLockMicrosoftIdentity'
+    TimeZoneRedirection        = 'fEnableTimeZoneRedirection'
+    RemoteAppShell             = 'UseShellAppRuntimeRemoteApp'
+    HevcHardwareEncoding       = 'HEVCHardwareEncodePreferred'
+    GraphicsDataLogging        = 'fEnableConnectionIntervalGraphicsData'
+    ShortpathDirect            = 'directUDP'
+    ShortpathPublic            = 'publicUDP'
+    ShortpathRelay             = 'relayUDP'
+}
+foreach ($parameterName in $triStatePolicies.Keys) {
+    if ($PSBoundParameters.ContainsKey($parameterName)) {
+        $disabledValue = if ($parameterName -in @('ShortpathDirect', 'ShortpathPublic', 'ShortpathRelay')) { 2 } else { 0 }
+        Set-PolicyDwordEntry -Entries $entries -Name $triStatePolicies[$parameterName] -Value (Get-TriStateValue -State $PSBoundParameters[$parameterName] -DisabledValue $disabledValue)
+    }
+}
 
 if ($script:PolicyEntriesChanged) {
     Write-PolicyEntries -Entries $entries -Path $policyPath

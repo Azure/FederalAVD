@@ -323,9 +323,27 @@ Describe 'Office pre-extracted templates' {
         $parseErrors = $null
         $artifactAst = [Management.Automation.Language.Parser]::ParseFile($artifactPath, [ref]$null, [ref]$parseErrors)
         if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
-        $definition = $artifactAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Copy-OfficeAdministrativeTemplates' }, $true)
+        $definition = $artifactAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Copy-AdministrativeTemplates' }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
         function Write-Log { param($Category, $Message) }
+    }
+
+    It 'embeds the identical template copy function in all four standalone scripts' {
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        foreach ($relativePath in @(
+            'Configure-Office365Policy/Configure-Office365.ps1',
+            'Configure-EdgePolicy/Configure-EdgePolicy.ps1',
+            'Configure-ChromePolicy/Configure-ChromePolicy.ps1',
+            'Configure-AVDSessionHostPolicy/Configure-AVDSessionHostPolicy.ps1'
+        )) {
+            $path = Join-Path $repoRoot "customer-examples/artifacts/$relativePath"
+            $parseErrors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$parseErrors)
+            $parseErrors | Should -BeNullOrEmpty
+            $copyFunction = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Copy-AdministrativeTemplates' }, $true)
+            $copyFunction | Should -Not -BeNullOrEmpty
+            $copyFunction.Extent.Text | Should -BeExactly $definition.Extent.Text
+        }
     }
 
     It 'copies ADMX and English ADML from the staged tree without copying other content' {
@@ -338,7 +356,7 @@ Describe 'Office pre-extracted templates' {
         Set-Content "$source/en-us/outlk16.adml" '<policyDefinitionResources />'
         Set-Content "$source/fr-fr/office16.adml" 'French fixture'
         Set-Content "$source/vendor-notice.txt" 'Microsoft fixture'
-        Copy-OfficeAdministrativeTemplates -TemplateRoot $source -PolicyDefinitionsRoot $destination
+        Copy-AdministrativeTemplates -TemplateRoot $source -PolicyDefinitionsRoot $destination
         (Get-Content "$destination/office16.admx" -Raw).Trim() | Should -Be '<policyDefinitions />'
         Test-Path "$destination/outlk16.admx" | Should -BeTrue
         Test-Path "$destination/en-us/office16.adml" | Should -BeTrue
@@ -348,7 +366,7 @@ Describe 'Office pre-extracted templates' {
 
     It 'fails before copying when the staged tree is absent' {
         $destination = Join-Path $TestDrive 'no-staged-templates'
-        { Copy-OfficeAdministrativeTemplates -TemplateRoot (Join-Path $TestDrive 'missing') -PolicyDefinitionsRoot $destination } | Should -Throw '*Required staged Office template is missing*'
+        { Copy-AdministrativeTemplates -TemplateRoot (Join-Path $TestDrive 'missing') -PolicyDefinitionsRoot $destination } | Should -Throw
         Test-Path $destination | Should -BeFalse
     }
 
@@ -367,7 +385,7 @@ Describe 'Browser staged template copying' {
             $errors = $null
             $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
             if ($errors.Count) { throw ($errors | Out-String) }
-            $functionName = "Copy-${browser}AdministrativeTemplates"
+            $functionName = 'Copy-AdministrativeTemplates'
             $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName }, $true)
             . ([scriptblock]::Create($definition.Extent.Text))
         }
@@ -376,7 +394,7 @@ Describe 'Browser staged template copying' {
         param($Browser, $Template)
         $source = Join-Path $repoRoot "customer-examples/artifacts/Configure-${Browser}Policy/AdminTemplates"
         $destination = Join-Path $TestDrive "$Browser-installed"
-        & "Copy-${Browser}AdministrativeTemplates" -TemplateRoot $source -PolicyDefinitionsRoot $destination
+        Copy-AdministrativeTemplates -TemplateRoot $source -PolicyDefinitionsRoot $destination
         Test-Path "$destination/$Template.admx" | Should -BeTrue
         Test-Path "$destination/en-us/$Template.adml" | Should -BeTrue
         @(Get-ChildItem $destination -Directory).Name | Should -Be 'en-us'
@@ -385,7 +403,7 @@ Describe 'Browser staged template copying' {
     It 'fails before copying when the <Browser> template folder is absent' -TestCases @(@{ Browser = 'Edge' }, @{ Browser = 'Chrome' }) {
         param($Browser)
         $destination = Join-Path $TestDrive "$Browser-incomplete"
-        { & "Copy-${Browser}AdministrativeTemplates" -TemplateRoot (Join-Path $TestDrive 'missing') -PolicyDefinitionsRoot $destination } | Should -Throw '*Required staged*template is missing*'
+        { Copy-AdministrativeTemplates -TemplateRoot (Join-Path $TestDrive 'missing') -PolicyDefinitionsRoot $destination } | Should -Throw
         Test-Path $destination | Should -BeFalse
     }
 }
@@ -418,6 +436,136 @@ Describe 'AVD administrative template routing' {
         Mock Get-ItemProperty { [pscustomobject]@{} }
         Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
         Mock Invoke-WebRequest { throw 'Unexpected network request' }
+    }
+
+    It 'leaves policy and firewall settings untouched when no policy parameters are specified' {
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            Mock Get-NetFirewallRule { throw 'Unexpected firewall access' }
+            $groupPolicyPath = Join-Path $TestDrive 'UnspecifiedGroupPolicy'
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath
+            Test-Path -LiteralPath (Join-Path $groupPolicyPath 'Machine/Registry.pol') | Should -BeFalse
+            Test-Path -LiteralPath (Join-Path $groupPolicyPath 'gpt.ini') | Should -BeFalse
+            Should -Invoke New-ItemProperty -Exactly -Times 0
+            Should -Invoke Remove-ItemProperty -Exactly -Times 0
+            Should -Invoke Get-NetFirewallRule -Exactly -Times 0
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'sets and explicitly removes <Parameter> without changing omitted policies' -TestCases @(
+        @{ Parameter = 'MaxIdleTime'; Setting = '1 Hour'; Name = 'MaxIdleTime'; Data = 3600000 },
+        @{ Parameter = 'MaxDisconnectionTime'; Setting = '3 Hours'; Name = 'MaxDisconnectionTime'; Data = 10800000 },
+        @{ Parameter = 'EndSessionOnLimit'; Setting = 'Enabled'; Name = 'fResetBroken'; Data = 1 },
+        @{ Parameter = 'DisconnectOnLockMsIdentity'; Setting = 'Disabled'; Name = 'fDisconnectOnLockMicrosoftIdentity'; Data = 0 },
+        @{ Parameter = 'TimeZoneRedirection'; Setting = 'Enabled'; Name = 'fEnableTimeZoneRedirection'; Data = 1 },
+        @{ Parameter = 'RemoteAppShell'; Setting = 'Enabled'; Name = 'UseShellAppRuntimeRemoteApp'; Data = 1 }
+    ) {
+        param($Parameter, $Setting, $Name, $Data)
+        $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services"><elements><enum valueName="{0}"><item><value><decimal value="{1}" /></value></item></enum></elements></policy></policies></policyDefinitions>' -f $Name, $Data
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'TerminalServer.admx') -Value $template
+        $groupPolicyPath = Join-Path $TestDrive "$Parameter-GroupPolicy"
+        $policyPath = Join-Path $groupPolicyPath 'Machine/Registry.pol'
+        $entries.Add(@{ Key = $PolicyKey; Name = 'directUDP'; Type = [uint32]4; Data = [BitConverter]::GetBytes([uint32]2) })
+        Write-PolicyEntries -Entries $entries -Path $policyPath
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            $arguments = @{ PolicyDefinitionsRoot = $PolicyDefinitionsRoot; GroupPolicyRoot = $groupPolicyPath }
+            $arguments[$Parameter] = $Setting
+            & $artifactPath @arguments
+            $writtenEntries = Read-PolicyEntries -Path $policyPath
+            $writtenEntries.Count | Should -Be 2
+            $configured = @($writtenEntries | Where-Object Name -eq $Name)
+            $configured.Count | Should -Be 1
+            $configured[0].Type | Should -Be 4
+            [BitConverter]::ToUInt32($configured[0].Data, 0) | Should -Be $Data
+            $arguments[$Parameter] = 'NotConfigured'
+            & $artifactPath @arguments
+            $writtenEntries = Read-PolicyEntries -Path $policyPath
+            $writtenEntries.Count | Should -Be 2
+            @($writtenEntries | Where-Object Name -eq $Name).Count | Should -Be 0
+            @($writtenEntries | Where-Object Name -eq "**Del.$Name").Count | Should -Be 1
+            [BitConverter]::ToUInt32(@($writtenEntries | Where-Object Name -eq 'directUDP')[0].Data, 0) | Should -Be 2
+            Should -Invoke New-ItemProperty -Exactly -Times 0
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'distinguishes an explicit unlimited timeout from removing the policy' {
+        Get-SessionTimeoutValue -State 'Never' | Should -Be 0
+        Get-SessionTimeoutValue -State 'NotConfigured' | Should -BeNullOrEmpty
+        Get-SessionTimeoutValue -State '5 Days' | Should -Be 432000000
+    }
+
+    It 'uses the default Shortpath port and Any source only when the listener is enabled' {
+        Mock Get-NetFirewallRule { $null }
+        Mock New-NetFirewallRule {}
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot (Join-Path $TestDrive 'DefaultFirewall') -ManagedShortpathListener Enabled
+            Should -Invoke New-NetFirewallRule -Exactly -Times 1 -ParameterFilter {
+                $Name -eq 'AVD-DS-Shortpath-Managed-Networks-In-UDP' -and $LocalPort -eq 3390 -and ($RemoteAddress -join ',') -eq 'Any'
+            }
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'derives clipboard policy for <Scenario> from only the two directional parameters' -TestCases @(
+        @{ Scenario = 'plain text both ways'; Server = 'Allow plain text'; Client = 'Allow plain text'; Base = 0; ExpectedServer = 1; ExpectedClient = 1 },
+        @{ Scenario = 'plain text and images both ways'; Server = 'Allow plain text and images'; Client = 'Allow plain text and images'; Base = 0; ExpectedServer = 2; ExpectedClient = 2 },
+        @{ Scenario = 'plain text images and RTF both ways'; Server = 'Allow plain text, images and Rich Text Format'; Client = 'Allow plain text, images and Rich Text Format'; Base = 0; ExpectedServer = 3; ExpectedClient = 3 },
+        @{ Scenario = 'plain text images RTF and HTML both ways'; Server = 'Allow plain text, images, Rich Text Format and HTML'; Client = 'Allow plain text, images, Rich Text Format and HTML'; Base = 0; ExpectedServer = 4; ExpectedClient = 4 },
+        @{ Scenario = 'block both ways'; Server = 'Disable clipboard transfers from server to client'; Client = 'Disable clipboard transfers from client to server'; Base = 1; ExpectedServer = 0; ExpectedClient = 0 },
+        @{ Scenario = 'disable restrictions both ways'; Server = 'Disabled'; Client = 'Disabled'; Base = 0; ExpectedServer = $null; ExpectedClient = $null },
+        @{ Scenario = 'block outbound and disable inbound restriction'; Server = 'Disable clipboard transfers from server to client'; Client = 'Disabled'; Base = 0; ExpectedServer = 0; ExpectedClient = $null },
+        @{ Scenario = 'change only outbound'; Server = 'Allow plain text and images'; Client = $null; Base = 0; ExpectedServer = 2; ExpectedClient = 3 },
+        @{ Scenario = 'reset only outbound'; Server = 'NotConfigured'; Client = $null; Base = 1; ExpectedServer = $null; ExpectedClient = 3 },
+        @{ Scenario = 'reset all clipboard policies'; Server = 'NotConfigured'; Client = 'NotConfigured'; Base = $null; ExpectedServer = $null; ExpectedClient = $null }
+    ) {
+        param($Scenario, $Server, $Client, $Base, $ExpectedServer, $ExpectedClient)
+        $policies = foreach ($name in @('fDisableClip', 'SCClipLevel', 'CSClipLevel')) {
+            '<policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="{0}"><enabledValue><decimal value="1" /></enabledValue></policy>' -f $name
+        }
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'TerminalServer.admx') -Value ("<policyDefinitions><policies>$($policies -join '')</policies></policyDefinitions>")
+        $groupPolicyPath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $policyPath = Join-Path $groupPolicyPath 'Machine/Registry.pol'
+        foreach ($seed in @(@{ Name = 'fDisableClip'; Data = 1 }, @{ Name = 'SCClipLevel'; Data = 2 }, @{ Name = 'CSClipLevel'; Data = 3 })) {
+            $entries.Add(@{ Key = $PolicyKey; Name = $seed.Name; Type = [uint32]4; Data = [BitConverter]::GetBytes([uint32]$seed.Data) })
+        }
+        Write-PolicyEntries -Entries $entries -Path $policyPath
+        $arguments = @{ PolicyDefinitionsRoot = $PolicyDefinitionsRoot; GroupPolicyRoot = $groupPolicyPath; ServerToClientClipboard = $Server }
+        if ($Client) { $arguments.ClientToServerClipboard = $Client }
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            & $artifactPath @arguments
+            $writtenEntries = Read-PolicyEntries -Path $policyPath
+            $writtenEntries.Count | Should -Be 3
+            $expectedValues = @{ fDisableClip = $Base; SCClipLevel = $ExpectedServer; CSClipLevel = $ExpectedClient }
+            foreach ($name in $expectedValues.Keys) {
+                if ($null -eq $expectedValues[$name]) {
+                    @($writtenEntries | Where-Object Name -eq $name).Count | Should -Be 0
+                    @($writtenEntries | Where-Object Name -eq "**Del.$name").Count | Should -Be 1
+                }
+                else {
+                    $configured = @($writtenEntries | Where-Object Name -eq $name)
+                    $configured.Count | Should -Be 1
+                    [BitConverter]::ToUInt32($configured[0].Data, 0) | Should -Be $expectedValues[$name]
+                }
+            }
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
     }
 
     It 'uses direct registry edits without creating GPO entries when no ADMX is installed' {
@@ -499,11 +647,11 @@ Describe 'AVD administrative template routing' {
     }
 
     It 'fails without configuring policies when the staged AVD templates are absent' {
-        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
+        Mock Get-ChildItem { throw 'Missing staged administrative templates.' } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
         $previousSuppressFileLog = $env:SUPPRESS_FILELOG
         try {
             $env:SUPPRESS_FILELOG = '1'
-            { & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot (Join-Path $TestDrive 'MissingCabGroupPolicy') -ShortpathDirect Disabled } | Should -Throw '*Required staged AVD template is missing*'
+            { & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot (Join-Path $TestDrive 'MissingCabGroupPolicy') -ShortpathDirect Disabled } | Should -Throw '*Missing staged administrative templates*'
             Should -Invoke Invoke-WebRequest -Exactly -Times 0
             Should -Invoke New-ItemProperty -Exactly -Times 0
         }
@@ -517,8 +665,9 @@ Describe 'AVD administrative template routing' {
         try {
             $env:SUPPRESS_FILELOG = '1'
             Mock Get-NetFirewallRule { throw 'Unexpected firewall access' }
+            Mock Get-ChildItem { throw 'Missing staged administrative templates.' } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
             $groupPolicyPath = Join-Path $TestDrive 'NoTemplateGroupPolicy'
-            { & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled } | Should -Throw '*Required installed AVD template is missing*'
+            { & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled } | Should -Throw '*Missing staged administrative templates*'
             Test-Path -LiteralPath (Join-Path $groupPolicyPath 'Machine\Registry.pol') | Should -BeFalse
             Test-Path -LiteralPath (Join-Path $groupPolicyPath 'gpt.ini') | Should -BeFalse
             Should -Invoke New-ItemProperty -Exactly -Times 0
@@ -530,54 +679,25 @@ Describe 'AVD administrative template routing' {
         }
     }
 
-    It 'reuses a complete local AVD template without downloading' {
-        $names = @(
-            'HEVCHardwareEncodePreferred', 'fEnableScreenCaptureProtect', 'fEnableWatermarking',
-            'WatermarkingQrScale', 'WatermarkingOpacity', 'WatermarkingWidthFactor',
-            'WatermarkingHeightFactor', 'WatermarkingContent', 'fEnableConnectionIntervalGraphicsData',
-            'fUseUdpPortRedirector', 'UdpRedirectorPort', 'ICEEnableClientPortRange',
-            'ICEClientPortBase', 'ICEClientPortRange', 'directUDP', 'publicUDP', 'relayUDP'
-        )
-        $policies = foreach ($name in $names) {
-            '<policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="{0}"><enabledValue><decimal value="1" /></enabledValue></policy>' -f $name
-        }
-        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value ("<policyDefinitions><policies>$($policies -join '')</policies></policyDefinitions>")
+    It 'replaces installed AVD templates with the bundled files without downloading' {
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value '<policyDefinitions />'
         $null = New-Item -Path (Join-Path $PolicyDefinitionsRoot 'en-us') -ItemType Directory -Force
         Set-Content (Join-Path $PolicyDefinitionsRoot 'en-us/terminalserver-avd.adml') '<policyDefinitionResources />'
-        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
         $previousSuppressFileLog = $env:SUPPRESS_FILELOG
         try {
             $env:SUPPRESS_FILELOG = '1'
             $groupPolicyPath = Join-Path $TestDrive 'SupportedGroupPolicy'
-            & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled
+            $source = Join-Path (Split-Path $artifactPath) 'AdminTemplates'
+            foreach ($relativePath in @('terminalserver-avd.admx','windowsapp.admx','en-us/terminalserver-avd.adml','en-us/windowsapp.adml')) {
+                (Get-FileHash (Join-Path $PolicyDefinitionsRoot $relativePath)).Hash | Should -Be (Get-FileHash (Join-Path $source $relativePath)).Hash
+            }
             $writtenEntries = Read-PolicyEntries -Path (Join-Path $groupPolicyPath 'Machine\Registry.pol')
             $entry = @($writtenEntries | Where-Object Name -eq 'directUDP')
             $entry.Count | Should -Be 1
             [BitConverter]::ToUInt32($entry[0].Data, 0) | Should -Be 2
             Should -Invoke Invoke-WebRequest -Exactly -Times 0
             Should -Invoke New-ItemProperty -Exactly -Times 0
-        }
-        finally {
-            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
-        }
-    }
-
-    It 'keeps supported local GPO edits with an older installed template and no staged update' {
-        $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="directUDP"><enabledValue><decimal value="1" /></enabledValue></policy></policies></policyDefinitions>'
-        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'terminalserver-avd.admx') -Value $template
-        $null = New-Item -Path (Join-Path $PolicyDefinitionsRoot 'en-us') -ItemType Directory -Force
-        Set-Content (Join-Path $PolicyDefinitionsRoot 'en-us/terminalserver-avd.adml') '<policyDefinitionResources />'
-        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*AdminTemplates*' }
-        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
-        try {
-            $env:SUPPRESS_FILELOG = '1'
-            $groupPolicyPath = Join-Path $TestDrive 'OlderTemplateGroupPolicy'
-            & $artifactPath -InstallAdministrativeTemplate $false -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -ShortpathDirect Disabled -ShortpathRelay Disabled
-            $writtenEntries = Read-PolicyEntries -Path (Join-Path $groupPolicyPath 'Machine\Registry.pol')
-            @($writtenEntries | Where-Object Name -eq 'directUDP').Count | Should -Be 1
-            @($writtenEntries | Where-Object Name -eq 'relayUDP').Count | Should -Be 0
-            Should -Invoke Invoke-WebRequest -Exactly -Times 0
-            Should -Invoke New-ItemProperty -Exactly -Times 1 -ParameterFilter { $Name -eq 'relayUDP' -and $Value -eq 2 }
         }
         finally {
             $env:SUPPRESS_FILELOG = $previousSuppressFileLog
@@ -641,9 +761,9 @@ Describe 'AVD managed Shortpath firewall' {
 
     It 'defaults to leaving firewall rules untouched and invokes the firewall configuration' {
         $parameter = $artifactAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'ManagedShortpathListener' }
-        $parameter.DefaultValue.SafeGetValue() | Should -Be 'NotConfigured'
+        $parameter.DefaultValue | Should -BeNullOrEmpty
         @($artifactAst.EndBlock.Statements | Where-Object { $_.Extent.Text -eq 'Set-ManagedShortpathFirewallRule' }).Count | Should -Be 1
-        $ManagedShortpathListener = 'NotConfigured'
+        $ManagedShortpathListener = ''
         Set-ManagedShortpathFirewallRule
         Should -Invoke Get-NetFirewallRule -Times 0 -Exactly
         Should -Invoke New-NetFirewallRule -Times 0 -Exactly
@@ -654,7 +774,7 @@ Describe 'AVD managed Shortpath firewall' {
     It 'creates a persistent source-scoped UDP rule restricted to the listener service' {
         Set-ManagedShortpathFirewallRule
         Should -Invoke New-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
-            $Name -eq 'FederalAVD-ManagedShortpath-In-UDP' -and
+            $Name -eq 'AVD-DS-Shortpath-Managed-Networks-In-UDP' -and
             $PolicyStore -eq 'PersistentStore' -and $Direction -eq 'Inbound' -and
             $Action -eq 'Allow' -and "$Enabled" -eq 'True' -and "$Profile" -eq 'Any' -and
             $Protocol -eq 'UDP' -and $LocalPort -eq 3390 -and
@@ -667,12 +787,12 @@ Describe 'AVD managed Shortpath firewall' {
     }
 
     It 'updates the same rule with a changed port and source rather than duplicating it' {
-        Mock Get-NetFirewallRule { [pscustomobject]@{ Name = 'FederalAVD-ManagedShortpath-In-UDP' } }
+        Mock Get-NetFirewallRule { [pscustomobject]@{ Name = 'AVD-DS-Shortpath-Managed-Networks-In-UDP' } }
         $ManagedShortpathPort = 3391
         $ManagedShortpathRemoteAddress = @('203.0.113.0/24')
         Set-ManagedShortpathFirewallRule
         Should -Invoke Set-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
-            $Name -eq 'FederalAVD-ManagedShortpath-In-UDP' -and $PolicyStore -eq 'PersistentStore' -and
+            $Name -eq 'AVD-DS-Shortpath-Managed-Networks-In-UDP' -and $PolicyStore -eq 'PersistentStore' -and
             $LocalPort -eq 3391 -and ($RemoteAddress -join ',') -eq '203.0.113.0/24' -and
             $Protocol -eq 'UDP' -and $Service -eq 'TermService'
         }
@@ -682,12 +802,12 @@ Describe 'AVD managed Shortpath firewall' {
     It 'removes only its own persistent rule when explicitly disabled' {
         Mock Get-NetFirewallRule {
             [pscustomobject]@{ Name = 'Unrelated-Rule' }
-            [pscustomobject]@{ Name = 'FederalAVD-ManagedShortpath-In-UDP' }
+            [pscustomobject]@{ Name = 'AVD-DS-Shortpath-Managed-Networks-In-UDP' }
         }
         $ManagedShortpathListener = 'Disabled'
         Set-ManagedShortpathFirewallRule
         Should -Invoke Remove-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
-            $Name -eq 'FederalAVD-ManagedShortpath-In-UDP' -and $PolicyStore -eq 'PersistentStore'
+            $Name -eq 'AVD-DS-Shortpath-Managed-Networks-In-UDP' -and $PolicyStore -eq 'PersistentStore'
         }
         Should -Invoke New-NetFirewallRule -Times 0 -Exactly
         Should -Invoke Set-NetFirewallRule -Times 0 -Exactly
@@ -699,7 +819,7 @@ Describe 'AVD managed Shortpath firewall' {
         Should -Invoke Remove-NetFirewallRule -Times 0 -Exactly
     }
 
-    It 'automatically allows Any source when the address parameter is omitted' {
+    It 'defaults source addresses to Any when the listener is explicitly enabled' {
         $parameter = $artifactAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'ManagedShortpathRemoteAddress' }
         $ManagedShortpathRemoteAddress = $parameter.DefaultValue.SafeGetValue()
         ($ManagedShortpathRemoteAddress -join ',') | Should -Be 'Any'
@@ -707,6 +827,16 @@ Describe 'AVD managed Shortpath firewall' {
         Should -Invoke New-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
             ($RemoteAddress -join ',') -eq 'Any' -and $LocalPort -eq 3390
         }
+    }
+
+    It 'removes its owned firewall exception when explicitly set to NotConfigured' {
+        Mock Get-NetFirewallRule { [pscustomobject]@{ Name = 'AVD-DS-Shortpath-Managed-Networks-In-UDP' } }
+        $ManagedShortpathListener = 'NotConfigured'
+        Set-ManagedShortpathFirewallRule
+        Should -Invoke Remove-NetFirewallRule -Times 1 -Exactly -ParameterFilter {
+            $Name -eq 'AVD-DS-Shortpath-Managed-Networks-In-UDP' -and $PolicyStore -eq 'PersistentStore'
+        }
+        Should -Invoke New-NetFirewallRule -Times 0 -Exactly
     }
 
     It 'rejects missing or blank source addresses' {
@@ -806,39 +936,6 @@ Describe 'Configure artifact policy regressions' {
         Mock Invoke-PolicyUpdate {}
         Mock Test-Path { $true }
         Mock New-Item { throw 'Unexpected registry key creation.' }
-    }
-
-    Context 'RemoteApp shell' {
-        BeforeAll {
-            $remoteBlock = Get-ArtifactPolicyBlock `
-                'Configure-RemoteDesktopPolicy\Configure-RemoteDesktopServicesPolicy.ps1' '$rdKey ='
-        }
-        BeforeEach {
-            $MaxDisconnectionTimeMs = 10800000
-            $MaxIdleTimeMs = 10800000
-        }
-
-        It 'enables the ADMX-backed shell without changing session timeout defaults' {
-            $EnableRemoteApp = $true
-            . $remoteBlock
-
-            $key = 'Software\Policies\Microsoft\Windows NT\Terminal Services'
-            Assert-PolicyDword 'UseShellAppRuntimeRemoteApp' 1 $key
-            Assert-PolicyDword 'MaxDisconnectionTime' 10800000 $key
-            Assert-PolicyDword 'MaxIdleTime' 10800000 $key
-            Assert-PolicyDword 'fEnableTimeZoneRedirection' 1 $key
-            @($script:PolicyWrites | Where-Object RegistryValue -EQ 'EnableEnhancedShellExperienceForRemoteApp').Count |
-                Should -Be 0
-            Should -Invoke Invoke-PolicyUpdate -Exactly -Times 1
-        }
-
-        It 'leaves the shell unconfigured when the switch is omitted' {
-            $EnableRemoteApp = $false
-            . $remoteBlock
-            @($script:PolicyWrites | Where-Object RegistryValue -EQ 'UseShellAppRuntimeRemoteApp').Count |
-                Should -Be 0
-            $script:PolicyWrites.Count | Should -Be 3
-        }
     }
 
     Context 'Windows Update deadlines and notifications' {

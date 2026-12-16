@@ -136,8 +136,7 @@ reviewed refresh; do not merge files over an old snapshot. Remove legacy CAB/ZIP
 the obsolete `AVDAdministrativeTemplates`, `EdgeEnterpriseAdministrativeTemplates`,
 `ChromeEnterpriseAdministrativeTemplates`, and `Office365AdministrativeTemplates` download
 entries from customer manifests. Already-installed templates do not substitute for the staged
-folder, except AVD's explicit `-InstallAdministrativeTemplate $false` mode, which requires an
-installed AVD ADMX and matching English ADML.
+folder. The scripts always copy the bundled templates before configuring policies.
 
 #### Refresh Administrative Templates
 
@@ -1469,11 +1468,10 @@ Edit your host pool parameters file:
       "arguments": "-TenantId 12345678-1234-1234-1234-123456789012 -WarningMinDiskSpaceLimitInMB 10240 -MinDiskSpaceLimitInMB 5120"
       },
       {
-        // Configure-RemoteDesktopPolicy: use -EnableRemoteApp for RemoteApp pools.
-        // Times are in milliseconds (21600000 = 6 hours).
-        "name": "Configure-RemoteDesktopPolicy",
-        "blobNameOrUri": "Configure-RemoteDesktopPolicy.zip",
-        "arguments": "-MaxIdleTime 21600000 -MaxDisconnectionionTime 21600000"
+      // Specify only the policies to manage. Use -RemoteAppShell Enabled for RemoteApp pools.
+      "name": "Configure-AVDSessionHostPolicy",
+      "blobNameOrUri": "Configure-AVDSessionHostPolicy.zip",
+      "arguments": "-MaxIdleTime '6 Hours' -MaxDisconnectionTime '6 Hours' -TimeZoneRedirection Enabled"
       },
       {
         "name": "Install-LineOfBusinessApp",

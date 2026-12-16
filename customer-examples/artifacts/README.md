@@ -93,7 +93,7 @@ product configuration, READMEs, and staged installers.
 | [7-Zip](7-Zip/) | 7-Zip archiver | `7Zip` |
 | [Adobe-Acrobat-Reader-DC](Adobe-Acrobat-Reader-DC/) | Adobe Acrobat Reader DC | `AdobeAcrobatReaderDC` |
 | [BuiltIn-UWP-Apps](BuiltIn-UWP-Apps/) | Provision built-in Windows UWP apps for all users | `WindowsCalculator`, `MicrosoftPaint`, `SnippingTool`, `Notepad`, `MicrosoftClipchamp`, `MicrosoftPhotos` |
-| [Configure-AVDSessionHostPolicy](Configure-AVDSessionHostPolicy/) | Configure AVD security, graphics, Shortpath, and directional clipboard policies | None; bundled `AdminTemplates` and MIT notice |
+| [Configure-AVDSessionHostPolicy](Configure-AVDSessionHostPolicy/) | Configure session limits, lock behavior, time-zone redirection, RemoteApp shell, AVD security, graphics, Shortpath, and clipboard policies | None; bundled `AdminTemplates` and MIT notice |
 | [Configure-ChromePolicy](Configure-ChromePolicy/) | Apply Google Chrome Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
 | [Configure-DesktopBackground](Configure-DesktopBackground/) | Set a custom desktop wallpaper; nine MissionReady images with Federal Generic as the default | — |
 | [EdgeFavoritesBackupRestore](EdgeFavoritesBackupRestore/) | Schedule per-user Edge favorites HTML backups with backup/restore shortcuts and selective HTML recovery | None |
@@ -102,7 +102,6 @@ product configuration, READMEs, and staged installers.
 | [Configure-Office365Policy](Configure-Office365Policy/) | Apply Microsoft 365 Group Policy settings | None; bundled `AdminTemplates` and provenance notice |
 | [Configure-OneDrivePolicy](Configure-OneDrivePolicy/) | Configure OneDrive Known Folder Move and free-space thresholds | — |
 | [Configure-OneDrivePinnedFolders](Configure-OneDrivePinnedFolders/) | Stage a per-user OneDrive folder-pinning script with a delayed sign-in task and failure retries | — |
-| [Configure-RemoteDesktopPolicy](Configure-RemoteDesktopPolicy/) | Configure Remote Desktop session policies | — |
 | [Configure-SecureNetworkProtocols](Configure-SecureNetworkProtocols/) | Disable legacy TLS/SSL and weak cipher suites | — |
 | [Configure-WindowsUpdatePolicy](Configure-WindowsUpdatePolicy/) | Configure Windows Update / WSUS policy settings | — |
 | [DoD-InstallRoot](DoD-InstallRoot/) | Install DoD Root CA certificates | `DoDInstallRoot` |

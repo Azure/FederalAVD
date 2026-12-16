@@ -53,11 +53,11 @@ customer-examples/
   artifacts/                                ← copy folders into customer/artifacts/
     Adobe-Acrobat-Reader-DC/
     BuiltIn-UWP-Apps/
+    Configure-AVDSessionHostPolicy/
     Configure-DesktopBackground/
     Configure-EdgePolicy/
     Configure-Office365Policy/
     Configure-OneDrivePolicy/
-    Configure-RemoteDesktopPolicy/
     Configure-WindowsUpdatePolicy/
     DoD-InstallRoot/
     DoD-STIGs/
