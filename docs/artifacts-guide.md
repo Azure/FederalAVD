@@ -488,7 +488,9 @@ Arguments are passed as a single string to `Invoke-Customization.ps1`, which par
 
 ## Artifacts Directory Structure
 
-Repo-provided artifacts live at `deployments/shared/artifacts/` (currently empty, reserved for future use). Customer-provided artifacts and overrides belong at `customer/artifacts/`.
+Repo-provided artifacts live at `deployments/shared/artifacts/`, including the
+[bundled VC++ and WebRTC installers](#bundled-teams-prerequisites). Customer-provided artifacts
+and overrides belong at `customer/artifacts/`.
 
 > **Ready-to-use examples:** `customer-examples/artifacts/` contains example packages for common software (Chrome, FSLogix, LGPO, STIG tooling, VS Code, built-in UWP apps, and more). On a connected preparation system, copy the folders you want into `customer/artifacts/` and pair them with the matching entries in `customer-examples/parameters/imageManagement/downloads.json`. For air-gapped deployments, prepare complete approved packages on low; do not copy the connected-side customer manifest to high. See [`customer/README.md`](../customer/README.md) for copy commands.
 

@@ -176,7 +176,8 @@ A code-only GitLab repository mirror carries committed files, branches, and tags
 Releases or their attached assets. Use the approved mirrored revision and verify included payloads
 against their inventories. The bundled VC++ and WebRTC snapshots travel with code and are staged
 automatically by the existing uploader; see [bundled Teams prerequisites](artifacts-guide.md#bundled-teams-prerequisites).
-For other prerequisites, download the approved prerequisite release bundle on low, verify it,
+For other prerequisites, download the approved prerequisite bundle from the
+[FederalAVD Releases page](https://github.com/Azure/FederalAVD/releases) on low, verify it,
 and transfer it through the authorized low-to-high process. A separately configured release-asset
 mirror can replace that transport step, but must be verified explicitly.
 
