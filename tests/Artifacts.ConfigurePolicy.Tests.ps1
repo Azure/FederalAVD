@@ -94,7 +94,7 @@ Describe 'Bundled policy template packages' {
 Describe 'Bundled artifact refresh automation' {
     BeforeAll {
         $repoRoot = Split-Path -Parent $PSScriptRoot
-        $workflow = Get-Content (Join-Path $repoRoot '.github/workflows/refresh-chrome-policy-package.yml') -Raw
+        $workflow = Get-Content (Join-Path $repoRoot '.github/workflows/refresh-bundled-artifacts.yml') -Raw
         $match = [regex]::Match($workflow, '(?ms)^      - name: Require redistribution approval\r?\n        run: \|\r?\n(?<body>.*?)(?=^      - name:)')
         if (-not $match.Success) { throw 'Cannot find the workflow approval step.' }
         $approvalStep = [scriptblock]::Create(($match.Groups['body'].Value -replace '(?m)^          ', ''))

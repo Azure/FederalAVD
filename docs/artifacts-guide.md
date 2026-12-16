@@ -142,7 +142,7 @@ installed AVD ADMX and matching English ADML.
 
 #### Refresh Chrome Policy Templates
 
-The [Prepare bundled artifact refresh PR workflow](../.github/workflows/refresh-chrome-policy-package.yml)
+The [Prepare bundled artifact refresh PR workflow](../.github/workflows/refresh-bundled-artifacts.yml)
 runs every Monday at 06:23 UTC and can also be started manually. It now covers the other bundled
 snapshots as well. GitHub may delay scheduled runs.
 It downloads Google's full ZIP into runner temporary storage and uses
@@ -178,7 +178,7 @@ updates a customer host pool automatically.
 
 | Workflow | UTC Schedule | Result |
 | --- | --- | --- |
-| [Prepare bundled artifact refresh PR](../.github/workflows/refresh-chrome-policy-package.yml) | Monday 06:23 | Review PR for changed AVD, Edge, Office, Chrome, x64 VC++, and WebRTC snapshots |
+| [Prepare bundled artifact refresh PR](../.github/workflows/refresh-bundled-artifacts.yml) | Monday 06:23 | Review PR for changed AVD, Edge, Office, Chrome, x64 VC++, and WebRTC snapshots |
 | [Prepare offline artifact release](../.github/workflows/refresh-offline-artifacts.yml) | Wednesday 07:41 | Dated draft when payload identity/source revision changes, or the first successful check of a new month; protected public publication follows approval |
 | [Monitor artifact automation freshness](../.github/workflows/monitor-artifact-freshness.yml) | Daily 09:19 | One tracking issue for failed/disabled/stale checks, overdue reviews or missing publication |
 

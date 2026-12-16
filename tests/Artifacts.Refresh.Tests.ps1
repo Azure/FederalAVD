@@ -328,7 +328,7 @@ Describe 'Scheduled artifact release workflow contracts' {
     }
 
     It 'has parseable PowerShell and no expression interpolation in executable workflow bodies' {
-        foreach ($name in @('refresh-chrome-policy-package.yml', 'refresh-offline-artifacts.yml', 'monitor-artifact-freshness.yml')) {
+        foreach ($name in @('refresh-bundled-artifacts.yml', 'refresh-offline-artifacts.yml', 'monitor-artifact-freshness.yml')) {
             $workflow = Get-Content (Join-Path $repoRoot ".github/workflows/$name") -Raw
             $blocks = [regex]::Matches($workflow, '(?m)^        run: \|\r?\n((?:          .*(?:\r?\n|$))+)')
             $blocks.Count | Should -BeGreaterThan 0

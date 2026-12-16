@@ -3,8 +3,8 @@ name: Validate bundled artifacts
 on:
   pull_request:
     paths:
-      - '.github/workflows/validate-policy-packages.yml'
-      - '.github/workflows/refresh-chrome-policy-package.yml'
+      - '.github/workflows/validate-bundled-artifacts.yml'
+      - '.github/workflows/refresh-bundled-artifacts.yml'
       - '.github/workflows/refresh-offline-artifacts.yml'
       - '.github/workflows/monitor-artifact-freshness.yml'
       - 'tools/*Artifact*.ps1'
@@ -22,8 +22,8 @@ on:
       - master
       - main
     paths:
-      - '.github/workflows/validate-policy-packages.yml'
-      - '.github/workflows/refresh-chrome-policy-package.yml'
+      - '.github/workflows/validate-bundled-artifacts.yml'
+      - '.github/workflows/refresh-bundled-artifacts.yml'
       - '.github/workflows/refresh-offline-artifacts.yml'
       - '.github/workflows/monitor-artifact-freshness.yml'
       - 'tools/*Artifact*.ps1'

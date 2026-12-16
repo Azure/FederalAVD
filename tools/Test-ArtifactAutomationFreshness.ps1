@@ -30,7 +30,7 @@ function Get-ArtifactGitHubData {
 
 $problems = [Collections.Generic.List[string]]::new()
 $branch = [uri]::EscapeDataString($DefaultBranch)
-foreach ($fileName in @('refresh-chrome-policy-package.yml', 'refresh-offline-artifacts.yml')) {
+foreach ($fileName in @('refresh-bundled-artifacts.yml', 'refresh-offline-artifacts.yml')) {
     $workflow = Get-ArtifactGitHubData "repos/$Repository/actions/workflows/$fileName"
     if ($workflow.state -ne 'active') { $problems.Add("Workflow is not active: $fileName ($($workflow.state)).") }
     $runs = (Get-ArtifactGitHubData "repos/$Repository/actions/workflows/$fileName/runs?branch=$branch&per_page=100").workflow_runs |
