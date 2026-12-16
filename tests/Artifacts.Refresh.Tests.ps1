@@ -104,13 +104,47 @@ Describe 'Repository artifact snapshot refresh' {
             $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes("test payload$([Environment]::NewLine)")))
             @(
                 @{ Product = 'Stable'; Releases = @(@{ Platform = 'Windows'; Architecture = 'x64'; ProductVersion = '159.0.4402.56' }) },
-                @{ Product = 'Policy'; Releases = @(@{ ProductVersion = '159.0.4402.56'; Artifacts = @(@{ ArtifactName = 'Policy'; HashAlgorithm = 'SHA256'; Hash = $hash; Location = 'https://example.invalid/edge.cab' }) }) }
+                @{ Product = 'Policy'; Releases = @(@{ Platform = 'Any'; Architecture = 'any'; ProductVersion = '159.0.4402.56'; Artifacts = @(@{ ArtifactName = 'cab'; HashAlgorithm = 'SHA256'; Hash = $hash; Location = 'https://example.invalid/MicrosoftEdgePolicyTemplates.cab' }) }) }
             )
         }
         $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge
         $result.ChangedPackages | Should -Be 1
         $data = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
         ($data.packages | Where-Object path -Like 'Configure-EdgePolicy/*').upstreamRevision | Should -Be '159.0.4402.56'
+    }
+
+    It 'rejects Edge policy metadata with <Problem> before downloading' -TestCases @(
+        @{ Problem = 'the wrong artifact type'; ArtifactName = 'Policy'; HashAlgorithm = 'SHA256'; Hash = ('A' * 64); Copies = 1 },
+        @{ Problem = 'a missing hash'; ArtifactName = 'cab'; HashAlgorithm = 'SHA256'; Hash = ''; Copies = 1 },
+        @{ Problem = 'a malformed hash'; ArtifactName = 'cab'; HashAlgorithm = 'SHA256'; Hash = 'invalid'; Copies = 1 },
+        @{ Problem = 'the wrong hash algorithm'; ArtifactName = 'cab'; HashAlgorithm = 'SHA1'; Hash = ('A' * 64); Copies = 1 },
+        @{ Problem = 'duplicate CAB artifacts'; ArtifactName = 'cab'; HashAlgorithm = 'SHA256'; Hash = ('A' * 64); Copies = 2 }
+    ) {
+        param($Problem, $ArtifactName, $HashAlgorithm, $Hash, $Copies)
+        Mock Invoke-RestMethod {
+            @(
+                @{ Product = 'Stable'; Releases = @(@{ Platform = 'Windows'; Architecture = 'x64'; ProductVersion = '159.0.4402.56' }) },
+                @{ Product = 'Policy'; Releases = @(@{ ProductVersion = '159.0.4402.56'; Artifacts = @(1..$Copies | ForEach-Object {
+                    @{ ArtifactName = $ArtifactName; HashAlgorithm = $HashAlgorithm; Hash = $Hash; Location = 'https://example.invalid/MicrosoftEdgePolicyTemplates.cab' }
+                }) }) }
+            )
+        }
+        $inventory = Join-Path $fixture 'customer-examples/artifacts/policy-packages.json'
+        $before = (Get-FileHash $inventory).Hash
+        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge } | Should -Throw '*Missing unique Edge policy CAB artifact and valid SHA256 metadata*'
+        Should -Invoke Invoke-WebRequest -Times 0
+        (Get-FileHash $inventory).Hash | Should -Be $before
+    }
+
+    It 'rejects an Edge CAB whose bytes do not match the vendor hash' {
+        Mock Invoke-RestMethod {
+            @(
+                @{ Product = 'Stable'; Releases = @(@{ Platform = 'Windows'; Architecture = 'x64'; ProductVersion = '159.0.4402.56' }) },
+                @{ Product = 'Policy'; Releases = @(@{ ProductVersion = '159.0.4402.56'; Artifacts = @(@{ ArtifactName = 'cab'; HashAlgorithm = 'SHA256'; Hash = ('A' * 64); Location = 'https://example.invalid/MicrosoftEdgePolicyTemplates.cab' }) }) }
+            )
+        }
+        { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge } | Should -Throw '*SHA256 does not match the vendor metadata*'
+        Should -Invoke Get-AuthenticodeSignature -Times 0
     }
 
     It 'pins the AVD CAB and license to the same resolved upstream commit' {

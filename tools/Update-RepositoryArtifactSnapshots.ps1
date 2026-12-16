@@ -110,8 +110,9 @@ try {
                 $release = ($products | Where-Object Product -EQ Policy).Releases |
                     Where-Object ProductVersion -EQ $stable.ProductVersion | Select-Object -First 1
                 if (-not $release) { throw 'No policy package matches the current stable Edge release.' }
-                $artifact = @($release.Artifacts | Where-Object ArtifactName -EQ Policy)
-                if ($artifact.Count -ne 1 -or $artifact[0].HashAlgorithm -ne 'SHA256') { throw 'Missing unique Edge policy artifact and SHA256 metadata.' }
+                $artifact = @($release.Artifacts | Where-Object ArtifactName -EQ cab)
+                if ($artifact.Count -ne 1 -or $artifact[0].HashAlgorithm -ne 'SHA256' -or
+                    $artifact[0].Hash -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Missing unique Edge policy CAB artifact and valid SHA256 metadata.' }
                 $sourceUrl = [string]$artifact[0].Location
                 $vendorHash = [string]$artifact[0].Hash
                 $upstreamVersion = [string]$release.ProductVersion
