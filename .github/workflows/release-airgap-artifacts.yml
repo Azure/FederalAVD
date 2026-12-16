@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing published FederalAVD release tag (YYYY-MM-DD is also accepted for date tags)
+        description: Existing published FederalAVD release tag, not a new release name (YYYY-MM-DD also accepts dotted date tags)
         required: true
         type: string
       winget_release_tag:
@@ -52,7 +52,9 @@ jobs:
             $releaseTag = "$($Matches.year).$($Matches.month).$($Matches.day)"
             $releaseJson = gh release view $releaseTag --repo $env:GITHUB_REPOSITORY --json isDraft,tagName
           }
-          if ($LASTEXITCODE -ne 0) { throw 'Published release lookup failed.' }
+          if ($LASTEXITCODE -ne 0) {
+            throw "Published release lookup failed for '$env:RELEASE_TAG' (last tried '$releaseTag'). This workflow requires an existing published release and does not create one. Publish the target release first, or run 'Prepare offline artifact release' to build the current default branch."
+          }
           $release = $releaseJson | ConvertFrom-Json
           if ($release.isDraft -or $release.tagName -ne $releaseTag) { throw 'Select an existing published release.' }
           "RELEASE_TAG=$releaseTag" >> $env:GITHUB_ENV

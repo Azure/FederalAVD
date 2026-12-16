@@ -229,6 +229,14 @@ are not included. Continue obtaining target-cloud packages from approved high-si
 The VC++ installer here is x64; applications requiring the x86 runtime need it staged separately.
 WinGet installation supplies the package manager, not an offline catalog of application installers.
 
+`release_tag` must identify a release that is already published, not a proposed name or today's
+date unless that release exists. Dashed date input also tries the dotted form, but does not
+create a tag or release. To build from the current default branch without first publishing a
+code release, run [Prepare offline artifact release](../.github/workflows/refresh-offline-artifacts.yml)
+instead. That workflow requires the `ARTIFACT_REDISTRIBUTION_APPROVAL` Actions variable, creates
+its own dated draft candidate, and waits for protected-environment approval before publication.
+See [scheduled artifact refresh](artifacts-guide.md#scheduled-artifact-refresh) for setup.
+
 #### Publish for Transfer
 
 1. Merge the workflow, builders, and joiner into the default branch and publish a release whose

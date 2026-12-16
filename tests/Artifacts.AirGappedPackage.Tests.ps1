@@ -405,7 +405,7 @@ Describe 'Manual approved transfer release workflow' {
             { & $gate } | Should -Throw -ExpectedMessage '*published*'
             $global:airgapGate.Draft=$false
             $global:airgapGate.Fail=$true
-            { & $gate } | Should -Throw -ExpectedMessage '*lookup failed*'
+            { & $gate } | Should -Throw -ExpectedMessage "*lookup failed*tag-with-literal-input*existing published release*does not create one*Prepare offline artifact release*"
             $global:airgapGate.Fail=$false
             & $gate
             (Get-Content $env:GITHUB_OUTPUT -Raw).Trim() |
