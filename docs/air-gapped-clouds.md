@@ -703,7 +703,7 @@ do not transfer it into the high-side customer location. For example:
 | Artifact | What to pre-stage | Public source (download on a connected system) |
 | --- | --- | --- |
 | [Adobe-Acrobat-Reader-DC](../customer-examples/artifacts/Adobe-Acrobat-Reader-DC/README.md) | Full x64 installer as `AcrobatRdrDCx64.exe`, not the Store download bootstrapper | WinGet `Adobe.Acrobat.Reader.64-bit` from source `winget`, resolving to Adobe's versioned CDN installer; see the artifact README for direct download and transfer instructions |
-| [Configure-AVDSessionHostPolicy](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and MIT notice | Already bundled from pinned Microsoft Azure/RDS-Templates source; no runtime CAB download |
+| [Configure-AVDSessionHostPolicy](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and MIT notice | Already bundled from Microsoft Azure/RDS-Templates; no runtime CAB download |
 | [Configure-EdgePolicy](../customer-examples/artifacts/Configure-EdgePolicy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and provenance notice | Already bundled; reviewed refresh resolves and validates Microsoft's CAB on a connected system |
 | [Configure-ChromePolicy](../customer-examples/artifacts/Configure-ChromePolicy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and provenance notice | Already bundled, including `google.admx`; reviewed refresh selects English Windows files from Google's ZIP |
 | [Configure-Office365Policy](../customer-examples/artifacts/Configure-Office365Policy/README.md) | Complete artifact with `AdminTemplates` ADMX, English ADML, and provenance notice | Already bundled; reviewed refresh self-extracts Microsoft's signed EXE on a connected system |
@@ -745,8 +745,12 @@ artifacts. Add approved replacements or missing WebView2 to `customer/artifacts/
 | Software | Destination Filename | Place In | Notes |
 | --- | --- | --- | --- |
 | **WebView2 Runtime** | `WebView2.exe` | `customer/artifacts/` | Required runtime, not a mandatory blob when already installed. Use the [standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701), not the online bootstrapper, when installation or servicing is needed. |
-| **Visual Studio Redistributables** | `vc_redist.x64.exe` | Repository snapshot; optional override in `customer/artifacts/` | Required x64 runtime. Snapshot version 14.44.35211.0 is bundled; installed 14.x runtimes are reused. [Official refresh source](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
-| **Remote Desktop WebRTC Service** | `MsRdcWebRTCSvc.msi` | Repository snapshot; optional override in `customer/artifacts/` | Snapshot version 1.56.2603.20001 is bundled. Required when explicitly selected for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud. [Official refresh source](https://aka.ms/msrdcwebrtcsvc/msi). |
+| **Visual Studio Redistributables** | `vc_redist.x64.exe` | Repository snapshot; optional override in `customer/artifacts/` | Required x64 runtime. Installed 14.x runtimes are reused. [Official refresh source](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
+| **Remote Desktop WebRTC Service** | `MsRdcWebRTCSvc.msi` | Repository snapshot; optional override in `customer/artifacts/` | Required when explicitly selected for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud. [Official refresh source](https://aka.ms/msrdcwebrtcsvc/msi). |
+
+See the [prerequisite inventory](../deployments/shared/data/prerequisite-packages.json) for the
+bundled installer versions, sizes, and hashes. The shared refresh script updates that inventory
+with the installers; the guide does not duplicate changing snapshot details.
 
 > **Transfer tip:** Verify the actual image's runtime versions first. Transfer missing installers or
 > approved servicing replacements only; bundled VC++ and WebRTC snapshots already follow the code

@@ -1,6 +1,34 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $refreshScript = Join-Path $repoRoot 'tools/Update-RepositoryArtifactSnapshots.ps1'
+
+    function Assert-RefreshedPolicyInventory {
+        param($Record, $Root, $Revision, $Approval, $SourceHash, $SourceLength)
+
+        $Record.upstreamRevision | Should -Be $Revision
+        $Record.sourceSha256 | Should -Be $SourceHash
+        $Record.sourceLength | Should -Be $SourceLength
+        $Record.sourceUrl | Should -Match '^https://'
+        $Record.acquiredOn | Should -Be ([DateTime]::UtcNow.ToString('yyyy-MM-dd'))
+        $Record.redistributionApproval | Should -Be $Approval
+        $Record.layout | Should -Be 'EnglishAdmxV1'
+        $Record.repackaged | Should -BeTrue
+        $destination = Join-Path $Root "customer-examples/artifacts/$($Record.path)"
+        $files = @(Get-ChildItem -LiteralPath $destination -File -Recurse | ForEach-Object {
+            [pscustomobject][ordered]@{
+                path = [IO.Path]::GetRelativePath($destination, $_.FullName).Replace('\', '/')
+                length = $_.Length
+                sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            }
+        } | Sort-Object path -CaseSensitive)
+        $json = ConvertTo-Json -InputObject $files -Depth 4 -Compress
+        (ConvertTo-Json -InputObject @($Record.files) -Depth 4 -Compress) | Should -Be $json
+        $Record.sha256 | Should -Be ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($json))))
+        $Record.length | Should -Be ($files | Measure-Object length -Sum).Sum
+        (ConvertTo-Json -InputObject @($Record.vendorNoticePaths) -Compress) |
+            Should -Be (ConvertTo-Json -InputObject @($files.path | Where-Object { $_ -like 'Notices/*' }) -Compress)
+        Test-Path -LiteralPath (Join-Path $Root "customer-examples/artifacts/$($Record.noticePath)") | Should -BeTrue
+    }
 }
 
 Describe 'Repository artifact snapshot refresh' {
@@ -21,6 +49,8 @@ Describe 'Repository artifact snapshot refresh' {
         $office.upstreamRevision = '5486.1000'
         $office | Add-Member -NotePropertyName sourceSha256 -NotePropertyValue ('0' * 64) -Force
         $policyInventory | ConvertTo-Json -Depth 20 | Set-Content $policyInventoryPath
+        $sourceBytes = [Text.Encoding]::ASCII.GetBytes("test payload$([Environment]::NewLine)")
+        $sourceHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($sourceBytes))
         Mock Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value 'test payload' -Encoding ascii }
         Mock Get-AuthenticodeSignature {
             [pscustomobject]@{ Status = 'NotSigned'; SignerCertificate = $null }
@@ -82,18 +112,47 @@ Describe 'Repository artifact snapshot refresh' {
         { & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' } | Should -Throw '*not validly signed by Microsoft*'
     }
 
-    It 'updates approved installer bytes, version, hash and approval together' {
+    It 'updates <PackageName> installer bytes and inventory together' -TestCases @(
+        @{ PackageName = 'VisualStudioRedistributables'; Version = '14.44.35212.0' },
+        @{ PackageName = 'RemoteDesktopWebRTCRedirectorService'; Version = '1.56.2603.20002' }
+    ) {
+        param($PackageName, $Version)
+
+        Mock Invoke-WebRequest {
+            Set-Content -LiteralPath $OutFile -Value 'test payload' -Encoding ascii
+            [pscustomobject]@{ BaseResponse = @{ RequestMessage = @{ RequestUri = [uri]'https://example.invalid/resolved-installer' } } }
+        }
         Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'Valid'; SignerCertificate = [pscustomobject]@{ Subject = 'O=Microsoft Corporation' } } }
         Mock Get-Item {
             $file = [IO.FileInfo]::new($LiteralPath)
-            [pscustomobject]@{ Length = $file.Length; VersionInfo = @{ FileVersion = '14.44.35212.0' } }
+            [pscustomobject]@{ Length = $file.Length; VersionInfo = @{ FileVersion = $Version } }
         } -ParameterFilter { $LiteralPath -like '*.exe' }
-        $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'review record 123' -PackageNames VisualStudioRedistributables
+        Mock New-Object {
+            $row = [pscustomobject]@{ Version = $Version }
+            $row | Add-Member -MemberType ScriptMethod -Name StringData -Value { param($Index) $this.Version }
+            $view = [pscustomobject]@{ Row = $row }
+            $view | Add-Member -MemberType ScriptMethod -Name Execute -Value { }
+            $view | Add-Member -MemberType ScriptMethod -Name Fetch -Value { $this.Row }
+            $view | Add-Member -MemberType ScriptMethod -Name Close -Value { }
+            $database = [pscustomobject]@{ View = $view }
+            $database | Add-Member -MemberType ScriptMethod -Name OpenView -Value { param($Query) $this.View }
+            $installer = [pscustomobject]@{ Database = $database }
+            $installer | Add-Member -MemberType ScriptMethod -Name OpenDatabase -Value { param($Path, $Mode) $this.Database }
+            $installer
+        } -ParameterFilter { $ComObject -eq 'WindowsInstaller.Installer' }
+        $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'review record 123' -PackageNames $PackageName
         $result.ChangedPackages | Should -Be 1
         $data = Get-Content (Join-Path $fixture 'deployments/shared/data/prerequisite-packages.json') -Raw | ConvertFrom-Json
-        $record = $data.packages | Where-Object name -EQ VisualStudioRedistributables
-        $record.version | Should -Be '14.44.35212.0'
+        $record = $data.packages | Where-Object name -EQ $PackageName
+        $record.version | Should -Be $Version
         $record.redistributionReview | Should -Be 'review record 123'
+        $record.acquiredDate | Should -Be ([DateTime]::UtcNow.ToString('yyyy-MM-dd'))
+        $record.sourceUrl | Should -Match '^https://'
+        $record.resolvedSourceUrl | Should -Be 'https://example.invalid/resolved-installer'
+        $record.lengthBytes | Should -Be $sourceBytes.Length
+        $record.sha256 | Should -Be $sourceHash
+        $record.signerSubject | Should -Be 'O=Microsoft Corporation'
+        $record.signatureStatusAtAcquisition | Should -Be 'Valid'
         (Get-FileHash (Join-Path $fixture $record.path)).Hash | Should -Be $record.sha256
     }
 
@@ -130,7 +189,8 @@ Describe 'Repository artifact snapshot refresh' {
         $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge
         $result.ChangedPackages | Should -Be 1
         $data = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
-        ($data.packages | Where-Object path -Like 'Configure-EdgePolicy/*').upstreamRevision | Should -Be '159.0.4402.56'
+        $record = $data.packages | Where-Object path -Like 'Configure-EdgePolicy/*'
+        Assert-RefreshedPolicyInventory -Record $record -Root $fixture -Revision '159.0.4402.56' -Approval 'test approval' -SourceHash $sourceHash -SourceLength $sourceBytes.Length
     }
 
     It 'rejects Edge policy metadata with <Problem> before downloading' -TestCases @(
@@ -211,6 +271,7 @@ Describe 'Repository artifact snapshot refresh' {
                 }
             }
             finally { $archive.Dispose() }
+            Copy-Item -LiteralPath $OutFile -Destination (Join-Path $fixture 'chrome-source.zip')
         }
         $inventoryPath = Join-Path $fixture 'customer-examples/artifacts/policy-packages.json'
         if ($Problem -in @('Budget', 'NoticePath')) {
@@ -236,14 +297,10 @@ Describe 'Repository artifact snapshot refresh' {
         $result.ChangedPackages | Should -Be 1
         $inventory = Get-Content $inventoryPath -Raw | ConvertFrom-Json
         $record = $inventory.packages | Where-Object path -EQ 'Configure-ChromePolicy/AdminTemplates'
-        $record.upstreamRevision | Should -Be '160.0.1.0'
-        $record.redistributionApproval | Should -Be 'Chrome review record'
+        $source = Get-Item (Join-Path $fixture 'chrome-source.zip')
+        Assert-RefreshedPolicyInventory -Record $record -Root $fixture -Revision '160.0.1.0' -Approval 'Chrome review record' -SourceHash (Get-FileHash $source.FullName).Hash -SourceLength $source.Length
         $record.sourceUrl | Should -Be 'https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip'
-        $record.sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'
         $record.files.Count | Should -Be 5
-        foreach ($entry in $record.files) {
-            (Get-FileHash (Join-Path $fixture "customer-examples/artifacts/$($record.path)/$($entry.path)")).Hash | Should -Be $entry.sha256
-        }
         Test-Path (Join-Path $fixture "customer-examples/artifacts/$($record.path)/fr-fr") | Should -BeFalse
         $notice = Get-Content (Join-Path $fixture "customer-examples/artifacts/$($record.noticePath)") -Raw
         $notice | Should -Match 'Google Chrome'
@@ -266,6 +323,7 @@ Describe 'Repository artifact snapshot refresh' {
         $result.ChangedPackages | Should -Be 1
         $data = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
         $record = $data.packages | Where-Object path -Like 'Configure-AVDSessionHostPolicy/*'
+        Assert-RefreshedPolicyInventory -Record $record -Root $fixture -Revision ('a' * 40) -Approval 'test approval' -SourceHash $sourceHash -SourceLength $sourceBytes.Length
         $record.sourceUrl | Should -Match ('/' + ('a' * 40) + '/')
         $record.licenseUrl | Should -Match ('/' + ('a' * 40) + '/')
         Should -Invoke Get-AuthenticodeSignature -Times 0
@@ -314,9 +372,8 @@ Describe 'Repository artifact snapshot refresh' {
         (Get-Content (Join-Path $destination 'Notices/vendor-notice.txt') -Raw) | Should -Match 'Vendor notice fixture'
         $inventory = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
         $office = $inventory.packages | Where-Object path -EQ 'Configure-Office365Policy/AdminTemplates'
+        Assert-RefreshedPolicyInventory -Record $office -Root $fixture -Revision '5487.1000' -Approval 'test approval' -SourceHash $sourceHash -SourceLength $sourceBytes.Length
         $office.files.Count | Should -Be 5
-        $office.sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'
-        foreach ($entry in $office.files) { (Get-FileHash (Join-Path $destination $entry.path)).Hash | Should -Be $entry.sha256 }
         (Get-Content (Join-Path $fixture 'customer-examples/artifacts/Configure-Office365Policy/AdminTemplates.NOTICE.txt') -Raw) | Should -Match 'does not grant additional license rights'
         $unchanged = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office
         $unchanged.ChangedPackages | Should -Be 0

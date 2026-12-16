@@ -128,6 +128,9 @@ Describe 'Bundled artifact refresh automation' {
             (Join-Path $repoRoot 'tools/Update-RepositoryArtifactSnapshots.ps1'), [ref]$null, [ref]$null)
         $defaults = ($scriptAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'PackageNames' }).DefaultValue.SafeGetValue()
         foreach ($name in @('AVD', 'Edge', 'Chrome', 'Office')) { $defaults | Should -Contain $name }
+        $stagedPaths = [regex]::Match($workflow, '(?m)^\s+git add --[^\r\n]+').Value
+        $stagedPaths | Should -Match 'customer-examples/artifacts/policy-packages\.json'
+        $stagedPaths | Should -Match 'deployments/shared/data/prerequisite-packages\.json'
     }
 
     It 'checks weekly on Monday and retains manual dispatch' {

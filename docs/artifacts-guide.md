@@ -46,10 +46,10 @@ Customer files with the same names override these snapshots. Connected base down
 them during staging without changing the checked-in snapshots. In Secret/Top Secret, the existing
 base manifest entries have no public download URL and retain the staged files.
 
-| File | Version | Size | Purpose |
-| --- | --- | ---: | --- |
-| `vc_redist.x64.exe` | 14.44.35211.0 | 24.45 MiB | x64 VC++ runtime for Teams media optimization |
-| `MsRdcWebRTCSvc.msi` | 1.56.2603.20001 | 1.68 MiB | Windows session-host redirector for supported WebRTC endpoints, including Linux thin clients |
+| File | Purpose |
+| --- | --- |
+| `vc_redist.x64.exe` | x64 VC++ runtime for Teams media optimization |
+| `MsRdcWebRTCSvc.msi` | Windows session-host redirector for supported WebRTC endpoints, including Linux thin clients |
 
 [prerequisite-packages.json](../deployments/shared/data/prerequisite-packages.json) records source
 and resolved URLs, versions, acquisition dates, lengths, SHA-256 values, Microsoft signature status,
@@ -59,15 +59,14 @@ approval and a public download do not establish redistribution rights. VC++ redi
 to the licensed-user restrictions in Microsoft's linked guidance. Establish applicable rights before
 public publication. This exception does not authorize other installer binaries.
 
-Each snapshot is limited to 25 MiB. Refresh deliberately from the inventory's official `sourceUrl`
-with `Invoke-WebRequest -Uri <sourceUrl> -OutFile <recorded path>`, verify a valid Microsoft
-Authenticode signature, read the EXE file version or MSI ProductVersion without executing it, then
-update the inventory and rerun `Invoke-Pester -Path tests/ImageBuild.Teams.Tests.ps1` with Pester
-5.7.1. Reject oversize or signature-invalid replacements. Preserve the signed originals and review
-vendor terms on every refresh. The [scheduled refresh](#scheduled-artifact-refresh) prepares reviewed
-PRs rather than automatically adopting new binaries on the default branch.
+Each snapshot is limited to 25 MiB. Use the [shared refresh script or workflow](#refresh-administrative-templates)
+to refresh the installers and their inventory together. The script verifies Microsoft signatures,
+reads installer versions without executing them, and rejects oversize or invalid replacements.
+Review vendor terms and run `Invoke-Pester -Path tests/ImageBuild.Teams.Tests.ps1` with Pester 5.7.1.
+The [scheduled refresh](#scheduled-artifact-refresh) prepares reviewed PRs rather than automatically
+adopting new binaries on the default branch.
 
-The roughly 282 MiB WebView2 standalone installer remains outside ordinary Git. Transfer it only
+The WebView2 standalone installer remains outside ordinary Git. Transfer it only
 when needed to install or service the actual image's runtime, using the
 [prerequisite transfer publisher](air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
 or an approved source. Git mirroring does not carry GitHub release assets. See the
@@ -116,11 +115,11 @@ Invoke-Pester -Path tests/Artifacts.ConfigurePolicy.Tests.ps1
 #### Bundled Template Layout
 
 | Policy source | Checked-in payload | Repository treatment |
-| --- | ---: | --- |
-| Azure Virtual Desktop | `AdminTemplates` | English templates from a pinned Azure/RDS-Templates CAB; upstream MIT notice retained. |
-| Microsoft Office templates 5568.1000 | 24 files / 7.9 MiB | 12 ADMX and 12 English ADML; no EXE, OCT files, DLLs, spreadsheets, or other languages. Publisher terms apply. |
-| Microsoft Edge Stable 159.0.4402.55 | `AdminTemplates` | ADMX and English ADML from the signed CAB; source URL and publisher SHA-256 recorded. Publisher terms apply. |
-| Google Chrome 159.0.8154.108 | `AdminTemplates` | Windows ADMX and English ADML, including `google.admx`, plus supplied notices. Source VERSION is recorded in provenance, not copied into the artifact. |
+| --- | --- | --- |
+| Azure Virtual Desktop | `AdminTemplates` | English templates from Azure/RDS-Templates; upstream source revision recorded and MIT notice retained. |
+| Microsoft Office | `AdminTemplates` | ADMX and English ADML; no EXE, OCT files, DLLs, spreadsheets, or other languages. Publisher terms apply. |
+| Microsoft Edge | `AdminTemplates` | ADMX and English ADML from the signed CAB; source URL and publisher SHA-256 recorded. Publisher terms apply. |
+| Google Chrome | `AdminTemplates` | Windows ADMX and English ADML, including `google.admx`, plus supplied notices. Source VERSION is recorded in provenance, not copied into the artifact. |
 | Windows Remote Desktop Services and Windows Update | No separate package | Use the target Windows image's inbox templates; do not redistribute a second Windows template set. |
 | OneDrive | No separate package | Keep the artifact's installed-build ADMX/ADML prerequisite rather than freezing templates independently. |
 | FSLogix, LGPO, and DoD STIG packages | Not standalone template-only archives | Keep existing download/staging workflows. Installer/tool and baseline bundles are outside this small-template exception. |
@@ -160,6 +159,13 @@ rejects unsafe archive paths, retains only English Windows templates and supplie
 and produces a folder within 25 MiB. Source and folder SHA-256 hashes, per-file hashes and lengths,
 and upstream revisions are recorded separately. All selected packages are validated before the
 script replaces checked-in snapshots or updates their inventories.
+
+The script updates [policy-packages.json](../customer-examples/artifacts/policy-packages.json)
+for changed template packages and
+[prerequisite-packages.json](../deployments/shared/data/prerequisite-packages.json) for changed
+installers. These inventories, rather than this guide, identify the bundled versions, source
+revisions, sizes, and hashes. Unchanged packages leave their inventory records untouched. The
+workflow includes changed inventories and notices in the same review PR as the refreshed files.
 
 The schedule becomes active after the workflow is merged into the default branch and Actions
 is enabled. Manual runs are available from GitHub Actions as well.
@@ -293,8 +299,9 @@ Windows system after establishing redistribution/repackaging rights:
    -ApprovalReference 'Your actual redistribution/repackaging approval record'
 ```
 
-Use a single `-PackageNames` value to refresh only that family. The script updates the repository's
-template folders, associated notices, and inventory together; it does not create a branch or publish
+Use a single `-PackageNames` value to refresh only that family, or omit `-PackageNames` to refresh
+all bundled templates and installers. The script updates the repository's template folders,
+installers, associated notices, and inventories together; it does not create a branch or publish
 anything. Review the diff before committing. The image-build scripts only consume staged templates
 and do not invoke the refresh tools.
 
