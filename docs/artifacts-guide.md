@@ -215,7 +215,11 @@ Scheduled runs require the administrator-configured `ARTIFACT_REDISTRIBUTION_APP
 variable covering every selected vendor package. A historical inclusion request in an inventory is
 not used as standing redistribution approval. Maintainers must keep the approval and rights current.
 Manual runs still require explicit redistribution/repackaging approval and an approval record or
-issue reference. Neither the recorded approval nor the schedule grants a license.
+issue reference. To exercise the scheduled path immediately, dispatch the workflow on the default
+branch with `emulate_schedule: true`. This uses the configured standing approval instead of manual
+approval inputs; it still downloads and validates all sources and can open a draft refresh PR.
+It is a real refresh, not a dry run, and does not merge changes or publish release assets.
+Neither the recorded approval nor the schedule grants a license.
 
 The shared builder validates template XML, required dependencies and matching English ADML,
 rejects unsafe archive paths, retains only English Windows templates and supplied vendor notices,
@@ -288,6 +292,9 @@ artifacts deliberately; a repository update never overwrites `customer/`.
    candidate run, inspect inventories and signatures, approve a candidate, and verify downloading,
    joining and unpacking its assets. The monitor reports missing initial successful runs/releases
    until bootstrap is complete.
+   After renaming a workflow, run its new filename as well: GitHub retains successful history under
+   the old workflow identity, while the monitor checks the current filename. Use scheduled emulation
+   for the bundled refresh and ordinary dispatch without forcing a candidate for the offline builder.
 5. Review and merge snapshot PRs, approve offline publication after review, and perform the
    environment-approved low-to-high transfer and pilot image validation. The workflows are not
    considered operational merely because offline tests pass.

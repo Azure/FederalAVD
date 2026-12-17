@@ -138,6 +138,14 @@ Describe 'Bundled artifact refresh automation' {
         $workflow | Should -Match 'workflow_dispatch:'
     }
 
+    It 'routes scheduled emulation through the standing-approval path without requiring manual approval inputs' {
+        $workflow | Should -Match '(?ms)emulate_schedule:\r?\n\s+description: [^\r\n]+\r?\n\s+type: boolean\r?\n\s+default: false'
+        $workflow | Should -Match ([regex]::Escape("EVENT_NAME: " + '${{ inputs.emulate_schedule && ''schedule'' || github.event_name }}'))
+        foreach ($inputName in @('redistribution_approved', 'approval_reference')) {
+            $workflow | Should -Match "(?ms)${inputName}:\r?\n\s+description: [^\r\n]+\r?\n\s+type: [^\r\n]+\r?\n\s+required: false"
+        }
+    }
+
     It 'omits the full template download but keeps the Chrome application installer' {
         $downloads = Get-Content 'customer-examples/parameters/imageManagement/downloads.json' -Raw | ConvertFrom-Json
         $downloads.PSObject.Properties.Name | Should -Not -Contain 'ChromeEnterpriseAdministrativeTemplates'

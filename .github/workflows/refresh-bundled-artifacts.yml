@@ -5,15 +5,19 @@ on:
     - cron: '23 6 * * 1'
   workflow_dispatch:
     inputs:
+      emulate_schedule:
+        description: Use the scheduled path and configured standing approval
+        type: boolean
+        default: false
       redistribution_approved:
         description: Necessary rights for public redistribution and repackaging have been established
         type: boolean
-        required: true
+        required: false
         default: false
       approval_reference:
         description: Approval record or issue reference (this input does not grant a license)
         type: string
-        required: true
+        required: false
 
 permissions:
   contents: read
@@ -37,7 +41,7 @@ jobs:
       REDISTRIBUTION_APPROVED: ${{ inputs.redistribution_approved }}
       APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
       APPROVER: ${{ github.actor }}
-      EVENT_NAME: ${{ github.event_name }}
+      EVENT_NAME: ${{ inputs.emulate_schedule && 'schedule' || github.event_name }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       STANDING_APPROVAL: ${{ vars.ARTIFACT_REDISTRIBUTION_APPROVAL }}
     steps:
