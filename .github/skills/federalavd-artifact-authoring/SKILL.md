@@ -28,12 +28,16 @@ Use this workflow for content under `customer-examples/artifacts/` and entries i
 8. For public endpoints or runtime downloads, review `docs/air-gapped-clouds.md` and document
    the pre-staging alternative. Do not use `WingetId` as an air-gapped strategy.
 9. Keep every `.ps1` file ASCII-only.
+   For policy artifacts, follow the comment-based help standard in
+   [the artifacts guide](../../../docs/artifacts-guide.md#policy-artifact-help-standard).
+   Document every public parameter with `.PARAMETER` help grounded in the applicable
+   ADMX and matching ADML; include policy provenance and operational caveats in `.NOTES`.
 10. Run the bundled validator from the repository root:
 
-   ```powershell
-   & .github/skills/federalavd-artifact-authoring/scripts/Test-ArtifactPackage.ps1 `
-     -ArtifactPath customer-examples/artifacts/<ArtifactFolder>
-   ```
+      ```powershell
+      & .github/skills/federalavd-artifact-authoring/scripts/Test-ArtifactPackage.ps1 `
+         -ArtifactPath customer-examples/artifacts/<ArtifactFolder>
+      ```
 
 11. Run the narrowest behavior test available for the changed installer or packaging path.
 12. Report source URLs that could not be verified and files that must be manually staged.

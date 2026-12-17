@@ -395,7 +395,7 @@ separate choices:
 | **Pooled, image-managed** | `NonPersistent-Full`; per-machine OneDrive; current FSLogix Profile Container; Files On-Demand enabled; KFM where OneDrive endpoints and licensing are available. Storage Sense runs daily and dehydrates eligible cloud content after 30 days. |
 | **Pooled with external hardening** | `NonPersistent-UpdatesOnly`; apply equivalent profile, OneDrive, Storage Sense, and FSLogix settings in the external management baseline. |
 | **Personal, persistent** | `Persistent`; per-machine OneDrive; KFM and Files On-Demand recommended based on organizational data policy. Storage Sense runs monthly and dehydrates eligible cloud content after 30 days. FSLogix remains optional based on the profile architecture. |
-| **RemoteApp** | Test the complete published-app sign-in and sign-out flow. Use the KFM artifact's `-EnableRemoteApp` switch when OneDrive must remain active with RemoteApp sessions. |
+| **RemoteApp** | Test the complete published-app sign-in and sign-out flow. Use the KFM artifact's `-RemoteAppShell Enabled` when OneDrive must remain active with RemoteApp sessions. |
 | **Air-gapped or disconnected** | Do not configure KFM or rely on online-only files unless all required OneDrive endpoints are reachable through the approved network path. Pre-stage the OneDrive installer only when the service itself will be reachable at runtime. |
 
 #### How Profile Space Is Reclaimed

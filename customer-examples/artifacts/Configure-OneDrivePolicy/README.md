@@ -1,5 +1,33 @@
 ﻿# Configure-OneDrivePolicy.ps1
 
+## Policy Reference and Operational Limits
+
+Evidence: the installed per-machine OneDrive build's `OneDrive.admx` and matching English
+`OneDrive.adml`, including `KFMOptInNoWizard` and policy presentations; inbox
+`TerminalServer.admx`/English ADML supplies the RemoteApp shell policy. See the
+[OneDrive policy reference](https://learn.microsoft.com/en-us/sharepoint/use-group-policy).
+Templates follow the installed build, not a fixed download version. Historical Windows
+support labels are not a current support guarantee.
+
+Computer values use `HKLM\SOFTWARE\Policies\Microsoft\OneDrive`. Fixed DWORDs are
+`SilentAccountConfig=1`, `FilesOnDemandEnabled=1`, `KFMBlockOptOut=1` and
+`KFMSilentOptInWithNotification=0`, with the tenant string values documented below.
+These configure silent sign-in, Files On-Demand and KFM with opt-out blocked; the wizard
+policy prompts if silent move fails. User policy always writes `DisablePersonalSync=1`
+under the corresponding HKCU root. Personal sync stops, but downloaded files remain.
+`ResetPolicy` can remove selected settings after applying defaults. Tenant restrictions can interrupt sync.
+
+Run elevated/SYSTEM during image build after per-machine OneDrive installation. A matching
+installed ADMX/English ADML pair is required; there is no download or registry-policy fallback.
+No `gpupdate` is run. Validate Computer/User policy after startup/sign-in, restart OneDrive
+as required, and test actual silent sign-in/KFM. Account state, folder redirection and domain/MDM
+policy affect results. `WhatIf` does not guard all file writes; offline tests do not prove sync.
+
+Use a supported current FSLogix release for OneDrive in non-persistent VDI. Profile Containers
+persist account configuration, placeholders, cache and hydrated content across hosts. Without
+profile persistence, setup repeats and unsynchronized local changes can be lost when profiles
+are discarded. Successfully synchronized content remains in OneDrive.
+
 ## Overview
 
 This PowerShell script configures OneDrive Known Folder Move (KFM) policies for Azure Virtual
@@ -44,31 +72,48 @@ redirection of Desktop, Documents, and Pictures to OneDrive for Business.
     stale local entries. Accounts outside the effective allowlist stop syncing. Review existing
     business accounts before rolling out this restriction.
 
-### `EnableRemoteApp`
+### `RemoteAppShell`
 
-- **Type:** Switch
+- **Type:** String: `Enabled`, `Disabled`, `Unchanged`, `NotConfigured`
 - **Required:** No
-- **Description:** Enables `UseShellAppRuntimeRemoteApp` when OneDrive must launch
-    and remain active with published RemoteApp sessions. Omit for full desktop deployments.
+- **Default:** `Unchanged`
+- **Mapping:** `UseShellAppRuntimeRemoteApp` DWORD 1 for Enabled, 0 for Disabled;
+    Unchanged preserves it and NotConfigured removes it. Current ADML describes enhanced
+    behavior when unconfigured, so removal is not a request for legacy shell behavior.
+    Use `-RemoteAppShell Enabled` for supported RemoteApp deployments. The machine
+    OneDrive Run entry remains a separate prerequisite.
+
+### `ResetPolicy`
+
+Optional array: `WarningMinDiskSpaceLimitInMB`, `MinDiskSpaceLimitInMB`, `AllowTenantList`,
+`KnownFolderMove`, `SilentAccountConfig`, `FilesOnDemandEnabled`, `DisablePersonalSync`.
+Removes selected local policy after applying the other image defaults. `TenantId` is still
+required. Numeric zero remains a real threshold, not a reset. Do not combine explicit
+threshold data with its reset, or additional allowed tenants with an allowlist reset.
+
+`KnownFolderMove` removes `KFMSilentOptIn`, `KFMBlockOptOut`,
+`KFMSilentOptInWithNotification` and `KFMOptInWithWizard`. It does not move folders back,
+delete downloaded files, unlink accounts or undo profile state. Resetting tenant restrictions
+can permit other organizations; review the resulting effective policy before deployment.
 
 ### `WarningMinDiskSpaceLimitInMB`
 
 - **Type:** Integer
 - **Required:** No
-- **Default:** Not configured
+- **Default:** Omitted (preserve existing policy)
 - **Range:** `0` through `10240000` MB
 - **Description:** Warns users when downloading a OneDrive file would leave less than this amount
-    of available space. Omit the parameter to leave this policy unconfigured.
+    of available space. Omission preserves existing policy; use ResetPolicy for removal.
 
 ### `MinDiskSpaceLimitInMB`
 
 - **Type:** Integer
 - **Required:** No
-- **Default:** Not configured
+- **Default:** Omitted (preserve existing policy)
 - **Range:** `0` through `10240000` MB
 - **Description:** Blocks OneDrive file downloads when available space is below this amount. It
     must not exceed `WarningMinDiskSpaceLimitInMB` when both parameters are supplied. Omit the
-    parameter to leave this policy unconfigured.
+    parameter to preserve existing policy; use ResetPolicy for removal.
 
 ## Usage Examples
 
@@ -158,7 +203,7 @@ already downloaded to the computer are not removed.
 All policies use Registry.pol after the installed ADMX/ADML pair is copied successfully.
 There is no direct-registry fallback. OneDrive policy scopes and values are unchanged.
 
-When `-EnableRemoteApp` is selected, the script also enables **Enable enhanced shell experience
+When `-RemoteAppShell Enabled` is selected, the script also enables **Enable enhanced shell experience
 for RemoteApp** from `TerminalServer.admx`: Computer policy,
 `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services`,
 `UseShellAppRuntimeRemoteApp`, DWORD `1` (disabled is `0`). This affects RemoteApp sessions,

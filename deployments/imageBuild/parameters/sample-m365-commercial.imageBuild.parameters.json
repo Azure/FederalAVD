@@ -75,7 +75,7 @@
         //      restart       - (Optional, default false) Restart the build VM after this step
         //
         //    Switch parameters (no value) become $true in your script.
-        //    Example: "-EnableRemoteApp" passes $EnableRemoteApp = $true
+        //    Example: "-SearchForApplications" passes $SearchForApplications = $true
         "applyWindowsDesktopOptimizations": {
             "value": true
         },
@@ -94,12 +94,12 @@
                     // entirely to accept all defaults (1-month email cache, primary calendar).
                     "name": "Configure-Office365Policy",
                     "blobNameOrUri": "Configure-Office365Policy.zip",
-                    "arguments": "-EmailCacheTime \"1 month\" -CalendarSync \"Primary Calendar Only\" -CalendarSyncMonths 1"
+                    "arguments": "-AutomaticUpdates Disabled -EmailCacheTime \"1 month\" -CalendarWindowScope PrimaryCalendar -CalendarWindowMonths 1"
                 },
                 {
                     // Configure-EdgePolicy: override arrays using @() syntax - no JSON escaping needed
                     // for single quotes. Example to restrict to specific domains:
-                    // "-SmartScreenAllowListDomains @('portal.azure.com','contoso.com') -AllowDeveloperTools $true"
+                    // "-SmartScreenAllowListDomains @('portal.azure.com','contoso.com') -DeveloperTools Allowed"
                     "name": "Configure-EdgePolicy",
                     "blobNameOrUri": "Configure-EdgePolicy.zip",
                     "arguments": ""

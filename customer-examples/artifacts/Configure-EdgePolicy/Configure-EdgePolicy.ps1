@@ -1,7 +1,98 @@
-﻿[CmdletBinding(SupportsShouldProcess = $true)]
+﻿<#
+.SYNOPSIS
+    Stages Microsoft Edge computer policies for session-host images.
+.DESCRIPTION
+    Copies the bundled AdminTemplates ADMX/English ADML and writes mandatory machine
+    policy to Registry.pol. Defaults are applied even when no parameters are supplied.
+    Skipped parameters preserve existing policies; ResetPolicy removes selected settings.
+.PARAMETER DeveloperTools
+    'Control where developer tools can be used' (DeveloperToolsAvailability).
+    Allowed (default) writes DWORD 1; Blocked writes 2; Unchanged preserves policy;
+    NotConfigured removes it. Replaces the old AllowDeveloperTools Boolean.
+.PARAMETER ResetPolicy
+    Array of owned policy names, default empty. Removes the selected local policy after
+    applying other defaults. Choices: SmartScreenAllowListDomains, PopupsAllowedForUrls,
+    SearchProvider, DownloadRestrictions, HideFirstRunExperience, NonRemovableProfileEnabled,
+    HttpsUpgradesEnabled. SearchProvider removes all managed search-provider values.
+    Cannot combine a reset with explicit data for that same setting. Does not remove
+    domain/MDM policy or unrelated values. Empty list data still means preserve.
+.PARAMETER SmartScreenAllowListDomains
+    'Configure the list of domains for which Microsoft Defender SmartScreen won't
+    trigger warnings'. String array; each domain becomes a numbered REG_SZ entry in
+    SmartScreenAllowListDomains. Default: portal.azure.com, core.windows.net,
+    portal.azure.us, usgovcloudapi.net. A nonempty array replaces the managed list;
+    $null or @() skips it and preserves existing policy, not an empty allowlist.
+    Bypasses SmartScreen checks for matching resources/downloads: review the security
+    impact. Microsoft documents management eligibility restrictions and ignores this
+    policy when Defender for Endpoint is enabled; use Defender indicators there.
+.PARAMETER PopupsAllowedForUrls
+    'Allow pop-up windows on specific sites' (PopupsAllowedForUrls).
+    String array of Edge URL patterns, not one comma-delimited string. Defaults:
+    [*.]mil, [*.]gov, [*.]portal.azure.us, [*.]usgovcloudapi.net, [*.]azure.com,
+    [*.]azure.net. A nonempty array replaces numbered REG_SZ list entries. $null or
+    @() leaves existing entries unchanged. Does not globally enable pop-up windows.
+.PARAMETER DefaultSearchProviderEnabled
+    'Enable the default search provider'. Nullable Boolean, default $null.
+    True writes REG_DWORD 1; false writes 0, disabling address-bar default-provider
+    search. Null/omitted skips the write and preserves existing policy. Configure
+    $true explicitly when selecting a managed search provider. This is not a switch.
+.PARAMETER ManagedSearchEngines
+    'Manage Search Engines' (ManagedSearchEngines), a JSON string stored as REG_SZ.
+    Default empty string: preserve existing policy. A non-whitespace value is written
+    verbatim only when DefaultSearchProviderSearchURL is empty; JSON is not validated
+    by this script. Use Edge's documented JSON schema, up to 100 engines, with a default.
+    Selecting managed engines removes the legacy provider URL/name/keyword/suggestion
+    values. Cannot be combined with a nonempty DefaultSearchProviderSearchURL.
+    Requires a supporting Edge version (100+); browser restart required.
+.PARAMETER DefaultSearchProviderName
+    'Default search provider name'. Optional display-name REG_SZ; default empty.
+    Written only when this value AND DefaultSearchProviderSearchURL are non-whitespace.
+    Selecting a single provider removes an omitted name. Does not independently
+    select a provider; no search-mode selection preserves existing settings.
+.PARAMETER DefaultSearchProviderKeyword
+    'Default search provider keyword'. Optional REG_SZ address-bar shortcut; default
+    empty. Written only with a non-whitespace DefaultSearchProviderSearchURL and a
+    non-whitespace keyword. Selecting a single provider removes an omitted keyword.
+.PARAMETER DefaultSearchProviderSearchURL
+    'Default search provider search URL'. REG_SZ URL template containing {searchTerms},
+    for example 'https://search.example.com/?q={searchTerms}'. Default empty: preserve
+    existing settings. A non-whitespace value selects the legacy-provider branch,
+    clearing ManagedSearchEngines and replacing name/keyword/suggestion fields.
+    Also configure DefaultSearchProviderEnabled=$true. No URL/placeholder validation
+    is performed. Omitted companion fields are removed in this branch.
+.PARAMETER DefaultSearchProviderSuggestURL
+    'Default search provider URL for suggestions'. Optional REG_SZ suggestion-service
+    URL template containing {searchTerms}; default empty. Requires a non-whitespace
+    DefaultSearchProviderSearchURL in this invocation; omitted when selecting a single
+    provider means removal. No search-mode selection preserves it. Edge also
+    requires an enabled default provider. This is not a global suggestion toggle.
+.EXAMPLE
+    .\Configure-EdgePolicy.ps1 -DefaultSearchProviderEnabled $true -DefaultSearchProviderName 'Enterprise Search' -DefaultSearchProviderSearchURL 'https://search.example.com/?q={searchTerms}'
+    Select a managed search provider while applying this artifact's other defaults.
+.NOTES
+    Requires elevation/SYSTEM, supported Edge and the complete bundled AdminTemplates.
+    Uses mandatory Computer policy. Skipped values preserve policy; reset is explicit.
+    Fixed policies include disabling automatic HTTPS upgrades; review README.md first.
+    No runtime downloads or gpupdate. Validate edge://policy and a restarted browser.
+    Domain/MDM policy and browser/profile eligibility can affect effective settings.
+    WhatIf is not a complete no-write boundary; do not use it as a sandbox.
+    Evidence: bundled msedge.admx/matching ADML and Microsoft's Edge policy reference.
+    See README.md for mappings, fixed settings, prerequisites and validation details.
+.LINK
+    README.md
+.LINK
+    https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies
+.LINK
+    https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
+#>
+[CmdletBinding(SupportsShouldProcess = $true)]
 param (
     [Parameter(Mandatory = $false)]
-    [bool]$AllowDeveloperTools = $true,
+    [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
+    [string]$DeveloperTools = 'Allowed',
+
+    [ValidateSet('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'HideFirstRunExperience', 'NonRemovableProfileEnabled', 'HttpsUpgradesEnabled')]
+    [string[]]$ResetPolicy = @(),
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#smartscreenallowlistdomains
     [Parameter(Mandatory = $false)]
@@ -42,6 +133,16 @@ param (
     [Parameter(Mandatory = $false)]
     [string]$DefaultSearchProviderSuggestURL = ''
 )
+
+if (-not [string]::IsNullOrWhiteSpace($ManagedSearchEngines) -and -not [string]::IsNullOrWhiteSpace($DefaultSearchProviderSearchURL)) {
+    throw 'ManagedSearchEngines and DefaultSearchProviderSearchURL are mutually exclusive.'
+}
+foreach ($policyName in $ResetPolicy) {
+    if ($PSBoundParameters.ContainsKey($policyName) -or
+        ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^(DefaultSearchProvider|ManagedSearchEngines)' }).Count)) {
+        throw "ResetPolicy $policyName cannot be combined with explicit data for the same setting."
+    }
+}
 
 #region Functions
 
@@ -224,25 +325,25 @@ function Read-PRegFile {
     if (-not (Test-Path -LiteralPath $Path)) { return ,$list }
 
     $raw = [IO.File]::ReadAllBytes($Path)
-    if ($raw.Length -lt 8) { return ,$list }
+    if ($raw.Length -lt 8) { throw "RegistryPol: '$Path' has a truncated header." }
 
     $sig = [System.Text.Encoding]::ASCII.GetString($raw, 0, 4)
     $ver = [BitConverter]::ToUInt32($raw, 4)
     if ($sig -ne 'PReg' -or $ver -ne 1) {
-        Write-Warning "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing entries discarded."
-        return ,$list
+        throw "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing policy was not changed."
     }
 
     $pos = 8
     while ($pos -lt $raw.Length) {
-        if ($pos + 1 -ge $raw.Length) { break }
+        if ($pos + 1 -ge $raw.Length) { throw "RegistryPol: truncated record in '$Path'." }
         # Opening '[' in UTF-16LE = 0x5B 0x00
-        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { $pos++; continue }
+        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { throw "RegistryPol: invalid record in '$Path'." }
         $pos += 2
 
         # Key path (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid key delimiter in '$Path'." }
         $key = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
@@ -250,17 +351,20 @@ function Read-PRegFile {
         # Value name (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid value delimiter in '$Path'." }
         $name = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
 
         # Type (uint32 LE) + ';'
+        if ($pos + 11 -ge $raw.Length -or $raw[$pos + 4] -ne 0x3B -or $raw[$pos + 5] -ne 0 -or $raw[$pos + 10] -ne 0x3B -or $raw[$pos + 11] -ne 0) { throw "RegistryPol: invalid type/size fields in '$Path'." }
         $type = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Size (uint32 LE) + ';'
         $size = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Data bytes  -  guard: PS a..b with a>b gives a DESCENDING slice, not empty
+        if ([long]$pos + $size + 2 -gt $raw.Length -or $raw[$pos + $size] -ne 0x5D -or $raw[$pos + $size + 1] -ne 0) { throw "RegistryPol: invalid record data in '$Path'." }
         $data = if ($size -gt 0) { $raw[$pos..($pos + $size - 1)] } else { [byte[]]@() }
         $pos += [int]$size
         $pos += 2   # skip ']'
@@ -324,7 +428,10 @@ function Set-PRegEntry {
         [uint32]$Type,
         [byte[]]$Data
     )
-    $old = @($Entries | Where-Object { $_.Key -ieq $Key -and $_.Name -ieq $Name })
+    $valueName = if ($Name.StartsWith('**Del.', [StringComparison]::OrdinalIgnoreCase)) { $Name.Substring(6) } else { $Name }
+    $old = @($Entries | Where-Object {
+        $_.Key -ieq $Key -and ($Name -ieq '**DelVals.' -or $_.Name -ieq $valueName -or $_.Name -ieq "**Del.$valueName")
+    })
     foreach ($e in $old) { $Entries.Remove($e) | Out-Null }
     $Entries.Add(@{ Key = $Key; Name = $Name; Type = $Type; Size = [uint32]$Data.Length; Data = $Data })
 }
@@ -707,15 +814,20 @@ If ($Script:AdmxImported) {
             $i++
         }
     }
-    if ($AllowDeveloperTools) {
+    if ($DeveloperTools -in @('Allowed', 'Blocked')) {
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/developertoolsavailability
-        Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'DeveloperToolsAvailability' -RegistryType 'DWORD' -RegistryData 1
+        Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'DeveloperToolsAvailability' -RegistryType 'DWORD' -RegistryData (@{ Allowed = 1; Blocked = 2 }[$DeveloperTools])
+    } elseif ($DeveloperTools -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue DeveloperToolsAvailability
     }
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchproviderenabled
     if ($null -ne $DefaultSearchProviderEnabled) {
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'DefaultSearchProviderEnabled' -RegistryType 'DWORD' -RegistryData ([int]$DefaultSearchProviderEnabled)
     }
     if (-not [string]::IsNullOrWhiteSpace($DefaultSearchProviderSearchURL)) {
+        foreach ($valueName in @('ManagedSearchEngines', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL')) {
+            Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue $valueName
+        }
         # Legacy single-provider fields - only written when DefaultSearchProviderSearchURL is set.
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchprovidersearchurl
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'DefaultSearchProviderSearchURL' -RegistryType 'STRING' -RegistryData $DefaultSearchProviderSearchURL
@@ -729,8 +841,21 @@ If ($Script:AdmxImported) {
             Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'DefaultSearchProviderSuggestURL' -RegistryType 'STRING' -RegistryData $DefaultSearchProviderSuggestURL
         }
     } elseif (-not [string]::IsNullOrWhiteSpace($ManagedSearchEngines)) {
+        foreach ($valueName in @('DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL')) {
+            Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue $valueName
+        }
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'ManagedSearchEngines' -RegistryType 'STRING' -RegistryData $ManagedSearchEngines
+    }
+    foreach ($policyName in $ResetPolicy) {
+        if ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls')) {
+            Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "Software\Policies\Microsoft\Edge\$policyName"
+        } else {
+            $valueNames = if ($policyName -eq 'SearchProvider') { @('ManagedSearchEngines', 'DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
+            foreach ($valueName in $valueNames) {
+                Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue $valueName
+            }
+        }
     }
     Invoke-PolicyUpdate
 } Else {
@@ -763,15 +888,20 @@ If ($Script:AdmxImported) {
             $i++
         }
     }
-    if ($AllowDeveloperTools) {
+    if ($DeveloperTools -in @('Allowed', 'Blocked')) {
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/developertoolsavailability
-        Set-ItemProperty -Path $edgeKey -Name 'DeveloperToolsAvailability' -Value 1 -Type DWord -Force
+        Set-ItemProperty -Path $edgeKey -Name 'DeveloperToolsAvailability' -Value (@{ Allowed = 1; Blocked = 2 }[$DeveloperTools]) -Type DWord -Force
+    } elseif ($DeveloperTools -eq 'NotConfigured') {
+        Remove-ItemProperty -LiteralPath $edgeKey -Name DeveloperToolsAvailability -ErrorAction SilentlyContinue
     }
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchproviderenabled
     if ($null -ne $DefaultSearchProviderEnabled) {
         Set-ItemProperty -Path $edgeKey -Name 'DefaultSearchProviderEnabled' -Value ([int]$DefaultSearchProviderEnabled) -Type DWord -Force
     }
     if (-not [string]::IsNullOrWhiteSpace($DefaultSearchProviderSearchURL)) {
+        foreach ($valueName in @('ManagedSearchEngines', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL')) {
+            Remove-ItemProperty -LiteralPath $edgeKey -Name $valueName -ErrorAction SilentlyContinue
+        }
         # Legacy single-provider fields - only written when DefaultSearchProviderSearchURL is set.
         Set-ItemProperty -Path $edgeKey -Name 'DefaultSearchProviderSearchURL' -Value $DefaultSearchProviderSearchURL -Type String -Force
         if (-not [string]::IsNullOrWhiteSpace($DefaultSearchProviderName)) {
@@ -784,8 +914,21 @@ If ($Script:AdmxImported) {
             Set-ItemProperty -Path $edgeKey -Name 'DefaultSearchProviderSuggestURL' -Value $DefaultSearchProviderSuggestURL -Type String -Force
         }
     } elseif (-not [string]::IsNullOrWhiteSpace($ManagedSearchEngines)) {
+        foreach ($valueName in @('DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL')) {
+            Remove-ItemProperty -LiteralPath $edgeKey -Name $valueName -ErrorAction SilentlyContinue
+        }
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
         Set-ItemProperty -Path $edgeKey -Name 'ManagedSearchEngines' -Value $ManagedSearchEngines -Type String -Force
+    }
+    foreach ($policyName in $ResetPolicy) {
+        if ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls')) {
+            Remove-Item -LiteralPath "$edgeKey\$policyName" -Recurse -Force -ErrorAction SilentlyContinue
+        } else {
+            $valueNames = if ($policyName -eq 'SearchProvider') { @('ManagedSearchEngines', 'DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
+            foreach ($valueName in $valueNames) {
+                Remove-ItemProperty -LiteralPath $edgeKey -Name $valueName -ErrorAction SilentlyContinue
+            }
+        }
     }
 }
 Write-Log -Category Info -Message "Edge Group Policy Configuration Complete."

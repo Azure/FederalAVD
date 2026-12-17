@@ -13,7 +13,7 @@
       HideEnableDisableUpdates   - Removes the Enable/Disable Updates menu option from
                                    Office apps, preventing users from changing update state.
 
-    When -DisableUpdates is $true, also sets:
+    By default, also sets:
 
       EnableAutomaticUpdates = 0 - Disables background Office update downloads and
                                    installs. Recommended when Office is baked into the
@@ -34,55 +34,101 @@
     Policies path). Writing to the Default User hive ensures every new user profile on the
     session host picks up the values at first logon.
 
-    ADMX source priority:
-      1. Bundled .exe installer in the script directory ($PSScriptRoot)
-      2. Already-present office16.admx / outlk16.admx in PolicyDefinitions (no-op)
-      3. Download from Microsoft (https://www.microsoft.com/en-us/download/details.aspx?id=49030)
-    If no ADMX templates are available, all settings are written directly to the registry
-    as a fallback (User-scope values go to the Default User hive).
+    Copies the bundled AdminTemplates folder to PolicyDefinitions, requiring office16.admx
+    and outlk16.admx. Missing staged files or copy failures stop configuration; no runtime
+    download or installer extraction is performed. All policies use Registry.pol;
+    there is no direct-registry policy fallback.
 
-.PARAMETER DisableUpdates
-    When $true, sets EnableAutomaticUpdates=0 under the OfficeUpdate policy key to prevent
-    Office from self-updating. Omit or pass $false to leave automatic updates enabled.
-    HideUpdateNotifications and HideEnableDisableUpdates are applied regardless of this
-    parameter.
+.PARAMETER AutomaticUpdates
+    'Enable Automatic Updates' (L_EnableAutomaticUpdates), Computer policy.
+    Choices: Disabled (default, REG_DWORD EnableAutomaticUpdates=0), Enabled (=1),
+    Unchanged (no write), NotConfigured (remove the managed policy value).
+    Applies to Click-to-Run, not MSI Office. Removal restores policy fallback, not an
+    explicit enable; installation configuration and other management still apply.
+    HideUpdateNotifications=1 and HideEnableDisableUpdates=1 are applied either way.
+    Disabled follows Microsoft's AVD image guidance and requires a regularly patched
+    image replacement lifecycle or approved maintenance outside active user sessions.
 
 .PARAMETER EmailCacheTime
-    Amount of email Outlook caches locally in Cached Exchange Mode. Smaller values reduce
-    OST file size, resulting in smaller FSLogix profile containers and faster logon times.
-    Default: "1 month". Use "Not Configured" to leave this policy unconfigured.
+    'Cached Exchange Mode Sync Settings' (L_CachedExchangeModeSyncSlider), User policy.
+    Choices: Unchanged, NotConfigured, '3 days', '1 week', '2 weeks', '1 month' (default),
+    '3 months', '6 months', '12 months', '24 months', '36 months', '60 months', 'All'.
+    Writes REG_DWORD SyncWindowSetting/SyncWindowSettingDays pairs: days map to 0/3,
+    0/7, 0/14; month choices map to their month count/0; All maps to 0/0.
+    Unchanged preserves both values. NotConfigured removes both managed window values
+    and removes Cached Mode Enable unless active calendar windowing requires Enable=1.
+    Removal does not explicitly configure Online mode or erase the OST.
+    The ADML describes 12 months when the policy is genuinely disabled/unconfigured.
+    Smaller windows limit offline availability and OST growth, not server retention;
+    they do not guarantee smaller existing FSLogix containers or faster sign-in.
 
-.PARAMETER CalendarSync
-    Controls which calendar folders Outlook synchronizes. Microsoft recommends
-    "Primary Calendar Only" for optimal performance in Cached Exchange Mode.
-    Default: "Primary Calendar Only". See https://support.microsoft.com/en-us/help/2768656
+.PARAMETER CalendarWindowScope
+    Non-ADMX Outlook preference CalendarSyncWindowSetting, REG_DWORD in Default User:
+    Disabled=0, PrimaryCalendar=1 (default), AllCalendars=2.
+    Unchanged skips both calendar preferences. NotConfigured removes both preferences
+    from Default User. Disabled disables calendar windowing, NOT calendar sync, and
+    leaves an existing months value dormant. Active scope writes CalendarWindowMonths.
+    These are the documented registry choices, not a Group Policy dropdown.
+    Only seeds new profiles; existing users/FSLogix profiles are not updated by this
+    preference write. Microsoft's documented native default when absent is 0.
 
-.PARAMETER CalendarSyncMonths
-    Number of months of calendar data to synchronize. Smaller values reduce profile size.
-    Default: "1". See https://support.microsoft.com/en-us/help/2768656
+.PARAMETER CalendarWindowMonths
+    Non-ADMX CalendarSyncWindowSettingMonths preference, REG_DWORD months.
+    Integer choices: 1 (default), 3, 6, 12. Written only for PrimaryCalendar/AllCalendars.
+    Explicitly supplying months with Disabled, Unchanged or NotConfigured fails before
+    any writes. The unused default does not enable Cached Mode. Microsoft's documented
+    native default is 6 months,
+    which differs from this artifact's 1-month default. Existing downloaded calendar
+    content is not cleaned up by these preferences; see Microsoft's resync guidance.
+
+.EXAMPLE
+    .\Configure-Office365.ps1 -EmailCacheTime '3 months' -CalendarWindowMonths 3
+    Disable Click-to-Run automatic updates and stage three-month mail/calendar windows.
+.EXAMPLE
+    .\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged
+    Preserve configurable values while still applying the artifact's fixed Office policies.
+.EXAMPLE
+    .\Configure-Office365.ps1 -AutomaticUpdates NotConfigured -EmailCacheTime NotConfigured -CalendarWindowScope NotConfigured
+    Remove managed update/mail policy and Default User calendar preferences.
+.EXAMPLE
+    .\Configure-Office365.ps1 -WhatIf
+    Preview the operation without logging, copying templates, writing policy or mounting hives.
 
 .NOTES
-    Must be run during image build as SYSTEM or a local administrator.
-    Microsoft 365 Apps for Enterprise must be installed on the image before this script runs.
-    Copy the complete AdminTemplates folder beside this script before staging the artifact.
-    Template files are copied locally; no download or EXE extraction runs on the image VM.
+    Requires elevation/SYSTEM, installed Microsoft 365 Apps and bundled AdminTemplates.
+    Uses Computer/User Registry.pol; calendar preferences seed Default User only.
+    Targets classic Outlook, not new Outlook. Existing FSLogix profiles are not reseeded.
+    Defaults follow Microsoft's AVD image guidance; disabled updates require a patched
+    image replacement or approved maintenance lifecycle. This artifact does not patch Office.
+    Does not run gpupdate. Validate effective policy and Outlook after startup/sign-in.
+    Domain/MDM policy can override local settings. WhatIf returns before all writes.
+    Evidence: bundled Office/Outlook ADMX and matching ADML; Microsoft references below.
+    See README.md for ADMX/ADML evidence, registry mappings and validation guidance.
+.LINK
+    README.md
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/install-office-on-wvd-master-image
+.LINK
+    https://learn.microsoft.com/en-us/microsoft-365-apps/updates/configure-update-settings-microsoft-365-apps
+.LINK
+    https://support.microsoft.com/help/3115009
+.LINK
+    https://learn.microsoft.com/en-us/troubleshoot/outlook/performance/performance-issues-if-too-many-items-or-folders
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
 
-    [Parameter(Mandatory = $false)]
-    [boolean]$DisableUpdates,
+    [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
+    [string]$AutomaticUpdates = 'Disabled',
 
-    [ValidateSet("Not Configured", "3 days", "1 week", "2 weeks", "1 month", "3 months", "6 months", "12 months", "24 months", "36 months", "60 months", "All")]
+    [ValidateSet("Unchanged", "NotConfigured", "3 days", "1 week", "2 weeks", "1 month", "3 months", "6 months", "12 months", "24 months", "36 months", "60 months", "All")]
     [string]$EmailCacheTime = "1 month",
 
-    # Outlook Calendar Sync Mode, Microsoft Recommendation is Primary Calendar Only. See https://support.microsoft.com/en-us/help/2768656/outlook-performance-issues-when-there-are-too-many-items-or-folders-in
-    [ValidateSet("Not Configured", "Inactive", "Primary Calendar Only", "All Calendar Folders")]
-    [string]$CalendarSync = "Primary Calendar Only",
+    [ValidateSet('Disabled', 'PrimaryCalendar', 'AllCalendars', 'Unchanged', 'NotConfigured')]
+    [string]$CalendarWindowScope = 'PrimaryCalendar',
 
-    # Outlook Calendar Sync Months, Microsoft Recommendation is 1 Month. See https://support.microsoft.com/en-us/help/2768656/outlook-performance-issues-when-there-are-too-many-items-or-folders-in
-    [ValidateSet("Not Configured", "1", "3", "6", "12")]
-    [string]$CalendarSyncMonths = "1"
+    [ValidateSet(1, 3, 6, 12)]
+    [int]$CalendarWindowMonths = 1
 )
 
 
@@ -359,25 +405,25 @@ function Read-PRegFile {
     if (-not (Test-Path -LiteralPath $Path)) { return , $list }
 
     $raw = [IO.File]::ReadAllBytes($Path)
-    if ($raw.Length -lt 8) { return , $list }
+    if ($raw.Length -lt 8) { throw "RegistryPol: '$Path' has a truncated header." }
 
     $sig = [System.Text.Encoding]::ASCII.GetString($raw, 0, 4)
     $ver = [BitConverter]::ToUInt32($raw, 4)
     if ($sig -ne 'PReg' -or $ver -ne 1) {
-        Write-Warning "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing entries discarded."
-        return , $list
+        throw "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing policy was not changed."
     }
 
     $pos = 8
     while ($pos -lt $raw.Length) {
-        if ($pos + 1 -ge $raw.Length) { break }
+        if ($pos + 1 -ge $raw.Length) { throw "RegistryPol: truncated record in '$Path'." }
         # Opening '[' in UTF-16LE = 0x5B 0x00
-        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { $pos++; continue }
+        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { throw "RegistryPol: invalid record in '$Path'." }
         $pos += 2
 
         # Key path (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid key delimiter in '$Path'." }
         $key = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
@@ -385,17 +431,20 @@ function Read-PRegFile {
         # Value name (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid value delimiter in '$Path'." }
         $name = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
 
         # Type (uint32 LE) + ';'
+        if ($pos + 11 -ge $raw.Length -or $raw[$pos + 4] -ne 0x3B -or $raw[$pos + 5] -ne 0 -or $raw[$pos + 10] -ne 0x3B -or $raw[$pos + 11] -ne 0) { throw "RegistryPol: invalid type/size fields in '$Path'." }
         $type = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Size (uint32 LE) + ';'
         $size = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Data bytes  -  guard: PS a..b with a>b gives a DESCENDING slice, not empty
+        if ([long]$pos + $size + 2 -gt $raw.Length -or $raw[$pos + $size] -ne 0x5D -or $raw[$pos + $size + 1] -ne 0) { throw "RegistryPol: invalid record data in '$Path'." }
         $data = if ($size -gt 0) { $raw[$pos..($pos + $size - 1)] } else { [byte[]]@() }
         $pos += [int]$size
         $pos += 2   # skip ']'
@@ -459,7 +508,10 @@ function Set-PRegEntry {
         [uint32]$Type,
         [byte[]]$Data
     )
-    $old = @($Entries | Where-Object { $_.Key -ieq $Key -and $_.Name -ieq $Name })
+    $valueName = if ($Name.StartsWith('**Del.', [StringComparison]::OrdinalIgnoreCase)) { $Name.Substring(6) } else { $Name }
+    $old = @($Entries | Where-Object {
+        $_.Key -ieq $Key -and ($Name -ieq '**DelVals.' -or $_.Name -ieq $valueName -or $_.Name -ieq "**Del.$valueName")
+    })
     foreach ($e in $old) { $Entries.Remove($e) | Out-Null }
     $Entries.Add(@{ Key = $Key; Name = $Name; Type = $Type; Size = [uint32]$Data.Length; Data = $Data })
 }
@@ -836,6 +888,13 @@ function Copy-AdministrativeTemplates {
     Copy-Item -LiteralPath $admlFiles.FullName -Destination $englishRoot -Force -ErrorAction Stop
 }
 
+if ($PSBoundParameters.ContainsKey('CalendarWindowMonths') -and $CalendarWindowScope -notin @('PrimaryCalendar', 'AllCalendars')) {
+    throw 'CalendarWindowMonths requires CalendarWindowScope PrimaryCalendar or AllCalendars.'
+}
+if (-not $PSCmdlet.ShouldProcess('Local Office policy, administrative templates, and Default User preferences', 'Apply Office image configuration')) {
+    return
+}
+
 #region Initialization
 [string]$Script:Name = "Configure-Office365Policy"
 [string]$Script:TempDir = Join-Path -Path $env:Temp -ChildPath $Script:Name
@@ -846,20 +905,23 @@ Write-Log -category Info -message "Starting '$PSCommandPath'."
 
 Write-Log -category Info -message "Running Script to Configure Microsoft Office 365 Policies and registry settings."
 
-$Script:O365AdmxRequired = @("$env:WINDIR\PolicyDefinitions\office16.admx", "$env:WINDIR\PolicyDefinitions\outlk16.admx")
+$requiredTemplates = @('office16.admx', 'outlk16.admx', 'en-us/office16.adml', 'en-us/outlk16.adml')
+foreach ($template in $requiredTemplates) {
+    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "AdminTemplates/$template"))) {
+        throw "Missing required staged template: $template"
+    }
+}
 Copy-AdministrativeTemplates -TemplateRoot (Join-Path $PSScriptRoot 'AdminTemplates') -PolicyDefinitionsRoot "$env:WINDIR\PolicyDefinitions"
-$Script:O365AdmxMissing = $Script:O365AdmxRequired | Where-Object { -not (Test-Path $_) }
-$Script:AdmxImported = -not $Script:O365AdmxMissing
 
 Write-Log -category Info -message "Now Configuring Office 365 Group Policy."
 
 # Pre-compute values used by both the policy and direct-registry paths
-$EnableCachedMode = ($EmailCacheTime -ne 'Not Configured') -or ($CalendarSync -ne 'Not Configured') -or ($CalendarSyncMonths -ne 'Not Configured')
+$EnableCachedMode = ($EmailCacheTime -notin @('Unchanged', 'NotConfigured')) -or ($CalendarWindowScope -in @('PrimaryCalendar', 'AllCalendars'))
 # outlk16.admx L_CachedExchangeModeSyncSlider requires both DWORD values, including zeros.
 # Reset the day override for month/All selections; leave both untouched for Not Configured.
 # https://support.microsoft.com/help/3115009
 [Nullable[int]]$SyncWindowSetting = $null
-[Nullable[int]]$SyncWindowSettingDays = if ($EmailCacheTime -ne 'Not Configured') { 0 } else { $null }
+[Nullable[int]]$SyncWindowSettingDays = if ($EmailCacheTime -notin @('Unchanged', 'NotConfigured')) { 0 } else { $null }
 If ($EmailCacheTime -eq '3 days') { $SyncWindowSetting = 0; $SyncWindowSettingDays = 3 }
 If ($EmailCacheTime -eq '1 week') { $SyncWindowSetting = 0; $SyncWindowSettingDays = 7 }
 If ($EmailCacheTime -eq '2 weeks') { $SyncWindowSetting = 0; $SyncWindowSettingDays = 14 }
@@ -872,17 +934,28 @@ If ($EmailCacheTime -eq '36 months') { $SyncWindowSetting = 36 }
 If ($EmailCacheTime -eq '60 months') { $SyncWindowSetting = 60 }
 If ($EmailCacheTime -eq 'All') { $SyncWindowSetting = 0; $SyncWindowSettingDays = 0 }
 # Calendar Sync Settings: https://support.microsoft.com/en-us/help/2768656/outlook-performance-issues-when-there-are-too-many-items-or-folders-in
-If ($CalendarSync -eq 'Inactive') { $CalendarSyncWindowSetting = 0 }
-If ($CalendarSync -eq 'Primary Calendar Only') { $CalendarSyncWindowSetting = 1 }
-If ($CalendarSync -eq 'All Calendar Folders') { $CalendarSyncWindowSetting = 2 }
+[Nullable[int]]$CalendarSyncWindowSetting = switch ($CalendarWindowScope) {
+    'Disabled' { 0 }
+    'PrimaryCalendar' { 1 }
+    'AllCalendars' { 2 }
+    default { $null }
+}
 
-If ($Script:AdmxImported) {
+& {
     # --- User scope policies via Group Policy ---
     Write-Log -Message "Configuring Office 365 User scope policies via Group Policy."
     Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'Software\Policies\Microsoft\Office\16.0\Common' -RegistryValue 'InsiderSlabBehavior' -RegistryType DWord -RegistryData 2
     If ($EnableCachedMode) {
         Write-Log -Message "Configuring Outlook Cached Mode."
         Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode' -RegistryValue 'Enable' -RegistryType DWord -RegistryData 1
+    }
+    elseif ($EmailCacheTime -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope User -RegistryKeyPath 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode' -RegistryValue 'Enable'
+    }
+    if ($EmailCacheTime -eq 'NotConfigured') {
+        foreach ($valueName in @('SyncWindowSetting', 'SyncWindowSettingDays')) {
+            Remove-PolicyRegistryValue -Scope User -RegistryKeyPath 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode' -RegistryValue $valueName
+        }
     }
     If ($null -ne $SyncWindowSetting) {
         Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode' -RegistryValue 'SyncWindowSetting' -RegistryType DWORD -RegistryData $SyncWindowSetting
@@ -895,56 +968,35 @@ If ($Script:AdmxImported) {
     $RegistryKeyPath = 'SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate'
     Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $RegistryKeyPath -RegistryValue 'HideUpdateNotifications' -RegistryType DWord -RegistryData 1
     Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $RegistryKeyPath -RegistryValue 'HideEnableDisableUpdates' -RegistryType DWord -RegistryData 1
-    If ($DisableUpdates) {
-        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $RegistryKeyPath -RegistryValue 'EnableAutomaticUpdates' -RegistryType DWord -RegistryData 0
+    if ($AutomaticUpdates -in @('Enabled', 'Disabled')) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $RegistryKeyPath -RegistryValue 'EnableAutomaticUpdates' -RegistryType DWord -RegistryData ([int]($AutomaticUpdates -eq 'Enabled'))
+    }
+    elseif ($AutomaticUpdates -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $RegistryKeyPath -RegistryValue 'EnableAutomaticUpdates'
     }
     Invoke-PolicyUpdate
-}
-Else {
-    Write-Log -Category Warning -Message "Office 365 ADMX templates were not imported. Writing settings directly to registry."
-    # User scope policies  -  write to default user hive at the policy path
-    $DefaultUserHive = "$env:SystemDrive\Users\Default\NTUSER.dat"
-    Invoke-WithDefaultUserHive -HivePath $DefaultUserHive -ScriptBlock {
-        $o365UserBase = 'HKLM:\DefaultUser\Software\Policies\Microsoft\Office\16.0'
-        $commonKey = "$o365UserBase\Common"
-        $cachedModeKey = "$o365UserBase\Outlook\Cached Mode"
-        If (-not (Test-Path $commonKey)) { New-Item -Path $commonKey -Force | Out-Null }
-        Set-ItemProperty -Path $commonKey -Name 'InsiderSlabBehavior' -Value 2 -Type DWord -Force
-        If ($EnableCachedMode) {
-            If (-not (Test-Path $cachedModeKey)) { New-Item -Path $cachedModeKey -Force | Out-Null }
-            Set-ItemProperty -Path $cachedModeKey -Name 'Enable' -Value 1 -Type DWord -Force
-        }
-        If ($null -ne $SyncWindowSetting) {
-            If (-not (Test-Path $cachedModeKey)) { New-Item -Path $cachedModeKey -Force | Out-Null }
-            Set-ItemProperty -Path $cachedModeKey -Name 'SyncWindowSetting' -Value $SyncWindowSetting -Type DWord -Force
-        }
-        If ($null -ne $SyncWindowSettingDays) {
-            If (-not (Test-Path $cachedModeKey)) { New-Item -Path $cachedModeKey -Force | Out-Null }
-            Set-ItemProperty -Path $cachedModeKey -Name 'SyncWindowSettingDays' -Value $SyncWindowSettingDays -Type DWord -Force
-        }
-    }
-    # Computer scope policies  -  write directly to registry
-    $o365UpdateKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate'
-    If (-not (Test-Path $o365UpdateKey)) { New-Item -Path $o365UpdateKey -Force | Out-Null }
-    Set-ItemProperty -Path $o365UpdateKey -Name 'HideUpdateNotifications'  -Value 1 -Type DWord -Force
-    Set-ItemProperty -Path $o365UpdateKey -Name 'HideEnableDisableUpdates'  -Value 1 -Type DWord -Force
-    If ($DisableUpdates) {
-        Set-ItemProperty -Path $o365UpdateKey -Name 'EnableAutomaticUpdates' -Value 0 -Type DWord -Force
-    }
 }
 
 # CalendarSyncWindowSetting and CalendarSyncWindowSettingMonths are NOT ADMX-backed.
 # Outlook reads them from the non-policy path: HKCU\Software\Microsoft\Office\16.0\Outlook\Cached Mode.
 # See: https://support.microsoft.com/en-us/help/2768656
 # Must be written directly to the default user hive so new user profiles pick them up.
-If ($null -ne $CalendarSyncWindowSetting) {
+If ($null -ne $CalendarSyncWindowSetting -or $CalendarWindowScope -eq 'NotConfigured') {
     $DefaultUserHive = "$env:SystemDrive\Users\Default\NTUSER.dat"
     $DefaultUserKeyPath = 'HKLM:\DefaultUser\Software\Microsoft\Office\16.0\Outlook\Cached Mode'
     Invoke-WithDefaultUserHive -HivePath $DefaultUserHive -ScriptBlock {
+        if ($CalendarWindowScope -eq 'NotConfigured') {
+            foreach ($valueName in @('CalendarSyncWindowSetting', 'CalendarSyncWindowSettingMonths')) {
+                if ($null -ne (Get-ItemProperty -Path $DefaultUserKeyPath -Name $valueName -ErrorAction SilentlyContinue)) {
+                    Remove-ItemProperty -Path $DefaultUserKeyPath -Name $valueName -Force -ErrorAction Stop
+                }
+            }
+            return
+        }
         If (-not (Test-Path $DefaultUserKeyPath)) { $null = New-Item -Path $DefaultUserKeyPath -Force }
         Set-ItemProperty -Path $DefaultUserKeyPath -Name 'CalendarSyncWindowSetting' -Value $CalendarSyncWindowSetting -Type DWord -Force
-        If ($CalendarSyncMonths -ne 'Not Configured') {
-            Set-ItemProperty -Path $DefaultUserKeyPath -Name 'CalendarSyncWindowSettingMonths' -Value ([int]$CalendarSyncMonths) -Type DWord -Force
+        If ($CalendarWindowScope -in @('PrimaryCalendar', 'AllCalendars')) {
+            Set-ItemProperty -Path $DefaultUserKeyPath -Name 'CalendarSyncWindowSettingMonths' -Value $CalendarWindowMonths -Type DWord -Force
         }
     }
 }

@@ -1,5 +1,31 @@
 ﻿# Configure-WindowsUpdatePolicy.ps1
 
+## Policy Reference and Operational Limits
+
+Evidence: inbox `WindowsUpdate.admx` and matching `en-US/WindowsUpdate.adml`, including
+`AutoUpdateCfg`, quality deferral, `ComplianceDeadlineForFU`, `ComplianceDeadline` and
+`UpdateNotificationLevel` explanations/presentations, corroborated by the Microsoft references
+below. Computer DWORDs use `HKLM\Software\Policies\Microsoft\Windows\WindowsUpdate`
+and its `AU` subkey. No runtime templates or binaries are downloaded.
+
+The enabled-update branch fixes feature deadlines at 7 days/grace 2 days and quality deadlines
+at 3 days/grace 2 days, with `SetComplianceDeadlineForFU/QU=1`. It removes
+`ConfigureDeadlineNoAutoReboot` and `ConfigureDeadlineNoAutoRebootForQualityUpdates`.
+These are not parameters or a guarantee against automatic restarts. Deadline enforcement
+can override scheduling and active hours after expiration. Split deadline behavior requires
+a supporting release; Microsoft documents Windows 11 22H2+ behavior separately. ADMX support
+labels do not prove identical semantics on older builds.
+
+Fixed notifications: `SetUpdateNotificationLevel=1`, `UpdateNotificationLevel=1` (suppress
+notifications except restart warnings), `NoUpdateNotificationsDuringActiveHours=1` and
+`AU\AllowMUUpdateService=1`; `IncludeRecommendedUpdates` is removed. Values not explicitly
+managed are preserved. Domain/MDM or update-source policies can override/conflict with local policy.
+
+Requires elevation/SYSTEM. Stages policy/gpt.ini without `gpupdate`; validate resultant policy
+and actual installation/restart behavior on the intended supported build after startup/refresh.
+Restarts can interrupt sessions. `WhatIf` does not guard all direct file writes. Passing offline
+checks does not prove deployment success or live behavior.
+
 ## Overview
 
 This PowerShell script configures Windows Update policies for Azure Virtual Desktop environments using a built-in Registry.pol (PReg format) direct writer — no LGPO.exe required. It manages update behavior, defer periods, and installation schedules to optimize patching in AVD host pools.
@@ -45,6 +71,11 @@ This PowerShell script configures Windows Update policies for Azure Virtual Desk
 - **Options:** `"Automatic"`, `"0"` through `"23"` (hours in 24-hour format)
 - **Description:** Hour of the day to install updates
 - **Recommendation:** Schedule during maintenance windows or off-peak hours
+
+With updates enabled, Automatic writes `AU\AutomaticMaintenanceEnabled=1`.
+Selecting an explicit hour removes that value before writing the schedule, so rerunning
+the artifact does not retain its earlier maintenance selection. Removal is not an explicit
+disabled encoding; deadlines, other policy and Windows defaults can still affect timing.
 
 ## Usage Examples
 

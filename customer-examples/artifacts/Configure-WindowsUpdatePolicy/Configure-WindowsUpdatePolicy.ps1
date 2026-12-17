@@ -1,4 +1,64 @@
-﻿[CmdletBinding(SupportsShouldProcess = $true)]
+﻿<#
+.SYNOPSIS
+    Stages Windows Update computer policy for session-host images.
+.DESCRIPTION
+    Writes local Machine Registry.pol with the embedded policy framework. Without
+    DisableUpdates, enables automatic download/scheduled installation, configures
+    deadlines and notifications, and applies the supplied schedule and deferral.
+    Omitted parameters apply defaults; this is not an unchanged-policy operation.
+.PARAMETER DisableUpdates
+    Switch, default absent/$false. When present, stages 'Configure Automatic Updates'
+    as Disabled: NoAutoUpdate=1. Skips all other settings in this invocation, preserving
+    any older deadlines or schedules. Does not stop services, block update endpoints,
+    disable manual installation or configure Office updates. Omitted/$false selects
+    this script's enabled-update configuration, including NoAutoUpdate=0 and AUOptions=4
+    ('Auto download and schedule the install'). Plan a separate image-patching process
+    if disabling automatic updates. No NotConfigured/reset switch is exposed.
+.PARAMETER DeferQualityUpdatesPeriodInDays
+    String containing an integer 0 through 30; default '0'. 'Select when Quality
+    Updates are received' uses DeferQualityUpdates=1 and this REG_DWORD number of days
+    for 1..30. '0' removes both deferral policy values rather than preserving them.
+    Applies only in the enabled-update branch. This is a deferral, not an update pause,
+    feature-version target, or installation deadline. Support varies by Windows edition
+    and update-management configuration; see the Windows Update policy reference.
+.PARAMETER ScheduledInstallDay
+    'Configure Automatic Updates' / 'Scheduled install day'. Choices: EveryDay
+    (default, DWORD 0), Sunday (1), Monday (2), Tuesday (3), Wednesday (4), Thursday (5),
+    Friday (6), Saturday (7). Local device schedule, not UTC. Applies only without
+    DisableUpdates. Every-week scheduling is set and first/second/third/fourth-week
+    flags are removed. A day is not a guarantee of no installation/restart outside it:
+    automatic maintenance, deadlines and Windows version affect effective behavior.
+.PARAMETER ScheduledInstallTime
+    'Configure Automatic Updates' / 'Scheduled install time'. Choices: Automatic
+    (default) or hour strings '0' through '23' in local device time, with no minutes.
+    Automatic writes ScheduledInstallTime=24 and AutomaticMaintenanceEnabled=1;
+    the ADML documents Automatic for Windows 10 1809 and later. An explicit hour writes
+    its DWORD 0..23 and removes an existing AutomaticMaintenanceEnabled policy.
+    Applies only in the enabled-update branch. This does not set active hours, a time
+    zone, or a guaranteed maintenance window. Test effective scheduling on target hosts.
+.EXAMPLE
+    .\Configure-WindowsUpdatePolicy.ps1 -DeferQualityUpdatesPeriodInDays '7' -ScheduledInstallDay Sunday -ScheduledInstallTime '3'
+    Stages a seven-day quality deferral and Sunday 03:00 schedule, plus fixed deadlines.
+.EXAMPLE
+    .\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
+    Disables automatic updating policy without disabling the update service.
+.NOTES
+    Requires elevation/SYSTEM and supported Windows; uses Computer Registry.pol.
+    Evidence: inbox WindowsUpdate.admx and matching English ADML; no downloads.
+    Enabled updates impose fixed deadlines/grace periods that can override scheduling.
+    Updates can restart hosts and interrupt sessions; this is not a no-reboot policy.
+    Unmanaged existing values are preserved; domain/MDM policy can override local policy.
+    No gpupdate. Validate installation/restart behavior after deployed policy processing.
+    WhatIf does not guard all direct file writes; offline checks do not prove behavior.
+    See README.md for mappings, deadlines, build limitations and validation details.
+.LINK
+    README.md
+.LINK
+    https://learn.microsoft.com/en-us/windows/deployment/update/waas-wu-settings
+.LINK
+    https://learn.microsoft.com/en-us/windows/deployment/update/wufb-compliancedeadlines
+#>
+[CmdletBinding(SupportsShouldProcess = $true)]
 param (
     [switch]$DisableUpdates,
 
@@ -114,25 +174,25 @@ function Read-PRegFile {
     if (-not (Test-Path -LiteralPath $Path)) { return ,$list }
 
     $raw = [IO.File]::ReadAllBytes($Path)
-    if ($raw.Length -lt 8) { return ,$list }
+    if ($raw.Length -lt 8) { throw "RegistryPol: '$Path' has a truncated header." }
 
     $sig = [System.Text.Encoding]::ASCII.GetString($raw, 0, 4)
     $ver = [BitConverter]::ToUInt32($raw, 4)
     if ($sig -ne 'PReg' -or $ver -ne 1) {
-        Write-Warning "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing entries discarded."
-        return ,$list
+        throw "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing policy was not changed."
     }
 
     $pos = 8
     while ($pos -lt $raw.Length) {
-        if ($pos + 1 -ge $raw.Length) { break }
+        if ($pos + 1 -ge $raw.Length) { throw "RegistryPol: truncated record in '$Path'." }
         # Opening '[' in UTF-16LE = 0x5B 0x00
-        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { $pos++; continue }
+        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { throw "RegistryPol: invalid record in '$Path'." }
         $pos += 2
 
         # Key path (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid key delimiter in '$Path'." }
         $key = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
@@ -140,17 +200,20 @@ function Read-PRegFile {
         # Value name (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid value delimiter in '$Path'." }
         $name = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
 
         # Type (uint32 LE) + ';'
+        if ($pos + 11 -ge $raw.Length -or $raw[$pos + 4] -ne 0x3B -or $raw[$pos + 5] -ne 0 -or $raw[$pos + 10] -ne 0x3B -or $raw[$pos + 11] -ne 0) { throw "RegistryPol: invalid type/size fields in '$Path'." }
         $type = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Size (uint32 LE) + ';'
         $size = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Data bytes  -  guard: PS a..b with a>b gives a DESCENDING slice, not empty
+        if ([long]$pos + $size + 2 -gt $raw.Length -or $raw[$pos + $size] -ne 0x5D -or $raw[$pos + $size + 1] -ne 0) { throw "RegistryPol: invalid record data in '$Path'." }
         $data = if ($size -gt 0) { $raw[$pos..($pos + $size - 1)] } else { [byte[]]@() }
         $pos += [int]$size
         $pos += 2   # skip ']'
@@ -214,7 +277,10 @@ function Set-PRegEntry {
         [uint32]$Type,
         [byte[]]$Data
     )
-    $old = @($Entries | Where-Object { $_.Key -ieq $Key -and $_.Name -ieq $Name })
+    $valueName = if ($Name.StartsWith('**Del.', [StringComparison]::OrdinalIgnoreCase)) { $Name.Substring(6) } else { $Name }
+    $old = @($Entries | Where-Object {
+        $_.Key -ieq $Key -and ($Name -ieq '**DelVals.' -or $_.Name -ieq $valueName -or $_.Name -ieq "**Del.$valueName")
+    })
     foreach ($e in $old) { $Entries.Remove($e) | Out-Null }
     $Entries.Add(@{ Key = $Key; Name = $Name; Type = $Type; Size = [uint32]$Data.Length; Data = $Data })
 }
@@ -606,6 +672,8 @@ Else {
     Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $auKey -RegistryValue 'ScheduledInstallTime' -RegistryType 'DWORD' -RegistryData $ScheduledInstallTime
     If ($ScheduledInstallTime -eq 24) {
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $auKey -RegistryValue 'AutomaticMaintenanceEnabled' -RegistryType 'DWORD' -RegistryData 1
+    } else {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $auKey -RegistryValue AutomaticMaintenanceEnabled
     }
     Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $auKey -RegistryValue 'ScheduledInstallEveryWeek' -RegistryType 'DWORD' -RegistryData 1
     Remove-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $auKey -RegistryValue 'ScheduledInstallFirstWeek'

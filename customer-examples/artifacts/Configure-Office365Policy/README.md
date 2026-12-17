@@ -2,100 +2,83 @@
 
 ## Overview
 
-This PowerShell script configures Microsoft Office 365 (Microsoft 365) policies for Azure Virtual Desktop environments using a built-in Registry.pol (PReg format) direct writer — no LGPO.exe required. It optimizes Outlook performance and behavior for AVD session hosts.
+Stages Microsoft 365 local policy in Registry.pol and classic Outlook calendar preferences
+in Default User during AVD image build. No LGPO.exe or runtime downloads are required.
 
-## Purpose
-
-- Configure Office 365/Microsoft 365 policies via Local Group Policy
-- Disable automatic Office updates (for controlled image management)
-- Optimize Outlook email cache duration
-- Configure Outlook calendar synchronization settings
-- Improve Outlook performance in AVD environments
+Defaults follow Microsoft's [Install Office on a custom VHD image](https://learn.microsoft.com/en-us/azure/virtual-desktop/install-office-on-wvd-master-image):
+automatic updates disabled, Cached Exchange Mode enabled, and one-month mail and
+primary-calendar windows. Maintain and redeploy patched images regularly, or use approved
+maintenance outside active user sessions. Office installation, shared computer activation,
+architecture/channel selection and FSLogix configuration remain separate prerequisites.
 
 ## Parameters
 
-### `DisableUpdates`
+| Parameter | Default | Choices and behavior |
+| --- | --- | --- |
+| `AutomaticUpdates` | `Disabled` | `Disabled` writes Computer policy DWORD 0; `Enabled` writes 1; `Unchanged` preserves it; `NotConfigured` removes it. Click-to-Run only, not MSI Office. |
+| `EmailCacheTime` | `1 month` | `3 days`, `1 week`, `2 weeks`, `1 month`, `3 months`, `6 months`, `12 months`, `24 months`, `36 months`, `60 months`, `All`, `Unchanged`, `NotConfigured`. |
+| `CalendarWindowScope` | `PrimaryCalendar` | `Disabled` writes 0, `PrimaryCalendar` writes 1, `AllCalendars` writes 2; `Unchanged` preserves both calendar preferences; `NotConfigured` removes both from Default User. |
+| `CalendarWindowMonths` | `1` | Integer: `1`, `3`, `6`, `12`. Written only for active `PrimaryCalendar` or `AllCalendars` scope. |
 
-- **Type:** Boolean
-- **Default:** Not set (optional parameter)
-- **Description:** When `$true`, disables automatic Office 365 updates
-- **Recommendation:** Set to `$true` in AVD environments for controlled update management
+`Unchanged` means no write, not removal. `NotConfigured` removes managed values, not other
+management or installation configuration. Removing the update policy is not an explicit enable.
 
-### `EmailCacheTime`
+A configured mail window or active calendar window enables Cached Mode. `EmailCacheTime
+NotConfigured` removes both mail-window policy values and removes managed Cached Mode Enable
+unless active calendar windowing requires it. This does not force Online mode or erase the OST.
 
-- **Type:** String
-- **Default:** `"1 month"`
-- **Options:**
-  - `"Not Configured"`
-  - `"3 days"`
-  - `"1 week"`
-  - `"2 weeks"`
-  - `"1 month"` *(Recommended)*
-  - `"3 months"`
-  - `"6 months"`
-  - `"12 months"`
-  - `"24 months"`
-  - `"36 months"`
-  - `"60 months"`
-  - `"All"`
-- **Description:** Amount of email to cache locally in Outlook
-- **Recommendation:** `"1 month"` for AVD (balances performance and cache size)
+`CalendarWindowScope Disabled` disables date-window filtering, **not calendar synchronization**;
+an existing months value remains dormant. Explicitly supplying `CalendarWindowMonths` with
+Disabled, Unchanged or NotConfigured is rejected before any writes. Its unused default does not
+enable Cached Mode. Outlook's native defaults when absent are inactive windowing and 6 months;
+the artifact deliberately selects the AVD example's active one-month primary-calendar window.
 
-### `CalendarSync`
-
-- **Type:** String
-- **Default:** `"Primary Calendar Only"`
-- **Options:**
-  - `"Not Configured"`
-  - `"Inactive"` - Disable calendar sync
-  - `"Primary Calendar Only"` *(Recommended)*
-  - `"All Calendar Folders"`
-- **Description:** Controls which calendars are synchronized in Cached Exchange Mode
-- **Recommendation:** `"Primary Calendar Only"` for optimal performance ([Microsoft Support Article](https://support.microsoft.com/en-us/help/2768656))
-
-### `CalendarSyncMonths`
-
-- **Type:** String
-- **Default:** `"1"`
-- **Options:** `"Not Configured"`, `"1"`, `"3"`, `"6"`, `"12"`
-- **Description:** Number of months of calendar data to synchronize
-- **Recommendation:** `"1"` month for optimal performance ([Microsoft Support Article](https://support.microsoft.com/en-us/help/2768656))
+Calendar preferences seed new Windows profiles only. Existing users and FSLogix profiles are
+not updated by these Default User writes or removals. Email policy targets classic Outlook,
+not new Outlook for Windows.
 
 ## Usage Examples
 
-### Basic Usage (Recommended Settings)
+### AVD Image Defaults
 
 ```powershell
 .\Configure-Office365.ps1
 ```
 
-### Disable Office Updates
+### Custom Windows
 
 ```powershell
-.\Configure-Office365.ps1 -DisableUpdates $true
+.\Configure-Office365.ps1 -EmailCacheTime '3 months' -CalendarWindowScope AllCalendars -CalendarWindowMonths 3
 ```
 
-### Custom Email Cache (3 Months)
+### Enable Automatic Updates
 
 ```powershell
-.\Configure-Office365.ps1 -EmailCacheTime "3 months"
+.\Configure-Office365.ps1 -AutomaticUpdates Enabled
 ```
 
-### All Calendar Folders with 3 Months Sync
+### Preserve Configurable Values
 
 ```powershell
-.\Configure-Office365.ps1 -CalendarSync "All Calendar Folders" -CalendarSyncMonths "3"
+.\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged
 ```
 
-### Complete Custom Configuration
+The fixed Insider and update-UI policies are still staged; this is not a no-op invocation.
+
+### Remove Managed Values
 
 ```powershell
-.\Configure-Office365.ps1 `
-    -DisableUpdates $true `
-    -EmailCacheTime "2 weeks" `
-    -CalendarSync "Primary Calendar Only" `
-    -CalendarSyncMonths "1"
+.\Configure-Office365.ps1 -AutomaticUpdates NotConfigured -EmailCacheTime NotConfigured -CalendarWindowScope NotConfigured
 ```
+
+### Preview
+
+```powershell
+.\Configure-Office365.ps1 -WhatIf
+```
+
+`-WhatIf` and declined confirmation return before logging, template copying, policy writes or
+hive loading. The previous parameter names and the old `Not Configured` spelling are not supported.
 
 ## What the Script Does
 
@@ -109,25 +92,25 @@ resources fail the artifact before policy configuration; no download or extracti
 
 #### Update Management
 
-- Disables automatic Office updates (if specified)
+- Disables automatic Office updates by default, with explicit enable, preserve and removal options
 - Allows controlled update management through image versioning
 
 #### Email Cache Optimization
 
 - Configures Outlook to cache specified duration of email
-- Reduces OST file size
-- Improves login times in AVD
+- Limits local history and future cache growth without changing server retention
+- Does not guarantee smaller existing OSTs, FSLogix containers or faster sign-in
 
 #### Calendar Synchronization
 
-- Limits calendar sync to primary calendar only
-- Reduces sync time and cache size
-- Prevents performance issues with large calendars
+- Applies a one-month window to the primary calendar by default
+- Does not disable synchronization of other calendars
+- Does not clean up previously downloaded calendar content
 
 ### 3. Registry Configuration
 
 - Calendar sync settings (`CalendarSyncWindowSetting`, `CalendarSyncWindowSettingMonths`) are written directly to the Default User hive because they are **not ADMX-backed** — Outlook reads them from a non-policy registry path
-- All other policy values are written via Registry.pol (PReg) when ADMX templates are available
+- All other policy values are written via Registry.pol (PReg); bundled templates are required
 
 ### 4. Policy Application
 
@@ -144,7 +127,7 @@ Computer Configuration
         └── Updates
             ├── Hide Update Notifications: [Enabled]          (always)
             ├── Hide Enable/Disable Updates: [Enabled]        (always)
-            └── Enable Automatic Updates: [Disabled]          (if -DisableUpdates $true)
+            └── Enable Automatic Updates: [Per -AutomaticUpdates; default Disabled]
 
 User Configuration
 └── Administrative Templates
@@ -153,13 +136,13 @@ User Configuration
         │   └── Insider Slab Behavior: [2 = do not show insider prompts]  (always)
         └── Microsoft Outlook 2016
             └── Account Settings > Exchange > Cached Exchange Mode
-                ├── Use Cached Exchange Mode: [Enabled]
+                ├── Use Cached Exchange Mode: [Enabled when mail/active calendar window configured]
                 └── Download email for the past: [Per -EmailCacheTime]
 
 Default User hive  (not ADMX-backed; written directly to Default\NTUSER.dat)
 └── Software\Microsoft\Office\16.0\Outlook\Cached Mode
-    ├── CalendarSyncWindowSetting: [Per -CalendarSync]
-    └── CalendarSyncWindowSettingMonths: [Per -CalendarSyncMonths]
+    ├── CalendarSyncWindowSetting: [Per -CalendarWindowScope]
+    └── CalendarSyncWindowSettingMonths: [Per -CalendarWindowMonths; active scope only]
 ```
 
 ## Registry Locations
@@ -170,7 +153,7 @@ Default User hive  (not ADMX-backed; written directly to Default\NTUSER.dat)
 HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate
   HideUpdateNotifications:  1  (always)
   HideEnableDisableUpdates: 1  (always)
-  EnableAutomaticUpdates:   0  (only when -DisableUpdates $true)
+  EnableAutomaticUpdates:   0  (default; controlled by -AutomaticUpdates)
 ```
 
 ### Insider prompts (User — policy path, written to User Registry.pol)
@@ -184,7 +167,7 @@ HKCU:\Software\Policies\Microsoft\Office\16.0\Common
 
 ```text
 HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode
-  Enable:                1  (when any cache setting is configured)
+  Enable:                1  (configured mail or active calendar window)
   SyncWindowSetting:     [Value based on -EmailCacheTime]
   SyncWindowSettingDays: [3, 7, or 14 for sub-month windows; otherwise 0]
 ```
@@ -193,14 +176,19 @@ HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode
 
 ```text
 HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode
-  CalendarSyncWindowSetting:       [Value based on -CalendarSync]
-  CalendarSyncWindowSettingMonths: [Value based on -CalendarSyncMonths]
+  CalendarSyncWindowSetting:       [Value based on -CalendarWindowScope]
+  CalendarSyncWindowSettingMonths: [Value based on -CalendarWindowMonths]
 ```
 
 > **Note:** CalendarSyncWindowSetting and CalendarSyncWindowSettingMonths are read by
 > Outlook from the non-policy registry path (`Microsoft\Office`, not `Policies\Microsoft\Office`).
 > The script writes them to the Default User hive (`C:\Users\Default\NTUSER.dat`) during
 > image build so every new user profile inherits the values at first logon.
+
+The AVD image article's sample places the calendar values under `Policies`. This artifact
+deliberately uses the non-policy path documented in the product-specific
+[Outlook performance reference](https://learn.microsoft.com/en-us/troubleshoot/outlook/performance/performance-issues-if-too-many-items-or-folders).
+These are preferences, not ADMX-backed policies; `gpresult` does not report them.
 
 ## Email Cache Time Values
 
@@ -219,9 +207,9 @@ HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode
 | All | 0 | 0 | Cache all email |
 
 Both DWORD values are written for every configured email window, including zeros. Changing
-from a day-based window to months or **All** resets the day override to zero. **Not Configured**
-leaves both existing values untouched. This applies to User Registry.pol and to the direct
-Default User policy-hive fallback; the fallback remains limited to new profiles.
+from a day-based window to months or **All** resets the day override to zero. **Unchanged**
+leaves both existing values untouched. **NotConfigured** removes both from User Registry.pol
+through deletion directives. There is no direct-registry policy fallback.
 
 The pairs match `outlk16.admx` policy `L_CachedExchangeModeSyncSlider` and the matching
 English ADML, corroborated by [Microsoft KB3115009](https://support.microsoft.com/help/3115009).
@@ -231,32 +219,12 @@ substantially increase OST and FSLogix profile-container size.
 
 ## Performance Recommendations
 
-### AVD Session Host Optimization
-
-**Email Cache:**
-
-- **Small profiles (< 5GB):** `"1 month"` or `"2 weeks"`
-- **Medium profiles (5-10GB):** `"2 weeks"` or `"1 week"`
-- **Large profiles (> 10GB):** `"1 week"` or `"3 days"`
-
-**Calendar Sync:**
-
-- **Always use:** `"Primary Calendar Only"` with `"1"` month
-- Syncing all calendar folders can cause performance issues
-
-### Why These Settings Matter
-
-**Cached Exchange Mode:**
-
-- Stores a copy of mailbox data locally
-- Improves Outlook responsiveness
-- But increases profile size and login times in AVD
-
-**Reduced Cache Duration:**
-
-- Smaller OST files
-- Faster profile loads with FSLogix
-- Better user experience in non-persistent desktops
+Use the AVD image defaults as a starting point, then pilot offline-history requirements,
+calendar behavior and storage growth. Smaller windows reduce available offline history;
+they do not guarantee smaller existing containers or faster sign-in. Calendar-window
+changes do not remove previously downloaded calendar content. Follow Microsoft's supported
+clear-offline-items and resynchronization procedure when required; do not delete user profiles
+as a routine troubleshooting step.
 
 ## Logging
 
@@ -288,10 +256,11 @@ Log entries include:
 
 ## Requirements
 
-- **OS:** Windows 10 or Windows 11
+- **OS:** A currently supported Windows release for the selected AVD/Microsoft 365 deployment
 - **Permissions:** Administrator / SYSTEM
 - **PowerShell:** 5.1 or higher
-- **Microsoft 365:** Office 2016, 2019, 2021, or Microsoft 365 Apps
+- **Microsoft 365:** A supported Microsoft 365 Apps release installed before this artifact;
+  calendar preferences were introduced in Click-to-Run 1810 (historical minimum, not a support claim)
 - **Network Access:** Not required; the complete staged artifact is required
 
 ## Offline Usage
@@ -308,11 +277,13 @@ to a registry-only path. Already-installed templates do not replace the required
 
 **Issue:** Outlook still downloads all email
 
-- **Solution:** Verify registry values; delete and recreate Outlook profile
+- **Solution:** Verify effective User policy, both mail-window values, management precedence
+  and classic Outlook version; restart Outlook before assessing behavior
 
 **Issue:** Calendar sync settings not applied
 
-- **Solution:** Check User Configuration policies with `gpresult /h report.html`
+- **Solution:** Check the non-policy values in the affected user's registry. Test a new profile
+  separately from an existing FSLogix profile; `gpresult` does not show calendar preferences
 
 **Issue:** Office still updates automatically
 
@@ -320,7 +291,8 @@ to a registry-only path. Already-installed templates do not replace the required
 
 **Issue:** ADMX files not found
 
-- **Solution:** Ensure Office Administrative Templates are in `C:\Windows\PolicyDefinitions`
+- **Solution:** Stage the complete bundled `AdminTemplates` beside the script; already-installed
+  templates do not substitute for the artifact payload
 
 ### Verification
 
@@ -333,6 +305,9 @@ Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpd
 # Check Outlook cache settings (User - run as user)
 Get-ItemProperty "HKCU:\SOFTWARE\Policies\Microsoft\Office\16.0\Outlook\Cached Mode"
 
+# Check calendar preferences (User - run as user; new profiles inherit from Default User)
+Get-ItemProperty 'HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode'
+
 # Generate Group Policy report
 gpresult /h C:\Temp\gpresult.html
 ```
@@ -341,12 +316,22 @@ gpresult /h C:\Temp\gpresult.html
 
 1. **Test First:** Test settings with pilot users before broad deployment
 2. **Profile Size:** Monitor FSLogix profile sizes after changing cache settings
-3. **Update Control:** Use DisableUpdates in image-based deployments
+3. **Update Control:** Keep `AutomaticUpdates Disabled` only with a maintained image/patch lifecycle
 4. **Documentation:** Document cache settings for troubleshooting
 5. **Regular Review:** Review settings quarterly based on user feedback
 
 ## References
 
+Policy evidence is the bundled `office16.admx` / `outlk16.admx` and matching English ADML:
+`L_EnableAutomaticUpdates`, `L_HideUpdateNotifications`, `L_HideEnableDisableUpdates`,
+`L_OfficeInsiderUserExperience`, `L_ConfigureCachedExchangeMode` and
+`L_CachedExchangeModeSyncSlider`. Registry values managed here are DWORDs. Historical template
+support labels are not a current Office/Windows support guarantee. Domain/MDM policy can
+override local settings. Validate policy after startup/sign-in and an Office restart, including
+new and existing FSLogix profiles. Hidden update notifications do not hide deadline warnings
+or provide patching. Offline checks do not prove effective policy or application behavior.
+
+- [Install Office on an AVD custom VHD image](https://learn.microsoft.com/en-us/azure/virtual-desktop/install-office-on-wvd-master-image)
 - [Microsoft Outlook Performance Best Practices](https://support.microsoft.com/en-us/help/2768656)
 - [Office Administrative Template Files](https://www.microsoft.com/en-us/download/details.aspx?id=49030)
 - [Configure Outlook Cached Exchange Mode](https://learn.microsoft.com/en-us/outlook/troubleshoot/performance/performance-issues-if-too-many-items-or-folders)

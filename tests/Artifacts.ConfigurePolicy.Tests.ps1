@@ -519,15 +519,25 @@ Describe 'AVD administrative template routing' {
         }
     }
 
+    It 'exposes only compact clipboard choices for <Parameter>' -TestCases @(
+        @{ Parameter = 'ServerToClientClipboard' },
+        @{ Parameter = 'ClientToServerClipboard' }
+    ) {
+        param($Parameter)
+        $attributes = (Get-Command -Name $artifactPath).Parameters[$Parameter].Attributes
+        $choices = ($attributes | Where-Object { $_ -is [Management.Automation.ValidateSetAttribute] }).ValidValues
+        ($choices -join ',') | Should -Be 'NotConfigured,Blocked,Text,TextImages,TextImagesRtf,TextImagesRtfHtml'
+    }
+
     It 'derives clipboard policy for <Scenario> from only the two directional parameters' -TestCases @(
-        @{ Scenario = 'plain text both ways'; Server = 'Allow plain text'; Client = 'Allow plain text'; Base = 0; ExpectedServer = 1; ExpectedClient = 1 },
-        @{ Scenario = 'plain text and images both ways'; Server = 'Allow plain text and images'; Client = 'Allow plain text and images'; Base = 0; ExpectedServer = 2; ExpectedClient = 2 },
-        @{ Scenario = 'plain text images and RTF both ways'; Server = 'Allow plain text, images and Rich Text Format'; Client = 'Allow plain text, images and Rich Text Format'; Base = 0; ExpectedServer = 3; ExpectedClient = 3 },
-        @{ Scenario = 'plain text images RTF and HTML both ways'; Server = 'Allow plain text, images, Rich Text Format and HTML'; Client = 'Allow plain text, images, Rich Text Format and HTML'; Base = 0; ExpectedServer = 4; ExpectedClient = 4 },
-        @{ Scenario = 'block both ways'; Server = 'Disable clipboard transfers from server to client'; Client = 'Disable clipboard transfers from client to server'; Base = 1; ExpectedServer = 0; ExpectedClient = 0 },
-        @{ Scenario = 'disable restrictions both ways'; Server = 'Disabled'; Client = 'Disabled'; Base = 0; ExpectedServer = $null; ExpectedClient = $null },
-        @{ Scenario = 'block outbound and disable inbound restriction'; Server = 'Disable clipboard transfers from server to client'; Client = 'Disabled'; Base = 0; ExpectedServer = 0; ExpectedClient = $null },
-        @{ Scenario = 'change only outbound'; Server = 'Allow plain text and images'; Client = $null; Base = 0; ExpectedServer = 2; ExpectedClient = 3 },
+        @{ Scenario = 'plain text both ways'; Server = 'Text'; Client = 'Text'; Base = 0; ExpectedServer = 1; ExpectedClient = 1 },
+        @{ Scenario = 'plain text and images both ways'; Server = 'TextImages'; Client = 'TextImages'; Base = 0; ExpectedServer = 2; ExpectedClient = 2 },
+        @{ Scenario = 'plain text images and RTF both ways'; Server = 'TextImagesRtf'; Client = 'TextImagesRtf'; Base = 0; ExpectedServer = 3; ExpectedClient = 3 },
+        @{ Scenario = 'plain text images RTF and HTML both ways'; Server = 'TextImagesRtfHtml'; Client = 'TextImagesRtfHtml'; Base = 0; ExpectedServer = 4; ExpectedClient = 4 },
+        @{ Scenario = 'block both ways'; Server = 'Blocked'; Client = 'Blocked'; Base = 1; ExpectedServer = 0; ExpectedClient = 0 },
+        @{ Scenario = 'reset outbound and block inbound'; Server = 'NotConfigured'; Client = 'Blocked'; Base = 0; ExpectedServer = $null; ExpectedClient = 0 },
+        @{ Scenario = 'block outbound and reset inbound'; Server = 'Blocked'; Client = 'NotConfigured'; Base = 0; ExpectedServer = 0; ExpectedClient = $null },
+        @{ Scenario = 'change only outbound'; Server = 'TextImages'; Client = $null; Base = 0; ExpectedServer = 2; ExpectedClient = 3 },
         @{ Scenario = 'reset only outbound'; Server = 'NotConfigured'; Client = $null; Base = 1; ExpectedServer = $null; ExpectedClient = 3 },
         @{ Scenario = 'reset all clipboard policies'; Server = 'NotConfigured'; Client = 'NotConfigured'; Base = $null; ExpectedServer = $null; ExpectedClient = $null }
     ) {
@@ -857,6 +867,30 @@ Describe 'AVD managed Shortpath firewall' {
     }
 }
 
+Describe 'Policy artifact input guards' {
+    It 'rejects conflicting inputs before initialization: <Artifact> <Case>' -TestCases @(
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'search modes'; Inputs = @{ ManagedSearchEngines = '[]'; DefaultSearchProviderSearchURL = 'https://example.com/?q={searchTerms}' }; Message = '*mutually exclusive*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'list reset'; Inputs = @{ ResetPolicy = 'PopupsAllowedForUrls'; PopupsAllowedForUrls = @() }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'search reset'; Inputs = @{ ResetPolicy = 'SearchProvider'; DefaultSearchProviderEnabled = $false }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-ChromePolicy'; Case = 'list reset'; Inputs = @{ ResetPolicy = 'SafeBrowsingAllowlistDomains'; SafeBrowsingAllowlistDomains = @() }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-ChromePolicy'; Case = 'search reset'; Inputs = @{ ResetPolicy = 'SearchProvider'; DefaultSearchProviderEnabled = $false }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-OneDrivePolicy'; Case = 'threshold reset'; Inputs = @{ TenantId = '11111111-2222-3333-4444-555555555555'; ResetPolicy = 'MinDiskSpaceLimitInMB'; MinDiskSpaceLimitInMB = 0 }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-OneDrivePolicy'; Case = 'tenant reset'; Inputs = @{ TenantId = '11111111-2222-3333-4444-555555555555'; ResetPolicy = 'AllowTenantList'; AdditionalAllowedTenantIds = @() }; Message = '*cannot be combined*' }
+    ) {
+        param($Artifact, $Case, $Inputs, $Message)
+        $path = Join-Path (Split-Path -Parent $PSScriptRoot) "customer-examples/artifacts/$Artifact/$Artifact.ps1"
+        $tokens = $null
+        $parseErrors = $null
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$parseErrors)
+        $parseErrors | Should -BeNullOrEmpty
+        $firstFunction = $artifactAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] } | Select-Object -First 1
+        $guards = @($artifactAst.EndBlock.Statements | Where-Object { $_.Extent.EndOffset -le $firstFunction.Extent.StartOffset })
+        $guards.Count | Should -BeGreaterThan 0
+        $validation = [scriptblock]::Create($artifactAst.ParamBlock.Extent.Text + "`n" + ($guards.Extent.Text -join "`n"))
+        { & $validation @Inputs } | Should -Throw $Message
+    }
+}
+
 Describe 'Configure artifact policy regressions' {
     BeforeAll {
         $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -888,6 +922,7 @@ Describe 'Configure artifact policy regressions' {
             throw 'Policy removals must be mocked.'
         }
         function Invoke-PolicyUpdate { throw 'Policy application must be mocked.' }
+        function Clear-PolicyRegistryKeyValues { param($Scope, $RegistryKeyPath) throw 'Policy clearing must be mocked.' }
         function Write-Log { param($Category, $Message) }
         function Set-ItemProperty {
             param($Path, $Name, $Value, $Type, [switch]$Force)
@@ -933,6 +968,9 @@ Describe 'Configure artifact policy regressions' {
             })
         }
         Mock Remove-PolicyRegistryValue {}
+        Mock Clear-PolicyRegistryKeyValues {}
+        Mock Remove-ItemProperty {}
+        Mock Remove-Item {}
         Mock Invoke-PolicyUpdate {}
         Mock Test-Path { $true }
         Mock New-Item { throw 'Unexpected registry key creation.' }
@@ -973,6 +1011,14 @@ Describe 'Configure artifact policy regressions' {
             Should -Invoke Invoke-PolicyUpdate -Exactly -Times 1
         }
 
+        It 'removes automatic maintenance when selecting an explicit hour' {
+            $DisableUpdates = $false
+            $ScheduledInstallTime = 3
+            . $updateBlock
+            Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryValue -eq 'AutomaticMaintenanceEnabled' }
+            @($script:PolicyWrites | Where-Object RegistryValue -eq AutomaticMaintenanceEnabled).Count | Should -Be 0
+        }
+
         It 'preserves the disable-updates path without adding deadline policies' {
             $DisableUpdates = $true
             . $updateBlock
@@ -993,10 +1039,68 @@ Describe 'Configure artifact policy regressions' {
             $script:AdmxImported = $AdmxImported
             $SmartScreenAllowListDomains = @()
             $PopupsAllowedForUrls = @()
-            $AllowDeveloperTools = $true
+            $DeveloperTools = 'Allowed'
+            $ResetPolicy = @()
             $DefaultSearchProviderEnabled = $false
             $DefaultSearchProviderSearchURL = $null
             $ManagedSearchEngines = $null
+        }
+
+        It 'preserves developer tools when requested' {
+            $DeveloperTools = 'Unchanged'
+            . $edgeBlock
+            @(@($script:PolicyWrites) + @($script:DirectWrites) | Where-Object RegistryValue -eq DeveloperToolsAvailability).Count | Should -Be 0
+            Should -Invoke Remove-PolicyRegistryValue -Times 0
+            Should -Invoke Remove-ItemProperty -Times 0
+        }
+
+        It 'removes developer tools policy when requested' {
+            $DeveloperTools = 'NotConfigured'
+            . $edgeBlock
+            if ($AdmxImported) {
+                Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryValue -eq 'DeveloperToolsAvailability' }
+            } else {
+                Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'DeveloperToolsAvailability' }
+            }
+        }
+
+        It 'clears legacy search values when selecting managed engines' {
+            $ManagedSearchEngines = '[{"name":"Example","keyword":"example.com","search_url":"https://example.com/?q={searchTerms}","is_default":true}]'
+            . $edgeBlock
+            if ($AdmxImported) {
+                Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryValue -eq 'DefaultSearchProviderSearchURL' }
+            } else {
+                Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'DefaultSearchProviderSearchURL' }
+            }
+        }
+
+        It 'clears managed engines when selecting a single provider' {
+            $DefaultSearchProviderSearchURL = 'https://example.com/?q={searchTerms}'
+            . $edgeBlock
+            if ($AdmxImported) {
+                Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryValue -eq 'ManagedSearchEngines' }
+            } else {
+                Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'ManagedSearchEngines' }
+            }
+        }
+
+        It 'resets the selected list without clearing unrelated policies' {
+            $ResetPolicy = @('SmartScreenAllowListDomains')
+            . $edgeBlock
+            if ($AdmxImported) {
+                Should -Invoke Clear-PolicyRegistryKeyValues -Times 1 -Exactly -ParameterFilter { $RegistryKeyPath -eq 'Software\Policies\Microsoft\Edge\SmartScreenAllowListDomains' }
+                Should -Invoke Remove-PolicyRegistryValue -Times 0
+            } else {
+                Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq 'HKLM:\Software\Policies\Microsoft\Edge\SmartScreenAllowListDomains' }
+                Should -Invoke Remove-ItemProperty -Times 0
+            }
+        }
+
+        It 'blocks developer tools explicitly' {
+            $DeveloperTools = 'Blocked'
+            . $edgeBlock
+            $key = if ($AdmxImported) { 'Software\Policies\Microsoft\Edge' } else { 'HKLM:\Software\Policies\Microsoft\Edge' }
+            Assert-PolicyDword 'DeveloperToolsAvailability' 2 $key -Direct:(-not $AdmxImported)
         }
 
         It 'disables HTTPS upgrades using the supported policy and preserves adjacent settings' {
@@ -1020,25 +1124,71 @@ Describe 'Configure artifact policy regressions' {
         }
     }
 
-    Context 'Outlook cache policy (<Mode>)' -ForEach @(
+    Context 'Chrome policy (<Mode>)' -ForEach @(
         @{ Mode = 'Registry.pol'; AdmxImported = $true }
         @{ Mode = 'registry fallback'; AdmxImported = $false }
     ) {
         BeforeAll {
-            $officeBlock = Get-ArtifactPolicyBlock `
-                'Configure-Office365Policy\Configure-Office365.ps1' '$EnableCachedMode ='
+            $chromeBlock = Get-ArtifactPolicyBlock 'Configure-ChromePolicy/Configure-ChromePolicy.ps1' 'If ($Script:AdmxImported)'
         }
         BeforeEach {
             $script:AdmxImported = $AdmxImported
-            $CalendarSync = 'Not Configured'
-            $CalendarSyncMonths = 'Not Configured'
-            $CalendarSyncWindowSetting = $null
-            $DisableUpdates = $false
-            $cacheKey = if ($AdmxImported) {
-                'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode'
+            $chromeKeyPath = 'Software\Policies\Google\Chrome'
+            $SafeBrowsingAllowlistDomains = @()
+            $PopupsAllowedForUrls = @()
+            $DefaultSearchProviderEnabled = $null
+            $DefaultSearchProviderSearchURL = ''
+            $ResetPolicy = @()
+        }
+        It 'writes developer tools state <State>' -TestCases @(
+            @{ State = 'Allowed'; Value = 1 }, @{ State = 'Blocked'; Value = 2 }
+        ) {
+            param($State, $Value)
+            $DeveloperTools = $State
+            . $chromeBlock
+            $key = if ($AdmxImported) { $chromeKeyPath } else { "HKLM:\$chromeKeyPath" }
+            Assert-PolicyDword DeveloperToolsAvailability $Value $key -Direct:(-not $AdmxImported)
+        }
+        It 'removes developer tools policy without treating removal as blocking' {
+            $DeveloperTools = 'NotConfigured'
+            . $chromeBlock
+            if ($AdmxImported) {
+                Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryValue -eq 'DeveloperToolsAvailability' }
             } else {
-                'HKLM:\DefaultUser\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode'
+                Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'DeveloperToolsAvailability' }
             }
+        }
+        It 'resets the requested list' {
+            $DeveloperTools = 'Unchanged'
+            $ResetPolicy = @('SafeBrowsingAllowlistDomains')
+            . $chromeBlock
+            if ($AdmxImported) {
+                Should -Invoke Clear-PolicyRegistryKeyValues -Times 1 -Exactly -ParameterFilter { $RegistryKeyPath -eq "$chromeKeyPath\SafeBrowsingAllowlistDomains" }
+            } else {
+                Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq "HKLM:\$chromeKeyPath\SafeBrowsingAllowlistDomains" }
+            }
+        }
+    }
+
+    Context 'Outlook cache policy' {
+        BeforeAll {
+            $officeBlock = Get-ArtifactPolicyBlock `
+                'Configure-Office365Policy\Configure-Office365.ps1' '$EnableCachedMode ='
+            $officePath = Join-Path $repoRoot 'customer-examples/artifacts/Configure-Office365Policy/Configure-Office365.ps1'
+            $officeAst = [Management.Automation.Language.Parser]::ParseFile($officePath, [ref]$null, [ref]$null)
+            $engineNames = @('Set-PRegEntry', 'Read-PRegFile', 'Write-PRegFile')
+            foreach ($definition in $officeAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | Where-Object Name -In $engineNames) {
+                . ([scriptblock]::Create($definition.Extent.Text))
+            }
+            $script:_PRegEnc = [Text.Encoding]::Unicode
+        }
+        BeforeEach {
+            $CalendarWindowScope = 'Unchanged'
+            $CalendarWindowMonths = 1
+            $AutomaticUpdates = 'Unchanged'
+            $cacheKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode'
+            Mock Get-ItemProperty { [pscustomobject]@{ Present = $true } }
+            Mock Remove-ItemProperty {}
         }
 
         It 'writes both DWORDs for <EmailCacheTime>, including required zeros' -TestCases @(
@@ -1056,19 +1206,22 @@ Describe 'Configure artifact policy regressions' {
         ) {
             param($EmailCacheTime, $Months, $Days)
             . $officeBlock
-            Assert-PolicyDword 'SyncWindowSetting' $Months $cacheKey -Scope User -Direct:(-not $AdmxImported)
-            Assert-PolicyDword 'SyncWindowSettingDays' $Days $cacheKey -Scope User -Direct:(-not $AdmxImported)
-            Assert-PolicyDword 'Enable' 1 $cacheKey -Scope User -Direct:(-not $AdmxImported)
+            Assert-PolicyDword 'SyncWindowSetting' $Months $cacheKey -Scope User
+            Assert-PolicyDword 'SyncWindowSettingDays' $Days $cacheKey -Scope User
+            Assert-PolicyDword 'Enable' 1 $cacheKey -Scope User
         }
 
-        It 'leaves email values untouched for Not Configured, including on reruns' {
-            $EmailCacheTime = 'Not Configured'
+        It 'leaves email and calendar values untouched for Unchanged, including on reruns' {
+            $EmailCacheTime = 'Unchanged'
             $SyncWindowSetting = 6
             $SyncWindowSettingDays = 7
             . $officeBlock
             @(@($script:PolicyWrites) + @($script:DirectWrites) |
                 Where-Object RegistryValue -In @('SyncWindowSetting', 'SyncWindowSettingDays', 'Enable')).Count |
                 Should -Be 0
+            $script:DirectWrites.Count | Should -Be 0
+            Should -Invoke Remove-PolicyRegistryValue -Times 0
+            Should -Invoke Remove-ItemProperty -Times 0
         }
 
         It 'overwrites stale paired values when changing from days to months to All' {
@@ -1078,34 +1231,237 @@ Describe 'Configure artifact policy regressions' {
                 $script:PolicyWrites.Clear()
                 $script:DirectWrites.Clear()
                 . $officeBlock
-                $writes = if ($AdmxImported) { $script:PolicyWrites } else { $script:DirectWrites }
+                $writes = $script:PolicyWrites
                 foreach ($write in $writes) { $effectiveValues[$write.RegistryValue] = $write.RegistryData }
                 $expectedMonths = if ($window -eq '1 month') { 1 } else { 0 }
                 $expectedDays = if ($window -eq '1 week') { 7 } else { 0 }
-                Assert-PolicyDword 'SyncWindowSetting' $expectedMonths $cacheKey -Scope User -Direct:(-not $AdmxImported)
-                Assert-PolicyDword 'SyncWindowSettingDays' $expectedDays $cacheKey -Scope User -Direct:(-not $AdmxImported)
+                Assert-PolicyDword 'SyncWindowSetting' $expectedMonths $cacheKey -Scope User
+                Assert-PolicyDword 'SyncWindowSettingDays' $expectedDays $cacheKey -Scope User
                 $effectiveValues.SyncWindowSetting | Should -Be $expectedMonths
                 $effectiveValues.SyncWindowSettingDays | Should -Be $expectedDays
             }
         }
 
         It 'preserves independent non-policy calendar settings and Office update controls' {
-            $EmailCacheTime = 'Not Configured'
-            $CalendarSync = 'Primary Calendar Only'
-            $CalendarSyncMonths = '1'
-            $DisableUpdates = $true
+            $EmailCacheTime = 'Unchanged'
+            $CalendarWindowScope = 'PrimaryCalendar'
+            $AutomaticUpdates = 'Disabled'
             . $officeBlock
             $calendarKey = 'HKLM:\DefaultUser\Software\Microsoft\Office\16.0\Outlook\Cached Mode'
             Assert-PolicyDword 'CalendarSyncWindowSetting' 1 $calendarKey -Direct
             Assert-PolicyDword 'CalendarSyncWindowSettingMonths' 1 $calendarKey -Direct
-            $updateKey = if ($AdmxImported) {
-                'SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate'
-            } else {
-                'HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate'
-            }
-            Assert-PolicyDword 'HideUpdateNotifications' 1 $updateKey -Direct:(-not $AdmxImported)
-            Assert-PolicyDword 'HideEnableDisableUpdates' 1 $updateKey -Direct:(-not $AdmxImported)
-            Assert-PolicyDword 'EnableAutomaticUpdates' 0 $updateKey -Direct:(-not $AdmxImported)
+            $updateKey = 'SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate'
+            Assert-PolicyDword 'HideUpdateNotifications' 1 $updateKey
+            Assert-PolicyDword 'HideEnableDisableUpdates' 1 $updateKey
+            Assert-PolicyDword 'EnableAutomaticUpdates' 0 $updateKey
+            Assert-PolicyDword 'Enable' 1 $cacheKey -Scope User
         }
+
+        It 'uses the AVD image article defaults' {
+            $defaults = @{}
+            foreach ($parameter in $officeAst.ParamBlock.Parameters) {
+                $defaults[$parameter.Name.VariablePath.UserPath] = $parameter.DefaultValue.SafeGetValue()
+            }
+            $defaults.AutomaticUpdates | Should -Be 'Disabled'
+            $defaults.EmailCacheTime | Should -Be '1 month'
+            $defaults.CalendarWindowScope | Should -Be 'PrimaryCalendar'
+            $defaults.CalendarWindowMonths | Should -Be 1
+            $AutomaticUpdates = $defaults.AutomaticUpdates
+            $EmailCacheTime = $defaults.EmailCacheTime
+            $CalendarWindowScope = $defaults.CalendarWindowScope
+            $CalendarWindowMonths = $defaults.CalendarWindowMonths
+            . $officeBlock
+            Assert-PolicyDword 'SyncWindowSetting' 1 $cacheKey -Scope User
+            Assert-PolicyDword 'SyncWindowSettingDays' 0 $cacheKey -Scope User
+            Assert-PolicyDword 'Enable' 1 $cacheKey -Scope User
+        }
+
+        It 'enables automatic updates explicitly' {
+            $EmailCacheTime = 'Unchanged'
+            $AutomaticUpdates = 'Enabled'
+            . $officeBlock
+            Assert-PolicyDword 'EnableAutomaticUpdates' 1 'SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate'
+        }
+
+        It 'removes managed values for NotConfigured' {
+            $EmailCacheTime = 'NotConfigured'
+            $CalendarWindowScope = 'NotConfigured'
+            $AutomaticUpdates = 'NotConfigured'
+            . $officeBlock
+            foreach ($valueName in @('Enable', 'SyncWindowSetting', 'SyncWindowSettingDays')) {
+                Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter {
+                    $Scope -eq 'User' -and $RegistryKeyPath -eq $cacheKey -and $RegistryValue -eq $valueName
+                }
+            }
+            Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter {
+                $Scope -eq 'Computer' -and $RegistryValue -eq 'EnableAutomaticUpdates'
+            }
+            foreach ($valueName in @('CalendarSyncWindowSetting', 'CalendarSyncWindowSettingMonths')) {
+                Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq 'HKLM:\DefaultUser\Software\Microsoft\Office\16.0\Outlook\Cached Mode' -and $Name -eq $valueName
+                }
+            }
+            $script:DirectWrites.Count | Should -Be 0
+        }
+
+        It 'retains Cached Mode when removing the mail window but actively configuring calendars' {
+            $EmailCacheTime = 'NotConfigured'
+            $CalendarWindowScope = 'AllCalendars'
+            . $officeBlock
+            Assert-PolicyDword 'Enable' 1 $cacheKey -Scope User
+            Should -Invoke Remove-PolicyRegistryValue -Times 0 -ParameterFilter { $RegistryValue -eq 'Enable' }
+        }
+
+        It 'disables calendar windowing without enabling Cached Mode or writing dormant months' {
+            $EmailCacheTime = 'Unchanged'
+            $CalendarWindowScope = 'Disabled'
+            . $officeBlock
+            Assert-PolicyDword 'CalendarSyncWindowSetting' 0 'HKLM:\DefaultUser\Software\Microsoft\Office\16.0\Outlook\Cached Mode' -Direct
+            @($script:DirectWrites | Where-Object RegistryValue -eq CalendarSyncWindowSettingMonths).Count | Should -Be 0
+            @($script:PolicyWrites | Where-Object RegistryValue -eq Enable).Count | Should -Be 0
+        }
+
+        It 'reconciles persisted set and deletion entries while preserving unrelated values' {
+            $entries = [Collections.Generic.List[hashtable]]::new()
+            Set-PRegEntry -Entries $entries -Key Unrelated -Name Preserve -Type 4 -Data ([BitConverter]::GetBytes([uint32]42))
+            $policyPath = Join-Path $TestDrive 'OfficeRegistry.pol'
+            foreach ($name in @('SearchValue', '**Del.SearchValue', 'SearchValue')) {
+                Set-PRegEntry -Entries $entries -Key $cacheKey -Name $name -Type 4 -Data ([BitConverter]::GetBytes([uint32]1))
+                Write-PRegFile -Path $policyPath -Entries $entries
+                $entries = Read-PRegFile $policyPath
+                @($entries | Where-Object Key -eq $cacheKey).Count | Should -Be 1
+                @($entries | Where-Object Name -eq $name).Count | Should -Be 1
+                @($entries | Where-Object { $_.Key -eq 'Unrelated' -and $_.Name -eq 'Preserve' }).Count | Should -Be 1
+            }
+        }
+
+        It 'previews without creating files or requiring staged templates' {
+            $previewRoot = Join-Path $TestDrive 'Preview'
+            $null = [IO.Directory]::CreateDirectory($previewRoot)
+            $previewPath = Join-Path $previewRoot 'OfficePreview.ps1'
+            [IO.File]::WriteAllText($previewPath, [IO.File]::ReadAllText($officePath))
+            $savedEnvironment = @{}
+            foreach ($name in @('SystemRoot', 'WINDIR', 'TEMP', 'SystemDrive')) {
+                $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
+                [Environment]::SetEnvironmentVariable($name, $previewRoot)
+            }
+            try {
+                & $previewPath -WhatIf
+                @(Get-ChildItem $previewRoot -Recurse -Force | Where-Object Name -ne 'OfficePreview.ps1').Count | Should -Be 0
+                { & $previewPath -WhatIf -CalendarWindowScope Unchanged -CalendarWindowMonths 3 } | Should -Throw '*CalendarWindowMonths requires*'
+            }
+            finally {
+                foreach ($name in $savedEnvironment.Keys) {
+                    [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name])
+                }
+            }
+        }
+    }
+}
+
+Describe 'Policy file lifecycle: <Name>' -ForEach @(
+    @{ Name = 'Configure-ChromePolicy'; File = 'Configure-ChromePolicy.ps1' }
+    @{ Name = 'Configure-DNSClientPolicy'; File = 'Configure-DNSClientPolicy.ps1' }
+    @{ Name = 'Configure-EdgePolicy'; File = 'Configure-EdgePolicy.ps1' }
+    @{ Name = 'Configure-Office365Policy'; File = 'Configure-Office365.ps1' }
+    @{ Name = 'Configure-OneDrivePolicy'; File = 'Configure-OneDrivePolicy.ps1' }
+    @{ Name = 'Configure-PointAndPrintPolicy'; File = 'Configure-PointAndPrintPolicy.ps1' }
+    @{ Name = 'Configure-WindowsUpdatePolicy'; File = 'Configure-WindowsUpdatePolicy.ps1' }
+) {
+    BeforeAll {
+        $path = Join-Path (Split-Path -Parent $PSScriptRoot) "customer-examples/artifacts/$Name/$File"
+        $syntax = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        foreach ($definition in $syntax.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        $originalSystemRoot = $env:SystemRoot
+    }
+    BeforeEach {
+        $env:SystemRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:_PRegEnc = [Text.Encoding]::Unicode
+        $script:_PolQueue = [Collections.Generic.List[hashtable]]::new()
+        $policyPath = Join-Path $env:SystemRoot 'System32/GroupPolicy/Machine/Registry.pol'
+    }
+    AfterEach { $env:SystemRoot = $originalSystemRoot }
+
+    It 'round-trips set/remove/set without stale directives or unrelated-policy loss' {
+        Set-PolicyRegistryValue Computer 'Software\Policies\Fixture' Value DWORD 1
+        Set-PolicyRegistryValue Computer 'Software\Policies\Unrelated' Preserve DWORD 42
+        Invoke-PolicyUpdate
+        Remove-PolicyRegistryValue Computer 'Software\Policies\Fixture' Value
+        Invoke-PolicyUpdate
+        $entries = Read-PRegFile $policyPath
+        @($entries | Where-Object Name -eq Value).Count | Should -Be 0
+        @($entries | Where-Object Name -eq '**Del.Value').Count | Should -Be 1
+        Set-PolicyRegistryValue Computer 'Software\Policies\Fixture' Value DWORD 2
+        Invoke-PolicyUpdate
+        $entries = Read-PRegFile $policyPath
+        @($entries | Where-Object Name -eq '**Del.Value').Count | Should -Be 0
+        $value = @($entries | Where-Object Name -eq Value)
+        $value.Count | Should -Be 1
+        [BitConverter]::ToUInt32($value[0].Data, 0) | Should -Be 2
+        @($entries | Where-Object { $_.Key -eq 'Software\Policies\Unrelated' -and $_.Name -eq 'Preserve' }).Count | Should -Be 1
+    }
+    It 'replaces a named list and preserves unrelated keys' {
+        Set-PolicyRegistryValue Computer 'Software\Policies\Fixture\List' old.example.com String old.example.com
+        Set-PolicyRegistryValue Computer 'Software\Policies\Fixture\List' other.example.com String other.example.com
+        Set-PolicyRegistryValue Computer 'Software\Policies\Unrelated' Preserve DWORD 42
+        Invoke-PolicyUpdate
+        Clear-PolicyRegistryKeyValues Computer 'Software\Policies\Fixture\List'
+        Set-PolicyRegistryValue Computer 'Software\Policies\Fixture\List' new.example.com String new.example.com
+        Invoke-PolicyUpdate
+        $entries = Read-PRegFile $policyPath
+        @($entries | Where-Object Name -in @('old.example.com', 'other.example.com')).Count | Should -Be 0
+        @($entries | Where-Object Name -eq new.example.com).Count | Should -Be 1
+        @($entries | Where-Object Name -eq Preserve).Count | Should -Be 1
+        Clear-PolicyRegistryKeyValues Computer 'Software\Policies\Fixture\List'
+        Invoke-PolicyUpdate
+        $entries = Read-PRegFile $policyPath
+        @($entries | Where-Object Name -eq new.example.com).Count | Should -Be 0
+    }
+    It 'refuses a malformed header without overwriting existing bytes' -TestCases @(
+        @{ Bytes = [byte[]]@(1, 2, 3) }
+        @{ Bytes = [Text.Encoding]::ASCII.GetBytes('invalid existing policy') }
+        @{ Bytes = [byte[]]@(0x50, 0x52, 0x65, 0x67, 2, 0, 0, 0) }
+    ) {
+        param($Bytes)
+        $null = New-Item (Split-Path $policyPath) -ItemType Directory -Force
+        [IO.File]::WriteAllBytes($policyPath, $Bytes)
+        Set-PolicyRegistryValue Computer 'Software\Policies\Fixture' Value DWORD 1
+        { Invoke-PolicyUpdate } | Should -Throw
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($policyPath)) | Should -Be ([Convert]::ToBase64String($Bytes))
+    }
+
+    It 'refuses a damaged record without overwriting existing bytes' -TestCases @(
+        @{ Corruption = 'opening bracket' }, @{ Corruption = 'key delimiter' },
+        @{ Corruption = 'type delimiter' }, @{ Corruption = 'data size' }, @{ Corruption = 'closing bracket' }
+    ) {
+        param($Corruption)
+        Set-PolicyRegistryValue Computer K V DWORD 1
+        Invoke-PolicyUpdate
+        $bytes = [IO.File]::ReadAllBytes($policyPath)
+        switch ($Corruption) {
+            'opening bracket' { $bytes[8] = 0x5C }
+            'key delimiter' { $bytes[14] = 0x3A }
+            'type delimiter' { $bytes[26] = 0x3A }
+            'data size' { $bytes[28] = 0xFF }
+            'closing bracket' { $bytes[$bytes.Length - 2] = 0x5C }
+        }
+        [IO.File]::WriteAllBytes($policyPath, $bytes)
+        Set-PolicyRegistryValue Computer K V DWORD 2
+        { Invoke-PolicyUpdate } | Should -Throw
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($policyPath)) | Should -Be ([Convert]::ToBase64String($bytes))
+    }
+
+    It 'removes selected OneDrive values with the correct policy scopes' -Skip:($Name -ne 'Configure-OneDrivePolicy') {
+        $resetStatements = $syntax.EndBlock.Statements | Where-Object {
+            $_.Extent.Text.StartsWith('foreach ($policyName in $ResetPolicy)') -and $_.Extent.Text -match 'Clear-PolicyRegistryKeyValues'
+        }
+        $ResetPolicy = @('KnownFolderMove', 'DisablePersonalSync', 'WarningMinDiskSpaceLimitInMB', 'AllowTenantList')
+        & ([scriptblock]::Create($resetStatements.Extent.Text))
+        @($script:_PolQueue | Where-Object { $_.Scope -eq 'Computer' -and $_.Name -like '**Del.KFM*' }).Count | Should -Be 4
+        @($script:_PolQueue | Where-Object { $_.Scope -eq 'User' -and $_.Name -eq '**Del.DisablePersonalSync' }).Count | Should -Be 1
+        @($script:_PolQueue | Where-Object Name -eq '**Del.WarningMinDiskSpaceLimitInMB').Count | Should -Be 1
+        @($script:_PolQueue | Where-Object { $_.Key -like '*\AllowTenantList' -and $_.Name -eq '**DelVals.' }).Count | Should -Be 1
     }
 }

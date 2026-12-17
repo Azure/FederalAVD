@@ -1,5 +1,28 @@
 ﻿# Configure-EdgePolicy.ps1
 
+## Policy Reference and Operational Limits
+
+Evidence: bundled `AdminTemplates/msedge.admx` and matching `en-us/msedge.adml`,
+corroborated by the [Microsoft Edge policy reference](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies).
+The wrapper chooses mandatory Computer policy at `HKLM\Software\Policies\Microsoft\Edge`,
+not Recommended policy, even where ADMX supports both scopes. Scalars use the root;
+lists use same-named subkeys containing numbered strings. Skipping a value preserves it.
+
+By default stages `DownloadRestrictions=4` (block malicious downloads), `HideFirstRunExperience=1`,
+`NonRemovableProfileEnabled=1` and `HttpsUpgradesEnabled=0`. These hide first-run UI,
+require a non-removable work/school profile where supported, and disable automatic HTTPS
+upgrades. Review these fixed choices before deployment; they are not exposed as parameters.
+
+Policy availability depends on browser version, Windows management status and profile type;
+several policies exclude personal Microsoft accounts. Historical ADMX minima are not a
+current support guarantee. Use supported Edge/Windows and the complete bundled templates.
+Missing templates fail; no runtime policy-template downloads or `gpupdate` are performed.
+
+After startup/Computer policy refresh, inspect `edge://policy` and test a restarted browser.
+ManagedSearchEngines and first-run changes require restart. Domain/MDM settings can override
+local policy. Declared `WhatIf` support does not fully guard direct file writes. Offline
+tests establish emitted configuration, not effective policy or live browser behavior.
+
 ## Overview
 
 This PowerShell script configures Microsoft Edge browser policies for Azure Virtual Desktop (AVD) environments using a built-in Registry.pol (PReg format) direct writer — no LGPO.exe required. It applies enterprise-grade security and usability settings tailored for government and highly regulated environments.
@@ -14,11 +37,24 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 
 ## Parameters
 
-### `AllowDeveloperTools`
+### `DeveloperTools`
 
-- **Type:** Bool
-- **Default:** `$true`
-- **Description:** Enables or disables the Developer Tools (F12) in Microsoft Edge
+- **Type:** String: `Allowed`, `Blocked`, `Unchanged`, `NotConfigured`
+- **Default:** `Allowed`
+- **Mapping:** DWORD 1 allows tools, 2 blocks tools; Unchanged preserves policy and
+  NotConfigured removes it. Removal does not mean blocked. Browser defaults and other
+  policy can still apply. The ADMX value 0 (restrict enterprise-extension inspection)
+  is not exposed here.
+
+### `ResetPolicy`
+
+Array of owned policy names: `SmartScreenAllowListDomains`, `PopupsAllowedForUrls`,
+`SearchProvider`, `DownloadRestrictions`, `HideFirstRunExperience`,
+`NonRemovableProfileEnabled`, `HttpsUpgradesEnabled`. Default: empty.
+Resets remove selected local policy after applying other image defaults; they do not
+erase unrelated/domain/MDM settings. `SearchProvider` removes all provider values.
+Do not pass explicit data and a reset for the same setting. Empty list data preserves
+policy; use a reset to remove the managed list.
 
 ### `SmartScreenAllowListDomains`
 
@@ -47,7 +83,11 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 - **Default:** `''` (not applied)
 - **Description:** A JSON array of up to 100 search engine objects, one marked `"is_default": true`. When set as a mandatory policy, users cannot add, remove, or edit entries but can pick which listed engine is the default. Each engine can also carry its own `keyword` - typing that keyword followed by a space in the address bar searches with that engine directly, without changing the default.
 - **Policy Reference:** [ManagedSearchEngines](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines)
-- **Important:** This is the more capable of the two search-provider options (up to 100 engines, per-engine keywords). Use the simpler `DefaultSearchProviderName`/`DefaultSearchProviderSearchURL`/etc. parameters below instead if you only need to enforce a single provider. If `DefaultSearchProviderSearchURL` is set, this script applies the legacy fields and skips `ManagedSearchEngines` entirely - Edge ignores `ManagedSearchEngines` whenever the legacy policy is also present.
+- **Transitions:** Do not combine this with `DefaultSearchProviderSearchURL`; the script
+  rejects that ambiguity before writes. Managed engines remove the legacy URL, name,
+  keyword and suggestion values. Selecting a single provider removes managed engines
+  and replaces optional companion values, removing omitted companions. Browser restart
+  is required for managed engines. Domain policy can still supply a competing URL.
 
 ### `DefaultSearchProviderName`, `DefaultSearchProviderKeyword`, `DefaultSearchProviderSearchURL`, `DefaultSearchProviderSuggestURL`
 
@@ -67,7 +107,7 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 ### Disable Developer Tools
 
 ```powershell
-.\Configure-EdgePolicy.ps1 -AllowDeveloperTools $false
+.\Configure-EdgePolicy.ps1 -DeveloperTools Blocked
 ```
 
 ### Custom SmartScreen Allowlist
@@ -88,7 +128,7 @@ $popups = @('[*.]mil', '[*.]gov', '[*.]contoso.com')
 
 ```powershell
 .\Configure-EdgePolicy.ps1 `
-    -AllowDeveloperTools $false `
+    -DeveloperTools Blocked `
   -SmartScreenAllowListDomains @('portal.azure.us', 'contoso.gov') `
   -PopupsAllowedForUrls @('[*.]mil', '[*.]gov')
 ```

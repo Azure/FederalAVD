@@ -72,6 +72,70 @@ when needed to install or service the actual image's runtime, using the
 or an approved source. Git mirroring does not carry GitHub release assets. See the
 [Teams runtime and optional WebRTC contract](../deployments/imageBuild/README.md#requireteamswebrtc).
 
+### Policy Artifact Help Standard
+
+Every `Configure-*Policy` artifact, including the Office policy entry script, must
+provide PowerShell comment-based help accessible through `Get-Help <script> -Full`.
+Keep the help with the script so it travels with the customer package.
+
+- Add `.SYNOPSIS`, `.DESCRIPTION`, `.PARAMETER` for every public parameter,
+   runnable `.EXAMPLE` blocks, `.NOTES`, and official-source `.LINK` entries.
+- Ground policy names, option labels, scope, encodings and effects in the applicable
+   ADMX and matching locale ADML, corroborated by official product documentation.
+   State which template package or installed-product templates supply that evidence.
+- Explain every accepted choice, actual script default, omission behavior, required
+   companion parameter, list format and ordering, and `Disabled` versus
+   `NotConfigured` behavior. Do not equate omission with `NotConfigured` unless the
+   implementation does so. Distinguish wrapper parameter names from ADMX labels.
+- Keep `.NOTES` to roughly 8-12 nonblank lines: essential prerequisites, scope,
+   source provenance, material safety limitations and a pointer to the artifact README.
+   Include a README `.LINK`; do not turn notes into a second parameter reference.
+- Keep detailed ADMX/ADML identities, policy locations, registry mappings and unusual
+   encodings, supported-version limitations, precedence, restart/sign-in requirements,
+   side effects and verification steps in the owning README. Retain self-contained
+   parameter descriptions in the script so accepted choices and removal behavior travel
+   with `Get-Help`, even when the README is not open.
+- Explain non-policy helper parameters separately, including template installation,
+   source requirements and whether they select policy or only modify another setting.
+- Distinguish emitted configuration from validated live behavior. Do not claim that
+   a successful image build establishes effective policy on a deployed session host.
+- Keep PowerShell help ASCII-only. Do not change runtime behavior merely to make
+   implementation match a preferred description; document the actual contract and
+   raise discrepancies separately.
+
+Check help coverage with `Invoke-Pester -Path tests/Artifacts.PolicyHelp.Tests.ps1`.
+
+### Policy Parameter Values
+
+Prefer short, stable semantic tokens for script choices, not full ADML display sentences.
+For example, `-DeveloperTools Blocked` is easier to quote, review and automate than a
+sentence copied from the policy editor. Keep the exact Microsoft/Google friendly label
+and registry encoding in parameter help and the README. Change established values only
+when the interface change is intentional. Readable AVD duration choices remain unchanged.
+
+Spaces are not inherently wrong: Office's `-EmailCacheTime "1 month"` is concise and
+unambiguous. For numeric settings use numeric values; do not make `0` mean removal unless
+the policy contract explicitly requires it. Distinguish `Unchanged` (no write/delete),
+`NotConfigured` (remove local policy) and `Disabled` (the policy's documented disabled
+encoding). Some policies intentionally map Disabled and NotConfigured to the same removal.
+
+Browser scripts now use `-DeveloperTools Allowed|Blocked|Unchanged|NotConfigured` instead
+of `AllowDeveloperTools`. OneDrive uses `-RemoteAppShell Enabled|Disabled|Unchanged|NotConfigured`
+instead of `EnableRemoteApp`. These are intentional interface changes with no aliases:
+migrate old Boolean false to Unchanged to preserve the old skip behavior, not to Blocked.
+For old true use Allowed; for the old RemoteApp switch use RemoteAppShell Enabled.
+
+Use each artifact's `ResetPolicy` allowlist for targeted collection/scalar resets. A reset
+does not undo application/profile state, remove domain/MDM settings, or suppress the artifact's
+other image defaults. Policy-file tests cover reconciliation and malformed-file preservation;
+only a representative deployed Windows/application test establishes effective behavior.
+
+The embedded Registry.pol writers reject malformed headers and record boundaries instead
+of discarding them and overwriting the remaining policy. If validation fails, preserve the
+original file and investigate or restore it through the approved Local Group Policy recovery
+process; do not delete the file just to make an image build pass. Set/remove operations
+reconcile earlier deletion directives; list resets clear only the owned policy subkey.
+
 ### Bundled Policy Templates
 
 Small administrative-template packages may be tracked with their owning example artifact to
@@ -873,8 +937,8 @@ For a VM Application, the manifest command extracts the same ZIP and explicitly 
 Add other named parameters to the root script when the customization needs them. For example:
 
 ```json
-// Boolean — explicit $true / $false
-"arguments": "-AllowDeveloperTools $true"
+// Choice - stable semantic token
+"arguments": "-DeveloperTools Allowed"
 
 // Switch — no value means $true; omitting the parameter uses the script default
 "arguments": "-SearchForApplications -AllowLocalUserRemoteInteractiveLogon"
@@ -886,7 +950,7 @@ Add other named parameters to the root script when the customization needs them.
 "arguments": "-Apps @('Adobe Acrobat Pro', 'Google Chrome')"
 
 // Mixed
-"arguments": "-Domains @('portal.azure.us','agency.gov') -AllowDeveloperTools $true -SearchForApplications"
+"arguments": "-Domains @('portal.azure.us','agency.gov') -SearchForApplications"
 ```
 
 #### Step 3: Add Supporting Files
@@ -1462,7 +1526,7 @@ Edit your host pool parameters file:
     "value": [
       {
       // Configure-OneDrivePolicy: -TenantId is mandatory.
-      // Add -EnableRemoteApp for RemoteApp (not full-desktop) host pools.
+      // Add -RemoteAppShell Enabled for RemoteApp (not full-desktop) host pools.
       "name": "Configure-OneDrivePolicy",
       "blobNameOrUri": "Configure-OneDrivePolicy.zip",
       "arguments": "-TenantId 12345678-1234-1234-1234-123456789012 -WarningMinDiskSpaceLimitInMB 10240 -MinDiskSpaceLimitInMB 5120"

@@ -1,5 +1,39 @@
 # Configure-AVDSessionHostPolicy
 
+## Policy Reference and Operational Limits
+
+Evidence: inbox `TerminalServer.admx`/English ADML and bundled
+`AdminTemplates/terminalserver-avd.admx`/`en-us/terminalserver-avd.adml`, including
+explanations, presentation labels, DWORD encodings and numeric bounds, corroborated by the
+Microsoft feature references below. All values use Computer scope at
+`HKLM\Software\Policies\Microsoft\Windows NT\Terminal Services`, even for Both-scope policies.
+Omitted parents preserve configuration; companion defaults apply only for explicitly enabled
+parents. `NotConfigured` removes values, not necessarily the underlying feature's default behavior.
+
+The artifact uses Machine Registry.pol when installed ADMX exposes a setting, otherwise direct
+HKLM writes. Registry/firewall writes are immediate; policy-file writes await policy processing.
+Missing definitions do not make unsupported builds support a feature. Elevation/SYSTEM and
+staged AVD templates are required. No runtime template download or `gpupdate` is performed.
+
+Clipboard directions also affect shared `fDisableClip`: 1 only when both directions are
+explicitly blocked in this invocation; otherwise 0 if either direction is configured; both
+explicitly NotConfigured remove it. An omitted opposite direction remains unchanged.
+The most restrictive User/Computer, host-pool and client settings win. Drive-redirection policy
+can additionally block file clipboard transfer. Directional support requires eligible patched
+Windows 11 Enterprise/multi-session or Server 2022 hosts; Windows 10 is not in the published
+directional feature host list. Template UI availability does not establish runtime support.
+
+Screen capture requires eligible Windows 10/11 22H2+ hosts and clients; watermarking and HEVC
+have separate requirements. Graphics interval logging has no precise template minimum build;
+verify collected events on the target build. After policy processing, restart hosts for
+clipboard, capture, watermarking and graphics changes; test a new sign-in and reconnect for limits.
+
+The owned firewall rule is `AVD-DS-Shortpath-Managed-Networks-In-UDP` in PersistentStore,
+inbound UDP for `svchost.exe`/`TermService`. Disabled/NotConfigured remove only that rule.
+Shortpath requires host-pool, network and client eligibility; UDP failure can fall back to TCP.
+Do not assume public path availability in sovereign clouds. Domain/Intune policy can override
+local policy/firewall. Offline checks do not prove effective policy, capture protection or UDP use.
+
 Configures Azure Virtual Desktop session-host settings through Local Group Policy or direct
 HKLM registry edits without requiring LGPO.exe. The artifact covers the settings exposed by
 Microsoft's current
@@ -85,32 +119,31 @@ writing a DWORD does not establish feature support.
 | `ServerToClientClipboard` | Omitted | Restrict clipboard transfer from server to client |
 | `ClientToServerClipboard` | Omitted | Restrict clipboard transfer from client to server |
 
-The five restriction choices use the exact English dropdown labels from Windows
-`TerminalServer.admx` and its matching `en-US\TerminalServer.adml`. Selecting one corresponds to
-enabling the named restriction policy and choosing that dropdown option in Group Policy Editor.
+The five restriction choices use short tokens mapped to Windows `TerminalServer.admx`
+and its matching `en-US\TerminalServer.adml`. Selecting one corresponds to enabling the
+named restriction policy and choosing the matching dropdown option in Group Policy Editor.
 The script applies Computer policy under **Windows Components > Remote Desktop Services >
 Remote Desktop Session Host > Device and Resource Redirection**.
 
-| Choice | DWORD | Allowed content |
+| Choice | DWORD | Windows dropdown label |
 | --- | ---: | --- |
-| `Disable clipboard transfers from server to client` | `0` | Nothing from server to client; valid only for `ServerToClientClipboard` |
-| `Disable clipboard transfers from client to server` | `0` | Nothing from client to server; valid only for `ClientToServerClipboard` |
-| `Allow plain text` | `1` | Plain text |
-| `Allow plain text and images` | `2` | Plain text and images |
-| `Allow plain text, images and Rich Text Format` | `3` | Plain text, images, and Rich Text Format |
-| `Allow plain text, images, Rich Text Format and HTML` | `4` | Plain text, images, Rich Text Format, and HTML |
+| `Blocked` | `0` | Disable clipboard transfers from server to client (or client to server) |
+| `Text` | `1` | Allow plain text |
+| `TextImages` | `2` | Allow plain text and images |
+| `TextImagesRtf` | `3` | Allow plain text, images and Rich Text Format |
+| `TextImagesRtfHtml` | `4` | Allow plain text, images, Rich Text Format and HTML |
 
-Both parameters also accept `Disabled` and `NotConfigured` (Group Policy's **Not Configured**).
-**`Disabled` turns off the restriction, allowing arbitrary clipboard content; it does not block
-clipboard transfers.** `NotConfigured` removes the managed restriction. Omission leaves it unchanged.
+Both parameters use the same tokens. Content levels are cumulative, not independent format
+selections. `NotConfigured` removes the managed restriction (Group Policy's **Not Configured**);
+it does not block transfers. Omission leaves it unchanged. The highest restricted level still
+excludes some clipboard formats; it is not an unrestricted-content setting.
 The directional DWORDs are `SCClipLevel` and `CSClipLevel`, respectively, under
 `HKLM\Software\Policies\Microsoft\Windows NT\Terminal Services`.
 
-The overall clipboard policy is derived automatically. Selecting **Disable clipboard transfers**
+The overall clipboard policy is derived automatically. Selecting `Blocked`
 for both directions writes `fDisableClip = 1`; any other explicit choice except `NotConfigured`
-writes `fDisableClip = 0`. `Disabled` removes that direction's content restriction rather than
-using the highest restricted level, which still excludes some clipboard formats. An omitted
-direction retains its existing content restriction. Changing either direction can therefore
+writes `fDisableClip = 0`. An omitted direction retains its existing content restriction.
+Changing either direction can therefore
 change the overall clipboard policy.
 
 Setting one direction to `NotConfigured` removes only that direction's restriction and leaves
@@ -233,22 +266,22 @@ transfer:
 
 ```powershell
 ./Configure-AVDSessionHostPolicy.ps1 `
-    -ServerToClientClipboard 'Allow plain text' `
-    -ClientToServerClipboard 'Allow plain text'
+    -ServerToClientClipboard Text `
+    -ClientToServerClipboard Text
 ```
 
 The corresponding customization argument string is:
 
 ```text
--ServerToClientClipboard 'Allow plain text' -ClientToServerClipboard 'Allow plain text'
+-ServerToClientClipboard Text -ClientToServerClipboard Text
 ```
 
 ### Protect a sensitive desktop
 
 ```powershell
 ./Configure-AVDSessionHostPolicy.ps1 `
-    -ServerToClientClipboard 'Disable clipboard transfers from server to client' `
-    -ClientToServerClipboard 'Disable clipboard transfers from client to server' `
+    -ServerToClientClipboard Blocked `
+    -ClientToServerClipboard Blocked `
     -ScreenCaptureProtection ClientAndServer `
     -Watermarking Enabled
 ```

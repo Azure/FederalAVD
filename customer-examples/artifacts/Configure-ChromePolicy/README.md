@@ -1,5 +1,25 @@
 # Configure-ChromePolicy.ps1
 
+## Policy Reference and Operational Limits
+
+Evidence: bundled `AdminTemplates/chrome.admx`, `google.admx` and matching English ADML,
+corroborated by [Chrome Enterprise policy documentation](https://chromeenterprise.google/policies/).
+The wrapper chooses mandatory Computer policy at `HKLM\Software\Policies\Google\Chrome`,
+not Recommended policy, although ADMX supports both scopes. Scalars use the root;
+list policies use same-named subkeys with numbered strings. `DownloadRestrictions=4`
+is staged by default: block malicious downloads, not all downloads.
+
+Empty arrays and empty search strings preserve earlier values; use `ResetPolicy` to remove
+them explicitly. Eligibility can depend on enterprise
+management/join status. Historical policy minima do not establish current OS/browser support.
+
+Requires elevation/SYSTEM, supported Windows/Chrome and complete bundled templates.
+Missing templates fail; no runtime template downloads or `gpupdate` are performed.
+After Computer policy refresh/startup, inspect `chrome://policy` and test a new browser session.
+Dynamic policy refresh does not guarantee ongoing tasks immediately change behavior.
+Domain/MDM policy can override local settings. `WhatIf` is not a complete no-write boundary
+for direct file writes. Offline checks do not establish effective policy or browser behavior.
+
 ## Overview
 
 This PowerShell script configures Google Chrome browser policies for Azure Virtual Desktop
@@ -17,12 +37,22 @@ Chrome's registry root and policy names.
 
 ## Parameters
 
-### `AllowDeveloperTools`
+### `DeveloperTools`
 
-- **Type:** Bool
-- **Default:** `$true`
-- **Description:** Enables or disables the Developer Tools (F12) in Chrome
+- **Type:** String: `Allowed`, `Blocked`, `Unchanged`, `NotConfigured`
+- **Default:** `Allowed`
+- **Mapping:** DWORD 1 allows tools, 2 blocks tools; Unchanged preserves policy and
+  NotConfigured removes it. Removal does not mean blocked. The ADMX value 0
+  (restrict enterprise-extension inspection) is not exposed here.
 - **Policy Reference:** [DeveloperToolsAvailability](https://chromeenterprise.google/policies/?policy=DeveloperToolsAvailability)
+
+### `ResetPolicy`
+
+Array of owned policy names: `SafeBrowsingAllowlistDomains`, `PopupsAllowedForUrls`,
+`SearchProvider`, `DownloadRestrictions`. Default: empty. Removes selected local policy
+after applying other image defaults. `SearchProvider` removes the five managed provider
+values. Explicit data and a reset for the same setting cannot be combined. Unrelated,
+domain and MDM policies are not removed. Empty arrays preserve existing managed lists.
 
 ### `SafeBrowsingAllowlistDomains`
 
@@ -66,7 +96,7 @@ Chrome's registry root and policy names.
 ### Disable Developer Tools
 
 ```powershell
-.\Configure-ChromePolicy.ps1 -AllowDeveloperTools $false
+.\Configure-ChromePolicy.ps1 -DeveloperTools Blocked
 ```
 
 ### Custom Safe Browsing Allowlist

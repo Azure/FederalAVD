@@ -99,12 +99,12 @@
                     // Configure-Office365Policy: remove arguments to accept all defaults.
                     "name": "Configure-Office365Policy",
                     "blobNameOrUri": "Configure-Office365Policy.zip",
-                    "arguments": "-EmailCacheTime \"1 month\" -CalendarSync \"Primary Calendar Only\""
+                    "arguments": "-AutomaticUpdates Disabled -EmailCacheTime \"1 month\" -CalendarWindowScope PrimaryCalendar -CalendarWindowMonths 1"
                 },
                 {
                     // Configure-EdgePolicy: defaults cover standard Azure Government portal URLs.
                     // Override arrays using @() syntax - no JSON escaping needed for single quotes.
-                    // Example: "-SmartScreenAllowListDomains @('portal.azure.us','agency.gov') -AllowDeveloperTools $true"
+                    // Example: "-SmartScreenAllowListDomains @('portal.azure.us','agency.gov') -DeveloperTools Allowed"
                     "name": "Configure-EdgePolicy",
                     "blobNameOrUri": "Configure-EdgePolicy.zip",
                     "arguments": ""

@@ -1,7 +1,89 @@
+<#
+.SYNOPSIS
+    Stages Google Chrome computer policies for session-host images.
+.DESCRIPTION
+    Copies bundled AdminTemplates ADMX/English ADML and writes mandatory machine
+    policy to Registry.pol. Defaults are applied even when no parameters are supplied.
+    Skipped parameters preserve existing policies; ResetPolicy removes selected settings.
+.PARAMETER DeveloperTools
+    'Control where Chrome DevTools can be used' (DeveloperToolsAvailability).
+    Allowed (default) writes DWORD 1; Blocked writes 2; Unchanged preserves policy;
+    NotConfigured removes it. Replaces the old AllowDeveloperTools Boolean.
+.PARAMETER ResetPolicy
+    Array of owned policy names, default empty. Choices: SafeBrowsingAllowlistDomains,
+    PopupsAllowedForUrls, SearchProvider, DownloadRestrictions. Removes selected local
+    policy after applying other defaults. SearchProvider removes all provider values.
+    Cannot combine a reset with explicit data for that same setting. Does not remove
+    domain/MDM policy or unrelated values. Empty list data still means preserve.
+.PARAMETER SafeBrowsingAllowlistDomains
+    'Configure the list of domains on which Safe Browsing will not trigger warnings.'
+    String array; numbered REG_SZ values in SafeBrowsingAllowlistDomains. Defaults:
+    portal.azure.com, core.windows.net, portal.azure.us, usgovcloudapi.net.
+    A nonempty array replaces the managed list; $null or @() preserves existing policy.
+    Domain entries include subdomains, not regular expressions. Allowlisting bypasses
+    dangerous-resource, hosted-download and password-reuse checks. Review the security
+    impact. Google requires AD join, Entra join, or Chrome Enterprise Core enrollment.
+.PARAMETER PopupsAllowedForUrls
+    'Allow pop-ups on these sites' (PopupsAllowedForUrls).
+    String array of Chrome URL patterns, not one comma-delimited string. Defaults:
+    [*.]mil, [*.]gov, [*.]portal.azure.us, [*.]usgovcloudapi.net, [*.]azure.com,
+    [*.]azure.net. A nonempty array replaces numbered REG_SZ entries; $null or @()
+    leaves existing policy unchanged. Does not globally enable pop-up windows.
+.PARAMETER DefaultSearchProviderEnabled
+    'Enable the default search provider'. Nullable Boolean, default $null.
+    True writes REG_DWORD 1; false writes 0, disabling address-bar default-provider
+    search. Null/omitted skips the write and preserves existing policy. Supply $true
+    explicitly when configuring a managed provider. This is not a switch.
+.PARAMETER DefaultSearchProviderName
+    'Default search provider name'. Optional display-name REG_SZ; default empty.
+    Written only when it and DefaultSearchProviderSearchURL are non-whitespace.
+    Skipping preserves an older value. Does not independently select a provider.
+.PARAMETER DefaultSearchProviderKeyword
+    'Default search provider keyword'. Optional REG_SZ address-bar shortcut; default
+    empty. Written only with a non-whitespace DefaultSearchProviderSearchURL and a
+    non-whitespace keyword; otherwise unchanged. Bundled ADML and current web policy
+    text differ on Chrome's fallback keyword when genuinely unconfigured; do not rely
+    on an assumed fallback. Set a keyword explicitly and verify chrome://policy.
+.PARAMETER DefaultSearchProviderSearchURL
+    'Default search provider search URL'. REG_SZ URL template containing {searchTerms},
+    for example 'https://search.example.com/?q={searchTerms}'. Default empty: preserve
+    existing policy. A non-whitespace value enables writes of supplied name, keyword
+    and suggestion fields; omitted companion fields are not cleared. Also configure
+    DefaultSearchProviderEnabled=$true. The script does not validate URL/placeholders.
+.PARAMETER DefaultSearchProviderSuggestURL
+    'Default search provider suggest URL'. Optional REG_SZ suggestion-service URL
+    template containing {searchTerms}; default empty. Written only when it and
+    DefaultSearchProviderSearchURL are non-whitespace. Otherwise preserved, not removed.
+    Requires an enabled default provider; does not globally control all suggestions.
+.EXAMPLE
+    .\Configure-ChromePolicy.ps1 -DefaultSearchProviderEnabled $true -DefaultSearchProviderName 'Enterprise Search' -DefaultSearchProviderSearchURL 'https://search.example.com/?q={searchTerms}'
+    Select a managed search provider while applying this artifact's other defaults.
+.NOTES
+    Requires elevation/SYSTEM, supported Chrome and complete bundled AdminTemplates.
+    Uses mandatory Computer policy; always stages blocking of malicious downloads.
+    Empty/omitted data preserves existing policy; ResetPolicy explicitly removes it.
+    No runtime downloads or gpupdate. Validate chrome://policy and a new browser session.
+    Domain/MDM policy and browser management eligibility can affect effective settings.
+    WhatIf is not a complete no-write boundary; do not use it as a sandbox.
+    Evidence: bundled chrome.admx/google.admx, matching ADML and Google's policy reference.
+    See README.md for mappings, defaults, prerequisites and validation details.
+.LINK
+    README.md
+.LINK
+    https://chromeenterprise.google/policies/
+.LINK
+    https://chromeenterprise.google/policies/?policy=DeveloperToolsAvailability
+.LINK
+    https://chromeenterprise.google/policies/?policy=DefaultSearchProviderKeyword
+#>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
     [Parameter(Mandatory = $false)]
-    [bool]$AllowDeveloperTools = $true,
+    [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
+    [string]$DeveloperTools = 'Allowed',
+
+    [ValidateSet('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions')]
+    [string[]]$ResetPolicy = @(),
 
     # https://chromeenterprise.google/policies/?policy=SafeBrowsingAllowlistDomains
     [Parameter(Mandatory = $false)]
@@ -36,6 +118,13 @@ param (
     [Parameter(Mandatory = $false)]
     [string]$DefaultSearchProviderSuggestURL = ''
 )
+
+foreach ($policyName in $ResetPolicy) {
+    if ($PSBoundParameters.ContainsKey($policyName) -or
+        ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^DefaultSearchProvider' }).Count)) {
+        throw "ResetPolicy $policyName cannot be combined with explicit data for the same setting."
+    }
+}
 
 # ============================================================
 # Functions
@@ -203,25 +292,25 @@ function Read-PRegFile {
     if (-not (Test-Path -LiteralPath $Path)) { return ,$list }
 
     $raw = [IO.File]::ReadAllBytes($Path)
-    if ($raw.Length -lt 8) { return ,$list }
+    if ($raw.Length -lt 8) { throw "RegistryPol: '$Path' has a truncated header." }
 
     $sig = [System.Text.Encoding]::ASCII.GetString($raw, 0, 4)
     $ver = [BitConverter]::ToUInt32($raw, 4)
     if ($sig -ne 'PReg' -or $ver -ne 1) {
-        Write-Warning "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing entries discarded."
-        return ,$list
+        throw "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing policy was not changed."
     }
 
     $pos = 8
     while ($pos -lt $raw.Length) {
-        if ($pos + 1 -ge $raw.Length) { break }
+        if ($pos + 1 -ge $raw.Length) { throw "RegistryPol: truncated record in '$Path'." }
         # Opening '[' in UTF-16LE = 0x5B 0x00
-        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { $pos++; continue }
+        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { throw "RegistryPol: invalid record in '$Path'." }
         $pos += 2
 
         # Key path (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid key delimiter in '$Path'." }
         $key = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
@@ -229,17 +318,20 @@ function Read-PRegFile {
         # Value name (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid value delimiter in '$Path'." }
         $name = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
 
         # Type (uint32 LE) + ';'
+        if ($pos + 11 -ge $raw.Length -or $raw[$pos + 4] -ne 0x3B -or $raw[$pos + 5] -ne 0 -or $raw[$pos + 10] -ne 0x3B -or $raw[$pos + 11] -ne 0) { throw "RegistryPol: invalid type/size fields in '$Path'." }
         $type = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Size (uint32 LE) + ';'
         $size = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Data bytes  -  guard: PS a..b with a>b gives a DESCENDING slice, not empty
+        if ([long]$pos + $size + 2 -gt $raw.Length -or $raw[$pos + $size] -ne 0x5D -or $raw[$pos + $size + 1] -ne 0) { throw "RegistryPol: invalid record data in '$Path'." }
         $data = if ($size -gt 0) { $raw[$pos..($pos + $size - 1)] } else { [byte[]]@() }
         $pos += [int]$size
         $pos += 2   # skip ']'
@@ -303,7 +395,10 @@ function Set-PRegEntry {
         [uint32]$Type,
         [byte[]]$Data
     )
-    $old = @($Entries | Where-Object { $_.Key -ieq $Key -and $_.Name -ieq $Name })
+    $valueName = if ($Name.StartsWith('**Del.', [StringComparison]::OrdinalIgnoreCase)) { $Name.Substring(6) } else { $Name }
+    $old = @($Entries | Where-Object {
+        $_.Key -ieq $Key -and ($Name -ieq '**DelVals.' -or $_.Name -ieq $valueName -or $_.Name -ieq "**Del.$valueName")
+    })
     foreach ($e in $old) { $Entries.Remove($e) | Out-Null }
     $Entries.Add(@{ Key = $Key; Name = $Name; Type = $Type; Size = [uint32]$Data.Length; Data = $Data })
 }
@@ -649,9 +744,11 @@ $Script:AdmxImported = Test-Path $Script:ChromeAdmx
 Write-Log -Category Info -Message "Now Configuring Chrome Group Policy."
 $chromeKeyPath = 'Software\Policies\Google\Chrome'
 If ($Script:AdmxImported) {
-    if ($AllowDeveloperTools) {
+    if ($DeveloperTools -in @('Allowed', 'Blocked')) {
         # https://chromeenterprise.google/policies/?policy=DeveloperToolsAvailability
-        Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $chromeKeyPath -RegistryValue 'DeveloperToolsAvailability' -RegistryType 'DWORD' -RegistryData 1
+        Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $chromeKeyPath -RegistryValue 'DeveloperToolsAvailability' -RegistryType 'DWORD' -RegistryData (@{ Allowed = 1; Blocked = 2 }[$DeveloperTools])
+    } elseif ($DeveloperTools -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $chromeKeyPath -RegistryValue DeveloperToolsAvailability
     }
     # https://chromeenterprise.google/policies/?policy=DownloadRestrictions
     Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $chromeKeyPath -RegistryValue 'DownloadRestrictions' -RegistryType 'DWORD' -RegistryData 4
@@ -689,14 +786,26 @@ If ($Script:AdmxImported) {
             Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $chromeKeyPath -RegistryValue 'DefaultSearchProviderSuggestURL' -RegistryType 'STRING' -RegistryData $DefaultSearchProviderSuggestURL
         }
     }
+    foreach ($policyName in $ResetPolicy) {
+        if ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls')) {
+            Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "$chromeKeyPath\$policyName"
+        } else {
+            $valueNames = if ($policyName -eq 'SearchProvider') { @('DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
+            foreach ($valueName in $valueNames) {
+                Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $chromeKeyPath -RegistryValue $valueName
+            }
+        }
+    }
     Invoke-PolicyUpdate
 } Else {
     Write-Log -Category Warning -Message "Chrome ADMX templates were not imported. Writing settings directly to registry."
     $chromeKey = "HKLM:\$chromeKeyPath"
     If (-not (Test-Path $chromeKey)) { New-Item -Path $chromeKey -Force | Out-Null }
-    if ($AllowDeveloperTools) {
+    if ($DeveloperTools -in @('Allowed', 'Blocked')) {
         # https://chromeenterprise.google/policies/?policy=DeveloperToolsAvailability
-        Set-ItemProperty -Path $chromeKey -Name 'DeveloperToolsAvailability' -Value 1 -Type DWord -Force
+        Set-ItemProperty -Path $chromeKey -Name 'DeveloperToolsAvailability' -Value (@{ Allowed = 1; Blocked = 2 }[$DeveloperTools]) -Type DWord -Force
+    } elseif ($DeveloperTools -eq 'NotConfigured') {
+        Remove-ItemProperty -LiteralPath $chromeKey -Name DeveloperToolsAvailability -ErrorAction SilentlyContinue
     }
     # https://chromeenterprise.google/policies/?policy=DownloadRestrictions
     Set-ItemProperty -Path $chromeKey -Name 'DownloadRestrictions' -Value 4 -Type DWord -Force
@@ -732,6 +841,16 @@ If ($Script:AdmxImported) {
         }
         if (-not [string]::IsNullOrWhiteSpace($DefaultSearchProviderSuggestURL)) {
             Set-ItemProperty -Path $chromeKey -Name 'DefaultSearchProviderSuggestURL' -Value $DefaultSearchProviderSuggestURL -Type String -Force
+        }
+    }
+    foreach ($policyName in $ResetPolicy) {
+        if ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls')) {
+            Remove-Item -LiteralPath "$chromeKey\$policyName" -Recurse -Force -ErrorAction SilentlyContinue
+        } else {
+            $valueNames = if ($policyName -eq 'SearchProvider') { @('DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
+            foreach ($valueName in $valueNames) {
+                Remove-ItemProperty -LiteralPath $chromeKey -Name $valueName -ErrorAction SilentlyContinue
+            }
         }
     }
 }

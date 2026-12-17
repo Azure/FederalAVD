@@ -26,7 +26,7 @@
     MinDiskSpaceLimitInMB         - Block downloads when available space is below the
                           configured threshold.
 
-    When -EnableRemoteApp is specified, also sets:
+    When -RemoteAppShell Enabled is specified, also sets:
       UseShellAppRuntimeRemoteApp - Enables the enhanced shell for RemoteApp sessions.
                                     OneDrive must also have a machine Run startup entry.
 
@@ -37,38 +37,79 @@
     All policies are written through Registry.pol; there are no direct-registry writes.
 
 .PARAMETER TenantId
-    Microsoft Entra tenant ID (GUID) for the organization. Used as the value for
-    KFMSilentOptIn to scope KFM to the correct tenant. SilentAccountConfig is enabled
-    separately and uses the Microsoft Entra credential available in the user session.
-    Required.
+    Required nonzero Microsoft Entra tenant GUID; no default. Used as REG_SZ tenant ID
+    by 'Silently move Windows known folders to OneDrive' (KFMOptInNoWizard,
+    KFMSilentOptIn) and 'Prompt users to move Windows known folders to OneDrive'
+    (KFMOptInWithWizard). Also included in AllowTenantList. This is not a domain name,
+    subscription ID or user credential. SilentAccountConfig separately uses the
+    signed-in user's eligible Windows/Entra credentials; a tenant ID does not supply
+    a token or guarantee silent sign-in. Known Folder Move requires an eligible
+    work/school account and supported folder-redirection configuration.
 
 .PARAMETER AdditionalAllowedTenantIds
-    Optional additional Microsoft Entra tenant IDs (GUIDs) allowed to sync business
-    accounts. TenantId is always included. Each run replaces the local allowlist with
-    this combined, deduplicated list. Accounts outside the effective allowlist stop syncing.
+    Optional string array of nonzero tenant GUIDs; default @(). 'Allow syncing OneDrive
+    accounts for only specific organizations' (AllowTenantList). TenantId is always
+    included; IDs are normalized and deduplicated. Each run REPLACES the local list;
+    omitting extras leaves only TenantId rather than preserving previous extra tenants.
+    Each GUID is both the REG_SZ value name and data under the AllowTenantList subkey.
+    Accounts outside this list cannot be added and existing outside accounts stop
+    syncing. Do not combine with the conflicting BlockTenantList policy.
 
-.PARAMETER EnableRemoteApp
-    When specified, enables the enhanced shell experience required for OneDrive to launch
-    alongside published RemoteApp sessions. Omit for full desktop AVD deployments.
+.PARAMETER RemoteAppShell
+    'Enable enhanced shell experience for RemoteApp'. Enabled writes DWORD 1;
+    Disabled writes 0; Unchanged (default) preserves policy; NotConfigured removes it.
+    Uses Computer UseShellAppRuntimeRemoteApp under Software\Policies\
+    Microsoft\Windows NT\Terminal Services. Requires a machine Run startup entry for
+    OneDrive as well; this parameter does not create that entry. Replaces EnableRemoteApp.
+    NotConfigured can retain enhanced behavior on supported builds; it is not Disabled.
+.PARAMETER ResetPolicy
+    Array of owned settings to remove after applying the image defaults. Choices:
+    WarningMinDiskSpaceLimitInMB, MinDiskSpaceLimitInMB, AllowTenantList, KnownFolderMove,
+    SilentAccountConfig, FilesOnDemandEnabled, DisablePersonalSync. Default empty.
+    KnownFolderMove removes its four managed values, not redirected files or folders.
+    Resets do not undo existing account/profile state or override domain/MDM policy.
+    TenantId is still required; other image defaults are applied. Explicit threshold
+    data cannot be combined with a reset for the same threshold.
 
 .PARAMETER WarningMinDiskSpaceLimitInMB
-    Available-space threshold in MB at which OneDrive warns users before downloading a
-    file. Omit to leave this policy unconfigured. Valid range: 0 through 10240000.
+    'Warn users who are low on disk space'. Nullable integer, REG_DWORD MB from 0 through
+    10240000 inclusive; default $null. Warns before a download would reduce free space
+    below the threshold. Omission/$null skips the write and preserves existing policy;
+    0 is an explicit value, not NotConfigured. The artifact does not validate available
+    capacity or set a file/container quota. When both thresholds are supplied, warning
+    must be greater than or equal to MinDiskSpaceLimitInMB.
 
 .PARAMETER MinDiskSpaceLimitInMB
-    Available-space threshold in MB below which OneDrive blocks file downloads. Omit to
-    leave this policy unconfigured. Valid range: 0 through 10240000. When both thresholds
-    are supplied, this value must not exceed the warning threshold.
+    'Block file downloads when users are low on disk space'. Nullable integer,
+    REG_DWORD MB from 0 through 10240000 inclusive; default $null. Blocks downloads
+    when free space is below the threshold. Omission/$null skips the write, preserving
+    existing policy; 0 is explicit, not a reset. If both thresholds are supplied, must
+    not exceed WarningMinDiskSpaceLimitInMB. Does not size or enforce an FSLogix quota.
+
+.EXAMPLE
+    .\Configure-OneDrivePolicy.ps1 -TenantId '11111111-2222-3333-4444-555555555555' -WarningMinDiskSpaceLimitInMB 2048 -MinDiskSpaceLimitInMB 1024
+    Allow only the specified tenant and stage warning/block thresholds in MB.
+.EXAMPLE
+    .\Configure-OneDrivePolicy.ps1 -TenantId '11111111-2222-3333-4444-555555555555' -AdditionalAllowedTenantIds @('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee') -RemoteAppShell Enabled
+    Replace the allowlist with two tenants and enable the RemoteApp shell policy.
 
 .NOTES
-    Must be run during image build (as SYSTEM or local administrator) after OneDrive has
-    been installed per-machine.
-
-    FSLogix interaction: Use the latest FSLogix release for supported OneDrive operation
-    in non-persistent VDI. A Profile Container persists the OneDrive configuration,
-    placeholders, cache, and hydrated content between hosts. Without profile persistence,
-    account setup repeats and unsynchronized local changes can be lost when the local
-    profile is discarded. Content that has completed synchronization remains in OneDrive.
+    Run elevated/SYSTEM during image build after installing OneDrive per-machine.
+    Requires installed matching OneDrive ADMX/English ADML; no runtime downloads.
+    Stages Computer/User policy for silent sign-in, KFM, Files On-Demand and personal
+    sync blocking. ResetPolicy removes selected settings; tenant restrictions can stop sync.
+    Use supported OneDrive/Windows/FSLogix with persistent profiles for roaming state.
+    Does not run gpupdate. Validate policy after sign-in and test actual sign-in/KFM.
+    Domain/MDM policy can override local settings. WhatIf does not guard all file writes.
+    See README.md for template evidence, mappings, FSLogix caveats and validation details.
+.LINK
+    README.md
+.LINK
+    https://learn.microsoft.com/en-us/sharepoint/use-group-policy
+.LINK
+    https://learn.microsoft.com/en-us/sharepoint/sync-vdi-support
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/onedrive-remoteapp
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
@@ -78,7 +119,10 @@ param (
         [guid]::TryParse($_, [ref]$parsed) -and $parsed -ne [guid]::Empty
     })]
     [string]$TenantId,
-    [switch]$EnableRemoteApp,
+    [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
+    [string]$RemoteAppShell = 'Unchanged',
+    [ValidateSet('WarningMinDiskSpaceLimitInMB', 'MinDiskSpaceLimitInMB', 'AllowTenantList', 'KnownFolderMove', 'SilentAccountConfig', 'FilesOnDemandEnabled', 'DisablePersonalSync')]
+    [string[]]$ResetPolicy = @(),
     [ValidateRange(0, 10240000)]
     [Nullable[int]]$WarningMinDiskSpaceLimitInMB,
     [ValidateRange(0, 10240000)]
@@ -89,6 +133,13 @@ param (
     })]
     [string[]]$AdditionalAllowedTenantIds = @()
 )
+
+foreach ($policyName in $ResetPolicy) {
+    if ($PSBoundParameters.ContainsKey($policyName) -or
+        ($policyName -eq 'AllowTenantList' -and $PSBoundParameters.ContainsKey('AdditionalAllowedTenantIds'))) {
+        throw "ResetPolicy $policyName cannot be combined with explicit data for the same setting."
+    }
+}
 
 #region Functions
 Function Write-Log {
@@ -246,25 +297,25 @@ function Read-PRegFile {
     if (-not (Test-Path -LiteralPath $Path)) { return , $list }
 
     $raw = [IO.File]::ReadAllBytes($Path)
-    if ($raw.Length -lt 8) { return , $list }
+    if ($raw.Length -lt 8) { throw "RegistryPol: '$Path' has a truncated header." }
 
     $sig = [System.Text.Encoding]::ASCII.GetString($raw, 0, 4)
     $ver = [BitConverter]::ToUInt32($raw, 4)
     if ($sig -ne 'PReg' -or $ver -ne 1) {
-        Write-Warning "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing entries discarded."
-        return , $list
+        throw "RegistryPol: '$Path' has unexpected header (sig='$sig' ver=$ver). Existing policy was not changed."
     }
 
     $pos = 8
     while ($pos -lt $raw.Length) {
-        if ($pos + 1 -ge $raw.Length) { break }
+        if ($pos + 1 -ge $raw.Length) { throw "RegistryPol: truncated record in '$Path'." }
         # Opening '[' in UTF-16LE = 0x5B 0x00
-        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { $pos++; continue }
+        if ($raw[$pos] -ne 0x5B -or $raw[$pos + 1] -ne 0x00) { throw "RegistryPol: invalid record in '$Path'." }
         $pos += 2
 
         # Key path (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid key delimiter in '$Path'." }
         $key = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
@@ -272,17 +323,20 @@ function Read-PRegFile {
         # Value name (null-terminated UTF-16LE)
         $start = $pos
         while ($pos + 1 -lt $raw.Length -and -not ($raw[$pos] -eq 0 -and $raw[$pos + 1] -eq 0)) { $pos += 2 }
+        if ($pos + 3 -ge $raw.Length -or $raw[$pos + 2] -ne 0x3B -or $raw[$pos + 3] -ne 0) { throw "RegistryPol: invalid value delimiter in '$Path'." }
         $name = $script:_PRegEnc.GetString($raw, $start, $pos - $start)
         $pos += 2   # skip null terminator
         $pos += 2   # skip ';'
 
         # Type (uint32 LE) + ';'
+        if ($pos + 11 -ge $raw.Length -or $raw[$pos + 4] -ne 0x3B -or $raw[$pos + 5] -ne 0 -or $raw[$pos + 10] -ne 0x3B -or $raw[$pos + 11] -ne 0) { throw "RegistryPol: invalid type/size fields in '$Path'." }
         $type = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Size (uint32 LE) + ';'
         $size = [BitConverter]::ToUInt32($raw, $pos); $pos += 4; $pos += 2
 
         # Data bytes  -  guard: PS a..b with a>b gives a DESCENDING slice, not empty
+        if ([long]$pos + $size + 2 -gt $raw.Length -or $raw[$pos + $size] -ne 0x5D -or $raw[$pos + $size + 1] -ne 0) { throw "RegistryPol: invalid record data in '$Path'." }
         $data = if ($size -gt 0) { $raw[$pos..($pos + $size - 1)] } else { [byte[]]@() }
         $pos += [int]$size
         $pos += 2   # skip ']'
@@ -346,7 +400,10 @@ function Set-PRegEntry {
         [uint32]$Type,
         [byte[]]$Data
     )
-    $old = @($Entries | Where-Object { $_.Key -ieq $Key -and $_.Name -ieq $Name })
+    $valueName = if ($Name.StartsWith('**Del.', [StringComparison]::OrdinalIgnoreCase)) { $Name.Substring(6) } else { $Name }
+    $old = @($Entries | Where-Object {
+        $_.Key -ieq $Key -and ($Name -ieq '**DelVals.' -or $_.Name -ieq $valueName -or $_.Name -ieq "**Del.$valueName")
+    })
     foreach ($e in $old) { $Entries.Remove($e) | Out-Null }
     $Entries.Add(@{ Key = $Key; Name = $Name; Type = $Type; Size = [uint32]$Data.Length; Data = $Data })
 }
@@ -744,12 +801,28 @@ If ($TenantID -and $TenantID -ne '') {
     Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\OneDrive' -RegistryValue 'DisablePersonalSync' -RegistryType DWORD -RegistryData 1
     Invoke-PolicyUpdate
 }
-If ($EnableRemoteApp) {
-    Write-Log -Message "Enabling enhanced shell experience for RemoteApp (required for OneDrive to launch alongside RemoteApp sessions)."
+If ($RemoteAppShell -ne 'Unchanged') {
+    Write-Log -Message "Setting enhanced shell experience for RemoteApp to '$RemoteAppShell'."
     # TerminalServer.admx TS_SERVER_REMOTEAPP_USE_SHELLAPPRUNTIME: Machine DWORD 1 enables
     # the enhanced RemoteApp shell; full desktop sessions are unaffected.
     # https://learn.microsoft.com/en-us/azure/virtual-desktop/onedrive-remoteapp
-    Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -RegistryValue 'UseShellAppRuntimeRemoteApp' -RegistryType DWORD -RegistryData 1
+    if ($RemoteAppShell -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -RegistryValue UseShellAppRuntimeRemoteApp
+    } else {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -RegistryValue 'UseShellAppRuntimeRemoteApp' -RegistryType DWORD -RegistryData (@{ Enabled = 1; Disabled = 0 }[$RemoteAppShell])
+    }
     Invoke-PolicyUpdate
 }
+foreach ($policyName in $ResetPolicy) {
+    if ($policyName -eq 'AllowTenantList') {
+        Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\OneDrive\AllowTenantList'
+    } else {
+        $scope = if ($policyName -eq 'DisablePersonalSync') { 'User' } else { 'Computer' }
+        $valueNames = if ($policyName -eq 'KnownFolderMove') { @('KFMSilentOptIn', 'KFMBlockOptOut', 'KFMSilentOptInWithNotification', 'KFMOptInWithWizard') } else { @($policyName) }
+        foreach ($valueName in $valueNames) {
+            Remove-PolicyRegistryValue -Scope $scope -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\OneDrive' -RegistryValue $valueName
+        }
+    }
+}
+if ($ResetPolicy.Count) { Invoke-PolicyUpdate }
 Write-Log -Message "OneDrive Group Policy Configuration Complete."

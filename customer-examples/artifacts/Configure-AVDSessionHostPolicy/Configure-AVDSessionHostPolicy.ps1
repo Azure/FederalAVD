@@ -12,21 +12,201 @@
 
 .EXAMPLE
     .\Configure-AVDSessionHostPolicy.ps1 `
-        -ServerToClientClipboard 'Allow plain text' -ClientToServerClipboard 'Allow plain text'
+        -ServerToClientClipboard Text -ClientToServerClipboard Text
+    Restrict both clipboard directions to text, subject to more restrictive settings.
+.EXAMPLE
+    .\Configure-AVDSessionHostPolicy.ps1 -ManagedShortpathListener Enabled -ManagedShortpathPort 3390 -ManagedShortpathRemoteAddress @('10.20.0.0/16')
+    Enable the managed listener and its local firewall rule for the specified network.
+
+.PARAMETER MaxIdleTime
+    'Set time limit for active but idle Remote Desktop Services sessions'. Choices:
+    NotConfigured, Never, '1 Minute', '5 Minutes', '10 Minutes', '15 Minutes',
+    '30 Minutes', '1 Hour', '2 Hours', '3 Hours', '6 Hours', '8 Hours', '12 Hours',
+    '16 Hours', '18 Hours', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days'.
+    Writes MaxIdleTime as REG_DWORD milliseconds; Never=0, NotConfigured removes it.
+    Omitted: unchanged. EndSessionOnLimit controls disconnect versus sign-out at the
+    limit. Sign-out can lose unsaved work; this is not a screen-lock timeout.
+.PARAMETER MaxDisconnectionTime
+    'Set time limit for disconnected sessions'. Same accepted time labels as MaxIdleTime,
+    including Never and NotConfigured. Writes MaxDisconnectionTime as REG_DWORD
+    milliseconds; Never=0, NotConfigured removes it, omitted leaves it unchanged.
+    A finite limit ends a disconnected session and its running applications, not just
+    its network connection. Console sessions are outside these RDS session limits.
+.PARAMETER EndSessionOnLimit
+    'End session when time limits are reached'. Enabled writes fResetBroken=1, Disabled
+    writes 0, NotConfigured removes it; omitted leaves it unchanged. Enabled signs out
+    rather than disconnecting at configured active/idle limits, risking unsaved work.
+    Does not define a limit or change timeouts caused by network connectivity loss.
+.PARAMETER DisconnectOnLockMsIdentity
+    'Disconnect remote session on lock for Microsoft identity platform authentication'.
+    Enabled writes fDisconnectOnLockMicrosoftIdentity=1, Disabled=0, NotConfigured
+    removes it; omitted unchanged. Applies only to Microsoft identity platform
+    authentication, not legacy CredSSP/NTLM/TLS authentication. Enabled disconnects
+    on lock so reconnection can authenticate again; Disabled shows the remote lock
+    screen. The ADML describes disconnect as the native unconfigured behavior.
+.PARAMETER TimeZoneRedirection
+    'Allow time zone redirection'. Enabled writes fEnableTimeZoneRedirection=1,
+    Disabled=0, NotConfigured removes it; omitted unchanged. Uses the capable client's
+    time zone in the session, not a change to the host clock or a specified time zone.
+.PARAMETER RemoteAppShell
+    'Enable enhanced shell experience for RemoteApp'. Enabled writes
+    UseShellAppRuntimeRemoteApp=1, Disabled=0, NotConfigured removes it; omitted unchanged.
+    Supports Run/RunOnce and file associations in RemoteApp, not desktop sessions.
+    The current ADML describes enhanced behavior when unconfigured on supported builds.
 
 .PARAMETER ServerToClientClipboard
-    Uses the dropdown labels from 'Restrict clipboard transfer from server to client'.
-    Disabled turns off the restriction, allowing arbitrary clipboard content. NotConfigured
-    removes the managed restriction. Omission leaves it unchanged.
+    'Restrict clipboard transfer from server to client', Computer scope in this wrapper.
+    Choices: Blocked=SCClipLevel DWORD 0; Text=1; TextImages=2;
+    TextImagesRtf=3; TextImagesRtfHtml=4. Content levels are cumulative.
+    NotConfigured removes SCClipLevel, permitting arbitrary content only
+    if other clipboard settings allow it. Removal does not block transfers.
+    Omission preserves this directional value. See README.md for the shared fDisableClip
+    side effect and supported host-build prerequisites.
 
 .PARAMETER ClientToServerClipboard
-    Uses the dropdown labels from 'Restrict clipboard transfer from client to server'.
-    Disabled turns off the restriction, allowing arbitrary clipboard content. NotConfigured
-    removes the managed restriction. Omission leaves it unchanged.
+    'Restrict clipboard transfer from client to server'. Choices:
+    Blocked=CSClipLevel DWORD 0; Text=1; TextImages=2;
+    TextImagesRtf=3; TextImagesRtfHtml=4. Content levels are cumulative.
+    NotConfigured removes CSClipLevel, not block clipboard redirection.
+    Omission preserves this directional value. Other clipboard/drive restrictions
+    still apply; permitting a direction here cannot override a more restrictive policy.
+.PARAMETER ScreenCaptureProtection
+    'Enable screen capture protection'. ClientOnly writes fEnableScreenCaptureProtect=1
+    ('Block screen capture on client'); ClientAndServer=2 (client and server).
+    Disabled writes 0; NotConfigured removes it; omitted unchanged. Requires supported
+    Windows 10/11 host builds and compatible clients; some unsupported connections
+    can be denied. Restart the host after applying and establish a new session.
+    This does not prevent photography or every possible capture mechanism.
+.PARAMETER Watermarking
+    'Enable watermarking'. Enabled writes fEnableWatermarking=1 and all five companion
+    values, using their defaults unless supplied. Disabled writes 0 and removes the
+    companion values; NotConfigured removes both switch and companions. Omitted:
+    unchanged. Explicit companion parameters require -Watermarking Enabled in the
+    same invocation. Unsupported clients can be denied; applies to remote desktops,
+    not RemoteApp. Direct mstsc sessions do not provide AVD watermarking protection.
+.PARAMETER WatermarkingQrScale
+    'Scale of QR code bitmap' in Enable watermarking. Integer 1..10, default 4.
+    REG_DWORD WatermarkingQrScale. Requires Watermarking Enabled when explicitly bound.
+    Controls QR bitmap size, not the number of codes; written with other defaults
+    whenever watermarking is enabled. Otherwise ignored unless explicitly supplied,
+    which fails companion validation.
+.PARAMETER WatermarkingOpacity
+    'Opacity of QR code bitmap'. Integer 100..9999, default 2000, REG_DWORD of the same
+    name. 100 is fully transparent and 9999 fully opaque per the Microsoft reference;
+    this is not a percentage. Explicit use requires Watermarking Enabled.
+.PARAMETER WatermarkingWidthFactor
+    'Width of grid box in percent of QR code bitmap width'. Integer 100..1000,
+    default 320, REG_DWORD of the same name. Larger values increase horizontal spacing;
+    this is a percentage of bitmap width, not pixels. Explicit use requires
+    Watermarking Enabled. Written with its default whenever that parent is enabled.
+.PARAMETER WatermarkingHeightFactor
+    'Height of grid box in percent of QR code bitmap height'. Integer 100..1000,
+    default 180, REG_DWORD of the same name. Larger values increase vertical spacing,
+    not QR code height. Explicit use requires Watermarking Enabled.
+.PARAMETER WatermarkingContent
+    'Watermarking content'. ConnectionId (default) writes DWORD 0, identifying the
+    connection; DeviceId writes 1, identifying the device. DeviceId is supported only
+    with personal host pools and Entra-joined/hybrid-joined hosts per Microsoft.
+    Explicit use requires Watermarking Enabled. Changing the content doesn't create
+    investigation logs; configure required AVD diagnostics separately.
+.PARAMETER HevcHardwareEncoding
+    'Configure H.265/HEVC hardware encoding for Remote Desktop Connections'. Enabled
+    writes HEVCHardwareEncodePreferred=1, Disabled=0, NotConfigured removes it;
+    omitted unchanged. Needs supported GPU VM/driver and Windows client with HEVC
+    decode/codec support; desktop application groups only, not RemoteApp. Microsoft
+    requires multimedia redirection disabled. HEVC takes precedence over H.264 when
+    supported; fallback is possible. Does not install GPU drivers/codecs or configure
+    other GPU policies. Restart hosts after policy processing; verify the active codec.
+.PARAMETER GraphicsDataLogging
+    'Enable Graphics related data logging for every connection interval'. Enabled
+    writes fEnableConnectionIntervalGraphicsData=1, Disabled=0, NotConfigured removes
+    it; omitted unchanged. The ADML distinguishes every interval from only intervals
+    with graphics issues when disabled/unconfigured. Increases diagnostic volume;
+    does not create an Azure diagnostic setting, workspace or data collection rule.
+.PARAMETER ManagedShortpathListener
+    'Enable RDP Shortpath for managed networks'. Enabled writes fUseUdpPortRedirector=1
+    and UdpRedirectorPort, and immediately creates/updates the artifact-owned inbound
+    UDP firewall rule. Disabled writes 0; NotConfigured removes the switch; both
+    remove the port and artifact-owned rule. Omission leaves settings/rule unchanged.
+    Explicit port/address companions require Enabled in the same invocation.
+    Requires private network reachability; no Azure NSG, routing or VPN is configured.
+.PARAMETER ManagedShortpathPort
+    'UDP port number' in managed Shortpath listener policy. Integer 1024..65535,
+    default 3390. Writes UdpRedirectorPort DWORD and configures the same local firewall
+    port when ManagedShortpathListener Enabled. Explicit use requires that parent.
+    This listener port is separate from the public-network client port range.
+.PARAMETER ManagedShortpathRemoteAddress
+    Firewall helper, NOT an ADMX policy. Nonempty string array accepted by NetSecurity,
+    such as @('10.20.0.0/16','10.30.0.0/16'); default @('Any'). Explicit use requires
+    ManagedShortpathListener Enabled. Restricts the owned firewall rule's remote
+    addresses; Any permits every reachable source, so prefer approved private ranges.
+    Does not change network routing or other firewall rules; no registry value.
+.PARAMETER ShortpathClientPortRange
+    'Use port range for RDP Shortpath for unmanaged networks' (public networks).
+    Enabled writes ICEEnableClientPortRange=1 and base/count DWORDs using defaults
+    unless supplied. Disabled writes 0 and removes companions; NotConfigured removes
+    all three; omitted unchanged. Explicit companions require Enabled in the same run.
+    This policy doesn't itself allow UDP through firewalls or enable a connection path.
+.PARAMETER ShortpathClientPortBase
+    'UDP port range start'. Integer 1024..49151, default 38300, DWORD ICEClientPortBase.
+    Explicit use requires ShortpathClientPortRange Enabled. Base + count - 1 must be
+    <=65535. Does not set the managed listener port or configure a client's firewall.
+.PARAMETER ShortpathClientPortCount
+    'UDP port range size'. Integer 100..64512, default 1000, DWORD ICEClientPortRange.
+    This is a COUNT, not an ending port. The wrapper narrows the ADMX maximum 65535
+    so a valid base/count combination can fit; base + count - 1 is also validated.
+    Explicit use requires ShortpathClientPortRange Enabled. The ADML warns that port
+    exhaustion can fall back to the client's full dynamic range: not a firewall boundary.
+.PARAMETER ShortpathDirect
+    'Enable RDP Shortpath for managed network using NAT traversal'. Enabled writes
+    directUDP=1, Disabled=2 (NOT 0), NotConfigured removes it; omitted unchanged.
+    Controls private direct UDP/NAT traversal independently of the managed listener.
+    Enabled/NotConfigured allow consideration of this path, not guaranteed selection.
+.PARAMETER ShortpathPublic
+    'Enable RDP Shortpath for public network using NAT traversal'. Enabled writes
+    publicUDP=1, Disabled=2, NotConfigured removes it; omitted unchanged. Controls
+    public direct UDP using STUN. Does not disable the relay or private paths. Requires
+    supported client/host/network/cloud; NotConfigured can still allow public UDP.
+.PARAMETER ShortpathRelay
+    'Enable RDP Shortpath for public network using Relay (TURN)'. Enabled writes
+    relayUDP=1, Disabled=2, NotConfigured removes it; omitted unchanged. Controls
+    relayed public UDP independently of STUN/direct paths. Does not deploy a TURN
+    service. Verify endpoint reachability and availability in the target Azure cloud.
+.PARAMETER GroupPolicyRoot
+    Hidden test hook, not an ADMX policy. Defaults to %SystemRoot%\System32\GroupPolicy
+    for Machine Registry.pol and gpt.ini. Leave unchanged in deployment. Overriding it
+    does not sandbox direct HKLM or firewall changes and is not a dry-run mode.
+.PARAMETER PolicyDefinitionsRoot
+    Hidden test hook, not an ADMX policy. Defaults to %SystemRoot%\PolicyDefinitions,
+    where bundled templates are copied and installed policy support is inspected.
+    Leave unchanged in deployment; an alternate directory does not change Windows'
+    actual template store or prove that the target OS supports a configured setting.
 
 .NOTES
-    Domain Group Policy and Intune can override Local Group Policy. Host-pool RDP and
-    networking settings must also permit clipboard redirection and RDP Shortpath.
+    Requires elevation/SYSTEM, staged AVD templates and eligible Windows/client builds.
+    Evidence: inbox TerminalServer and bundled terminalserver-avd ADMX/matching ADML.
+    Uses Computer policy, with direct HKLM fallback and immediate firewall changes.
+    Omitted parents preserve values; NotConfigured removes settings, not feature support.
+    Clipboard directions share a global restriction; review both directions together.
+    No downloads or gpupdate. Restart hosts where required and test a new sign-in.
+    Domain/MDM policy can override local policy/firewall. Static checks do not prove UX.
+    See README.md for mappings, build requirements, clipboard and Shortpath interactions.
+.LINK
+    README.md
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/administrative-template
+.LINK
+    https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-terminalserver
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/clipboard-transfer-direction-data-types
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/screen-capture-protection
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/watermarking
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/rdp-shortpath
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/graphics-enable-gpu-acceleration
 #>
 [CmdletBinding()]
 param (
@@ -52,16 +232,10 @@ param (
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
     [string]$RemoteAppShell,
 
-    [ValidateSet('NotConfigured', 'Disabled', 'Disable clipboard transfers from server to client',
-        'Allow plain text', 'Allow plain text and images',
-        'Allow plain text, images and Rich Text Format',
-        'Allow plain text, images, Rich Text Format and HTML')]
+    [ValidateSet('NotConfigured', 'Blocked', 'Text', 'TextImages', 'TextImagesRtf', 'TextImagesRtfHtml')]
     [string]$ServerToClientClipboard,
 
-    [ValidateSet('NotConfigured', 'Disabled', 'Disable clipboard transfers from client to server',
-        'Allow plain text', 'Allow plain text and images',
-        'Allow plain text, images and Rich Text Format',
-        'Allow plain text, images, Rich Text Format and HTML')]
+    [ValidateSet('NotConfigured', 'Blocked', 'Text', 'TextImages', 'TextImagesRtf', 'TextImagesRtfHtml')]
     [string]$ClientToServerClipboard,
 
     [ValidateSet('NotConfigured', 'Disabled', 'ClientOnly', 'ClientAndServer')]
@@ -468,12 +642,11 @@ function Get-ClipboardLevel {
     )
 
     switch ($State) {
-        'Disable clipboard transfers from server to client' { return [Nullable[uint32]]0 }
-        'Disable clipboard transfers from client to server' { return [Nullable[uint32]]0 }
-        'Allow plain text' { return [Nullable[uint32]]1 }
-        'Allow plain text and images' { return [Nullable[uint32]]2 }
-        'Allow plain text, images and Rich Text Format' { return [Nullable[uint32]]3 }
-        'Allow plain text, images, Rich Text Format and HTML' { return [Nullable[uint32]]4 }
+        'Blocked' { return [Nullable[uint32]]0 }
+        'Text' { return [Nullable[uint32]]1 }
+        'TextImages' { return [Nullable[uint32]]2 }
+        'TextImagesRtf' { return [Nullable[uint32]]3 }
+        'TextImagesRtfHtml' { return [Nullable[uint32]]4 }
         default { return $null }
     }
 }
@@ -517,8 +690,8 @@ foreach ($parameterName in @('MaxIdleTime', 'MaxDisconnectionTime')) {
 }
 
 if ($directionalClipboardConfigured) {
-    $blockBothDirections = $ServerToClientClipboard -eq 'Disable clipboard transfers from server to client' -and
-    $ClientToServerClipboard -eq 'Disable clipboard transfers from client to server'
+    $blockBothDirections = $ServerToClientClipboard -eq 'Blocked' -and
+    $ClientToServerClipboard -eq 'Blocked'
     Set-PolicyDwordEntry -Entries $entries -Name 'fDisableClip' -Value ([uint32]$blockBothDirections)
 }
 elseif ($ServerToClientClipboard -eq 'NotConfigured' -and $ClientToServerClipboard -eq 'NotConfigured') {

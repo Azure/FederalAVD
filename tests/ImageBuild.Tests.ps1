@@ -182,7 +182,7 @@ Describe 'ImageBuild script regression checks' {
             "'KFMBlockOptOut' -RegistryType DWORD -RegistryData 1",
             "'WarningMinDiskSpaceLimitInMB' -RegistryType DWORD -RegistryData `$WarningMinDiskSpaceLimitInMB",
             "'MinDiskSpaceLimitInMB' -RegistryType DWORD -RegistryData `$MinDiskSpaceLimitInMB",
-            "'UseShellAppRuntimeRemoteApp' -RegistryType DWORD -RegistryData 1"
+            "'UseShellAppRuntimeRemoteApp' -RegistryType DWORD -RegistryData (@{ Enabled = 1; Disabled = 0 }[`$RemoteAppShell])"
         )
         foreach ($expectedText in $oneDriveExpectations) {
             if (-not $oneDriveText.Contains($expectedText)) {
@@ -257,7 +257,7 @@ Describe 'OneDrive organization policy configuration' {
         $configurePolicy = [scriptblock]::Create($configuration.Extent.Text)
         $remoteAppConfiguration = $oneDriveAst.EndBlock.Statements | Where-Object {
             $_ -is [Management.Automation.Language.IfStatementAst] -and
-            $_.Extent.Text.StartsWith('If ($EnableRemoteApp)')
+            $_.Extent.Text.StartsWith("If (`$RemoteAppShell -ne 'Unchanged')")
         }
         $configureRemoteApp = [scriptblock]::Create($remoteAppConfiguration.Extent.Text)
         $flushPolicy = ($definitions | Where-Object Name -eq 'Invoke-PolicyUpdate').Body.GetScriptBlock()
@@ -375,21 +375,28 @@ Describe 'OneDrive organization policy configuration' {
         }, $true).Count | Should -Be 0
     }
 
-    It 'writes the exact TerminalServer ADMX policy only when RemoteApp is enabled: <Enabled>' -TestCases @(
-        @{ Enabled = $true }
-        @{ Enabled = $false }
+    It 'writes the exact TerminalServer ADMX policy for RemoteApp <State>' -TestCases @(
+        @{ State = 'Enabled'; Value = 1 }
+        @{ State = 'Disabled'; Value = 0 }
+        @{ State = 'Unchanged'; Value = $null }
+        @{ State = 'NotConfigured'; Value = $null }
     ) {
-        param($Enabled)
-        $EnableRemoteApp = $Enabled
+        param($State, $Value)
+        $RemoteAppShell = $State
         & $configureRemoteApp
-        if ($Enabled) {
+        if ($State -in @('Enabled', 'Disabled', 'NotConfigured')) {
             $script:_PolQueue.Count | Should -Be 1
             $entry = $script:_PolQueue[0]
             $entry.Scope | Should -Be 'Computer'
             $entry.Key | Should -Be 'SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
-            $entry.Name | Should -Be 'UseShellAppRuntimeRemoteApp'
-            $entry.Type | Should -Be 4
-            [BitConverter]::ToUInt32($entry.Data, 0) | Should -Be 1
+            if ($State -eq 'NotConfigured') {
+                $entry.Name | Should -Be '**Del.UseShellAppRuntimeRemoteApp'
+                $entry.Type | Should -Be 1
+            } else {
+                $entry.Name | Should -Be 'UseShellAppRuntimeRemoteApp'
+                $entry.Type | Should -Be 4
+                [BitConverter]::ToUInt32($entry.Data, 0) | Should -Be $Value
+            }
             Assert-MockCalled Invoke-PolicyUpdate -Times 1 -Exactly -Scope It
         }
         else {
