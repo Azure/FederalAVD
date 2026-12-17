@@ -417,7 +417,7 @@ Describe 'Networking Template Spec form parameter contract' {
         ($orders[0] -join ',') | Should -Be 'resourceType,workload,purpose,location'
         ($orders[1] -join ',') | Should -Be 'workload,purpose,location,resourceType'
         $form.view.outputs.parameters.namingConvention |
-            Should -Be "[if(steps('virtualNetwork').deployVnet, parse(concat('{`"components`":', steps('virtualNetwork').deploy.namingComponents, '}')), parse('{}'))]"
+            Should -Be "[parse(if(steps('virtualNetwork').deployVnet, concat('{`"components`":', steps('virtualNetwork').deploy.namingComponents, '}'), '{}'))]"
     }
 
     It 'limits NAT creation to NAT routing or NVA bypass and public Shortpath' {

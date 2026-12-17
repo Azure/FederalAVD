@@ -9,6 +9,17 @@
 After changing the form or template, republish the Template Spec and deploy the updated version;
 sandbox preview alone does not verify the published template-to-form parameter contract.
 
+On **Virtual Network**, the **Deploy a new virtual network** checkbox controls only VNet
+creation and starts unchecked. Check it to create a VNet; leave it unchecked for DNS-only
+deployments. On **Private DNS Zones**, independently choose to link to the new VNet, the configured hub, an existing
+VNet, or not create or update links. The new-VNet and hub choices are available only
+when creating a VNet and, for the hub choice, configuring hub peering. The existing-VNet
+selector appears only when **Link to an existing VNet** is selected.
+
+When VNet creation is skipped, the form exports an empty `namingConvention`
+object without parsing the hidden new-VNet naming controls. The selected deployment
+region is still required even though private DNS zones are global resources.
+
 ## Overview
 
 This Azure Bicep template deploys a complete networking infrastructure for Azure Virtual Desktop (AVD) deployments. It creates a hub-spoke or standalone network architecture with security controls, routing options, and Azure service private endpoints.

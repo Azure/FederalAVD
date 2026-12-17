@@ -138,24 +138,10 @@
 					"elements": [
 						{
 							"name": "deployVnet",
-							"type": "Microsoft.Common.OptionsGroup",
-							"label": "Deploy Virtual Network",
-							"defaultValue": "Yes",
-							"toolTip": "",
-							"constraints": {
-								"allowedValues": [
-									{
-										"label": "Yes",
-										"value": true
-									},
-									{
-										"label": "Use Existing",
-										"value": false
-									}
-								],
-								"required": true
-							},
-							"visible": true
+							"type": "Microsoft.Common.CheckBox",
+							"label": "Deploy a new virtual network",
+							"toolTip": "Select this box to create a VNet. To link private DNS zones to an existing VNet instead, leave it unchecked and select the VNet on the Private DNS Zones page.",
+							"defaultValue": true
 						},
 						{
 							"name": "deploy",
@@ -679,18 +665,18 @@
 									"name": "linkOptions",
 									"type": "Microsoft.Common.OptionsGroup",
 									"label": "Private DNS Zone Link Option",
-									"defaultValue": "[if(steps('virtualNetwork').deployVnet, if(steps('virtualNetwork').deploy.peerVnetToHub, 'Link to Hub Vnet', 'Link to New Vnet'), if(steps('privateDNSZones').zones.deployMissingZones, 'Select existing Vnet', 'Do not update VNet Links'))]",
-									"toolTip": "",
+									"defaultValue": "[if(steps('virtualNetwork').deployVnet, if(steps('virtualNetwork').deploy.peerVnetToHub, 'Link to the hub VNet', 'Link to the new VNet'), if(steps('privateDNSZones').zones.deployMissingZones, 'Link to an existing VNet', 'Do not create or update VNet links'))]",
+									"toolTip": "Choose whether and where to link the selected or newly created private DNS zones. Linking to an existing VNet does not change its network configuration.",
 									"constraints": {
-										"allowedValues": "[if(steps('virtualNetwork').deployVnet, if(steps('virtualNetwork').deploy.peerVnetToHub, parse('[{\"label\":\"Link to Hub Vnet\",\"value\":\"hub\"},{\"label\":\"Link to New Vnet\",\"value\":\"newVnet\"},{\"label\":\"Select Existing Vnet\",\"value\":\"other\"},{\"label\":\"Do not update VNet Links\",\"value\":\"NoLinks\"}]'), parse('[{\"label\":\"Link to New Vnet\",\"value\":\"newVnet\"},{\"label\":\"Select Existing Vnet\",\"value\":\"other\"},{\"label\":\"Do not update VNet Links\",\"value\":\"NoLinks\"}]')), parse('[{\"label\":\"Select Existing Vnet\",\"value\":\"other\"},{\"label\":\"Do not update VNet Links\",\"value\":\"NoLinks\"}]'))]"
+										"allowedValues": "[if(steps('virtualNetwork').deployVnet, if(steps('virtualNetwork').deploy.peerVnetToHub, parse('[{\"label\":\"Link to the hub VNet\",\"value\":\"hub\"},{\"label\":\"Link to the new VNet\",\"value\":\"newVnet\"},{\"label\":\"Link to an existing VNet\",\"value\":\"other\"},{\"label\":\"Do not create or update VNet links\",\"value\":\"NoLinks\"}]'), parse('[{\"label\":\"Link to the new VNet\",\"value\":\"newVnet\"},{\"label\":\"Link to an existing VNet\",\"value\":\"other\"},{\"label\":\"Do not create or update VNet links\",\"value\":\"NoLinks\"}]')), parse('[{\"label\":\"Link to an existing VNet\",\"value\":\"other\"},{\"label\":\"Do not create or update VNet links\",\"value\":\"NoLinks\"}]'))]"
 									}
 								},
 								{
 									"name": "privateDnsZoneLinkVnet",
 									"type": "Microsoft.Solutions.ResourceSelector",
-									"label": "Private DNS Zones Virtual Network Link",
+									"label": "Existing virtual network for DNS links",
 									"resourceType": "Microsoft.Network/virtualNetworks",
-									"toolTip": "Select the virtual network to which the private dns zones created above should be linked.",
+									"toolTip": "Select the existing virtual network to link to the selected or newly created private DNS zones.",
 									"scope": {
 										"location": "[steps('basics').scope.location.name]"
 									},
@@ -741,7 +727,7 @@
 				"hubVnetResourceId": "[if(steps('virtualNetwork').deployVnet, if(steps('virtualNetwork').deploy.peerVnetToHub, steps('virtualNetwork').deploy.hubVnet.id, ''), '')]",
 				"virtualNetworkGatewayOnHub": "[if(steps('virtualNetwork').deployVnet, if(steps('virtualNetwork').deploy.peerVnetToHub, steps('virtualNetwork').deploy.hubVirtualNetworkGateway, false), false)]",
 				"logAnalyticsWorkspaceResourceId": "[if(and(steps('virtualNetwork').deployVnet, steps('virtualNetwork').deploy.collectNSGDiagLogs), steps('virtualNetwork').deploy.logAnalyticsWorkspace.id, '')]",
-				"namingConvention": "[if(steps('virtualNetwork').deployVnet, parse(concat('{\"components\":', steps('virtualNetwork').deploy.namingComponents, '}')), parse('{}'))]",
+				"namingConvention": "[parse(if(steps('virtualNetwork').deployVnet, concat('{\"components\":', steps('virtualNetwork').deploy.namingComponents, '}'), '{}'))]",
 				"privateDNSZonesSubscriptionId": "[if(and(steps('basics').features.privateEndpoints, steps('privateDNSZones').zones.deployMissingZones), steps('privateDNSZones').zones.subscription.subscriptionId, '')]",
 				"deployPrivateDNSZonesResourceGroup": "[if(and(steps('basics').features.privateEndpoints, steps('privateDNSZones').zones.deployMissingZones, equals(steps('privateDNSZones').zones.resourceGroup.mode, 'New')), true, false)]",
 				"privateDNSZonesResourceGroupName": "[if(and(steps('basics').features.privateEndpoints, steps('privateDNSZones').zones.deployMissingZones), steps('privateDNSZones').zones.resourceGroup.value.name, '')]",
