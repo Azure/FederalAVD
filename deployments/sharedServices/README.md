@@ -66,6 +66,11 @@ The optional **Recovery Services vault Network Access** section follows with its
 connectivity settings. **Shared Private Endpoint Placement and DNS** comes last, with the shared
 endpoint subnet, optional Key Vault DNS integration, and the applicable private DNS zones.
 
+With **Private connectivity** selected for Key Vault, this placement section is shown even
+when the Recovery Services vault is not selected. Soft delete is always exported as
+Boolean `true`, matching the deployment parameter type and the form's enabled-only
+soft-delete choice.
+
 The entry point is `sharedServices.bicep` and its target scope is the subscription.
 
 ```text

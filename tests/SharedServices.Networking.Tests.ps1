@@ -43,7 +43,7 @@ Describe 'Shared Services resource-oriented networking' {
             @($allowed.value) | Should -Be $(if ($supportsCmk) { @($true) } else { @($true, $false) })
             foreach ($selectedProtection in @($false, $true)) {
                 $fixture.operations.kvSettings.enablePurgeProtection = $selectedProtection
-                Invoke-CuiExpression $outputs.keyVaultEnableSoftDelete $fixture | Should -BeTrue
+                $outputs.keyVaultEnableSoftDelete | Should -BeTrue
                 Invoke-CuiExpression $outputs.keyVaultEnablePurgeProtection $fixture | Should -Be ($supportsCmk -or $selectedProtection)
                 Invoke-CuiExpression $outputs.keyVaultSupportsCustomerManagedKeys $fixture | Should -Be $supportsCmk
             }
@@ -56,6 +56,12 @@ Describe 'Shared Services resource-oriented networking' {
         $template.parameters.keyVaultSupportsCustomerManagedKeys.defaultValue | Should -BeTrue
         $template.resources.keyVault.properties.parameters.requireCmkProtection.value |
             Should -Be "[parameters('keyVaultSupportsCustomerManagedKeys')]"
+    }
+
+    It 'exports soft delete as a JSON Boolean matching the deployment parameter type' {
+        $template.parameters.keyVaultEnableSoftDelete.type | Should -Be 'bool'
+        $outputs.keyVaultEnableSoftDelete | Should -BeOfType [bool]
+        $outputs.keyVaultEnableSoftDelete | Should -BeTrue
     }
 
     It 'exposes only the Key Vault-specific public-access input and aligns shipped parameter examples' {
@@ -311,6 +317,29 @@ Describe 'Shared Services resource-oriented networking' {
         $subnets = Invoke-CuiExpression $subnetSelector.constraints.allowedValues $fixture -PortalLambdaScope
         $vnets[0].value.id | Should -Be $vnetId
         $subnets[0].value | Should -Be "$vnetId/subnets/private"
+    }
+
+    It 'keeps Key Vault-only private placement and DNS visible without initialized Backup controls' {
+        $fixture.operations.resources.deployFSLogixBackupVault = $false
+        $fixture.operations.Remove('backupNetworking')
+        $fixture.operations.permittedIPsSection.scenario = 'Private'
+        $fixture.operations.permittedIPsSection.Remove('keyVaultPrivateEndpoint')
+        foreach ($scenario in @('Private', 'Public', 'Private', 'Custom')) {
+            $fixture.operations.permittedIPsSection.scenario = $scenario
+            if ($scenario -eq 'Custom') { $fixture.operations.permittedIPsSection.keyVaultPrivateEndpoint = $true }
+            $expected = $scenario -ne 'Public'
+            Invoke-CuiExpression $network.visible $fixture | Should -Be $expected
+            Invoke-CuiExpression ($network.elements | Where-Object name -eq virtualNetworksApi).condition $fixture |
+                Should -Be $expected
+            Invoke-CuiExpression ($network.elements | Where-Object name -eq enablePrivateDNSIntegration).visible $fixture |
+                Should -Be $expected
+            Invoke-CuiExpression ($network.elements | Where-Object name -eq privateDNSZonesSubscription).visible $fixture |
+                Should -Be $expected
+            Invoke-CuiExpression ($network.elements | Where-Object name -eq privateDNSZonesApi).condition $fixture |
+                Should -Be $expected
+            Invoke-CuiExpression ($network.elements | Where-Object name -eq keyVaultPrivateDnsZone).visible $fixture |
+                Should -Be $expected
+        }
     }
 
     It 'uses label-based DNS defaults without evaluating empty inventories' {

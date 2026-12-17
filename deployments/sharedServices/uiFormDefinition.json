@@ -1999,7 +1999,7 @@
                       "location": "[steps('basics').location.name]",
                       "deployKeyVault": "[steps('operations').resources.deployKeyVault]",
                       "keyVaultSupportsCustomerManagedKeys": "[if(steps('operations').resources.deployKeyVault, steps('operations').kvSettings.supportsCustomerManagedKeys, true)]",
-                      "keyVaultEnableSoftDelete": "[true]",
+                      "keyVaultEnableSoftDelete": true,
                       "keyVaultEnablePurgeProtection": "[if(and(steps('operations').resources.deployKeyVault, not(steps('operations').kvSettings.supportsCustomerManagedKeys)), steps('operations').kvSettings.enablePurgeProtection, true)]",
                       "keyVaultRetentionInDays": "[if(steps('operations').resources.deployKeyVault, steps('operations').kvSettings.retentionDays, 90)]",
                       "virtualMachineAdminUserName": "[if(and(equals(steps('operations').resources.deployKeyVault, true), not(empty(steps('operations').credentials.virtualMachineAdminUserName))), steps('operations').credentials.virtualMachineAdminUserName, '')]",
