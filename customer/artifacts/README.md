@@ -1,61 +1,126 @@
-﻿# customer/artifacts
+﻿# Example Artifact Packages
 
-Place your custom artifact packages here. Each subfolder becomes a single `.zip` file that
-`Update-ImageArtifacts.ps1` uploads to the artifacts blob container for use during image builds
-and session host deployments.
+Ready-to-use reference packages for common software and configuration tasks.
+**These are not used automatically.** Copy the folders you want into `customer/artifacts/`
+before running `Update-ImageArtifacts.ps1`.
 
-> **Git note:** Only `README.md` and `.gitkeep` files in this tree are tracked by git.
-> Artifact folders, scripts, and installers are intentionally excluded to avoid committing
-> environment-specific or large binary files. See `customer/README.md` for details.
+## Workflow
 
-## What goes here
+### 1. Copy artifact folders
 
-Each subfolder should contain:
-
-- A PowerShell script named `Install-<AppName>.ps1` (the entry point executed by `Invoke-Customization.ps1`)
-- The application installer or supporting files required by the script (optional — omit if the script downloads them at runtime)
-
-```text
-customer/artifacts/
-    Google-Chrome-Enterprise/
-        Install-Chrome.ps1
-        GoogleChromeEnterpriseBundle64.msi
-    Microsoft-FSLogix/
-        Install-FSLogix.ps1
-        FSLogix.zip                         <- placed here when air-gapped; downloaded automatically otherwise
-    BuiltIn-UWP-Apps/
-        Install-BuiltinUwpApps.ps1
-        Calculator\                         <- populated by Update-ImageArtifacts.ps1 via winget
-        ...
-        SharedDependencies\                 <- created by Update-ImageArtifacts.ps1 (dedup pool)
-```
-
-## How Update-ImageArtifacts.ps1 uses this folder
-
-1. Stages `deployments/shared/artifacts/` as the base layer (reserved for repo-provided packages; currently empty)
-2. Overlays `customer/artifacts/` on top — your files always win when names match
-3. Compresses each subfolder into a `.zip` file (e.g., `Google-Chrome-Enterprise/` -> `Google-Chrome-Enterprise.zip`)
-4. Uploads all zips to the `artifacts` blob container in the image management storage account
-
-Root-level files (not in a subfolder) are uploaded as-is, without compression.
-
-## Ready-to-use examples
-
-`customer-examples/artifacts/` contains example packages for common software. Copy any folder
-directly into this directory:
+Copy each package folder you want into `customer/artifacts/`:
 
 ```powershell
-# Copy a specific example
+# Copy a single package
 Copy-Item -Recurse -Path "customer-examples\artifacts\Google-Chrome-Enterprise" `
           -Destination "customer\artifacts\"
 
-# Copy all examples at once
+# Or copy all packages at once
 Copy-Item -Recurse -Path "customer-examples\artifacts\*" -Destination "customer\artifacts\"
 ```
 
-Each example pairs with a matching entry in `customer-examples/parameters/imageManagement/downloads.json`.
+### 2. Copy and edit downloads.json
 
-## Further reading
+Many packages require `Update-ImageArtifacts.ps1` to download their installer automatically.
+Copy the example file to your customer parameters folder:
 
-- [Artifacts and Image Management Guide](../../docs/artifacts-guide.md)
-- [Update-ImageArtifacts.ps1 Script Guide](../../docs/update-image-artifacts.md)
+```powershell
+Copy-Item -Path "customer-examples\parameters\imageManagement\downloads.json" `
+          -Destination "customer\parameters\imageManagement\" -Force
+```
+
+Then open `customer\parameters\imageManagement\downloads.json` and **remove every entry
+for packages you are not using**. Each entry downloads one or more files at artifact update
+time — leaving entries for packages that don't exist in `customer/artifacts/` wastes
+download bandwidth and upload time. The `DestinationFolders` field on each entry identifies
+which artifact folder(s) receive the downloaded file.
+
+Packages that have no `downloads.json` entry are either fully self-contained (scripts and
+configuration only) or require manually staged files (such as patch files for
+`Windows-Catalog-Updates`).
+
+### 3. Upload to blob storage
+
+```powershell
+.\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+```
+
+> See [customer/README.md](../../customer/README.md) for full copy commands,
+> `-CustomerRootPath` usage for external customer repos, and source control options.
+
+### Passing arguments to PowerShell artifacts
+
+Image-build and session-host customizations pass one `arguments` string through the shared
+`Invoke-Customization.ps1` orchestrator. For every `.ps1` artifact, including a `.ps1` inside a
+ZIP package, the orchestrator converts that string to typed named parameters and splats them into
+the artifact script.
+
+- Strings: `-Mode Full` or `-Mode 'Value with spaces'`
+- Booleans: `-Enabled $true` or `-Enabled $false`
+- Switches: `-Force` with no value
+- String arrays: `-Domains @('a.com','b.com')`
+
+Use native `@()` syntax for string arrays inside JSON parameter files; single quotes require no
+JSON escaping. The shared parser does not evaluate `@{}` hashtables or arbitrary PowerShell
+objects. If an artifact accepts structured data as a string, serialize that payload in the format
+the artifact documents, such as the JSON string accepted by Edge `ManagedSearchEngines`.
+
+See [Artifact Development Guide](../../docs/artifacts-guide.md#passing-parameters-to-artifacts) for
+the complete shared argument contract. EXE, MSI, and BAT artifacts use their executable's own
+command-line syntax instead of PowerShell parameter splatting.
+
+---
+
+## Application script structure
+
+All 23 software installer examples keep canonical discovery/removal/process/logging helpers embedded
+in their root script, authored in [`ArtifactFramework.ps1`](../../tools/ArtifactFramework.ps1).
+The main script passes product matching rules, arguments, timeouts, and success codes explicitly;
+no external module is required. See the
+[reusable application helper contract](../../docs/artifacts-guide.md#reusable-application-helpers).
+
+Update embedded definitions with
+`& .\tools\Sync-ArtifactFramework.ps1 -ArtifactPath <package directories>` from the repository root.
+[`Artifacts.Framework.Tests.ps1`](../../tests/Artifacts.Framework.Tests.ps1) enforces identical helper
+implementations. Use framework-only synchronization for customized customer scripts, preserving
+product configuration, READMEs, and staged installers.
+
+## Available packages
+
+| Package | Description | downloads.json key(s) |
+| --- | --- | --- |
+| [7-Zip](7-Zip/) | 7-Zip archiver | `7Zip` |
+| [Adobe-Acrobat-Reader-DC](Adobe-Acrobat-Reader-DC/) | Adobe Acrobat Reader DC | `AdobeAcrobatReaderDC` |
+| [BuiltIn-UWP-Apps](BuiltIn-UWP-Apps/) | Provision built-in Windows UWP apps for all users | `WindowsCalculator`, `MicrosoftPaint`, `SnippingTool`, `Notepad`, `MicrosoftClipchamp`, `MicrosoftPhotos` |
+| [Configure-AVDSessionHostPolicy](Configure-AVDSessionHostPolicy/) | Configure session limits, lock behavior, time-zone redirection, RemoteApp shell, AVD security, graphics, Shortpath, and clipboard policies | None; bundled `AdminTemplates` and MIT notice |
+| [Configure-ChromePolicy](Configure-ChromePolicy/) | Apply Google Chrome Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
+| [Configure-DesktopBackground](Configure-DesktopBackground/) | Set a custom desktop wallpaper; nine MissionReady images with Federal Generic as the default | — |
+| [EdgeFavoritesBackupRestore](EdgeFavoritesBackupRestore/) | Schedule per-user Edge favorites HTML backups with backup/restore shortcuts and selective HTML recovery | None |
+| [Configure-EdgePolicy](Configure-EdgePolicy/) | Apply Edge Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
+| [Configure-LocalServiceAccount](Configure-LocalServiceAccount/) | Create or update a local service account using a Key Vault password | — |
+| [Configure-Office365Policy](Configure-Office365Policy/) | Apply Microsoft 365 Group Policy settings | None; bundled `AdminTemplates` and provenance notice |
+| [Configure-OneDrivePolicy](Configure-OneDrivePolicy/) | Configure OneDrive Known Folder Move and free-space thresholds | — |
+| [Configure-OneDrivePinnedFolders](Configure-OneDrivePinnedFolders/) | Stage a per-user OneDrive folder-pinning script with a delayed sign-in task and failure retries | — |
+| [Configure-SecureNetworkProtocols](Configure-SecureNetworkProtocols/) | Disable legacy TLS/SSL and weak cipher suites | — |
+| [Configure-WindowsUpdatePolicy](Configure-WindowsUpdatePolicy/) | Configure Windows Update / WSUS policy settings | — |
+| [DoD-InstallRoot](DoD-InstallRoot/) | Install DoD Root CA certificates | `DoDInstallRoot` |
+| [DoD-STIGs](DoD-STIGs/) | Apply DoD STIGs via LGPO | `DoDSTIGGPOPackage`, `LGPO` |
+| [DoD-Windows11-STIG-Intune-Delta](DoD-Windows11-STIG-Intune-Delta/) | Windows 11 STIG delta settings for Intune-managed devices | — |
+| [Enable-CertPaddingCheck](Enable-CertPaddingCheck/) | Enable certificate padding check registry key | — |
+| [Git-for-Windows](Git-for-Windows/) | Git for Windows | `GitForWindows` |
+| [Google-Chrome-Enterprise](Google-Chrome-Enterprise/) | Google Chrome Enterprise MSI | `GoogleChromeEnterprise` |
+| [Microsoft-AVD-Multimedia-Redirection](Microsoft-AVD-Multimedia-Redirection/) | AVD multimedia redirection service and browser extensions (Azure Commercial only) | `AVDMultimediaRedirection` |
+| [Microsoft-AzCLI](Microsoft-AzCLI/) | Azure CLI | `AzCli` |
+| [Microsoft-Defender-VDI-Onboarding](Microsoft-Defender-VDI-Onboarding/) | Stage one-time Microsoft Defender for Endpoint non-persistent VDI onboarding | - (tenant package is manually staged) |
+| [Microsoft-Edge-Enterprise](Microsoft-Edge-Enterprise/) | Microsoft Edge Enterprise MSI | `MicrosoftEdgeEnterprise` |
+| [Microsoft-FSLogix](Microsoft-FSLogix/) | FSLogix Apps | `FSLogix` |
+| [Microsoft-Power-BI-Desktop](Microsoft-Power-BI-Desktop/) | Power BI Desktop | `PowerBIDesktop` |
+| [Microsoft-PowerShell-7](Microsoft-PowerShell-7/) | PowerShell 7 | `PowerShell7` |
+| [Microsoft-VSCode](Microsoft-VSCode/) | Visual Studio Code | `VSCode` |
+| [Microsoft-WSL2](Microsoft-WSL2/) | Install WSL 2 and prepare one selected Linux distribution in two image-build phases | `MicrosoftWSL2` and one of `WSLUbuntu2404`, `WSLUbuntu2204`, `WSLDebian`, `WSLKaliLinux`, `WSLRockyLinux9` |
+| [Notepad-PlusPlus](Notepad-PlusPlus/) | Notepad++ | `NotepadPlusPlus` |
+| [PuTTY](PuTTY/) | PuTTY SSH client | `PuTTY` |
+| [Use-KeyVault-Secret](Use-KeyVault-Secret/) | Retrieve an Azure Key Vault secret from a Run Command using a user-assigned managed identity | — |
+| [Windows-11-RSAT](Windows-11-RSAT/) | Install selected Windows 11 RSAT capabilities from preferred offline media with online fallback | — (optional manually staged payload) |
+| [Windows-Catalog-Updates](Windows-Catalog-Updates/) | Windows patches from Microsoft Update Catalog (air-gapped) | — (manually staged) |
