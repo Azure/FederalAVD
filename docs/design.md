@@ -1072,7 +1072,25 @@ Inline-first selection avoids introducing that dependency when unnecessary; it
 does not repair deployment records created from older linked versions.
 Offline checks do not establish live publication, Portal Redeploy, or deployment compatibility.
 Version incrementing remains enabled by default;
-disabling it overwrites version `1.0.0`.
+disabling it overwrites the highest existing numeric version, not the most recently
+modified version. New specs, or specs without versions, start at `1.0.0`.
+Reset and overwrite modes emit one upfront mode warning per run, not per spec.
+Linked-artifact warnings remain separate because they describe deployment limitations.
+Use `-ResetVersions` only for an intentional catalog reset: it deletes each selected
+existing spec and all its versions in one removal call, then recreates the spec at
+`1.0.0`. New specs are published without a deletion attempt. The default `Publish` parameter
+set accepts `-incrementVersion`; the separate `Reset` set requires `-ResetVersions`
+and rejects `-incrementVersion`. All selection and naming parameters work in both sets.
+Captured tags are reapplied, and unselected specs are untouched. The parent resource
+is recreated; resource-scoped access assignments are not restored by the publisher.
+Inherited resource-group and subscription access still applies.
+References to old versions can break; references to
+`1.0.0` resolve to the replacement content once publication succeeds. Export needed
+versions first. Reset is not transactional: deletion or publication failures stop
+the command without restoring versions already removed. Package size checks still
+finish before any writes. Preview with
+`./tools/New-TemplateSpecs.ps1 -Location <region> -ResetVersions -WhatIf`;
+the preview does not delete or publish anything. Removing `-WhatIf` performs the reset.
 The publisher retrieves existing versions by omitting `-Version`
 from `Get-AzTemplateSpec`, reads each version's `Name` from the returned
 `.Versions` collection, and increments the largest numeric major version.

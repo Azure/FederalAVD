@@ -488,15 +488,188 @@ Describe 'Explicit cloud-context Template Spec publication' {
     }
 }
 
+Describe 'Publisher version reset' {
+    BeforeEach {
+        $script:resetEvents = [System.Collections.Generic.List[string]]::new()
+        Mock Remove-AzTemplateSpec {
+            param($ResourceId)
+            $script:resetEvents.Add("DELETE $ResourceId")
+        }
+        Mock Invoke-AzRestMethod {
+            param($Path)
+            $script:resetEvents.Add("PUT $Path")
+            [pscustomobject]@{ StatusCode = 201; Content = '{}' }
+        }
+    }
+
+    It 'does not delete versions during normal publication' {
+        $null = Publish-TemplateSpec -ResourceId '/subscriptions/test/spec' -Version '2.0.0' -ParentPayload '{}' -VersionPayload '{}'
+        Assert-MockCalled Remove-AzTemplateSpec -Times 0 -Exactly -Scope It
+        Assert-MockCalled Invoke-AzRestMethod -Times 2 -Exactly -Scope It
+    }
+
+    It 'deletes the entire spec once before recreating the parent and version' {
+        $null = Publish-TemplateSpec -ResourceId '/subscriptions/test/spec' -Version '1.0.0' -ParentPayload '{}' -VersionPayload '{}' `
+            -RecreateExisting
+        $script:resetEvents.Count | Should -Be 3
+        $script:resetEvents[0] | Should -Be 'DELETE /subscriptions/test/spec'
+        $script:resetEvents[1] | Should -Be 'PUT /subscriptions/test/spec?api-version=2021-05-01'
+        $script:resetEvents[2] | Should -Be 'PUT /subscriptions/test/spec/versions/1.0.0?api-version=2021-05-01'
+        Assert-MockCalled Remove-AzTemplateSpec -Times 1 -Exactly -Scope It -ParameterFilter {
+            $ResourceId -eq '/subscriptions/test/spec' -and -not $PesterBoundParameters.ContainsKey('Version')
+        }
+    }
+
+    It 'stops before publication if the spec cannot be deleted' {
+        Mock Remove-AzTemplateSpec { throw 'Fixture deletion failure' }
+        { Publish-TemplateSpec -ResourceId '/subscriptions/test/spec' -Version '1.0.0' -ParentPayload '{}' -VersionPayload '{}' `
+            -RecreateExisting } | Should -Throw '*Fixture deletion failure*'
+        Assert-MockCalled Invoke-AzRestMethod -Times 0 -Exactly -Scope It
+    }
+}
+
+Describe 'Publisher reset orchestration' {
+    BeforeAll {
+        $modeWarning = $publisherAst.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.IfStatementAst] -and
+            $_.Extent.Text.StartsWith('if ($ResetVersions)')
+        }
+        $publishLoop = @($publisherAst.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.ForEachStatementAst] -and
+            $_.Variable.VariablePath.UserPath -eq 'templateSpec'
+        })[-1]
+        $script:publishSelectedSpecs = [scriptblock]::Create('[CmdletBinding(SupportsShouldProcess = $true)] param()' + "`n" + $modeWarning.Extent.Text + "`n" + $publishLoop.Extent.Text)
+    }
+
+    BeforeEach {
+        $templateSpecs = @(@{
+            Name = 'selected-spec'
+            DisplayName = 'Selected spec'
+            Description = 'Test spec'
+            Publication = @{
+                Packaging = 'Inline'
+                Payload = '{}'
+                PayloadBytes = 100000
+                ArtifactCount = 0
+                DeduplicatedRetryPayload = ''
+            }
+        })
+        $existingTemplateSpecs = @(
+            [pscustomobject]@{ Name = 'selected-spec'; Location = 'eastus'; Tags = @{ retained = 'yes' } }
+            [pscustomobject]@{ Name = 'unselected-spec'; Location = 'eastus'; Tags = @{} }
+        )
+        $Context = @{ Subscription = @{ Id = 'test-subscription' } }
+        $ResourceGroupName = 'test-rg'
+        $Location = 'eastus'
+        $cloud = 'test-cloud'
+        $ResetVersions = $true
+        $incrementVersion = $true
+        $publishedCount = 0
+        Mock Get-AzTemplateSpec {
+            [pscustomobject]@{ Versions = @([pscustomobject]@{ Name = '1.0.0' }, [pscustomobject]@{ Name = '2.0.0' }) }
+        }
+        Mock Publish-TemplateSpec { $false }
+    }
+
+    It 'emits <ExpectedWarnings> mode warning(s) for multiple specs with reset=<Reset> and increment=<Increment>' -TestCases @(
+        @{ Reset = $true; Increment = $true; ExpectedWarnings = 1 }
+        @{ Reset = $false; Increment = $false; ExpectedWarnings = 1 }
+        @{ Reset = $false; Increment = $true; ExpectedWarnings = 0 }
+    ) {
+        param($Reset, $Increment, $ExpectedWarnings)
+
+        $ResetVersions = $Reset
+        $incrementVersion = $Increment
+        $secondSpec = $templateSpecs[0].Clone()
+        $secondSpec.Name = 'unselected-spec'
+        $templateSpecs += $secondSpec
+        $modeWarnings = @()
+        $null = & $script:publishSelectedSpecs -Confirm:$false -WarningVariable modeWarnings -WarningAction SilentlyContinue
+        @($modeWarnings).Count | Should -Be $ExpectedWarnings
+        Assert-MockCalled Publish-TemplateSpec -Times 2 -Exactly -Scope It
+    }
+
+    It 'previews reset without deleting or publishing versions' {
+        $null = & $script:publishSelectedSpecs -WhatIf -WarningAction SilentlyContinue
+        Assert-MockCalled Publish-TemplateSpec -Times 0 -Exactly -Scope It
+        Assert-MockCalled Get-AzTemplateSpec -Times 0 -Exactly -Scope It
+    }
+
+    It 'resets only the selected spec and restarts at 1.0.0' {
+        $null = & $script:publishSelectedSpecs -Confirm:$false -WarningAction SilentlyContinue
+        Assert-MockCalled Publish-TemplateSpec -Times 1 -Exactly -Scope It
+        Assert-MockCalled Publish-TemplateSpec -Times 1 -Exactly -Scope It -ParameterFilter {
+            $ResourceId -eq '/subscriptions/test-subscription/resourceGroups/test-rg/providers/Microsoft.Resources/templateSpecs/selected-spec' -and
+            $Version -eq '1.0.0' -and $RecreateExisting -and
+            ($ParentPayload | ConvertFrom-Json).tags.retained -eq 'yes'
+        }
+        Assert-MockCalled Get-AzTemplateSpec -Times 0 -Exactly -Scope It -ParameterFilter { $Name -eq 'unselected-spec' }
+    }
+
+    It 'publishes a new spec without attempting deletion in reset mode' {
+        $existingTemplateSpecs = @()
+        $null = & $script:publishSelectedSpecs -Confirm:$false
+        Assert-MockCalled Get-AzTemplateSpec -Times 0 -Exactly -Scope It
+        Assert-MockCalled Publish-TemplateSpec -Times 1 -Exactly -Scope It -ParameterFilter {
+            $Version -eq '1.0.0' -and -not $RecreateExisting
+        }
+    }
+
+    It 'keeps normal version incrementing non-destructive when reset is not selected' {
+        $ResetVersions = $false
+        $null = & $script:publishSelectedSpecs -Confirm:$false
+        Assert-MockCalled Publish-TemplateSpec -Times 1 -Exactly -Scope It -ParameterFilter {
+            $Version -eq '3.0.0' -and -not $RecreateExisting
+        }
+    }
+
+    It 'overwrites the highest numeric version without deleting versions when incrementing is disabled' {
+        $ResetVersions = $false
+        $incrementVersion = $false
+        Mock Get-AzTemplateSpec {
+            [pscustomobject]@{ Versions = @('2.9.0', '1.0.0', '2.12.3', '2.10.0') | ForEach-Object { [pscustomobject]@{ Name = $_ } } }
+        }
+        $null = & $script:publishSelectedSpecs -Confirm:$false -WarningAction SilentlyContinue
+        Assert-MockCalled Publish-TemplateSpec -Times 1 -Exactly -Scope It -ParameterFilter {
+            $Version -eq '2.12.3' -and -not $RecreateExisting
+        }
+    }
+
+    It 'starts a new spec at 1.0.0 when incrementing is disabled' {
+        $ResetVersions = $false
+        $incrementVersion = $false
+        $existingTemplateSpecs = @()
+        $null = & $script:publishSelectedSpecs -Confirm:$false
+        Assert-MockCalled Get-AzTemplateSpec -Times 0 -Exactly -Scope It
+        Assert-MockCalled Publish-TemplateSpec -Times 1 -Exactly -Scope It -ParameterFilter {
+            $Version -eq '1.0.0' -and -not $RecreateExisting
+        }
+    }
+}
+
 Describe 'Publisher parameter contract' {
-    It 'requires only Location and does not expose a resource-group creation flag' {
+    It 'requires only Location in the default Publish parameter set and does not expose a resource-group creation flag' {
         $parameters = $publisherAst.ParamBlock.Parameters
         ($parameters.Name.VariablePath.UserPath -contains 'createResourceGroup') | Should -Be $false
-        $mandatory = @($parameters | Where-Object { $_.Extent.Text -match 'Mandatory\s*=\s*\$true' })
+        $publishSet = (Get-Command -Name $publisherPath).ParameterSets | Where-Object Name -EQ 'Publish'
+        $publishSet.IsDefault | Should -BeTrue
+        $mandatory = @($publishSet.Parameters | Where-Object IsMandatory)
         $mandatory.Count | Should -Be 1
-        $mandatory[0].Name.VariablePath.UserPath | Should -Be 'Location'
+        $mandatory[0].Name | Should -Be 'Location'
         $resourceGroup = $parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'ResourceGroupName' }
         $resourceGroup.DefaultValue.SafeGetValue() | Should -Be ''
+    }
+
+    It 'separates destructive reset from normal version incrementing' {
+        $parameterSets = (Get-Command -Name $publisherPath).ParameterSets
+        $parameterSets.Count | Should -Be 2
+        $publishSet = $parameterSets | Where-Object Name -EQ 'Publish'
+        $resetSet = $parameterSets | Where-Object Name -EQ 'Reset'
+        $publishSet.Parameters.Name | Should -Contain 'incrementVersion'
+        $publishSet.Parameters.Name | Should -Not -Contain 'ResetVersions'
+        $resetSet.Parameters.Name | Should -Contain 'ResetVersions'
+        $resetSet.Parameters.Name | Should -Not -Contain 'incrementVersion'
+        ($resetSet.Parameters | Where-Object Name -EQ 'ResetVersions').IsMandatory | Should -BeTrue
     }
 
     It 'declares the default naming convention in the parameter' {
@@ -775,7 +948,7 @@ Write-Output ('RESULT:' + (ConvertTo-Json -InputObject $result -Depth 100 -Compr
             $result.Failure | Should -Match 'Fixture version access denied'
         }
         elseif ($Mode -eq 'NonNumericVersion') {
-            $result.Failure | Should -Match "Cannot increment non-numeric Template Spec version 'release-preview'"
+            $result.Failure | Should -Match "Cannot select the latest numeric Template Spec version: 'release-preview'"
         }
         elseif ($Mode -eq 'Forbidden') {
             $result.Failure | Should -Match 'HTTP 403'

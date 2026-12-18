@@ -85,7 +85,18 @@ through the published forms. See docs\naming-convention.md for the full schema.
 
 .PARAMETER incrementVersion
 Defaults to true. Existing Template Specs get the next numeric major version.
-Setting this to false publishes version 1.0.0, overwriting that version if present.
+Setting this to false overwrites the highest existing numeric version. New specs
+start at 1.0.0. Version selection is numeric, not based on modification time.
+Available only in the default Publish parameter set; do not combine with ResetVersions.
+
+.PARAMETER ResetVersions
+
+Deletes each selected existing Template Spec, including all its versions, then
+recreates it at version 1.0.0. Selects the Reset parameter set and cannot be combined
+with incrementVersion. Captured tags are reapplied; resource-scoped permissions are
+not restored. Unselected specs are untouched. Destructive: old version references
+can break, and deletion is not rolled back if publication fails. Export any versions
+you need to retain first. Use -WhatIf to preview without deleting or publishing anything.
 
 .PARAMETER TemplateSpecNameSuffix
 
@@ -135,6 +146,21 @@ Preview only the Session Host Replacer Template Spec. Its deployment can create
 the required Session Hosts Template Spec; separate publication is not required.
 Use -AddOns 'session-host-replacer','alerts' to select multiple add-ons.
 
+.EXAMPLE
+
+.\tools\New-TemplateSpecs.ps1 -Location eastus -incrementVersion $false -WhatIf
+
+Preview updating the highest existing numeric version of each selected spec.
+New specs start at 1.0.0. No versions are deleted.
+
+.EXAMPLE
+
+.\tools\New-TemplateSpecs.ps1 -Location eastus -ResetVersions -WhatIf
+
+Preview deleting the selected specs and all their versions, then recreating at 1.0.0.
+Unselected specs are unchanged. Remove -WhatIf only after exporting versions you
+need to retain and reviewing the destructive-action warnings.
+
 .NOTES
 
 Sign in and select the intended cloud and subscription before running the script.
@@ -148,7 +174,7 @@ Use -AddOns to narrow add-on publication without changing the core create flags.
 Use Get-Help .\tools\New-TemplateSpecs.ps1 -Full to read this help.
 
 #>
-[CmdletBinding(SupportsShouldProcess = $true)]
+[CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Publish')]
 param (
     [string]$ResourceGroupName = '',
     [Parameter(Mandatory=$true)]
@@ -169,7 +195,14 @@ param (
         delimiter = '-'
         workload = 'avd'
     },
+    [Parameter(ParameterSetName = 'Publish')]
     [bool]$incrementVersion = $true,
+    [Parameter(Mandatory = $true, ParameterSetName = 'Reset')]
+    [ValidateScript({
+        if (-not $_) { throw 'Omit -ResetVersions instead of passing $false.' }
+        $true
+    })]
+    [switch]$ResetVersions,
     [ValidatePattern('^[A-Za-z0-9_-]*$')]
     [string]$TemplateSpecNameSuffix = ''
 )
@@ -605,9 +638,13 @@ function Publish-TemplateSpec {
         [Parameter(Mandatory = $true)][string]$Version,
         [Parameter(Mandatory = $true)][string]$ParentPayload,
         [Parameter(Mandatory = $true)][string]$VersionPayload,
-        [string]$DeduplicatedRetryPayload = ''
+        [string]$DeduplicatedRetryPayload = '',
+        [switch]$RecreateExisting
     )
 
+    if ($RecreateExisting) {
+        Remove-AzTemplateSpec -ResourceId $ResourceId -Force -Confirm:$false -ErrorAction Stop | Out-Null
+    }
     Invoke-TemplateSpecPut -Path "$($ResourceId)?api-version=2021-05-01" -Payload $ParentPayload
     $versionPath = "$ResourceId/versions/$($Version)?api-version=2021-05-01"
     $retriedWithDeduplication = $false
@@ -626,6 +663,12 @@ function Publish-TemplateSpec {
     return $retriedWithDeduplication
 }
 
+if ($ResetVersions) {
+    Write-Warning 'ResetVersions will delete each selected existing Template Spec and all its versions, then recreate it at 1.0.0. Old version references can break. Resource-scoped permissions are not restored. Deletion is not rolled back if publication fails.'
+}
+elseif (-not $incrementVersion) {
+    Write-Warning 'Version incrementing is disabled. The highest existing numeric version of each selected Template Spec will be overwritten. New specs start at 1.0.0.'
+}
 Write-Output "Preparing Template Spec packages for '$Location'..."
 Import-Module Az.Resources -ErrorAction Stop
 $Context = Get-AzContext
@@ -855,21 +898,27 @@ foreach ($templateSpec in $templateSpecs) {
         throw "Existing Template Spec '$($templateSpec.Name)' is in '$($existing[0].Location)', not '$Location'. Use its existing location or a different test name."
     }
     $version = '1.0.0'
-    if ($incrementVersion -and $existing.Count -gt 0) {
-        $existingWithVersions = Get-AzTemplateSpec -ResourceGroupName $ResourceGroupName -Name $templateSpec.Name -ErrorAction Stop
-        $versions = @($existingWithVersions.Versions)
-        $latestMajor = -1
-        foreach ($item in $versions) {
-            $parsedVersion = $null
-            if (-not [version]::TryParse([string]$item.Name, [ref]$parsedVersion)) {
-                throw "Cannot increment non-numeric Template Spec version '$($item.Name)' for '$($templateSpec.Name)'."
+    $recreateExisting = $ResetVersions -and $existing.Count -gt 0
+    if ($existing.Count -gt 0) {
+        if (-not $ResetVersions) {
+            $existingWithVersions = Get-AzTemplateSpec -ResourceGroupName $ResourceGroupName -Name $templateSpec.Name -ErrorAction Stop
+            $versions = @($existingWithVersions.Versions)
+            $latestVersion = $null
+            $latestVersionName = ''
+            foreach ($item in $versions) {
+                $parsedVersion = $null
+                if (-not [version]::TryParse([string]$item.Name, [ref]$parsedVersion)) {
+                    throw "Cannot select the latest numeric Template Spec version: '$($item.Name)' for '$($templateSpec.Name)' is non-numeric."
+                }
+                if ($null -eq $latestVersion -or $parsedVersion -gt $latestVersion) {
+                    $latestVersion = $parsedVersion
+                    $latestVersionName = [string]$item.Name
+                }
             }
-            $latestMajor = [Math]::Max($latestMajor, $parsedVersion.Major)
+            if ($null -ne $latestVersion) {
+                $version = if ($incrementVersion) { "$($latestVersion.Major + 1).0.0" } else { $latestVersionName }
+            }
         }
-        if ($latestMajor -ge 0) { $version = "$($latestMajor + 1).0.0" }
-    }
-    elseif (-not $incrementVersion) {
-        Write-Warning "Version incrementing is disabled. '$($templateSpec.Name)' version 1.0.0 will be overwritten if it exists."
     }
     $parent = [ordered]@{
         location = $Location
@@ -885,10 +934,11 @@ foreach ($templateSpec in $templateSpecs) {
         Write-Warning "$($templateSpec.Name)/$version requires linked-artifact packaging. Deployment-history Portal Redeploy may not resolve artifacts; deploy again from this Template Spec version if needed."
     }
     $status = if ($WhatIfPreference) { 'Preview' } else { 'Skipped' }
-    if ($PSCmdlet.ShouldProcess("$($templateSpec.Name)/$version", "Publish Template Spec in $cloud")) {
+    $publishAction = if ($recreateExisting) { "Delete Template Spec and all its versions, then recreate in $cloud" } else { "Publish Template Spec in $cloud" }
+    if ($PSCmdlet.ShouldProcess("$($templateSpec.Name)/$version", $publishAction)) {
         $retriedWithDeduplication = Publish-TemplateSpec -ResourceId $resourceId -Version $version `
             -ParentPayload (ConvertTo-Json -InputObject $parent -Depth 100) -VersionPayload $publication.Payload `
-            -DeduplicatedRetryPayload $publication.DeduplicatedRetryPayload
+            -DeduplicatedRetryPayload $publication.DeduplicatedRetryPayload -RecreateExisting:$recreateExisting
         if ($retriedWithDeduplication) {
             $publication.Packaging = 'Deduplicated'
             $publication.PayloadBytes = $templateSpec.DeduplicatedPayloadBytes

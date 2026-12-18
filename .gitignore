@@ -6,8 +6,8 @@ customer/artifacts/**
 !customer/artifacts/.gitkeep
 !customer/artifacts/README.md
 
-# Local STIG source packages and extracted review evidence
-customer/STIG-Temp/
+# Archived customer artifacts remain local.
+customer/artifact-backups/
 
 customer/parameters/**
 !customer/parameters/README.md
