@@ -905,7 +905,13 @@ foreach ($templateSpec in $templateSpecs) {
     }
     Write-Output ("{0} {1}/{2} | {3} | {4:N1}/2,000 KB checked; {5:N1} KB free." -f $status, $templateSpec.Name, $version, $packaging, ($budgetedBytes / 1000), ($remainingBytes / 1000))
     if ($remainingBytes -le 200000) {
-        Write-Warning "$($templateSpec.Name)/$version is approaching the Template Spec size limit (10% headroom or less)."
+        $sizeMessage = "$($templateSpec.Name)/$version is approaching the Template Spec size limit (10% headroom or less)."
+        if ($publication.Packaging -eq 'Deduplicated') {
+            Write-Warning $sizeMessage
+        }
+        else {
+            Write-Verbose $sizeMessage
+        }
     }
 }
 if ($WhatIfPreference) {

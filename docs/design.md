@@ -992,8 +992,9 @@ An opening message appears before Azure module loading and package preparation.
 Preview results use the same
 format with `-WhatIf`; full resource IDs and repeated reserve explanations are
 omitted. Use `-Verbose` for inline/deduplicated candidate sizes and potential savings.
-A warning highlights each package with 200,000 bytes (10%) or less
-remaining after the safety reserve. If inline content exceeds the budget, the
+Packages with 200,000 bytes (10%) or less remaining after the safety reserve
+produce a verbose notice when inline and a warning when deduplicated.
+If inline content exceeds the budget, the
 publisher selects the deduplicated candidate; if that also exceeds the budget,
 publication stops before any Azure writes. Publication packaging is performed in memory.
 
