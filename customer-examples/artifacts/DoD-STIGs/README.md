@@ -23,6 +23,12 @@ It excludes the separate Intune policy package and retains revision suffixes in 
 Add that entry and the required `LGPO` entry to your customer manifest on a connected preparation
 system. See [JSON download fields](../../../docs/update-image-artifacts.md#general-json-endpoints).
 
+The LGPO download entry should target only `DoD-STIGs`. This artifact installs
+LGPO itself when needed; no separate LGPO customization is required. When migrating
+an existing customer manifest, remove the standalone `LGPO` destination and any
+destinations for policy artifacts that now write Registry.pol directly. Remove
+the old standalone LGPO customization from image-build parameters as well.
+
 To stage the inspected October 2026 revision manually instead, run from the repository root:
 
 ```powershell

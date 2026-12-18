@@ -63,7 +63,6 @@ customer-examples/
     DoD-STIGs/
     Git-for-Windows/
     Google-Chrome-Enterprise/
-    LGPO/
     Microsoft-AzCLI/
     Microsoft-FSLogix/
     Microsoft-Power-BI-Desktop/

@@ -1463,11 +1463,6 @@ Edit your image build parameters file:
   "customizations": {
     "value": [
       {
-        "name": "LGPO",
-        "blobNameOrUri": "LGPO.zip",
-        "arguments": ""
-      },
-      {
         "name": "FSLogix",
         "blobNameOrUri": "FSLogix.zip",
         "arguments": ""

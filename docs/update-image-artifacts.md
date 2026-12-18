@@ -610,27 +610,31 @@ full list of supported apps and setup instructions.
 
 ### Placing a File Into Multiple Artifact Folders
 
-Set `DestinationFolders` to an array with multiple names to copy the same downloaded file into several artifact folders. This is common for tools like LGPO that are needed by multiple artifact packages:
+Set `DestinationFolders` to an array with multiple names to copy the same downloaded file into several artifact folders. For example, customer-owned application packages can share a prerequisite installer:
 
 ```json
-"LGPO": {
-    "Description": "LGPO Tool",
-    "DownloadUrl": "https://download.microsoft.com/download/8/5/c/85c25433-a1b0-4ffa-9429-7e023e7da8d8/LGPO.zip",
-    "DestinationFileName": "lgpo.zip",
+"SharedPrerequisite": {
+    "Description": "Shared prerequisite for customer application packages",
+    "DownloadUrl": "https://packages.contoso.com/SharedPrerequisite.msi",
+    "DestinationFileName": "SharedPrerequisite.msi",
     "DestinationFolders": [
-        "Configure-DesktopBackground",
-        "Configure-EdgePolicy",
-        "Configure-Office365Policy",
-        "LGPO"
+        "CompanyAppA",
+        "CompanyAppB"
     ]
 }
 ```
 
 Use `""` (empty string) as one of the folder names to also place the file directly in the blob container root alongside the zipped packages.
 
+LGPO is needed only by the DoD-STIGs artifact among these examples. Keep its
+download entry targeted to `DoD-STIGs`; that artifact installs the tool itself.
+The policy artifacts write Registry.pol directly and do not require a separate
+LGPO installation artifact. For disconnected builds, pre-stage `lgpo.zip` in
+the complete DoD-STIGs package before transfer.
+
 ## Artifacts Directory Structure
 
-> **Getting started quickly:** `customer-examples/artifacts/` contains ready-to-use packages for common software (Chrome, FSLogix, LGPO, VS Code, STIGs, and more). Copy any folder directly into `customer/artifacts/` and run the script. See [`customer/README.md`](../customer/README.md) for the full list and copy commands.
+> **Getting started quickly:** `customer-examples/artifacts/` contains ready-to-use packages for common software (Chrome, FSLogix, VS Code, STIGs, and more). Copy any folder directly into `customer/artifacts/` and run the script. See [`customer/README.md`](../customer/README.md) for the full list and copy commands.
 
 The script stages a merged view — `deployments/shared/artifacts/` first, then `customer/artifacts/` on top — then packages the result. Currently `deployments/shared/artifacts/` is empty, so all content comes from `customer/artifacts/`.
 
@@ -646,9 +650,10 @@ stagedArtifacts/
 ├── Google-Chrome-Enterprise/          → compressed to Google-Chrome-Enterprise.zip
 │   ├── Install-Chrome.ps1
 │   └── GoogleChromeEnterprise.msi
-├── LGPO/                              → compressed to LGPO.zip
-│   ├── Install-LGPO.ps1
-│   └── LGPO.exe
+├── DoD-STIGs/                         → compressed to DoD-STIGs.zip
+│   ├── Apply-STIGsAVD.ps1
+│   ├── lgpo.zip
+│   └── STIGs.zip
 └── teamsbootstrapper.exe              → uploaded as-is (root file)
 ```
 

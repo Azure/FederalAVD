@@ -1,7 +1,7 @@
 BeforeDiscovery {
     $softwareArtifacts = @(
         '7-Zip', 'Adobe-Acrobat-Reader-DC', 'BuiltIn-UWP-Apps',
-        'DoD-InstallRoot', 'Git-for-Windows', 'Google-Chrome-Enterprise', 'LGPO',
+        'DoD-InstallRoot', 'Git-for-Windows', 'Google-Chrome-Enterprise',
         'Microsoft-AVD-Multimedia-Redirection', 'Microsoft-AzCLI', 'Microsoft-Defender-VDI-Onboarding',
         'Microsoft-Edge-Enterprise', 'Microsoft-FSLogix', 'Microsoft-Power-BI-Desktop',
         'Microsoft-PowerShell-7', 'Microsoft-VCRedistributable', 'Microsoft-VSCode',

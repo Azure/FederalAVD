@@ -1004,7 +1004,7 @@ Builds a Windows 11 AVD image from marketplace with Windows Updates; creates a n
 
 #### Custom Software Installations
 
-Builds an image with LGPO and VS Code installed from the artifacts storage account.
+Builds an image with VS Code installed from the artifacts storage account.
 
 > **Note:** The `blobNameOrUri` value is case-sensitive.
 
@@ -1027,7 +1027,6 @@ Builds an image with LGPO and VS Code installed from the artifacts storage accou
         },
         "customizations": {
             "value": [
-                { "name": "LGPO", "blobNameOrUri": "LGPO.zip" },
                 { "name": "VSCode", "blobNameOrUri": "VSCode.zip", "arguments": "/verysilent" }
             ]
         }
@@ -1123,8 +1122,8 @@ artifacts/                          (container)
 │   └── Configure-Office365.zip
 ├── OneDrive/
 │   └── Configure-OneDrive.zip
-├── LGPO/
-│   └── LGPO.zip
+├── DoD-STIGs/
+│   └── DoD-STIGs.zip
 └── Custom/
     ├── CompanyApp.msi
     ├── CompanyApp.zip
