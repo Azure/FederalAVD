@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     Configures OneDrive Known Folder Move (KFM) and related per-machine group policy
-    settings and personal-account restrictions for AVD session hosts.
+    settings, personal-account restrictions, and guarded personal-folder cleanup.
 
 .DESCRIPTION
     Applies the OneDrive policies recommended for AVD deployments using local machine
@@ -21,6 +21,8 @@
     AllowTenantList               - Allow business-account sync only for TenantId and any
                           AdditionalAllowedTenantIds.
     DisablePersonalSync           - Block personal OneDrive sync through User policy.
+    Personal Explorer namespace   - Stage a Computer-scoped, non-ADMX shell customization
+                          to unpin the personal OneDrive CLSID from the navigation pane.
     WarningMinDiskSpaceLimitInMB  - Warn users before a download reduces available space
                           below the configured threshold.
     MinDiskSpaceLimitInMB         - Block downloads when available space is below the
@@ -34,7 +36,17 @@
     build into %WINDIR%\PolicyDefinitions so that policy keys are written under the correct
     ADMX-backed paths. Both Program Files locations are checked for a matching ADMX
     and English ADML pair. Missing templates or copy failures stop configuration.
-    All policies are written through Registry.pol; there are no direct-registry writes.
+    All registry settings are written through Registry.pol; there are no direct-registry writes.
+    Personal-sync blocking also stages System.IsPinnedToNameSpaceTree=0 for the personal
+    OneDrive CLSID under HKLM\Software\Classes. This is an experimental Explorer
+    customization, not a OneDrive policy or a security control. It does not remove files,
+    account registrations or organizational OneDrive entries. Show all folders, existing
+    per-user class registrations and OneDrive updates may affect the visible result.
+    Test after policy processing and a fresh sign-in on the target Windows image.
+    The optional limited-user logon task cleans %USERPROFILE%\OneDrive after 90 seconds only
+    when empty or containing just a regular desktop.ini file. It uses a hidden
+    PowerShell window without using account registry remnants to infer sync state. The main script
+    registers the task only when requested but never performs profile-folder cleanup as SYSTEM.
 
 .PARAMETER TenantId
     Required nonzero Microsoft Entra tenant GUID; no default. Used as REG_SZ tenant ID
@@ -62,11 +74,17 @@
     Microsoft\Windows NT\Terminal Services. Requires a machine Run startup entry for
     OneDrive as well; this parameter does not create that entry. Replaces EnableRemoteApp.
     NotConfigured can retain enhanced behavior on supported builds; it is not Disabled.
+.PARAMETER EnablePersonalOneDriveFolderCleanup
+    Optionally register a limited-user logon task to remove an empty or desktop.ini-only
+    personal OneDrive folder. Omission does not register or remove an existing task.
+    ResetPolicy DisablePersonalSync removes the task even when this switch is supplied.
 .PARAMETER ResetPolicy
     Array of owned settings to remove after applying the image defaults. Choices:
     WarningMinDiskSpaceLimitInMB, MinDiskSpaceLimitInMB, AllowTenantList, KnownFolderMove,
     SilentAccountConfig, FilesOnDemandEnabled, DisablePersonalSync. Default empty.
     KnownFolderMove removes its four managed values, not redirected files or folders.
+    DisablePersonalSync also removes the cleanup task and personal-namespace pinning customization;
+    it does not force the icon visible or restore a previously customized pinning value.
     Resets do not undo existing account/profile state or override domain/MDM policy.
     TenantId is still required; other image defaults are applied. Explicit threshold
     data cannot be combined with a reset for the same threshold.
@@ -88,22 +106,28 @@
 
 .EXAMPLE
     .\Configure-OneDrivePolicy.ps1 -TenantId '11111111-2222-3333-4444-555555555555' -WarningMinDiskSpaceLimitInMB 2048 -MinDiskSpaceLimitInMB 1024
-    Allow only the specified tenant and stage warning/block thresholds in MB.
+    Configure business sync and KFM and block personal sync.
 .EXAMPLE
     .\Configure-OneDrivePolicy.ps1 -TenantId '11111111-2222-3333-4444-555555555555' -AdditionalAllowedTenantIds @('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee') -RemoteAppShell Enabled
     Replace the allowlist with two tenants and enable the RemoteApp shell policy.
 
 .NOTES
-    Run elevated/SYSTEM during image build after installing OneDrive per-machine.
-    Requires installed matching OneDrive ADMX/English ADML; no runtime downloads.
-    Stages Computer/User policy for silent sign-in, KFM, Files On-Demand and personal
-    sync blocking. ResetPolicy removes selected settings; tenant restrictions can stop sync.
-    Use supported OneDrive/Windows/FSLogix with persistent profiles for roaming state.
-    Does not run gpupdate. Validate policy after sign-in and test actual sign-in/KFM.
-    Domain/MDM policy can override local settings. WhatIf does not guard all file writes.
-    See README.md for template evidence, mappings, FSLogix caveats and validation details.
+    Personal Explorer hiding is experimental; validate on the target Windows image.
+    Run elevated/SYSTEM after per-machine OneDrive installation; no runtime downloads.
+    Requires matching installed OneDrive ADMX/English ADML. Uses Computer/User Registry.pol.
+    HKLM class pinning does not override existing HKCU class settings in FSLogix profiles.
+    Show all folders may expose the namespace. Quick Access pins are separate items.
+    Task-only cleanup deletes only the user's empty or desktop.ini-only OneDrive folder; no other contents are deleted.
+    Does not unlink accounts, stop Explorer or change business namespaces.
+    On request, PersonalOneDriveFolderCleanup runs at logon after 90 seconds, with limited permissions, parallel AVD instances, and hidden PowerShell.
+    No gpupdate. Test after policy processing, sign-out/in and OneDrive startup/update.
+    ResetPolicy DisablePersonalSync removes the sync block and pinning customization; other defaults still apply. WhatIf is not a complete no-write guard.
+    Domain/MDM policy can override local settings. Use supported Windows/OneDrive/FSLogix.
+    See README.md for policy evidence, persistent-profile requirements and validation.
 .LINK
     README.md
+.LINK
+    https://learn.microsoft.com/en-us/windows/win32/shell/integrate-cloud-storage
 .LINK
     https://learn.microsoft.com/en-us/sharepoint/use-group-policy
 .LINK
@@ -121,6 +145,7 @@ param (
     [string]$TenantId,
     [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
     [string]$RemoteAppShell = 'Unchanged',
+    [switch]$EnablePersonalOneDriveFolderCleanup,
     [ValidateSet('WarningMinDiskSpaceLimitInMB', 'MinDiskSpaceLimitInMB', 'AllowTenantList', 'KnownFolderMove', 'SilentAccountConfig', 'FilesOnDemandEnabled', 'DisablePersonalSync')]
     [string[]]$ResetPolicy = @(),
     [ValidateRange(0, 10240000)]
@@ -142,6 +167,62 @@ foreach ($policyName in $ResetPolicy) {
 }
 
 #region Functions
+function Register-PersonalOneDriveCleanupTask {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param ([switch]$Remove)
+
+    $taskName = 'PersonalOneDriveFolderCleanup'
+    if ($Remove) {
+        $existingTask = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
+        if ($existingTask -and $PSCmdlet.ShouldProcess($taskName, 'Remove personal OneDrive cleanup task')) {
+            Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false -ErrorAction Stop
+        }
+        return
+    }
+
+    $userScript = @'
+$ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($env:USERPROFILE)) { return }
+function Remove-EmptyPersonalOneDriveFolder {
+    param ([string]$LiteralPath)
+
+    if (-not (Test-Path -LiteralPath $LiteralPath)) { return }
+    $folder = Get-Item -LiteralPath $LiteralPath -Force -ErrorAction Stop
+    if (-not $folder.PSIsContainer -or $folder.Name -ne 'OneDrive' -or
+        ($folder.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        return
+    }
+    $contents = @(Get-ChildItem -LiteralPath $folder.FullName -Force -ErrorAction Stop)
+    $otherContents = @($contents | Where-Object {
+        $_.Name -ine 'desktop.ini' -or $_.PSIsContainer -or
+        ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+    })
+    if ($otherContents.Count -gt 0) { return }
+    foreach ($item in $contents) {
+        Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
+    }
+    [System.IO.Directory]::Delete($folder.FullName, $false)
+}
+Remove-EmptyPersonalOneDriveFolder -LiteralPath (Join-Path $env:USERPROFILE 'OneDrive')
+'@
+    $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($userScript))
+    $arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ' + $encodedCommand
+    if ($arguments.Length -gt 30000) { throw 'Personal OneDrive cleanup command exceeds the safe command-line budget.' }
+    if ($PSCmdlet.ShouldProcess($taskName, 'Register hidden personal OneDrive cleanup 90 seconds after user logon')) {
+        $powerShellPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $arguments -ErrorAction Stop
+        $trigger = New-ScheduledTaskTrigger -AtLogOn -ErrorAction Stop
+        $trigger.Delay = 'PT90S'
+        $principal = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited -ErrorAction Stop
+        $settings = New-ScheduledTaskSettingsSet -MultipleInstances Parallel -StartWhenAvailable `
+            -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -ErrorAction Stop
+        Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $trigger `
+            -Principal $principal -Settings $settings -Force -ErrorAction Stop `
+            -Description 'Remove unused empty or desktop.ini-only personal OneDrive folders 90 seconds after user logon.' | Out-Null
+        Write-Log -Message 'Registered personal OneDrive folder cleanup 90 seconds after user logon.'
+    }
+}
+
 Function Write-Log {
     Param (
         [Parameter(Mandatory = $false, Position = 0)]
@@ -799,6 +880,8 @@ If ($TenantID -and $TenantID -ne '') {
     # Existing personal accounts stop syncing; previously downloaded files are not removed.
     # https://learn.microsoft.com/en-us/sharepoint/use-group-policy#prevent-users-from-syncing-personal-onedrive-accounts
     Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\OneDrive' -RegistryValue 'DisablePersonalSync' -RegistryType DWORD -RegistryData 1
+    Write-Log -Message 'Staging personal OneDrive namespace unpinning; validate Explorer after policy processing and a fresh sign-in.'
+    Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}' -RegistryValue 'System.IsPinnedToNameSpaceTree' -RegistryType DWORD -RegistryData 0
     Invoke-PolicyUpdate
 }
 If ($RemoteAppShell -ne 'Unchanged') {
@@ -822,7 +905,16 @@ foreach ($policyName in $ResetPolicy) {
         foreach ($valueName in $valueNames) {
             Remove-PolicyRegistryValue -Scope $scope -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\OneDrive' -RegistryValue $valueName
         }
+        if ($policyName -eq 'DisablePersonalSync') {
+            Write-Log -Message 'Removing the personal OneDrive namespace pinning customization with the personal-sync block.'
+            Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}' -RegistryValue 'System.IsPinnedToNameSpaceTree'
+        }
     }
 }
 if ($ResetPolicy.Count) { Invoke-PolicyUpdate }
+if ($ResetPolicy -contains 'DisablePersonalSync') {
+    Register-PersonalOneDriveCleanupTask -Remove
+} elseif ($EnablePersonalOneDriveFolderCleanup) {
+    Register-PersonalOneDriveCleanupTask
+}
 Write-Log -Message "OneDrive Group Policy Configuration Complete."

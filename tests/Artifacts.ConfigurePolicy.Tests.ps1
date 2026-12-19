@@ -1367,6 +1367,38 @@ Describe 'Configure artifact policy regressions' {
     }
 }
 
+Describe 'OneDrive personal folder cleanup opt-in' {
+    BeforeAll {
+        $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'customer-examples/artifacts/Configure-OneDrivePolicy/Configure-OneDrivePolicy.ps1'
+        $syntax = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $taskControl = $syntax.EndBlock.Statements | Where-Object {
+            $_.Extent.Text.StartsWith("if (`$ResetPolicy -contains 'DisablePersonalSync')") -and
+            $_.Extent.Text -match 'Register-PersonalOneDriveCleanupTask'
+        }
+        $taskControl | Should -Not -BeNullOrEmpty
+        $taskBlock = [scriptblock]::Create($syntax.ParamBlock.Extent.Text + "`n" + $taskControl.Extent.Text)
+        function Register-PersonalOneDriveCleanupTask { param([switch]$Remove) }
+    }
+    BeforeEach { Mock Register-PersonalOneDriveCleanupTask {} }
+
+    It 'leaves task registration unchanged by default' {
+        & $taskBlock -TenantId '11111111-2222-3333-4444-555555555555'
+        Should -Invoke Register-PersonalOneDriveCleanupTask -Times 0 -Exactly
+    }
+    It 'registers the task only when explicitly enabled' {
+        & $taskBlock -TenantId '11111111-2222-3333-4444-555555555555' -EnablePersonalOneDriveFolderCleanup
+        Should -Invoke Register-PersonalOneDriveCleanupTask -Times 1 -Exactly -ParameterFilter { -not $Remove }
+    }
+    It 'removes an existing task on personal-sync reset without requiring the switch' {
+        & $taskBlock -TenantId '11111111-2222-3333-4444-555555555555' -ResetPolicy DisablePersonalSync
+        Should -Invoke Register-PersonalOneDriveCleanupTask -Times 1 -Exactly -ParameterFilter { $Remove }
+    }
+    It 'removes the task on personal-sync reset even when explicitly enabled' {
+        & $taskBlock -TenantId '11111111-2222-3333-4444-555555555555' -ResetPolicy DisablePersonalSync -EnablePersonalOneDriveFolderCleanup
+        Should -Invoke Register-PersonalOneDriveCleanupTask -Times 1 -Exactly -ParameterFilter { $Remove }
+    }
+}
+
 Describe 'Policy file lifecycle: <Name>' -ForEach @(
     @{ Name = 'Configure-ChromePolicy'; File = 'Configure-ChromePolicy.ps1' }
     @{ Name = 'Configure-DNSClientPolicy'; File = 'Configure-DNSClientPolicy.ps1' }
@@ -1462,6 +1494,7 @@ Describe 'Policy file lifecycle: <Name>' -ForEach @(
     }
 
     It 'removes selected OneDrive values with the correct policy scopes' -Skip:($Name -ne 'Configure-OneDrivePolicy') {
+        Mock Write-Log {}
         $resetStatements = $syntax.EndBlock.Statements | Where-Object {
             $_.Extent.Text.StartsWith('foreach ($policyName in $ResetPolicy)') -and $_.Extent.Text -match 'Clear-PolicyRegistryKeyValues'
         }
@@ -1469,6 +1502,11 @@ Describe 'Policy file lifecycle: <Name>' -ForEach @(
         & ([scriptblock]::Create($resetStatements.Extent.Text))
         @($script:_PolQueue | Where-Object { $_.Scope -eq 'Computer' -and $_.Name -like '**Del.KFM*' }).Count | Should -Be 4
         @($script:_PolQueue | Where-Object { $_.Scope -eq 'User' -and $_.Name -eq '**Del.DisablePersonalSync' }).Count | Should -Be 1
+        @($script:_PolQueue | Where-Object {
+            $_.Scope -eq 'Computer' -and
+            $_.Key -eq 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}' -and
+            $_.Name -eq '**Del.System.IsPinnedToNameSpaceTree'
+        }).Count | Should -Be 1
         @($script:_PolQueue | Where-Object Name -eq '**Del.WarningMinDiskSpaceLimitInMB').Count | Should -Be 1
         @($script:_PolQueue | Where-Object { $_.Key -like '*\AllowTenantList' -and $_.Name -eq '**DelVals.' }).Count | Should -Be 1
     }
