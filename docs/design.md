@@ -477,20 +477,24 @@ any remaining DCR validation error rather than masking it with a fixed delay.
 ### Service-family PaaS networking
 
 Standard and Automated Host Pools offer Private (default), Restricted using explicit
-service-endpoint subnets, unrestricted Public as a discouraged last resort, and Advanced,
-using established flat parameter names. Private selects one PaaS subnet
+service-endpoint subnets, and unrestricted Public as a discouraged last resort. Both entries use
+established flat parameter names. Private selects one PaaS subnet
 and one DNS subscription with namespace-specific zones. AVD routing, public access, subnet
 placement and DNS remain independent. Existing/adopted resource networking stays owner-managed.
 
 **Architectural decision:** host pools forward independent Storage/Key Vault service-endpoint
 subnet arrays to existing shared composers, rather than duplicating firewall implementation.
 Selectors and outputs are gated by actual resource ownership; adopted resources are not changed.
-Key Vault client subnet selection is required in Restricted when no IP rule supplies a client path.
+Each form requires Azure Files client subnet selection and defaults to the session-host
+subnet when eligible; additional clients may be selected. An empty selection is invalid, but the
+host-omission infobox is advisory when another subnet is selected. The Standard form automatically includes
+the session-host subnet for a new vault used by confidential VM disk encryption. Error infoboxes
+identify missing service endpoints but do not block deployment. The deployment VM
+needs an authorized Key Vault path; existing vaults are unchanged.
 The standalone Shared Services
 form accepts IP/CIDR rules, eligible Key Vault client subnets, or both in Restricted; it requires a
 subnet when no IP rule supplies a client path. Its Custom mode also permits independent endpoint
-and public-access policies. Host Pool Advanced exposes the same independent service flags and
-IP/CIDR rules in the form, initially private. The Host Pool entry
+and public-access policies. The Host Pool entry
 templates pass explicit policies and IP/subnet arrays through without preset inference.
 Shared Services' entry adapter honors nonblank parameter-file IP rules and maps Restricted
 with no client allowances to Disabled. Explicit Private/Public and legacy Auto semantics
@@ -501,8 +505,7 @@ only to newly created Key Vaults, not Backup, monitoring or AVD resources. Its e
 adapter retains the same fail-closed handling; no generic PaaS input or compatibility alias is exposed.
 Both Host Pool entry templates expose independent policies and endpoint placement directly
 and reuse existing shared module contracts; the generic `paasPublicNetworkAccess` input is removed.
-Storage and Key Vault presets export separate policies; Backup has its own Private/Public/Advanced
-choice and defaults to private regardless of the other services. Existing common
+Both forms derive Backup connectivity from the PaaS preset. Existing common
 endpoint/subnet inputs remain defaults, while per-service overrides take precedence.
 Operators can export, edit and redeploy the same Host Pool template without predeploying owners.
 Use standalone [Shared Services](../deployments/sharedServices/README.md) or

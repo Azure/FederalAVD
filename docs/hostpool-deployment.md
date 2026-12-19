@@ -29,8 +29,8 @@ Storage/Key Vault/Backup access policies, IP/subnet allowlists and endpoint/plac
 then deploy and redeploy the same template with that file. No standalone predeployment is needed
 solely for advanced networking. The form retains Private, Restricted subnet-only, and discouraged
 unrestricted Public presets.
-Restricted disables new Recovery Services vault public access without adding vault private endpoints; see
-the [Quick Start presets and Backup guidance](quick-start.md#choose-production-paas-connectivity).
+Restricted enables public access without a private endpoint for a new Recovery Services vault;
+the vault does not support IP or subnet allowlists. See the [networking reference](parameters.md#standard-host-pool-networking).
 Use the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) for a separate/shared
 resource lifecycle. For add-on-owned storage, pass its Profile and
 applicable Office account outputs in role/shard order and validate DNS and session-host access.
@@ -472,7 +472,7 @@ Run post-deployment scripts on session hosts using the `sessionHostCustomization
 
 #### Zero Trust / Security Configuration
 
-> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription. Restricted requires existing service-endpoint subnets for new Storage; Key Vault client subnets are optional, with public access disabled when none are supplied. It disables new Recovery Services vault public access without creating vault private endpoints. Public is a discouraged last resort. Restricted/Public hide private PaaS placement and DNS. For IP rules or independent service policies, edit the service-specific inputs in the exported parameter file and redeploy this same template. AVD Private Link stays independent. Secrets Key Vault controls remain in **Identity -> Credentials**. See [networking inputs](parameters.md#standard-host-pool-networking).
+> **Portal form:** Zero Trust keeps encryption separate from connectivity. Private uses one PaaS subnet and DNS subscription. For new Azure Files accounts, the service-endpoint option requires a subnet selection and defaults to the eligible session-host subnet. Keep it selected and add any other clients as needed. An empty selection is invalid; the host-omission infobox is advisory if another subnet is selected. For confidential VM encryption, the form includes the session-host subnet for a new encryption vault. Enable required service endpoints first. An existing encryption vault is unchanged and must permit deployment VM access when required. A new Backup vault has unrestricted public network access because it does not support subnet or IP allowlists. Public is a discouraged last resort. For IP rules or independent service policies, edit the exported parameters and redeploy this same template. AVD Private Link stays independent. See [networking inputs](parameters.md#standard-host-pool-networking).
 
 ```json
 {

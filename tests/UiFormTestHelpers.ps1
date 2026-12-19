@@ -168,6 +168,11 @@ function Invoke-CuiAst($Node, $Variables, $Steps, [bool] $PortalLambdaScope = $f
                 }
                 add { return ($arguments[0] + $arguments[1]) }
                 sub { return ($arguments[0] - $arguments[1]) }
+                range {
+                    $result = [System.Collections.Generic.List[object]]::new()
+                    for ($index = $arguments[0]; $index -le $arguments[1]; $index++) { $result.Add($index) }
+                    return ,$result.ToArray()
+                }
                 mul { return ($arguments[0] * $arguments[1]) }
                 div { return [long][math]::Truncate($arguments[0] / $arguments[1]) }
                 join { return ($arguments[0] -join $arguments[1]) }

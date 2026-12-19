@@ -669,17 +669,17 @@ production customer-managed encryption, create the shared encryption Key Vault t
 orchestrator or select an existing Shared Services vault. An existing Disk Encryption Set can
 still be supplied with `diskEncryptionSetResourceId` through Bicep or a parameter file.
 
-The entry uses simplified flat networking inputs and offers **Private connectivity** (default),
-**Public endpoint - restricted access**, **Unrestricted public connectivity** (not recommended),
-and **Advanced configuration** with independent service controls, initially private.
+The form offers **Private connectivity** (default), **Public endpoint with service endpoints**,
+and **Unrestricted public connectivity** (not recommended).
 Private creates new PaaS endpoints with public access
 Disabled, using one common subnet and DNS subscription. Public enables public access without
 private endpoints or allowlists; authentication is still required.
 
-Restricted requires explicit service-endpoint subnet allowlists for new Storage and Key Vaults,
-without their private endpoints. Advanced also supports IP/CIDR allowlists or mixed rules.
-Backup has a separate Private/Public/Advanced choice and defaults to private endpoints with
-public access Disabled, regardless of Storage/Key Vault connectivity.
+Restricted requires at least one Azure Files subnet for new storage and defaults to the eligible
+session-host subnet. Keep it selected; the omission warning is advisory if another subnet is
+selected. Key Vault client subnets are optional. Restricted and Public permit unrestricted Backup
+vault public access without a private endpoint. IP/CIDR rules and independent service controls
+remain available in parameter files.
 
 `storagePublicNetworkAccess` and `keyVaultPublicNetworkAccess` independently accept Disabled
 (default), EnabledWithRestrictions, or Enabled; `backupPublicNetworkAccess` accepts Disabled/Enabled.

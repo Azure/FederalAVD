@@ -142,10 +142,14 @@ The deployment uses the `sharedServices` path and parameter-file name.
   dedicated Standard PoC entry instead composes only the shared modules needed for its constrained,
   host-pool-specific, NAT-backed evaluation environment; full production forms use shared naming
   by default.
-- Both full Host Pool forms support Private, Restricted with explicit service-endpoint subnet
-  allowlists, and unrestricted Public (discouraged). Key Vault client subnets are optional;
-  Restricted with none disables new Key Vault public access. Restricted disables new Recovery Services vault public
-  access without creating vault private endpoints. See [presets and Backup guidance](quick-start.md#choose-production-paas-connectivity).
+- Both full Host Pool forms support Private, Restricted with service-endpoint subnet allowlists,
+  and unrestricted Public (discouraged). For new Azure Files accounts, each form requires
+  a subnet selection and defaults to the session-host subnet when eligible. Keep that subnet
+  selected and add other eligible clients as needed. Its omission warning is not blocking when
+  another subnet is selected. For confidential VM disk encryption, the Standard form includes the
+  host subnet for a new encryption vault. Enable required service endpoints first. Restricted enables
+  unrestricted public network access for new Backup vaults, which do not support subnet or IP
+  allowlists. See [presets and Backup guidance](parameters.md#standard-host-pool-networking).
 - For Standard or Automated Host Pools that need PaaS IP/CIDR rules or independent service policies,
   export the form's parameters and edit the entry's service-specific public-access, IP/subnet,
   endpoint and placement inputs. Deploy the same Host Pool template with that file; standalone

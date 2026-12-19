@@ -295,23 +295,30 @@ resources whose networking is managed by their owner. Their Portal forms offer:
 
 - **Private connectivity** (default): private endpoints and disabled public access, with one PaaS
   subnet and one DNS subscription. Namespace-specific DNS zones remain selectable.
-- **Public endpoint - restricted access**: explicit, separate service-endpoint subnet allowlists
-  for newly created Azure Files and Key Vaults, without their private endpoints.
+- **Public endpoint with service endpoints**: separate
+  service-endpoint subnet allowlists for newly created Azure Files and Key Vaults, without private endpoints.
 - **Unrestricted public connectivity**: enabled Storage/Key Vault public access without their private endpoints or
   network allowlists. Authentication and authorization are still required. Hidden PaaS subnet
   and DNS selections export empty strings.
-- **Advanced configuration** (`Custom`): independent Storage/Key Vault endpoint flags, public
-  modes, and IP/CIDR rules, initially private. Standard Personal backup also exposes Disk Access.
 
-Backup has its own Private (default), Public, and Advanced choice. It remains private when
-Storage/Key Vault use Restricted or Public. Recovery Services does not support IP/subnet allowlists.
+Both forms apply the PaaS choice to Backup: Private disables vault public access and
+creates an endpoint; Restricted and Public enable vault public access without an endpoint.
+Recovery Services does not support IP/subnet allowlists, so Restricted warns that the new vault
+has unrestricted public network access. Independent service settings remain available in parameter files.
 
 The host-pool entry templates expose independent public-access policies and optional IP/subnet
-allowlists. The form's Restricted preset uses two empty-default string arrays:
+allowlists. The Restricted preset uses two independent string arrays:
 `storageServiceEndpointSubnetResourceIds` and `keyVaultServiceEndpointSubnetResourceIds`.
-They forward those arrays to the existing shared composers without adding the VM/helper subnet
-or changing existing service endpoints. The Portal requires an IP/CIDR or eligible source subnet
-for each newly created service using restricted public access; it does not silently change the mode.
+For new Azure Files storage, each form requires at least one client subnet and defaults
+to the session-host subnet when it is eligible. Keep it selected and add other client subnets as
+needed. An omission infobox is advisory if another subnet is selected. For a new encryption
+vault used by confidential VM disk encryption, the Standard form automatically includes the
+session-host/deployment-VM subnet. The form displays an advisory error when that subnet
+lacks a required service endpoint. Enable the
+endpoint before deployment and validate connectivity. With no Key Vault subnet rules, ordinary
+direct access is denied; the configured trusted-services bypass remains. An existing encryption
+vault is unchanged and must already permit the deployment VM's key operations. The templates
+never enable service endpoints on existing subnets or silently change the mode.
 Hidden/stale allowlists are cleared when the resource is adopted or the preset changes. Storage accepts
 regional `Microsoft.Storage` or cross-region `Microsoft.Storage.Global`; Key Vault requires
 `Microsoft.KeyVault`.
@@ -393,9 +400,8 @@ The checkboxes retain the sandbox's checked default, matching the existing AVD D
 The published Form View schema does not declare `CheckBox.defaultValue`; verify the initial
 checked state and unchecked visibility/output behavior in the live Portal before publication.
 
-The separate Backup Private choice requests an endpoint and exports Disabled public access;
-Public exports Enabled without an endpoint, and Advanced controls both independently.
-This applies to pooled Azure Files and Personal VM vaults.
+For new pooled Azure Files and Standard Personal VM vaults, both forms derive applicable Backup
+connectivity from the PaaS preset.
 Microsoft's [workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios)
 states that Azure Files snapshot backup/restore and VM backup/disk restore do not require vault
 private endpoints; VM file-level recovery needs private connectivity when public access is
@@ -850,26 +856,28 @@ and FSLogix Storage (new Azure Files accounts) use the same ordered choices:
 | Choice | Private endpoints | Public access |
 | --- | --- | --- |
 | Private connectivity (default) | Enabled | Disabled |
-| Public endpoint - restricted access | Disabled | Enabled with restrictions for selected service-endpoint subnets |
+| Public endpoint with service endpoints / Restricted | Disabled | Enabled with restrictions for selected service-endpoint subnets |
 | Public endpoint - unrestricted access | Disabled | Enabled |
 
-Host Pool Restricted requires at least one selected eligible Storage service-endpoint subnet.
+For new Azure Files accounts, each Host Pool form requires at least one selection and defaults to the
+session-host subnet when eligible. Its required service endpoint must already be enabled; keep the
+host subnet selected, because the omission warning does not block another nonempty selection.
 Image Management, Shared Services, and FSLogix Storage instead accept IP/CIDR rules, eligible
 service-endpoint subnets, or both; a subnet is required when no IP rule supplies an allowance.
 Image Management also enforces that allowance requirement in Advanced configuration, independently
 of private endpoints. Select Disabled to turn off public access instead of leaving restricted access empty.
-Host Pool Key Vault client subnets are optional: an empty list disables new vault public access,
-while nonempty lists enable subnet-restricted access. Disabled public access without private
-endpoints remains available through Host Pool parameter files. Host Pool forms have no IP/CIDR
-grids, independent public/private switches, or Custom networking mode.
+The Standard form automatically includes the session-host subnet for a new encryption vault when
+confidential VM disk encryption is enabled; other Key Vault client subnets are optional.
+Disabled public access without private endpoints remains available through Host Pool parameter files.
+Neither Host Pool form has IP/CIDR grids, independent public/private switches, or Custom networking mode.
 The three infrastructure-owner forms expose **Advanced configuration** (`Custom`) for independent
 private endpoints and public access, retaining `storagePublicNetworkAccess` or
 `keyVaultPublicNetworkAccess` as their entry contracts.
 Image Management offers only explicit public-access modes in the form; `Auto` remains a
 parameter-file compatibility option, not a Portal choice.
 Public is available as a last resort, is not recommended, and shows a warning.
-Inactive public-access allowlists export empty arrays. Host Pool IP allowlists always export empty
-arrays; the owner forms export configured nonblank IP rules in Restricted or restricted Custom mode.
+Inactive public-access allowlists export empty arrays. Both Host Pool forms always export empty IP
+allowlists; the owner forms can export configured nonblank IP rules.
 Owner-template parameter files retain independent endpoint/public policies, including IP-only
 or mixed rules where supported. Parameter renames and default changes are documented in the
 solution-specific migration sections above. Shared Services maps explicit Restricted with no usable
