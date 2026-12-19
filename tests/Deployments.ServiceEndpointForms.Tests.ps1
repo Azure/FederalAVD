@@ -257,7 +257,7 @@ Describe 'Portal-compatible object construction' {
 Describe 'Session Host Replacer grouped networking outputs' {
     BeforeAll {
         $form = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
-        $step = $form.view.properties.steps | Where-Object name -eq infrastructure
+        $step = $form.view.properties.steps | Where-Object name -eq networking
         $sections = @{}
         foreach ($section in $step.elements) { $sections[$section.name] = $section }
         $outputs = $form.view.outputs.parameters
@@ -266,14 +266,14 @@ Describe 'Session Host Replacer grouped networking outputs' {
     It 'exports separate endpoint placement without changing outbound integration' {
         $state = @{}
         Set-ShrFormNetworking $state
-        Set-CuiValue $state "steps('infrastructure').inboundAccess.privateEndpointSubnet.id" '/app/inbound'
-        Set-CuiValue $state "steps('infrastructure').storageServiceEndpointAccess.privateEndpointSubnet.id" '/storage/inbound'
-        Set-CuiValue $state "steps('infrastructure').outboundAccess.functionAppOutboundSubnet" '/app/outbound'
+        Set-CuiValue $state "steps('networking').inboundAccess.privateEndpointSubnet.id" '/app/inbound'
+        Set-CuiValue $state "steps('networking').storageServiceEndpointAccess.privateEndpointSubnet.id" '/storage/inbound'
+        Set-CuiValue $state "steps('networking').outboundAccess.functionAppOutboundSubnet" '/app/outbound'
         $placement = Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $state
         $placement.functionApp | Should -Be '/app/inbound'
         $placement.storage | Should -Be '/storage/inbound'
         Invoke-CuiExpression $outputs.functionAppDelegatedSubnetResourceId $state | Should -Be '/app/outbound'
-        Set-CuiValue $state "steps('infrastructure').inboundAccess.enablePrivateEndpoint" $false
+        Set-CuiValue $state "steps('networking').inboundAccess.enablePrivateEndpoint" $false
         $placement = Invoke-CuiExpression $outputs.privateEndpointSubnetResourceIds $state
         $placement.functionApp | Should -Be ''
         $placement.storage | Should -Be '/storage/inbound'
@@ -283,7 +283,7 @@ Describe 'Session Host Replacer grouped networking outputs' {
         $state = @{}
         Set-ShrFormNetworking $state -StorageMode 'EnabledWithRestrictions' -AppPublic $true -AppPrivateEndpoint $false
         foreach ($family in @('storage', 'functionApp')) {
-            $sectionName = if ($family -eq 'functionApp') { 'functionAppAccess' } else { 'storageServiceEndpointAccess' }
+            $sectionName = if ($family -eq 'functionApp') { 'inboundAccess' } else { 'storageServiceEndpointAccess' }
             $section = $sections[$sectionName]
             $control = $section.elements | Where-Object name -eq "${family}ServiceEndpointSubnets"
             $control.constraints.allowedValues | Should -Match 'serviceEndpointVirtualNetworksApi'
@@ -291,11 +291,11 @@ Describe 'Session Host Replacer grouped networking outputs' {
             Invoke-CuiExpression $control.visible $state | Should -BeTrue
             Invoke-CuiExpression $control.constraints.required $state | Should -BeTrue
         }
-        Set-CuiValue $state "steps('infrastructure').functionAppAccess.enablePublicAccess" $false
-        $control = $sections.functionAppAccess.elements | Where-Object name -eq functionAppServiceEndpointSubnets
+        Set-CuiValue $state "steps('networking').enablePublicAccess" $false
+        $control = $sections.inboundAccess.elements | Where-Object name -eq functionAppServiceEndpointSubnets
         Invoke-CuiExpression $control.visible $state | Should -BeFalse
         Invoke-CuiExpression $sections.storageServiceEndpointAccess.visible $state | Should -BeTrue
-        Set-CuiValue $state "steps('infrastructure').storageServiceEndpointAccess.scenario" 'Public'
+        Set-CuiValue $state "steps('networking').storageServiceEndpointAccess.scenario" 'Public'
         $control = $sections.storageServiceEndpointAccess.elements | Where-Object name -eq storageServiceEndpointSubnets
         Invoke-CuiExpression $control.visible $state | Should -BeFalse
     }
@@ -307,12 +307,12 @@ Describe 'Session Host Replacer grouped networking outputs' {
         $cold = @{}
         Invoke-CuiExpression $api.condition $cold | Should -BeFalse
         Invoke-CuiExpression $api.request.path $cold | Should -Not -BeNullOrEmpty
-        $state = New-FormFixture 'infrastructure'
+        $state = New-FormFixture 'networking'
         Set-ShrFormNetworking $state -StorageMode 'EnabledWithRestrictions'
         Invoke-CuiExpression $api.condition $state | Should -BeTrue
         Set-ShrFormNetworking $state -StorageMode EnabledWithRestrictions -Integration $false
         Invoke-CuiExpression $api.condition $state | Should -BeFalse
-        Set-CuiValue $state "steps('infrastructure').functionAppAccess.enablePublicAccess" $true
+        Set-CuiValue $state "steps('networking').enablePublicAccess" $true
         Invoke-CuiExpression $api.condition $state | Should -BeTrue
         Invoke-CuiExpression $api.request.path $state | Should -Match '/subscriptions/test/providers/Microsoft.Network/virtualNetworks'
     }
