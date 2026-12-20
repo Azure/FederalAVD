@@ -43,8 +43,8 @@ This PowerShell script configures Windows Update policies for Azure Virtual Desk
 ### `DisableUpdates`
 
 - **Type:** Switch
-- **Description:** When specified, removes the Windows Update AU scheduled install configuration and defers, effectively disabling automatic update downloads and installations
-- **Recommendation:** Use for image-based AVD deployments where updates are applied to the master image instead
+- **Description:** Writes `NoAutoUpdate=1` for the Windows Update automatic-update policy. It does not stop, disable or remove the Windows Update service and does not block manual scans or centrally managed deployment tools. Earlier values staged by this artifact are preserved in this branch.
+- **Recommendation:** Use for image-based AVD deployments where OS servicing is intentionally performed through rebuilt images. Also validate that domain/MDM update policy does not conflict with the local value.
 
 ### `DeferQualityUpdatesPeriodInDays`
 
@@ -85,7 +85,7 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 .\Configure-WindowsUpdatePolicy.ps1
 ```
 
-### Disable Updates Completely
+### Disable Automatic Updates Through Policy
 
 ```powershell
 .\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
@@ -119,11 +119,11 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 
 ### 1. Windows Update Configuration
 
-#### Disable Updates (if DisableUpdates = "True")
+#### Disable Automatic Updates (if DisableUpdates = "True")
 
-- Disables Windows Update service
-- Prevents automatic update downloads and installations
-- Stops Windows Update system service
+- Writes the ADMX `Configure Automatic Updates` disabled-state value `NoAutoUpdate=1`
+- Leaves the Windows Update service and its manual/central-management capabilities available
+- Does not prove that domain GPO, Intune, WSUS or another servicing system cannot start updates
 
 #### Update Deferral
 

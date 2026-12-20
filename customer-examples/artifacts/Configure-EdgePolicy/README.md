@@ -50,8 +50,9 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 
 Array of owned policy names: `SmartScreenAllowListDomains`, `PopupsAllowedForUrls`,
 `SearchProvider`, `DownloadRestrictions`, `HideFirstRunExperience`,
-`NonRemovableProfileEnabled`, `HttpsUpgradesEnabled`. Default: empty.
-Resets remove selected local policy after applying other image defaults; they do not
+`NonRemovableProfileEnabled`, `HttpsUpgradesEnabled`, `ExtensionSettings`,
+`MultimediaRedirection`. Default: empty. Resets remove selected local policy after applying
+other image defaults; they do not
 erase unrelated/domain/MDM settings. `SearchProvider` removes all provider values.
 Do not pass explicit data and a reset for the same setting. Empty list data preserves
 policy; use a reset to remove the managed list.
@@ -96,7 +97,39 @@ policy; use a reset to remove the managed list.
 - **Description:** Simpler alternative to `ManagedSearchEngines` - enforces a single default search provider. Only written when `DefaultSearchProviderSearchURL` is non-empty. Do not set both this group and `ManagedSearchEngines` - see the note above.
 - **Policy Reference:** [DefaultSearchProviderSearchURL](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchprovidersearchurl), [DefaultSearchProviderName](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchprovidername), [DefaultSearchProviderKeyword](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchproviderkeyword), [DefaultSearchProviderSuggestURL](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchprovidersuggesturl)
 
-## Usage Examples
+### `ExtensionSettings`
+
+Complete Edge `ExtensionSettings` JSON. Empty preserves the existing policy; a nonempty value
+replaces the complete browser extension-management value. It is not merged with prior local,
+domain or MDM JSON. Include every managed extension that must remain enforced. Reset with
+`-ResetPolicy ExtensionSettings`.
+
+The Microsoft Multimedia Redirection (MMR) extension ID is
+`joeclbldhdmoijbaagobkhlpfjglcihd`. To force-install it, include an object with
+`installation_mode: force_installed` and Edge's update URL. MMR is currently unsupported in
+Azure Government, so do not enable it there; keep the policy for commercial-cloud images only.
+
+### `MultimediaRedirectionAllowedVideoSites`, `MultimediaRedirectionAllowedCallSites`, `MultimediaRedirectionHideAdvancedSettings`
+
+These values are written beneath
+`HKLM\Software\Policies\Microsoft\Edge\3rdparty\extensions\joeclbldhdmoijbaagobkhlpfjglcihd\policy`.
+Site lists are semicolon-delimited FQDNs, optionally followed by one path segment, as documented
+by Microsoft. Empty strings preserve prior values. `HideAdvancedSettings` is a nullable Boolean;
+`$true` writes DWORD `1`, `$false` writes `0`, and omission preserves policy. Use
+`-ResetPolicy MultimediaRedirection` to remove these three extension-specific values without
+removing the complete `ExtensionSettings` policy.
+
+### Usage Examples
+
+### Install MMR Extension for an Azure Commercial Image
+
+```powershell
+$extensionSettings = '{"joeclbldhdmoijbaagobkhlpfjglcihd":{"installation_mode":"force_installed","update_url":"https://edge.microsoft.com/extensionwebstorebase/v1/crx"}}'
+.\Configure-EdgePolicy.ps1 `
+    -ExtensionSettings $extensionSettings `
+    -MultimediaRedirectionAllowedVideoSites 'learn.microsoft.com;video.example.com' `
+    -MultimediaRedirectionHideAdvancedSettings $true
+```
 
 ### Basic Usage (Default Settings)
 

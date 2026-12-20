@@ -5,13 +5,16 @@
 Evidence: inbox `TerminalServer.admx`/English ADML and bundled
 `AdminTemplates/terminalserver-avd.admx`/`en-us/terminalserver-avd.adml`, including
 explanations, presentation labels, DWORD encodings and numeric bounds, corroborated by the
-Microsoft feature references below. All values use Computer scope at
+Microsoft feature references below. RDS values use Computer scope at
 `HKLM\Software\Policies\Microsoft\Windows NT\Terminal Services`, even for Both-scope policies.
+The non-ADMX machine inactivity setting uses Local Security Policy through secedit at
+`HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\InactivityTimeoutSecs`.
 Omitted parents preserve configuration; companion defaults apply only for explicitly enabled
-parents. `NotConfigured` removes values, not necessarily the underlying feature's default behavior.
+parents. `NotConfigured` removes RDS values, not necessarily the underlying feature's default behavior.
 
-The artifact uses Machine Registry.pol when installed ADMX exposes a setting, otherwise direct
-HKLM writes. Registry/firewall writes are immediate; policy-file writes await policy processing.
+The artifact uses Machine Registry.pol when installed ADMX exposes an RDS setting, otherwise direct
+HKLM writes. The machine inactivity security option is applied through secedit. Direct registry,
+security-policy and firewall writes are immediate; policy-file writes await policy processing.
 Missing definitions do not make unsupported builds support a feature. Elevation/SYSTEM and
 staged AVD templates are required. No runtime template download or `gpupdate` is performed.
 
@@ -47,17 +50,28 @@ path. A run with no policy parameters only installs the bundled templates. Numer
 options have defaults that apply only when their parent feature is explicitly enabled.
 Domain Group Policy and Intune can still apply settings with higher precedence.
 
+## Default posture
+
+This artifact deliberately does not select organization-wide idle, disconnection, lock, keep-alive,
+reconnection, redirection or encryption defaults. Microsoft's AVD security guidance requires those
+values to balance productivity, workload interruption, client compatibility and compliance
+requirements. The parameters are omitted until explicitly supplied. Companion values such as
+`KeepAliveIntervalMinutes=1` are used only when their parent is explicitly enabled; they are not
+applied on a no-argument run. For an organization-owned baseline, pass the approved values in the
+customization argument string and manage them like any other image contract.
+
 ## Policy areas
 
-- Session time limits and end-session behavior
-- Entra ID session-lock behavior
+- Active, idle and disconnected session limits, end-session behavior and reconnection
+- Machine inactivity lock through Local Security Policy, plus Entra ID lock handling
 - Time-zone redirection and enhanced RemoteApp shell
-- Clipboard redirection and directional content restrictions
-- Screen capture protection
-- Watermarking
-- HEVC/H.265 hardware encoding
+- Clipboard and other device/resource redirection controls
+- NLA, RDP security layer and encryption level
+- Screen capture protection and watermarking
+- H.264/AVC, H.264/AVC 444, HEVC/H.265 and GPU adapter policies
 - Connection graphics data logging
 - RDP Shortpath listener, client port range, and network paths
+- Optional monitor-count and maximum per-display resolution caps
 
 ## Parameters
 
@@ -66,9 +80,21 @@ Domain Group Policy and Intune can still apply settings with higher precedence.
 | Parameter | Default | Values |
 | --- | --- | --- |
 | `MaxIdleTime` | Omitted | `NotConfigured`, `Never`, or a duration below |
+| `MaxConnectionTime` | Omitted | `NotConfigured`, `Never`, or a duration below |
 | `MaxDisconnectionTime` | Omitted | `NotConfigured`, `Never`, or a duration below |
+| `RemoteAppLogoffTimeLimit` | Omitted | `NotConfigured` or a finite duration below |
 | `EndSessionOnLimit` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `MachineInactivityLimit` | Omitted | `Disabled` or a duration below |
 | `DisconnectOnLockMsIdentity` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `DisconnectOnLockLegacy` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `AutomaticReconnection` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `KeepAliveConnection` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `KeepAliveIntervalMinutes` | `1` | `1-999999` |
+| `MonitorLimit` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `MaxMonitorCount` | Omitted; required when enabled | `1-16` |
+| `DisplayResolutionLimit` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `MaxDisplayWidth` | Omitted; required when enabled | `640-8192` |
+| `MaxDisplayHeight` | Omitted; required when enabled | `480-8192` |
 | `TimeZoneRedirection` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 | `RemoteAppShell` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 
@@ -78,28 +104,87 @@ Timeout durations match the Windows ADMX choices: `1 Minute`, `5 Minutes`, `10 M
 these to DWORD milliseconds. `Never` explicitly writes zero; `NotConfigured` removes the value.
 No three-hour timeout or time-zone-redirection baseline is applied implicitly.
 
-All six settings target Computer policy under
+The RDS timeout, reconnection and shell entries in the table target Computer policy under
 `Software\Policies\Microsoft\Windows NT\Terminal Services` in the inbox `TerminalServer.admx`
-and matching English `TerminalServer.adml`:
+and matching English `TerminalServer.adml`. `MachineInactivityLimit` is a Local Security Policy
+setting and is covered by secedit as described below.
 
 | Parameter | Windows policy | DWORD value | Encoding |
 | --- | --- | --- | --- |
 | `MaxIdleTime` | Set time limit for active but idle Remote Desktop Services sessions | `MaxIdleTime` | Duration in milliseconds; `Never` = `0` |
+| `MaxConnectionTime` | Set time limit for active Remote Desktop Services sessions | `MaxConnectionTime` | Duration in milliseconds; `Never` = `0` |
 | `MaxDisconnectionTime` | Set time limit for disconnected sessions | `MaxDisconnectionTime` | Duration in milliseconds; `Never` = `0` |
 | `EndSessionOnLimit` | End session when time limits are reached | `fResetBroken` | Enabled = `1`; Disabled = `0` |
+| `AutomaticReconnection` | Automatic reconnection | `fDisableAutoReconnect` | Enabled = `0`; Disabled = `1` |
+| `KeepAliveConnection` | Configure keep-alive connection interval | `KeepAliveEnable` | Enabled = `1`; Disabled = `0` |
+| `KeepAliveIntervalMinutes` | Configure keep-alive connection interval | `KeepAliveInterval` | Minutes, written only while the parent is enabled |
+| `MonitorLimit` | Limit number of monitors | `MaxMonitors` | `1-16`, written only while the parent is enabled |
+| `DisplayResolutionLimit` | Limit maximum display resolution | `MaxXResolution`, `MaxYResolution` | Width `640-8192`; height `480-8192`; written together |
 | `DisconnectOnLockMsIdentity` | Disconnect remote session on lock for Microsoft identity platform authentication | `fDisconnectOnLockMicrosoftIdentity` | Enabled = `1`; Disabled = `0` |
+| `DisconnectOnLockLegacy` | Disconnect remote session on lock for legacy authentication | `fDisconnectOnLockLegacy` | Enabled = `1`; Disabled = `0` |
 | `TimeZoneRedirection` | Allow time zone redirection | `fEnableTimeZoneRedirection` | Enabled = `1`; Disabled = `0` |
 | `RemoteAppShell` | Enable enhanced shell experience for RemoteApp | `UseShellAppRuntimeRemoteApp` | Enabled = `1`; Disabled = `0` |
 
 `EndSessionOnLimit Enabled` ends sessions at the configured active/idle limit instead of
 disconnecting them. Disconnected-session limits end the disconnected session independently.
 Session termination can discard unsaved work. Computer timeout policy takes precedence over
-the corresponding User policy.
+the corresponding User policy. A finite active-session limit is disruptive by design and should
+be selected for a known operational requirement, not as a general image baseline.
 
-`DisconnectOnLockMsIdentity` applies to Microsoft identity platform authentication, not legacy
-authentication protocols. `Enabled` disconnects on lock; `Disabled` shows the remote lock screen,
-which does not provide the same passwordless and Conditional Access reevaluation experience.
-Windows 11 requires the May 2024 cumulative update or later; Windows 10 21H2+ requires the June
+`RemoteAppLogoffTimeLimit` is a legacy, non-ADMX value used by Microsoft's RDS-Templates custom
+image script. It is written directly to
+`HKLM\Software\Policies\Microsoft\Windows NT\Terminal Services` as milliseconds and removed for
+`NotConfigured`. Use it only when RemoteApp sessions require a shorter logoff timer than the
+host's general disconnected-session limit. When both values are supplied in one invocation, the
+script requires the RemoteApp value to be strictly shorter. It intentionally does not expose
+`Never`, because the legacy zero-value behavior is not documented by current Microsoft ADMX or
+Policy CSP references. Validate the actual RemoteApp-only behavior on the target Windows build.
+
+`MachineInactivityLimit` is the Local Security Policy setting **Interactive logon: Machine
+inactivity limit**. The script writes a temporary Unicode security template and applies it with
+`secedit.exe /configure /areas SECURITYPOLICY`. The managed registry value is
+`MACHINE\Software\Microsoft\Windows\CurrentVersion\Policies\System\InactivityTimeoutSecs=4,<seconds>`.
+A duration locks the inactive logon session; `Disabled` writes zero, which disables the setting.
+Omission preserves the effective local setting. This security option has no `NotConfigured` token
+in this wrapper. Security settings are retained in the local `Secedit.sdb`; removing the registry
+value alone or omitting it from a later template does not reliably remove the local policy definition,
+and prior Group Policy values can reappear or remain tattooed. Use `Disabled` when the required
+effective state is "do not lock for inactivity." Do not interpret that as the Local Security Policy
+UI being literally **Not Defined**. Domain Group Policy or MDM can override the local result.
+
+The RDS idle limit and machine inactivity limit are separate: the machine setting locks the
+session, while the RDS setting disconnects or ends it.
+
+`AutomaticReconnection` follows the ADMX's inverse encoding: Enabled is `fDisableAutoReconnect=0`
+and Disabled is `1`. `KeepAliveConnection` writes its switch and interval together; disabling or
+removing the parent also removes the local interval value. Keep-alive is not a network heartbeat,
+idle timer or AVD availability requirement. It periodically asks whether a lost client connection
+has actually become disconnected, which can prevent a stale active session from remaining on the
+server and allows a prompt disconnected-session state. AVD/Windows transport already manages
+network failures, and Microsoft does not publish an AVD-wide best-practice interval. Leave it
+unconfigured unless session-state detection needs this additional server-side check; do not set a
+one-minute value as a default merely because that is the ADMX minimum.
+
+`MonitorLimit` and `DisplayResolutionLimit` are optional caps, not enablement features. If they are
+omitted or set to `NotConfigured`, Group Policy does not impose a maximum. The session host and the
+client's negotiated display capabilities apply instead. Current supported AVD Windows MSI and
+macOS clients can use up to 16 monitors, while each display can reach 8K and the combined display
+resolution is limited to 32K subject to VM, GPU and network capacity. `Disabled` and `NotConfigured`
+are treated identically for these element-only ADMX policies: their value entries are removed.
+
+Enabling `MonitorLimit` requires an explicit `MaxMonitorCount`; enabling
+`DisplayResolutionLimit` requires both `MaxDisplayWidth` and `MaxDisplayHeight`. This prevents the
+older VHD guidance's 4-monitor/5K example from becoming an accidental default. Lower caps can reduce
+graphics bandwidth, server load and session density pressure; higher or omitted caps preserve
+multi-monitor/high-resolution scenarios.
+
+`DisconnectOnLockMsIdentity` and `DisconnectOnLockLegacy` control the two authentication families
+separately. Microsoft identity defaults to disconnect when the local policy is `NotConfigured`;
+legacy authentication defaults to the remote lock screen. `Enabled` disconnects on lock and
+`Disabled` shows the lock screen in either case. The identity-platform disconnect path supports
+passwordless reconnection and Conditional Access reevaluation. The legacy setting covers NTLM,
+CredSSP, RDSTLS, TLS and DS basic authentication. Windows 11 requires the May 2024 cumulative
+update or later; Windows 10 21H2+ requires the June
 2024 update or later; Windows Server 2022 requires the May 2024 update or later. Restart session
 hosts after applying this policy. A machine inactivity policy can lock the session before the
 RDS idle limit is reached, so validate the combined lock/disconnect behavior.
@@ -167,6 +252,42 @@ After applying the settings, refresh Group Policy and restart the session hosts,
 allowed and blocked clipboard formats in a new remote session. The installed ADMX determines
 whether the policy is visible in Group Policy Editor; writing its DWORD does not establish support.
 
+### Device and resource redirection
+
+| Parameter | Windows policy | Value name | Allowed | Blocked |
+| --- | --- | --- | ---: | ---: |
+| `DriveRedirection` | Do not allow drive redirection | `fDisableCdm` | `0` | `1` |
+| `PrinterRedirection` | Do not allow client printer redirection | `fDisableCpm` | `0` | `1` |
+| `CameraRedirection` | Do not allow video capture redirection | `fDisableCameraRedir` | `0` | `1` |
+| `AudioPlaybackRedirection` | Allow audio and video playback redirection | `fDisableCam` | `0` | `1` |
+| `AudioCaptureRedirection` | Allow audio recording redirection | `fDisableAudioCapture` | `0` | `1` |
+| `PnpDeviceRedirection` | Do not allow supported Plug and Play device redirection | `fDisablePNPRedir` | `0` | `1` |
+| `ComPortRedirection` | Do not allow COM port redirection | `fDisableCcm` | `0` | `1` |
+| `LptPortRedirection` | Do not allow LPT port redirection | `fDisableLPT` | `0` | `1` |
+| `SmartCardRedirection` | Do not allow smart card device redirection | `fEnableSmartCard` | `1` | `0` |
+
+Every parameter accepts `Allowed`, `Blocked` or `NotConfigured`. `Allowed` means the local
+session-host policy does not block the corresponding host-pool/client setting; it does not force
+an AVD DS property on. The most restrictive host-pool, client, Local Group Policy, domain Group
+Policy or MDM setting wins. In particular, camera and microphone DS properties remain separate
+from Teams media optimization. `SmartCardRedirection` uses the inverse ADMX encoding shown above.
+
+`AudioPlaybackQuality` maps the **Limit audio playback quality** policy to `AllowedAudioQualityMode`:
+`Dynamic=1`, `Medium=3`, `High=7`. `NotConfigured` removes the local value. It limits the maximum
+quality; host-pool/client requirements and available bandwidth can still select lower quality.
+
+### RDP security
+
+| Parameter | Windows policy | Value name | Encoding |
+| --- | --- | --- | --- |
+| `NetworkLevelAuthentication` | Require user authentication by using NLA | `UserAuthentication` | Enabled = `1`; Disabled = `0` |
+| `RdpSecurityLayer` | Require a specific security layer for RDP connections | `SecurityLayer` | `Rdp=0`; `Negotiate=1`; `Tls=2` |
+| `RdpEncryptionLevel` | Set client connection encryption level | `MinEncryptionLevel` | `Low=1`; `ClientCompatible=2`; `High=3` |
+
+These controls are omitted by default. Requiring TLS/NLA or high encryption can reject legacy or
+incorrectly configured direct-RDP clients. AVD uses a managed reverse-connect path; review direct
+administrative access and applicable client prerequisites before enforcing these policies.
+
 ### Security and graphics
 
 | Parameter | Default | Values or range |
@@ -179,6 +300,9 @@ whether the policy is visible in Group Policy Editor; writing its DWORD does not
 | `WatermarkingHeightFactor` | `180` | `100-1000` |
 | `WatermarkingContent` | `ConnectionId` | `ConnectionId`, `DeviceId` |
 | `HevcHardwareEncoding` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `H264HardwareEncoding` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `Avc444Mode` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
+| `HardwareGraphicsAdapter` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 | `GraphicsDataLogging` | Omitted | `NotConfigured`, `Enabled`, `Disabled` |
 
 Screen capture protection can block connections from unsupported clients. Watermarking requires a
@@ -187,7 +311,11 @@ is intended for personal host pools with Entra joined or hybrid joined session h
 
 HEVC hardware encoding is only appropriate for supported GPU session hosts and compatible Windows
 clients. It requires a desktop application group, is not supported for RemoteApp, and can't be
-used with multimedia redirection. Do not enable `HevcHardwareEncoding` on an image containing the
+used with multimedia redirection. `H264HardwareEncoding` maps
+`AVCHardwareEncodePreferred`; `Avc444Mode` maps `AVC444ModePreferred`; and
+`HardwareGraphicsAdapter` maps `bEnumerateHWBeforeSW`. All three use Enabled=`1`, Disabled=`0`.
+None of them installs GPU drivers or proves that a client selected the configured codec. Do not
+enable `HevcHardwareEncoding` on an image containing the
 `Microsoft-AVD-Multimedia-Redirection` artifact.
 
 ### RDP Shortpath
@@ -245,7 +373,9 @@ from the other enabled/disabled policies in this artifact, which use DWORD `1` a
 ```powershell
 ./Configure-AVDSessionHostPolicy.ps1 `
     -MaxIdleTime '1 Hour' `
+    -MaxConnectionTime '12 Hours' `
     -MaxDisconnectionTime '3 Hours' `
+    -MachineInactivityLimit '15 Minutes' `
     -EndSessionOnLimit Enabled `
     -TimeZoneRedirection Enabled
 ```
@@ -320,6 +450,46 @@ For multiple source subnets, pass a PowerShell string array to `ManagedShortpath
     -ShortpathClientPortCount 1000
 ```
 
+## Microsoft VHD Image Guidance
+
+The Microsoft [Prepare and customize a VHD image of Azure Virtual Desktop](https://learn.microsoft.com/azure/virtual-desktop/set-up-customize-master-image)
+article is not a single policy baseline. FederalAVD distributes its relevant recommendations to
+the owning components:
+
+| Microsoft article area | FederalAVD coverage |
+| --- | --- |
+| FSLogix profile container | Image Build, host-pool initialization and the dedicated FSLogix configuration path |
+| Defender FSLogix VHD/VHDX exclusions | Required customer/security-management configuration; not implemented or owned by this AVD policy artifact |
+| Disable automatic updates in an image-based deployment | `Configure-WindowsUpdatePolicy` |
+| Time-zone redirection | `TimeZoneRedirection` in this artifact |
+| Disable Storage Sense | Intentionally different: Full image optimization enables and configures Storage Sense so cloud content dehydration can reduce FSLogix container consumption; see the Image Build script README |
+| Telemetry required for diagnostics | Image Build optimization's `AllowTelemetry` policy |
+| 5K monitor/resolution registry values | Available as optional ADMX-managed `MonitorLimit` and `DisplayResolutionLimit` caps in this artifact; omitted by default because they restrict current client capabilities |
+| Start layout, language/FOD and other application installation | Separate image/custom artifact concerns, not AVD session policy |
+
+## Azure RDS-Templates Script Review
+
+The linked `Azure/RDS-Templates/Scripts` content mixes legacy RDS deployment orchestration with
+older AVD image customizers. FederalAVD uses the following ownership decisions:
+
+| Upstream script | FederalAVD assessment |
+| --- | --- |
+| `ConfigureSessionTimeoutsV2.ps1` | Active, idle, disconnected and end-on-limit settings are covered here. `RemoteAppLogoffTimeLimit` is supported as a legacy, non-ADMX direct-registry option only when a finite RemoteApp-specific limit is deliberately shorter than the general disconnected-session limit. |
+| `ScreenCaptureProtection.ps1` | Covered here with ClientOnly, ClientAndServer, Disabled and removal semantics. The upstream file uses version-dependent registry names; this artifact validates the installed ADMX mapping. |
+| `RDPShortpath.ps1` | Covered here through current AVD ADMX names, managed/public path controls, a source-scoped firewall rule and removal semantics. The older `SYSTEM\...\WinStations` form is not copied forward. |
+| `TimezoneRedirection.ps1` | Covered by `TimeZoneRedirection`. |
+| `ConfigureOfficeApps.ps1` | Owned by the Office image-build path and Office policy artifact; not duplicated as session policy. |
+| `FSLogix.ps1` and `FSLogixKerberos.ps1` | Owned by Image Build and host-pool initialization, where profile locations, identity mode and storage configuration are already available. |
+| `DisableStorageSense.ps1` | Intentionally not adopted. FederalAVD's full optimization profile enables and configures Storage Sense for OneDrive dehydration before FSLogix compaction. |
+| `RemoveAppxPackages.ps1` | Owned by the BuiltIn UWP Apps artifact and Image Build removal inputs. |
+| `installLanguagePacks.ps1` and `setDefaultLang.ps1` | Legacy, hard-coded language/ISO handling; retain as separate image-language/FOD work, not session-host policy. |
+| Legacy VM, certificate, SQL and RDS gateway/broker scripts | Inapplicable to Azure Virtual Desktop's managed control plane and FederalAVD deployment architecture. |
+
+The optional maximum-monitor and maximum-resolution controls use current inbox ADMX value names
+instead of the article's older direct `WinStations` writes. They can reduce bandwidth and GPU load,
+but also cap otherwise supported multi-monitor workflows, so they remain opt-in rather than image-wide
+defaults.
+
 ## Policy processing
 
 For settings covered by the installed ADMX, the script writes machine settings to
@@ -345,6 +515,8 @@ Logs are written to `C:\Windows\Logs\Configure-AVDSessionHostPolicy-<timestamp>.
 
 - [Azure Virtual Desktop administrative template](https://learn.microsoft.com/azure/virtual-desktop/administrative-template)
 - [Windows Remote Desktop Services policy mappings](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-terminalserver)
+- [Machine inactivity limit security option](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions#interactivelogon_machineinactivitylimit)
+- [Microsoft RDS-Templates session-timeout customizer](https://github.com/Azure/RDS-Templates/blob/master/Scripts/CustomImageTemplateScripts/ConfigureSessionTimeoutsV2.ps1)
 - [Session-lock behavior and prerequisites](https://learn.microsoft.com/azure/virtual-desktop/configure-session-lock-behavior)
 - [Enhanced RemoteApp shell and OneDrive prerequisites](https://learn.microsoft.com/azure/virtual-desktop/onedrive-remoteapp)
 - [Clipboard redirection](https://learn.microsoft.com/azure/virtual-desktop/redirection-configure-clipboard)

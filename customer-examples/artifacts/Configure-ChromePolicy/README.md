@@ -49,7 +49,8 @@ Chrome's registry root and policy names.
 ### `ResetPolicy`
 
 Array of owned policy names: `SafeBrowsingAllowlistDomains`, `PopupsAllowedForUrls`,
-`SearchProvider`, `DownloadRestrictions`. Default: empty. Removes selected local policy
+`SearchProvider`, `DownloadRestrictions`, `ExtensionSettings`, `MultimediaRedirection`.
+Default: empty. Removes selected local policy
 after applying other image defaults. `SearchProvider` removes the five managed provider
 values. Explicit data and a reset for the same setting cannot be combined. Unrelated,
 domain and MDM policies are not removed. Empty arrays preserve existing managed lists.
@@ -85,7 +86,35 @@ domain and MDM policies are not removed. Empty arrays preserve existing managed 
   These are only written when `DefaultSearchProviderSearchURL` is non-empty.
 - **Policy Reference:** [DefaultSearchProviderSearchURL](https://chromeenterprise.google/policies/?policy=DefaultSearchProviderSearchURL)
 
+### `ExtensionSettings`
+
+Complete Chrome extension-management JSON. Empty preserves policy; a nonempty value replaces
+the complete value and is not merged with other browser-management sources. Include all required
+extensions. Reset it with `-ResetPolicy ExtensionSettings`.
+
+For AVD multimedia redirection, Chrome's extension ID is
+`lfmemoeeciijgkjkgbgikoonlkabmlno`. Configure `installation_mode: force_installed` and the
+Chrome update URL. MMR is unsupported in Azure Government, so use this only for supported
+commercial-cloud deployments and clients.
+
+### `MultimediaRedirectionAllowedVideoSites`, `MultimediaRedirectionAllowedCallSites`, `MultimediaRedirectionHideAdvancedSettings`
+
+These optional values are written under the MMR extension's `3rdparty\extensions` policy key.
+Site lists are semicolon-delimited FQDNs. `HideAdvancedSettings` accepts a nullable Boolean.
+Omitted/empty values preserve existing policy. `-ResetPolicy MultimediaRedirection` removes the
+three extension-specific values while leaving `ExtensionSettings` intact.
+
 ## Usage Examples
+
+### Install MMR Extension for an Azure Commercial Image
+
+```powershell
+$extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"force_installed","update_url":"https://clients2.google.com/service/update2/crx"}}'
+.\Configure-ChromePolicy.ps1 `
+    -ExtensionSettings $extensionSettings `
+    -MultimediaRedirectionAllowedCallSites 'calls.example.com' `
+    -MultimediaRedirectionHideAdvancedSettings $true
+```
 
 ### Basic Usage (Default Settings)
 

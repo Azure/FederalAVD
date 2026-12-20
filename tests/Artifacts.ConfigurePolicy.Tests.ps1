@@ -466,11 +466,17 @@ Describe 'AVD administrative template routing' {
 
     It 'sets and explicitly removes <Parameter> without changing omitted policies' -TestCases @(
         @{ Parameter = 'MaxIdleTime'; Setting = '1 Hour'; Name = 'MaxIdleTime'; Data = 3600000 },
+        @{ Parameter = 'MaxConnectionTime'; Setting = '2 Hours'; Name = 'MaxConnectionTime'; Data = 7200000 },
         @{ Parameter = 'MaxDisconnectionTime'; Setting = '3 Hours'; Name = 'MaxDisconnectionTime'; Data = 10800000 },
         @{ Parameter = 'EndSessionOnLimit'; Setting = 'Enabled'; Name = 'fResetBroken'; Data = 1 },
         @{ Parameter = 'DisconnectOnLockMsIdentity'; Setting = 'Disabled'; Name = 'fDisconnectOnLockMicrosoftIdentity'; Data = 0 },
+        @{ Parameter = 'DisconnectOnLockLegacy'; Setting = 'Enabled'; Name = 'fDisconnectOnLockLegacy'; Data = 1 },
         @{ Parameter = 'TimeZoneRedirection'; Setting = 'Enabled'; Name = 'fEnableTimeZoneRedirection'; Data = 1 },
-        @{ Parameter = 'RemoteAppShell'; Setting = 'Enabled'; Name = 'UseShellAppRuntimeRemoteApp'; Data = 1 }
+        @{ Parameter = 'RemoteAppShell'; Setting = 'Enabled'; Name = 'UseShellAppRuntimeRemoteApp'; Data = 1 },
+        @{ Parameter = 'NetworkLevelAuthentication'; Setting = 'Enabled'; Name = 'UserAuthentication'; Data = 1 },
+        @{ Parameter = 'H264HardwareEncoding'; Setting = 'Enabled'; Name = 'AVCHardwareEncodePreferred'; Data = 1 },
+        @{ Parameter = 'Avc444Mode'; Setting = 'Enabled'; Name = 'AVC444ModePreferred'; Data = 1 },
+        @{ Parameter = 'HardwareGraphicsAdapter'; Setting = 'Enabled'; Name = 'bEnumerateHWBeforeSW'; Data = 1 }
     ) {
         param($Parameter, $Setting, $Name, $Data)
         $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services"><elements><enum valueName="{0}"><item><value><decimal value="{1}" /></value></item></enum></elements></policy></policies></policyDefinitions>' -f $Name, $Data
@@ -509,6 +515,125 @@ Describe 'AVD administrative template routing' {
         Get-SessionTimeoutValue -State 'Never' | Should -Be 0
         Get-SessionTimeoutValue -State 'NotConfigured' | Should -BeNullOrEmpty
         Get-SessionTimeoutValue -State '5 Days' | Should -Be 432000000
+    }
+
+    It 'writes and removes RemoteAppLogoffTimeLimit as a non-ADMX direct registry value' {
+        $groupPolicyPath = Join-Path $TestDrive 'RemoteAppLogoffGroupPolicy'
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -RemoteAppLogoffTimeLimit '1 Hour'
+            Should -Invoke New-ItemProperty -Times 1 -Exactly -ParameterFilter {
+                $LiteralPath -eq 'HKLM:\Software\Policies\Microsoft\Windows NT\Terminal Services' -and
+                $Name -eq 'RemoteAppLogoffTimeLimit' -and $Value -eq 3600000 -and $PropertyType -eq 'DWord'
+            }
+            Test-Path -LiteralPath (Join-Path $groupPolicyPath 'Machine/Registry.pol') | Should -BeFalse
+            Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
+            Mock Get-ItemProperty { [pscustomobject]@{ RemoteAppLogoffTimeLimit = 3600000 } }
+            & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot $groupPolicyPath -RemoteAppLogoffTimeLimit NotConfigured
+            Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter {
+                $LiteralPath -eq 'HKLM:\Software\Policies\Microsoft\Windows NT\Terminal Services' -and
+                $Name -eq 'RemoteAppLogoffTimeLimit'
+            }
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'requires RemoteAppLogoffTimeLimit to be shorter than an explicit disconnected timeout' {
+        $previousSuppressFileLog = $env:SUPPRESS_FILELOG
+        try {
+            $env:SUPPRESS_FILELOG = '1'
+            {
+                & $artifactPath -PolicyDefinitionsRoot $PolicyDefinitionsRoot -GroupPolicyRoot (Join-Path $TestDrive 'InvalidRemoteAppTimeout') `
+                    -MaxDisconnectionTime '3 Hours' -RemoteAppLogoffTimeLimit '3 Hours'
+            } | Should -Throw '*must be shorter*'
+        }
+        finally {
+            $env:SUPPRESS_FILELOG = $previousSuppressFileLog
+        }
+    }
+
+    It 'configures machine inactivity through secedit in seconds' {
+        $temporaryRoot = Join-Path $TestDrive 'SecurityPolicy'
+        $script:SecurityInfContent = $null
+        Mock Start-Process {
+            $argumentText = $ArgumentList -join ' '
+            $match = [regex]::Match($argumentText, '/cfg\s+"([^"]+\.inf)"')
+            if (-not $match.Success) { throw 'Missing secedit INF path.' }
+            $script:SecurityInfContent = Get-Content -LiteralPath $match.Groups[1].Value -Raw
+            [pscustomobject]@{ ExitCode = 0 }
+        }
+        Set-MachineInactivityLimitPolicy -State '15 Minutes' -TemporaryRoot $temporaryRoot
+        $script:SecurityInfContent | Should -Match 'InactivityTimeoutSecs=4,900'
+        Should -Invoke Start-Process -Exactly -Times 1 -ParameterFilter {
+            $FilePath -eq 'secedit.exe' -and $ArgumentList -like '* /areas SECURITYPOLICY *'
+        }
+    }
+
+    It 'maps <Parameter> redirection to the installed ADMX encoding' -TestCases @(
+        @{ Parameter = 'DriveRedirection'; Name = 'fDisableCdm'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'PrinterRedirection'; Name = 'fDisableCpm'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'CameraRedirection'; Name = 'fDisableCameraRedir'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'AudioPlaybackRedirection'; Name = 'fDisableCam'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'AudioCaptureRedirection'; Name = 'fDisableAudioCapture'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'PnpDeviceRedirection'; Name = 'fDisablePNPRedir'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'ComPortRedirection'; Name = 'fDisableCcm'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'LptPortRedirection'; Name = 'fDisableLPT'; State = 'Blocked'; Data = 1 },
+        @{ Parameter = 'SmartCardRedirection'; Name = 'fEnableSmartCard'; State = 'Blocked'; Data = 0 }
+    ) {
+        param($Parameter, $Name, $State, $Data)
+        $template = '<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services" valueName="{0}"><enabledValue><decimal value="1" /></enabledValue><disabledValue><decimal value="0" /></disabledValue></policy></policies></policyDefinitions>' -f $Name
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'TerminalServer.admx') -Value $template
+        (Get-Command -Name $artifactPath).Parameters.ContainsKey($Parameter) | Should -BeTrue
+        $script:SupportedPolicyValues = Get-SupportedPolicyValues
+        $script:SupportedPolicyValues.ContainsKey($Name) | Should -BeTrue
+        Set-PolicyDwordEntry -Entries $entries -Name $Name -Value ([uint32]$Data)
+        $entries.Count | Should -Be 1
+        $entries[0].Name | Should -Be $Name
+        [BitConverter]::ToUInt32($entries[0].Data, 0) | Should -Be $Data
+    }
+
+    It 'requires an explicit monitor count when enabling the monitor limit' {
+        { & $artifactPath -MonitorLimit Enabled } | Should -Throw '*MaxMonitorCount is required*'
+    }
+
+    It 'requires width and height when enabling the display resolution limit' {
+        { & $artifactPath -DisplayResolutionLimit Enabled -MaxDisplayWidth 5120 } | Should -Throw '*MaxDisplayWidth and MaxDisplayHeight are both required*'
+    }
+
+    It 'writes and removes the ADMX monitor limit policy' {
+        $template = @'
+<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services"><elements><decimal valueName="MaxMonitors" minValue="1" maxValue="16" /></elements></policy></policies></policyDefinitions>
+'@
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'TerminalServer.admx') -Value $template
+        $script:SupportedPolicyValues = Get-SupportedPolicyValues
+        $script:SupportedPolicyValues.ContainsKey('MaxMonitors') | Should -BeTrue
+        Set-PolicyDwordEntry -Entries $entries -Name MaxMonitors -Value 6
+        $entries.Count | Should -Be 1
+        [BitConverter]::ToUInt32($entries[0].Data, 0) | Should -Be 6
+        Set-PolicyDwordEntry -Entries $entries -Name MaxMonitors -Value $null
+        @($entries | Where-Object Name -eq 'MaxMonitors').Count | Should -Be 0
+        @($entries | Where-Object Name -eq '**Del.MaxMonitors').Count | Should -Be 1
+    }
+
+    It 'writes and removes maximum display width and height together' {
+        $template = @'
+<policyDefinitions><policies><policy class="Machine" key="Software\Policies\Microsoft\Windows NT\Terminal Services"><elements><decimal valueName="MaxXResolution" minValue="640" maxValue="8192" /><decimal valueName="MaxYResolution" minValue="480" maxValue="8192" /></elements></policy></policies></policyDefinitions>
+'@
+        Set-Content -LiteralPath (Join-Path $PolicyDefinitionsRoot 'TerminalServer.admx') -Value $template
+        $script:SupportedPolicyValues = Get-SupportedPolicyValues
+        $script:SupportedPolicyValues.ContainsKey('MaxXResolution') | Should -BeTrue
+        $script:SupportedPolicyValues.ContainsKey('MaxYResolution') | Should -BeTrue
+        Set-PolicyDwordEntry -Entries $entries -Name MaxXResolution -Value 5120
+        Set-PolicyDwordEntry -Entries $entries -Name MaxYResolution -Value 2880
+        [BitConverter]::ToUInt32((@($entries | Where-Object Name -eq 'MaxXResolution')[0]).Data, 0) | Should -Be 5120
+        [BitConverter]::ToUInt32((@($entries | Where-Object Name -eq 'MaxYResolution')[0]).Data, 0) | Should -Be 2880
+        Set-PolicyDwordEntry -Entries $entries -Name MaxXResolution -Value $null
+        Set-PolicyDwordEntry -Entries $entries -Name MaxYResolution -Value $null
+        @($entries | Where-Object Name -eq '**Del.MaxXResolution').Count | Should -Be 1
+        @($entries | Where-Object Name -eq '**Del.MaxYResolution').Count | Should -Be 1
     }
 
     It 'uses the default Shortpath port and Any source only when the listener is enabled' {
@@ -1111,6 +1236,21 @@ Describe 'Configure artifact policy regressions' {
             Assert-PolicyDword 'DeveloperToolsAvailability' 2 $key -Direct:(-not $AdmxImported)
         }
 
+        It 'writes optional MMR extension policy without changing it by default' {
+            $ExtensionSettings = '{"*":{"installation_mode":"blocked"}}'
+            $MultimediaRedirectionAllowedVideoSites = 'learn.microsoft.com;video.example.mil'
+            $MultimediaRedirectionAllowedCallSites = 'calls.example.mil'
+            $MultimediaRedirectionHideAdvancedSettings = $true
+            if (-not $AdmxImported) { Mock New-Item {} }
+            . $edgeBlock
+            $key = if ($AdmxImported) { 'Software\Policies\Microsoft\Edge' } else { 'HKLM:\Software\Policies\Microsoft\Edge' }
+            $mmrKey = if ($AdmxImported) { "$key\3rdparty\extensions\joeclbldhdmoijbaagobkhlpfjglcihd\policy" } else { "$key\3rdparty\extensions\joeclbldhdmoijbaagobkhlpfjglcihd\policy" }
+            $writes = @(@($script:PolicyWrites) + @($script:DirectWrites))
+            @($writes | Where-Object { $_.RegistryKeyPath -eq $key -and $_.RegistryValue -eq 'ExtensionSettings' -and $_.RegistryData -eq $ExtensionSettings }).Count | Should -Be 1
+            @($writes | Where-Object { $_.RegistryKeyPath -eq $mmrKey -and $_.RegistryValue -eq 'AllowedVideoRedirectionSites' }).Count | Should -Be 1
+            @($writes | Where-Object { $_.RegistryKeyPath -eq $mmrKey -and $_.RegistryValue -eq 'HideAdvancedSettings' -and $_.RegistryData -eq 1 }).Count | Should -Be 1
+        }
+
         It 'disables HTTPS upgrades using the supported policy and preserves adjacent settings' {
             . $edgeBlock
             $key = if ($AdmxImported) { 'Software\Policies\Microsoft\Edge' } else { 'HKLM:\Software\Policies\Microsoft\Edge' }
@@ -1165,6 +1305,20 @@ Describe 'Configure artifact policy regressions' {
             } else {
                 Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'DeveloperToolsAvailability' }
             }
+        }
+        It 'writes optional MMR extension policy without changing it by default' {
+            $ExtensionSettings = '{"*":{"installation_mode":"blocked"}}'
+            $MultimediaRedirectionAllowedVideoSites = 'learn.microsoft.com;video.example.mil'
+            $MultimediaRedirectionAllowedCallSites = 'calls.example.mil'
+            $MultimediaRedirectionHideAdvancedSettings = $true
+            if (-not $AdmxImported) { Mock New-Item {} }
+            . $chromeBlock
+            $key = if ($AdmxImported) { $chromeKeyPath } else { "HKLM:\$chromeKeyPath" }
+            $mmrKey = "$key\3rdparty\extensions\lfmemoeeciijgkjkgbgikoonlkabmlno\policy"
+            $writes = @(@($script:PolicyWrites) + @($script:DirectWrites))
+            @($writes | Where-Object { $_.RegistryKeyPath -eq $key -and $_.RegistryValue -eq 'ExtensionSettings' -and $_.RegistryData -eq $ExtensionSettings }).Count | Should -Be 1
+            @($writes | Where-Object { $_.RegistryKeyPath -eq $mmrKey -and $_.RegistryValue -eq 'AllowedVideoRedirectionSites' }).Count | Should -Be 1
+            @($writes | Where-Object { $_.RegistryKeyPath -eq $mmrKey -and $_.RegistryValue -eq 'HideAdvancedSettings' -and $_.RegistryData -eq 1 }).Count | Should -Be 1
         }
         It 'resets the requested list' {
             $DeveloperTools = 'Unchanged'

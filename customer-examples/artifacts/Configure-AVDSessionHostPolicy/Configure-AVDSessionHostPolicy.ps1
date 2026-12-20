@@ -5,8 +5,9 @@
 .DESCRIPTION
     Copies the bundled Azure Virtual Desktop administrative templates and English resources. Settings
     supported by installed machine ADMX definitions are written to Registry.pol; other
-    settings are written directly to HKLM.
-    Explicit NotConfigured settings are removed through the selected configuration path.
+    settings are written directly to HKLM. Machine inactivity uses Local Security Policy through secedit.
+    Explicit NotConfigured settings are removed through the selected configuration path, except the
+    non-ADMX inactivity security option, which accepts Disabled or an explicit duration.
     Omitted policy parameters leave existing settings untouched.
     Enabling the managed Shortpath listener also configures its local UDP firewall rule.
 
@@ -26,12 +27,25 @@
     Writes MaxIdleTime as REG_DWORD milliseconds; Never=0, NotConfigured removes it.
     Omitted: unchanged. EndSessionOnLimit controls disconnect versus sign-out at the
     limit. Sign-out can lose unsaved work; this is not a screen-lock timeout.
+.PARAMETER MaxConnectionTime
+    'Set time limit for active Remote Desktop Services sessions'. Same accepted time
+    labels as MaxIdleTime, including Never and NotConfigured. Writes MaxConnectionTime
+    as REG_DWORD milliseconds; Never=0, NotConfigured removes it, omitted leaves it
+    unchanged. A finite limit ends the active session behavior at the limit and uses
+    EndSessionOnLimit to determine whether Windows disconnects or signs out the user.
 .PARAMETER MaxDisconnectionTime
     'Set time limit for disconnected sessions'. Same accepted time labels as MaxIdleTime,
     including Never and NotConfigured. Writes MaxDisconnectionTime as REG_DWORD
     milliseconds; Never=0, NotConfigured removes it, omitted leaves it unchanged.
     A finite limit ends a disconnected session and its running applications, not just
     its network connection. Console sessions are outside these RDS session limits.
+.PARAMETER RemoteAppLogoffTimeLimit
+    Legacy non-ADMX RemoteApp session logoff timer from the Microsoft RDS-Templates
+    customization. Same duration labels as MaxIdleTime, plus NotConfigured. Values
+    are written as REG_DWORD milliseconds directly to HKLM; NotConfigured removes
+    the value. Use only to select a RemoteApp-specific timer shorter than
+    MaxDisconnectionTime. Never is not exposed because its legacy meaning is not
+    documented in current Microsoft ADMX or Policy CSP references.
 .PARAMETER EndSessionOnLimit
     'End session when time limits are reached'. Enabled writes fResetBroken=1, Disabled
     writes 0, NotConfigured removes it; omitted leaves it unchanged. Enabled signs out
@@ -43,7 +57,12 @@
     removes it; omitted unchanged. Applies only to Microsoft identity platform
     authentication, not legacy CredSSP/NTLM/TLS authentication. Enabled disconnects
     on lock so reconnection can authenticate again; Disabled shows the remote lock
-    screen. The ADML describes disconnect as the native unconfigured behavior.
+    screen. NotConfigured uses the Microsoft identity default: disconnect on lock.
+.PARAMETER DisconnectOnLockLegacy
+    'Disconnect remote session on lock for legacy authentication'. Enabled writes
+    fDisconnectOnLockLegacy=1, Disabled=0, NotConfigured removes it; omitted unchanged.
+    Applies to legacy authentication such as NTLM, CredSSP, RDSTLS and TLS. Enabled
+    disconnects; Disabled or NotConfigured uses the legacy default remote lock screen.
 .PARAMETER TimeZoneRedirection
     'Allow time zone redirection'. Enabled writes fEnableTimeZoneRedirection=1,
     Disabled=0, NotConfigured removes it; omitted unchanged. Uses the capable client's
@@ -53,6 +72,38 @@
     UseShellAppRuntimeRemoteApp=1, Disabled=0, NotConfigured removes it; omitted unchanged.
     Supports Run/RunOnce and file associations in RemoteApp, not desktop sessions.
     The current ADML describes enhanced behavior when unconfigured on supported builds.
+.PARAMETER MachineInactivityLimit
+    Interactive logon machine inactivity limit. Accepts Disabled or the same duration labels
+    as the session timeouts, through 5 Days. Configured through Local Security Policy with
+    secedit; Disabled writes zero seconds. Omitted leaves security policy unchanged.
+.PARAMETER AutomaticReconnection
+    'Automatic reconnection'. Enabled writes fDisableAutoReconnect=0; Disabled writes 1;
+    NotConfigured removes it. Omitted leaves it unchanged.
+.PARAMETER KeepAliveConnection
+    'Configure keep-alive connection interval'. Enabled writes KeepAliveEnable=1 and the
+    companion interval; Disabled writes 0 and removes the interval; NotConfigured removes
+    both. Omitted leaves both unchanged.
+.PARAMETER KeepAliveIntervalMinutes
+    Keep-alive interval in minutes, 1..999999; default 1. Explicit use requires
+    KeepAliveConnection Enabled in the same invocation. This periodically checks
+    whether a lost client connection should become a disconnected server session;
+    it does not send an application/network keepalive or set AVD idle time.
+.PARAMETER MonitorLimit
+    'Limit number of monitors' ADMX policy. Enabled writes MaxMonitors using
+    MaxMonitorCount; NotConfigured removes it. Disabled is equivalent to removal
+    for this element-only policy and is accepted for the common tri-state contract.
+.PARAMETER MaxMonitorCount
+    Monitor count 1..16. Required when MonitorLimit is Enabled and invalid otherwise.
+    Current supported Windows/macOS AVD clients can negotiate up to 16.
+.PARAMETER DisplayResolutionLimit
+    'Limit maximum display resolution' ADMX policy. Enabled writes MaxXResolution
+    and MaxYResolution; NotConfigured/Disabled removes both.
+.PARAMETER MaxDisplayWidth
+    Maximum per-monitor width in pixels, 640..8192. Required with MaxDisplayHeight
+    when DisplayResolutionLimit is Enabled and invalid otherwise.
+.PARAMETER MaxDisplayHeight
+    Maximum per-monitor height in pixels, 480..8192. Required with MaxDisplayWidth
+    when DisplayResolutionLimit is Enabled and invalid otherwise.
 
 .PARAMETER ServerToClientClipboard
     'Restrict clipboard transfer from server to client', Computer scope in this wrapper.
@@ -70,6 +121,39 @@
     NotConfigured removes CSClipLevel, not block clipboard redirection.
     Omission preserves this directional value. Other clipboard/drive restrictions
     still apply; permitting a direction here cannot override a more restrictive policy.
+.PARAMETER DriveRedirection
+    Allow or block client drive redirection. Allowed writes fDisableCdm=0, Blocked=1,
+    NotConfigured removes it. Host-pool DS properties and client policy can remain stricter.
+.PARAMETER PrinterRedirection
+    Allow or block client printer redirection. Allowed writes fDisableCpm=0, Blocked=1.
+.PARAMETER CameraRedirection
+    Allow or block video capture redirection. Allowed writes fDisableCameraRedir=0,
+    Blocked=1. Teams media optimization is controlled separately.
+.PARAMETER AudioPlaybackRedirection
+    Allow or block audio/video playback redirection. Allowed writes fDisableCam=0,
+    Blocked=1. Host-pool audio mode must also permit the desired direction.
+.PARAMETER AudioCaptureRedirection
+    Allow or block microphone/audio capture redirection. Allowed writes
+    fDisableAudioCapture=0, Blocked=1. Teams media optimization can work independently.
+.PARAMETER PnpDeviceRedirection
+    Allow or block supported Plug and Play and RemoteFX USB redirection. Allowed writes
+    fDisablePNPRedir=0, Blocked=1. Does not enable an opaque USB device list.
+.PARAMETER ComPortRedirection
+    Allow or block COM port redirection. Allowed writes fDisableCcm=0, Blocked=1.
+.PARAMETER LptPortRedirection
+    Allow or block LPT port redirection. Allowed writes fDisableLPT=0, Blocked=1.
+.PARAMETER SmartCardRedirection
+    Allow or block smart-card redirection. Allowed writes fEnableSmartCard=1,
+    Blocked=0. This inverse encoding is defined by the installed TerminalServer ADMX.
+.PARAMETER AudioPlaybackQuality
+    Maximum audio quality: Dynamic=1, Medium=3, High=7, or NotConfigured.
+.PARAMETER NetworkLevelAuthentication
+    Require Network Level Authentication. Enabled writes UserAuthentication=1,
+    Disabled=0, NotConfigured removes it.
+.PARAMETER RdpSecurityLayer
+    Required RDP security layer: Rdp=0, Negotiate=1, Tls=2, or NotConfigured.
+.PARAMETER RdpEncryptionLevel
+    Minimum RDP encryption: Low=1, ClientCompatible=2, High=3, or NotConfigured.
 .PARAMETER ScreenCaptureProtection
     'Enable screen capture protection'. ClientOnly writes fEnableScreenCaptureProtect=1
     ('Block screen capture on client'); ClientAndServer=2 (client and server).
@@ -117,6 +201,15 @@
     requires multimedia redirection disabled. HEVC takes precedence over H.264 when
     supported; fallback is possible. Does not install GPU drivers/codecs or configure
     other GPU policies. Restart hosts after policy processing; verify the active codec.
+.PARAMETER H264HardwareEncoding
+    Configure H.264/AVC hardware encoding. Enabled writes AVCHardwareEncodePreferred=1,
+    Disabled=0, NotConfigured removes it. Requires supported GPU hardware and drivers.
+.PARAMETER Avc444Mode
+    Prioritize H.264/AVC 444 graphics mode. Enabled writes AVC444ModePreferred=1,
+    Disabled=0, NotConfigured removes it. Use only when the client and workload require it.
+.PARAMETER HardwareGraphicsAdapter
+    Use hardware graphics adapters for all RDS sessions. Enabled writes
+    bEnumerateHWBeforeSW=1, Disabled=0, NotConfigured removes it.
 .PARAMETER GraphicsDataLogging
     'Enable Graphics related data logging for every connection interval'. Enabled
     writes fEnableConnectionIntervalGraphicsData=1, Disabled=0, NotConfigured removes
@@ -181,11 +274,15 @@
     where bundled templates are copied and installed policy support is inspected.
     Leave unchanged in deployment; an alternate directory does not change Windows'
     actual template store or prove that the target OS supports a configured setting.
+.PARAMETER SecurityPolicyRoot
+    Hidden test hook for temporary secedit INF, database and log files. Defaults to
+    %TEMP%. Leave unchanged in deployment.
 
 .NOTES
     Requires elevation/SYSTEM, staged AVD templates and eligible Windows/client builds.
     Evidence: inbox TerminalServer and bundled terminalserver-avd ADMX/matching ADML.
-    Uses Computer policy, with direct HKLM fallback and immediate firewall changes.
+    Uses Computer policy with direct HKLM fallback and immediate firewall changes.
+    Machine inactivity is applied separately through Local Security Policy with secedit.
     Omitted parents preserve values; NotConfigured removes settings, not feature support.
     Clipboard directions share a global restriction; review both directions together.
     No downloads or gpupdate. Restart hosts where required and test a new sign-in.
@@ -197,6 +294,10 @@
     https://learn.microsoft.com/en-us/azure/virtual-desktop/administrative-template
 .LINK
     https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-terminalserver
+.LINK
+    https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions#interactivelogon_machineinactivitylimit
+.LINK
+    https://github.com/Azure/RDS-Templates/blob/master/Scripts/CustomImageTemplateScripts/ConfigureSessionTimeoutsV2.ps1
 .LINK
     https://learn.microsoft.com/en-us/azure/virtual-desktop/clipboard-transfer-direction-data-types
 .LINK
@@ -218,7 +319,17 @@ param (
     [ValidateSet('NotConfigured', 'Never', '1 Minute', '5 Minutes', '10 Minutes', '15 Minutes',
         '30 Minutes', '1 Hour', '2 Hours', '3 Hours', '6 Hours', '8 Hours', '12 Hours',
         '16 Hours', '18 Hours', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days')]
+    [string]$MaxConnectionTime,
+
+    [ValidateSet('NotConfigured', 'Never', '1 Minute', '5 Minutes', '10 Minutes', '15 Minutes',
+        '30 Minutes', '1 Hour', '2 Hours', '3 Hours', '6 Hours', '8 Hours', '12 Hours',
+        '16 Hours', '18 Hours', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days')]
     [string]$MaxDisconnectionTime,
+
+    [ValidateSet('NotConfigured', '1 Minute', '5 Minutes', '10 Minutes', '15 Minutes',
+        '30 Minutes', '1 Hour', '2 Hours', '3 Hours', '6 Hours', '8 Hours', '12 Hours',
+        '16 Hours', '18 Hours', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days')]
+    [string]$RemoteAppLogoffTimeLimit,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
     [string]$EndSessionOnLimit,
@@ -227,16 +338,70 @@ param (
     [string]$DisconnectOnLockMsIdentity,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$DisconnectOnLockLegacy,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
     [string]$TimeZoneRedirection,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
     [string]$RemoteAppShell,
+
+    [ValidateSet('Disabled', '1 Minute', '5 Minutes', '10 Minutes', '15 Minutes',
+        '30 Minutes', '1 Hour', '2 Hours', '3 Hours', '6 Hours', '8 Hours', '12 Hours',
+        '16 Hours', '18 Hours', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days')]
+    [string]$MachineInactivityLimit,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$AutomaticReconnection,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$KeepAliveConnection,
+
+    [ValidateRange(1, 999999)]
+    [int]$KeepAliveIntervalMinutes = 1,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$MonitorLimit,
+
+    [ValidateRange(1, 16)]
+    [Nullable[int]]$MaxMonitorCount,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$DisplayResolutionLimit,
+
+    [ValidateRange(640, 8192)]
+    [Nullable[int]]$MaxDisplayWidth,
+
+    [ValidateRange(480, 8192)]
+    [Nullable[int]]$MaxDisplayHeight,
 
     [ValidateSet('NotConfigured', 'Blocked', 'Text', 'TextImages', 'TextImagesRtf', 'TextImagesRtfHtml')]
     [string]$ServerToClientClipboard,
 
     [ValidateSet('NotConfigured', 'Blocked', 'Text', 'TextImages', 'TextImagesRtf', 'TextImagesRtfHtml')]
     [string]$ClientToServerClipboard,
+
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$DriveRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$PrinterRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$CameraRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$AudioPlaybackRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$AudioCaptureRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$PnpDeviceRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$ComPortRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$LptPortRedirection,
+    [ValidateSet('NotConfigured', 'Allowed', 'Blocked')][string]$SmartCardRedirection,
+
+    [ValidateSet('NotConfigured', 'Dynamic', 'Medium', 'High')]
+    [string]$AudioPlaybackQuality,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$NetworkLevelAuthentication,
+
+    [ValidateSet('NotConfigured', 'Rdp', 'Negotiate', 'Tls')]
+    [string]$RdpSecurityLayer,
+
+    [ValidateSet('NotConfigured', 'Low', 'ClientCompatible', 'High')]
+    [string]$RdpEncryptionLevel,
 
     [ValidateSet('NotConfigured', 'Disabled', 'ClientOnly', 'ClientAndServer')]
     [string]$ScreenCaptureProtection,
@@ -261,6 +426,15 @@ param (
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
     [string]$HevcHardwareEncoding,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$H264HardwareEncoding,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$Avc444Mode,
+
+    [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
+    [string]$HardwareGraphicsAdapter,
 
     [ValidateSet('NotConfigured', 'Enabled', 'Disabled')]
     [string]$GraphicsDataLogging,
@@ -296,7 +470,10 @@ param (
     [string]$GroupPolicyRoot = "$env:SystemRoot\System32\GroupPolicy",
 
     [Parameter(DontShow = $true)]
-    [string]$PolicyDefinitionsRoot = "$env:SystemRoot\PolicyDefinitions"
+    [string]$PolicyDefinitionsRoot = "$env:SystemRoot\PolicyDefinitions",
+
+    [Parameter(DontShow = $true)]
+    [string]$SecurityPolicyRoot = $env:TEMP
 )
 
 $ErrorActionPreference = 'Stop'
@@ -445,7 +622,9 @@ function Set-PolicyDwordEntry {
 
         [Parameter()]
         [AllowNull()]
-        [Nullable[uint32]]$Value
+        [Nullable[uint32]]$Value,
+
+        [switch]$ForceDirectRegistry
     )
 
     $deleteName = "**Del.$Name"
@@ -455,7 +634,7 @@ function Set-PolicyDwordEntry {
         $script:PolicyEntriesChanged = $true
     }
 
-    if (-not $script:SupportedPolicyValues.ContainsKey($Name)) {
+    if ($ForceDirectRegistry -or -not $script:SupportedPolicyValues.ContainsKey($Name)) {
         $registryPath = "HKLM:\$PolicyKey"
         if ($null -eq $Value) {
             if (Test-Path -LiteralPath $registryPath) {
@@ -604,6 +783,50 @@ function Set-ManagedShortpathFirewallRule {
     Write-Log -Message "Configured the local managed Shortpath firewall rule on UDP port $ManagedShortpathPort. Central firewall policy can prevent this rule from taking effect."
 }
 
+function Set-MachineInactivityLimitPolicy {
+    param (
+        [Parameter(Mandatory = $true)]
+        [string]$State,
+
+        [Parameter(Mandatory = $true)]
+        [string]$TemporaryRoot
+    )
+
+    $seconds = if ($State -eq 'Disabled') { [uint32]0 } else { [uint32]((Get-SessionTimeoutValue -State $State) / 1000) }
+    $name = 'avd-machine-inactivity-{0}' -f [guid]::NewGuid().ToString('N')
+    $infPath = Join-Path $TemporaryRoot "$name.inf"
+    $databasePath = Join-Path $TemporaryRoot "$name.sdb"
+    $logPath = Join-Path $TemporaryRoot "$name.log"
+    $lines = @(
+        '[Unicode]'
+        'Unicode=yes'
+        '[Version]'
+        'signature="$CHICAGO$"'
+        'Revision=1'
+        '[Registry Values]'
+        "MACHINE\Software\Microsoft\Windows\CurrentVersion\Policies\System\InactivityTimeoutSecs=4,$seconds"
+    )
+
+    $process = $null
+    $null = New-Item -Path $TemporaryRoot -ItemType Directory -Force -ErrorAction Stop
+    try {
+        [System.IO.File]::WriteAllLines($infPath, $lines, [System.Text.Encoding]::Unicode)
+        $process = Start-Process -FilePath 'secedit.exe' `
+            -ArgumentList "/configure /cfg `"$infPath`" /db `"$databasePath`" /log `"$logPath`" /areas SECURITYPOLICY /quiet" `
+            -Wait -PassThru -NoNewWindow -ErrorAction Stop
+        if ($process.ExitCode -ne 0) {
+            throw "secedit.exe failed to configure the machine inactivity limit with exit code $($process.ExitCode). Review '$logPath'."
+        }
+        Write-Log -Message "Configured the machine inactivity limit: $State ($seconds seconds)."
+    }
+    finally {
+        Remove-Item -LiteralPath $infPath, $databasePath -Force -ErrorAction SilentlyContinue
+        if ($process -and $process.ExitCode -eq 0) {
+            Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Get-TriStateValue {
     param (
         [Parameter(Mandatory = $true)]
@@ -651,7 +874,19 @@ function Get-ClipboardLevel {
     }
 }
 
+if ($MonitorLimit -eq 'Enabled' -and -not $PSBoundParameters.ContainsKey('MaxMonitorCount')) {
+    throw 'MaxMonitorCount is required when MonitorLimit is Enabled.'
+}
+if ($DisplayResolutionLimit -eq 'Enabled' -and
+    (-not $PSBoundParameters.ContainsKey('MaxDisplayWidth') -or
+     -not $PSBoundParameters.ContainsKey('MaxDisplayHeight'))) {
+    throw 'MaxDisplayWidth and MaxDisplayHeight are both required when DisplayResolutionLimit is Enabled.'
+}
+
 foreach ($setting in @(
+        @{ Name = 'KeepAliveConnection'; Options = @('KeepAliveIntervalMinutes') },
+        @{ Name = 'MonitorLimit'; Options = @('MaxMonitorCount') },
+        @{ Name = 'DisplayResolutionLimit'; Options = @('MaxDisplayWidth', 'MaxDisplayHeight') },
         @{ Name = 'Watermarking'; Options = @('WatermarkingQrScale', 'WatermarkingOpacity', 'WatermarkingWidthFactor', 'WatermarkingHeightFactor', 'WatermarkingContent') },
         @{ Name = 'ManagedShortpathListener'; Options = @('ManagedShortpathPort', 'ManagedShortpathRemoteAddress') },
         @{ Name = 'ShortpathClientPortRange'; Options = @('ShortpathClientPortBase', 'ShortpathClientPortCount') }
@@ -669,6 +904,14 @@ if ($ManagedShortpathListener -eq 'Enabled' -and
 if ($ShortpathClientPortRange -eq 'Enabled' -and $ShortpathClientPortBase + $ShortpathClientPortCount - 1 -gt 65535) {
     throw 'ShortpathClientPortBase plus ShortpathClientPortCount exceeds port 65535.'
 }
+if ($PSBoundParameters.ContainsKey('RemoteAppLogoffTimeLimit') -and
+    $RemoteAppLogoffTimeLimit -ne 'NotConfigured' -and
+    $PSBoundParameters.ContainsKey('MaxDisconnectionTime') -and
+    $MaxDisconnectionTime -ne 'NotConfigured' -and
+    $MaxDisconnectionTime -ne 'Never' -and
+    (Get-SessionTimeoutValue -State $RemoteAppLogoffTimeLimit) -ge (Get-SessionTimeoutValue -State $MaxDisconnectionTime)) {
+    throw 'RemoteAppLogoffTimeLimit must be shorter than MaxDisconnectionTime when both are configured.'
+}
 
 New-Log
 Write-Log -Message "Starting '$PSCommandPath'."
@@ -683,10 +926,14 @@ $directionalClipboardConfigured = ($PSBoundParameters.ContainsKey('ServerToClien
 $policyPath = Join-Path $GroupPolicyRoot 'Machine\Registry.pol'
 $entries = Read-PolicyEntries -Path $policyPath
 
-foreach ($parameterName in @('MaxIdleTime', 'MaxDisconnectionTime')) {
+foreach ($parameterName in @('MaxIdleTime', 'MaxConnectionTime', 'MaxDisconnectionTime')) {
     if ($PSBoundParameters.ContainsKey($parameterName)) {
         Set-PolicyDwordEntry -Entries $entries -Name $parameterName -Value (Get-SessionTimeoutValue -State $PSBoundParameters[$parameterName])
     }
+}
+if ($PSBoundParameters.ContainsKey('RemoteAppLogoffTimeLimit')) {
+    Set-PolicyDwordEntry -Entries $entries -Name RemoteAppLogoffTimeLimit `
+        -Value (Get-SessionTimeoutValue -State $RemoteAppLogoffTimeLimit) -ForceDirectRegistry
 }
 
 if ($directionalClipboardConfigured) {
@@ -702,6 +949,58 @@ if ($PSBoundParameters.ContainsKey('ServerToClientClipboard')) {
 }
 if ($PSBoundParameters.ContainsKey('ClientToServerClipboard')) {
     Set-PolicyDwordEntry -Entries $entries -Name 'CSClipLevel' -Value (Get-ClipboardLevel -State $ClientToServerClipboard)
+}
+
+$redirectionPolicies = [ordered]@{
+    DriveRedirection         = @{ Name = 'fDisableCdm'; Allowed = 0; Blocked = 1 }
+    PrinterRedirection       = @{ Name = 'fDisableCpm'; Allowed = 0; Blocked = 1 }
+    CameraRedirection        = @{ Name = 'fDisableCameraRedir'; Allowed = 0; Blocked = 1 }
+    AudioPlaybackRedirection = @{ Name = 'fDisableCam'; Allowed = 0; Blocked = 1 }
+    AudioCaptureRedirection  = @{ Name = 'fDisableAudioCapture'; Allowed = 0; Blocked = 1 }
+    PnpDeviceRedirection     = @{ Name = 'fDisablePNPRedir'; Allowed = 0; Blocked = 1 }
+    ComPortRedirection       = @{ Name = 'fDisableCcm'; Allowed = 0; Blocked = 1 }
+    LptPortRedirection       = @{ Name = 'fDisableLPT'; Allowed = 0; Blocked = 1 }
+    SmartCardRedirection     = @{ Name = 'fEnableSmartCard'; Allowed = 1; Blocked = 0 }
+}
+foreach ($parameterName in $redirectionPolicies.Keys) {
+    if (-not $PSBoundParameters.ContainsKey($parameterName)) { continue }
+    $mapping = $redirectionPolicies[$parameterName]
+    $value = switch ($PSBoundParameters[$parameterName]) {
+        'Allowed' { [Nullable[uint32]]$mapping.Allowed }
+        'Blocked' { [Nullable[uint32]]$mapping.Blocked }
+        default { $null }
+    }
+    Set-PolicyDwordEntry -Entries $entries -Name $mapping.Name -Value $value
+}
+
+if ($PSBoundParameters.ContainsKey('AudioPlaybackQuality')) {
+    $audioQuality = switch ($AudioPlaybackQuality) {
+        'Dynamic' { [Nullable[uint32]]1 }
+        'Medium' { [Nullable[uint32]]3 }
+        'High' { [Nullable[uint32]]7 }
+        default { $null }
+    }
+    Set-PolicyDwordEntry -Entries $entries -Name 'AllowedAudioQualityMode' -Value $audioQuality
+}
+
+if ($PSBoundParameters.ContainsKey('RdpSecurityLayer')) {
+    $securityLayer = switch ($RdpSecurityLayer) {
+        'Rdp' { [Nullable[uint32]]0 }
+        'Negotiate' { [Nullable[uint32]]1 }
+        'Tls' { [Nullable[uint32]]2 }
+        default { $null }
+    }
+    Set-PolicyDwordEntry -Entries $entries -Name 'SecurityLayer' -Value $securityLayer
+}
+
+if ($PSBoundParameters.ContainsKey('RdpEncryptionLevel')) {
+    $encryptionLevel = switch ($RdpEncryptionLevel) {
+        'Low' { [Nullable[uint32]]1 }
+        'ClientCompatible' { [Nullable[uint32]]2 }
+        'High' { [Nullable[uint32]]3 }
+        default { $null }
+    }
+    Set-PolicyDwordEntry -Entries $entries -Name 'MinEncryptionLevel' -Value $encryptionLevel
 }
 
 if ($PSBoundParameters.ContainsKey('ScreenCaptureProtection')) {
@@ -744,12 +1043,35 @@ if ($PSBoundParameters.ContainsKey('ShortpathClientPortRange')) {
     Set-PolicyDwordEntry -Entries $entries -Name 'ICEClientPortRange' -Value $clientPortCount
 }
 
+if ($PSBoundParameters.ContainsKey('KeepAliveConnection')) {
+    Set-PolicyDwordEntry -Entries $entries -Name 'KeepAliveEnable' -Value (Get-TriStateValue -State $KeepAliveConnection)
+    $keepAliveInterval = if ($KeepAliveConnection -eq 'Enabled') { [Nullable[uint32]]$KeepAliveIntervalMinutes } else { $null }
+    Set-PolicyDwordEntry -Entries $entries -Name 'KeepAliveInterval' -Value $keepAliveInterval
+}
+
+if ($PSBoundParameters.ContainsKey('MonitorLimit')) {
+    $monitorCount = if ($MonitorLimit -eq 'Enabled') { [Nullable[uint32]]$MaxMonitorCount } else { $null }
+    Set-PolicyDwordEntry -Entries $entries -Name 'MaxMonitors' -Value $monitorCount
+}
+
+if ($PSBoundParameters.ContainsKey('DisplayResolutionLimit')) {
+    $displayWidth = if ($DisplayResolutionLimit -eq 'Enabled') { [Nullable[uint32]]$MaxDisplayWidth } else { $null }
+    $displayHeight = if ($DisplayResolutionLimit -eq 'Enabled') { [Nullable[uint32]]$MaxDisplayHeight } else { $null }
+    Set-PolicyDwordEntry -Entries $entries -Name 'MaxXResolution' -Value $displayWidth
+    Set-PolicyDwordEntry -Entries $entries -Name 'MaxYResolution' -Value $displayHeight
+}
+
 $triStatePolicies = [ordered]@{
     EndSessionOnLimit          = 'fResetBroken'
     DisconnectOnLockMsIdentity = 'fDisconnectOnLockMicrosoftIdentity'
+    DisconnectOnLockLegacy     = 'fDisconnectOnLockLegacy'
     TimeZoneRedirection        = 'fEnableTimeZoneRedirection'
     RemoteAppShell             = 'UseShellAppRuntimeRemoteApp'
+    NetworkLevelAuthentication = 'UserAuthentication'
     HevcHardwareEncoding       = 'HEVCHardwareEncodePreferred'
+    H264HardwareEncoding       = 'AVCHardwareEncodePreferred'
+    Avc444Mode                 = 'AVC444ModePreferred'
+    HardwareGraphicsAdapter    = 'bEnumerateHWBeforeSW'
     GraphicsDataLogging        = 'fEnableConnectionIntervalGraphicsData'
     ShortpathDirect            = 'directUDP'
     ShortpathPublic            = 'publicUDP'
@@ -762,9 +1084,19 @@ foreach ($parameterName in $triStatePolicies.Keys) {
     }
 }
 
+if ($PSBoundParameters.ContainsKey('AutomaticReconnection')) {
+    $automaticReconnectValue = if ($AutomaticReconnection -eq 'Enabled') { [Nullable[uint32]]0 }
+    elseif ($AutomaticReconnection -eq 'Disabled') { [Nullable[uint32]]1 }
+    else { $null }
+    Set-PolicyDwordEntry -Entries $entries -Name 'fDisableAutoReconnect' -Value $automaticReconnectValue
+}
+
 if ($script:PolicyEntriesChanged) {
     Write-PolicyEntries -Entries $entries -Path $policyPath
     Update-GptIni
 }
 Set-ManagedShortpathFirewallRule
+if ($PSBoundParameters.ContainsKey('MachineInactivityLimit')) {
+    Set-MachineInactivityLimitPolicy -State $MachineInactivityLimit -TemporaryRoot $SecurityPolicyRoot
+}
 Write-Log -Message 'Completed Azure Virtual Desktop session host policy configuration.'

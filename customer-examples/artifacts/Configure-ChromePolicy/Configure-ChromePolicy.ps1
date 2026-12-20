@@ -11,8 +11,8 @@
     NotConfigured removes it. Replaces the old AllowDeveloperTools Boolean.
 .PARAMETER ResetPolicy
     Array of owned policy names, default empty. Choices: SafeBrowsingAllowlistDomains,
-    PopupsAllowedForUrls, SearchProvider, DownloadRestrictions. Removes selected local
-    policy after applying other defaults. SearchProvider removes all provider values.
+    PopupsAllowedForUrls, SearchProvider, DownloadRestrictions, ExtensionSettings,
+    MultimediaRedirection. SearchProvider removes all provider values.
     Cannot combine a reset with explicit data for that same setting. Does not remove
     domain/MDM policy or unrelated values. Empty list data still means preserve.
 .PARAMETER SafeBrowsingAllowlistDomains
@@ -55,6 +55,19 @@
     template containing {searchTerms}; default empty. Written only when it and
     DefaultSearchProviderSearchURL are non-whitespace. Otherwise preserved, not removed.
     Requires an enabled default provider; does not globally control all suggestions.
+.PARAMETER ExtensionSettings
+    Extension management settings JSON. Empty preserves policy. A supplied value replaces
+    the complete browser policy JSON; include every managed extension rather than relying
+    on a merge with another management source.
+.PARAMETER MultimediaRedirectionAllowedVideoSites
+    Semicolon-delimited allowed video-redirection sites for the MMR extension. Empty
+    preserves the extension value.
+.PARAMETER MultimediaRedirectionAllowedCallSites
+    Semicolon-delimited allowed call-redirection sites for the MMR extension. Empty
+    preserves the extension value.
+.PARAMETER MultimediaRedirectionHideAdvancedSettings
+    Nullable Boolean for the MMR extension's HideAdvancedSettings value. Null preserves
+    it; true hides advanced controls and false shows them.
 .EXAMPLE
     .\Configure-ChromePolicy.ps1 -DefaultSearchProviderEnabled $true -DefaultSearchProviderName 'Enterprise Search' -DefaultSearchProviderSearchURL 'https://search.example.com/?q={searchTerms}'
     Select a managed search provider while applying this artifact's other defaults.
@@ -75,6 +88,8 @@
     https://chromeenterprise.google/policies/?policy=DeveloperToolsAvailability
 .LINK
     https://chromeenterprise.google/policies/?policy=DefaultSearchProviderKeyword
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/multimedia-redirection
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
@@ -82,7 +97,7 @@ param (
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$DeveloperTools = 'Allowed',
 
-    [ValidateSet('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions')]
+    [ValidateSet('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'ExtensionSettings', 'MultimediaRedirection')]
     [string[]]$ResetPolicy = @(),
 
     # https://chromeenterprise.google/policies/?policy=SafeBrowsingAllowlistDomains
@@ -116,12 +131,26 @@ param (
 
     # https://chromeenterprise.google/policies/?policy=DefaultSearchProviderSuggestURL
     [Parameter(Mandatory = $false)]
-    [string]$DefaultSearchProviderSuggestURL = ''
+    [string]$DefaultSearchProviderSuggestURL = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$ExtensionSettings = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$MultimediaRedirectionAllowedVideoSites = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$MultimediaRedirectionAllowedCallSites = '',
+
+    [Parameter(Mandatory = $false)]
+    [Nullable[bool]]$MultimediaRedirectionHideAdvancedSettings = $null
 )
 
 foreach ($policyName in $ResetPolicy) {
+    $hasMmrData = $PSBoundParameters.Keys | Where-Object { $_ -like 'MultimediaRedirection*' }
     if ($PSBoundParameters.ContainsKey($policyName) -or
-        ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^DefaultSearchProvider' }).Count)) {
+        ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^DefaultSearchProvider' }).Count) -or
+        ($policyName -eq 'MultimediaRedirection' -and @($hasMmrData).Count)) {
         throw "ResetPolicy $policyName cannot be combined with explicit data for the same setting."
     }
 }
@@ -786,9 +815,26 @@ If ($Script:AdmxImported) {
             Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $chromeKeyPath -RegistryValue 'DefaultSearchProviderSuggestURL' -RegistryType 'STRING' -RegistryData $DefaultSearchProviderSuggestURL
         }
     }
+    if (-not [string]::IsNullOrWhiteSpace($ExtensionSettings)) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $chromeKeyPath -RegistryValue ExtensionSettings -RegistryType STRING -RegistryData $ExtensionSettings
+    }
+    $mmrPolicyKeyPath = "$chromeKeyPath\3rdparty\extensions\lfmemoeeciijgkjkgbgikoonlkabmlno\policy"
+    if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedVideoSites)) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKeyPath -RegistryValue AllowedVideoRedirectionSites -RegistryType STRING -RegistryData $MultimediaRedirectionAllowedVideoSites
+    }
+    if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedCallSites)) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKeyPath -RegistryValue AllowedCallRedirectionSites -RegistryType STRING -RegistryData $MultimediaRedirectionAllowedCallSites
+    }
+    if ($null -ne $MultimediaRedirectionHideAdvancedSettings) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKeyPath -RegistryValue HideAdvancedSettings -RegistryType DWORD -RegistryData ([int]$MultimediaRedirectionHideAdvancedSettings)
+    }
     foreach ($policyName in $ResetPolicy) {
         if ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls')) {
             Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "$chromeKeyPath\$policyName"
+        } elseif ($policyName -eq 'MultimediaRedirection') {
+            foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
+                Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKeyPath -RegistryValue $valueName
+            }
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {
@@ -843,9 +889,31 @@ If ($Script:AdmxImported) {
             Set-ItemProperty -Path $chromeKey -Name 'DefaultSearchProviderSuggestURL' -Value $DefaultSearchProviderSuggestURL -Type String -Force
         }
     }
+    if (-not [string]::IsNullOrWhiteSpace($ExtensionSettings)) {
+        Set-ItemProperty -Path $chromeKey -Name ExtensionSettings -Value $ExtensionSettings -Type String -Force
+    }
+    $mmrPolicyRegistryPath = "HKLM:\$chromeKeyPath\3rdparty\extensions\lfmemoeeciijgkjkgbgikoonlkabmlno\policy"
+    if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedVideoSites) -or
+        -not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedCallSites) -or
+        $null -ne $MultimediaRedirectionHideAdvancedSettings) {
+        $null = New-Item -Path $mmrPolicyRegistryPath -Force -ErrorAction Stop
+        if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedVideoSites)) {
+            Set-ItemProperty -Path $mmrPolicyRegistryPath -Name AllowedVideoRedirectionSites -Value $MultimediaRedirectionAllowedVideoSites -Type String -Force
+        }
+        if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedCallSites)) {
+            Set-ItemProperty -Path $mmrPolicyRegistryPath -Name AllowedCallRedirectionSites -Value $MultimediaRedirectionAllowedCallSites -Type String -Force
+        }
+        if ($null -ne $MultimediaRedirectionHideAdvancedSettings) {
+            Set-ItemProperty -Path $mmrPolicyRegistryPath -Name HideAdvancedSettings -Value ([int]$MultimediaRedirectionHideAdvancedSettings) -Type DWord -Force
+        }
+    }
     foreach ($policyName in $ResetPolicy) {
         if ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls')) {
             Remove-Item -LiteralPath "$chromeKey\$policyName" -Recurse -Force -ErrorAction SilentlyContinue
+        } elseif ($policyName -eq 'MultimediaRedirection') {
+            foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
+                Remove-ItemProperty -LiteralPath $mmrPolicyRegistryPath -Name $valueName -ErrorAction SilentlyContinue
+            }
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {

@@ -66,6 +66,20 @@
     DefaultSearchProviderSearchURL in this invocation; omitted when selecting a single
     provider means removal. No search-mode selection preserves it. Edge also
     requires an enabled default provider. This is not a global suggestion toggle.
+.PARAMETER ExtensionSettings
+    'Configure extension management settings' JSON written to ExtensionSettings.
+    Empty preserves existing policy. This replaces the complete browser policy JSON,
+    so include every managed extension; it is not merged. Use the vendor schema and
+    the Microsoft MMR extension ID when configuring multimedia redirection.
+.PARAMETER MultimediaRedirectionAllowedVideoSites
+    Semicolon-delimited allowed video-redirection sites for the MMR extension. Empty
+    preserves the extension policy value; use ResetPolicy MultimediaRedirection to remove it.
+.PARAMETER MultimediaRedirectionAllowedCallSites
+    Semicolon-delimited allowed call-redirection sites for the MMR extension. Empty
+    preserves the extension policy value.
+.PARAMETER MultimediaRedirectionHideAdvancedSettings
+    Nullable Boolean for the MMR extension's HideAdvancedSettings value. Null preserves
+    it; true hides advanced controls and false shows them.
 .EXAMPLE
     .\Configure-EdgePolicy.ps1 -DefaultSearchProviderEnabled $true -DefaultSearchProviderName 'Enterprise Search' -DefaultSearchProviderSearchURL 'https://search.example.com/?q={searchTerms}'
     Select a managed search provider while applying this artifact's other defaults.
@@ -84,6 +98,8 @@
     https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies
 .LINK
     https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
+.LINK
+    https://learn.microsoft.com/en-us/azure/virtual-desktop/multimedia-redirection
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
@@ -91,7 +107,7 @@ param (
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$DeveloperTools = 'Allowed',
 
-    [ValidateSet('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'HideFirstRunExperience', 'NonRemovableProfileEnabled', 'HttpsUpgradesEnabled')]
+    [ValidateSet('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'HideFirstRunExperience', 'NonRemovableProfileEnabled', 'HttpsUpgradesEnabled', 'ExtensionSettings', 'MultimediaRedirection')]
     [string[]]$ResetPolicy = @(),
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#smartscreenallowlistdomains
@@ -131,15 +147,29 @@ param (
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchprovidersuggesturl
     [Parameter(Mandatory = $false)]
-    [string]$DefaultSearchProviderSuggestURL = ''
+    [string]$DefaultSearchProviderSuggestURL = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$ExtensionSettings = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$MultimediaRedirectionAllowedVideoSites = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$MultimediaRedirectionAllowedCallSites = '',
+
+    [Parameter(Mandatory = $false)]
+    [Nullable[bool]]$MultimediaRedirectionHideAdvancedSettings = $null
 )
 
 if (-not [string]::IsNullOrWhiteSpace($ManagedSearchEngines) -and -not [string]::IsNullOrWhiteSpace($DefaultSearchProviderSearchURL)) {
     throw 'ManagedSearchEngines and DefaultSearchProviderSearchURL are mutually exclusive.'
 }
 foreach ($policyName in $ResetPolicy) {
+    $hasMmrData = $PSBoundParameters.Keys | Where-Object { $_ -like 'MultimediaRedirection*' }
     if ($PSBoundParameters.ContainsKey($policyName) -or
-        ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^(DefaultSearchProvider|ManagedSearchEngines)' }).Count)) {
+        ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^(DefaultSearchProvider|ManagedSearchEngines)' }).Count) -or
+        ($policyName -eq 'MultimediaRedirection' -and @($hasMmrData).Count)) {
         throw "ResetPolicy $policyName cannot be combined with explicit data for the same setting."
     }
 }
@@ -847,9 +877,26 @@ If ($Script:AdmxImported) {
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'ManagedSearchEngines' -RegistryType 'STRING' -RegistryData $ManagedSearchEngines
     }
+    if (-not [string]::IsNullOrWhiteSpace($ExtensionSettings)) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue ExtensionSettings -RegistryType STRING -RegistryData $ExtensionSettings
+    }
+    $mmrPolicyKey = 'Software\Policies\Microsoft\Edge\3rdparty\extensions\joeclbldhdmoijbaagobkhlpfjglcihd\policy'
+    if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedVideoSites)) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKey -RegistryValue AllowedVideoRedirectionSites -RegistryType STRING -RegistryData $MultimediaRedirectionAllowedVideoSites
+    }
+    if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedCallSites)) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKey -RegistryValue AllowedCallRedirectionSites -RegistryType STRING -RegistryData $MultimediaRedirectionAllowedCallSites
+    }
+    if ($null -ne $MultimediaRedirectionHideAdvancedSettings) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKey -RegistryValue HideAdvancedSettings -RegistryType DWORD -RegistryData ([int]$MultimediaRedirectionHideAdvancedSettings)
+    }
     foreach ($policyName in $ResetPolicy) {
         if ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls')) {
             Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "Software\Policies\Microsoft\Edge\$policyName"
+        } elseif ($policyName -eq 'MultimediaRedirection') {
+            foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
+                Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKey -RegistryValue $valueName
+            }
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('ManagedSearchEngines', 'DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {
@@ -920,9 +967,31 @@ If ($Script:AdmxImported) {
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
         Set-ItemProperty -Path $edgeKey -Name 'ManagedSearchEngines' -Value $ManagedSearchEngines -Type String -Force
     }
+    if (-not [string]::IsNullOrWhiteSpace($ExtensionSettings)) {
+        Set-ItemProperty -Path $edgeKey -Name ExtensionSettings -Value $ExtensionSettings -Type String -Force
+    }
+    $mmrPolicyKey = 'HKLM:\Software\Policies\Microsoft\Edge\3rdparty\extensions\joeclbldhdmoijbaagobkhlpfjglcihd\policy'
+    if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedVideoSites) -or
+        -not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedCallSites) -or
+        $null -ne $MultimediaRedirectionHideAdvancedSettings) {
+        $null = New-Item -Path $mmrPolicyKey -Force -ErrorAction Stop
+        if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedVideoSites)) {
+            Set-ItemProperty -Path $mmrPolicyKey -Name AllowedVideoRedirectionSites -Value $MultimediaRedirectionAllowedVideoSites -Type String -Force
+        }
+        if (-not [string]::IsNullOrWhiteSpace($MultimediaRedirectionAllowedCallSites)) {
+            Set-ItemProperty -Path $mmrPolicyKey -Name AllowedCallRedirectionSites -Value $MultimediaRedirectionAllowedCallSites -Type String -Force
+        }
+        if ($null -ne $MultimediaRedirectionHideAdvancedSettings) {
+            Set-ItemProperty -Path $mmrPolicyKey -Name HideAdvancedSettings -Value ([int]$MultimediaRedirectionHideAdvancedSettings) -Type DWord -Force
+        }
+    }
     foreach ($policyName in $ResetPolicy) {
         if ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls')) {
             Remove-Item -LiteralPath "$edgeKey\$policyName" -Recurse -Force -ErrorAction SilentlyContinue
+        } elseif ($policyName -eq 'MultimediaRedirection') {
+            foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
+                Remove-ItemProperty -LiteralPath $mmrPolicyKey -Name $valueName -ErrorAction SilentlyContinue
+            }
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('ManagedSearchEngines', 'DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {
