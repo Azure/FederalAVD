@@ -1005,8 +1005,12 @@ Describe 'Policy artifact input guards' {
         @{ Artifact = 'Configure-EdgePolicy'; Case = 'search modes'; Inputs = @{ ManagedSearchEngines = '[]'; DefaultSearchProviderSearchURL = 'https://example.com/?q={searchTerms}' }; Message = '*mutually exclusive*' }
         @{ Artifact = 'Configure-EdgePolicy'; Case = 'list reset'; Inputs = @{ ResetPolicy = 'PopupsAllowedForUrls'; PopupsAllowedForUrls = @() }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-EdgePolicy'; Case = 'search reset'; Inputs = @{ ResetPolicy = 'SearchProvider'; DefaultSearchProviderEnabled = $false }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'SSL origins without global block'; Inputs = @{ SSLErrorOverrideAllowedForOrigins = @('https://internal.example.gov') }; Message = '*must be explicitly set to Blocked*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'SSL reset'; Inputs = @{ ResetPolicy = 'SSLErrorOverrides'; SSLErrorOverrideAllowed = 'Blocked' }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-ChromePolicy'; Case = 'list reset'; Inputs = @{ ResetPolicy = 'SafeBrowsingAllowlistDomains'; SafeBrowsingAllowlistDomains = @() }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-ChromePolicy'; Case = 'search reset'; Inputs = @{ ResetPolicy = 'SearchProvider'; DefaultSearchProviderEnabled = $false }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-ChromePolicy'; Case = 'SSL origins without global block'; Inputs = @{ SSLErrorOverrideAllowedForOrigins = @('https://internal.example.gov') }; Message = '*must be explicitly set to Blocked*' }
+        @{ Artifact = 'Configure-ChromePolicy'; Case = 'SSL reset'; Inputs = @{ ResetPolicy = 'SSLErrorOverrides'; SSLErrorOverrideAllowed = 'Blocked' }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-OneDrivePolicy'; Case = 'threshold reset'; Inputs = @{ TenantId = '11111111-2222-3333-4444-555555555555'; ResetPolicy = 'MinDiskSpaceLimitInMB'; MinDiskSpaceLimitInMB = 0 }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-OneDrivePolicy'; Case = 'tenant reset'; Inputs = @{ TenantId = '11111111-2222-3333-4444-555555555555'; ResetPolicy = 'AllowTenantList'; AdditionalAllowedTenantIds = @() }; Message = '*cannot be combined*' }
     ) {
@@ -1172,6 +1176,8 @@ Describe 'Configure artifact policy regressions' {
             $script:AdmxImported = $AdmxImported
             $SmartScreenAllowListDomains = @()
             $PopupsAllowedForUrls = @()
+            $SSLErrorOverrideAllowed = 'Unchanged'
+            $SSLErrorOverrideAllowedForOrigins = @()
             $DeveloperTools = 'Allowed'
             $ResetPolicy = @()
             $DefaultSearchProviderEnabled = $false
@@ -1229,6 +1235,21 @@ Describe 'Configure artifact policy regressions' {
             }
         }
 
+        It 'globally blocks SSL click-through while allowing selected origins' {
+            $SSLErrorOverrideAllowed = 'Blocked'
+            $SSLErrorOverrideAllowedForOrigins = @('https://management.example.gov', '[*.]internal.example.gov')
+            if (-not $AdmxImported) { Mock New-Item {} }
+            . $edgeBlock
+            $key = if ($AdmxImported) { 'Software\Policies\Microsoft\Edge' } else { 'HKLM:\Software\Policies\Microsoft\Edge' }
+            Assert-PolicyDword 'SSLErrorOverrideAllowed' 0 $key -Direct:(-not $AdmxImported)
+            $originWrites = @(@($script:PolicyWrites) + @($script:DirectWrites) | Where-Object {
+                $_.RegistryKeyPath -eq "$key\SSLErrorOverrideAllowedForOrigins"
+            })
+            $originWrites.Count | Should -Be 2
+            @($originWrites.RegistryData) | Should -Contain 'https://management.example.gov'
+            @($originWrites.RegistryData) | Should -Contain '[*.]internal.example.gov'
+        }
+
         It 'blocks developer tools explicitly' {
             $DeveloperTools = 'Blocked'
             . $edgeBlock
@@ -1284,6 +1305,8 @@ Describe 'Configure artifact policy regressions' {
             $chromeKeyPath = 'Software\Policies\Google\Chrome'
             $SafeBrowsingAllowlistDomains = @()
             $PopupsAllowedForUrls = @()
+            $SSLErrorOverrideAllowed = 'Unchanged'
+            $SSLErrorOverrideAllowedForOrigins = @()
             $DefaultSearchProviderEnabled = $null
             $DefaultSearchProviderSearchURL = ''
             $ResetPolicy = @()
@@ -1305,6 +1328,20 @@ Describe 'Configure artifact policy regressions' {
             } else {
                 Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'DeveloperToolsAvailability' }
             }
+        }
+        It 'globally blocks SSL click-through while allowing selected origins' {
+            $SSLErrorOverrideAllowed = 'Blocked'
+            $SSLErrorOverrideAllowedForOrigins = @('https://management.example.gov', '[*.]internal.example.gov')
+            if (-not $AdmxImported) { Mock New-Item {} }
+            . $chromeBlock
+            $key = if ($AdmxImported) { $chromeKeyPath } else { "HKLM:\$chromeKeyPath" }
+            Assert-PolicyDword 'SSLErrorOverrideAllowed' 0 $key -Direct:(-not $AdmxImported)
+            $originWrites = @(@($script:PolicyWrites) + @($script:DirectWrites) | Where-Object {
+                $_.RegistryKeyPath -eq "$key\SSLErrorOverrideAllowedForOrigins"
+            })
+            $originWrites.Count | Should -Be 2
+            @($originWrites.RegistryData) | Should -Contain 'https://management.example.gov'
+            @($originWrites.RegistryData) | Should -Contain '[*.]internal.example.gov'
         }
         It 'writes optional MMR extension policy without changing it by default' {
             $ExtensionSettings = '{"*":{"installation_mode":"blocked"}}'

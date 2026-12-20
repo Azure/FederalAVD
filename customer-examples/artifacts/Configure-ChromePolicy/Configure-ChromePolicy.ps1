@@ -12,7 +12,8 @@
 .PARAMETER ResetPolicy
     Array of owned policy names, default empty. Choices: SafeBrowsingAllowlistDomains,
     PopupsAllowedForUrls, SearchProvider, DownloadRestrictions, ExtensionSettings,
-    MultimediaRedirection. SearchProvider removes all provider values.
+    MultimediaRedirection, SSLErrorOverrides. SearchProvider removes all provider
+    values; SSLErrorOverrides removes the global value and origin list.
     Cannot combine a reset with explicit data for that same setting. Does not remove
     domain/MDM policy or unrelated values. Empty list data still means preserve.
 .PARAMETER SafeBrowsingAllowlistDomains
@@ -29,6 +30,15 @@
     [*.]mil, [*.]gov, [*.]portal.azure.us, [*.]usgovcloudapi.net, [*.]azure.com,
     [*.]azure.net. A nonempty array replaces numbered REG_SZ entries; $null or @()
     leaves existing policy unchanged. Does not globally enable pop-up windows.
+.PARAMETER SSLErrorOverrideAllowed
+    Controls whether users can proceed from HTTPS warning pages. Allowed writes 1;
+    Blocked writes 0; Unchanged preserves; NotConfigured removes the policy. A scoped
+    origin list requires Blocked because the browser ignores the list otherwise.
+.PARAMETER SSLErrorOverrideAllowedForOrigins
+    HTTPS origin patterns for sites where users may proceed from SSL certificate
+    errors. A nonempty list is valid only with SSLErrorOverrideAllowed Blocked. This
+    permits manual click-through; it does not trust the certificate or bypass validation.
+    Empty preserves the existing managed list.
 .PARAMETER DefaultSearchProviderEnabled
     'Enable the default search provider'. Nullable Boolean, default $null.
     True writes REG_DWORD 1; false writes 0, disabling address-bar default-provider
@@ -97,7 +107,7 @@ param (
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$DeveloperTools = 'Allowed',
 
-    [ValidateSet('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'ExtensionSettings', 'MultimediaRedirection')]
+    [ValidateSet('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'ExtensionSettings', 'MultimediaRedirection', 'SSLErrorOverrides')]
     [string[]]$ResetPolicy = @(),
 
     # https://chromeenterprise.google/policies/?policy=SafeBrowsingAllowlistDomains
@@ -107,6 +117,11 @@ param (
     # https://chromeenterprise.google/policies/?policy=PopupsAllowedForUrls
     [Parameter(Mandatory = $false)]
     [string[]]$PopupsAllowedForUrls = @('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net'),
+
+    [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
+    [string]$SSLErrorOverrideAllowed = 'Unchanged',
+
+    [string[]]$SSLErrorOverrideAllowedForOrigins = @(),
 
     # https://chromeenterprise.google/policies/?policy=DefaultSearchProviderEnabled
     # $null (default) leaves this policy unconfigured - address-bar search stays on and the
@@ -148,11 +163,17 @@ param (
 
 foreach ($policyName in $ResetPolicy) {
     $hasMmrData = $PSBoundParameters.Keys | Where-Object { $_ -like 'MultimediaRedirection*' }
+    $hasSslData = $PSBoundParameters.Keys | Where-Object { $_ -like 'SSLErrorOverride*' }
     if ($PSBoundParameters.ContainsKey($policyName) -or
         ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^DefaultSearchProvider' }).Count) -or
-        ($policyName -eq 'MultimediaRedirection' -and @($hasMmrData).Count)) {
+        ($policyName -eq 'MultimediaRedirection' -and @($hasMmrData).Count) -or
+        ($policyName -eq 'SSLErrorOverrides' -and @($hasSslData).Count)) {
         throw "ResetPolicy $policyName cannot be combined with explicit data for the same setting."
     }
+}
+
+if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0 -and $SSLErrorOverrideAllowed -ne 'Blocked') {
+    throw 'SSLErrorOverrideAllowed must be explicitly set to Blocked when SSLErrorOverrideAllowedForOrigins is supplied.'
 }
 
 # ============================================================
@@ -779,6 +800,21 @@ If ($Script:AdmxImported) {
     } elseif ($DeveloperTools -eq 'NotConfigured') {
         Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $chromeKeyPath -RegistryValue DeveloperToolsAvailability
     }
+    if ($SSLErrorOverrideAllowed -in @('Allowed', 'Blocked')) {
+        # The scoped origin list only takes effect when global click-through is disabled.
+        # https://chromeenterprise.google/policies/?policy=SSLErrorOverrideAllowed
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $chromeKeyPath -RegistryValue SSLErrorOverrideAllowed -RegistryType DWORD -RegistryData ([int]($SSLErrorOverrideAllowed -eq 'Allowed'))
+    } elseif ($SSLErrorOverrideAllowed -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $chromeKeyPath -RegistryValue SSLErrorOverrideAllowed
+    }
+    if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0) {
+        Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "$chromeKeyPath\SSLErrorOverrideAllowedForOrigins"
+        $i = 1
+        foreach ($origin in $SSLErrorOverrideAllowedForOrigins) {
+            Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath "$chromeKeyPath\SSLErrorOverrideAllowedForOrigins" -RegistryValue $i -RegistryType STRING -RegistryData $origin
+            $i++
+        }
+    }
     # https://chromeenterprise.google/policies/?policy=DownloadRestrictions
     Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $chromeKeyPath -RegistryValue 'DownloadRestrictions' -RegistryType 'DWORD' -RegistryData 4
     if ($null -ne $SafeBrowsingAllowlistDomains -and $SafeBrowsingAllowlistDomains.Count -gt 0) {
@@ -835,6 +871,9 @@ If ($Script:AdmxImported) {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
                 Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKeyPath -RegistryValue $valueName
             }
+        } elseif ($policyName -eq 'SSLErrorOverrides') {
+            Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $chromeKeyPath -RegistryValue SSLErrorOverrideAllowed
+            Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "$chromeKeyPath\SSLErrorOverrideAllowedForOrigins"
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {
@@ -852,6 +891,20 @@ If ($Script:AdmxImported) {
         Set-ItemProperty -Path $chromeKey -Name 'DeveloperToolsAvailability' -Value (@{ Allowed = 1; Blocked = 2 }[$DeveloperTools]) -Type DWord -Force
     } elseif ($DeveloperTools -eq 'NotConfigured') {
         Remove-ItemProperty -LiteralPath $chromeKey -Name DeveloperToolsAvailability -ErrorAction SilentlyContinue
+    }
+    if ($SSLErrorOverrideAllowed -in @('Allowed', 'Blocked')) {
+        Set-ItemProperty -Path $chromeKey -Name SSLErrorOverrideAllowed -Value ([int]($SSLErrorOverrideAllowed -eq 'Allowed')) -Type DWord -Force
+    } elseif ($SSLErrorOverrideAllowed -eq 'NotConfigured') {
+        Remove-ItemProperty -LiteralPath $chromeKey -Name SSLErrorOverrideAllowed -ErrorAction SilentlyContinue
+    }
+    if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0) {
+        Remove-Item -Path "$chromeKey\SSLErrorOverrideAllowedForOrigins" -Recurse -Force -ErrorAction SilentlyContinue
+        New-Item -Path "$chromeKey\SSLErrorOverrideAllowedForOrigins" -Force | Out-Null
+        $i = 1
+        foreach ($origin in $SSLErrorOverrideAllowedForOrigins) {
+            Set-ItemProperty -Path "$chromeKey\SSLErrorOverrideAllowedForOrigins" -Name $i -Value $origin -Type String -Force
+            $i++
+        }
     }
     # https://chromeenterprise.google/policies/?policy=DownloadRestrictions
     Set-ItemProperty -Path $chromeKey -Name 'DownloadRestrictions' -Value 4 -Type DWord -Force
@@ -914,6 +967,9 @@ If ($Script:AdmxImported) {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
                 Remove-ItemProperty -LiteralPath $mmrPolicyRegistryPath -Name $valueName -ErrorAction SilentlyContinue
             }
+        } elseif ($policyName -eq 'SSLErrorOverrides') {
+            Remove-ItemProperty -LiteralPath $chromeKey -Name SSLErrorOverrideAllowed -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "$chromeKey\SSLErrorOverrideAllowedForOrigins" -Recurse -Force -ErrorAction SilentlyContinue
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {

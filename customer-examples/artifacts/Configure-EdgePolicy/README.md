@@ -33,6 +33,7 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 - Enable developer tools for authorized users
 - Configure SmartScreen allowlist for trusted domains
 - Allow popups for specific trusted URLs
+- Optionally limit certificate-warning click-through to approved HTTPS origins
 - Optimize Edge for AVD environments
 
 ## Parameters
@@ -51,7 +52,7 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 Array of owned policy names: `SmartScreenAllowListDomains`, `PopupsAllowedForUrls`,
 `SearchProvider`, `DownloadRestrictions`, `HideFirstRunExperience`,
 `NonRemovableProfileEnabled`, `HttpsUpgradesEnabled`, `ExtensionSettings`,
-`MultimediaRedirection`. Default: empty. Resets remove selected local policy after applying
+`MultimediaRedirection`, `SSLErrorOverrides`. Default: empty. Resets remove selected local policy after applying
 other image defaults; they do not
 erase unrelated/domain/MDM settings. `SearchProvider` removes all provider values.
 Do not pass explicit data and a reset for the same setting. Empty list data preserves
@@ -70,6 +71,28 @@ policy; use a reset to remove the managed list.
 - **Default:** `@('[*.]mil', '[*.]gov', '[*.]portal.azure.us', '[*.]usgovcloudapi.net', '[*.]azure.com', '[*.]azure.net')`
 - **Description:** URL patterns allowed to display popup windows
 - **Policy Reference:** [PopupsAllowedForUrls](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#popupsallowedforurls)
+
+### `SSLErrorOverrideAllowed`, `SSLErrorOverrideAllowedForOrigins`
+
+- **Type:** `SSLErrorOverrideAllowed` is `Allowed`, `Blocked`, `Unchanged` or `NotConfigured`;
+  `SSLErrorOverrideAllowedForOrigins` is a string array.
+- **Default:** `Unchanged` and an empty list, so existing certificate-warning policy is preserved.
+- **Mapping:** `Blocked` writes `SSLErrorOverrideAllowed=0`; `Allowed` writes `1`;
+  `NotConfigured` removes the global value. Origin patterns are numbered `REG_SZ` values under
+  `SSLErrorOverrideAllowedForOrigins`.
+- **Required pairing:** A nonempty origin list is rejected unless the global policy is explicitly
+  `Blocked`. In that state, users can click through HTTPS warnings only for listed origins. If the
+  global policy is Allowed or unconfigured, the origin list has no effect.
+- **Pattern semantics:** Use an origin such as `https://management.example.gov` or
+  `[*.]internal.example.gov`. A plain `*` is not accepted. Matching is origin-based, so paths and
+  queries are ignored.
+- **Security limit:** This permits manual warning click-through. It does not make an invalid or
+  incomplete certificate valid and it does not repair a missing CA chain. For internal PKI, install
+  the issuing CA and intermediates and use certificate policies instead. A warning exception may be
+  appropriate for a narrowly scoped legacy service in an isolated environment, but the origin list
+  must be reviewed as a security exception. Use `-ResetPolicy SSLErrorOverrides` to remove both.
+- **Policy Reference:** [SSLErrorOverrideAllowed](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/sslerroroverrideallowed),
+  [SSLErrorOverrideAllowedForOrigins](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/sslerroroverrideallowedfororigins)
 
 ### `DefaultSearchProviderEnabled`
 
@@ -141,6 +164,17 @@ $extensionSettings = '{"joeclbldhdmoijbaagobkhlpfjglcihd":{"installation_mode":"
 
 ```powershell
 .\Configure-EdgePolicy.ps1 -DeveloperTools Blocked
+```
+
+### Limit Certificate-Warning Click-Through to Approved Origins
+
+```powershell
+.\Configure-EdgePolicy.ps1 `
+    -SSLErrorOverrideAllowed Blocked `
+    -SSLErrorOverrideAllowedForOrigins @(
+        'https://management.example.gov',
+        '[*.]legacy.internal.example.gov'
+    )
 ```
 
 ### Custom SmartScreen Allowlist

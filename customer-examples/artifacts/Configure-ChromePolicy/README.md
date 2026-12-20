@@ -33,6 +33,7 @@ Chrome's registry root and policy names.
 - Enable or disable Developer Tools (F12) for authorized users
 - Configure a Safe Browsing allowlist for trusted domains
 - Allow popups for specific trusted URLs
+- Optionally limit certificate-warning click-through to approved HTTPS origins
 - Optionally enforce address-bar search availability and a single default search provider
 
 ## Parameters
@@ -49,8 +50,8 @@ Chrome's registry root and policy names.
 ### `ResetPolicy`
 
 Array of owned policy names: `SafeBrowsingAllowlistDomains`, `PopupsAllowedForUrls`,
-`SearchProvider`, `DownloadRestrictions`, `ExtensionSettings`, `MultimediaRedirection`.
-Default: empty. Removes selected local policy
+`SearchProvider`, `DownloadRestrictions`, `ExtensionSettings`, `MultimediaRedirection`,
+`SSLErrorOverrides`. Default: empty. Removes selected local policy
 after applying other image defaults. `SearchProvider` removes the five managed provider
 values. Explicit data and a reset for the same setting cannot be combined. Unrelated,
 domain and MDM policies are not removed. Empty arrays preserve existing managed lists.
@@ -69,6 +70,28 @@ domain and MDM policies are not removed. Empty arrays preserve existing managed 
 - **Default:** `@('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net')`
 - **Description:** URL patterns allowed to display popup windows
 - **Policy Reference:** [PopupsAllowedForUrls](https://chromeenterprise.google/policies/?policy=PopupsAllowedForUrls)
+
+### `SSLErrorOverrideAllowed`, `SSLErrorOverrideAllowedForOrigins`
+
+- **Type:** `SSLErrorOverrideAllowed` is `Allowed`, `Blocked`, `Unchanged` or `NotConfigured`;
+  `SSLErrorOverrideAllowedForOrigins` is a string array.
+- **Default:** `Unchanged` and an empty list, so existing SSL-warning policy is preserved.
+- **Mapping:** `Blocked` writes `SSLErrorOverrideAllowed=0`; `Allowed` writes `1`;
+  `NotConfigured` removes the global value. Origin patterns are numbered `REG_SZ` values under
+  `SSLErrorOverrideAllowedForOrigins`.
+- **Required pairing:** A nonempty origin list is rejected unless the global policy is explicitly
+  `Blocked`. In that state, users can click through SSL warnings only for listed origins. If the
+  global policy is Allowed or unconfigured, the origin list has no effect.
+- **Pattern semantics:** Use an origin such as `https://management.example.gov` or
+  `[*.]internal.example.gov`. A plain `*` is not accepted. Matching is origin-based, so paths and
+  queries are ignored.
+- **Security limit:** This permits manual warning click-through. It does not trust an invalid or
+  incomplete certificate and does not repair a missing CA chain. For internal PKI, install the
+  issuing CA and intermediates first. A narrowly scoped exception can be operationally necessary in
+  an air-gapped environment, but it must be reviewed as a security exception. Use
+  `-ResetPolicy SSLErrorOverrides` to remove both values.
+- **Policy Reference:** [SSLErrorOverrideAllowed](https://chromeenterprise.google/policies/?policy=SSLErrorOverrideAllowed),
+  [SSLErrorOverrideAllowedForOrigins](https://chromeenterprise.google/policies/?policy=SSLErrorOverrideAllowedForOrigins)
 
 ### `DefaultSearchProviderEnabled`
 
@@ -132,6 +155,17 @@ $extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"
 
 ```powershell
 .\Configure-ChromePolicy.ps1 -SafeBrowsingAllowlistDomains @('portal.azure.com', 'portal.azure.us', 'contoso.com')
+```
+
+### Limit SSL-Warning Click-Through to Approved Origins
+
+```powershell
+.\Configure-ChromePolicy.ps1 `
+    -SSLErrorOverrideAllowed Blocked `
+    -SSLErrorOverrideAllowedForOrigins @(
+        'https://management.example.gov',
+        '[*.]legacy.internal.example.gov'
+    )
 ```
 
 ### Enforce a Single Default Search Provider

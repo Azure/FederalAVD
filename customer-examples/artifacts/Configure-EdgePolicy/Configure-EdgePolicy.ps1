@@ -13,7 +13,8 @@
     Array of owned policy names, default empty. Removes the selected local policy after
     applying other defaults. Choices: SmartScreenAllowListDomains, PopupsAllowedForUrls,
     SearchProvider, DownloadRestrictions, HideFirstRunExperience, NonRemovableProfileEnabled,
-    HttpsUpgradesEnabled. SearchProvider removes all managed search-provider values.
+    HttpsUpgradesEnabled, SSLErrorOverrides. SearchProvider removes all managed
+    search-provider values; SSLErrorOverrides removes the global value and origin list.
     Cannot combine a reset with explicit data for that same setting. Does not remove
     domain/MDM policy or unrelated values. Empty list data still means preserve.
 .PARAMETER SmartScreenAllowListDomains
@@ -31,6 +32,15 @@
     [*.]mil, [*.]gov, [*.]portal.azure.us, [*.]usgovcloudapi.net, [*.]azure.com,
     [*.]azure.net. A nonempty array replaces numbered REG_SZ list entries. $null or
     @() leaves existing entries unchanged. Does not globally enable pop-up windows.
+.PARAMETER SSLErrorOverrideAllowed
+    Controls whether users can proceed from HTTPS warning pages. Allowed writes 1;
+    Blocked writes 0; Unchanged preserves; NotConfigured removes the policy. A scoped
+    origin list requires Blocked because the browser ignores the list otherwise.
+.PARAMETER SSLErrorOverrideAllowedForOrigins
+    HTTPS origin patterns for sites where users may proceed from certificate errors.
+    A nonempty list is valid only with SSLErrorOverrideAllowed Blocked. This permits
+    manual click-through; it does not trust the certificate or bypass validation.
+    Empty preserves the existing managed list.
 .PARAMETER DefaultSearchProviderEnabled
     'Enable the default search provider'. Nullable Boolean, default $null.
     True writes REG_DWORD 1; false writes 0, disabling address-bar default-provider
@@ -107,7 +117,7 @@ param (
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$DeveloperTools = 'Allowed',
 
-    [ValidateSet('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'HideFirstRunExperience', 'NonRemovableProfileEnabled', 'HttpsUpgradesEnabled', 'ExtensionSettings', 'MultimediaRedirection')]
+    [ValidateSet('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'HideFirstRunExperience', 'NonRemovableProfileEnabled', 'HttpsUpgradesEnabled', 'ExtensionSettings', 'MultimediaRedirection', 'SSLErrorOverrides')]
     [string[]]$ResetPolicy = @(),
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#smartscreenallowlistdomains
@@ -117,6 +127,11 @@ param (
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#popupsallowedforurls
     [Parameter(Mandatory = $false)]
     [string[]]$PopupsAllowedForUrls = @('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net'),
+
+    [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
+    [string]$SSLErrorOverrideAllowed = 'Unchanged',
+
+    [string[]]$SSLErrorOverrideAllowedForOrigins = @(),
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchproviderenabled
     # $null (default) leaves this policy unconfigured - address-bar search stays on and the
@@ -167,11 +182,17 @@ if (-not [string]::IsNullOrWhiteSpace($ManagedSearchEngines) -and -not [string]:
 }
 foreach ($policyName in $ResetPolicy) {
     $hasMmrData = $PSBoundParameters.Keys | Where-Object { $_ -like 'MultimediaRedirection*' }
+    $hasSslData = $PSBoundParameters.Keys | Where-Object { $_ -like 'SSLErrorOverride*' }
     if ($PSBoundParameters.ContainsKey($policyName) -or
         ($policyName -eq 'SearchProvider' -and @($PSBoundParameters.Keys | Where-Object { $_ -match '^(DefaultSearchProvider|ManagedSearchEngines)' }).Count) -or
-        ($policyName -eq 'MultimediaRedirection' -and @($hasMmrData).Count)) {
+        ($policyName -eq 'MultimediaRedirection' -and @($hasMmrData).Count) -or
+        ($policyName -eq 'SSLErrorOverrides' -and @($hasSslData).Count)) {
         throw "ResetPolicy $policyName cannot be combined with explicit data for the same setting."
     }
+}
+
+if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0 -and $SSLErrorOverrideAllowed -ne 'Blocked') {
+    throw 'SSLErrorOverrideAllowed must be explicitly set to Blocked when SSLErrorOverrideAllowedForOrigins is supplied.'
 }
 
 #region Functions
@@ -850,6 +871,21 @@ If ($Script:AdmxImported) {
     } elseif ($DeveloperTools -eq 'NotConfigured') {
         Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue DeveloperToolsAvailability
     }
+    if ($SSLErrorOverrideAllowed -in @('Allowed', 'Blocked')) {
+        # The scoped origin list only takes effect when global click-through is disabled.
+        # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/sslerroroverrideallowed
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue SSLErrorOverrideAllowed -RegistryType DWORD -RegistryData ([int]($SSLErrorOverrideAllowed -eq 'Allowed'))
+    } elseif ($SSLErrorOverrideAllowed -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue SSLErrorOverrideAllowed
+    }
+    if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0) {
+        Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge\SSLErrorOverrideAllowedForOrigins'
+        $i = 1
+        foreach ($origin in $SSLErrorOverrideAllowedForOrigins) {
+            Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge\SSLErrorOverrideAllowedForOrigins' -RegistryValue $i -RegistryType STRING -RegistryData $origin
+            $i++
+        }
+    }
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchproviderenabled
     if ($null -ne $DefaultSearchProviderEnabled) {
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'DefaultSearchProviderEnabled' -RegistryType 'DWORD' -RegistryData ([int]$DefaultSearchProviderEnabled)
@@ -897,6 +933,9 @@ If ($Script:AdmxImported) {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
                 Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKey -RegistryValue $valueName
             }
+        } elseif ($policyName -eq 'SSLErrorOverrides') {
+            Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue SSLErrorOverrideAllowed
+            Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge\SSLErrorOverrideAllowedForOrigins'
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('ManagedSearchEngines', 'DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {
@@ -940,6 +979,20 @@ If ($Script:AdmxImported) {
         Set-ItemProperty -Path $edgeKey -Name 'DeveloperToolsAvailability' -Value (@{ Allowed = 1; Blocked = 2 }[$DeveloperTools]) -Type DWord -Force
     } elseif ($DeveloperTools -eq 'NotConfigured') {
         Remove-ItemProperty -LiteralPath $edgeKey -Name DeveloperToolsAvailability -ErrorAction SilentlyContinue
+    }
+    if ($SSLErrorOverrideAllowed -in @('Allowed', 'Blocked')) {
+        Set-ItemProperty -Path $edgeKey -Name SSLErrorOverrideAllowed -Value ([int]($SSLErrorOverrideAllowed -eq 'Allowed')) -Type DWord -Force
+    } elseif ($SSLErrorOverrideAllowed -eq 'NotConfigured') {
+        Remove-ItemProperty -LiteralPath $edgeKey -Name SSLErrorOverrideAllowed -ErrorAction SilentlyContinue
+    }
+    if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0) {
+        Remove-Item -Path "$edgeKey\SSLErrorOverrideAllowedForOrigins" -Recurse -Force -ErrorAction SilentlyContinue
+        New-Item -Path "$edgeKey\SSLErrorOverrideAllowedForOrigins" -Force | Out-Null
+        $i = 1
+        foreach ($origin in $SSLErrorOverrideAllowedForOrigins) {
+            Set-ItemProperty -Path "$edgeKey\SSLErrorOverrideAllowedForOrigins" -Name $i -Value $origin -Type String -Force
+            $i++
+        }
     }
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/defaultsearchproviderenabled
     if ($null -ne $DefaultSearchProviderEnabled) {
@@ -992,6 +1045,9 @@ If ($Script:AdmxImported) {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
                 Remove-ItemProperty -LiteralPath $mmrPolicyKey -Name $valueName -ErrorAction SilentlyContinue
             }
+        } elseif ($policyName -eq 'SSLErrorOverrides') {
+            Remove-ItemProperty -LiteralPath $edgeKey -Name SSLErrorOverrideAllowed -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "$edgeKey\SSLErrorOverrideAllowedForOrigins" -Recurse -Force -ErrorAction SilentlyContinue
         } else {
             $valueNames = if ($policyName -eq 'SearchProvider') { @('ManagedSearchEngines', 'DefaultSearchProviderEnabled', 'DefaultSearchProviderSearchURL', 'DefaultSearchProviderName', 'DefaultSearchProviderKeyword', 'DefaultSearchProviderSuggestURL') } else { @($policyName) }
             foreach ($valueName in $valueNames) {
