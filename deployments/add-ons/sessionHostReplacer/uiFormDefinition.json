@@ -2827,16 +2827,16 @@
             {
               "name": "enablePublicAccess",
               "type": "Microsoft.Common.CheckBox",
-              "label": "Enable public access",
+              "label": "Function App public access",
               "defaultValue": false,
-              "toolTip": "Inbound app/SCM access only, not outbound integration or Storage. Timers do not require inbound HTTP access. Enabling public access disables the Function App private endpoint; outbound integration and runtime Storage networking remain independent."
+              "toolTip": "Controls inbound access to the Function App and SCM/Kudu endpoints only. Session Host Replacer runs on timers and does not need public HTTP access for routine cycles. Enable this when operators or deployment tooling need a public site/SCM path. It does not configure outbound access or runtime Storage. In this guided flow, enabling it hides the Function App private endpoint."
             },
             {
               "name": "enableVnetIntegration",
               "type": "Microsoft.Common.CheckBox",
-              "label": "Enable virtual network integration",
+              "label": "Outbound VNet integration",
               "defaultValue": true,
-              "toolTip": "Enable outbound integration to reach private or service-endpoint-restricted runtime Storage. Turning Off limits runtime Storage to Public - all networks and removes its private endpoints from the deployment configuration. Turning Off also removes app private endpoint placement; public app access remains independently configurable."
+              "toolTip": "Routes all Function App outbound traffic through a delegated subnet. Required for Private or Restricted runtime Storage; also use it when egress must pass through your VNet. With integration On, configure DNS, NSGs, UDRs, firewalls and NAT for runtime Storage, ARM, authentication, Microsoft Graph when device cleanup is enabled, and monitoring when configured. Turning it Off forces runtime Storage to Public - all networks and removes private-endpoint placement in this guided flow. Function App public ingress remains a separate choice."
             },
             {
               "name": "virtualNetworksApi",
@@ -2879,7 +2879,7 @@
             {
               "name": "inboundAccess",
               "type": "Microsoft.Common.Section",
-              "label": "Inbound Access",
+              "label": "Function App and SCM Inbound Access",
               "elements": [
                 {
                   "name": "restrictPublicAccess",
@@ -2893,7 +2893,7 @@
                     "allowedValues": [
                       {
                         "label": "Selected operator subnets",
-                        "description": "Allow approved subnets with existing Microsoft.Web service endpoints.",
+                        "description": "Allow selected subnets with existing Microsoft.Web service endpoints. The AzureCloud allowance remains.",
                         "value": true
                       },
                       {
@@ -2945,7 +2945,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enable Function App private endpoint",
                   "defaultValue": true,
-                  "toolTip": "Optional inbound app/SCM path. Private endpoints are disabled when app public access is enabled. With both Off, direct app/SCM access is unavailable; validate deployment and support paths. Timers can run when outbound dependencies are reachable. Outbound integration and Storage networking are separate."
+                  "toolTip": "Optional private inbound path to the Function App and SCM/Kudu endpoints for operators and private deployment tooling. Timer-driven replacement does not require inbound HTTP access. DNS and a private client network path must work. This does not provide outbound access or runtime Storage connectivity."
                 },
                 {
                   "name": "privateEndpointSubnet",
@@ -3062,7 +3062,7 @@
             {
               "name": "storageServiceEndpointAccess",
               "type": "Microsoft.Common.Section",
-              "label": "Connected Storage Network Access",
+              "label": "Runtime Storage Access",
               "visible": true,
               "elements": [
                 {
@@ -3070,7 +3070,7 @@
                   "type": "Microsoft.Common.DropDown",
                   "label": "Runtime Storage connectivity",
                   "defaultValue": "[if(not(equals(steps('networking').enableVnetIntegration, false)), 'Private - private endpoints', 'Public - all networks')]",
-                  "toolTip": "Private disables public access and creates Blob/Table private endpoints. Restricted uses selected service-endpoint subnets without private endpoints. Public allows all networks without private endpoints. Private and Restricted require outbound VNet integration; advanced mixed policies require a parameter file.",
+                  "toolTip": "Private disables public access and creates Blob/Table private endpoints. Restricted allows selected service-endpoint subnets without private endpoints; the AzureServices trusted-services bypass remains, so the subnet list is not exclusive. Public allows all networks without private endpoints. Private and Restricted require outbound VNet integration; advanced mixed policies require a parameter file.",
                   "constraints": {
                     "required": true,
                     "allowedValues": "[if(not(equals(steps('networking').enableVnetIntegration, false)), parse('[{\"label\":\"Public - all networks\",\"description\":\"Allow runtime Storage access from all networks.\",\"value\":\"Public\"},{\"label\":\"Public restricted - service endpoints\",\"description\":\"Allow approved subnets with compatible Storage service endpoints.\",\"value\":\"Restricted\"},{\"label\":\"Private - private endpoints\",\"description\":\"Disable public Storage access and use private endpoints.\",\"value\":\"Private\"}]'), parse('[{\"label\":\"Public - all networks\",\"description\":\"Allow runtime Storage access from all networks.\",\"value\":\"Public\"}]'))]"

@@ -86,9 +86,9 @@ Describe 'Session Host Replacer Portal networking walkthrough' {
         )) {
             [array]::IndexOf($order, $pair[0]) | Should -BeLessThan ([array]::IndexOf($order, $pair[1]))
         }
-        $sections.inboundAccess.label | Should -Be 'Inbound Access'
+        $sections.inboundAccess.label | Should -Be 'Function App and SCM Inbound Access'
         $sections.outboundAccess.label | Should -Be 'Outbound Access'
-        $sections.storageServiceEndpointAccess.label | Should -Be 'Connected Storage Network Access'
+        $sections.storageServiceEndpointAccess.label | Should -Be 'Runtime Storage Access'
         $step.elements.name | Should -Not -Contain 'functionAppPermittedIPs'
         $order | Should -Not -Contain 'functionAppAccess'
         $sections.inboundAccess.elements.name | Should -Not -Contain 'virtualNetwork'
@@ -167,7 +167,12 @@ Describe 'Session Host Replacer Portal networking walkthrough' {
         $selector.toolTip | Should -Match 'AzureCloud allowance remains'
         $selector.toolTip | Should -Match 'Authentication is required'
         $selector.toolTip | Should -Match 'Microsoft.Network read permissions'
-        $sections.enablePublicAccess.toolTip | Should -Match 'disables the Function App private endpoint'
+        $sections.enablePublicAccess.label | Should -Be 'Function App public access'
+        $sections.enablePublicAccess.toolTip | Should -Match 'does not need public HTTP access for routine cycles'
+        $sections.enableVnetIntegration.label | Should -Be 'Outbound VNet integration'
+        $sections.enableVnetIntegration.toolTip | Should -Match 'Routes all Function App outbound traffic'
+        $sections.enableVnetIntegration.toolTip | Should -Match 'Private or Restricted runtime Storage'
+        $sections.storageServiceEndpointAccess.elements | Where-Object name -eq scenario | Select-Object -ExpandProperty toolTip | Should -Match 'AzureServices trusted-services bypass remains'
         $scope.type | Should -Be 'Microsoft.Common.DropDown'
         $scope.defaultValue | Should -Be 'Selected operator subnets'
         foreach ($choice in $scope.constraints.allowedValues) { $choice.description | Should -Not -BeNullOrEmpty }
@@ -539,7 +544,8 @@ Describe 'Session Host Replacer Portal networking walkthrough' {
         }
         Set-CuiValue $fixture "steps('networking').enablePublicAccess" $false
         $sections.inboundAccess.elements.name | Should -Not -Contain 'headlessInfo'
-        ($sections.inboundAccess.elements | Where-Object name -eq enablePrivateEndpoint).toolTip | Should -Match 'direct app/SCM access is unavailable'
+        ($sections.inboundAccess.elements | Where-Object name -eq enablePrivateEndpoint).toolTip | Should -Match 'private inbound path'
+        ($sections.inboundAccess.elements | Where-Object name -eq enablePrivateEndpoint).toolTip | Should -Match 'Timer-driven replacement does not require inbound HTTP access'
         $network = Invoke-CuiExpression $outputs.infrastructureNetworkingConfig $fixture -PortalLambdaScope
         $serialized = ConvertTo-Json -InputObject $network -Depth 10 -Compress
         $vector = Invoke-ReplacerNetworkVector -Policy "json('$serialized')" -AppPlacement '' -StoragePlacement ''
