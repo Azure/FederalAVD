@@ -62,6 +62,14 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
           displayName: 'Configure FSLogix'
         }
       }
+      enableCloudKerberosTicketRetrieval: {
+        type: 'Boolean'
+        defaultValue: false
+        metadata: {
+          displayName: 'Enable Microsoft Entra Kerberos ticket retrieval'
+          description: 'Allow Entra-joined session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.'
+        }
+      }
       identitySolution: {
         type: 'String'
         allowedValues: [
@@ -219,6 +227,9 @@ resource policyDefinition 'Microsoft.Authorization/policyDefinitions@2024-05-01'
                 }
                 identitySolution: {
                   value: '[parameters(\'identitySolution\')]'
+                }
+                enableCloudKerberosTicketRetrieval: {
+                  value: '[parameters(\'enableCloudKerberosTicketRetrieval\')]'
                 }
                 location: {
                   value: '[field(\'location\')]'

@@ -281,6 +281,14 @@
                   }
                 },
                 {
+                  "name": "enableCloudKerberosTicketRetrieval",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Microsoft Entra Kerberos ticket retrieval",
+                  "defaultValue": "[if(empty(steps('basics').hostsRGProps.tags.vmEnableCloudKerberosTicketRetrieval), false, bool(steps('basics').hostsRGProps.tags.vmEnableCloudKerberosTicketRetrieval))]",
+                  "visible": "[equals(steps('hosts').identity.machineIdentity, 'EntraID')]",
+                  "toolTip": "Enable SSO to traditional on-premises Kerberos resources from Entra-joined session hosts. Requires a Microsoft Entra Kerberos server object, synchronized hybrid users, supported domain controllers, and network access to them. FSLogix Entra Kerberos authentication enables the client policy automatically."
+                },
+                {
                   "name": "domainName",
                   "type": "Microsoft.Common.TextBox",
                   "visible": "[contains(steps('hosts').identity.machineIdentity, 'DomainServices')]",
@@ -2112,6 +2120,7 @@
       "parameters": {
         "hostPoolResourceId": "[steps('basics').hostPool.id]",
         "identitySolution": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.machineIdentity, if(or(equals(steps('basics').hostPoolProps.properties.hostPoolType, 'Personal'), not(and(equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').configureSessionHosts))), 'EntraId', steps('userProfiles').userIdentity))]",
+        "enableCloudKerberosTicketRetrieval": "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('hosts').identity.enableCloudKerberosTicketRetrieval, false)]",
         "domainName": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.domainName, '')]",
         "ouPath": "[if(or(equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'), equals(steps('hosts').identity.machineIdentity, 'EntraDomainServices')), steps('hosts').identity.ouPath, '')]",
         "credentialsKeyVaultResourceId": "[steps('hosts').identity.keyVault.id]",

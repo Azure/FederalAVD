@@ -51,6 +51,10 @@ param (
     [string]$IdentitySolution = '',
 
     [Parameter(Mandatory = $false)]
+    [ValidateSet('true', 'false')]
+    [string]$EnableCloudKerberosTicketRetrieval = 'false',
+
+    [Parameter(Mandatory = $false)]
     [string]$LocalNetAppServers = '[]',
 
     [Parameter(Mandatory = $false)]
@@ -725,6 +729,14 @@ try {
         Set-LocalMachinePolicyValue -Key 'Software\Policies\Microsoft\Windows NT\Terminal Services' -Name 'AVC444ModePreferred' -Value 1
         Set-LocalMachinePolicyValue -Key 'Software\Policies\Microsoft\Windows NT\Terminal Services' -Name 'AVChardwareEncodePreferred' -Value 1
     }
+
+    # Entra Kerberos is a session-host identity capability, independent of whether this run writes
+    # FSLogix profile-container settings. The Windows ADMX maps this to
+    # Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters.
+    If ($EnableCloudKerberosTicketRetrieval -eq 'true' -or $IdentitySolution -match 'EntraKerberos') {
+        Write-Log -message "Adding Entra Kerberos Cloud Kerberos Ticket Retrieval Local Group Policy"
+        Set-LocalMachinePolicyValue -Key 'Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters' -Name 'CloudKerberosTicketRetrievalEnabled' -Value 1
+    }
     
     # Configure FSLogix if specified
     If ($ConfigureFSLogixBool) {
@@ -1040,14 +1052,8 @@ try {
             $RegSettings.Add([PSCustomObject]@{ Name = 'RedirXMLSourceFolder'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'String'; Value = $customRedirFolder })
         }
         
-        # Entra Kerberos Cloud Kerberos Ticket Retrieval
-        If ($IdentitySolution -match 'EntraKerberos') {
-            Write-Log -message "Adding Entra Kerberos Cloud Kerberos Ticket Retrieval Local Group Policy"
-            Set-LocalMachinePolicyValue -Key 'Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters' -Name 'CloudKerberosTicketRetrievalEnabled' -Value 1
-        }
-
-        # Non-ADMX: load the Entra DPAPI credential key from the roaming FSLogix profile.
-        # This does not control Azure Files authentication.
+        # Non-ADMX: load Entra credential and software private-key material from the roaming
+        # FSLogix profile. This is profile-roaming behavior, not an Azure Files or Kerberos control.
         # https://learn.microsoft.com/fslogix/how-to-configure-profile-container-entra-id-hybrid
         If ($IdentitySolution -in @('EntraId', 'EntraKerberos-Hybrid', 'EntraKerberos-CloudOnly')) {
             Write-Log -message "Adding Entra Load Cred Key From Profile Setting"

@@ -1466,6 +1466,14 @@
                   }
                 },
                 {
+                  "name": "enableCloudKerberosTicketRetrieval",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Microsoft Entra Kerberos ticket retrieval",
+                  "defaultValue": false,
+                  "visible": "[equals(steps('hosts').identity.machineIdentity, 'EntraID')]",
+                  "toolTip": "Enable SSO to traditional on-premises Kerberos resources from Entra-joined session hosts. Requires a Microsoft Entra Kerberos server object, synchronized hybrid users, supported domain controllers, and network access to them. FSLogix Entra Kerberos authentication enables the client policy automatically."
+                },
+                {
                   "name": "domainName",
                   "type": "Microsoft.Common.TextBox",
                   "visible": "[contains(steps('hosts').identity.machineIdentity, 'DomainServices')]",
@@ -6093,6 +6101,7 @@
       "parameters": {
         "identifier": "[steps('basics').identifier]",
         "identitySolution": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.machineIdentity, if(or(equals(steps('controlPlane').hostPool.type, 'Personal'), not(or(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').deployStorage, true)))), 'EntraId', steps('userProfiles').userIdentity))]",
+        "enableCloudKerberosTicketRetrieval": "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('hosts').identity.enableCloudKerberosTicketRetrieval, false)]",
         "domainName": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.domainName, if(and(equals(steps('userProfiles').deployStorage, true), equals(steps('userProfiles').userIdentity, 'EntraKerberos-Hybrid'), or(equals(steps('userProfiles').azureFiles.leastPrivNTFS, true), equals(steps('userProfiles').azureFiles.shardingOption, 'ShardPerms'))), steps('userProfiles').azureFiles.domainName, ''))]",
         "vmOUPath": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.ouPath, '')]",
         "domainJoinUserPassword": "[if(and(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), equals(steps('hosts').identity.source, 'manual')), steps('hosts').identity.domainJoinUserPassword, if(and(equals(steps('userProfiles').deployStorage, true), equals(steps('userProfiles').userIdentity, 'EntraKerberos-Hybrid'), or(equals(steps('userProfiles').azureFiles.leastPrivNTFS, true), equals(steps('userProfiles').azureFiles.shardingOption, 'ShardPerms')), equals(steps('userProfiles').azureFiles.credentialSource, 'manual')), steps('userProfiles').azureFiles.domainJoinUserPassword, ''))]",

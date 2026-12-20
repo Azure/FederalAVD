@@ -160,6 +160,9 @@ param hostPoolResourceId string
 @description('Required. Identity join method for session hosts.')
 param identitySolution string
 
+@description('Optional. Allow Entra-joined session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
+
 @description('Required. Image reference for session host VMs. Use {"publisher":"...","offer":"...","sku":"..."} for marketplace images or {"id":"..."} for Compute Gallery images.')
 param imageReference object
 
@@ -321,6 +324,7 @@ module sessionHosts '../../shared/modules/orchestration/sessionHosts/sessionHost
     hibernationEnabled: hibernationEnabled
     hostPoolResourceId: hostPoolResourceId
     identitySolution: identitySolution
+    enableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval
     imageReference: imageReference
     customImageLicenseType: customImageLicenseType
     imageOffer: ''

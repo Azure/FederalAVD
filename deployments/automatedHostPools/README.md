@@ -14,6 +14,14 @@ update, and replacement of the session-host virtual machines.
 directly deploys the pool-specific resources in one flattened template. The published ARM
 template is `deployments/automatedHostPools/automatedHostPool.json`.
 
+For Entra-joined hosts, **Enable Microsoft Entra Kerberos ticket retrieval** sets the client policy
+independently of FSLogix. It supports Entra Kerberos workloads and the partial-TGT exchange for
+synchronized users accessing on-premises AD resources. It does not create or publish the Entra
+Kerberos server object; the domain must already have that object, supported domain-controller
+updates, synchronized identity attributes, and network line-of-sight. `LoadCredKeyFromProfile`
+remains separate and is applied only when FSLogix profile roaming is configured, so Entra credential
+and software private-key material follows the loaded profile.
+
 This is not a more automated edition of the standard template; it selects a different, immutable
 Azure Virtual Desktop management approach. Use the
 [host pool management decision guide](../../docs/host-pool-management.md) to compare lifecycle

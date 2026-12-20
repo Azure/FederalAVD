@@ -19,11 +19,14 @@ Initializes directly managed session hosts and installs the AVD agent in one Run
 
 - **Used by:** Shared standard session-host orchestration
 - **Parameters:** `ApiVersion`, `StorageSuffix`, `RegistrationToken`, `AgentBootLoaderUrl`,
-  `AgentUrl`, `AADJoin`, `MdmId`, `UserAssignedIdentityClientId`, `TimeZone`, `EnableIPv6`, GPU flags, and
-  FSLogix storage settings
+  `AgentUrl`, `AADJoin`, `MdmId`, `UserAssignedIdentityClientId`, `TimeZone`, `EnableIPv6`, GPU flags,
+  `EnableCloudKerberosTicketRetrieval`, and FSLogix storage settings
 - **Behavior:**
   - Configures time zone, GPU settings, FSLogix Profile and ODFC containers, Cloud Cache, Object
-    Specific Settings, Defender exclusions, and Entra Kerberos policy as selected.
+    Specific Settings, Defender exclusions, and Entra Kerberos policy as selected. Cloud Kerberos
+    ticket retrieval is independent of FSLogix and supports the explicit opt-in or an existing
+    `EntraKerberos-*` identity mode. `LoadCredKeyFromProfile` remains inside the FSLogix path because
+    it controls roaming of Entra credential and software private-key material with the user profile.
   - Resizes the OS partition to the available disk size.
   - When `EnableIPv6` is `'true'`, prefers IPv4 while keeping IPv6 enabled using the
     [Microsoft-documented non-ADMX machine setting](https://learn.microsoft.com/troubleshoot/windows-server/networking/configure-ipv6-in-windows):

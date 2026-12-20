@@ -187,6 +187,9 @@ param vmAdministratorPasswordSecretUri string = ''
 @description('Identity model used by the automated session hosts and FSLogix.')
 param identitySolution string
 
+@description('Allow Entra-joined automated session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
+
 @description('AD DS domain name. Required for domain-joined session hosts.')
 param domainName string = ''
 
@@ -1407,6 +1410,7 @@ module sessionHostPolicy 'policy/main.bicep' = {
     configureFSLogix: fslogixShardingConfigurationIsValid && fslogixExistingStorageConfigurationIsValid && fslogixExistingNetAppConfigurationIsValid
       ? fslogixConfigureSessionHosts
       : fslogixConfigureSessionHosts
+    enableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval
     fslogixConfiguration: deployFSLogixStorage ? deployedFslogixConfiguration : existingFslogixConfiguration
     artifactsContainerUri: artifactsContainerUri
     artifactsUserAssignedIdentityResourceId: artifactsUserAssignedIdentityResourceId

@@ -82,6 +82,9 @@ param disableManagedDiskPublicNetworkAccess bool = false
 @description('Optional. Configure FSLogix settings on automated session hosts.')
 param configureFSLogix bool = false
 
+@description('Optional. Allow Entra-joined automated session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
+
 @description('Optional. FSLogix configuration applied when configureFSLogix is true; Office Azure Files accounts must be paired with distinct Profile accounts.')
 param fslogixConfiguration fslogixConfigurationType = {
   identitySolution: 'EntraKerberos-CloudOnly'
@@ -380,6 +383,9 @@ module sessionHostConfigurationPolicyAssignment '../../shared/modules/orchestrat
       }
       identitySolution: {
         value: fslogixConfiguration.identitySolution
+      }
+      enableCloudKerberosTicketRetrieval: {
+        value: enableCloudKerberosTicketRetrieval
       }
       fslogixStorageService: {
         value: fslogixConfiguration.storageService

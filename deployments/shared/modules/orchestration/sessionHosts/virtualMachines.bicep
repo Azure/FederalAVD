@@ -83,6 +83,8 @@ param hibernationEnabled bool = false
 param hostPoolResourceId string
 @description('Required. Selected session-host or SMB identity mode used to choose domain, Entra, and storage configuration paths.')
 param identitySolution string
+@description('Optional. Allow Entra-joined session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
 @description('Required. Compute image reference object: { id } for a custom/Gallery image or { publisher, offer, sku, version } for marketplace images.')
 param imageReference object
 // Marketplace license type is derived from imageReference.publisher instead of this override.
@@ -599,6 +601,7 @@ resource runCommand_InitializeSessionHost 'Microsoft.Compute/virtualMachines/run
         { name: 'ConfigureFSLogix', value: objectSpecificSettingsAreValid && fslogixConfigureSessionHosts ? 'true' : 'false' }
         { name: 'ContainerType', value: fslogixContainerType }
         { name: 'IdentitySolution', value: identitySolution }
+        { name: 'EnableCloudKerberosTicketRetrieval', value: enableCloudKerberosTicketRetrieval ? 'true' : 'false' }
         { name: 'LocalNetAppServers', value: string(fslogixLocalNetAppServerFqdns) }
         { name: 'LocalProfileStorageAccountNames', value: string(fslogixLocalProfileStorageAccountNames) }
         { name: 'LocalOfficeStorageAccountNames', value: string(fslogixLocalOfficeStorageAccountNames) }

@@ -281,6 +281,26 @@ Subscription
   - `EntraKerberos-CloudOnly`
   - `EntraId`
 
+The `EntraKerberos-*` identity values also cover FSLogix/Azure Files authentication. The checkbox
+below is independent and is intended for Entra Kerberos ticket retrieval when the FSLogix identity
+selection does not itself express that requirement.
+
+#### `enableCloudKerberosTicketRetrieval`
+
+- **Type:** Boolean
+- **Default:** `false`
+- **Description:** Enables the Windows `CloudKerberosTicketRetrievalEnabled` computer policy for
+  Entra-joined session hosts. Use it for on-premises partial-TGT access or other Entra Kerberos
+  workloads, including personal pools or pools without FSLogix. Existing `EntraKerberos-*` identity
+  modes enable it automatically. For traditional on-premises AD resources, the Entra Kerberos server
+  object and other hybrid prerequisites are still required. Azure Files Entra Kerberos uses the
+  storage account's registered application/service principal instead; the on-prem server object is
+  not the Azure Files server principal and is not required solely for storage authentication.
+
+`LoadCredKeyFromProfile` is separate. It is set only when FSLogix is configured for an Entra identity
+because it loads Entra credential and software private-key material from the roaming user profile.
+Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
+
 #### `virtualMachineAdminUserName`
 
 - **Type:** String (secure)
@@ -845,7 +865,8 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `hostPoolResourcesPrivateEndpointSubnetResourceId` | Conditional. Subnet for newly created Storage and Disk Access private endpoints. The Portal uses the common PaaS subnet. |
 | `hostPoolType` | Optional. These options specify the host pool type and depending on the type provides the load balancing options and assignment types. |
 | `identifier` | Required. Short name identifying the host pool persona (e.g. "finance", "developers"). Max 16 characters. Used as the primary component of all resource names in this deployment. |
-| `identitySolution` | Required. The service providing domain services for Azure Virtual Desktop.  This is needed to properly configure the session hosts and if applicable, the Azure Storage Account. |
+| `identitySolution` | Required. The service providing domain services for Azure Virtual Desktop. This is needed to properly configure the session hosts and, if applicable, the Azure Storage Account. |
+| `enableCloudKerberosTicketRetrieval` | Optional. Enable Entra Kerberos ticket retrieval for Entra-joined hosts independently of FSLogix, storage, or host-pool type. On-premises AD resource access additionally requires the Entra Kerberos server object and hybrid prerequisites; Azure Files uses its storage-account service principal. |
 | `index` | Deprecated. Include the index directly in the identifier parameter instead (e.g. finance01, finance02). |
 | `integrityMonitoring` | Optional. Integrity monitoring enables cryptographic attestation and verification of VM boot integrity along with monitoring alerts if the VM did not boot because attestation failed with the defined baseline. |
 | `keyManagementDisks` | Optional. Disk key-management mode: platform-managed, customer-managed, or supported double-encryption variants. Double encryption is not applicable to confidential VMs. |

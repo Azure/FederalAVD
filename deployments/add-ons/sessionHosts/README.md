@@ -148,6 +148,7 @@ New-AzResourceGroupDeployment `
 | `hostPoolResourceId` | string | Resource ID of the AVD host pool to register session hosts with |
 | `credentialsKeyVaultResourceId` | string | Resource ID of the Key Vault containing VM and domain join credentials |
 | `identitySolution` | string | Identity join method: `ActiveDirectoryDomainServices`, `EntraDomainServices`, `EntraId`, `EntraKerberos-CloudOnly`, `EntraKerberos-Hybrid` |
+| `enableCloudKerberosTicketRetrieval` | bool | Optional Entra-joined host opt-in for Entra Kerberos ticket retrieval, independent of FSLogix or pool type |
 | `subnetResourceId` | string | Resource ID of the subnet where session host NICs will be placed |
 | `virtualMachineSize` | string | Azure VM SKU for the session hosts (e.g. `Standard_D4s_v5`) |
 

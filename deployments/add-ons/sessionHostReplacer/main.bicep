@@ -420,6 +420,9 @@ param virtualMachineSubnetResourceId string
 ])
 param identitySolution string = 'ActiveDirectoryDomainServices'
 
+@description('Optional. Allow Entra-joined replacement hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
+
 @description('Optional. The domain name for domain join.')
 param domainName string = ''
 
@@ -773,6 +776,7 @@ var sessionHostParameters = union(
     encryptionAtHost: encryptionAtHost
     hostPoolResourceId: hostPoolResourceId
     identitySolution: identitySolution
+    enableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval
     imageReference: imageReference
     integrityMonitoring: integrityMonitoring
     location: virtualMachineResourceGroupLocation

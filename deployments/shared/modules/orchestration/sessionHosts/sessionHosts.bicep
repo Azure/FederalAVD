@@ -91,6 +91,8 @@ param hibernationEnabled bool
 param hostPoolResourceId string
 @description('Required. Selected session-host or SMB identity mode used to choose domain, Entra, and storage configuration paths.')
 param identitySolution string
+@description('Optional. Allow Entra-joined session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
 @description('Required. Marketplace image offer used when neither imageReference nor customImageResourceId is supplied.')
 param imageOffer string
 @description('Required. Marketplace image publisher used when neither imageReference nor customImageResourceId is supplied.')
@@ -264,6 +266,7 @@ module virtualMachines 'virtualMachines.bicep' = [for i in range(1, sessionHostB
     hasNvidiaGpu: hasNvidiaGpu
     hostPoolResourceId: hostPoolResourceId
     identitySolution: identitySolution
+    enableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval
     imageReference: effectiveImageReference
     customImageLicenseType: customImageLicenseType
     integrityMonitoring: integrityMonitoring

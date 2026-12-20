@@ -12,12 +12,15 @@ Configures a policy-created automated session host after VM provisioning.
 
 - **Used by:** The shared Session Host Policy `ConfigureSessionHost` nested Run Command template
 - **Parameters:** `StorageSuffix`, `TimeZone`, GPU flags, and FSLogix storage settings including
-  `ConfigureFSLogix`, `ContainerType`, `IdentitySolution`, local and remote storage locations,
-  `OSSGroups`, `SizeInMBs`, and `StorageService`. `ContainerType` determines the fixed share
+  `ConfigureFSLogix`, `ContainerType`, `IdentitySolution`, `EnableCloudKerberosTicketRetrieval`,
+  local and remote storage locations, `OSSGroups`, `SizeInMBs`, and `StorageService`.
+  `ContainerType` determines the fixed share
   names, Office-container enablement, and Cloud Cache behavior.
 - **Behavior:** Configures time zone, GPU settings, FSLogix Profile and ODFC containers, Cloud Cache,
   Object Specific Settings, Defender exclusions, and Entra Kerberos policy as selected; also resizes
-  the operating-system partition.
+  the operating-system partition. Cloud Kerberos ticket retrieval is independent of FSLogix.
+  `LoadCredKeyFromProfile` remains FSLogix-only because it roams Entra credential and software
+  private-key material with the loaded user profile.
 
 This isn't the same script as
 [deployments/shared/scripts/Initialize-SessionHost.ps1](../../shared/scripts/Initialize-SessionHost.ps1).

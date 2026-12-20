@@ -31,6 +31,8 @@ param fslogixRemoteNetAppServerFqdns array
 param fslogixStorageService string
 @description('Required. Selected session-host or SMB identity mode used to choose domain, Entra, and storage configuration paths.')
 param identitySolution string
+@description('Optional. Allow the session host to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
 @description('Required. Azure region for the resources deployed by this module.')
 param location string
 @description('Required. Name of the Run Command child resource created on the existing VM.')
@@ -70,6 +72,10 @@ resource runCommand_ConfigureFSLogix 'Microsoft.Compute/virtualMachines/runComma
       {
         name: 'IdentitySolution'
         value: identitySolution
+      }
+      {
+        name: 'EnableCloudKerberosTicketRetrieval'
+        value: enableCloudKerberosTicketRetrieval ? 'true' : 'false'
       }
       {
         name: 'LocalNetAppServers'

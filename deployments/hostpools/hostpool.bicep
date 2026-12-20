@@ -135,6 +135,9 @@ param namingResourceTypeCodes object = {}
 @description('Identity and domain-join solution for session hosts and FSLogix.')
 param identitySolution string
 
+@description('Allow Entra-joined session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
+param enableCloudKerberosTicketRetrieval bool = false
+
 @description('Determines if Entra Joined Virtual Machines automatically enroll in intune.')
 param intuneEnrollment bool = false
 
@@ -1396,6 +1399,7 @@ var vmDiskEncryptionSetName = empty(diskEncryptionSetName) ? {} : { vmDiskEncryp
 var vmConfigurationTags = union(
   {
     vmIdentityType: identitySolution
+    vmEnableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval
     vmNamePrefix: virtualMachineNamePrefix
     vmIndexPadding: vmNameIndexLength
     vmOSDiskType: diskSku
@@ -1865,6 +1869,7 @@ module sessionHosts 'modules/hosts/hosts.bicep' = {
     hibernationEnabled: hibernationEnabled
     hostPoolResourceId: controlPlane!.outputs.hostPoolResourceId
     identitySolution: identitySolution
+    enableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval
     imageOffer: imageOffer
     imagePublisher: imagePublisher
     imageSku: imageSku

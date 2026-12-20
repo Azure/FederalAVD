@@ -13,15 +13,24 @@ Describe 'FSLogix Entra credential-key configuration in <RelativePath>' -ForEach
             $node -is [System.Management.Automation.Language.IfStatementAst] -and
                 $node.Clauses[0].Item1.Extent.Text -eq '$ConfigureFSLogixBool'
         }, $true)
-        $identityBranches = @($fslogixBlock.Clauses[0].Item2.Statements | Where-Object {
+        $credentialBranches = @($fslogixBlock.Clauses[0].Item2.Statements | Where-Object {
             $_ -is [System.Management.Automation.Language.IfStatementAst] -and
-                ($_.Extent.Text.Contains("Name = 'LoadCredKeyFromProfile'") -or
-                 $_.Extent.Text.Contains("-Name 'CloudKerberosTicketRetrievalEnabled'"))
+                $_.Extent.Text.Contains("Name = 'LoadCredKeyFromProfile'")
         })
-        if ($identityBranches.Count -ne 2) { throw 'Expected separate credential-key and Kerberos branches directly inside the FSLogix block.' }
+        if ($credentialBranches.Count -ne 1) { throw 'Expected one credential-key branch inside the FSLogix block.' }
+        $cloudKerberosBranch = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.IfStatementAst] -and
+                $node.Extent.Text.Contains("-Name 'CloudKerberosTicketRetrievalEnabled'")
+        }, $true)
+        if ($null -eq $cloudKerberosBranch) { throw 'Expected a cloud Kerberos ticket retrieval branch.' }
+        if ($cloudKerberosBranch.Extent.StartOffset -ge $fslogixBlock.Extent.StartOffset) {
+            throw 'Cloud Kerberos ticket retrieval must not depend on ConfigureFSLogix.'
+        }
         $configuration = [scriptblock]::Create(
+            $cloudKerberosBranch.Extent.Text + "`n" +
             'if (' + $fslogixBlock.Clauses[0].Item1.Extent.Text + ") {`n" +
-            ($identityBranches.Extent.Text -join "`n") + "`n}"
+            $credentialBranches[0].Extent.Text + "`n}"
         )
         $registryHelper = $ast.Find({
             param($node)
@@ -33,15 +42,17 @@ Describe 'FSLogix Entra credential-key configuration in <RelativePath>' -ForEach
         function Set-LocalMachinePolicyValue { param($Key, $Name, $Value) }
     }
 
-    It 'configures the expected policies for <IdentitySolution> only when FSLogix is enabled' -TestCases @(
-        @{ IdentitySolution = 'EntraId'; LoadKey = $true; CloudKerberos = $false }
-        @{ IdentitySolution = 'EntraKerberos-Hybrid'; LoadKey = $true; CloudKerberos = $true }
-        @{ IdentitySolution = 'EntraKerberos-CloudOnly'; LoadKey = $true; CloudKerberos = $true }
-        @{ IdentitySolution = 'ActiveDirectoryDomainServices'; LoadKey = $false; CloudKerberos = $false }
-        @{ IdentitySolution = 'EntraDomainServices'; LoadKey = $false; CloudKerberos = $false }
-        @{ IdentitySolution = ''; LoadKey = $false; CloudKerberos = $false }
+    It 'configures the expected policies for <IdentitySolution> with explicit cloud Kerberos <ExplicitCloudKerberos> only when FSLogix is enabled' -TestCases @(
+        @{ IdentitySolution = 'EntraId'; ExplicitCloudKerberos = $false; LoadKey = $true; CloudKerberos = $false }
+        @{ IdentitySolution = 'EntraId'; ExplicitCloudKerberos = $true; LoadKey = $true; CloudKerberos = $true }
+        @{ IdentitySolution = 'EntraKerberos-Hybrid'; LoadKey = $true; CloudKerberos = $true; ExplicitCloudKerberos = $false }
+        @{ IdentitySolution = 'EntraKerberos-CloudOnly'; LoadKey = $true; CloudKerberos = $true; ExplicitCloudKerberos = $false }
+        @{ IdentitySolution = 'ActiveDirectoryDomainServices'; LoadKey = $false; CloudKerberos = $false; ExplicitCloudKerberos = $false }
+        @{ IdentitySolution = 'EntraDomainServices'; LoadKey = $false; CloudKerberos = $false; ExplicitCloudKerberos = $false }
+        @{ IdentitySolution = ''; LoadKey = $false; CloudKerberos = $false; ExplicitCloudKerberos = $false }
     ) {
-        param($IdentitySolution, $LoadKey, $CloudKerberos)
+        param($IdentitySolution, $LoadKey, $CloudKerberos, $ExplicitCloudKerberos)
+        $EnableCloudKerberosTicketRetrieval = if ($ExplicitCloudKerberos) { 'true' } else { 'false' }
         Mock Write-Log {}
         Mock Set-LocalMachinePolicyValue {}
         Mock Test-Path { $true }
@@ -67,7 +78,7 @@ Describe 'FSLogix Entra credential-key configuration in <RelativePath>' -ForEach
             $Name -eq 'LoadCredKeyFromProfile' -and $PropertyType -eq 'DWord' -and $Value -eq 1
         }
         Should -Invoke Set-ItemProperty -Times 0 -Exactly
-        Should -Invoke Set-LocalMachinePolicyValue -Times ([int]$CloudKerberos) -Exactly -ParameterFilter {
+        Should -Invoke Set-LocalMachinePolicyValue -Times (2 * [int]$CloudKerberos) -Exactly -ParameterFilter {
             $Key -eq 'Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters' -and
             $Name -eq 'CloudKerberosTicketRetrievalEnabled' -and $Value -eq 1
         }
@@ -79,6 +90,35 @@ Describe 'FSLogix Entra credential-key configuration in <RelativePath>' -ForEach
     It 'keeps one credential-key setting and preserves ASCII-only scripts' {
         ([regex]::Matches($source, "Name = 'LoadCredKeyFromProfile'")).Count | Should -Be 1
         $source | Should -Not -Match '[^\x00-\x7F]'
+    }
+}
+
+Describe 'Cloud Kerberos session-host form contract' {
+    It 'exposes an Entra-joined opt-in without changing identity selection in <RelativePath>' -TestCases @(
+        @{ RelativePath = 'deployments\hostpools'; InheritsTag = $false }
+        @{ RelativePath = 'deployments\add-ons\sessionHosts'; InheritsTag = $true }
+        @{ RelativePath = 'deployments\add-ons\sessionHostReplacer'; InheritsTag = $true }
+        @{ RelativePath = 'deployments\automatedHostPools'; InheritsTag = $false }
+    ) {
+        param($RelativePath, $InheritsTag)
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        $form = Get-Content -LiteralPath (Join-Path $repoRoot "$RelativePath\uiFormDefinition.json") -Raw |
+            ConvertFrom-Json
+        $identitySection = $form.view.properties.steps |
+            Where-Object name -eq 'hosts'
+        $identitySection = $identitySection.elements | Where-Object name -eq 'identity'
+        $control = $identitySection.elements |
+            Where-Object name -eq 'enableCloudKerberosTicketRetrieval'
+
+        $control.type | Should -Be 'Microsoft.Common.CheckBox'
+        if ($InheritsTag) {
+            $control.defaultValue | Should -Match 'vmEnableCloudKerberosTicketRetrieval'
+        } else {
+            $control.defaultValue | Should -BeFalse
+        }
+        $control.visible | Should -Match "EntraID"
+        $form.view.outputs.parameters.enableCloudKerberosTicketRetrieval |
+            Should -Be "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('hosts').identity.enableCloudKerberosTicketRetrieval, false)]"
     }
 }
 

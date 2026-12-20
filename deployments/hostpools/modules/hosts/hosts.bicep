@@ -46,6 +46,7 @@ param fslogixStorageService string
 param hibernationEnabled bool
 param hostPoolResourceId string
 param identitySolution string
+param enableCloudKerberosTicketRetrieval bool = false
 param imageOffer string
 param imagePublisher string
 param imageSku string
@@ -204,6 +205,7 @@ module sessionHosts '../../../shared/modules/orchestration/sessionHosts/sessionH
     hibernationEnabled: hibernationEnabled
     hostPoolResourceId: hostPoolResourceId
     identitySolution: identitySolution
+    enableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval
     imageOffer: imageOffer
     imagePublisher: imagePublisher
     imageSku: imageSku

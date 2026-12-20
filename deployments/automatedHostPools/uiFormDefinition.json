@@ -830,6 +830,14 @@
                   }
                 },
                 {
+                  "name": "enableCloudKerberosTicketRetrieval",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Microsoft Entra Kerberos ticket retrieval",
+                  "defaultValue": false,
+                  "visible": "[equals(steps('hosts').identity.machineIdentity, 'EntraID')]",
+                  "toolTip": "Enable SSO to traditional on-premises Kerberos resources from Entra-joined session hosts. Requires a Microsoft Entra Kerberos server object, synchronized hybrid users, supported domain controllers, and network access to them. FSLogix Entra Kerberos authentication enables the client policy automatically."
+                },
+                {
                   "name": "domainName",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Domain Name",
@@ -4810,7 +4818,8 @@
         "scalingPlanTimeZone": "[steps('hosts').hostDetails.timeZone]",
         "dynamicScalingSchedules": "[if(steps('controlPlane').dynamicScaling.deploy, steps('controlPlane').dynamicScaling.schedules, parse('[]'))]",
         "appGroupSecurityGroupIds": "[if(empty(steps('controlPlane').assignments.groupPickerBlade.transformed.ids), parse('[]'), steps('controlPlane').assignments.groupPickerBlade.transformed.ids)]",
-        "identitySolution": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.machineIdentity, if(and(equals(steps('profiles').profileSolution, 'FSLogix'), or(steps('profiles').configureSessionHosts, steps('profiles').deployStorage)), steps('profiles').userIdentity, 'EntraKerberos-CloudOnly'))]",
+        "identitySolution": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.machineIdentity, if(and(equals(steps('profiles').profileSolution, 'FSLogix'), or(steps('profiles').configureSessionHosts, steps('profiles').deployStorage)), steps('profiles').userIdentity, 'EntraId'))]",
+        "enableCloudKerberosTicketRetrieval": "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('hosts').identity.enableCloudKerberosTicketRetrieval, false)]",
         "domainName": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.domainName, if(and(steps('profiles').deployStorage, equals(steps('profiles').userIdentity, 'EntraKerberos-Hybrid')), steps('profiles').storage.userDomainName, ''))]",
         "organizationalUnitPath": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.organizationalUnitPath, '')]",
         "intuneEnrollment": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), false, steps('hosts').identity.intuneEnrollment)]",
