@@ -1592,38 +1592,15 @@
               "visible": "[and(not(equals(steps('basics').hostPoolProps.properties.hostPoolType, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'))]",
               "elements": [
                 {
-                  "name": "shardHeader",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]",
-                  "options": {
-                    "text": "Sharding and User Group(s) to Share Assignment(s)"
-                  }
-                },
-                {
-                  "name": "objectSpecificSettingsIdentity",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('userProfiles').configureSessionHosts, not(contains(steps('hosts').identity.machineIdentity, 'DomainServices')))]",
-                  "options": {
-                    "text": "Object Specific Settings require supported AD-domain-joined session hosts. Hybrid synchronized users and their traditional group SIDs do not enable OSS on Entra-only joined hosts. For Entra Kerberos, use permission-based sharding instead; storage-key authentication supports no sharding."
-                  }
-                },
-                {
-                  "name": "shardingInfoBox1",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]",
-                  "options": {
-                    "style": "Info",
-                    "text": "Choose how user profiles are distributed across storage accounts. 'Sharding via Permissions' uses multiple accounts without requiring group assignment. 'Sharding via Object Specific Settings' (OSS) provides per-account group assignment and requires selecting one group per storage account.",
-                    "uri": "https://learn.microsoft.com/en-us/fslogix/how-to-configure-object-specific-settings"
-                  }
-                },
-                {
                   "name": "shardingOption",
-                  "type": "Microsoft.Common.OptionsGroup",
-                  "label": "Sharding Options",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Sharding",
                   "defaultValue": "[if(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardPerms'), 'Sharding via Permissions', if(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardOSS'), 'Sharding via Object Specific Settings', 'No Sharding'))]",
+                  "multiLine": true,
+                  "toolTip": "Select the sharding method used by the existing host pool storage.",
                   "constraints": {
-                    "allowedValues": "[parse('[{\"label\":\"No Sharding\",\"value\":\"None\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\"},{\"label\":\"Sharding via Object Specific Settings\",\"value\":\"ShardOSS\"}]')]"
+                    "required": true,
+                    "allowedValues": "[parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one existing Profile and Office storage account pair for all users.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Use one existing account pair per group. Share permissions limit each group to its ordered pair, and FSLogix skips denied shares.\"},{\"label\":\"Sharding via Object Specific Settings\",\"value\":\"ShardOSS\",\"description\":\"Use one existing account pair per group with FSLogix Object Specific Settings mapping each group SID to its matching storage paths.\"}]')]"
                   },
                   "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]"
                 },

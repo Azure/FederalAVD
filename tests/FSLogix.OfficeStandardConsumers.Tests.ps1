@@ -124,7 +124,7 @@ Describe 'Standard FSLogix Office consumer contracts' {
         $tagBlocks = @{}
         foreach ($tagName in @('fslLocalProfileStorageAccountNames', 'fslRemoteProfileStorageAccountNames', 'fslLocalOfficeStorageAccountNames', 'fslRemoteOfficeStorageAccountNames')) {
             $tagBlocks[$tagName] = [regex]::Match($sourceText, '(?ms)^var ' + $tagName + ' = .*?(?=^var |\z)').Value
-            $tagBlocks[$tagName] | Should -Match ($tagName + ': string\(map\(')
+            $tagBlocks[$tagName] | Should -Match ($tagName + ': escapeArmArrayTag\(string\(map\(')
             $tagBlocks[$tagName] | Should -Not -Match '\b(sort|union|filter)\('
         }
         foreach ($tagName in @('fslLocalProfileStorageAccountNames', 'fslLocalOfficeStorageAccountNames')) {
@@ -141,6 +141,7 @@ Describe 'Standard FSLogix Office consumer contracts' {
         foreach ($tagName in $tagBlocks.Keys) {
             $configurationTags | Should -Match ('(?m)^\s+' + $tagName + ',')
         }
+        $configurationTags | Should -Not -Match 'fslFileShareNames'
         $sourceText | Should -Match "(?s)module hostsResourceGroup .*?tags: union\(tags\[\?'Microsoft.Resources/resourceGroups'\] \?\? \{\}, vmConfigurationTags, fslogixConfigurationTags,"
     }
 
@@ -148,6 +149,7 @@ Describe 'Standard FSLogix Office consumer contracts' {
         $sourceText = Get-Content (Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.bicep') -Raw
         $sourceText | Should -Match "fslogixContainerType: 'ProfileContainer'"
         $sourceText | Should -Not -Match 'param fslogixOffice'
+        $sourceText | Should -Not -Match 'fslFileShareNames'
         $sourceText | Should -Match 'officeStorageAccountNamePrefix: naming\.fslogixOfficeStorageAccountNamePrefix'
         $sourceText | Should -Match 'fslogixLocalOfficeStorageAccountResourceIds: \[\]'
         $sourceText | Should -Match 'fslogixRemoteOfficeStorageAccountResourceIds: \[\]'

@@ -269,16 +269,16 @@ hybrid authentication and storage for FSLogix Object Specific Settings (OSS):
 2. Select **Microsoft Entra Kerberos for hybrid identities** as the Azure Files method.
 3. Select **Sharding via Object Specific Settings**, then the synchronized security groups in
    the required shard order.
-4. Supply the user AD domain and AD lookup credentials, through Key Vault or manual entry.
-   Both sharding options need these inputs even when **Restrict NTFS access to selected groups**
-   is unchecked. The temporary helper must resolve and reach an AD DS domain controller.
+4. Review the selected Entra group order. FederalAVD assigns each group to its corresponding
+   Profile and Office file shares through Azure RBAC; the deployment helper does not look up AD SIDs
+   for this Entra Kerberos path.
 5. Complete the applicable Entra Kerberos consent, application, client, and Conditional Access
    requirements. An optional Graph identity automates some storage-application tasks; it does not
    configure the consuming VDI hosts.
 
 Equivalent parameter-file inputs are `identitySolution: 'EntraKerberos-Hybrid'`,
-`fslogixShardOptions: 'ShardOSS'`, and ordered `fslogixUserGroups` entries containing the synchronized
-group's Entra object ID and AD-resolvable name. Supply the AD domain and lookup credentials as above.
+`fslogixShardOptions: 'ShardOSS'`, and ordered `fslogixUserGroups` entries containing each group's
+Entra object ID and display name. AD domain and lookup credentials are not inputs for this path.
 The backend already supports this combination; no AVD host identity mode is added.
 
 The add-on provisions the per-group storage accounts and root NTFS permissions. Both sharding
@@ -441,11 +441,10 @@ See the [shared access-mode contract](../../../docs/parameters.md#paas-public-ne
 
 The add-on calls the same shared FSLogix storage module and scripts as the host-pool deployment.
 For Azure Files, that path creates shares and configures the selected authentication method.
-Identity-based authentication applies share RBAC and runs `Set-NtfsPermissionsAzureFiles.ps1` from
-the temporary deployment VM. AD DS, Entra Domain Services, and Entra Kerberos Hybrid use domain
-group names; Entra Kerberos Cloud Only uses Microsoft Entra group object IDs. Entra ID
-storage-account-key authentication bypasses share-level and NTFS authorization, so it skips the
-ACL step and does not create a deployment-helper VM.
+Identity-based authentication runs `Set-NtfsPermissionsAzureFiles.ps1` from the temporary VM.
+AD DS and Entra Kerberos use selected Entra group object IDs for `fileshares` Azure RBAC and retain
+standard Authenticated Users/Creator Owner NTFS policy. Entra Domain Services resolves selected
+group names and applies group NTFS ACLs. Entra ID storage keys skip identity-based authorization.
 
 Entra Kerberos automation follows the host-pool identity model. The temporary deployment identity
 performs Azure Resource Manager and storage operations. A separate existing application-update
@@ -559,28 +558,28 @@ equivalent to a randomly generated secret; its exposure is limited by the VM's t
 and private network placement. Domain credentials remain separate and are read from Key Vault only
 when required.
 
-Azure Files uses `StorageFileDataSmbShareContributor` as the default share permission and grants
-`Storage File Data Privileged Contributor` to each administrator group. The NTFS initialization
-script applies the user-group and sharding restrictions within the shares.
+| Selection | Share boundary | Profile directory boundary |
+| --- | --- | --- |
+| Standard access | `StorageFileDataSmbShareContributor` | Authenticated Users + Creator Owner |
+| AD DS / Entra Kerberos + selected groups | Default `None`; `Storage File Data SMB Share Contributor` at `fileshares` scope per group/share | Authenticated Users + Creator Owner |
+| Entra Domain Services + selected groups | Default share permission | Selected group NTFS ACL + Creator Owner |
+| Azure NetApp Files + selected groups | SMB share access | Selected group NTFS ACL + Creator Owner |
 
-AD DS, Entra Domain Services, and Azure NetApp Files require domain credentials. Entra Kerberos
-Hybrid does not domain-join the storage account or temporary VM and does not require credentials for
-basic authentication setup. Credentials are requested only when group-scoped NTFS access or
-permission-based sharding requires the deployment to resolve synchronized AD group names to their
-on-premises SIDs. The lookup account needs read access to domain and group information, not computer
-join permissions. The portal form accepts secure manual entry or reads the fixed
-`DomainJoinUserPrincipalName` and `DomainJoinUserPassword` secret names from the selected Key Vault.
-Direct Bicep deployments can likewise use the Key Vault resource ID or the secure credential
-parameters. Entra Kerberos Cloud Only and private Entra Kerberos Hybrid deployments also require the
-application-update identity used by the host-pool deployment path.
+For sharding, group order equals shard order. `ShardPerms` uses denied-share fallback in ordered
+`VHDLocations`; `ShardOSS` additionally requires host-side group SID/path mappings. The application-
+update identity is used for Entra Kerberos app/consent automation only, not group authorization.
 
-NTFS access scope, sharding, user groups, and administrator groups are selected on Storage
-Configuration. Standard FSLogix access allows Authenticated Users to create profile directories at
-the storage root while Creator Owner permissions isolate each user's profile contents. Group-scoped
-access replaces the Authenticated Users entry with the selected groups. Group selection uses the
-Microsoft Entra IAM object picker and returns each group's object ID and display name to the
-deployment. Microsoft Entra Kerberos supports permissions-based sharding only; AD DS and Microsoft
-Entra Domain Services also support FSLogix Object Specific Settings.
+RBAC is not the FSLogix Object Specific Settings (OSS) configuration. Internal AD DS and Entra Domain
+Services AVD hosts resolve each ordered group name to its traditional AD SID and write that SID to
+the OSS registry path. Standalone Entra Kerberos OSS emits ordered group names for external
+hybrid-Entra joined VDI; that VDI owner must resolve the corresponding on-premises SIDs and pair them
+with the matching storage paths. Cross-forest group lookup, SPN routing, and external-host SID
+resolution are not automated by this add-on.
+
+Group restriction, sharding, user groups, and administrator groups are selected under Storage
+Configuration. AD DS and Entra Kerberos restrict with Azure RBAC at the `fileshares` data scope;
+Entra Domain Services restricts with NTFS group ACLs. No direct SID input is exposed. Microsoft Entra
+Kerberos supports `ShardPerms`; `ShardOSS` is limited to supported host identities described above.
 
 ## Required Outputs
 

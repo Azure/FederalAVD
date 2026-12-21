@@ -645,8 +645,8 @@ Describe 'FSLogix producer v2 inputs' {
         $local = [regex]::Match($text, '(?m)^var fslLocalProfileStorageAccountNames\b[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*').Value
         $remote = [regex]::Match($text, '(?m)^var fslRemoteProfileStorageAccountNames\b[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*').Value
         $local | Should -Match '\$\{effectiveFslogixProfileStorageAccountNamePrefix\}\$\{padLeft\(i \+ fslogixStorageIndex'
-        $local | Should -Match 'fslLocalProfileStorageAccountNames: string\(map\(\s+effectiveFslogixExistingLocalProfileStorageAccountResourceIds,\s+id => last\(split\(id, ''/''\)\)'
-        $remote | Should -Match 'fslRemoteProfileStorageAccountNames: string\(map\(\s+effectiveFslogixExistingRemoteProfileStorageAccountResourceIds,\s+id => last\(split\(id, ''/''\)\)'
+        $local | Should -Match 'fslLocalProfileStorageAccountNames: escapeArmArrayTag\(string\(map\(\s+effectiveFslogixExistingLocalProfileStorageAccountResourceIds,\s+id => last\(split\(id, ''/''\)\)'
+        $remote | Should -Match 'fslRemoteProfileStorageAccountNames: escapeArmArrayTag\(string\(map\(\s+effectiveFslogixExistingRemoteProfileStorageAccountResourceIds,\s+id => last\(split\(id, ''/''\)\)'
         $local | Should -Not -Match 'naming\.fslogixProfileStorageAccountNamePrefix|\bfslogixExistingLocalStorageAccountResourceIds\b'
         $remote | Should -Not -Match '\bfslogixExistingRemoteStorageAccountResourceIds\b'
         $text | Should -Match '(?m)^var hasAssociatedFslStorage = deployFSLogixStorage \|\| !empty\(effectiveFslogixExistingLocalProfileStorageAccountResourceIds\)'

@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "16439496536795195565"
+      "version": "0.50.24.23643",
+      "templateHash": "14137413955755537741"
     }
   },
   "definitions": {
@@ -2058,7 +2058,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Groups granted user access to FSLogix storage and used for sharding."
+        "description": "Optional. Groups granted user access to FSLogix storage and used for authorization and sharding. AD DS and Entra Kerberos groups are assigned through Azure RBAC; Entra Domain Services groups are resolved to NTFS SIDs. OSS still requires host-side traditional AD SIDs."
       }
     },
     "fslogixProfileStorageAccountNamePrefix": {
@@ -2464,7 +2464,7 @@
     "resourceGroupNamesAreDistinct": "[if(or(not(variables('deployDeploymentVirtualMachine')), not(equals(toLower(variables('effectiveStorageResourceGroupName')), toLower(variables('effectiveDeploymentResourceGroupName'))))), true(), fail('The temporary deployment resource group must differ from the storage resource group because cleanup deletes the entire temporary group.'))]",
     "deployStorageCmk": "[and(equals(variables('storageSolution'), 'AzureFiles'), contains(parameters('keyManagementStorage'), 'CustomerManaged'))]",
     "storageCmkConfigurationIsValid": "[if(or(not(variables('deployStorageCmk')), not(empty(parameters('existingEncryptionKeyVaultResourceId')))), true(), fail('existingEncryptionKeyVaultResourceId is required when Azure Files uses customer-managed keys.'))]",
-    "domainCredentialsRequired": "[or(or(contains(parameters('identitySolution'), 'DomainServices'), equals(variables('storageSolution'), 'AzureNetAppFiles')), and(equals(parameters('identitySolution'), 'EntraKerberos-Hybrid'), not(empty(parameters('fslogixUserGroups')))))]",
+    "domainCredentialsRequired": "[or(contains(parameters('identitySolution'), 'DomainServices'), equals(variables('storageSolution'), 'AzureNetAppFiles'))]",
     "externalDeploymentConfigurationIsValid": "[if(or(or(not(variables('deploymentVirtualMachineRequired')), parameters('manageDeploymentVirtualMachine')), and(not(empty(parameters('deploymentVirtualMachineName'))), not(empty(parameters('existingDeploymentUserAssignedIdentityClientId'))))), true(), fail('deploymentVirtualMachineName and existingDeploymentUserAssignedIdentityClientId are required when manageDeploymentVirtualMachine is false.'))]",
     "naming": "[__bicep.fslogixNames(parameters('namingConvention'), parameters('identifier'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'location', parameters('location')))]",
     "backupNaming": "[__bicep.sharedServicesNames(parameters('namingConvention'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'location', parameters('location')), createObject())]",
@@ -3367,8 +3367,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13787519660151574456"
+              "version": "0.50.24.23643",
+              "templateHash": "415957707729398022"
             },
             "name": "Resource group",
             "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -3448,8 +3448,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13787519660151574456"
+              "version": "0.50.24.23643",
+              "templateHash": "415957707729398022"
             },
             "name": "Resource group",
             "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -3602,8 +3602,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "12683375627150760286"
+              "version": "0.50.24.23643",
+              "templateHash": "4981142336794958521"
             },
             "name": "Deployment helper orchestration",
             "description": "Deploys a temporary Windows helper and its required permissions."
@@ -3867,8 +3867,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "8718230567899004767"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8061308683716917642"
                     },
                     "name": "User-assigned managed identity",
                     "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -3968,8 +3968,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7146159004182339620"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2836105647107064905"
                     },
                     "name": "Resource group role assignment",
                     "description": "Assigns an existing role at resource-group scope."
@@ -4132,8 +4132,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13534597006655877579"
+                      "version": "0.50.24.23643",
+                      "templateHash": "10920373180602878667"
                     },
                     "name": "Windows virtual machine",
                     "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
@@ -4725,8 +4725,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "12111443376536089645"
+              "version": "0.50.24.23643",
+              "templateHash": "6205456250563274503"
             },
             "name": "Storage encryption key orchestration",
             "description": "Composes storage encryption keys, identity, and key permissions."
@@ -4868,8 +4868,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -5021,8 +5021,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "8718230567899004767"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8061308683716917642"
                     },
                     "name": "User-assigned managed identity",
                     "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -5130,8 +5130,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -5306,8 +5306,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13787519660151574456"
+              "version": "0.50.24.23643",
+              "templateHash": "415957707729398022"
             },
             "name": "Resource group",
             "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -5430,8 +5430,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "4219102706097984440"
+              "version": "0.50.24.23643",
+              "templateHash": "3964028968003291757"
             },
             "name": "FSLogix Azure Files Recovery Services vault",
             "description": "Creates or adopts an FSLogix backup vault and daily snapshot policy."
@@ -5635,8 +5635,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10089908485940178046"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2276170557042138179"
                     },
                     "name": "Recovery Services vault",
                     "description": "Deploys a Recovery Services vault with optional diagnostics or CMK."
@@ -5967,8 +5967,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13492551300784421265"
+                      "version": "0.50.24.23643",
+                      "templateHash": "6216344095485934445"
                     },
                     "name": "Recovery Services backup policy",
                     "description": "Deploys a workload-specific policy in an existing backup vault."
@@ -6064,8 +6064,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3489950890918245725"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12714727287635322569"
                     },
                     "name": "Private endpoint",
                     "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -6402,8 +6402,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "17458284752620097606"
+              "version": "0.50.24.23643",
+              "templateHash": "1865302238621210813"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes FSLogix storage with optional Azure Files backup registration."
@@ -6464,6 +6464,21 @@
                       "type": "string"
                     },
                     "value": "[if(contains(parameters('containerType'), 'Office'), createArray('profile-containers', 'office-containers'), createArray('profile-containers'))]"
+                  },
+                  "metadata": {
+                    "__bicep_export!": true
+                  }
+                },
+                "escapeArmArrayTag": {
+                  "parameters": [
+                    {
+                      "type": "string",
+                      "name": "value"
+                    }
+                  ],
+                  "output": {
+                    "type": "string",
+                    "value": "[if(and(startsWith(parameters('value'), '['), endsWith(parameters('value'), ']')), format('[{0}', parameters('value')), parameters('value'))]"
                   },
                   "metadata": {
                     "__bicep_export!": true
@@ -7048,8 +7063,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10842755693179201184"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12890617620048828350"
                     },
                     "name": "FSLogix NetApp storage orchestration",
                     "description": "Composes FSLogix NetApp SMB volumes and share permissions."
@@ -7243,8 +7258,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "5892213781993613806"
+                              "version": "0.50.24.23643",
+                              "templateHash": "5253239847840961054"
                             },
                             "name": "Azure NetApp Files account",
                             "description": "Deploys a NetApp account with optional Active Directory settings."
@@ -7345,8 +7360,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "6763083070635420762"
+                              "version": "0.50.24.23643",
+                              "templateHash": "5937078810226734221"
                             },
                             "name": "NetApp capacity pool",
                             "description": "Deploys a NetApp capacity pool from a TiB capacity value."
@@ -7478,8 +7493,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "10460271281129502119"
+                              "version": "0.50.24.23643",
+                              "templateHash": "9225223395206434578"
                             },
                             "name": "NetApp volume",
                             "description": "Deploys a NetApp volume using an existing pool and delegated subnet."
@@ -7676,8 +7691,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "972403510915859246"
+                              "version": "0.50.24.23643",
+                              "templateHash": "4964352178456198240"
                             },
                             "name": "Virtual machine Run Command",
                             "description": "Deploys a managed Run Command on an existing VM."
@@ -8057,8 +8072,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "1781877609835718362"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8635812309515718359"
                     },
                     "name": "FSLogix Azure Files orchestration",
                     "description": "Composes FSLogix Azure Files storage and helper-based configuration."
@@ -8625,11 +8640,13 @@
                     ],
                     "$fxv#0": "param\r\n(\r\n    [Parameter(Mandatory = $true)]\r\n    [String]$DomainJoinUserPwd,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [String]$DomainJoinUserPrincipalName,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [String]$DomainName,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$HostPoolName,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [ValidateSet(\"AES256\")]\r\n    [String]$KerberosEncryptionType = 'AES256',\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$OuPath,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$ResourceManagerUri,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageAccountPrefix,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageAccountResourceGroupName,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageCount,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageIndex,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageSuffix,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$SubscriptionId,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$UserAssignedIdentityClientId\r\n)\r\n\r\n$ErrorActionPreference = 'Stop'\r\n$WarningPreference = 'SilentlyContinue'\r\n\r\ntry {\r\n    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\r\n\r\n    $RsatInstalled = (Get-WindowsFeature -Name 'RSAT-AD-PowerShell').Installed\r\n    if (!$RsatInstalled) {\r\n        Install-WindowsFeature -Name 'RSAT-AD-PowerShell' | Out-Null\r\n    }\r\n\r\n    $DomainName = $DomainName.Replace('\\\"', '\"').Trim()\r\n\r\n    $DomainPassword = ConvertTo-SecureString -String $DomainJoinUserPwd -AsPlainText -Force\r\n    [pscredential]$DomainCredential = New-Object System.Management.Automation.PSCredential ($DomainJoinUserPrincipalName, $DomainPassword)\r\n\r\n    Write-Output \"Discovering a domain controller for $DomainName...\"\r\n    $DomainController = Get-ADDomainController -Discover -DomainName $DomainName -Service ADWS -Writable -ForceDiscover\r\n    [string]$DomainControllerHostName = ($DomainController.HostName | Select-Object -First 1)\r\n    if ([string]::IsNullOrWhiteSpace($DomainControllerHostName)) {\r\n        throw \"Domain controller discovery returned no usable hostname for $DomainName.\"\r\n    }\r\n    Write-Output \"Using domain controller: $DomainControllerHostName\"\r\n\r\n    $Domain = Get-ADDomain -Identity $DomainName -Server $DomainControllerHostName -Credential $DomainCredential\r\n\r\n    [int]$StCount = $StorageCount.replace('\\\"', '\"')\r\n    [int]$StIndex = $StorageIndex.replace('\\\"', '\"')\r\n\r\n    $OuPath = $OuPath.Replace('\\\"', '\"')\r\n    $ComputerObjectPath = if ([string]::IsNullOrWhiteSpace($OuPath)) { $Domain.ComputersContainer } else { $OuPath }\r\n    $ResourceManagerUri = $ResourceManagerUri.Replace('\\\"', '\"')\r\n    $StorageAccountPrefix = $StorageAccountPrefix.ToLower().replace('\\\"', '\"')\r\n    $StorageAccountResourceGroupName = $StorageAccountResourceGroupName.Replace('\\\"', '\"')\r\n    $SubscriptionId = $SubscriptionId.replace('\\\"', '\"')\r\n    $UserAssignedIdentityClientId = $UserAssignedIdentityClientId.replace('\\\"', '\"')\r\n\r\n    $FilesSuffix = \".file.$($StorageSuffix.Replace('\\\"', '\"'))\"\r\n\r\n    $ResourceManagerUri = if ($ResourceManagerUri[-1] -eq '/') { $ResourceManagerUri.Substring(0, $ResourceManagerUri.Length - 1) } else { $ResourceManagerUri }\r\n\r\n    $AzureManagementAccessToken = (Invoke-RestMethod `\r\n            -Headers @{Metadata = \"true\" } `\r\n            -Uri $('http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=' + $ResourceManagerUri + '&client_id=' + $UserAssignedIdentityClientId)).access_token\r\n\r\n    $AzureManagementHeader = @{\r\n        'Content-Type'  = 'application/json'\r\n        'Authorization' = 'Bearer ' + $AzureManagementAccessToken\r\n    }\r\n    for ($i = 0; $i -lt $StCount; $i++) {\r\n        $StorageAccountName = $StorageAccountPrefix + ($i + $StIndex).ToString().PadLeft(2, '0')\r\n\r\n        $KerberosKey = ((Invoke-RestMethod `\r\n                    -Headers $AzureManagementHeader `\r\n                    -Method 'POST' `\r\n                    -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '/listKeys?api-version=2023-05-01&$expand=kerb')).keys | Where-Object { $_.Keyname -contains 'kerb1' }).Value\r\n\r\n        if (!$KerberosKey) {\r\n            $null = Invoke-RestMethod `\r\n                -Body (@{keyName = 'kerb1' } | ConvertTo-Json) `\r\n                -Headers $AzureManagementHeader `\r\n                -Method 'POST' `\r\n                -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '/regenerateKey?api-version=2023-05-01')\r\n\r\n            $Key = ((Invoke-RestMethod `\r\n                        -Headers $AzureManagementHeader `\r\n                        -Method 'POST' `\r\n                        -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '/listKeys?api-version=2023-05-01&$expand=kerb')).keys | Where-Object { $_.Keyname -contains 'kerb1' }).Value\r\n        }\r\n        else {\r\n            $Key = $KerberosKey\r\n        }\r\n\r\n        $ComputerPassword = ConvertTo-SecureString -String $Key.Replace(\"'\", \"\") -AsPlainText -Force\r\n\r\n        $SPN = 'cifs/' + $StorageAccountName + $FilesSuffix\r\n\r\n        $Description = \"FSLogix for $HostPoolName\"\r\n\r\n        $Computer = Get-ADComputer -Credential $DomainCredential -Server $DomainControllerHostName -Filter { Name -eq $StorageAccountName } -ErrorAction SilentlyContinue\r\n        if ($Computer) {\r\n            Remove-ADComputer -Credential $DomainCredential -Server $DomainControllerHostName -Identity $Computer.DistinguishedName -Confirm:$false\r\n        }\r\n        try {\r\n            $ComputerObject = New-ADComputer -Credential $DomainCredential -Server $DomainControllerHostName -Name $StorageAccountName -Path $ComputerObjectPath -ServicePrincipalNames $SPN -AccountPassword $ComputerPassword -Description $Description -PassThru\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to create computer account: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n\r\n        $Body = (@{\r\n                properties = @{\r\n                    azureFilesIdentityBasedAuthentication = @{\r\n                        activeDirectoryProperties = @{\r\n                            accountType       = 'Computer'\r\n                            azureStorageSid   = $ComputerObject.SID.Value\r\n                            domainGuid        = $Domain.ObjectGUID.Guid\r\n                            domainName        = $Domain.DNSRoot\r\n                            domainSid         = $Domain.DomainSID.Value\r\n                            forestName        = $Domain.Forest\r\n                            netBiosDomainName = $Domain.NetBIOSName\r\n                            samAccountName    = $StorageAccountName\r\n                        }\r\n                        directoryServiceOptions   = 'AD'\r\n                    }\r\n                }\r\n            } | ConvertTo-Json -Depth 6 -Compress)\r\n\r\n        try {\r\n            $null = Invoke-RestMethod `\r\n                -Body $Body `\r\n                -Headers $AzureManagementHeader `\r\n                -Method 'PATCH' `\r\n                -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '?api-version=2023-05-01')\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to configure storage account AD authentication: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n\r\n        try {\r\n            Set-ADComputer -Credential $DomainCredential -Server $DomainControllerHostName -Identity $ComputerObject.DistinguishedName -KerberosEncryptionType 'AES256' | Out-Null\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to set AES256 encryption on computer account: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n\r\n        # Rotate both keys after enabling AES256, then synchronize the computer password.\r\n        try {\r\n            $null = Invoke-RestMethod `\r\n                -Body (@{keyName = 'kerb1' } | ConvertTo-Json) `\r\n                -Headers $AzureManagementHeader `\r\n                -Method 'POST' `\r\n                -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '/regenerateKey?api-version=2023-05-01')\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to regenerate kerb1 key: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n\r\n        try {\r\n            $null = Invoke-RestMethod `\r\n                -Body (@{keyName = 'kerb2' } | ConvertTo-Json) `\r\n                -Headers $AzureManagementHeader `\r\n                -Method 'POST' `\r\n                -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '/regenerateKey?api-version=2023-05-01')\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to regenerate kerb2 key: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n\r\n        try {\r\n            $Key = ((Invoke-RestMethod `\r\n                        -Headers $AzureManagementHeader `\r\n                        -Method 'POST' `\r\n                        -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '/listKeys?api-version=2023-05-01&$expand=kerb')).keys | Where-Object { $_.Keyname -contains 'kerb1' }).Value\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to retrieve new kerb1 key: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n\r\n        try {\r\n            $NewPassword = ConvertTo-SecureString -String $Key -AsPlainText -Force\r\n            Set-ADAccountPassword -Credential $DomainCredential -Server $DomainControllerHostName -Identity $ComputerObject.DistinguishedName -Reset -NewPassword $NewPassword | Out-Null\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to update computer account password: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n    }\r\n}\r\ncatch {\r\n    Write-Error \"AD DS integration failed: $($_.Exception.Message)\"\r\n    Write-Error \"Full error details: $($_ | Out-String)\"\r\n    throw\r\n}",
                     "$fxv#1": "param\r\n(\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$DefaultSharePermission,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [String]$DomainJoinUserPwd,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [String]$DomainJoinUserPrincipalName,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [String]$DomainName,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$ResourceManagerUri,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageAccountPrefix,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageAccountResourceGroupName,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageCount,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageIndex,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [String]$StorageSuffix,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$SubscriptionId,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$UserAssignedIdentityClientId\r\n)\r\n\r\n$ErrorActionPreference = 'Stop'\r\n$WarningPreference = 'SilentlyContinue'\r\n\r\ntry {\r\n    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\r\n\r\n    $RsatInstalled = (Get-WindowsFeature -Name 'RSAT-AD-PowerShell').Installed\r\n    if (!$RsatInstalled) {\r\n        Install-WindowsFeature -Name 'RSAT-AD-PowerShell' | Out-Null\r\n    }\r\n\r\n    $DomainName = $DomainName.Replace('\\\"', '\"').Trim()\r\n\r\n    $DomainPassword = ConvertTo-SecureString -String $DomainJoinUserPwd -AsPlainText -Force\r\n    [pscredential]$DomainCredential = New-Object System.Management.Automation.PSCredential ($DomainJoinUserPrincipalName, $DomainPassword)\r\n\r\n    Write-Output \"Discovering a domain controller for $DomainName...\"\r\n    $DomainController = Get-ADDomainController -Discover -DomainName $DomainName -Service ADWS -ForceDiscover\r\n    [string]$DomainControllerHostName = ($DomainController.HostName | Select-Object -First 1)\r\n    if ([string]::IsNullOrWhiteSpace($DomainControllerHostName)) {\r\n        throw \"Domain controller discovery returned no usable hostname for $DomainName.\"\r\n    }\r\n    Write-Output \"Using domain controller: $DomainControllerHostName\"\r\n\r\n    $Domain = Get-ADDomain -Identity $DomainName -Server $DomainControllerHostName -Credential $DomainCredential\r\n\r\n    [int]$StCount = $StorageCount.replace('\\\"', '\"')\r\n    [int]$StIndex = $StorageIndex.replace('\\\"', '\"')\r\n\r\n    $ResourceManagerUri = $ResourceManagerUri.Replace('\\\"', '\"')\r\n    $StorageAccountPrefix = $StorageAccountPrefix.ToLower().replace('\\\"', '\"')\r\n    $StorageAccountResourceGroupName = $StorageAccountResourceGroupName.Replace('\\\"', '\"')\r\n    $SubscriptionId = $SubscriptionId.replace('\\\"', '\"')\r\n    $UserAssignedIdentityClientId = $UserAssignedIdentityClientId.replace('\\\"', '\"')\r\n\r\n    $ResourceManagerUri = if ($ResourceManagerUri[-1] -eq '/') { $ResourceManagerUri.Substring(0, $ResourceManagerUri.Length - 1) } else { $ResourceManagerUri }\r\n\r\n    $AzureManagementAccessToken = (Invoke-RestMethod `\r\n            -Headers @{Metadata = \"true\" } `\r\n            -Uri $('http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=' + $ResourceManagerUri + '&client_id=' + $UserAssignedIdentityClientId)).access_token\r\n\r\n    $AzureManagementHeader = @{\r\n        'Content-Type'  = 'application/json'\r\n        'Authorization' = 'Bearer ' + $AzureManagementAccessToken\r\n    }\r\n    for ($i = 0; $i -lt $StCount; $i++) {\r\n        $StorageAccountName = $StorageAccountPrefix + ($i + $StIndex).ToString().PadLeft(2, '0')\r\n        $Body = (@{\r\n                properties = @{\r\n                    azureFilesIdentityBasedAuthentication = @{\r\n                        activeDirectoryProperties = @{\r\n                            domainGuid        = $Domain.ObjectGUID.Guid\r\n                            domainName        = $Domain.DNSRoot\r\n                        }\r\n                        directoryServiceOptions   = 'AADKERB'\r\n                        defaultSharePermission = $DefaultSharePermission\r\n                    }\r\n                }\r\n            } | ConvertTo-Json -Depth 6 -Compress)\r\n\r\n        try {\r\n            $null = Invoke-RestMethod `\r\n                -Body $Body `\r\n                -Headers $AzureManagementHeader `\r\n                -Method 'PATCH' `\r\n                -Uri $($ResourceManagerUri + '/subscriptions/' + $SubscriptionId + '/resourceGroups/' + $StorageAccountResourceGroupName + '/providers/Microsoft.Storage/storageAccounts/' + $StorageAccountName + '?api-version=2023-05-01')\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to configure storage account AD authentication: $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n    }\r\n\r\n}\r\ncatch {\r\n    Write-Error \"Entra Kerberos for Hybrid Identities integration failed: $($_.Exception.Message)\"\r\n    Write-Error \"Full error details: $($_ | Out-String)\"\r\n    throw\r\n}",
-                    "$fxv#2": "[CmdletBinding()]\r\nparam (\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$AppDisplayNamePrefix,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [ValidateRange(1, 2147483647)]\r\n    [int]$StorageCount,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [ValidateRange(0, 2147483647)]\r\n    [int]$StorageIndex,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$ClientId,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$GraphEndpoint,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$PrivateEndpoint = \"false\",\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$EnableCloudGroupSids = \"false\"\r\n)\r\n\r\n$ErrorActionPreference = \"Stop\"\r\n\r\n$PrivateLink = [System.Convert]::ToBoolean($PrivateEndpoint)\r\n$UpdateTag = [System.Convert]::ToBoolean($EnableCloudGroupSids)\r\n\r\n$logPath = \"C:\\Windows\\Logs\"\r\n$logFile = Join-Path -Path $logPath -ChildPath \"Update-StorageAccountApplicationManifest-$(Get-Date -Format 'yyyyMMdd-HHmm').log\"\r\nStart-Transcript -Path $logFile -Force\r\n\r\nfunction Get-GraphAccessToken {\r\n    param (\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $Resource,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $ClientId\r\n    )\r\n\r\n    $tokenUri = \"http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=$Resource&client_id=$ClientId\"\r\n    $response = Invoke-RestMethod -Headers @{ Metadata = \"true\" } -Uri $tokenUri\r\n    if (-not $response -or -not $response.access_token) {\r\n        throw \"Failed to obtain access token for $Resource from IMDS.\"\r\n    }\r\n    return $response.access_token\r\n}\r\n\r\nfunction Invoke-GraphApiWithRetry {\r\n    param (\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $GraphEndpoint,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $AccessToken,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [ValidateSet('Get', 'Post', 'Patch', 'Delete')]\r\n        [string] $Method,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $Uri,\r\n\r\n        [Parameter()]\r\n        [string] $Body,\r\n\r\n        [Parameter()]\r\n        [hashtable] $Headers = @{},\r\n\r\n        [Parameter()]\r\n        [string] $ClientId = $script:ClientId\r\n    )\r\n\r\n    $graphBase = if ($GraphEndpoint[-1] -eq '/') {\r\n        $GraphEndpoint.Substring(0, $GraphEndpoint.Length - 1)\r\n    } else {\r\n        $GraphEndpoint\r\n    }\r\n\r\n    $requestHeaders = $Headers.Clone()\r\n    $requestHeaders['Authorization'] = \"Bearer $AccessToken\"\r\n    if (-not $requestHeaders.ContainsKey('Content-Type')) {\r\n        $requestHeaders['Content-Type'] = 'application/json'\r\n    }\r\n\r\n    # List of endpoints to try. Tokens are audience-specific, so the DoD endpoint gets its own token.\r\n    $endpointsToTry = @(\r\n        @{ Endpoint = $graphBase; Token = $AccessToken }\r\n    )\r\n\r\n    if ($graphBase -eq 'https://graph.microsoft.us') {\r\n        $endpointsToTry += @{ Endpoint = 'https://dod-graph.microsoft.us'; Token = $null }\r\n    }\r\n\r\n    foreach ($endpointConfig in $endpointsToTry) {\r\n        $endpoint = $endpointConfig.Endpoint\r\n        try {\r\n            if (-not $endpointConfig.Token) {\r\n                $endpointConfig.Token = Get-GraphAccessToken -Resource $endpoint -ClientId $ClientId\r\n            }\r\n            $requestHeaders['Authorization'] = \"Bearer $($endpointConfig.Token)\"\r\n            $attemptUri = \"$endpoint$Uri\"\r\n\r\n            $params = @{\r\n                Uri     = $attemptUri\r\n                Method  = $Method\r\n                Headers = $requestHeaders\r\n            }\r\n\r\n            if ($Body -and $Method -in @('Post', 'Patch')) {\r\n                $params['Body'] = $Body\r\n            }\r\n\r\n            $result = Invoke-RestMethod @params\r\n\r\n            if ($endpoint -ne $graphBase) {\r\n                Write-Warning \"Graph API call succeeded with alternate endpoint: $endpoint\"\r\n                Write-Warning \"Consider updating GraphEndpoint parameter to: $endpoint\"\r\n            }\r\n\r\n            return $result\r\n        }\r\n        catch {\r\n            $statusCode = $null\r\n\r\n            if ($_.Exception.Response) {\r\n                $statusCode = [int]$_.Exception.Response.StatusCode\r\n            }\r\n\r\n            $errorDetails = \"\"\r\n            try {\r\n                if ($_.Exception.Response) {\r\n                    $responseStream = $_.Exception.Response.GetResponseStream()\r\n                    $reader = New-Object System.IO.StreamReader($responseStream)\r\n                    $responseBody = $reader.ReadToEnd()\r\n                    $reader.Close()\r\n                    $responseStream.Close()\r\n\r\n                    $errorObj = $responseBody | ConvertFrom-Json\r\n                    if ($errorObj.error) {\r\n                        $errorDetails = \"`n  Error Code: $($errorObj.error.code)`n  Error Message: $($errorObj.error.message)\"\r\n                        if ($errorObj.error.details) {\r\n                            $errorDetails += \"`n  Details: $($errorObj.error.details | ConvertTo-Json -Compress)\"\r\n                        }\r\n                    }\r\n                }\r\n            }\r\n            catch {\r\n                # If we can't parse error details, just continue\r\n            }\r\n\r\n            if ($statusCode -in @(401, 403) -and $endpoint -ne $endpointsToTry[-1].Endpoint) {\r\n                Write-Warning \"Graph API call to $endpoint failed with status $statusCode$errorDetails. Trying alternate endpoint...\"\r\n                continue\r\n            }\r\n            else {\r\n                Write-Error \"Graph API call failed with status $statusCode : $($_.Exception.Message)$errorDetails\"\r\n                throw\r\n            }\r\n        }\r\n    }\r\n\r\n}\r\n\r\ntry {\r\n\r\n    $GraphUri = if ($GraphEndpoint[-1] -eq '/') { $GraphEndpoint.Substring(0, $GraphEndpoint.Length - 1) } else { $GraphEndpoint }\r\n    $AccessToken = Get-GraphAccessToken -Resource $GraphUri -ClientId $ClientId\r\n\r\n    # Storage RP completion does not guarantee that every shard is visible in Graph yet.\r\n    $applications = @(\r\n        for ($index = 0; $index -lt $StorageCount; $index++) {\r\n            $accountPrefix = \"$AppDisplayNamePrefix$(($StorageIndex + $index).ToString('00')).file.\"\r\n            $filter = \"startswith(displayName, '$($accountPrefix.Replace(\"'\", \"''\"))')\"\r\n            $searchUri = \"/v1.0/applications?\" + '$filter=' + [uri]::EscapeDataString($filter)\r\n            for ($attempt = 1; $attempt -le 12; $attempt++) {\r\n                $searchResp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $searchUri\r\n                $matches = @($searchResp.value)\r\n                if ($matches.Count -gt 1) {\r\n                    throw \"Multiple applications found for '$accountPrefix'; refusing an ambiguous update.\"\r\n                }\r\n                if ($matches.Count -eq 1) { break }\r\n                if ($attempt -eq 12) {\r\n                    throw \"Application for '$accountPrefix' not found after 12 attempts. Expected all $StorageCount shards.\"\r\n                }\r\n                Write-Host \"Waiting for application '$accountPrefix' (attempt $attempt/12)...\"\r\n                Start-Sleep -Seconds 10\r\n            }\r\n            $matches[0]\r\n        }\r\n    )\r\n\r\n    foreach ($app in $applications) {\r\n        $appObjectId = $app.id\r\n        $appName = $app.displayName\r\n\r\n        $uri = \"/v1.0/applications/$appObjectId\"\r\n\r\n        If ($UpdateTag) {\r\n            $tags = @(\"kdc_enable_cloud_group_sids\")\r\n            $body = @{ tags = $tags } | ConvertTo-Json -Depth 5\r\n\r\n            try {\r\n                Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Patch -Uri $uri -Body $body\r\n            }\r\n            catch {\r\n                Write-Error (\"Failed to update tags for $appName : \" + $_.Exception.Message)\r\n                throw\r\n            }\r\n        }\r\n\r\n        if ($PrivateLink) {\r\n            try {\r\n                $currentApp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $uri\r\n                $currentUris = $currentApp.identifierUris\r\n                $newUris = @($currentUris)\r\n                $urisChanged = $false\r\n\r\n                foreach ($identifierUri in $currentUris) {\r\n                    # Microsoft requires counterparts for both api:// and bare HOST/, CIFS/, HTTP/ entries.\r\n                    if ($identifierUri -match '\\.file\\.core\\.' -and\r\n                        $identifierUri -notmatch '\\.privatelink\\.file\\.core\\.') {\r\n                        $privateLinkUri = $identifierUri -replace '\\.file\\.core\\.', '.privatelink.file.core.'\r\n\r\n                        if ($newUris -notcontains $privateLinkUri) {\r\n                            $newUris += $privateLinkUri\r\n                            $urisChanged = $true\r\n                        }\r\n                    }\r\n                }\r\n\r\n                if ($urisChanged) {\r\n                    $uriBody = @{ identifierUris = $newUris } | ConvertTo-Json -Depth 5\r\n                    Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Patch -Uri $uri -Body $uriBody\r\n                }\r\n            }\r\n            catch {\r\n                Write-Error (\"Failed to update IdentifierUris for $appName : \" + $_.Exception.Message)\r\n                throw\r\n            }\r\n        }\r\n    }\r\n\r\n}\r\ncatch {\r\n    Write-Error \"PHASE 1 FAILED: $($_.Exception.Message)\"\r\n    throw $_\r\n}\r\nfinally {\r\n    Stop-Transcript\r\n}",
+                    "$fxv#2": "[CmdletBinding()]\r\nparam (\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$AppDisplayNamePrefix,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [ValidateRange(1, 2147483647)]\r\n    [int]$StorageCount,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [ValidateRange(0, 2147483647)]\r\n    [int]$StorageIndex,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$ClientId,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$GraphEndpoint,\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$PrivateEndpoint = \"false\",\r\n\r\n    [Parameter(Mandatory = $false)]\r\n    [string]$EnableCloudGroupSids = \"false\"\r\n)\r\n\r\n$ErrorActionPreference = \"Stop\"\r\n\r\n$PrivateLink = [System.Convert]::ToBoolean($PrivateEndpoint)\r\n$UpdateTag = [System.Convert]::ToBoolean($EnableCloudGroupSids)\r\n\r\n$logPath = \"C:\\Windows\\Logs\"\r\n$logFile = Join-Path -Path $logPath -ChildPath \"Update-StorageAccountApplicationManifest-$(Get-Date -Format 'yyyyMMdd-HHmm').log\"\r\nStart-Transcript -Path $logFile -Force\r\n\r\nfunction Get-GraphAccessToken {\r\n    param (\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $Resource,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $ClientId\r\n    )\r\n\r\n    $tokenUri = \"http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=$Resource&client_id=$ClientId\"\r\n    $response = Invoke-RestMethod -Headers @{ Metadata = \"true\" } -Uri $tokenUri\r\n    if (-not $response -or -not $response.access_token) {\r\n        throw \"Failed to obtain access token for $Resource from IMDS.\"\r\n    }\r\n    return $response.access_token\r\n}\r\n\r\nfunction Invoke-GraphApiWithRetry {\r\n    param (\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $GraphEndpoint,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $AccessToken,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [ValidateSet('Get', 'Post', 'Patch', 'Delete')]\r\n        [string] $Method,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $Uri,\r\n\r\n        [Parameter()]\r\n        [string] $Body,\r\n\r\n        [Parameter()]\r\n        [hashtable] $Headers = @{},\r\n\r\n        [Parameter()]\r\n        [string] $ClientId = $script:ClientId\r\n    )\r\n\r\n    $graphBase = if ($GraphEndpoint[-1] -eq '/') {\r\n        $GraphEndpoint.Substring(0, $GraphEndpoint.Length - 1)\r\n    } else {\r\n        $GraphEndpoint\r\n    }\r\n\r\n    $requestHeaders = $Headers.Clone()\r\n    $requestHeaders['Authorization'] = \"Bearer $AccessToken\"\r\n    if (-not $requestHeaders.ContainsKey('Content-Type')) {\r\n        $requestHeaders['Content-Type'] = 'application/json'\r\n    }\r\n\r\n    # List of endpoints to try. Tokens are audience-specific, so the DoD endpoint gets its own token.\r\n    $endpointsToTry = @(\r\n        @{ Endpoint = $graphBase; Token = $AccessToken }\r\n    )\r\n\r\n    if ($graphBase -eq 'https://graph.microsoft.us') {\r\n        $endpointsToTry += @{ Endpoint = 'https://dod-graph.microsoft.us'; Token = $null }\r\n    }\r\n\r\n    foreach ($endpointConfig in $endpointsToTry) {\r\n        $endpoint = $endpointConfig.Endpoint\r\n        try {\r\n            if (-not $endpointConfig.Token) {\r\n                $endpointConfig.Token = Get-GraphAccessToken -Resource $endpoint -ClientId $ClientId\r\n            }\r\n            $requestHeaders['Authorization'] = \"Bearer $($endpointConfig.Token)\"\r\n            $attemptUri = \"$endpoint$Uri\"\r\n\r\n            $params = @{\r\n                Uri     = $attemptUri\r\n                Method  = $Method\r\n                Headers = $requestHeaders\r\n            }\r\n\r\n            if ($Body -and $Method -in @('Post', 'Patch')) {\r\n                $params['Body'] = $Body\r\n            }\r\n\r\n            $result = Invoke-RestMethod @params\r\n\r\n            if ($endpoint -ne $graphBase) {\r\n                Write-Warning \"Graph API call succeeded with alternate endpoint: $endpoint\"\r\n                Write-Warning \"Consider updating GraphEndpoint parameter to: $endpoint\"\r\n            }\r\n\r\n            return $result\r\n        }\r\n        catch {\r\n            $statusCode = $null\r\n\r\n            if ($_.Exception.Response) {\r\n                $statusCode = [int]$_.Exception.Response.StatusCode\r\n            }\r\n\r\n            $errorDetails = \"\"\r\n            try {\r\n                if ($_.Exception.Response) {\r\n                    $responseStream = $_.Exception.Response.GetResponseStream()\r\n                    $reader = New-Object System.IO.StreamReader($responseStream)\r\n                    $responseBody = $reader.ReadToEnd()\r\n                    $reader.Close()\r\n                    $responseStream.Close()\r\n\r\n                    $errorObj = $responseBody | ConvertFrom-Json\r\n                    if ($errorObj.error) {\r\n                        $errorDetails = \"`n  Error Code: $($errorObj.error.code)`n  Error Message: $($errorObj.error.message)\"\r\n                        if ($errorObj.error.details) {\r\n                            $errorDetails += \"`n  Details: $($errorObj.error.details | ConvertTo-Json -Compress)\"\r\n                        }\r\n                    }\r\n                }\r\n            }\r\n            catch {\r\n                # If we can't parse error details, just continue\r\n            }\r\n\r\n            if ($statusCode -in @(401, 403) -and $endpoint -ne $endpointsToTry[-1].Endpoint) {\r\n                Write-Warning \"Graph API call to $endpoint failed with status $statusCode$errorDetails. Trying alternate endpoint...\"\r\n                continue\r\n            }\r\n            else {\r\n                Write-Error \"Graph API call failed with status $statusCode : $($_.Exception.Message)$errorDetails\"\r\n                throw\r\n            }\r\n        }\r\n    }\r\n\r\n}\r\n\r\ntry {\r\n\r\n    $GraphUri = if ($GraphEndpoint[-1] -eq '/') { $GraphEndpoint.Substring(0, $GraphEndpoint.Length - 1) } else { $GraphEndpoint }\r\n    $AccessToken = Get-GraphAccessToken -Resource $GraphUri -ClientId $ClientId\r\n\r\n    # Storage RP completion does not guarantee that every shard is visible in Graph yet.\r\n    $applications = @(\r\n        for ($index = 0; $index -lt $StorageCount; $index++) {\r\n            $accountPrefix = \"$AppDisplayNamePrefix$(($StorageIndex + $index).ToString('00')).file.\"\r\n            $filter = \"startswith(displayName, '$($accountPrefix.Replace(\"'\", \"''\"))')\"\r\n            $searchUri = \"/v1.0/applications?\" + '$filter=' + [uri]::EscapeDataString($filter)\r\n            for ($attempt = 1; $attempt -le 12; $attempt++) {\r\n                $searchResp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $searchUri\r\n                $matches = @($searchResp.value)\r\n                if ($matches.Count -gt 1) {\r\n                    throw \"Multiple applications found for '$accountPrefix'; refusing an ambiguous update.\"\r\n                }\r\n                if ($matches.Count -eq 1) { break }\r\n                if ($attempt -eq 12) {\r\n                    throw \"Application for '$accountPrefix' not found after 12 attempts. Expected all $StorageCount shards.\"\r\n                }\r\n                Write-Host \"Waiting for application '$accountPrefix' (attempt $attempt/12)...\"\r\n                Start-Sleep -Seconds 10\r\n            }\r\n            $matches[0]\r\n        }\r\n    )\r\n\r\n    foreach ($app in $applications) {\r\n        $appObjectId = $app.id\r\n        $appName = $app.displayName\r\n\r\n        $uri = \"/v1.0/applications/$appObjectId\"\r\n\r\n        If ($UpdateTag) {\r\n            try {\r\n                $currentApp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $uri\r\n                $tags = @($currentApp.tags | Where-Object { -not [string]::IsNullOrEmpty($_) })\r\n                if ($tags -notcontains \"kdc_enable_cloud_group_sids\") {\r\n                    $tags += \"kdc_enable_cloud_group_sids\"\r\n                    $body = @{ tags = $tags } | ConvertTo-Json -Depth 5\r\n                    Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Patch -Uri $uri -Body $body\r\n                }\r\n            }\r\n            catch {\r\n                Write-Error (\"Failed to update tags for $appName : \" + $_.Exception.Message)\r\n                throw\r\n            }\r\n        }\r\n\r\n        if ($PrivateLink) {\r\n            try {\r\n                $currentApp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $uri\r\n                $currentUris = $currentApp.identifierUris\r\n                $newUris = @($currentUris)\r\n                $urisChanged = $false\r\n\r\n                foreach ($identifierUri in $currentUris) {\r\n                    # Microsoft requires counterparts for both api:// and bare HOST/, CIFS/, HTTP/ entries.\r\n                    if ($identifierUri -match '\\.file\\.core\\.' -and\r\n                        $identifierUri -notmatch '\\.privatelink\\.file\\.core\\.') {\r\n                        $privateLinkUri = $identifierUri -replace '\\.file\\.core\\.', '.privatelink.file.core.'\r\n\r\n                        if ($newUris -notcontains $privateLinkUri) {\r\n                            $newUris += $privateLinkUri\r\n                            $urisChanged = $true\r\n                        }\r\n                    }\r\n                }\r\n\r\n                if ($urisChanged) {\r\n                    $uriBody = @{ identifierUris = $newUris } | ConvertTo-Json -Depth 5\r\n                    Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Patch -Uri $uri -Body $uriBody\r\n                }\r\n            }\r\n            catch {\r\n                Write-Error (\"Failed to update IdentifierUris for $appName : \" + $_.Exception.Message)\r\n                throw\r\n            }\r\n        }\r\n    }\r\n\r\n}\r\ncatch {\r\n    Write-Error \"PHASE 1 FAILED: $($_.Exception.Message)\"\r\n    throw $_\r\n}\r\nfinally {\r\n    Stop-Transcript\r\n}",
                     "$fxv#3": "param\r\n(\r\n    [String]$DomainJoinUserPrincipalName,\r\n\r\n    [String]$DomainJoinUserPwd,\r\n\r\n    [String]$DomainName,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [ValidateSet('profile-containers', 'office-containers')]\r\n    [String]$ShareName,\r\n\r\n    [string]$ShardAzureFilesStorage,\r\n\r\n    [String]$StorageAccountPrefix,\r\n\r\n    [String]$StorageCount,\r\n\r\n    [String]$StorageIndex,\r\n\r\n    [String]$StorageSuffix,\r\n\r\n    [string]$UserAssignedIdentityClientId,\r\n\r\n    [String]$UserGroups\r\n)\r\n\r\n$ErrorActionPreference = 'Stop'\r\n$WarningPreference = 'SilentlyContinue'\r\n\r\nfunction Convert-EntraIdObjectIdToSid {\r\n    [CmdletBinding()]\r\n    param([String] $ObjectId)\r\n\r\n    $bytes = [Guid]::Parse($ObjectId).ToByteArray()\r\n    $array = New-Object 'UInt32[]' 4\r\n\r\n    [Buffer]::BlockCopy($bytes, 0, $array, 0, 16)\r\n    $EntraIdSid = \"S-1-12-1-$array\".Replace(' ', '-')\r\n\r\n    return $EntraIdSid\r\n}\r\n\r\nFunction Convert-DomainGroupToSid {\r\n    [CmdletBinding()]\r\n    Param (\r\n        [Parameter(Mandatory = $true)]\r\n        [string]$DomainName,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [pscredential]$Credential,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string]$GroupName,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string]$Server\r\n    )\r\n    Try {\r\n        return (Get-ADGroup -Identity $GroupName -Server $Server -Credential $Credential).SID.Value\r\n    }\r\n    Catch {\r\n        throw \"Failed to resolve group '$GroupName' in domain '$DomainName' through '$Server'.\"\r\n    }\r\n}\r\n\r\nFunction Invoke-WithRetry {\r\n    [CmdletBinding()]\r\n    param(\r\n        [Parameter(Mandatory = $true)]\r\n        [scriptblock]$ScriptBlock,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string]$OperationName,\r\n\r\n        [int]$MaxAttempts = 8,\r\n        [int]$DelaySeconds = 15\r\n    )\r\n\r\n    $attempt = 1\r\n    while ($true) {\r\n        try {\r\n            return & $ScriptBlock\r\n        }\r\n        catch {\r\n            if ($attempt -ge $MaxAttempts) {\r\n                Write-Output \"[$OperationName]: Failed after $attempt attempts.\"\r\n                throw\r\n            }\r\n\r\n            Write-Output \"[$OperationName]: Attempt $attempt failed: $($_.Exception.Message)\"\r\n            Write-Output \"[$OperationName]: Waiting $DelaySeconds seconds before retrying...\"\r\n            Start-Sleep -Seconds $DelaySeconds\r\n            $attempt++\r\n        }\r\n    }\r\n}\r\n\r\nFunction Set-AzureFileSharePermissions {\r\n    param(\r\n        [string]$ClientId,\r\n        [string]$FileShareName,\r\n        [string]$StorageAccountName,\r\n        [string]$StorageSuffix,\r\n        [string]$SDDLString\r\n    )\r\n\r\n    try {\r\n        $ResourceUrl = 'https://' + $StorageAccountName + '.file.' + $StorageSuffix + '/'\r\n        $AccessToken = (Invoke-WithRetry -OperationName 'ManagedIdentityTokenRequest' -ScriptBlock {\r\n            Invoke-RestMethod -Headers @{ Metadata = 'true' } -Uri $('http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=' + $ResourceUrl + '&client_id=' + $ClientId)\r\n        }).access_token\r\n\r\n        $Headers = @{\r\n            'Authorization'            = 'Bearer ' + $AccessToken\r\n            'Content-Type'             = 'application/json'\r\n            'x-ms-date'                = (Get-Date).ToUniversalTime().ToString('R')\r\n            'x-ms-version'             = '2024-11-04'\r\n            'x-ms-file-request-intent' = 'backup'\r\n        }\r\n\r\n        $Body = @{\r\n            permission = $SDDLString\r\n            format     = 'sddl'\r\n        } | ConvertTo-Json\r\n\r\n        $Uri = $($ResourceUrl + $FileShareName + '?restype=share&comp=filepermission')\r\n\r\n        $Response = Invoke-WithRetry -OperationName 'CreateFileSharePermission' -ScriptBlock {\r\n            Invoke-WebRequest -Body $Body -Headers $Headers -Method 'PUT' -Uri $Uri -UseBasicParsing\r\n        }\r\n        $PermissionKey = $Response.Headers[\"x-ms-file-permission-key\"]\r\n\r\n        if (-not $PermissionKey) {\r\n            throw \"Failed to create permission key. Response Headers: $($Response.Headers | ConvertTo-Json -Depth 3)\"\r\n        }\r\n\r\n        $Headers = @{\r\n            'Authorization'            = 'Bearer ' + $AccessToken\r\n            'x-ms-version'             = '2024-11-04'\r\n            'x-ms-date'                = (Get-Date).ToUniversalTime().ToString('R')\r\n            'x-ms-file-request-intent' = 'backup'\r\n        }\r\n\r\n        $GetUri = $($ResourceUrl + $FileShareName + '?restype=directory')\r\n        try {\r\n            Invoke-WithRetry -OperationName 'GetDirectoryProperties' -ScriptBlock {\r\n                Invoke-WebRequest -Headers $Headers -Method 'GET' -Uri $GetUri -UseBasicParsing | Out-Null\r\n            }\r\n        }\r\n        catch {\r\n            Write-Output \"[Set-AzureFileSharePermissions]: Directory may not exist or error getting properties: $($_.Exception.Message)\"\r\n        }\r\n\r\n        $Headers = @{\r\n            'Authorization'             = 'Bearer ' + $AccessToken\r\n            'x-ms-date'                 = (Get-Date).ToUniversalTime().ToString('R')\r\n            'x-ms-version'              = '2024-11-04'\r\n            'x-ms-file-request-intent'  = 'backup'\r\n            'x-ms-file-creation-time'   = 'preserve'\r\n            'x-ms-file-last-write-time' = 'preserve'\r\n            'x-ms-file-change-time'     = 'now'\r\n            'x-ms-file-permission-key'  = $PermissionKey\r\n        }\r\n\r\n        $SetUri = $($ResourceUrl + $FileShareName + '?restype=directory&comp=properties')\r\n        Invoke-WithRetry -OperationName 'SetDirectoryProperties' -ScriptBlock {\r\n            Invoke-WebRequest -Headers $Headers -Method 'PUT' -Uri $SetUri -UseBasicParsing | Out-Null\r\n        }\r\n    }\r\n    catch {\r\n        Write-Error \"[Set-AzureFileSharePermissions]: Failed to set NTFS permissions: $($_.Exception.Message)\"\r\n        Write-Error \"[Set-AzureFileSharePermissions]: Full error: $($_ | Out-String)\"\r\n        throw\r\n    }\r\n}\r\n\r\nStart-Transcript -Path \"c:\\Windows\\Logs\\Set-NtfsPermissionsAzureFiles-$(Get-Date -Format 'yyyyMMdd-HHmm').log\" -Force\r\ntry {\r\n    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\r\n    $DomainName = $DomainName.Replace('\\\"', '\"').Trim()\r\n    $DomainControllerHostName = ''\r\n    $DomainCredential = $null\r\n\r\n    [array]$UserGroupSids = @()\r\n    if ($UserGroups -and $UserGroups -ne '[]') {\r\n        [array]$UserGroupsArray = $UserGroups.replace('\\\"', '\"') | ConvertFrom-Json\r\n        $DomainGroups = @($UserGroupsArray | Where-Object { -not [guid]::TryParse($_, [ref]([guid]::Empty)) })\r\n        if ($DomainGroups.Count -gt 0) {\r\n            if ([string]::IsNullOrWhiteSpace($DomainName) -or [string]::IsNullOrWhiteSpace($DomainJoinUserPrincipalName) -or [string]::IsNullOrWhiteSpace($DomainJoinUserPwd)) {\r\n                throw 'Domain name and domain credentials are required to resolve domain group names.'\r\n            }\r\n            $RsatInstalled = (Get-WindowsFeature -Name 'RSAT-AD-PowerShell').Installed\r\n            if (!$RsatInstalled) {\r\n                Install-WindowsFeature -Name 'RSAT-AD-PowerShell' | Out-Null\r\n            }\r\n            $DomainPassword = ConvertTo-SecureString -String $DomainJoinUserPwd -AsPlainText -Force\r\n            $DomainCredential = New-Object System.Management.Automation.PSCredential ($DomainJoinUserPrincipalName, $DomainPassword)\r\n            $DomainController = Get-ADDomainController -Discover -DomainName $DomainName -Service ADWS -ForceDiscover\r\n            [string]$DomainControllerHostName = ($DomainController.HostName | Select-Object -First 1)\r\n            if ([string]::IsNullOrWhiteSpace($DomainControllerHostName)) {\r\n                throw \"Domain controller discovery returned no usable hostname for $DomainName.\"\r\n            }\r\n            Write-Output \"Using domain controller '$DomainControllerHostName' to resolve domain groups.\"\r\n        }\r\n        ForEach ($UserGroup in $UserGroupsArray) {\r\n            $output = [guid]::Empty\r\n            if ([guid]::TryParse($UserGroup, [ref]$output)) {\r\n                $sid = Convert-EntraIdObjectIdToSid -ObjectId $UserGroup\r\n                $UserGroupSids += $sid\r\n            }\r\n            Else {\r\n                $sid = Convert-DomainGroupToSID -DomainName $DomainName -Credential $DomainCredential -GroupName $UserGroup -Server $DomainControllerHostName\r\n                $UserGroupSids += $sid\r\n            }\r\n        }\r\n    }\r\n\r\n    # Base SDDL string with default permissions:\r\n    # O:BA = Owner: Built-in Administrators\r\n    # G:SY = Group: System\r\n    # D:PAI = DACL: Protected, Auto-Inherited\r\n    # (A;OICIIO;0x1301bf;;;CO) = Allow Object/Container Inherit, Creator Owner: Modify\r\n    # (A;OICI;FA;;;SY) = Allow Object/Container Inherit, System: Full Access\r\n    # (A;OICI;FA;;;BA) = Allow Object/Container Inherit, Built-in Administrators: Full Access\r\n    $SDDLStartString = 'O:BAG:SYD:PAI(A;OICIIO;0x1301bf;;;CO)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'\r\n    $SDDLAuthenticatedUsersString = '(A;;0x1301bf;;;AU)'\r\n\r\n    if ($UserGroupSids.Count -gt 0) {\r\n        $SDDLUserGroupsString = @()\r\n        ForEach ($GroupSid in $UserGroupSids) {\r\n            # (A;;0x1301bf;;;SID) = Allow, Modify rights (0x1301bf), for specific SID\r\n            $SDDLUserGroupsString += '(A;;0x1301bf;;;' + $GroupSid + ')'\r\n        }\r\n    }\r\n\r\n    [int]$StCount = $StorageCount.replace('\\\"', '\"')\r\n    [int]$StIndex = $StorageIndex.replace('\\\"', '\"')\r\n    $StorageAccountPrefix = $StorageAccountPrefix.ToLower().replace('\\\"', '\"')\r\n    $UserAssignedIdentityClientId = $UserAssignedIdentityClientId.replace('\\\"', '\"')\r\n    for ($i = 0; $i -lt $StCount; $i++) {\r\n        $StorageAccountName = $StorageAccountPrefix + ($i + $StIndex).ToString().PadLeft(2, '0')\r\n\r\n        if ($UserGroupSids.Count -eq 0) {\r\n            $SDDLString = ($SDDLStartString + $SDDLAuthenticatedUsersString) -replace ' ', ''\r\n        }\r\n        Elseif ($ShardAzureFilesStorage -eq 'true') {\r\n            # SHARDED MODE: Each storage account gets a specific user group\r\n            $SDDLString = ($SDDLStartString + $SDDLUserGroupsString[$i]) -replace ' ', ''\r\n        }\r\n        Else {\r\n            # NON-SHARDED MODE: All storage accounts get the same user groups\r\n            $SDDLString = ($SDDLStartString + $SDDLUserGroupsString) -replace ' ', ''\r\n        }\r\n        Set-AzureFileSharePermissions -FileShareName $ShareName -StorageAccountName $StorageAccountName -StorageSuffix $StorageSuffix -SDDLString $SDDLString -ClientId $UserAssignedIdentityClientId\r\n    }\r\n    Stop-Transcript\r\n}\r\ncatch {\r\n    throw\r\n}\r\n",
                     "$fxv#4": "[CmdletBinding()]\r\nparam (\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$AppDisplayNamePrefix,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [ValidateRange(1, 2147483647)]\r\n    [int]$StorageCount,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [ValidateRange(0, 2147483647)]\r\n    [int]$StorageIndex,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$ClientId,\r\n\r\n    [Parameter(Mandatory = $true)]\r\n    [string]$GraphEndpoint\r\n)\r\n\r\n$ErrorActionPreference = \"Stop\"\r\n\r\n$logPath = \"C:\\Windows\\Logs\"\r\n$logFile = Join-Path -Path $logPath -ChildPath \"Grant-StorageAccountApplicationConsent-$(Get-Date -Format 'yyyyMMdd-HHmm').log\"\r\nStart-Transcript -Path $logFile -Force\r\n\r\nfunction Get-GraphAccessToken {\r\n    param (\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $Resource,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $ClientId\r\n    )\r\n\r\n    $tokenUri = \"http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=$Resource&client_id=$ClientId\"\r\n    $response = Invoke-RestMethod -Headers @{ Metadata = \"true\" } -Uri $tokenUri\r\n    if (-not $response -or -not $response.access_token) {\r\n        throw \"Failed to obtain access token for $Resource from IMDS.\"\r\n    }\r\n    return $response.access_token\r\n}\r\n\r\nfunction Invoke-GraphApiWithRetry {\r\n    param (\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $GraphEndpoint,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $AccessToken,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [ValidateSet('Get', 'Post', 'Patch', 'Delete')]\r\n        [string] $Method,\r\n\r\n        [Parameter(Mandatory = $true)]\r\n        [string] $Uri,\r\n\r\n        [Parameter()]\r\n        [string] $Body,\r\n\r\n        [Parameter()]\r\n        [hashtable] $Headers = @{},\r\n\r\n        [Parameter()]\r\n        [string] $ClientId = $script:ClientId\r\n    )\r\n\r\n    $graphBase = if ($GraphEndpoint[-1] -eq '/') {\r\n        $GraphEndpoint.Substring(0, $GraphEndpoint.Length - 1)\r\n    } else {\r\n        $GraphEndpoint\r\n    }\r\n\r\n    $requestHeaders = $Headers.Clone()\r\n    $requestHeaders['Authorization'] = \"Bearer $AccessToken\"\r\n    if (-not $requestHeaders.ContainsKey('Content-Type')) {\r\n        $requestHeaders['Content-Type'] = 'application/json'\r\n    }\r\n\r\n    # List of endpoints to try. Tokens are audience-specific, so the DoD endpoint gets its own token.\r\n    $endpointsToTry = @(\r\n        @{ Endpoint = $graphBase; Token = $AccessToken }\r\n    )\r\n\r\n    if ($graphBase -eq 'https://graph.microsoft.us') {\r\n        $endpointsToTry += @{ Endpoint = 'https://dod-graph.microsoft.us'; Token = $null }\r\n    }\r\n\r\n    foreach ($endpointConfig in $endpointsToTry) {\r\n        $endpoint = $endpointConfig.Endpoint\r\n        try {\r\n            if (-not $endpointConfig.Token) {\r\n                $endpointConfig.Token = Get-GraphAccessToken -Resource $endpoint -ClientId $ClientId\r\n            }\r\n            $requestHeaders['Authorization'] = \"Bearer $($endpointConfig.Token)\"\r\n            $attemptUri = \"$endpoint$Uri\"\r\n\r\n            $params = @{\r\n                Uri     = $attemptUri\r\n                Method  = $Method\r\n                Headers = $requestHeaders\r\n            }\r\n\r\n            if ($Body -and $Method -in @('Post', 'Patch')) {\r\n                $params['Body'] = $Body\r\n            }\r\n\r\n            $result = Invoke-RestMethod @params\r\n\r\n            if ($endpoint -ne $graphBase) {\r\n                Write-Warning \"Graph API call succeeded with alternate endpoint: $endpoint\"\r\n                Write-Warning \"Consider updating GraphEndpoint parameter to: $endpoint\"\r\n            }\r\n\r\n            return $result\r\n        }\r\n        catch {\r\n            $statusCode = $null\r\n\r\n            if ($_.Exception.Response) {\r\n                $statusCode = [int]$_.Exception.Response.StatusCode\r\n            }\r\n\r\n            $errorDetails = \"\"\r\n            try {\r\n                if ($_.Exception.Response) {\r\n                    $responseStream = $_.Exception.Response.GetResponseStream()\r\n                    $reader = New-Object System.IO.StreamReader($responseStream)\r\n                    $responseBody = $reader.ReadToEnd()\r\n                    $reader.Close()\r\n                    $responseStream.Close()\r\n\r\n                    $errorObj = $responseBody | ConvertFrom-Json\r\n                    if ($errorObj.error) {\r\n                        $errorDetails = \"`n  Error Code: $($errorObj.error.code)`n  Error Message: $($errorObj.error.message)\"\r\n                        if ($errorObj.error.details) {\r\n                            $errorDetails += \"`n  Details: $($errorObj.error.details | ConvertTo-Json -Compress)\"\r\n                        }\r\n                    }\r\n                }\r\n            }\r\n            catch {\r\n                # If we can't parse error details, just continue\r\n            }\r\n\r\n            if ($statusCode -in @(401, 403) -and $endpoint -ne $endpointsToTry[-1].Endpoint) {\r\n                Write-Warning \"Graph API call to $endpoint failed with status $statusCode$errorDetails. Trying alternate endpoint...\"\r\n                continue\r\n            }\r\n            else {\r\n                Write-Error \"Graph API call failed with status $statusCode : $($_.Exception.Message)$errorDetails\"\r\n                throw\r\n            }\r\n        }\r\n    }\r\n\r\n}\r\n\r\ntry {\r\n\r\n    $GraphUri = if ($GraphEndpoint[-1] -eq '/') { $GraphEndpoint.Substring(0, $GraphEndpoint.Length - 1) } else { $GraphEndpoint }\r\n    $AccessToken = Get-GraphAccessToken -Resource $GraphUri -ClientId $ClientId\r\n\r\n    # Storage RP completion does not guarantee that every shard is visible in Graph yet.\r\n    $applications = @(\r\n        for ($index = 0; $index -lt $StorageCount; $index++) {\r\n            $accountPrefix = \"$AppDisplayNamePrefix$(($StorageIndex + $index).ToString('00')).file.\"\r\n            $filter = \"startswith(displayName, '$($accountPrefix.Replace(\"'\", \"''\"))')\"\r\n            $searchUri = \"/v1.0/applications?\" + '$filter=' + [uri]::EscapeDataString($filter)\r\n            for ($attempt = 1; $attempt -le 12; $attempt++) {\r\n                $searchResp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $searchUri\r\n                $matches = @($searchResp.value)\r\n                if ($matches.Count -gt 1) {\r\n                    throw \"Multiple applications found for '$accountPrefix'; refusing an ambiguous update.\"\r\n                }\r\n                if ($matches.Count -eq 1) { break }\r\n                if ($attempt -eq 12) {\r\n                    throw \"Application for '$accountPrefix' not found after 12 attempts. Expected all $StorageCount shards.\"\r\n                }\r\n                Write-Host \"Waiting for application '$accountPrefix' (attempt $attempt/12)...\"\r\n                Start-Sleep -Seconds 10\r\n            }\r\n            $matches[0]\r\n        }\r\n    )\r\n\r\n    foreach ($app in $applications) {\r\n        $appName = $app.displayName\r\n\r\n        try {\r\n            $spUri = \"/v1.0/servicePrincipals?`$filter=appId eq '$($app.appId)'\"\r\n            for ($attempt = 1; $attempt -le 12; $attempt++) {\r\n                $spResp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $spUri\r\n                if (@($spResp.value).Count -gt 1) {\r\n                    throw \"Multiple service principals found for AppId: $($app.appId).\"\r\n                }\r\n                if (@($spResp.value).Count -eq 1) { break }\r\n                if ($attempt -eq 12) {\r\n                    throw \"Service principal not found for '$appName' after 12 attempts; admin consent was not granted.\"\r\n                }\r\n                Write-Output \"Waiting for service principal for '$appName' (attempt $attempt/12)...\"\r\n                Start-Sleep -Seconds 10\r\n            }\r\n\r\n            $storageAccountSP = $spResp.value[0]\r\n            $storageAccountServicePrincipalId = $storageAccountSP.id\r\n\r\n            $graphSpUri = \"/v1.0/servicePrincipals?`$filter=appId eq '00000003-0000-0000-c000-000000000000'\"\r\n            $graphSpResp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $graphSpUri\r\n            $graphServicePrincipalId = $graphSpResp.value[0].id\r\n\r\n            $grantUri = \"/v1.0/oauth2PermissionGrants?`$filter=clientId eq '$storageAccountServicePrincipalId'\"\r\n            $allGrantsResp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $grantUri\r\n\r\n            $matchingGrants = @($allGrantsResp.value | Where-Object { $_ -and $_.resourceId -eq $graphServicePrincipalId -and $_.consentType -eq 'AllPrincipals' -and $_.id })\r\n\r\n            $scope = @(\"openid\", \"profile\", \"User.Read\")\r\n            $scopeString = $scope -join \" \"\r\n\r\n            if ($matchingGrants.Count -gt 0) {\r\n                $existingGrant = $matchingGrants[0]\r\n                $grantId = $existingGrant.id\r\n                $existingScope = if ($existingGrant.scope) { $existingGrant.scope } else { \"\" }\r\n\r\n                if (-not $grantId) {\r\n                    Write-Error \"Grant ID is null or empty. Cannot update grant.\"\r\n                    throw \"Invalid grant object returned from Graph API\"\r\n                }\r\n\r\n                $newScope = if ($existingScope) { $existingScope } else { \"\" }\r\n                $scopeChanged = $false\r\n                foreach ($s in $scope) {\r\n                    if ($newScope -notmatch \"\\b$s\\b\") {\r\n                        if ($newScope) { $newScope += \" \" }\r\n                        $newScope += $s\r\n                        $scopeChanged = $true\r\n                    }\r\n                }\r\n\r\n                if ($scopeChanged) {\r\n                    $updateGrantUri = \"/v1.0/oauth2PermissionGrants/$grantId\"\r\n                    $grantBody = @{\r\n                        scope = $newScope.Trim()\r\n                    } | ConvertTo-Json\r\n                    Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Patch -Uri $updateGrantUri -Body $grantBody\r\n                }\r\n\r\n            } else {\r\n\r\n                if (-not $storageAccountServicePrincipalId) {\r\n                    throw \"Storage Account Service Principal ID is null or empty\"\r\n                }\r\n                if (-not $graphServicePrincipalId) {\r\n                    throw \"Microsoft Graph Service Principal ID is null or empty\"\r\n                }\r\n\r\n                $grantBody = @{\r\n                    clientId = $storageAccountServicePrincipalId\r\n                    consentType = \"AllPrincipals\"\r\n                    resourceId = $graphServicePrincipalId\r\n                    scope = $scopeString\r\n                } | ConvertTo-Json\r\n\r\n                try {\r\n                    Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Post -Uri \"/v1.0/oauth2PermissionGrants\" -Body $grantBody | Out-Null\r\n                }\r\n                catch {\r\n                    Write-Error \"Failed to create oauth2PermissionGrant via Graph API\"\r\n                    Write-Error \"Error details: $($_.Exception.Message)\"\r\n                    throw\r\n                }\r\n            }\r\n        }\r\n        catch {\r\n            Write-Error \"Failed to grant delegated permissions for Enterprise Application $appName : $($_.Exception.Message)\"\r\n            throw\r\n        }\r\n    }\r\n\r\n}\r\ncatch {\r\n    Write-Error \"PHASE 2 FAILED: $($_.Exception.Message)\"\r\n    throw $_\r\n}\r\nfinally {\r\n    Stop-Transcript\r\n}\r\n",
                     "adminRoleDefinitionId": "69566ab7-960f-475b-8e7c-b3118f30c6bd",
-                    "defaultSharePermission": "StorageFileDataSmbShareContributor",
+                    "shareContributorRoleDefinitionId": "0c867c2a-1d8c-454a-a3db-ab2ea1bdc8bb",
+                    "useShareRbac": "[and(or(equals(parameters('identitySolution'), 'ActiveDirectoryDomainServices'), contains(parameters('identitySolution'), 'EntraKerberos')), not(empty(parameters('shareUserGroups'))))]",
+                    "defaultSharePermission": "[if(variables('useShareRbac'), 'None', 'StorageFileDataSmbShareContributor')]",
                     "privateEndpointVnetName": "[if(and(not(empty(parameters('storagePrivateEndpointSubnetResourceId'))), parameters('storagePrivateEndpoint')), split(parameters('storagePrivateEndpointSubnetResourceId'), '/')[8], '')]",
                     "smbSettingsValues": {
                       "versions": "SMB3.1.1;",
@@ -8654,7 +8671,8 @@
                     "parentResourceTags": "[if(not(empty(parameters('hostPoolResourceId'))), createObject('cm-resource-parent', parameters('hostPoolResourceId')), createObject())]",
                     "deploymentNameSuffix": "[uniqueString(resourceGroup().id, deployment().name)]",
                     "shardRange": "[format('shards{0}-{1}', padLeft(parameters('storageIndex'), 2, '0'), padLeft(sub(add(parameters('storageIndex'), parameters('storageCount')), 1), 2, '0'))]",
-                    "graphEndpoint": "[if(equals(environment().name, 'AzureUSGovernment'), 'https://graph.microsoft.us', if(startsWith(environment().name, 'us'), format('https://graph{0}', replace(environment().suffixes.storage, 'core', '')), 'https://graph.microsoft.com'))]"
+                    "graphEndpoint": "[if(equals(environment().name, 'AzureUSGovernment'), 'https://graph.microsoft.us', if(startsWith(environment().name, 'us'), format('https://graph{0}', replace(environment().suffixes.storage, 'core', '')), 'https://graph.microsoft.com'))]",
+                    "shareRbacAssignments": "[if(variables('useShareRbac'), flatten(map(range(0, length(variables('accountConfigurations'))), lambda('accountIndex', map(range(0, if(equals(parameters('shardingOptions'), 'None'), length(parameters('shareUserGroups')), 1)), lambda('groupPosition', createObject('accountIndex', lambdaVariables('accountIndex'), 'groupIndex', if(equals(parameters('shardingOptions'), 'None'), lambdaVariables('groupPosition'), mod(lambdaVariables('accountIndex'), parameters('storageCount'))))))))), createArray())]"
                   },
                   "resources": {
                     "privateEndpointVirtualNetwork": {
@@ -8674,6 +8692,58 @@
                       "subscriptionId": "[split(parameters('appUpdateUserAssignedIdentityResourceId'), '/')[2]]",
                       "resourceGroup": "[split(parameters('appUpdateUserAssignedIdentityResourceId'), '/')[4]]",
                       "name": "[last(split(parameters('appUpdateUserAssignedIdentityResourceId'), '/'))]"
+                    },
+                    "shardStorageAccounts": {
+                      "copy": {
+                        "name": "shardStorageAccounts",
+                        "count": "[length(variables('accountConfigurations'))]"
+                      },
+                      "condition": "[variables('useShareRbac')]",
+                      "existing": true,
+                      "type": "Microsoft.Storage/storageAccounts",
+                      "apiVersion": "2024-01-01",
+                      "name": "[variables('accountConfigurations')[copyIndex()].name]"
+                    },
+                    "shardFileServices": {
+                      "copy": {
+                        "name": "shardFileServices",
+                        "count": "[length(variables('accountConfigurations'))]"
+                      },
+                      "condition": "[variables('useShareRbac')]",
+                      "existing": true,
+                      "type": "Microsoft.Storage/storageAccounts/fileServices",
+                      "apiVersion": "2024-01-01",
+                      "name": "[format('{0}/{1}', variables('accountConfigurations')[copyIndex()].name, 'default')]"
+                    },
+                    "shardFileShares": {
+                      "copy": {
+                        "name": "shardFileShares",
+                        "count": "[length(variables('accountConfigurations'))]"
+                      },
+                      "condition": "[variables('useShareRbac')]",
+                      "existing": true,
+                      "type": "Microsoft.Storage/storageAccounts/fileServices/fileshares",
+                      "apiVersion": "2024-01-01",
+                      "name": "[format('{0}/{1}/{2}', variables('accountConfigurations')[copyIndex()].name, 'default', variables('accountConfigurations')[copyIndex()].shareName)]"
+                    },
+                    "shardUserRoleAssignments": {
+                      "copy": {
+                        "name": "shardUserRoleAssignments",
+                        "count": "[length(variables('shareRbacAssignments'))]"
+                      },
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "scope": "[resourceId('Microsoft.Storage/storageAccounts/fileServices/fileshares', variables('accountConfigurations')[variables('shareRbacAssignments')[copyIndex()].accountIndex].name, 'default', variables('accountConfigurations')[variables('shareRbacAssignments')[copyIndex()].accountIndex].shareName)]",
+                      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts/fileServices/fileshares', variables('accountConfigurations')[variables('shareRbacAssignments')[copyIndex()].accountIndex].name, 'default', variables('accountConfigurations')[variables('shareRbacAssignments')[copyIndex()].accountIndex].shareName), parameters('shareUserGroups')[variables('shareRbacAssignments')[copyIndex()].groupIndex].id, variables('shareContributorRoleDefinitionId'))]",
+                      "properties": {
+                        "principalId": "[parameters('shareUserGroups')[variables('shareRbacAssignments')[copyIndex()].groupIndex].id]",
+                        "principalType": "Group",
+                        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('shareContributorRoleDefinitionId'))]",
+                        "description": "[format('FSLogix {0} share access for {1}.', variables('accountConfigurations')[variables('shareRbacAssignments')[copyIndex()].accountIndex].roleName, parameters('shareUserGroups')[variables('shareRbacAssignments')[copyIndex()].groupIndex].name)]"
+                      },
+                      "dependsOn": [
+                        "shares"
+                      ]
                     },
                     "storageAccounts": {
                       "copy": {
@@ -8741,8 +8811,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "15320992199999520338"
+                              "version": "0.50.24.23643",
+                              "templateHash": "130991781522106838"
                             },
                             "name": "Storage account",
                             "description": "Deploys a storage account with network, identity, and encryption settings."
@@ -9303,8 +9373,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "3848103744154424473"
+                              "version": "0.50.24.23643",
+                              "templateHash": "4105242584035105682"
                             },
                             "name": "Azure Files service settings",
                             "description": "Configures Azure Files SMB, share soft delete, and diagnostics."
@@ -9616,8 +9686,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "11153143844772683958"
+                              "version": "0.50.24.23643",
+                              "templateHash": "1068057596068974272"
                             },
                             "name": "Azure file share",
                             "description": "Deploys an Azure file share with a selected quota, tier, and protocol."
@@ -9766,8 +9836,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "3489950890918245725"
+                              "version": "0.50.24.23643",
+                              "templateHash": "12714727287635322569"
                             },
                             "name": "Private endpoint",
                             "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -9933,8 +10003,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "7146159004182339620"
+                              "version": "0.50.24.23643",
+                              "templateHash": "2836105647107064905"
                             },
                             "name": "Resource group role assignment",
                             "description": "Assigns an existing role at resource-group scope."
@@ -10110,8 +10180,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "972403510915859246"
+                              "version": "0.50.24.23643",
+                              "templateHash": "4964352178456198240"
                             },
                             "name": "Virtual machine Run Command",
                             "description": "Deploys a managed Run Command on an existing VM."
@@ -10403,8 +10473,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "972403510915859246"
+                              "version": "0.50.24.23643",
+                              "templateHash": "4964352178456198240"
                             },
                             "name": "Virtual machine Run Command",
                             "description": "Deploys a managed Run Command on an existing VM."
@@ -10670,8 +10740,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "972403510915859246"
+                              "version": "0.50.24.23643",
+                              "templateHash": "4964352178456198240"
                             },
                             "name": "Virtual machine Run Command",
                             "description": "Deploys a managed Run Command on an existing VM."
@@ -10932,7 +11002,7 @@
                               },
                               {
                                 "name": "UserGroups",
-                                "value": "[string(if(equals(parameters('identitySolution'), 'EntraKerberos-CloudOnly'), map(parameters('shareUserGroups'), lambda('group', lambdaVariables('group').id)), if(and(not(empty(parameters('domainJoinUserPassword'))), not(empty(parameters('domainJoinUserPrincipalName')))), map(parameters('shareUserGroups'), lambda('group', lambdaVariables('group').name)), createArray())))]"
+                                "value": "[string(if(and(and(not(variables('useShareRbac')), not(empty(parameters('domainJoinUserPassword')))), not(empty(parameters('domainJoinUserPrincipalName')))), map(parameters('shareUserGroups'), lambda('group', lambdaVariables('group').name)), createArray()))]"
                               }
                             ]
                           },
@@ -10961,8 +11031,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "972403510915859246"
+                              "version": "0.50.24.23643",
+                              "templateHash": "4964352178456198240"
                             },
                             "name": "Virtual machine Run Command",
                             "description": "Deploys a managed Run Command on an existing VM."
@@ -11223,8 +11293,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "972403510915859246"
+                              "version": "0.50.24.23643",
+                              "templateHash": "4964352178456198240"
                             },
                             "name": "Virtual machine Run Command",
                             "description": "Deploys a managed Run Command on an existing VM."
@@ -11486,8 +11556,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "16979267539253381608"
+                      "version": "0.50.24.23643",
+                      "templateHash": "1496581715278040972"
                     },
                     "name": "FSLogix file share backup registration",
                     "description": "Registers FSLogix Azure Files shares with an existing backup policy."
@@ -11664,8 +11734,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8722210773558003713"
+              "version": "0.50.24.23643",
+              "templateHash": "446743230578123053"
             },
             "name": "NetApp SMB endpoint lookup",
             "description": "Resolves SMB server names for existing FSLogix NetApp volumes."
@@ -11764,8 +11834,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "12836348014348987004"
+              "version": "0.50.24.23643",
+              "templateHash": "500759698186797898"
             },
             "name": "Deployment helper cleanup orchestration",
             "description": "Cleans up deployment-helper resources and supplied role assignments."
@@ -11889,8 +11959,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "972403510915859246"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4964352178456198240"
                     },
                     "name": "Virtual machine Run Command",
                     "description": "Deploys a managed Run Command on an existing VM."
@@ -12132,8 +12202,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "972403510915859246"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4964352178456198240"
                     },
                     "name": "Virtual machine Run Command",
                     "description": "Deploys a managed Run Command on an existing VM."
@@ -12375,8 +12445,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "972403510915859246"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4964352178456198240"
                     },
                     "name": "Virtual machine Run Command",
                     "description": "Deploys a managed Run Command on an existing VM."

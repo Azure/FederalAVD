@@ -201,11 +201,14 @@ try {
         $uri = "/v1.0/applications/$appObjectId"
 
         If ($UpdateTag) {
-            $tags = @("kdc_enable_cloud_group_sids")
-            $body = @{ tags = $tags } | ConvertTo-Json -Depth 5
-
             try {
-                Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Patch -Uri $uri -Body $body
+                $currentApp = Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Get -Uri $uri
+                $tags = @($currentApp.tags | Where-Object { -not [string]::IsNullOrEmpty($_) })
+                if ($tags -notcontains "kdc_enable_cloud_group_sids") {
+                    $tags += "kdc_enable_cloud_group_sids"
+                    $body = @{ tags = $tags } | ConvertTo-Json -Depth 5
+                    Invoke-GraphApiWithRetry -GraphEndpoint $GraphUri -AccessToken $AccessToken -Method Patch -Uri $uri -Body $body
+                }
             }
             catch {
                 Write-Error ("Failed to update tags for $appName : " + $_.Exception.Message)

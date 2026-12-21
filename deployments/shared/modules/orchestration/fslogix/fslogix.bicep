@@ -15,6 +15,9 @@ func fslogixShareNames(containerType string) string[] => contains(containerType,
   ? ['profile-containers', 'office-containers']
   : ['profile-containers']
 
+@export()
+func escapeArmArrayTag(value string) string => startsWith(value, '[') && endsWith(value, ']') ? '[${value}' : value
+
 // OSS is a session-host identity feature, not a storage authentication feature.
 // Current EntraKerberos modes create Entra-only hosts; no hybrid-device join mode is exposed.
 // https://learn.microsoft.com/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities

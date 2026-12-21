@@ -255,10 +255,8 @@ This hybrid approach allows session hosts to be Entra joined while still support
 - On-premises Active Directory Domain Services
 - Entra Id Connect with Password Hash Synchronization or Pass-through Authentication
 - Entra Id Kerberos functionality enabled
-- When configuring group-scoped NTFS access or permission-based sharding, DNS and network
-  connectivity from the temporary deployment VM subnet to an AD DS domain controller
-- An AD lookup account with read access to domain and group information for resolving synchronized
-  group names to on-premises SIDs
+- No AD lookup account or helper-VM domain-controller connectivity for Azure Files group restrictions.
+  Selected Entra groups are authorized to matching file shares through Azure RBAC.
 
 **Session Host Behavior:**
 
@@ -274,19 +272,17 @@ This hybrid approach allows session hosts to be Entra joined while still support
 - See [FSLogix Profile Storage](#fslogix-profile-storage) section below for complete configuration details
 
 > [!IMPORTANT]
-> For Entra Kerberos with Hybrid Identities, this solution can automate the required App Registration updates (Private Link URIs), domain name and domain guid configuration, and admin consent, if you provide a User Assigned Managed Identity with the correct permissions.
+> Hybrid group restriction uses per-share Azure RBAC and does not require an AD lookup account,
+> domain credentials, or helper-VM domain-controller connectivity. A Graph identity is optional for
+> storage application and consent automation.
 >
-> See [Entra Kerberos for Azure Files with Hybrid Identities](entra-kerberos-hybrid.md) for details on the required permissions and manual steps if you choose not to use the automation.
+> See [Entra Kerberos for Azure Files with Hybrid Identities](entra-kerberos-hybrid.md).
 
 **Parameter Configuration:**
 
 ```bicep
 identitySolution = 'EntraKerberos-Hybrid'
-domainName = 'contoso.com'                                      // Optional: Required for sharding or group-scoped NTFS access
-domainJoinUserPrincipalName = 'svc-avd@contoso.com'             // Optional: Required for sharding/NTFS config
-domainJoinUserPassword = 'SecurePassword123!'                   // Optional: Required for sharding/NTFS config
-credentialsKeyVaultResourceId = '<resourceId>'                  // Optional: Alternative to providing credentials directly
-fslogixAppUpdateUserAssignedIdentityResourceId = '<resourceId>' // Optional: Required for automated configuration
+fslogixAppUpdateUserAssignedIdentityResourceId = '<resourceId>' // Optional: manifest and consent automation
 ```
 
 ### Entra Kerberos (Cloud-Only)
@@ -364,26 +360,38 @@ This solution deploys and fully configures FSLogix profile storage, making it re
 
 **Reference:** [FSLogix Overview - Microsoft Docs](https://docs.microsoft.com/en-us/fslogix/overview)
 
-### Identity Solution Compatibility
+### Authorization and Identity Matrix
 
-FSLogix storage authentication and configuration depends on your identity solution:
+| Identity | Standard access | Selected-group boundary | Profile NTFS | Sharding |
+| --- | --- | --- | --- | --- |
+| AD DS | Default share permission | `fileshares` Azure RBAC; one role per group/share | Authenticated Users + Creator Owner | `None`, `ShardPerms`, `ShardOSS` |
+| Entra Kerberos - Hybrid | Default share permission | `fileshares` Azure RBAC; synchronized Entra groups | Authenticated Users + Creator Owner | `None`, `ShardPerms` |
+| Entra Kerberos - Cloud Only | Default share permission | `fileshares` Azure RBAC; cloud security groups | Authenticated Users + Creator Owner | `None`, `ShardPerms` |
+| Entra Domain Services | Default share permission | Group NTFS ACLs on the share root | Selected groups + Creator Owner | `None`, `ShardPerms`, `ShardOSS` |
+| Entra ID storage keys | Storage account key | Not supported | Not configured | `None` |
+| Azure NetApp Files | SMB/Kerberos | Group NTFS ACLs | Selected groups + Creator Owner | Supports domain-backed modes |
 
-| Identity Solution | Azure Files | Azure NetApp Files | Authentication Method | Sharding Support | NTFS Permissions |
-| --- | --- | --- | --- | --- | --- |
-| Active Directory Domain Services | ✅ | ✅ | Kerberos (domain-joined storage) | All options | AD groups |
-| Entra Domain Services | ✅ | ❌ | Kerberos (domain-joined storage) | All options | Entra DS groups |
-| Entra Kerberos - Hybrid | ✅ | ❌ | Entra Kerberos | None, ShardPerms | AD groups (synced) |
-| Entra Kerberos - Cloud Only | ✅ | ❌ | Entra Kerberos | None, ShardPerms | Entra groups |
-| Entra Id (Storage Keys) | ✅ | ❌ | Storage account key | None | Not supported |
+**`defaultSharePermission` means `StorageFileDataSmbShareContributor`.** When selected groups use
+`fileshares` RBAC, FederalAVD changes it to `None`; otherwise the standard permission remains.
+
+**Selection behavior:**
+
+| Selection | Storage layout | Authorization | FSLogix configuration |
+| --- | --- | --- | --- |
+| `None`, no groups | One Profile/Office account pair | Standard share permission | Standard `VHDLocations` |
+| `None`, groups | One Profile/Office account pair | Every selected group receives access to that pair | Standard `VHDLocations` |
+| `ShardPerms` | One account pair per ordered group | Group N receives access only to shard N | Ordered `VHDLocations`; denied shares are skipped |
+| `ShardOSS` | One account pair per ordered group | Identity-specific share/NTFS boundary above | Host-side group SID to path mappings |
 
 **Domain Integration Requirements:**
 
 - **Azure Files with Active Directory Domain Services or Entra Domain Services**: The workgroup
-  deployment VM uses explicit credentials and ADWS to create or manage the storage account computer
-  objects and configure NTFS permissions. The deployment VM itself is not domain-joined.
+  deployment VM uses explicit credentials and ADWS to create or manage storage account computer
+  objects and, for Entra Domain Services, resolve group NTFS ACLs. AD DS selected groups use
+  per-share Azure RBAC. The deployment VM itself is not domain-joined.
 - **Azure Files with Entra Kerberos**: The storage account uses Entra Kerberos and the deployment VM
-  remains in a workgroup. AD DS connectivity and lookup credentials are required only when resolving
-  hybrid groups for sharding or group-scoped NTFS access.
+  remains in a workgroup. Selected groups use per-share Azure RBAC, so no hybrid group SID lookup or
+  AD lookup credentials are required for `ShardPerms`.
 - **Azure NetApp Files**: The temporary deployment VM is domain-joined because the NTFS workflow
   mounts SMB volumes and applies permissions through Windows file-system APIs.
 - **Entra Id**: Storage account keys securely stored on session hosts using credential manager; no domain integration
@@ -444,19 +452,21 @@ Sharding distributes user profiles across multiple storage accounts to overcome 
 | Sharding Option | Parameter Value | Description | Identity Solution Support |
 | --- | --- | --- | --- |
 | None | `None` | Single storage account for all users | All identity solutions |
-| Sharding with Permissions | `ShardPerms` | Multiple storage accounts with group-based NTFS permissions | All except EntraId |
+| Sharding with Permissions | `ShardPerms` | Multiple storage accounts with group-based authorization: Azure RBAC for AD DS and Entra Kerberos, NTFS group ACLs for Entra Domain Services | All except EntraId |
 | Sharding with Object Specific Settings | `ShardOSS` | Multiple storage accounts using FSLogix's Object Specific Settings registry configuration | ADDS, Entra DS in current FederalAVD host deployments |
 
 **Parameter:** `fslogixShardOptions`
 
-**Prerequisites for Sharding:**
+**Sharding prerequisites:**
 
-- `fslogixUserGroups` parameter must define security groups that map users to specific storage accounts
-- For domain-based identity solutions: Groups must exist in Active Directory or Entra Domain Services
-- For Entra Kerberos permission-based sharding: Configure share-level RBAC and NTFS access for the
-  corresponding groups; hybrid group SID lookup needs AD connectivity and read credentials.
-  The optional Graph identity automates storage authentication setup, not OSS eligibility
-  (see [Entra Kerberos documentation](entra-kerberos-hybrid.md)).
+| Mode | Required inputs | Identity prerequisite | Host prerequisite |
+| --- | --- | --- | --- |
+| `None` with groups | One or more ordered security groups | Group source must match the identity row above | None |
+| `ShardPerms` | One group per shard, in stable order | AD DS/Entra groups, or Entra DS groups as applicable | Entra-only hosts are supported for Entra Kerberos |
+| `ShardOSS` | One group per shard plus matching host-side SID/path mapping | Traditional AD group SIDs | Supported domain-backed or hybrid-Entra joined VDI; FederalAVD rejects OSS for Entra-only hosts |
+
+The optional Graph identity automates storage application updates and consent; it does not provide
+FSLogix authorization, OSS eligibility, or group membership.
 
 ### Security Group Configuration
 
@@ -464,10 +474,11 @@ Define security groups that control access to FSLogix storage:
 
 **User Groups (`fslogixUserGroups`):**
 
-- Security groups whose members need access to FSLogix storage
-- Required when using sharding or configuring group-scoped NTFS access
-- For domain-based solutions: Use on-premises AD or Entra Domain Services group names
-- For Entra Kerberos/EntraId solutions: Use Entra group names
+- Security groups required for restriction or any sharding mode
+- AD DS and Entra Kerberos submit the group's Entra object ID for RBAC
+- Entra Domain Services submits the group name for NTFS SID resolution
+- Entra Kerberos hybrid groups must be AD-created and synchronized to Microsoft Entra ID
+- Group order defines the matching shard order
 
 **Admin Groups (`fslogixAdminGroups`):**
 

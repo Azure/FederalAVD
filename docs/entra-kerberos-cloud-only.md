@@ -11,18 +11,36 @@ This solution supports using **Entra Kerberos** for authentication to Azure File
 Session hosts are Microsoft Entra joined, and users are cloud-only identities in Microsoft Entra ID.
 
 > [!NOTE]
-> Microsoft Entra Kerberos for cloud-only identities is generally available in Azure Commercial and Azure US Government. However, share-level Azure RBAC for cloud-only identities — required for group-scoped NTFS access and profile sharding — is currently available only in a [subset of Azure Commercial regions](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable#regional-availability-for-microsoft-entra-kerberos). Azure Government is not currently supported for this RBAC capability.
+> Microsoft Entra Kerberos for cloud-only identities is available in every Azure Public region and
+> is not available in Azure Government. FederalAVD automatically uses per-share Azure RBAC for
+> selected groups, so there is no domain-SID lookup path for cloud-only identities. NTFS permissions
+> continue to provide per-profile directory isolation.
 
 For the official Microsoft documentation see [Enable Microsoft Entra Kerberos Authentication for hybrid and cloud-only identities on Azure Files](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cintune).
 
+## Authorization Matrix
+
+| Selection | Share boundary | Profile isolation | Host behavior |
+| --- | --- | --- | --- |
+| No restriction, `None` | Standard share permission | Authenticated Users + Creator Owner | Standard `VHDLocations` |
+| Restrict groups, `None` | Selected cloud groups at `fileshares` Azure RBAC scope | Authenticated Users + Creator Owner | Standard `VHDLocations` |
+| `ShardPerms` | Group N at shard N only | Authenticated Users + Creator Owner | Ordered paths; denied shares are skipped |
+| `ShardOSS` | Not supported | Not supported | Not exposed for cloud-only identities |
+
 ## Prerequisites
 
-1. **Identity Solution**: `identitySolution` must be set to `'EntraKerberos-CloudOnly'`.
-2. **Session Hosts**: Must be Microsoft Entra joined.
-3. **Client Devices**: Windows 11 Enterprise/Pro single or multi-session, or Windows Server 2025.
+| Area | Requirement |
+| --- | --- |
+| Identity | `EntraKerberos-CloudOnly`; cloud-only users and security groups |
+| Hosts | Microsoft Entra joined |
+| Client OS | Windows 11 Enterprise/Pro single or multi-session, or Windows Server 2025 |
+| Azure Files | `AADKERB`; cloud-group application tag `kdc_enable_cloud_group_sids` |
+| Session host | `CloudKerberosTicketRetrievalEnabled=1` |
+| Graph automation | Application identity optional; required permissions are listed below |
+| Conditional Access | Exclude the storage application from MFA |
+| Region | Azure Public only for cloud-only identities |
 
-   > [!IMPORTANT]
-   > Windows 10 and Windows Server 2022 are **not** supported for Microsoft Entra Kerberos with cloud-only identities. Windows 11 and Windows Server 2025 are required.
+Windows 10 and Windows Server 2022 do not meet the cloud-only client prerequisites.
 
 ### User Assigned Managed Identity (Optional)
 
@@ -99,12 +117,13 @@ environment support team. This repository intentionally does not publish or infe
 
 ## What the Solution Does
 
-The solution always performs the following actions when **Entra Kerberos (Cloud-Only)** is selected:
-
-1. **Storage Account Creation**: Creates the Azure Storage Account.
-2. **Identity Configuration**: Enables Entra Kerberos authentication on the storage account.
-3. **Session Host Configuration**: Automatically configures the session hosts to retrieve the Kerberos token from the cloud.
-4. **RBAC Assignments**: Assigns the default share access to `Storage File Data SMB Share Contributor` for all users.
+| Stage | Behavior |
+| --- | --- |
+| Storage | Creates Azure Files with `AADKERB` |
+| Standard access | Uses `StorageFileDataSmbShareContributor` as the default share permission |
+| Selected groups / `ShardPerms` | Sets default permission to `None` and creates per-group, per-`fileshares` RBAC assignments |
+| Profile directories | Uses standard FSLogix Authenticated Users + Creator Owner permissions |
+| Session hosts | Enables Cloud Kerberos ticket retrieval, keeps `WinHttpAutoProxySvc` at Manual and `iphlpsvc` at Automatic, and starts both services |
 
 ### With User Assigned Managed Identity (Recommended)
 
@@ -114,14 +133,14 @@ If you provide the Resource ID of the Managed Identity with the required permiss
     * Adds Private Link URIs (e.g., `api://<storageAccountName>.privatelink.file.core.windows.net`) to `identifierUris`.
     * Adds `User.Read`, `openid`, and `profile` to `requiredResourceAccess`.
     * Grants Admin Consent for these permissions.
-    * **Cloud Group Support**: Updates the application tags to include `kdc_enable_cloud_group_sids`, enabling support for Entra groups (mandatory for cloud-only identities).
-2. **Optional Group-Scoped NTFS Access**: When selected, replaces the Authenticated Users root entry with the specified FSLogix groups, limiting profile creation to those groups.
+    * **Cloud Group Support**: Merges `kdc_enable_cloud_group_sids` into the existing application tags, enabling support for Entra groups (mandatory for cloud-only identities) without replacing other tags.
+2. **Selected-group access**: FederalAVD creates file-share RBAC assignments; it does not replace the standard root NTFS ACL with group entries.
 
 ### Without User Assigned Managed Identity
 
 If you do **not** provide the Managed Identity:
 
-1. **Standard FSLogix Access**: The storage account NTFS permissions allow **Authenticated Users** to create their profile folders at the share root. Creator Owner and inherited permissions isolate each user's profile contents.
+1. **Authorization**: Storage access uses the same default or selected-group RBAC policy shown above.
 2. **Manual Configuration Required**: You must manually perform the following steps after deployment:
     * **Grant Admin Consent**[^1]:
         1. Navigate to **App registrations** in the Azure Portal.
@@ -136,8 +155,7 @@ If you do **not** provide the Managed Identity:
         1. In the **Manifest**, locate the `tags` array.
         2. Add `"kdc_enable_cloud_group_sids"` to the array.
         3. Save the changes.
-    * **Configure NTFS Permissions**[^4]:
-        1. Since the automated identity was not used, you must manually configure group-scoped NTFS access if standard Authenticated Users access does not match your access requirements.
+    * **File-share RBAC**: If the deployment did not create role assignments, assign `Storage File Data SMB Share Contributor` to the intended group at the `fileshares` scope.
 
 > [!NOTE]
 > When an application-update managed identity is supplied, shared orchestration performs these
@@ -159,4 +177,3 @@ Regardless of whether you use the Managed Identity or not, the following step is
 [^1]: [Grant Admin Consent to the New Service Principal](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cregkey#grant-admin-consent-to-the-new-service-principal)
 [^2]: [Update the identifier Uris](https://learn.microsoft.com/en-us/troubleshoot/azure/azure-storage/files/security/files-troubleshoot-smb-authentication?toc=%2Fazure%2Fstorage%2Ffiles%2Ftoc.json&tabs=azure-portal#error-1326---the-username-or-password-is-incorrect-when-using-private-link)
 [^3]: [Enable Cloud Group Support](https://learn.microsoft.com/en-us/entra/identity/authentication/kerberos#group-sid-limit-in-entra-kerberos)
-[^4]: [Configure File Level Permissions](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-configure-file-level-permissions)

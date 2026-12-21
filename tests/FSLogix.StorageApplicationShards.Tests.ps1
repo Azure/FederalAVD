@@ -281,4 +281,39 @@ Describe 'Credential-backed configuration processes every shard' {
             }
         }
     }
+
+}
+
+Describe 'FSLogix Storage add-on permission sharding contracts' {
+    BeforeAll {
+        $templatePath = Join-Path $repoRoot 'deployments/add-ons/fslogixStorage/main.bicep'
+        $formPath = Join-Path $repoRoot 'deployments/add-ons/fslogixStorage/uiFormDefinition.json'
+        $azureFilesPath = Join-Path $repoRoot 'deployments/shared/modules/orchestration/fslogix/modules/azureFiles.bicep'
+        $template = Get-Content -LiteralPath $templatePath -Raw
+        $azureFiles = Get-Content -LiteralPath $azureFilesPath -Raw
+        $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json -AsHashtable
+    }
+
+    It 'removes selectable permission modes and direct SID inputs from the public contract' {
+        $template | Should -Not -Match 'fslogixShardPermissionMode|fslogixUserGroupSids|PreResolvedSids'
+        $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'fslogixShardPermissionMode'
+        $form.view.outputs.parameters.PSObject.Properties.Name | Should -Not -Contain 'fslogixUserGroupSids'
+    }
+
+    It 'derives per-share RBAC for AD DS and Entra Kerberos groups' {
+        $azureFiles | Should -Match "var useShareRbac = \(identitySolution == 'ActiveDirectoryDomainServices' \|\| contains\(identitySolution, 'EntraKerberos'\)\) && !empty\(shareUserGroups\)"
+        $azureFiles | Should -Match "var defaultSharePermission = useShareRbac \? 'None' : 'StorageFileDataSmbShareContributor'"
+        $azureFiles | Should -Match "shareContributorRoleDefinitionId = '0c867c2a-1d8c-454a-a3db-ab2ea1bdc8bb'"
+        $azureFiles | Should -Match "resource shardFileShares 'Microsoft.Storage/storageAccounts/fileServices/fileshares@2024-01-01' existing"
+        $azureFiles | Should -Not -Match "resource shardFileShares 'Microsoft.Storage/storageAccounts/fileServices/shares@2024-01-01' existing"
+        $azureFiles | Should -Match "resource shardUserRoleAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01'"
+        $azureFiles | Should -Match "groupIndex: shardingOptions == 'None' \? groupPosition : accountIndex % storageCount"
+        $azureFiles | Should -Match "value: string\(!useShareRbac && !empty\(domainJoinUserPassword\)"
+    }
+
+    It 'keeps OSS share routing paired without adding SID submission' {
+        $azureFiles | Should -Match "shardingOptions == 'None' \? length\(shareUserGroups\) : 1"
+        $template | Should -Match 'objectSpecificSettingsGroups: fslogixShardOptions == ''ShardOSS'' \? map\(fslogixUserGroups, group => group.name\) : \[\]'
+        $template | Should -Not -Match 'fslogixUserGroupSids|PreResolvedSids'
+    }
 }

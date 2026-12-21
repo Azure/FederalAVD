@@ -19,6 +19,17 @@ Describe 'Storage helper source validation' {
         [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$parseErrors)
         $parseErrors.Count | Should -Be 0
     }
+
+    It 'merges the cloud group tag with existing application tags' {
+        $path = Join-Path $scripts 'Update-StorageAccountApplicationManifest.ps1'
+        $text = Get-Content -LiteralPath $path -Raw
+
+        $text | Should -Match '\$currentApp = Invoke-GraphApiWithRetry'
+        $text | Should -Match '\$tags = @\(\$currentApp\.tags'
+        $text | Should -Match '\$tags \+= "kdc_enable_cloud_group_sids"'
+        $text | Should -Not -Match '\$tags = @\("kdc_enable_cloud_group_sids"\)'
+    }
+
 }
 
 Describe 'Storage Graph endpoint fallback in <Name>' -ForEach @(

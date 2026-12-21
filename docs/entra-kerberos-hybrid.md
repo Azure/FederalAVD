@@ -18,6 +18,13 @@ Settings (`ShardOSS`). Microsoft requires traditional AD SIDs and hybrid-Entra j
 with synchronized identities. Group SID lookup and Kerberos tickets do not remove that requirement.
 See [OSS eligibility and the current FederalAVD identity boundary](features.md#object-specific-settings-and-session-host-identity).
 
+For Entra Kerberos identities, FederalAVD automatically assigns each selected Entra group to only
+its matching Profile and Office Azure file shares. The default storage-account share permission is
+`None`, so unauthorized shares are denied at the Azure RBAC layer and FSLogix continues to the
+next ordered `VHDLocations` entry. Standard and automated host-pool deployments and the standalone
+FSLogix Storage add-on use the same policy. The temporary deployment VM does not resolve group
+SIDs and does not require domain-controller line-of-sight for hybrid share restrictions.
+
 For the official Microsoft documentation see [Enable Microsoft Entra Kerberos Authentication for hybrid and cloud-only identities on Azure Files](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cintune).
 
 For **standalone storage** serving independently managed Citrix or other VDI hosts,
@@ -26,19 +33,31 @@ hosts. The storage add-on can also provision OSS shards for supported AD DS hybr
 hosts; the external VDI team owns host-side OSS configuration. Follow the
 [external-host storage workflow](../deployments/add-ons/fslogixStorage/README.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss).
 
-> [!IMPORTANT]
-> The temporary deployment VM remains in a workgroup for Azure Files. If you configure
-> group-scoped NTFS access or permission-based sharding, its subnet must resolve and reach
-> an AD DS domain controller. Supply an AD lookup account with permission to read domain and group
-> information so the deployment can resolve synchronized group names to on-premises SIDs. The
-> account is not used to join the temporary VM or storage account to the domain.
+## Authorization Matrix
+
+| Selection | Share boundary | Profile isolation | Host behavior |
+| --- | --- | --- | --- |
+| No restriction, `None` | Standard share permission | Authenticated Users + Creator Owner | Standard `VHDLocations` |
+| Restrict groups, `None` | Selected groups at `fileshares` Azure RBAC scope | Authenticated Users + Creator Owner | Standard `VHDLocations` |
+| `ShardPerms` | Group N at shard N only | Authenticated Users + Creator Owner | Ordered paths; denied shares are skipped |
+| `ShardOSS` | Storage is provisioned, but does not replace OSS host mappings | Identity-specific | Not supported for FederalAVD Entra-only hosts |
 
 ## Prerequisites
 
-1. **Identity Solution**: `identitySolution` must be set to `'EntraKerberos-Hybrid'`.
-2. **Session Hosts**: FederalAVD deploys Microsoft Entra-only joined hosts in this mode. A separate
-   hybrid-device-join plus Entra-Kerberos configuration is not exposed by the current entry points.
-3. **Client Devices**: Windows 10/11 Enterprise/Pro single or multi-session, Windows Server 2022, or Windows Server 2025.
+| Area | Requirement |
+| --- | --- |
+| Identity | `EntraKerberos-Hybrid`; users synchronized from AD DS |
+| Groups | AD-created security groups synchronized to Entra; selected group order is stable |
+| Hosts | Microsoft Entra joined; `ShardPerms` or no sharding |
+| Client OS | Supported Windows 10/11 or Windows Server 2022/2025 build |
+| Azure Files | `AADKERB`; private endpoint identifier URIs when Private Link is used |
+| Session host | `CloudKerberosTicketRetrievalEnabled=1` |
+| Graph automation | Application identity optional for manifest/consent automation; not used for RBAC |
+| Conditional Access | Exclude the storage application from MFA |
+| AD lookup | Not required for hybrid group share RBAC |
+
+No direct SID input is exposed. `ShardOSS` remains subject to the
+[host identity boundary](features.md#object-specific-settings-and-session-host-identity).
 
 ### User Assigned Managed Identity (Optional)
 
@@ -124,13 +143,12 @@ The solution always performs the following actions when **Entra Kerberos (Hybrid
 2. **Identity Configuration**: Enables Entra Kerberos authentication on the storage account.
 3. **Session Host Configuration**: Automatically configures the session hosts to retrieve the Kerberos token from the cloud.
 
-### NTFS User Access
+### Authorization Boundary
 
-- **Standard FSLogix access** allows Authenticated Users to create profile folders at the share root.
-    Creator Owner and inherited permissions isolate each user's profile contents.
-- **Group-scoped access** replaces the Authenticated Users root entry with the selected FSLogix
-    groups, limiting profile creation to members of those groups. This selection is independent of the
-    Microsoft Graph automation identity.
+- **Storage share:** Selected groups receive `Storage File Data SMB Share Contributor` at the `fileshares` data scope.
+- **Profile directory:** Standard Authenticated Users/Creator Owner NTFS permissions protect each profile.
+- **Sharding:** `ShardPerms` gives group N access to shard N; FSLogix continues after denied shares.
+- **Graph identity:** Automates application/consent work only; it does not grant user access.
 
 ### Repair an existing storage-key profile share
 
@@ -373,8 +391,6 @@ For a previously partial deployment, inspect Run Command output and the helper V
 before cleanup, then repair each affected account through the approved operator process. Re-running
 manifest updates preserves existing identifiers and does not duplicate Private Link entries.
 Do not assume that redeploying a host pool forces unchanged successful Run Commands to execute.
-
-## Post Deployment Manual Steps
 
 Regardless of whether you use the Managed Identity or not, the following step is required:
 

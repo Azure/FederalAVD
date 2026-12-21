@@ -121,8 +121,14 @@ param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 param softDeleteRetentionDays int = 14
 
 var adminRoleDefinitionId = '69566ab7-960f-475b-8e7c-b3118f30c6bd' // Storage File Data Privileged Contributor
+var shareContributorRoleDefinitionId = '0c867c2a-1d8c-454a-a3db-ab2ea1bdc8bb' // Storage File Data SMB Share Contributor
 
-var defaultSharePermission = 'StorageFileDataSmbShareContributor'
+// Selected-group authorization is enforced by data-plane file-share RBAC for AD DS and Entra Kerberos.
+// Entra Domain Services keeps the standard share permission and restricts the share-root NTFS ACL.
+// With no selected groups, every identity path retains the standard Authenticated Users/Creator Owner policy.
+var useShareRbac = (identitySolution == 'ActiveDirectoryDomainServices' || contains(identitySolution, 'EntraKerberos')) && !empty(shareUserGroups)
+
+var defaultSharePermission = useShareRbac ? 'None' : 'StorageFileDataSmbShareContributor'
 
 var privateEndpointVnetName = !empty(storagePrivateEndpointSubnetResourceId) && storagePrivateEndpoint
   ? split(storagePrivateEndpointSubnetResourceId, '/')[8]
@@ -304,6 +310,47 @@ module shares '../../../resourceModules/storage/storageAccounts/fileServices/sha
   }
 ]
 
+var shareRbacAssignments = useShareRbac
+  ? flatten(map(range(0, length(accountConfigurations)), accountIndex =>
+      map(range(0, shardingOptions == 'None' ? length(shareUserGroups) : 1), groupPosition => {
+        accountIndex: accountIndex
+        groupIndex: shardingOptions == 'None' ? groupPosition : accountIndex % storageCount
+      })))
+  : []
+
+resource shardStorageAccounts 'Microsoft.Storage/storageAccounts@2024-01-01' existing = [
+  for account in accountConfigurations: if (useShareRbac) {
+    name: account.name
+  }
+]
+resource shardFileServices 'Microsoft.Storage/storageAccounts/fileServices@2024-01-01' existing = [
+  for (account, i) in accountConfigurations: if (useShareRbac) {
+    parent: shardStorageAccounts[i]
+    name: 'default'
+  }
+]
+// Azure Files data RBAC uses the fileshares scope, which is not an ARM resource type with a Bicep schema.
+#disable-next-line BCP081
+resource shardFileShares 'Microsoft.Storage/storageAccounts/fileServices/fileshares@2024-01-01' existing = [
+  for (account, i) in accountConfigurations: if (useShareRbac) {
+    parent: shardFileServices[i]
+    name: account.shareName
+  }
+]
+resource shardUserRoleAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for assignment in shareRbacAssignments: {
+    name: guid(shardFileShares[assignment.accountIndex].id, shareUserGroups[assignment.groupIndex].id, shareContributorRoleDefinitionId)
+    scope: shardFileShares[assignment.accountIndex]
+    properties: {
+      principalId: shareUserGroups[assignment.groupIndex].id
+      principalType: 'Group'
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', shareContributorRoleDefinitionId)
+      description: 'FSLogix ${accountConfigurations[assignment.accountIndex].roleName} share access for ${shareUserGroups[assignment.groupIndex].name}.'
+    }
+    dependsOn: [shares]
+  }
+]
+
 // ─── Private Endpoints ─────────────────────────────────────────────────────────
 module privateEndpoints '../../../resourceModules/network/privateEndpoints/deploy.bicep' = [
   for (account, i) in accountConfigurations: if (storagePrivateEndpoint) {
@@ -472,15 +519,13 @@ module SetNTFSPermissions '../../../resourceModules/compute/virtualMachines/runC
         { name: 'StorageIndex', value: string(storageIndex) }
         { name: 'StorageSuffix', value: environment().suffixes.storage }
         { name: 'UserAssignedIdentityClientId', value: deploymentUserAssignedIdentityClientId }
-        // Cloud-only permissions need Entra object IDs; credential-backed domain paths use names.
-        // Preserve group order: the permission script pairs group position with shard position.
+        // AD DS and Entra Kerberos use per-share RBAC for selected groups. Entra Domain
+        // Services retains domain-resolved group ACLs and standard profile isolation.
         {
           name: 'UserGroups'
-          value: string(identitySolution == 'EntraKerberos-CloudOnly'
-            ? map(shareUserGroups, group => group.id)
-            : !empty(domainJoinUserPassword) && !empty(domainJoinUserPrincipalName)
-                ? map(shareUserGroups, group => group.name)
-                : [])
+          value: string(!useShareRbac && !empty(domainJoinUserPassword) && !empty(domainJoinUserPrincipalName)
+            ? map(shareUserGroups, group => group.name)
+            : [])
         }
       ]
       protectedParameters: {
