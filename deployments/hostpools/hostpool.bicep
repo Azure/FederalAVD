@@ -7,7 +7,7 @@ import { entraGroupType } from '../shared/modules/resourceModules/types/identity
 import { scalingDayType } from '../shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep'
 import { hostPoolNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
 import { resolveKeyVaultDeployment, selectKeyVaultResourceId } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
-import { fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
+import { escapeArmArrayTag, fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 // Deploys an Azure Virtual Desktop host pool including the AVD control plane (host pool, workspace, application groups),
 // session host VMs, FSLogix storage, monitoring, private networking, and optional Customer Managed Key encryption.
@@ -129,7 +129,7 @@ param namingResourceTypeCodes object = {}
   'ActiveDirectoryDomainServices' // User accounts are sourced from and Session Hosts are joined to same Active Directory domain.
   'EntraDomainServices' // User accounts are sourced from either Azure Active Directory or Active Directory Domain Services and Session Hosts are joined to Azure Active Directory Domain Services.
   'EntraKerberos-Hybrid' // User accounts are sourced from Active Directory and Session Hosts are joined to Entra Id.
-  'EntraKerberos-CloudOnly' // User accounts and Session Hosts are located in Entra ID only. FSLogix uses Entra Kerberos for authentication. Supported in Azure Commercial and Azure US Government. Air-gapped cloud support is unknown.
+  'EntraKerberos-CloudOnly' // User accounts and session hosts are in Entra ID only. FSLogix uses Entra Kerberos for authentication. Supported in Azure Public only.
   'EntraId' // User accounts and Session Hosts are located in Azure Active Directory Only (Cloud Only Scenario) 
 ])
 @description('Identity and domain-join solution for session hosts and FSLogix.')
@@ -1004,8 +1004,6 @@ var createDeploymentVm = (deployFSLogixStorage && identitySolution != 'EntraId')
 var deploymentVmDomainJoinIsValid = !domainJoinDeploymentVirtualMachine || (createDeploymentVm && contains(identitySolution, 'DomainServices') && !empty(domainName) && (!empty(existingCredentialsKeyVaultResourceId) || (!empty(domainJoinUserPrincipalName) && !empty(domainJoinUserPassword))))
   ? true
   : fail('domainJoinDeploymentVirtualMachine requires an otherwise-required deployment VM, ActiveDirectoryDomainServices or EntraDomainServices, domainName, and domain-join credentials or existingCredentialsKeyVaultResourceId.')
-var hybridDomainCredentialsRequired = deployFSLogixStorage && identitySolution == 'EntraKerberos-Hybrid' && !empty(fslogixUserGroups)
-
 // Top-level CMK: run keys + DES/UAI + role assignments early so RBAC propagation
 // completes during the monitoring/controlPlane phases — well before VMs or storage deploy.
 var deployDiskCmk = contains(keyManagementDisks, 'CustomerManaged') && !confidentialVMOSDiskEncryption
@@ -1311,49 +1309,49 @@ var fslogixExistingNetAppConfigurationIsValid = fslogixExistingLocalNetAppConfig
 // NOTE: the name formula below must stay in sync with azureFiles.bicep: '${profileStorageAccountNamePrefix}${padLeft(i + storageIndex, 2, '0')}'
 var fslLocalProfileStorageAccountNames = deployFSLogixStorage && startsWith(fslogixStorageService, 'AzureFiles')
   ? {
-      fslLocalProfileStorageAccountNames: string(map(
+      fslLocalProfileStorageAccountNames: escapeArmArrayTag(string(map(
         range(0, fslogixStorageCount),
         i => '${effectiveFslogixProfileStorageAccountNamePrefix}${padLeft(i + fslogixStorageIndex, 2, '0')}'
-      ))
+      )))
     }
   : !empty(effectiveFslogixExistingLocalProfileStorageAccountResourceIds)
       ? {
-          fslLocalProfileStorageAccountNames: string(map(
+          fslLocalProfileStorageAccountNames: escapeArmArrayTag(string(map(
             effectiveFslogixExistingLocalProfileStorageAccountResourceIds,
             id => last(split(id, '/'))
-          ))
+          )))
         }
       : {}
 var fslRemoteProfileStorageAccountNames = !empty(effectiveFslogixExistingRemoteProfileStorageAccountResourceIds)
   ? {
-      fslRemoteProfileStorageAccountNames: string(map(
+      fslRemoteProfileStorageAccountNames: escapeArmArrayTag(string(map(
         effectiveFslogixExistingRemoteProfileStorageAccountResourceIds,
         id => last(split(id, '/'))
-      ))
+      )))
     }
   : {}
 var fslLocalOfficeStorageAccountNames = fslogixOfficeEnabled && startsWith(fslogixStorageService, 'AzureFiles')
   ? (deployFSLogixStorage
-      ? { fslLocalOfficeStorageAccountNames: string(map(range(0, fslogixStorageCount), i => '${effectiveFslogixOfficeStorageAccountNamePrefix}${padLeft(i + fslogixStorageIndex, 2, '0')}')) }
-      : { fslLocalOfficeStorageAccountNames: string(map(effectiveFslogixExistingLocalOfficeStorageAccountResourceIds, id => last(split(id, '/')))) })
+      ? { fslLocalOfficeStorageAccountNames: escapeArmArrayTag(string(map(range(0, fslogixStorageCount), i => '${effectiveFslogixOfficeStorageAccountNamePrefix}${padLeft(i + fslogixStorageIndex, 2, '0')}'))) }
+      : { fslLocalOfficeStorageAccountNames: escapeArmArrayTag(string(map(effectiveFslogixExistingLocalOfficeStorageAccountResourceIds, id => last(split(id, '/'))))) })
   : {}
 var fslRemoteOfficeStorageAccountNames = fslogixOfficeEnabled && !empty(effectiveFslogixExistingRemoteOfficeStorageAccountResourceIds)
-  ? { fslRemoteOfficeStorageAccountNames: string(map(effectiveFslogixExistingRemoteOfficeStorageAccountResourceIds, id => last(split(id, '/')))) }
+  ? { fslRemoteOfficeStorageAccountNames: escapeArmArrayTag(string(map(effectiveFslogixExistingRemoteOfficeStorageAccountResourceIds, id => last(split(id, '/'))))) }
   : {}
 // NOTE: the resource ID path below must stay in sync with azureNetAppFiles.bicep scoped to effectiveStorageResourceGroup.
 var fslLocalNetAppVolumeResourceIds = deployFSLogixStorage && startsWith(fslogixStorageService, 'AzureNetAppFiles')
   ? {
-      fslLocalNetAppVolumeResourceIds: string(map(
+      fslLocalNetAppVolumeResourceIds: escapeArmArrayTag(string(map(
         fslogixFileShareNames,
         share =>
           '/subscriptions/${subscription().subscriptionId}/resourceGroups/${effectiveStorageResourceGroup}/providers/Microsoft.NetApp/netAppAccounts/${naming.netAppAccountName}/capacityPools/${naming.netAppCapacityPoolName}/volumes/${share}'
-      ))
+      )))
     }
   : !empty(fslogixExistingLocalNetAppVolumeResourceIds)
-      ? { fslLocalNetAppVolumeResourceIds: string(fslogixExistingLocalNetAppVolumeResourceIds) }
+      ? { fslLocalNetAppVolumeResourceIds: escapeArmArrayTag(string(fslogixExistingLocalNetAppVolumeResourceIds)) }
       : {}
 var fslRemoteNetAppVolumeResourceIds = !empty(fslogixExistingRemoteNetAppVolumeResourceIds)
-  ? { fslRemoteNetAppVolumeResourceIds: string(fslogixExistingRemoteNetAppVolumeResourceIds) }
+  ? { fslRemoteNetAppVolumeResourceIds: escapeArmArrayTag(string(fslogixExistingRemoteNetAppVolumeResourceIds)) }
   : {}
 
 // FSLogix configuration tags for hosts resource group.
@@ -1365,7 +1363,6 @@ var fslogixConfigurationTags = hasAssociatedFslStorage
       { fslContainerType: fslogixContainerType },
       { fslContainerSizeInMBs: fslogixSizeInMBs },
       { fslStorageService: fslogixStorageService },
-      { fslFileShareNames: string(fslogixFileShareNames) },
       { fslSharding: fslogixShardOptions },
       fslLocalProfileStorageAccountNames,
       fslRemoteProfileStorageAccountNames,
@@ -1521,13 +1518,13 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     desktopFriendlyName: desktopFriendlyName
     diskEncryptionSetResourceId: deployDiskCmk ? virtualMachinesDiskCmk!.outputs.diskEncryptionSetResourceId : ''
     #disable-next-line BCP422
-    domainJoinUserPassword: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
+    domainJoinUserPassword: contains(identitySolution, 'DomainServices')
       ? !empty(domainJoinUserPassword)
           ? domainJoinUserPassword
           : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPassword') : ''
       : ''
     #disable-next-line BCP422
-    domainJoinUserPrincipalName: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
+    domainJoinUserPrincipalName: contains(identitySolution, 'DomainServices')
       ? !empty(domainJoinUserPrincipalName)
           ? domainJoinUserPrincipalName
           : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPrincipalName') : ''
@@ -1724,13 +1721,13 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
       : ''
     deploymentVirtualMachineName: createDeploymentVm ? deploymentHelper!.outputs.virtualMachineName : ''
     #disable-next-line BCP422
-    domainJoinUserPassword: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
+    domainJoinUserPassword: contains(identitySolution, 'DomainServices')
       ? !empty(domainJoinUserPassword)
           ? domainJoinUserPassword
           : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPassword') : ''
       : ''
     #disable-next-line BCP422
-    domainJoinUserPrincipalName: contains(identitySolution, 'DomainServices') || hybridDomainCredentialsRequired
+    domainJoinUserPrincipalName: contains(identitySolution, 'DomainServices')
       ? !empty(domainJoinUserPrincipalName)
           ? domainJoinUserPrincipalName
           : !empty(existingCredentialsKeyVaultResourceId) ? existingCredentialsKeyVault!.getSecret('DomainJoinUserPrincipalName') : ''

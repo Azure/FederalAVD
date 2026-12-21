@@ -2506,57 +2506,54 @@
                   }
                 },
                 {
-                  "name": "objectSpecificSettingsIdentity",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(or(steps('profiles').configureSessionHosts, steps('profiles').deployStorage), equals(steps('hosts').identity.machineIdentity, 'EntraID'))]",
-                  "options": {
-                    "text": "Hybrid identities are synchronized users, not hybrid-joined machines. These session hosts are Entra-only joined. Traditional group SIDs and working Kerberos access do not make FSLogix Object Specific Settings supported here. Use permission-based sharding or no sharding.",
-                    "link": {
-                      "label": "FSLogix Object Specific Settings identity requirements",
-                      "uri": "https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities"
-                    }
-                  }
-                },
-                {
                   "name": "shardOptions",
-                  "type": "Microsoft.Common.OptionsGroup",
-                  "label": "Sharding Options",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Sharding",
                   "defaultValue": "No Sharding",
+                  "multiLine": true,
+                  "toolTip": "Sharding distributes profiles across storage account pairs. Object Specific Settings is available for supported domain-backed host scenarios.",
                   "visible": "[and(contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]",
                   "constraints": {
                     "required": true,
                     "allowedValues": [
                       {
                         "label": "No Sharding",
-                        "value": "None"
+                        "value": "None",
+                        "description": "Use one Profile and Office storage account pair for all users. The separate group restriction control can limit the pair to selected groups."
                       },
                       {
                         "label": "Sharding via Permissions",
-                        "value": "ShardPerms"
+                        "value": "ShardPerms",
+                        "description": "Create one Profile and Office account pair per selected group. Azure RBAC or group NTFS permissions grant each group access only to its ordered pair, and FSLogix skips denied shares."
                       },
                       {
                         "label": "Sharding via Object Specific Settings",
-                        "value": "ShardOSS"
+                        "value": "ShardOSS",
+                        "description": "Create ordered Profile and Office account pairs and configure FSLogix Object Specific Settings with matching group SIDs and paths. Use only on supported domain-backed VDI hosts."
                       }
                     ]
                   }
                 },
                 {
                   "name": "shardOptionsEntra",
-                  "type": "Microsoft.Common.OptionsGroup",
-                  "label": "Sharding Options",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Sharding",
                   "defaultValue": "No Sharding",
+                  "multiLine": true,
+                  "toolTip": "Entra-only joined hosts support no sharding or permission-based sharding. Object Specific Settings is not supported.",
                   "visible": "[and(contains(steps('profiles').storage.service, 'AzureFiles'), equals(steps('hosts').identity.machineIdentity, 'EntraID'))]",
                   "constraints": {
                     "required": true,
                     "allowedValues": [
                       {
                         "label": "No Sharding",
-                        "value": "None"
+                        "value": "None",
+                        "description": "Use one Profile and Office storage account pair for all users. The separate group restriction control can limit the pair to selected groups."
                       },
                       {
                         "label": "Sharding via Permissions",
-                        "value": "ShardPerms"
+                        "value": "ShardPerms",
+                        "description": "Create one Profile and Office account pair per selected group. Azure RBAC grants each group access only to its ordered pair, and FSLogix skips denied shares."
                       }
                     ]
                   }
@@ -2658,25 +2655,12 @@
                   }
                 },
                 {
-                  "name": "userDomainName",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "User Active Directory Domain Name",
-                  "placeholder": "contoso.com",
-                  "toolTip": "Provide the AD DS domain from which hybrid users are synchronized. Domain lookup credentials are read from the selected credentials Key Vault.",
-                  "visible": "[and(steps('profiles').deployStorage, equals(steps('profiles').userIdentity, 'EntraKerberos-Hybrid'), or(steps('profiles').access.restrictUserAccess, equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'ShardPerms')))]",
-                  "constraints": {
-                    "required": true,
-                    "regex": "^([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}$",
-                    "validationMessage": "Provide a valid fully qualified domain name."
-                  }
-                },
-                {
-                  "name": "hybridCredentialInfo",
+                  "name": "entraKerberosRbacInfo",
                   "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(steps('profiles').deployStorage, equals(steps('profiles').userIdentity, 'EntraKerberos-Hybrid'), or(steps('profiles').access.restrictUserAccess, equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'ShardPerms')))]",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').userIdentity, 'EntraKerberos'), or(steps('profiles').access.restrictUserAccess, equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'ShardPerms')))]",
                   "options": {
                     "style": "Info",
-                    "text": "DomainJoinUserPrincipalName and DomainJoinUserPassword are read from the selected credentials Key Vault for group SID lookup. The account needs read access to the domain and is not used to join the temporary deployment VM."
+                    "text": "Each selected Entra group receives Azure RBAC only on its matching Profile and Office shares. Standard NTFS permissions protect each profile directory. Hybrid groups must be created in AD DS and synchronized; no AD lookup account or helper-VM DC connectivity is required."
                   }
                 }
               ]
@@ -2732,9 +2716,10 @@
                 {
                   "name": "restrictUserAccess",
                   "type": "Microsoft.Common.CheckBox",
-                  "label": "Restrict NTFS access to selected groups",
+                  "label": "Restrict access to selected groups",
                   "defaultValue": false,
-                  "visible": "[steps('profiles').deployStorage]"
+                  "toolTip": "Standard access lets Authenticated Users create profile folders while Creator Owner isolates each user's contents. Restricting access grants selected groups permission at the configured storage identity boundary.",
+                  "visible": "[and(steps('profiles').deployStorage, or(not(contains(steps('profiles').storage.service, 'AzureFiles')), equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'None')))]"
                 },
                 {
                   "name": "userGroupPickerBlade",
@@ -2744,7 +2729,7 @@
                     "name": "ObjectPickerBlade",
                     "extension": "Microsoft_AAD_IAM",
                     "parameters": {
-                      "queries": 32,
+                      "queries": "[if(or(equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'), equals(steps('profiles').userIdentity, 'EntraKerberos-Hybrid')), 4194304, 32)]",
                       "disablers": 4,
                       "selectionMaximum": 50,
                       "selectionMinimum": 0,
@@ -4820,7 +4805,7 @@
         "appGroupSecurityGroupIds": "[if(empty(steps('controlPlane').assignments.groupPickerBlade.transformed.ids), parse('[]'), steps('controlPlane').assignments.groupPickerBlade.transformed.ids)]",
         "identitySolution": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.machineIdentity, if(and(equals(steps('profiles').profileSolution, 'FSLogix'), or(steps('profiles').configureSessionHosts, steps('profiles').deployStorage)), steps('profiles').userIdentity, 'EntraId'))]",
         "enableCloudKerberosTicketRetrieval": "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('hosts').identity.enableCloudKerberosTicketRetrieval, false)]",
-        "domainName": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.domainName, if(and(steps('profiles').deployStorage, equals(steps('profiles').userIdentity, 'EntraKerberos-Hybrid')), steps('profiles').storage.userDomainName, ''))]",
+        "domainName": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.domainName, '')]",
         "organizationalUnitPath": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.organizationalUnitPath, '')]",
         "intuneEnrollment": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), false, steps('hosts').identity.intuneEnrollment)]",
         "credentialsKeyVaultResourceId": "[if(equals(steps('hosts').credentials.source, 'existing'), steps('hosts').credentials.keyVault.id, '')]",

@@ -11,6 +11,20 @@ Describe 'Standalone storage external OSS controls' {
         $storageControls = @(Get-TestFormElement -Elements $storageStep.elements)
         $identityStep = $storageForm.view.properties.steps | Where-Object name -eq 'identity'
         $identityControls = @(Get-TestFormElement -Elements $identityStep.elements)
+        $standardForm = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\uiFormDefinition.json') -Raw |
+            ConvertFrom-Json
+        $standardControls = @(Get-TestFormElement -Elements $standardForm.view.properties.steps.elements)
+        $standardPicker = $standardControls | Where-Object {
+            $_.name -eq 'userGroupPickerBlade' -and
+            $_.bladeReference.parameters.queries -like "*steps('userProfiles')*"
+        }
+        $automatedForm = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\automatedHostPools\uiFormDefinition.json') -Raw |
+            ConvertFrom-Json
+        $automatedControls = @(Get-TestFormElement -Elements $automatedForm.view.properties.steps.elements)
+        $automatedPicker = $automatedControls | Where-Object {
+            $_.name -eq 'userGroupPickerBlade' -and
+            $_.bladeReference.parameters.queries -like "*steps('profiles')*"
+        }
 
         function New-StorageFormSteps {
             param(
@@ -18,7 +32,6 @@ Describe 'Standalone storage external OSS controls' {
                 [string]$Authentication = 'EntraKerberos-Hybrid',
                 [string]$Sharding = 'ShardOSS',
                 [string]$CloudSharding = 'ShardPerms',
-                [string]$Credentials = 'manual',
                 [bool]$LeastPrivilege = $false
             )
             @{
@@ -34,12 +47,7 @@ Describe 'Standalone storage external OSS controls' {
                     storageService = 'AzureFiles'
                     shardOptions = $Sharding
                     shardOptionsCloudOnly = $CloudSharding
-                    leastPrivilegedNtfs = $LeastPrivilege
-                    hybridCredentialSource = $Credentials
-                    hybridDomainName = 'hybrid.fixture.invalid'
-                    hybridAdLookupUserPrincipalName = 'hybrid-lookup@fixture.invalid'
-                    hybridAdLookupPassword = 'hybrid-fixture-input'
-                    hybridCredentialsKeyVault = @{ id = 'fixture-vault-id' }
+                    restrictUserAccess = $LeastPrivilege
                     userGroupPickerBlade = @{
                         transformed = @{
                             groups = @(
@@ -84,51 +92,73 @@ Describe 'Standalone storage external OSS controls' {
         Invoke-TestNamingFormExpression -Expression $storageForm.view.outputs.parameters.identitySolution -Steps $steps | Should -Be $expectedIdentity
     }
 
-    It 'requires and exports manual AD lookup inputs for hybrid <Sharding> storage' -TestCases @(
+    It 'does not expose or export AD lookup inputs for Entra Kerberos <Sharding>' -TestCases @(
         @{ Sharding = 'ShardOSS' }
         @{ Sharding = 'ShardPerms' }
     ) {
         param($Sharding)
         $steps = New-StorageFormSteps -Sharding $Sharding
-        foreach ($name in @('hybridDomainName', 'hybridCredentialSource', 'hybridAdLookupUserPrincipalName', 'hybridAdLookupPassword', 'userGroupSelector')) {
-            $control = $storageControls | Where-Object name -eq $name
-            Invoke-TestNamingFormExpression -Expression $control.visible -Steps $steps | Should -BeTrue
-            $control.constraints.required | Should -BeTrue
-        }
+        $storageControls.name | Should -Not -Contain 'hybridDomainName'
+        $storageControls.name | Should -Not -Contain 'hybridCredentialSource'
         $outputs = $storageForm.view.outputs.parameters
-        Invoke-TestNamingFormExpression -Expression $outputs.domainName -Steps $steps | Should -Be 'hybrid.fixture.invalid'
-        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPrincipalName -Steps $steps | Should -Be 'hybrid-lookup@fixture.invalid'
-        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPassword -Steps $steps | Should -Be 'hybrid-fixture-input'
+        Invoke-TestNamingFormExpression -Expression $outputs.domainName -Steps $steps | Should -Be ''
+        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPrincipalName -Steps $steps | Should -Be ''
+        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPassword -Steps $steps | Should -Be ''
         $groups = @(Invoke-TestNamingFormExpression -Expression $outputs.fslogixUserGroups -Steps $steps)
         $groups.name | Should -Be @('Shard A', 'Shard B')
     }
 
-    It 'exports the lookup vault rather than manual credentials for hybrid OSS' {
-        $steps = New-StorageFormSteps -Credentials 'keyVault'
-        $vault = $storageControls | Where-Object name -eq 'hybridCredentialsKeyVault'
-        Invoke-TestNamingFormExpression -Expression $vault.visible -Steps $steps | Should -BeTrue
+    It 'exports manual domain inputs only for domain-backed identities' {
+        $steps = New-StorageFormSteps -Family 'ActiveDirectoryDomainServices' -Sharding 'ShardPerms'
         $outputs = $storageForm.view.outputs.parameters
-        Invoke-TestNamingFormExpression -Expression $outputs.credentialsKeyVaultResourceId -Steps $steps | Should -Be 'fixture-vault-id'
-        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPrincipalName -Steps $steps | Should -Be ''
-        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPassword -Steps $steps | Should -Be ''
+        Invoke-TestNamingFormExpression -Expression $outputs.domainName -Steps $steps | Should -Be 'domain.fixture.invalid'
+        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPrincipalName -Steps $steps | Should -Be 'domain-lookup@fixture.invalid'
+        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPassword -Steps $steps | Should -Be 'domain-fixture-input'
     }
 
-    It 'preserves optional lookup behavior for unsharded hybrid storage with least privilege <LeastPrivilege>' -TestCases @(
+    It 'filters synchronized groups for hybrid identities in every entry form' {
+        $standardHybridSteps = @{
+            hosts = @{ identity = @{ machineIdentity = 'EntraID' } }
+            userProfiles = @{ userIdentity = 'EntraKerberos-Hybrid' }
+        }
+        $automatedHybridSteps = @{
+            hosts = @{ identity = @{ machineIdentity = 'EntraID' } }
+            profiles = @{ userIdentity = 'EntraKerberos-Hybrid' }
+        }
+        Invoke-TestNamingFormExpression -Expression $standardPicker.bladeReference.parameters.queries -Steps $standardHybridSteps |
+            Should -Be 4194304
+        Invoke-TestNamingFormExpression -Expression $automatedPicker.bladeReference.parameters.queries -Steps $automatedHybridSteps |
+            Should -Be 4194304
+
+        $standardCloudSteps = @{
+            hosts = @{ identity = @{ machineIdentity = 'EntraID' } }
+            userProfiles = @{ userIdentity = 'EntraKerberos-CloudOnly' }
+        }
+        $automatedCloudSteps = @{
+            hosts = @{ identity = @{ machineIdentity = 'EntraID' } }
+            profiles = @{ userIdentity = 'EntraKerberos-CloudOnly' }
+        }
+        Invoke-TestNamingFormExpression -Expression $standardPicker.bladeReference.parameters.queries -Steps $standardCloudSteps |
+            Should -Be 32
+        Invoke-TestNamingFormExpression -Expression $automatedPicker.bladeReference.parameters.queries -Steps $automatedCloudSteps |
+            Should -Be 32
+    }
+
+    It 'does not require AD lookup for unsharded Entra storage with least privilege <LeastPrivilege>' -TestCases @(
         @{ LeastPrivilege = $false }
         @{ LeastPrivilege = $true }
     ) {
         param($LeastPrivilege)
         $steps = New-StorageFormSteps -Sharding 'None' -LeastPrivilege $LeastPrivilege
-        $domain = $storageControls | Where-Object name -eq 'hybridDomainName'
-        Invoke-TestNamingFormExpression -Expression $domain.visible -Steps $steps | Should -Be $LeastPrivilege
-        $expected = if ($LeastPrivilege) { 'hybrid.fixture.invalid' } else { '' }
-        Invoke-TestNamingFormExpression -Expression $storageForm.view.outputs.parameters.domainName -Steps $steps | Should -Be $expected
+        $outputs = $storageForm.view.outputs.parameters
+        Invoke-TestNamingFormExpression -Expression $outputs.domainName -Steps $steps | Should -Be ''
+        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPrincipalName -Steps $steps | Should -Be ''
+        Invoke-TestNamingFormExpression -Expression $outputs.domainJoinUserPassword -Steps $steps | Should -Be ''
     }
 
     It 'ignores stale hybrid lookup inputs when a domain authentication family is selected' {
         $steps = New-StorageFormSteps -Family 'EntraDomainServices'
-        $domain = $storageControls | Where-Object name -eq 'hybridDomainName'
-        Invoke-TestNamingFormExpression -Expression $domain.visible -Steps $steps | Should -BeFalse
+        $storageControls.name | Should -Not -Contain 'hybridDomainName'
         Invoke-TestNamingFormExpression -Expression $storageForm.view.outputs.parameters.domainName -Steps $steps | Should -Be 'domain.fixture.invalid'
         $picker = $storageControls | Where-Object name -eq 'userGroupPickerBlade'
         Invoke-TestNamingFormExpression -Expression $picker.bladeReference.parameters.queries -Steps $steps | Should -Be 32
@@ -140,11 +170,57 @@ Describe 'Standalone storage external OSS controls' {
         $main.constraints.allowedValues.value | Should -Be @('None', 'ShardPerms', 'ShardOSS')
         $cloud.constraints.allowedValues.value | Should -Be @('None', 'ShardPerms')
         foreach ($control in @($main, $cloud)) {
+            $control.type | Should -Be 'Microsoft.Common.DropDown'
+            $control.multiLine | Should -BeTrue
             $control.constraints.allowedValues.GetType().IsArray | Should -BeTrue
+            $control.constraints.allowedValues.description | Should -Not -Contain $null
+            $control.constraints.allowedValues.description | Should -Not -Contain ''
             $control.defaultValue | Should -Be 'No Sharding'
         }
         $binding = "if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions)"
-        $formText.Replace($binding, 'ACTIVE_SHARD_OPTIONS') | Should -Not -Match "steps\('storage'\)\.shardOptions"
+        foreach ($parameterName in @('fslogixShardOptions', 'fslogixUserGroups')) {
+            $storageForm.view.outputs.parameters.PSObject.Properties[$parameterName].Value |
+                Should -Match ([regex]::Escape($binding))
+        }
+        $storageForm.view.outputs.parameters.domainName | Should -Not -Match 'hybrid'
+        $storageForm.view.outputs.parameters.domainJoinUserPrincipalName | Should -Not -Match 'hybrid'
+        $storageForm.view.outputs.parameters.credentialsKeyVaultResourceId | Should -Not -Match 'hybrid'
+    }
+
+    It 'puts sharding first and hides the group restriction control while sharding is active' {
+        $main = $storageControls | Where-Object name -eq 'shardOptions'
+        $restriction = $storageControls | Where-Object name -eq 'restrictUserAccess'
+        [array]::IndexOf($storageControls, $main) | Should -BeLessThan ([array]::IndexOf($storageControls, $restriction))
+        $storageControls.name | Should -Not -Contain 'ntfsAccessDescription'
+        $storageControls.name | Should -Not -Contain 'shardingIntroduction'
+
+        Invoke-TestNamingFormExpression -Expression $restriction.visible -Steps (New-StorageFormSteps -Sharding 'None') |
+            Should -BeTrue
+        Invoke-TestNamingFormExpression -Expression $restriction.visible -Steps (New-StorageFormSteps -Sharding 'ShardPerms') |
+            Should -BeFalse
+
+        $netAppSteps = New-StorageFormSteps -Sharding 'ShardPerms'
+        $netAppSteps.storage.storageService = 'AzureNetAppFiles'
+        Invoke-TestNamingFormExpression -Expression $restriction.visible -Steps $netAppSteps | Should -BeTrue
+    }
+
+    It 'keeps the cloud-only regional note in the authentication option descriptions' {
+        $storageControls.name | Should -Not -Contain 'cloudOnlyRbacRegionWarning'
+        $addonIdentity = $identityControls | Where-Object name -eq 'identitySolution'
+        $addonIdentity.multiLine | Should -BeTrue
+        $addonIdentity.constraints.allowedValues |
+            Where-Object value -eq 'EntraKerberos-CloudOnly' |
+            Select-Object -ExpandProperty description |
+            Should -Match 'Azure Public only'
+
+        $hostPoolWarningNames = @($standardControls | Where-Object name -eq 'cloudOnlyRbacRegionInfoBox')
+        $hostPoolWarningNames.Count | Should -Be 0
+        $hostPoolIdentity = $standardControls | Where-Object name -eq 'userIdentity'
+        $hostPoolIdentity.multiLine | Should -BeTrue
+        $hostPoolIdentity.constraints.allowedValues |
+            Where-Object value -eq 'EntraKerberos-CloudOnly' |
+            Select-Object -ExpandProperty description |
+            Should -Match 'Azure Public only'
     }
 }
 
@@ -272,16 +348,27 @@ Describe 'OSS deployment and Portal boundaries' {
             $step = $form.view.properties.steps | Where-Object name -in @('profiles', 'userProfiles')
             $controls = @($step.elements | ForEach-Object { $_.elements })
             $selector = $controls | Where-Object name -in @('shardingOption', 'shardOptions')
+            $selector.type | Should -Be 'Microsoft.Common.DropDown'
+            $selector.multiLine | Should -BeTrue
             $selector.constraints.allowedValues | Should -BeOfType [string]
             $selector.constraints.allowedValues | Should -Match "if\(.*?(?:EntraID|EntraKerberos)"
+            $selector.toolTip | Should -Match 'Entra Kerberos'
             $branches = [regex]::Matches($selector.constraints.allowedValues, "parse\('([^']+)'\)")
             $restricted = $branches[0].Groups[1].Value | ConvertFrom-Json
             $restricted.value | Should -Be @('None', 'ShardPerms')
+            $restricted.description | Should -Not -Contain ''
             $supported = $branches[1].Groups[1].Value | ConvertFrom-Json
             $supported.value | Should -Contain 'ShardOSS'
-            $explanation = $controls | Where-Object name -eq 'objectSpecificSettingsIdentity'
-            $explanation.options.text | Should -Match 'Hybrid identities are synchronized users, not hybrid-joined machines'
-            $explanation.options.text | Should -Not -Match '^\['
+            $supported.description | Should -Not -Contain ''
+
+            $restriction = $controls | Where-Object {
+                $_.name -eq 'restrictUserAccess' -and $_.visible -match 'shardingOption'
+            }
+            $restriction.toolTip | Should -Match 'Creator Owner'
+            $restriction.visible | Should -Match "equals\(steps\('userProfiles'\)\.azureFiles\.shardingOption, 'None'\)"
+            [array]::IndexOf($controls, $selector) | Should -BeLessThan ([array]::IndexOf($controls, $restriction))
+            $controls.name | Should -Not -Contain 'leastPrivShardHeader'
+            $controls.name | Should -Not -Contain 'objectSpecificSettingsIdentity'
     }
 
     It 'offers schema-valid automated options separately and selects the active value in every binding' {
@@ -295,13 +382,42 @@ Describe 'OSS deployment and Portal boundaries' {
         $domain.constraints.allowedValues.value | Should -Be @('None', 'ShardPerms', 'ShardOSS')
         $entra.visible | Should -Match 'EntraID'
         $entra.constraints.allowedValues.value | Should -Be @('None', 'ShardPerms')
-        $domain.defaultValue | Should -Be 'No Sharding'
-        $entra.defaultValue | Should -Be 'No Sharding'
+        foreach ($control in @($domain, $entra)) {
+            $control.type | Should -Be 'Microsoft.Common.DropDown'
+            $control.multiLine | Should -BeTrue
+            $control.defaultValue | Should -Be 'No Sharding'
+            $control.constraints.allowedValues.description | Should -Not -Contain $null
+            $control.constraints.allowedValues.description | Should -Not -Contain ''
+        }
+        $accessControls = ($step.elements | Where-Object name -eq 'access').elements
+        $restriction = $accessControls | Where-Object name -eq 'restrictUserAccess'
+        $restriction.visible | Should -Match "equals\(if\(equals\(steps\('hosts'\)\.identity\.machineIdentity, 'EntraID'\)"
+        $restriction.visible | Should -Match "'None'\)"
         $binding = "if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions)"
         $form.view.outputs.parameters.fslogixShardOptions | Should -Match ([regex]::Escape($binding))
         $text.Replace($binding, 'ACTIVE_SHARD_OPTIONS') | Should -Not -Match "steps\('profiles'\)\.storage\.shardOptions"
-        $explanation = $controls | Where-Object name -eq 'objectSpecificSettingsIdentity'
-        $explanation.options.text | Should -Match 'not hybrid-joined machines'
-        $explanation.options.text | Should -Not -Match '^\['
+        $controls.name | Should -Not -Contain 'objectSpecificSettingsIdentity'
+    }
+
+    It 'uses described sharding dropdowns in <Entry>' -TestCases @(
+        @{ Entry = 'add-ons\sessionHosts' }
+        @{ Entry = 'add-ons\sessionHostReplacer' }
+    ) {
+        param($Entry)
+        $form = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Entry\uiFormDefinition.json") -Raw |
+            ConvertFrom-Json
+        $controls = @(Get-TestFormElement -Elements $form.view.properties.steps.elements)
+        $sharding = $controls | Where-Object name -eq 'shardingOption'
+
+        $sharding.type | Should -Be 'Microsoft.Common.DropDown'
+        $sharding.multiLine | Should -BeTrue
+        $sharding.constraints.allowedValues | Should -BeOfType [string]
+        $match = [regex]::Match($sharding.constraints.allowedValues, "parse\('(.+)'\)")
+        $options = $match.Groups[1].Value | ConvertFrom-Json
+        $options.value | Should -Be @('None', 'ShardPerms', 'ShardOSS')
+        $options.description | Should -Not -Contain ''
+        $controls.name | Should -Not -Contain 'shardHeader'
+        $controls.name | Should -Not -Contain 'shardingInfoBox1'
+        $controls.name | Should -Not -Contain 'objectSpecificSettingsIdentity'
     }
 }

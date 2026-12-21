@@ -4,6 +4,7 @@ import { entraGroupType } from '../shared/modules/resourceModules/types/identity
 import { hostPoolNames } from '../shared/modules/orchestration/naming/naming.bicep'
 import { namingPolicy, resourceName } from '../shared/modules/orchestration/naming/internal.bicep'
 import { servicePublicNetworkAccessMode } from '../shared/modules/orchestration/networking/functions.bicep'
+import { escapeArmArrayTag } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 @description('Optional. Additional allowed subnet IDs with existing Storage service endpoints. Restricted storage also enables the endpoint on the new PoC host subnet and allows it; existing subnets are not modified.')
 param storageServiceEndpointSubnetResourceIds string[] = []
@@ -66,7 +67,6 @@ param storagePermittedIPs string[] = []
 var location = deployment().location
 var hpBaseName = toLower(identifier)
 var sessionHostCount = deployFSLogixStorage ? 2 : 1
-var fslogixFileShareNames = ['profile-containers']
 var configureStorageServiceEndpoint = deployFSLogixStorage && storagePublicNetworkAccess == 'EnabledWithRestrictions'
 
 var naming = hostPoolNames(namingPolicy.defaults, hpBaseName, {
@@ -132,11 +132,10 @@ var fslogixConfigurationTags = deployFSLogixStorage
       fslContainerType: 'ProfileContainer'
       fslContainerSizeInMBs: 30000
       fslStorageService: 'AzureFiles'
-      fslFileShareNames: string(fslogixFileShareNames)
       fslSharding: 'None'
-      fslLocalProfileStorageAccountNames: string([
+      fslLocalProfileStorageAccountNames: escapeArmArrayTag(string([
         '${naming.fslogixProfileStorageAccountNamePrefix}01'
-      ])
+      ]))
     }
   : {}
 var parentTag = {

@@ -174,7 +174,7 @@ param fslogixShardOptions string = 'None'
 @description('Optional. Groups granted administrative access to FSLogix storage.')
 param fslogixAdminGroups entraGroupType[] = []
 
-@description('Optional. Groups granted user access to FSLogix storage and used for sharding.')
+@description('Optional. Groups granted user access to FSLogix storage and used for authorization and sharding. AD DS and Entra Kerberos groups are assigned through Azure RBAC; Entra Domain Services groups are resolved to NTFS SIDs. OSS still requires host-side traditional AD SIDs.')
 param fslogixUserGroups entraGroupType[] = []
 
 @maxLength(13)
@@ -435,7 +435,7 @@ var deployStorageCmk = storageSolution == 'AzureFiles' && contains(keyManagement
 var storageCmkConfigurationIsValid = !deployStorageCmk || !empty(existingEncryptionKeyVaultResourceId)
   ? true
   : fail('existingEncryptionKeyVaultResourceId is required when Azure Files uses customer-managed keys.')
-var domainCredentialsRequired = contains(identitySolution, 'DomainServices') || storageSolution == 'AzureNetAppFiles' || (identitySolution == 'EntraKerberos-Hybrid' && !empty(fslogixUserGroups))
+var domainCredentialsRequired = contains(identitySolution, 'DomainServices') || storageSolution == 'AzureNetAppFiles'
 var externalDeploymentConfigurationIsValid = !deploymentVirtualMachineRequired || manageDeploymentVirtualMachine || (!empty(deploymentVirtualMachineName) && !empty(existingDeploymentUserAssignedIdentityClientId))
   ? true
   : fail('deploymentVirtualMachineName and existingDeploymentUserAssignedIdentityClientId are required when manageDeploymentVirtualMachine is false.')

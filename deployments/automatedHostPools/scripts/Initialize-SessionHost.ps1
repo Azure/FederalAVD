@@ -501,12 +501,26 @@ try {
         Set-LocalMachinePolicyValue -Key 'Software\Policies\Microsoft\Windows NT\Terminal Services' -Name 'AVChardwareEncodePreferred' -Value 1
     }
 
-    # Entra Kerberos is a session-host identity capability, independent of whether this run writes
-    # FSLogix profile-container settings. The Windows ADMX maps this to
-    # Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters.
+    # Cloud Kerberos ticket retrieval is shared by Entra Kerberos storage access and the
+    # Entra Kerberos server-object flow for on-premises resources. Microsoft documents this
+    # direct machine registry setting as an alternative to configuring the Group Policy.
     If ($EnableCloudKerberosTicketRetrieval -eq 'true' -or $IdentitySolution -match 'EntraKerberos') {
-        Write-Log -message "Adding Entra Kerberos Cloud Kerberos Ticket Retrieval Local Group Policy"
-        Set-LocalMachinePolicyValue -Key 'Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters' -Name 'CloudKerberosTicketRetrievalEnabled' -Value 1
+        Write-Log -message "Enabling Cloud Kerberos ticket retrieval"
+        Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\Kerberos\Parameters' -Name 'CloudKerberosTicketRetrievalEnabled' -PropertyType 'DWord' -Value 1
+
+        $CloudKerberosServices = @(
+            @{ Name = 'WinHttpAutoProxySvc'; StartupType = 'Manual' }
+            @{ Name = 'iphlpsvc'; StartupType = 'Automatic' }
+        )
+        ForEach ($CloudKerberosService in $CloudKerberosServices) {
+            $Service = Get-Service -Name $CloudKerberosService.Name -ErrorAction Stop
+            If ($Service.StartType -ne $CloudKerberosService.StartupType) {
+                Set-Service -Name $CloudKerberosService.Name -StartupType $CloudKerberosService.StartupType -ErrorAction Stop
+            }
+            If ($Service.Status -ne 'Running') {
+                Start-Service -Name $CloudKerberosService.Name -ErrorAction Stop
+            }
+        }
     }
     
     # Configure FSLogix if specified

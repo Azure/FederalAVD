@@ -2,8 +2,14 @@
 
 FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
 `EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
-not OSS. Portal and parameter-file eligibility match. See
-[the OSS identity boundary](../../docs/features.md#object-specific-settings-and-session-host-identity).
+not OSS. Portal and parameter-file eligibility match.
+
+The standard host-pool implementation automatically uses per-share Azure RBAC for Entra Kerberos
+group restrictions. For `EntraKerberos-Hybrid`, the temporary deployment VM does not resolve AD
+group SIDs and does not require domain-controller line-of-sight or lookup credentials. Domain-backed
+identities continue to resolve group names and apply NTFS group ACLs.
+
+See [the OSS identity boundary](../../docs/features.md#object-specific-settings-and-session-host-identity).
 
 > **📖 User Guide:** For deployment instructions and step-by-step guidance, see the [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
 >
@@ -841,7 +847,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `existingSharedActiveDirectoryConnection` | Optional. Indicates whether or not there is an existing Active Directory Connection with Azure NetApp Volume. |
 | `existingVmBackupVaultResourceId` | Optional. Resource ID of an existing VM backup Recovery Services Vault. When provided with recoveryServices = true, uses this vault instead of creating a new one. |
 | `fslogixAdminGroups` | Optional. FSLogix share administrator groups as objects with id and name; these groups receive full control. |
-| `fslogixAppUpdateUserAssignedIdentityResourceId` | Optional.<br>The resource ID of a user-assigned identity with the required Microsoft Graph application permissions. The identity updates and grants<br>consent to storage account enterprise applications for Entra Kerberos. Cloud-only group-scoped NTFS access also requires this identity<br>to enable cloud group SID support. |
+| `fslogixAppUpdateUserAssignedIdentityResourceId` | Optional.<br>The identity updates Entra Kerberos storage application manifests and grants delegated consent. It is not the identity that grants file-share RBAC; cloud-only group SID support is relevant only to the storage application manifest. |
 | `fslogixExistingLocalNetAppVolumeResourceIds` | Optional. Existing local (in the same region as the session host VMs) NetApp Files Volume Resource Ids.<br>If Office Containers are used, then list the FSLogix Profile Container Volume first and the Office Container Volume second. |
 | `fslogixExistingLocalOfficeStorageAccountResourceIds` | Conditional. Existing local Office Azure Files account IDs, paired with local Profile IDs in the same shard order. Required for existing Azure Files with Office containers; must not overlap Profile accounts. |
 | `fslogixExistingLocalProfileStorageAccountResourceIds` | Optional. Existing local (in the same region as the session host VMs) FSLogix Storage Account Resource Ids.<br>Only used when fslogixConfigureSessionHosts = true and deployFSLogixStorage = false.<br>If "identitySolution" is set to "EntraId" then only the first storage account listed will be used. |

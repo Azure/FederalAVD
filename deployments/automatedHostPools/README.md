@@ -4,6 +4,12 @@ FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
 `EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
 not OSS. Entry-template, policy-assignment, and remediation guards reject unsupported requests.
 These guards do not force a previously successful configuration Run Command to execute again.
+
+The automated host-pool implementation automatically uses per-share Azure RBAC for Entra Kerberos
+group restrictions. For `EntraKerberos-Hybrid`, its deployment VM does not resolve AD group SIDs
+and does not require domain-controller line-of-sight or lookup credentials. Domain-backed identities
+continue to resolve group names and apply NTFS group ACLs.
+
 See [the OSS identity boundary](../../docs/features.md#object-specific-settings-and-session-host-identity).
 
 This subscription-scoped deployment creates a pooled Azure Virtual Desktop host pool that uses

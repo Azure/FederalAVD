@@ -59,6 +59,15 @@ Describe 'FSLogix Entra credential-key configuration in <RelativePath>' -ForEach
         Mock Get-ItemProperty { $null }
         Mock New-ItemProperty {}
         Mock Set-ItemProperty {}
+        Mock Get-Service {
+            [pscustomobject]@{
+                Name = $Name
+                StartType = if ($Name -eq 'WinHttpAutoProxySvc') { 'Manual' } else { 'Automatic' }
+                Status = 'Stopped'
+            }
+        }
+        Mock Set-Service {}
+        Mock Start-Service {}
 
         foreach ($ConfigureFSLogixBool in @($true, $false)) {
             $RegSettings = [System.Collections.ArrayList]::new()
@@ -78,13 +87,41 @@ Describe 'FSLogix Entra credential-key configuration in <RelativePath>' -ForEach
             $Name -eq 'LoadCredKeyFromProfile' -and $PropertyType -eq 'DWord' -and $Value -eq 1
         }
         Should -Invoke Set-ItemProperty -Times 0 -Exactly
-        Should -Invoke Set-LocalMachinePolicyValue -Times (2 * [int]$CloudKerberos) -Exactly -ParameterFilter {
-            $Key -eq 'Software\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters' -and
-            $Name -eq 'CloudKerberosTicketRetrievalEnabled' -and $Value -eq 1
+        Should -Invoke New-ItemProperty -Times (2 * [int]$CloudKerberos) -Exactly -ParameterFilter {
+            $Path -eq 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\Kerberos\Parameters' -and
+            $Name -eq 'CloudKerberosTicketRetrievalEnabled' -and $PropertyType -eq 'DWord' -and $Value -eq 1
         }
         Should -Invoke Set-LocalMachinePolicyValue -Times 0 -Exactly -ParameterFilter {
-            $Name -eq 'LoadCredKeyFromProfile'
+            $Name -in @('LoadCredKeyFromProfile', 'CloudKerberosTicketRetrievalEnabled')
         }
+        Should -Invoke Get-Service -Times (4 * [int]$CloudKerberos) -Exactly
+        Should -Invoke Set-Service -Times 0 -Exactly
+        Should -Invoke Start-Service -Times (4 * [int]$CloudKerberos) -Exactly
+    }
+
+    It 'restores native startup types and starts required services for Entra Kerberos' {
+        $IdentitySolution = 'EntraKerberos-CloudOnly'
+        $EnableCloudKerberosTicketRetrieval = 'false'
+        Mock Write-Log {}
+        Mock Test-Path { $true }
+        Mock Get-ItemProperty { $null }
+        Mock New-ItemProperty {}
+        Mock Get-Service {
+            [pscustomobject]@{ Name = $Name; StartType = 'Disabled'; Status = 'Stopped' }
+        }
+        Mock Set-Service {}
+        Mock Start-Service {}
+
+        & $configuration
+
+        Should -Invoke Set-Service -Times 1 -Exactly -ParameterFilter {
+            $Name -eq 'WinHttpAutoProxySvc' -and $StartupType -eq 'Manual'
+        }
+        Should -Invoke Set-Service -Times 1 -Exactly -ParameterFilter {
+            $Name -eq 'iphlpsvc' -and $StartupType -eq 'Automatic'
+        }
+        Should -Invoke Start-Service -Times 1 -Exactly -ParameterFilter { $Name -eq 'WinHttpAutoProxySvc' }
+        Should -Invoke Start-Service -Times 1 -Exactly -ParameterFilter { $Name -eq 'iphlpsvc' }
     }
 
     It 'keeps one credential-key setting and preserves ASCII-only scripts' {
