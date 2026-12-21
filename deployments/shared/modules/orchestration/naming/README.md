@@ -147,10 +147,10 @@ One scope hash is calculated from the lowercased subscription ID, owning
 resource-group name and full region. It excludes cloud, purpose, host-pool
 identifier, resource type and naming-convention choices. Cloud still selects
 the region-abbreviation map. The default suffix is
-six characters. For example, `kv-avd-sec-abc123-use` and
-`kv-avd-enc-abc123-use` share an illustrative `abc123` suffix. Both shared vault
-paths use `resourceNameForType`; neither uses the consuming host-pool identifier.
-Image Management and generated FSLogix prefixes use the same scope recipe.
+six characters. For example, the shared combined vault uses
+`kv-avd-abc123-use`, where `abc123` is an illustrative scope suffix. The generated
+vault does not use a consuming host-pool identifier. Image Management and generated
+FSLogix prefixes use the same scope recipe.
 
 The `resourceNameForType` interface adds a hash only
 for Storage accounts, Key Vaults and Function Apps. Other types use the formatted
@@ -225,7 +225,7 @@ Azure acceptance test or proof that arbitrary customer conventions are valid.
 | Surface | Existing behavior and constraint |
 | --- | --- |
 | Convention composition | Shared helpers merge defaults and abbreviation overrides; role purposes remain centralized. Missing `purpose` can make same-type resources collide. |
-| Host pools and Shared Services | Shared vaults use the same subscription/group/location hash and fixed `sec`/`enc` purposes; consuming host-pool identifiers are irrelevant. Control-plane and VM regions can differ. |
+| Host pools and Shared Services | The combined vault uses the subscription/group/location hash without a `sec` or `enc` role purpose; consuming host-pool identifiers are irrelevant. Control-plane and VM regions can differ. |
 | Storage | Image Management and FSLogix retain specialized prefix budgets. Replacer uses the common Function App storage name and requires an override if it exceeds 24 characters. |
 | Function Apps and Key Vaults | Generated names fail on overlength instead of truncating. Complete formatted purposes remain readable; globally named resources share the scope suffix. Explicit overrides bypass generated defaults. |
 | Networking and Automation | Some roles intentionally omit a purpose or workload. These are role-specific rules, not defaults for every add-on. |

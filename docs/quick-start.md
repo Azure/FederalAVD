@@ -28,7 +28,7 @@ later in this guide are references, not a mandatory checklist.
 | --- | --- | --- |
 | Create a network because no approved VNet and required subnets exist | [Networking](#step-0-deploy-networking-infrastructure-greenfield) | Session hosts and private endpoints need their network in place. Skip this deployment when suitable networking already exists. |
 | Protect Image Management storage and custom images with customer-managed keys (CMK) | [AVD Shared Services](#step-1-deploy-avd-shared-services), before Image Management | The encryption Key Vault must exist before Image Management configures storage encryption and, for CMK image builds, the Disk Encryption Set. Reuse an approved existing vault instead when available. |
-| Give multiple host pools a shared AVD Workspace and feed endpoints, or centrally own Key Vault, monitoring, and backup resources | [AVD Shared Services](#step-1-deploy-avd-shared-services) | Create shared resources independently, then select them in each consuming deployment. Deploy monitoring first when policy requires an existing Log Analytics workspace. This is separate from the encryption prerequisite above. |
+| Give multiple host pools a shared AVD Workspace and feed endpoints, or centrally own the combined Key Vault, monitoring, and backup resources | [AVD Shared Services](#step-1-deploy-avd-shared-services) | Create shared resources independently, then select them in each consuming deployment. Deploy monitoring first when policy requires an existing Log Analytics workspace. The same vault can satisfy both credential and encryption prerequisites. |
 | Build and maintain our own custom image | [Image Management](#step-2-deploy-image-management-resources), then [Image Build](#step-3-build-custom-image-optional) | Image Management provides artifact storage and the compute gallery; Image Build bakes the software and publishes an image version for either host-pool type to use. Skip both when using a marketplace image or an existing gallery image. |
 | Apply software or configuration artifacts when session hosts deploy, without baking a custom image | [Image Management](#step-2-deploy-image-management-resources) only | It hosts the runtime artifacts. Upload them before deploying the host pool; Image Build is not needed. |
 | Share FSLogix storage across pools, or create profile storage in another region without deploying a host pool there | [FSLogix Storage](../deployments/add-ons/fslogixStorage/README.md) | Provision storage independently, then select it in either host-pool form. Secondary-region storage can be used as a remote Cloud Cache location for profile resilience. Create any required encryption vault or monitoring workspace first, or reuse existing resources. |
@@ -42,7 +42,7 @@ Typical paths, assuming networking already exists:
 
 - **Marketplace image and storage for one pool:** Host Pool only.
 - **Custom image without CMK:** Image Management -> upload artifacts -> Image Build -> Host Pool.
-- **Custom image with CMK:** Shared Services (encryption Key Vault) -> Image Management -> upload
+- **Custom image with CMK:** Shared Services (shared credentials and encryption Key Vault) -> Image Management -> upload
     artifacts -> Image Build -> Host Pool. Skip standalone Shared Services if an approved vault exists.
 - **Shared AVD Workspace and shared profiles:** Shared Services -> FSLogix Storage -> Host Pool(s).
 - **Profiles in a second region:** FSLogix Storage in that region -> Host Pool with local profile
@@ -306,11 +306,11 @@ being committed upstream.
 ### 4. Carry Outputs Forward
 
 After each deployment, copy only the documented outputs required by the next form. For example,
-AVD Shared Services supplies `secretsKeyVaultResourceId` to every automated host pool and supplies
-the encryption Key Vault and shared monitoring resource IDs to Image Management and Host Pool;
-Image Management supplies gallery, storage, identity, and build resource IDs to Image Build; Image
-Build supplies `customImageResourceId` to Host Pool. Use the
-[cross-team output mapping](#cross-team-output-passing) as the field-by-field reference.
+AVD Shared Services supplies `keyVaultResourceId` to the credential and encryption inputs of the
+applicable automated host-pool, Image Management, and Host Pool deployments. Image Management
+supplies gallery, storage, identity, and build resource IDs to Image Build; Image Build supplies
+`customImageResourceId` to Host Pool. Use the [cross-team output mapping](#cross-team-output-passing)
+as the field-by-field reference.
 
 ### 5. Automate the Known-Good Deployment
 
@@ -549,7 +549,7 @@ Also deploy Step 1 first whenever assigned policy requires a Log Analytics Works
 diagnostic-enabled resources are created. See
 [Compliance — Log Analytics Workspace prerequisite](compliance.md#always-on-controls-no-configuration-required).
 Use Step 1 by choice when multiple host pools or supporting components should share an AVD
-workspace, Key Vaults, monitoring, or the FSLogix Azure Files backup vault and policy under a
+workspace, shared Key Vault, monitoring, or the FSLogix Azure Files backup vault and policy under a
 separate lifecycle. Production does not require standalone Step 1 merely because those resources
 are selected: each full Step 4 orchestrator composes the same lower-level Shared Services capability
 modules and can create or reuse them when no earlier dependency exists. The Step 4 templates do not
@@ -564,9 +564,9 @@ embed the standalone Step 1 entry template.
 ### First Deployment: Template Spec UI
 
 1. In the Azure portal, open **Template Specs** and deploy **AVD Shared Services**.
-2. Use the form to choose credential and encryption Key Vaults, a shared AVD workspace and its
-    feed/global Private Link configuration, centralized monitoring, FSLogix backup, and private
-    connectivity. Fields that do not apply remain hidden.
+2. Use the form to configure one shared Key Vault for credentials and encryption, a shared AVD
+    workspace and its feed/global Private Link configuration, centralized monitoring, FSLogix
+    backup, and private connectivity. Fields that do not apply remain hidden.
 3. At **Review + create**, select **Create**. After submission, select **Download template and
     parameters** and save them as
     `customer\parameters\sharedServices\<environment>.sharedServices.parameters.json`.
@@ -580,8 +580,8 @@ managed only when explicitly selected. Otherwise Shared Services preserves those
 <summary><b>Resources and alternative deployment methods</b></summary>
 
 The AVD Shared Services deployment creates a **dedicated operations resource group**
-(`rg-avd-operations-{loc}`) containing the Key Vaults and optional shared FSLogix Recovery Services
-vault. When `deployMonitoring` is `true`, it also creates a separate monitoring resource group
+(`rg-avd-operations-{loc}`) containing the shared Key Vault and optional shared FSLogix Recovery
+Services vault. When `deployMonitoring` is `true`, it also creates a separate monitoring resource group
 containing the Log Analytics Workspace, AVD Insights Data Collection Rule, and Data Collection
 Endpoint. The template entry point is `deployments/sharedServices/sharedServices.bicep`. See the
 [standalone Shared Services guide](../deployments/sharedServices/README.md) for its complete
@@ -589,8 +589,7 @@ resource, parameter, prerequisite, networking, deployment, and output reference.
 
 | Resource | Name Pattern | Purpose |
 | --- | --- | --- |
-| **Secrets Key Vault** | `kv-avd-sec-{unique}-{loc}` | Stores VM admin credentials and domain join credentials referenced by the host pool deployment |
-| **Encryption Key Vault** | `kv-avd-enc-{unique}-{loc}` | Stores CMK encryption keys for disk encryption sets and FSLogix storage accounts (Premium SKU, purge-protected) |
+| **Shared Key Vault** | `kv-avd-{unique}-{loc}` | Stores VM/domain credential secrets and CMK keys for disk encryption sets and FSLogix storage accounts (Premium SKU; purge protection enforced for CMK) |
 | **Log Analytics Workspace** *(optional)* | `law-avd-{loc}` | Central workspace for Key Vault and Image Management storage account diagnostic settings, and host pool monitoring |
 | **AVD Insights Data Collection Rule** *(optional)* | `microsoft-avdi-{loc}` | Shared DCR that every host pool referencing this workspace can reuse via `existingAVDInsightsDataCollectionRuleResourceId`, instead of the first host pool creating its own |
 | **Data Collection Endpoint** *(optional)* | `dce-avd-{loc}` | Shared DCE that every host pool referencing this workspace can reuse via `existingDataCollectionEndpointResourceId` |
@@ -650,9 +649,7 @@ After deployment, note the resource IDs from the deployment outputs:
 
 | AVD Shared Services Output | Used In |
 | :-------------- | :------ |
-| `encryptionKeyVaultResourceId` | Image Management deployment (CMK for artifact/build-log storage and gallery image versions) |
-| `secretsKeyVaultResourceId` | Standard host pool (`existingCredentialsKeyVaultResourceId`) or automated host pool (`credentialsKeyVaultResourceId`, required) |
-| `encryptionKeyVaultResourceId` | Host pool deployment (`existingEncryptionKeyVaultResourceId`) |
+| `keyVaultResourceId` | Image Management `encryptionKeyVaultResourceId`; standard host pool `existingCredentialsKeyVaultResourceId` and `existingEncryptionKeyVaultResourceId`; automated host pool or Session Hosts `credentialsKeyVaultResourceId`. Reuse the same output for each selected role. |
 | `logAnalyticsWorkspaceResourceId` | Image Management deployment (`logAnalyticsWorkspaceResourceId`) and Host pool deployment (`existingLogAnalyticsWorkspaceResourceId`) — only present when `deployMonitoring` was `true` |
 | `avdInsightsDataCollectionRuleResourceId` | Host pool deployment (`existingAVDInsightsDataCollectionRuleResourceId`) — only present when `deployMonitoring` was `true` |
 | `dataCollectionEndpointResourceId` | Host pool deployment (`existingDataCollectionEndpointResourceId`) — only present when `deployMonitoring` was `true` |
@@ -1043,8 +1040,7 @@ Each team saves their deployment outputs into parameter files that the next team
 | --- | --- | --- | --- |
 | Platform / Network | Subnet resource ID | All teams | `subnetResourceId` |
 | Platform / Network | Private DNS zone resource IDs (from networking deployment outputs) | Image, AVD | `azure*PrivateDnsZoneResourceId` |
-| Security | Secrets KV resource ID | AVD | `existingCredentialsKeyVaultResourceId` |
-| Security | Encryption KV resource ID | Image, AVD | `encryptionKeyVaultResourceId` |
+| Security | Shared Key Vault resource ID | Image, AVD | `keyVaultResourceId`, supplied to each applicable credential and encryption input |
 | Image Team | `computeGalleryResourceId` | Image (builds) | `computeGalleryResourceId` |
 | Image Team | `artifactsBlobContainerUrl` | Image (builds) | `artifactsContainerUri` |
 | Image Team | `managedIdentityResourceId` | Image (builds) | `userAssignedIdentityResourceId` |

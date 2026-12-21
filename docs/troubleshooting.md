@@ -237,10 +237,10 @@ Recover or purge the soft-deleted vault before redeploying:
 Get-AzKeyVault -InRemovedState
 
 # Option 1: Recover the vault (restores it to the original resource group)
-Undo-AzKeyVaultRemoval -VaultName 'kv-avd-enc-abc123-va' -ResourceGroupName 'rg-avd-operations-va' -Location 'usgovvirginia'
+Undo-AzKeyVaultRemoval -VaultName 'kv-avd-abc123-va' -ResourceGroupName 'rg-avd-operations-va' -Location 'usgovvirginia'
 
 # Option 2: Purge the vault permanently (irreversible — use only if recovery is not needed)
-Remove-AzKeyVault -VaultName 'kv-avd-enc-abc123-va' -InRemovedState -Location 'usgovvirginia' -Force
+Remove-AzKeyVault -VaultName 'kv-avd-abc123-va' -InRemovedState -Location 'usgovvirginia' -Force
 ```
 
 > **Note:** Purging a Key Vault is irreversible. All keys, secrets, and certificates in the vault are permanently deleted. Only purge if you are certain the vault contents are no longer needed.
@@ -784,7 +784,7 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 The Image Management deployment (`Deploy-ImageManagement.ps1` / Step 2) fails with an error such as:
 
 ```text
-Resource 'kv-avd-enc-…' was not found.
+Resource 'kv-avd-…' was not found.
 ```
 
 or Image Management storage is created without the intended CMK, or the expected gallery Disk

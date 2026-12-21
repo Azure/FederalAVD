@@ -13,14 +13,14 @@ Template Spec for enterprise reuse. The standard and automated host-pool entry o
 the same lower-level capability modules directly when a separate Shared Services deployment is not
 required; they do not embed this standalone entry template:
 
-- Separate Secrets and Encryption Key Vaults
+- One Premium Key Vault shared by credentials and customer-managed encryption
 - Optional centralized Log Analytics workspace, AVD Insights Data Collection Rule (DCR), and Data
   Collection Endpoint (DCE)
 - Optional shared AVD workspace and workspace-feed Private Link endpoint in a dedicated AVD
   control-plane resource group
 - Optional global-feed workspace and Private Link endpoint
 - Optional Recovery Services vault and Azure Files snapshot backup policy for FSLogix storage
-- Optional private endpoints for the deployed Key Vaults and Recovery Services vault
+- Optional private endpoints for the deployed Key Vault and Recovery Services vault
 
 Shared Services is not a separate prerequisite for every host pool. The standard and automated
 entry orchestrators reuse the same lower-level capability modules, not this standalone entry
@@ -217,7 +217,7 @@ regional workspace is owned elsewhere.
 
 ## Parameters
 
-### Key Vaults and Credentials
+### Shared Key Vault and Credentials
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
@@ -251,8 +251,8 @@ Disabled. Soft delete remains Enabled for new vaults. Once enabled, neither prot
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
-| `privateEndpoint` | `true` | Deploy private endpoints for selected Key Vaults |
-| `privateEndpointSubnetResourceId` | Empty | Existing Operations subnet used by selected Key Vault and Backup private endpoints |
+| `privateEndpoint` | `true` | Deploy a private endpoint for the shared Key Vault |
+| `privateEndpointSubnetResourceId` | Empty | Existing Operations subnet used by the shared Key Vault and Backup private endpoints |
 | `backupPrivateEndpoint` | `true` | Independently enable the new Recovery Services vault private endpoint |
 | `backupPrivateDnsZoneIntegration` | `true` | Set false only with externally managed Backup/Blob/Queue DNS |
 | `backupPublicNetworkAccess` | `Disabled` with a Backup endpoint, otherwise `Enabled` | Independently select new Recovery Services vault public access |
@@ -260,9 +260,9 @@ Disabled. Soft delete remains Enabled for new vaults. Once enabled, neither prot
 | `azureBackupPrivateDnsZoneResourceId` | Empty | Azure Backup private DNS zone integration |
 | `azureBlobPrivateDnsZoneResourceId` | Empty | Blob private DNS zone integration for Azure Backup |
 | `azureQueuePrivateDnsZoneResourceId` | Empty | Queue private DNS zone integration for Azure Backup |
-| `permittedIPs` | `[]` | Public IP/CIDR allowlist applied to both Key Vaults |
+| `permittedIPs` | `[]` | Public IP/CIDR allowlist applied to the shared Key Vault |
 | `keyVaultServiceEndpointSubnetResourceIds` | `[]` | Allowed existing subnets with Microsoft.KeyVault service endpoints; does not enable endpoints or modify subnets |
-| `keyVaultPublicNetworkAccess` | `Disabled` | Public-access mode for both new Key Vaults only: `Disabled`, `EnabledWithRestrictions`, or `Enabled`; explicit `Auto` opts into legacy endpoint/firewall inference |
+| `keyVaultPublicNetworkAccess` | `Disabled` | Public-access mode for the new shared Key Vault: `Disabled`, `EnabledWithRestrictions`, or `Enabled`; explicit `Auto` opts into legacy endpoint/firewall inference |
 | `existingLogAnalyticsWorkspaceResourceId` | Empty | Existing workspace used only for Key Vault and backup-vault diagnostics when new monitoring is not deployed |
 
 Parameter files can select public access independently of private endpoints. Disabled retains supplied IP rules;
@@ -270,7 +270,7 @@ Restricted disables public access when both the subnet list and nonblank IP allo
 or enables deny-by-default restricted access when either has rules. Enabled allows all networks.
 Explicit Auto retains legacy inference.
 The Portal defaults to **Private connectivity**, followed by **Public endpoint - restricted access**,
-and **Public endpoint - unrestricted access** (last resort, not recommended) for new Key Vaults.
+and **Public endpoint - unrestricted access** (last resort, not recommended) for the new Key Vault.
 Restricted accepts IP/CIDR rules, eligible Key Vault client subnets, or both. Without an IP rule,
 the form requires a subnet; selected subnets must have Microsoft.KeyVault service endpoints.
 **Advanced configuration** (`Custom`) independently selects Key Vault private endpoints and public
@@ -474,12 +474,12 @@ backup policy resource ID.
 
 ## Security and Operational Notes
 
-- Both Key Vaults use Azure RBAC authorization. Shared Services does not grant administrators or
-  downstream deployment identities broad data-plane access.
-- The Secrets Key Vault permits ARM template deployment so approved downstream templates can
-  resolve credential references. Consumers still require their documented identity and RBAC setup.
-- The Encryption Key Vault is Premium, purge-protected, and enabled for disk encryption. Encryption
-  keys are created by downstream CMK deployments, not by Shared Services itself.
+- The shared Key Vault uses Azure RBAC authorization. Shared Services does not grant administrators
+  or downstream deployment identities broad data-plane access.
+- The vault permits ARM template deployment so approved downstream templates can resolve credential
+  references. Consumers still require their documented identity and RBAC setup.
+- The vault is Premium, supports purge protection, and is enabled for disk encryption. CMK use
+  enforces purge protection, and encryption keys are created by downstream CMK deployments.
 - Key Vault and Recovery Services diagnostics are sent to the newly deployed workspace, or to
   `existingLogAnalyticsWorkspaceResourceId` when supplied without new monitoring.
 - The AVD Insights DCR collects the supported performance and event data documented for FederalAVD.

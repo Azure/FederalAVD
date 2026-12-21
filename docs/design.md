@@ -520,7 +520,7 @@ operational consequences remain visible beside the affected settings.
 
 Focused infrastructure-owner forms use progressive disclosure without removing advanced
 contracts. Shared Services keeps capability choices beside their settings in Operations,
-Monitoring, and AVD Control Plane (both Key Vaults remain the default).
+Monitoring, and AVD Control Plane, with one shared Key Vault for credentials and encryption.
 Image Management derives component flags from its deployment pattern rather than relying on
 hidden checkbox defaults to refresh. Shared Services Key Vaults, Image Management, and FSLogix Storage
 offer Private (default), Restricted with IP/CIDR and/or existing service-endpoint subnet rules,
@@ -1330,7 +1330,7 @@ The diagram illustrates the following resource group distribution. In the table 
 | ------- | :-------: | ------------ | ----- |
 | Global Feed | global feed workspace | rg-avd-global-feed | One per Tenant |
 | Monitoring | Log Analytics Workspace<br>AVD Insights Data Collection Rule<br>Data Collection Endpoint | rg-avd-monitoring-va | One per region |
-| Operations | Secrets Key Vault<br>Encryption Key Vault<br>Recovery Services Vault (Azure Files backup, pooled host pools) | rg-avd-operations-va | One per region. AVD Shared Services, standard host pools, or the FSLogix Storage add-on can create the shared vault and policy through the common backup module. Consuming deployments register profile shares; Office shares are excluded. The FSLogix Storage add-on can alternatively create a dedicated vault in its storage resource group. VM Recovery Services vaults for personal host pools are per-host-pool resources in the Hosts resource group. |
+| Operations | Combined Premium Key Vault for credentials and encryption<br>Recovery Services Vault (Azure Files backup, pooled host pools) | rg-avd-operations-va | One per region. AVD Shared Services and standard or automated host pools create or reuse the shared vault through common orchestration. The FSLogix Storage add-on can adopt it for CMK. Consuming deployments register profile shares with the shared backup policy; Office shares are excluded. VM Recovery Services vaults for personal host pools remain per-host-pool resources in the Hosts resource group. |
 | Control Plane | feed workspace<br>application groups<br>hostpools<br>scaling plans | rg-avd-control-plane-va | One per region |
 | Hosts | virtual machines<br>disk encryption set<br>Recovery Services Vault (VM backup, personal host pools only) | rg-hr-01-hosts-va<br>rg-hr-02-hosts-va | One per identifier or per index (if specified). Disk Encryption Set is created here when CMK is used for VM disks. Recovery Services Vault for VM backup is deployed here when `recoveryServices = true` on a personal host pool — one vault per host pool, not shared. |
 | Storage | NetApp Storage Accounts<br>Storage Account(s)<br>function app<br>storage encryption UAI | rg-hr-01-storage-va<br>rg-hr-02-storage-va | One per identifier or per index (if specified). Storage encryption User-Assigned Identity is created here when CMK is used for FSLogix storage. |
@@ -1348,7 +1348,7 @@ host pools, set `controlPlaneSubscriptionId` when it differs from the deployment
 automated host pools use the deployment subscription. Keep the selected control-plane region
 consistent with the workspace region.
 
-Monitoring (Log Analytics, DCR and DCE), credentials and encryption Key Vaults, and FSLogix
+Monitoring (Log Analytics, DCR and DCE), the combined credentials/encryption Key Vault, and FSLogix
 Azure Files snapshot backup follow the storage/session-host region, not the control-plane
 region. Standard and automated host pools create those shared resources in that region's
 Monitoring and Operations groups, using the same naming rules as Shared Services deployed

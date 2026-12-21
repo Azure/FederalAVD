@@ -637,14 +637,14 @@ The Key Vault Settings form asks whether the newly deployed vault will support c
 planned customer-managed keys, mapped to `keyVaultSupportsCustomerManagedKeys` (default `true`).
 CMK use forces soft delete and purge protection to Enabled in the form and deployment.
 Non-CMK use permits disabling purge protection; soft delete remains Enabled for new vaults.
-See [Shared Services vault parameters](../deployments/sharedServices/README.md#key-vaults-and-credentials).
+See [Shared Services vault parameters](../deployments/sharedServices/README.md#shared-key-vault-and-credentials).
 Operations selects `privateEndpointSubnetResourceId` for Key Vault and Backup endpoints.
 AVD Control Plane selects independent `workspaceFeedPrivateEndpointSubnetResourceId` and
 `globalFeedPrivateEndpointSubnetResourceId` values; those networks may differ from Operations
 and from each other. Monitoring's AMPLS connectivity remains platform-owned.
 
-`privateEndpoint` controls Key Vault endpoints and now defaults to `true` in ARM/CLI and the Portal.
-`keyVaultPublicNetworkAccess` controls both new Key Vaults only and defaults to `Disabled`;
+`privateEndpoint` controls the shared Key Vault endpoint and now defaults to `true` in ARM/CLI and the Portal.
+`keyVaultPublicNetworkAccess` controls the new shared Key Vault only and defaults to `Disabled`;
 explicit `Auto` remains available for legacy inference. Backup, monitoring and AVD networking
 are independent.
 Rename the former Shared Services `paasPublicNetworkAccess` input to

@@ -297,17 +297,16 @@ belongs: subscription + resource group + full Azure region, all lowercased.
 Cloud, purpose, host-pool identifier and resource type are not hash inputs.
 Cloud still selects the region-abbreviation map. The default suffix is six characters.
 
-For example, the shared secrets and encryption vaults in the same scope use:
+For example, the shared credentials and encryption vault uses:
 
 ```text
-kv-avd-sec-abc123-use
-kv-avd-enc-abc123-use
+kv-avd-abc123-use
 ```
 
-`abc123` is illustrative. Both vaults share the real computed hash, regardless
-of whether the consuming host pool is `finance` or `hr`. A different region is
-a different scope, even within the same resource group. Storage and Function
-Apps use this same scope rule; scope-local resource types do not need an
+`abc123` is illustrative. The name remains the same for every consumer of that
+scope, regardless of whether the host pool is `finance` or `hr`. A different
+region is a different scope, even within the same resource group. Storage and
+Function Apps use this same scope rule; scope-local resource types do not need an
 automatic hash.
 
 > **Existing deployments:** This replaces earlier hash recipes; generated vault,
@@ -341,7 +340,7 @@ When `namingConvention` is left at its default value, FederalAVD uses this patte
 {resourceType}-avd-{purpose}-{location}
 ```
 
-This follows the CAF recommendation of *abbreviation → workload → component → region*. It is CAF-**aligned** rather than a strict implementation: CAF does not define a `purpose` component, but FederalAVD adds it to disambiguate resources of the same type within a deployment (e.g., separate key vaults for secrets vs. encryption, or multiple host pool resource groups by identifier).
+This follows the CAF recommendation of *abbreviation → workload → component → region*. It is CAF-**aligned** rather than a strict implementation: CAF does not define a `purpose` component, but FederalAVD adds it where resources of the same type need disambiguation, such as multiple host-pool resource groups by identifier. The shared Key Vault serves credentials and encryption under one name.
 
 ### Default name examples (identifier = `desktop`, index = `1`, region = `eastus` → `use`)
 
@@ -355,8 +354,7 @@ This follows the CAF recommendation of *abbreviation → workload → component 
 | AVD Workspace | `vdws-avd-use` |
 | Scaling Plan | `vdscaling-avd-desktop-01-use` |
 | Log Analytics Workspace | `law-avd-use` |
-| Key Vault (Secrets) | `kv-avd-sec-{unique}-use` |
-| Key Vault (Encryption) | `kv-avd-enc-{unique}-use` |
+| Shared Key Vault | `kv-avd-{unique}-use` |
 | Global Feed Workspace | `ws-avd-global-feed` |
 | Availability Set | `as-avd-desktop-01-use-##` |
 | VM naming pattern | `SHNAME` |
@@ -818,7 +816,7 @@ Do nothing. Deploy using the Portal or parameter files without overriding `namin
 ```text
 vdpool-avd-desktop-01-use
 rg-avd-control-plane-use
-kv-avd-sec-d527e9-use
+kv-avd-d527e9-use
 SHNAME  →  desktophost001
 ```
 
@@ -840,7 +838,7 @@ Results (identifier = `desktop`, index = `1`, region = `eastus`):
 ```text
 vdpool-avd-desktop-01-use
 rg-avd-desktop-01-hosts-use
-kv-avd-sec-d527e9-use
+kv-avd-d527e9-use
 SHNAME  →  desktophost001
 ```
 
@@ -928,7 +926,7 @@ Override `keyVaults` abbreviation to `vault` for an organisation standard:
 Results:
 
 ```text
-vault-avd-sec-d527e9-use    ← instead of kv-avd-sec-d527e9-use
+vault-avd-d527e9-use        ← instead of kv-avd-d527e9-use
 vdpool-avd-desktop-01-use   ← other types unchanged
 ```
 

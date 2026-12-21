@@ -788,7 +788,7 @@ See [networking and migration](../../docs/parameters.md#standard-host-pool-netwo
 
 - **Type:** String
 - **Optional**
-- **Description:** Resource ID of an existing Encryption Key Vault containing customer-managed keys. Typically provided from the Key Vaults (Foundation) deployment. Leave empty to have a Key Vault created automatically when CMK is enabled. In the portal form, toggle **Use Existing Encryption Key Vault** in the **Zero Trust → Encryption Key Management** step.
+- **Description:** Resource ID of an existing combined Key Vault containing customer-managed keys. Typically provided by AVD Shared Services and may be the same vault used for credentials. Leave empty to have one shared Key Vault created automatically when CMK is enabled. In the portal form, toggle **Use Existing Encryption Key Vault** in the **Zero Trust → Encryption Key Management** step.
 - **Example:** `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.KeyVault/vaults/{vault}`
 
 ### 📖 Complete Parameter Reference
@@ -839,7 +839,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `encryptionAtHost` | Optional. Enable host-level encryption for temporary/ephemeral disks and disk caches, using the applicable platform or configured disk encryption keys. |
 | `existingAVDInsightsDataCollectionRuleResourceId` | Optional. The resource Id of an existing AVD Insights Data Collection Rule. When provided and enableMonitoring is true, uses this DCR instead of creating one inline. |
 | `existingDataCollectionEndpointResourceId` | Optional. The resource Id of an existing Data Collection Endpoint. When provided and enableMonitoring is true, uses this endpoint instead of creating one inline. |
-| `existingEncryptionKeyVaultResourceId` | Optional. The resource ID of an existing Encryption Key Vault containing customer-managed keys. When provided, the deployment uses this vault for CMK instead of creating one inline. |
+| `existingEncryptionKeyVaultResourceId` | Optional. Resource ID of an existing combined Key Vault containing customer-managed keys. This can be the same vault used for credentials; when supplied, the deployment uses it for CMK instead of creating one inline. |
 | `existingFeedWorkspaceResourceId` | Optional. The resource Id of an existing AVD workspace to which the desktop application group will be registered. |
 | `existingFilesBackupVaultResourceId` | Optional. Resource ID of an existing Azure Files backup Recovery Services Vault (pooled host pools). When provided with recoveryServices = true and Azure Files storage, uses this vault instead of creating a new one. |
 | `existingGlobalFeedResourceId` | Optional. The resource Id of the existing global feed workspace. If provided, then the global feed will not be deployed regardless of other AVD Private Link settings. |
@@ -1045,7 +1045,7 @@ are references and a fallback when the Template Spec UI is unavailable.
         "keyManagementDisks": { "value": "CustomerManaged" },
         "keyManagementStorage": { "value": "CustomerManaged" },
         "encryptionKeyVaultResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-operations-use2/providers/Microsoft.KeyVault/vaults/kv-avd-enc-use2-abc"
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-operations-use2/providers/Microsoft.KeyVault/vaults/kv-avd-abc123-use2"
         },
         "deployFSLogixStorage": { "value": true },
         "enableMonitoring": { "value": true },

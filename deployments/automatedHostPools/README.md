@@ -133,7 +133,7 @@ prerequisite deployment, Blue Button fallback, and repeatable PowerShell workflo
 10. Removes the temporary deployment helper and its resource group after final session-host
   provisioning is submitted.
 
-Shared monitoring (Log Analytics, DCR and DCE), credentials/encryption Key Vaults, and the
+Shared monitoring (Log Analytics, DCR and DCE), the combined credentials/encryption Key Vault, and the
 Azure Files Recovery Services vault follow the FSLogix storage/session-host `location`, not
 `controlPlaneLocation`. Their shared Monitoring and Operations groups and generated names
 use that same host region, matching Shared Services deployed there. Only AVD control-plane
@@ -659,7 +659,7 @@ Some differences are deployment-workflow boundaries rather than missing session-
 
 | Standard deployment workflow | Automated deployment workflow |
 | --- | --- |
-| Create or select credentials and encryption Key Vaults | The orchestrator uses Shared Services to create shared resources or adopt existing production vaults. |
+| Create or select one shared credentials/encryption Key Vault | The orchestrator uses Shared Services to create one combined vault or adopt existing production vaults. Role-specific inputs can reference the same resource. |
 | Create or select the monitoring stack | The orchestrator uses Shared Services to create shared monitoring or adopt an existing AVD Insights DCR, Log Analytics workspace, and DCE. |
 | Create or select a Recovery Services vault and configure backup | The orchestrator uses Shared Services to create or adopt the shared FSLogix vault and policy, then the core registers newly deployed shares. Service-managed pooled VMs are replaceable and are not individually backed up by this deployment. |
 

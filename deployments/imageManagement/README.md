@@ -520,7 +520,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
         "keyManagementStorageAccounts": { "value": "CustomerManaged" },
         "keyManagementGalleryImageVersions": { "value": "CustomerManaged" },
         "encryptionKeyVaultResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-operations-use2/providers/Microsoft.KeyVault/vaults/kv-avd-enc-use2-abc"
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-operations-use2/providers/Microsoft.KeyVault/vaults/kv-avd-abc123-use2"
         },
         "tags": {
             "value": {

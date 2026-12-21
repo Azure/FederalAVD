@@ -347,8 +347,8 @@ Example PowerShell invocation:
 | --- | --- |
 | `hostPoolResourceId` | Host pool resource ID — useful for Session Host Replacer add-on |
 | `workspaceResourceId` | AVD workspace resource ID |
-| `credentialsKeyVaultResourceId` | Effective credentials Key Vault ID for later standard host pools |
-| `encryptionKeyVaultResourceId` | Effective encryption Key Vault ID for later standard host pools |
+| `credentialsKeyVaultResourceId` | Effective Key Vault ID for the credentials role; identical to the encryption output when one combined vault is used |
+| `encryptionKeyVaultResourceId` | Effective Key Vault ID for the encryption role; identical to the credentials output when one combined vault is used |
 | `logAnalyticsWorkspaceResourceId` | Effective Log Analytics workspace ID |
 | `avdInsightsDataCollectionRuleResourceId` | Effective AVD Insights DCR ID |
 | `dataCollectionEndpointResourceId` | Effective Azure Monitor DCE ID |

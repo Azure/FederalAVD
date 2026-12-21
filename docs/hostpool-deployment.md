@@ -114,7 +114,7 @@ A complete host pool deployment includes:
 | --- | --- |
 | **AVD Control Plane** | Shared Services-owned workspace plus pool-specific host pool, application group, connection endpoint, and session hosts |
 | **Storage** | FSLogix profile storage (Azure Files or NetApp Files) |
-| **Security** | Shared Services-owned Secrets and Encryption Key Vaults, disk encryption sets, storage encryption UAI, RBAC assignments |
+| **Security** | Shared Services-owned combined Key Vault for credentials and encryption, disk encryption sets, storage encryption UAI, RBAC assignments |
 | **Monitoring** | Log Analytics workspace, diagnostic settings, Application Insights |
 | **Networking** | Private endpoints, network security (Zero Trust option) |
 | **Backup** | Recovery Services Vault (optional) — VM backup for **personal** host pools; FSLogix Azure Files file share backup for **pooled** host pools |
@@ -141,19 +141,18 @@ Before deploying a host pool, ensure you have completed these prerequisites from
 For enterprise deployments or any upstream consumer that requires Customer Managed Keys (CMK),
 deploy AVD Shared Services first:
 
-**🔒 [Key Vaults Deployment Guide](quick-start.md#step-1-deploy-key-vaults-cmk-with-custom-images)**
+**🔒 [Shared Services Deployment Guide](quick-start.md#step-1-deploy-avd-shared-services)**
 
-The key vault deployment creates `rg-avd-operations-{loc}` with:
-
-- **Secrets Key Vault** (`kv-avd-sec-{unique}-{loc}`) — stores VM admin password, domain join credentials
-- **Encryption Key Vault** (`kv-avd-enc-{unique}-{loc}`) — Premium SKU, purge-protected, holds CMK keys
+The shared services deployment creates `rg-avd-operations-{loc}` with one Premium Key Vault for
+both credential secrets and CMK keys. The vault is purge-protected when customer-managed encryption
+is selected.
 
 **When to deploy Key Vaults first:**
 
 | Scenario | Recommendation |
 | --- | --- |
 | Using CMK for disks or FSLogix storage | 🔒 **Deploy Security first** — pass `existingEncryptionKeyVaultResourceId` to host pool |
-| Pre-provisioning credentials in a KV | 🔒 **Deploy Security first** — pass `existingCredentialsKeyVaultResourceId` to host pool |
+| Pre-provisioning credentials in a Key Vault | 🔒 **Deploy Security first** — pass `existingCredentialsKeyVaultResourceId` to host pool |
 | Multiple host pools sharing one encryption KV | 🔒 **Deploy Security first** — all host pools reference the same KV |
 | Disposable Standard PoC | ✅ **Use the dedicated AVD Standard PoC** — it creates its own fixed evaluation resources and ends in teardown |
 
@@ -332,8 +331,8 @@ enables CMK, diagnostics, or Azure Files backup.
 | --- | --- | --- |
 | AVD Workspace | **Workspace Creation Option → Update an existing Workspace** | `existingFeedWorkspaceResourceId` |
 | Monitoring (Log Analytics, DCR, DCE) | **Use Existing Monitoring Resources** checkbox | `existingLogAnalyticsWorkspaceResourceId` + DCR + DCE IDs |
-| Credentials Key Vault | **Credentials source → Key Vault** (Identity step) | `existingCredentialsKeyVaultResourceId` |
-| Encryption Key Vault | **Use Existing Encryption Key Vault** checkbox (Zero Trust → Encryption Key Management) | `existingEncryptionKeyVaultResourceId` |
+| Combined Key Vault for credentials | **Credentials source → Key Vault** (Identity step) | `existingCredentialsKeyVaultResourceId` |
+| Combined Key Vault for CMK | **Use Existing Encryption Key Vault** checkbox (Zero Trust → Encryption Key Management) | `existingEncryptionKeyVaultResourceId` (normally the same resource ID) |
 | Recovery Services Vault | **Use Existing Recovery Services Vault** checkbox | `existingVmBackupVaultResourceId` |
 
 For a disposable proof of concept, use the dedicated **AVD Standard PoC** deployment surface. Do
@@ -359,7 +358,8 @@ private DNS. Authentication and authorization still apply to public access. This
 Key Vault, storage, backup, or monitoring access defaults. See [the connectivity design](design.md#avd-client-connectivity-defaults).
 
 The deployment returns the effective resource IDs whether it created the resource or reused an
-existing one. Use `credentialsKeyVaultResourceId`, `encryptionKeyVaultResourceId`,
+existing one. When FederalAVD creates the shared vault, `credentialsKeyVaultResourceId` and
+`encryptionKeyVaultResourceId` contain the same combined-vault ID. Use those values with
 `logAnalyticsWorkspaceResourceId`, `avdInsightsDataCollectionRuleResourceId`,
 `dataCollectionEndpointResourceId`, `fslogixBackupVaultResourceId`, and
 `fslogixBackupPolicyName` to configure later standard host pools. It also returns
