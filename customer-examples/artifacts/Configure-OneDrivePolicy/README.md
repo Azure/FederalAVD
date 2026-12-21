@@ -49,7 +49,6 @@ redirection of Desktop, Documents, and Pictures to OneDrive for Business.
 - Restrict business-account sync to explicitly allowed Microsoft Entra tenants
 - Block personal OneDrive account sync through User policy
 - Stage experimental personal OneDrive navigation-pane unpinning
-- Optionally clean unused empty or desktop.ini-only personal OneDrive folders 90 seconds after logon
 - Optionally enable OneDrive integration for RemoteApp sessions
 
 ## Parameters
@@ -85,13 +84,6 @@ redirection of Desktop, Documents, and Pictures to OneDrive for Business.
     Use `-RemoteAppShell Enabled` for supported RemoteApp deployments. The machine
     OneDrive Run entry remains a separate prerequisite.
 
-### `EnablePersonalOneDriveFolderCleanup`
-
-- **Type:** Switch
-- **Default:** Off; existing tasks are not changed when omitted.
-- **Description:** Registers the optional personal-folder cleanup logon task. Resetting
-    `DisablePersonalSync` removes the task even when this switch is supplied.
-
 ### `ResetPolicy`
 
 Optional array: `WarningMinDiskSpaceLimitInMB`, `MinDiskSpaceLimitInMB`, `AllowTenantList`,
@@ -105,9 +97,9 @@ threshold data with its reset, or additional allowed tenants with an allowlist r
 delete downloaded files, unlink accounts or undo profile state. Resetting tenant restrictions
 can permit other organizations; review the resulting effective policy before deployment.
 
-Resetting `DisablePersonalSync` also removes the `PersonalOneDriveFolderCleanup` task and
-the namespace pinning customization. It does not restore deleted folders or a previous
-custom pinning value, unlink accounts, or override domain/MDM policy.
+Resetting `DisablePersonalSync` also removes the namespace pinning customization. It
+does not force the icon visible or restore a previous custom pinning value, unlink
+accounts, or override domain/MDM policy.
 
 ### `WarningMinDiskSpaceLimitInMB`
 
@@ -128,30 +120,21 @@ custom pinning value, unlink accounts, or override domain/MDM policy.
     must not exceed `WarningMinDiskSpaceLimitInMB` when both parameters are supplied. Omit the
     parameter to preserve existing policy; use ResetPolicy for removal.
 
-## Personal Folder Cleanup
+## Personal OneDrive Namespace
 
-`-EnablePersonalOneDriveFolderCleanup` registers `\PersonalOneDriveFolderCleanup` for interactive
-user logons. Omitting the switch leaves any existing task unchanged.
-It launches Windows PowerShell with `-WindowStyle Hidden` after a 90-second delay, under the
-signing-in user's limited permissions. Parallel instances support concurrent AVD users.
-The action is embedded in the task; no separate script file or runtime download is needed.
-
-The main script runs elevated/SYSTEM and only configures the task; it never cleans profile
-folders. The cleanup function exists only inside the task payload and writes no logs.
-The task checks only `%USERPROFILE%\OneDrive`; leftover personal-account registry data does
-not prevent cleanup, and the task does not modify account registry data. Only ordinary directories that
-are empty or contain just a regular `desktop.ini` file qualify. Hidden/system/read-only
-`desktop.ini` files can be removed; all other contents and reparse points are skipped.
-Deletion is non-recursive. It does not unlink accounts or delete other files.
-A folder recreated later is not continuously monitored. Validate task execution
-and profile behavior on representative session hosts before broad rollout.
-
-Navigation-pane hiding separately stages the non-ADMX shell value
+Navigation-pane hiding stages the non-ADMX shell value
 `HKLM\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\System.IsPinnedToNameSpaceTree`
 as DWORD `0` through Machine Registry.pol. This is experimental Explorer customization,
 not a OneDrive security policy. Existing per-user registrations, Show all folders, Quick
 Access pins, and OneDrive updates can affect the result. It does not remove the physical
 folder. See [Microsoft's cloud-storage shell integration reference](https://learn.microsoft.com/en-us/windows/win32/shell/integrate-cloud-storage).
+
+Hosts that previously opted into folder cleanup retain the old scheduled task until it is removed.
+Run the following once on each affected host from an elevated shell:
+
+```powershell
+Unregister-ScheduledTask -TaskName 'PersonalOneDriveFolderCleanup' -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+```
 
 ## Usage Examples
 
@@ -166,12 +149,6 @@ folder. See [Microsoft's cloud-storage shell integration reference](https://lear
 ```powershell
 $tenantId = "12345678-1234-1234-1234-123456789012"
 .\Configure-OneDrivePolicy.ps1 -TenantId $tenantId
-```
-
-### Optional Personal Folder Cleanup
-
-```powershell
-.\Configure-OneDrivePolicy.ps1 -TenantId "12345678-1234-1234-1234-123456789012" -EnablePersonalOneDriveFolderCleanup
 ```
 
 ### Custom Free-Space Thresholds

@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     Configures OneDrive Known Folder Move (KFM) and related per-machine group policy
-    settings, personal-account restrictions, and guarded personal-folder cleanup.
+    settings and personal-account restrictions.
 
 .DESCRIPTION
     Applies the OneDrive policies recommended for AVD deployments using local machine
@@ -43,10 +43,6 @@
     account registrations or organizational OneDrive entries. Show all folders, existing
     per-user class registrations and OneDrive updates may affect the visible result.
     Test after policy processing and a fresh sign-in on the target Windows image.
-    The optional limited-user logon task cleans %USERPROFILE%\OneDrive after 90 seconds only
-    when empty or containing just a regular desktop.ini file. It uses a hidden
-    PowerShell window without using account registry remnants to infer sync state. The main script
-    registers the task only when requested but never performs profile-folder cleanup as SYSTEM.
 
 .PARAMETER TenantId
     Required nonzero Microsoft Entra tenant GUID; no default. Used as REG_SZ tenant ID
@@ -74,17 +70,13 @@
     Microsoft\Windows NT\Terminal Services. Requires a machine Run startup entry for
     OneDrive as well; this parameter does not create that entry. Replaces EnableRemoteApp.
     NotConfigured can retain enhanced behavior on supported builds; it is not Disabled.
-.PARAMETER EnablePersonalOneDriveFolderCleanup
-    Optionally register a limited-user logon task to remove an empty or desktop.ini-only
-    personal OneDrive folder. Omission does not register or remove an existing task.
-    ResetPolicy DisablePersonalSync removes the task even when this switch is supplied.
 .PARAMETER ResetPolicy
     Array of owned settings to remove after applying the image defaults. Choices:
     WarningMinDiskSpaceLimitInMB, MinDiskSpaceLimitInMB, AllowTenantList, KnownFolderMove,
     SilentAccountConfig, FilesOnDemandEnabled, DisablePersonalSync. Default empty.
     KnownFolderMove removes its four managed values, not redirected files or folders.
-    DisablePersonalSync also removes the cleanup task and personal-namespace pinning customization;
-    it does not force the icon visible or restore a previously customized pinning value.
+    DisablePersonalSync also removes the personal-namespace pinning customization; it does
+    not force the icon visible or restore a previously customized pinning value.
     Resets do not undo existing account/profile state or override domain/MDM policy.
     TenantId is still required; other image defaults are applied. Explicit threshold
     data cannot be combined with a reset for the same threshold.
@@ -117,9 +109,7 @@
     Requires matching installed OneDrive ADMX/English ADML. Uses Computer/User Registry.pol.
     HKLM class pinning does not override existing HKCU class settings in FSLogix profiles.
     Show all folders may expose the namespace. Quick Access pins are separate items.
-    Task-only cleanup deletes only the user's empty or desktop.ini-only OneDrive folder; no other contents are deleted.
-    Does not unlink accounts, stop Explorer or change business namespaces.
-    On request, PersonalOneDriveFolderCleanup runs at logon after 90 seconds, with limited permissions, parallel AVD instances, and hidden PowerShell.
+    Does not unlink accounts, delete folders, stop Explorer or change business namespaces.
     No gpupdate. Test after policy processing, sign-out/in and OneDrive startup/update.
     ResetPolicy DisablePersonalSync removes the sync block and pinning customization; other defaults still apply. WhatIf is not a complete no-write guard.
     Domain/MDM policy can override local settings. Use supported Windows/OneDrive/FSLogix.
@@ -135,7 +125,7 @@
 .LINK
     https://learn.microsoft.com/en-us/azure/virtual-desktop/onedrive-remoteapp
 #>
-[CmdletBinding(SupportsShouldProcess = $true)]
+[CmdletBinding()]
 param (
     [Parameter(Mandatory = $true)]
     [ValidateScript({
@@ -145,7 +135,6 @@ param (
     [string]$TenantId,
     [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
     [string]$RemoteAppShell = 'Unchanged',
-    [switch]$EnablePersonalOneDriveFolderCleanup,
     [ValidateSet('WarningMinDiskSpaceLimitInMB', 'MinDiskSpaceLimitInMB', 'AllowTenantList', 'KnownFolderMove', 'SilentAccountConfig', 'FilesOnDemandEnabled', 'DisablePersonalSync')]
     [string[]]$ResetPolicy = @(),
     [ValidateRange(0, 10240000)]
@@ -167,62 +156,6 @@ foreach ($policyName in $ResetPolicy) {
 }
 
 #region Functions
-function Register-PersonalOneDriveCleanupTask {
-    [CmdletBinding(SupportsShouldProcess = $true)]
-    param ([switch]$Remove)
-
-    $taskName = 'PersonalOneDriveFolderCleanup'
-    if ($Remove) {
-        $existingTask = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
-        if ($existingTask -and $PSCmdlet.ShouldProcess($taskName, 'Remove personal OneDrive cleanup task')) {
-            Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false -ErrorAction Stop
-        }
-        return
-    }
-
-    $userScript = @'
-$ErrorActionPreference = 'Stop'
-if ([string]::IsNullOrWhiteSpace($env:USERPROFILE)) { return }
-function Remove-EmptyPersonalOneDriveFolder {
-    param ([string]$LiteralPath)
-
-    if (-not (Test-Path -LiteralPath $LiteralPath)) { return }
-    $folder = Get-Item -LiteralPath $LiteralPath -Force -ErrorAction Stop
-    if (-not $folder.PSIsContainer -or $folder.Name -ne 'OneDrive' -or
-        ($folder.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
-        return
-    }
-    $contents = @(Get-ChildItem -LiteralPath $folder.FullName -Force -ErrorAction Stop)
-    $otherContents = @($contents | Where-Object {
-        $_.Name -ine 'desktop.ini' -or $_.PSIsContainer -or
-        ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
-    })
-    if ($otherContents.Count -gt 0) { return }
-    foreach ($item in $contents) {
-        Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
-    }
-    [System.IO.Directory]::Delete($folder.FullName, $false)
-}
-Remove-EmptyPersonalOneDriveFolder -LiteralPath (Join-Path $env:USERPROFILE 'OneDrive')
-'@
-    $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($userScript))
-    $arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ' + $encodedCommand
-    if ($arguments.Length -gt 30000) { throw 'Personal OneDrive cleanup command exceeds the safe command-line budget.' }
-    if ($PSCmdlet.ShouldProcess($taskName, 'Register hidden personal OneDrive cleanup 90 seconds after user logon')) {
-        $powerShellPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        $action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $arguments -ErrorAction Stop
-        $trigger = New-ScheduledTaskTrigger -AtLogOn -ErrorAction Stop
-        $trigger.Delay = 'PT90S'
-        $principal = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited -ErrorAction Stop
-        $settings = New-ScheduledTaskSettingsSet -MultipleInstances Parallel -StartWhenAvailable `
-            -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -ErrorAction Stop
-        Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $trigger `
-            -Principal $principal -Settings $settings -Force -ErrorAction Stop `
-            -Description 'Remove unused empty or desktop.ini-only personal OneDrive folders 90 seconds after user logon.' | Out-Null
-        Write-Log -Message 'Registered personal OneDrive folder cleanup 90 seconds after user logon.'
-    }
-}
-
 Function Write-Log {
     Param (
         [Parameter(Mandatory = $false, Position = 0)]
@@ -912,9 +845,4 @@ foreach ($policyName in $ResetPolicy) {
     }
 }
 if ($ResetPolicy.Count) { Invoke-PolicyUpdate }
-if ($ResetPolicy -contains 'DisablePersonalSync') {
-    Register-PersonalOneDriveCleanupTask -Remove
-} elseif ($EnablePersonalOneDriveFolderCleanup) {
-    Register-PersonalOneDriveCleanupTask
-}
 Write-Log -Message "OneDrive Group Policy Configuration Complete."
