@@ -1083,15 +1083,6 @@ The **[End-to-End Automation Guide](automation-guide.md)** covers:
 - **Image refresh automation** — `Invoke-ImageBuilds.ps1` to trigger new image versions on a schedule
 - **Controlled host replacement** — [Session Host Replacer add-on](session-host-replacer.md) monitors for eligible images and replaces hosts in readiness-gated batches
 
-```mermaid
-graph LR
-    KV[🔒 AVD Shared Services] -->|encryptionKeyVaultResourceId\nlogAnalyticsWorkspaceResourceId| IM
-    IM[📦 Image Management] -->|computeGalleryResourceId\nartifactsBlobContainerUrl\nmanagedIdentityResourceId| IB
-    IB[🎨 Image Build] -->|customImageResourceId| HP
-    HP[🏢 Host Pool] -->|hostPoolResourceId| SHR
-    SHR[🔄 Session Host Replacer] -.->|monitors new image versions| IB
-```
-
 > **Tip:** Export parameter files from the Template Spec UI after each team's first manual deployment. With those files in source control, your pipeline needs only to call `New-AzDeployment` with the right parameter file at each stage.
 
 ---

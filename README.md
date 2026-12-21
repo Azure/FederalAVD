@@ -25,42 +25,12 @@ cloud-specific extensions have narrower support and are called out below.
 
 ### Deployment sequence
 
-```mermaid
-graph TD
-    Start[Deployment goal] --> PoC{Disposable demo?}
-    PoC -->|Yes| PoCDeploy[Disposable Standard PoC]
-    PoC -->|No| HostType{Host-pool type?}
+1. Use the **Standard PoC** for a disposable evaluation; otherwise choose the Standard or Automated Host Pool management approach.
+2. Deploy **Networking** when an approved VNet and the required subnets do not already exist.
+3. Deploy optional standalone components only when their resources must preexist, serve multiple consumers, or have separate ownership.
+4. Deploy the selected **Host Pool** as the terminal step for a complete production or pilot environment.
 
-    HostType -->|Standard| Network{Approved VNet and subnets exist?}
-    HostType -->|Automated| Network
-
-    Network -->|No| Networking[0. Deploy Networking]
-    Network -->|Yes| Shared
-    Networking --> Shared
-
-    Shared{Shared resources need separate ownership?}
-    Shared -->|Yes| SharedServices[1. Deploy AVD Shared Services]
-    Shared -->|No| Storage
-    SharedServices --> Storage
-
-    Storage{FSLogix storage needs separate ownership?}
-    Storage -->|Yes| FSLogix[Deploy FSLogix Storage]
-    Storage -->|No| Image
-    FSLogix --> Image
-
-    Image{Image infrastructure or custom image needed?}
-    Image -->|Yes| ImageManagement[2. Deploy Image Management]
-    Image -->|No| Deploy[Deploy selected Host Pool]
-    ImageManagement --> Build{Custom image required?}
-    Build -->|Yes| ImageBuild[3. Deploy Image Build]
-    Build -->|No| Deploy
-    ImageBuild --> Deploy
-```
-
-Networking is primarily needed when no approved VNet and required subnets already exist. Standalone
-deployments are otherwise used only when a resource must preexist, serve multiple consumers, or
-have a separate lifecycle. The selected Host Pool is the required terminal deployment for a
-complete production or pilot environment.
+Use the [Quick Start decision flow](docs/quick-start.md#what-do-you-need-before-the-host-pool) to choose the required components and determine their order.
 
 ### What You Can Deploy
 
