@@ -182,23 +182,21 @@
     },
     {
       "path": "Configure-EdgePolicy/AdminTemplates",
-      "sourceUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/ffbfa53c-41dc-4dd1-a650-b6aeeeec9c66/MicrosoftEdgePolicyTemplates.cab",
-      "upstreamRevision": "159.0.4402.55",
-      "acquiredOn": "2026-12-16",
+      "sourceUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/1578dca9-9b6b-4d4f-bb64-c17f812424bd/MicrosoftEdgePolicyTemplates.cab",
+      "upstreamRevision": "159.0.4402.78",
+      "acquiredOn": "2026-12-21",
       "length": 3294194.0,
-      "sha256": "80C0AEEF2BCB877F74D1FA8E69362DC999788E562E746E302A1F53D217E77E1F",
+      "sha256": "E737B268A6B8DD12907CE5A41F2A0F406D38C8DB905BDCBE303B444C2AA5DD2F",
       "license": "Microsoft publisher terms; see original package and download page",
       "licenseUrl": "https://www.microsoft.com/en-us/edge/business/download",
       "noticePath": "Configure-EdgePolicy/MicrosoftEdgePolicyTemplates.NOTICE.txt",
       "repackaged": true,
-      "vendorNoticePaths": [],
-      "sourceSha256": "4008A0A72046FF9ECBC7B2F4C5F52F8EEBE04C5412B9B0576840F3F21C1DC950",
       "layout": "EnglishAdmxV1",
       "files": [
         {
           "path": "en-us/msedge.adml",
           "length": 1840752,
-          "sha256": "5D38AC4D5737EF68036F4C8859897F611F7E9F6E477EB2E7B980E3429D1ED2F0"
+          "sha256": "08B409D1F1C2FCE77508B1FE57CE1E8CF86CF5CF9F919B57C5943976A9609617"
         },
         {
           "path": "en-us/msedgeupdate.adml",
@@ -208,12 +206,12 @@
         {
           "path": "en-us/msedgewebview2.adml",
           "length": 47282,
-          "sha256": "1FBCE02BD704790FAFD946361945737723605090A9E4E57267EC9A0866F86749"
+          "sha256": "A3B1F2D3D7ABBBAD6E554434186B9F12C73EB4A081413EDCB04BF748D6141B39"
         },
         {
           "path": "msedge.admx",
           "length": 1131936,
-          "sha256": "85008D1F63871DA8894836B5B8FC859CF75AFF9AAF09438E1B830BBA01562B4B"
+          "sha256": "C7B17CC6E4F64CD14D5EA229C55AC56B0F158DA7010F4BA29F7A69D1CCC41554"
         },
         {
           "path": "msedgeupdate.admx",
@@ -223,29 +221,36 @@
         {
           "path": "msedgewebview2.admx",
           "length": 23170,
-          "sha256": "B2E0E0855097BED7749BD81B1E7786804F9983F136290D43BC70526418788375"
+          "sha256": "8E50E1EBA6D3DE040A8323801FB084C47A21C22E9F97DB27B34A2447FC15E83B"
         }
       ],
-      "sourceLength": 19383968,
-      "redistributionApproval": "Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted."
+      "sourceSha256": "A233A284DA4591678CAA239356CAADB1E13FBE1B278B14936C3813C95A2C56F5",
+      "vendorNoticePaths": [],
+      "sourceLength": 19383834,
+      "redistributionApproval": "Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages."
     },
     {
       "path": "Configure-ChromePolicy/AdminTemplates",
       "sourceUrl": "https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip",
-      "upstreamRevision": "159.0.8154.108",
-      "acquiredOn": "2026-12-16",
-      "sourceLength": 123568182,
-      "sourceSha256": "2C106BFEE12BD86AF7C6A8DF7279BE878960A766A838A6518EEAC54E9E42865E",
+      "upstreamRevision": "159.0.8154.113",
+      "acquiredOn": "2026-12-21",
+      "length": 2159105.0,
+      "sha256": "98E3E1537A2A1345DCC670886DFF5F3627C837BCE839B40960731ECDBD83B810",
+      "license": "Google publisher terms; inspect any retained upstream notices",
+      "licenseUrl": "https://policies.google.com/terms",
+      "noticePath": "Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt",
+      "repackaged": true,
+      "layout": "EnglishAdmxV1",
       "files": [
         {
           "path": "chrome.admx",
           "length": 931790,
-          "sha256": "0F4A857F0A937997FEF6F7834A7502E989AB4EFF26C5AB10D5791C174B66052F"
+          "sha256": "2860F09FB380759BC1B45E1E239411AD618FADDA8E532D36EF54A387BE158C50"
         },
         {
           "path": "en-us/chrome.adml",
           "length": 1226700,
-          "sha256": "62499EABC03575B040E588CE0E25D4D82B36EBE2D7A3A19EA6AF216349537A5E"
+          "sha256": "F5A252410612A55AEC52E69DB0283033588737009D3A157C430FCFE4AA3F8EAB"
         },
         {
           "path": "en-us/google.adml",
@@ -258,15 +263,10 @@
           "sha256": "539928AD612BEDA392074652158C20428E238896360711C932CD461D1673F347"
         }
       ],
-      "layout": "EnglishAdmxV1",
-      "length": 2159105.0,
-      "sha256": "494BEC00C8488A2B7A0793BA25DF752B690C5D5CBABC61A27CDA8F3A31861788",
-      "license": "Google publisher terms; inspect any retained upstream notices",
-      "licenseUrl": "https://policies.google.com/terms",
-      "noticePath": "Configure-ChromePolicy/ChromePolicyTemplates.NOTICE.txt",
+      "sourceSha256": "B2CBD8B5E057663FE11207549B35233B9A0A60F4020068CC4D9100A35D11ACE5",
       "vendorNoticePaths": [],
-      "redistributionApproval": "Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted.",
-      "repackaged": true
+      "sourceLength": 123568182,
+      "redistributionApproval": "Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages."
     }
   ]
 }

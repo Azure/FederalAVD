@@ -1,9 +1,9 @@
 Microsoft Edge administrative templates
-Version: 159.0.4402.55
-Source: https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/ffbfa53c-41dc-4dd1-a650-b6aeeeec9c66/MicrosoftEdgePolicyTemplates.cab
-Source SHA-256: 4008A0A72046FF9ECBC7B2F4C5F52F8EEBE04C5412B9B0576840F3F21C1DC950
-File manifest SHA-256: 80C0AEEF2BCB877F74D1FA8E69362DC999788E562E746E302A1F53D217E77E1F
+Version: 159.0.4402.78
+Source: https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/1578dca9-9b6b-4d4f-bb64-c17f812424bd/MicrosoftEdgePolicyTemplates.cab
+Source SHA-256: A233A284DA4591678CAA239356CAADB1E13FBE1B278B14936C3813C95A2C56F5
+File manifest SHA-256: E737B268A6B8DD12907CE5A41F2A0F406D38C8DB905BDCBE303B444C2AA5DD2F
 Publisher terms: https://www.microsoft.com/en-us/edge/business/download
-Redistribution approval record: Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted.
+Redistribution approval record: Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages.
 Only ADMX, matching English ADML, and supplied vendor notices are retained unchanged.
 This provenance notice does not grant additional license rights.

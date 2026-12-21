@@ -1,12 +1,12 @@
 Google Chrome Windows administrative policy templates
-Version: 159.0.8154.108
+Version: 159.0.8154.113
 Source: https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip
-Source SHA-256: 2C106BFEE12BD86AF7C6A8DF7279BE878960A766A838A6518EEAC54E9E42865E
-File manifest SHA-256: 494BEC00C8488A2B7A0793BA25DF752B690C5D5CBABC61A27CDA8F3A31861788
+Source SHA-256: B2CBD8B5E057663FE11207549B35233B9A0A60F4020068CC4D9100A35D11ACE5
+File manifest SHA-256: 98E3E1537A2A1345DCC670886DFF5F3627C837BCE839B40960731ECDBD83B810
 Retained vendor notices:
 Windows ADMX and matching English (en-us) ADML are retained without changing file contents.
 Other languages, platforms, browser binaries, and general documentation are omitted.
 If no vendor notice is listed, the upstream ZIP supplied no separately named notice file.
 Publisher terms: https://policies.google.com/terms
-Redistribution/repackaging approval record: Maintainer requested ready-to-copy English policy templates on 2026-12-15; no additional publisher rights are asserted.
+Redistribution/repackaging approval record: Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages.
 This provenance notice and the workflow approval do not grant any additional license.
