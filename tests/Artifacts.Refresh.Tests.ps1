@@ -39,15 +39,32 @@ Describe 'Repository artifact snapshot refresh' {
         foreach ($name in @('prerequisite-packages.json', 'public.downloads.parameters.json')) {
             Copy-Item -LiteralPath (Join-Path $repoRoot "deployments/shared/data/$name") -Destination (Join-Path $fixture 'deployments/shared/data')
         }
+        $prerequisiteInventoryPath = Join-Path $fixture 'deployments/shared/data/prerequisite-packages.json'
+        $prerequisiteInventory = Get-Content $prerequisiteInventoryPath -Raw | ConvertFrom-Json
+        foreach ($baseline in @(
+            @{ Name = 'VisualStudioRedistributables'; Version = '14.44.35211.0' },
+            @{ Name = 'RemoteDesktopWebRTCRedirectorService'; Version = '1.56.2603.20001' }
+        )) {
+            $entry = $prerequisiteInventory.packages | Where-Object name -EQ $baseline.Name
+            $entry.version = $baseline.Version
+            $entry.sha256 = '0' * 64
+        }
+        $prerequisiteInventory | ConvertTo-Json -Depth 10 | Set-Content $prerequisiteInventoryPath
         foreach ($folder in @('Configure-AVDSessionHostPolicy', 'Configure-EdgePolicy', 'Configure-ChromePolicy', 'Configure-Office365Policy')) {
             $null = New-Item -Path (Join-Path $fixture "customer-examples/artifacts/$folder") -ItemType Directory -Force
         }
         Copy-Item (Join-Path $repoRoot 'customer-examples/artifacts/policy-packages.json') -Destination (Join-Path $fixture 'customer-examples/artifacts')
         $policyInventoryPath = Join-Path $fixture 'customer-examples/artifacts/policy-packages.json'
         $policyInventory = Get-Content $policyInventoryPath -Raw | ConvertFrom-Json
-        $office = $policyInventory.packages | Where-Object path -Like 'Configure-Office365Policy/*'
-        $office.upstreamRevision = '5486.1000'
-        $office | Add-Member -NotePropertyName sourceSha256 -NotePropertyValue ('0' * 64) -Force
+        foreach ($baseline in @(
+            @{ PathLike = 'Configure-EdgePolicy/*'; Revision = '158.0.0.0' },
+            @{ PathLike = 'Configure-ChromePolicy/*'; Revision = '159.0.0.0' },
+            @{ PathLike = 'Configure-Office365Policy/*'; Revision = '5486.1000' }
+        )) {
+            $entry = $policyInventory.packages | Where-Object path -Like $baseline.PathLike
+            $entry.upstreamRevision = $baseline.Revision
+            $entry | Add-Member -NotePropertyName sourceSha256 -NotePropertyValue ('0' * 64) -Force
+        }
         $policyInventory | ConvertTo-Json -Depth 20 | Set-Content $policyInventoryPath
         $sourceBytes = [Text.Encoding]::ASCII.GetBytes("test payload$([Environment]::NewLine)")
         $sourceHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($sourceBytes))
