@@ -133,7 +133,8 @@ Before deploying a host pool, ensure you have completed these prerequisites from
 ✅ **Security Group** - Group containing AVD users  
 ✅ **Desktop Virtualization Provider** - Enabled in subscription
 
-### Key Vault Prerequisites (Optional) {#security-prerequisites-optional}
+<a id="security-prerequisites-optional"></a>
+### Key Vault Prerequisites (Optional)
 
 Deploy AVD Shared Services independently when a vault must exist before the host pool or needs
 separate ownership. Otherwise, the standard host-pool deployment can create or use a vault inline:
@@ -154,9 +155,9 @@ is selected.
 | Pre-provisioned credentials | Use an existing credentials vault or deploy AVD Shared Services first, then pass `existingCredentialsKeyVaultResourceId` to the host pool. |
 | Disposable Standard PoC | ✅ **Use the dedicated AVD Standard PoC** — it creates its own fixed evaluation resources and ends in teardown |
 
-> **⚠️ Common mistake — Storage 403 when uploading artifacts:** `Owner` and `Contributor` grant control-plane access only and do not cover blob read/write when shared key access is disabled (the default in this solution). Add **Storage Blob Data Contributor** on the artifacts storage account to the identity running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1`. See [troubleshooting](troubleshooting.md#storage-blob-data-access-fails-with-403-storage-blob-data-access-fails-with-403).
+> **⚠️ Common mistake — Storage 403 when uploading artifacts:** `Owner` and `Contributor` grant control-plane access only and do not cover blob read/write when shared key access is disabled (the default in this solution). Add **Storage Blob Data Contributor** on the artifacts storage account to the identity running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1`. See [troubleshooting](troubleshooting.md#storage-blob-data-access-fails-with-403).
 
-> **⚠️ Common mistake — Key Vault Crypto Officer missing for CMK deployments:** `Owner` and `Contributor` do not grant Key Vault key operation rights — Azure enforces a strict control-plane / data-plane separation. Add **Key Vault Crypto Officer** on the encryption Key Vault to the deploying identity. See [troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden-key-vault-crypto-officer-missing).
+> **⚠️ Common mistake — Key Vault Crypto Officer missing for CMK deployments:** `Owner` and `Contributor` do not grant Key Vault key operation rights — Azure enforces a strict control-plane / data-plane separation. Add **Key Vault Crypto Officer** on the encryption Key Vault to the deploying identity. See [troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing).
 
 > **Why data plane roles are required separately from ARM roles**
 >
@@ -310,7 +311,7 @@ customer/parameters/hostpools/
 > [sample-minimal-entraid.hostpool.parameters.json](../deployments/hostpools/parameters/sample-minimal-entraid.hostpool.parameters.json)
 > to `customer/parameters/hostpools/` before editing it. Never
 > edit shared samples directly because repository updates overwrite them. See
-> [troubleshooting](troubleshooting.md#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten-editing-customerexamples-or-missing-customer-changes).
+> [troubleshooting](troubleshooting.md#editing-customerexamples-or-missing-customer-changes).
 
 ### Key Parameters
 
@@ -1296,6 +1297,7 @@ Ensure the principal is a member of the **AAD DC Administrators** group in Entra
 #### Required Permissions
 
 **For deploying the solution:**
+
 - **Owner** role on the subscription, OR
 - **Contributor** + **User Access Administrator** roles
 
@@ -1304,14 +1306,17 @@ Ensure the principal is a member of the **AAD DC Administrators** group in Entra
 #### Storage Management Permissions
 
 **For Image Management (custom images/artifacts):**
+
 - **Storage Blob Data Contributor** role on subscription or image management resource group
 
 **For FSLogix Storage:**
+
 - **Storage File Data Privileged Contributor** role on subscription or storage resource groups
 
 #### Key Vault Permissions
 
 **For secret management:**
+
 - **Key Vault Administrator** role on subscription or key vault resource groups
 
 ### G. Marketplace Image Selection
@@ -1341,7 +1346,7 @@ Get-AzVMImage -Location $Location -PublisherName $Publisher -Offer $Offer -Skus 
 
 **Common marketplace images:**
 - `win11-25h2-avd-m365` - Windows 11 multi-session with Microsoft 365 Apps
-- `win11-23h2-avd` - Windows 11 multi-session
+- `win11-25h2-avd` - Windows 11 multi-session
 - `win10-22h2-avd-m365` - Windows 10 multi-session with Microsoft 365 Apps
 
 ### H. Feature Enablement

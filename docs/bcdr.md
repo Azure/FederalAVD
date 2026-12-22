@@ -6,7 +6,7 @@
 
 FederalAVD includes purpose-built support for multi-region disaster recovery and high availability at every layer of the AVD stack — compute, profiles, images, and control plane. These capabilities are built into the existing templates and do not require additional tooling. This guide explains each available pattern, the RTO/RPO characteristics of each, and the specific parameters and deployment sequence required to implement them.
 
-> **Well-Architected Reference:** This guidance aligns with the [Azure Well-Architected Framework for AVD — Reliability](https://learn.microsoft.com/en-us/azure/well-architected/azure-virtual-desktop/reliability) and [Azure Virtual Desktop business continuity and disaster recovery](https://learn.microsoft.com/en-us/azure/virtual-desktop/disaster-recovery).
+> **Well-Architected Reference:** See the [Azure Well-Architected Framework — Reliability](https://learn.microsoft.com/en-us/azure/well-architected/reliability/) and [Azure Virtual Desktop business continuity and disaster recovery](https://learn.microsoft.com/en-us/azure/virtual-desktop/disaster-recovery).
 
 ---
 

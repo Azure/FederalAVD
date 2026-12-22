@@ -2,7 +2,8 @@
 
 # Troubleshooting
 
-## Top 5 First-Deployment Mistakes {#top-5-first-deployment-mistakes}
+<a id="top-5-first-deployment-mistakes"></a>
+## Top 5 First-Deployment Mistakes
 
 The most common errors on a first FederalAVD deployment. Each links to a full symptom → problem → fix section below.
 
@@ -566,7 +567,8 @@ az vm run-command list --resource-group rg-avd-sessionhosts --vm-name avd-vm-01 
 
 ---
 
-## Storage Blob Data Access Fails with 403 {#storage-blob-data-access-fails-with-403}
+<a id="storage-blob-data-access-fails-with-403"></a>
+## Storage Blob Data Access Fails with 403
 
 ### Symptom
 
@@ -688,7 +690,8 @@ pool, credentials Key Vault, and optional Disk Encryption Set roles.
 
 ---
 
-## Key Vault Crypto Officer Missing — CMK Deployment Fails with Forbidden {#key-vault-crypto-officer-missing}
+<a id="key-vault-crypto-officer-missing"></a>
+## Key Vault Crypto Officer Missing — CMK Deployment Fails with Forbidden
 
 ### Symptom
 
@@ -722,7 +725,8 @@ For service principals or managed identities used in automation pipelines, assig
 
 ---
 
-## timeStamp in Parameter File Causes Stale Image Versions {#timestamp-in-parameter-file-causes-stale-image-versions}
+<a id="timestamp-in-parameter-file-causes-stale-image-versions"></a>
+## timeStamp in Parameter File Causes Stale Image Versions
 
 ### Symptom
 
@@ -749,7 +753,8 @@ After generating or exporting an Image Build parameter file, **remove the `timeS
 
 ---
 
-## Editing customer-examples/ Instead of customer/ — Changes Missing or Overwritten {#editing-customerexamples-or-missing-customer-changes}
+<a id="editing-customerexamples-or-missing-customer-changes"></a>
+## Editing customer-examples/ Instead of customer/ — Changes Missing or Overwritten
 
 ### Symptom
 
@@ -777,7 +782,8 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 
 ---
 
-## CMK Deployment Fails — Image Management Deployed Before AVD Shared Services {#cmk-deployment-fails-image-management-deployed-before-key-vaults}
+<a id="cmk-deployment-fails-image-management-deployed-before-key-vaults"></a>
+## CMK Deployment Fails — Image Management Deployed Before AVD Shared Services
 
 ### Symptom
 
