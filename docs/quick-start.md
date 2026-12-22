@@ -93,7 +93,7 @@ The publisher defaults to the Host Pool, Custom Image, and all add-ons, not the 
 
 Use **AVD Standard PoC** when you want a disposable demonstration, not a pilot or production environment.
 
-1. Confirm the target subscription permits the evaluation resources and that the selected region offers a Windows 11 multi-session + Microsoft 365 Apps marketplace image (publisher `MicrosoftWindowsDesktop`, offer `office-365`, for example `win11-25h2-avd-m365`). The form selects the newest matching SKU automatically.
+1. Confirm the target subscription permits the evaluation resources and that the selected region offers a Windows 11 multi-session + Microsoft 365 Apps marketplace image (publisher `MicrosoftWindowsDesktop`, offer `office-365`, for example `win11-25h2-avd-m365`).
 2. Open the published **AVD Standard PoC** Template Spec form.
 3. Complete the required inputs, including region, local administrator credentials, and the Entra security group containing your test users. The hosts are Entra joined; users sign in with their own accounts, not the local administrator credentials.
 4. If FSLogix is enabled, set Storage public network access to **Enabled with restrictions**. The PoC creates and allows a Storage service endpoint on its host subnet; its default **Disabled** blocks ordinary host access because no private endpoint is created. Alternatively, disable FSLogix for a one-host connectivity test.

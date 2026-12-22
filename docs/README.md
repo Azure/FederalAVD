@@ -61,7 +61,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 
 | Guide | Use it to... |
 | :-- | :-- |
-| [Custom Image Build](image-build.md) | Build session host images with Azure Image Builder. |
+| [Custom Image Build](image-build.md) | Build session host images with FederalAVD's Run Command–based builder (no Azure Image Builder required). |
 | [Artifacts and Image Management](artifacts-guide.md) | Package, upload, and run software and configuration artifacts. |
 | [Update-ImageArtifacts.ps1](update-image-artifacts.md) | Download, package, and upload artifacts to the artifacts storage account. |
 | [VM Applications](vm-applications.md) | Publish artifact packages as Azure Compute Gallery VM Applications. |
