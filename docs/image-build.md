@@ -51,8 +51,6 @@ and citations behind this table.
 
 ---
 
----
-
 ## Prerequisites
 
 ### Required Deployer Permissions
@@ -68,11 +66,9 @@ The Azure identity running this deployment (user, service principal, or managed 
 
 ### Required - Image Management Resources
 
-Custom image building **requires** the Image Management resources to be deployed first. These resources provide the storage and infrastructure needed for artifacts and image distribution.
+Both resource group paths require an existing Azure Compute Gallery. Image Management is the recommended way to create it and other supporting resources, but those resources can also be supplied independently. Artifacts storage is required when the selected customizations use blobs from that storage; it is not required for every build. See [troubleshooting](troubleshooting.md#cmk-deployment-fails-image-management-deployed-before-key-vaults) for the Image Management CMK sequencing variant (Key Vaults → imageManagement → imageBuild).
 
-> **⚠️ Common mistake — deploying imageBuild before imageManagement:** The imageBuild template requires a compute gallery, artifacts storage account, and (for the existing RG path) a managed identity with pre-granted roles — all of which are created by imageManagement. Attempting to run imageBuild without imageManagement will fail or produce an image with no artifacts. See [troubleshooting](troubleshooting.md#cmk-deployment-fails-image-management-deployed-before-key-vaults) for the CMK sequencing variant (Key Vaults → imageManagement → imageBuild).
-
-**📦 [Deploy Image Management Resources](artifacts-guide.md#deploying-image-management-resources)**
+**📦 [Deploy Image Management Resources](artifacts-guide.md#step-1-deploy-infrastructure-and-upload-artifacts)**
 
 The Image Management deployment creates and pre-configures everything imageBuild needs when using an **existing resource group** (the recommended production path):
 
@@ -84,25 +80,25 @@ The Image Management deployment creates and pre-configures everything imageBuild
 | Managed Identity | Attached to build VMs; pre-granted all required roles (see below) |
 | Image build resource group | Pre-created persistent workspace; imageBuild deploys VMs into it each run |
 
-> **New resource group path:** If you leave `imageBuildResourceGroupId` empty, imageBuild will create a **temporary, uniquely-named resource group** on every deployment (timestamp-suffixed) and **automatically delete the entire resource group** when the build completes. No pre-staging with imageManagement is required for this path — the orchestration VM's system-assigned identity is granted Contributor on the new RG automatically.
+> **New resource group path:** If you leave `imageBuildResourceGroupId` empty, imageBuild creates a **temporary, uniquely-named resource group** on every deployment and initiates deletion of the entire group after capture. The orchestration VM's system-assigned identity is granted Contributor on that group automatically. An existing compute gallery is still required; supply artifacts storage and a suitably authorized user-assigned identity when the selected storage-backed customizations or logging need them. Image Management can provide these resources, but is not mandatory.
 
-**Why imageManagement must deploy these for the existing RG path:**
+**Identity requirements for the existing RG path:**
 
 The imageBuild deployment grants **no RBAC roles** when using an existing resource group. The managed identity you supply must already have:
 
 - **Contributor** on the image build resource group
-- **Storage Blob Data Reader** on the artifacts storage account
-- **Storage Blob Data Contributor** on the build logs storage account
+- **Storage Blob Data Reader** on the artifacts storage account when accessing artifacts there
+- **Storage Blob Data Contributor** on the build logs storage account when collecting logs
 
-imageManagement grants all three automatically.
+imageManagement can create and grant these roles when the corresponding resources are enabled.
 
 > **⚠️ Common mistake — Storage 403 during artifact download or log upload:** `Owner` and `Contributor` grant control-plane access only. If the storage account has shared key access disabled (the default), blob data-plane operations require an explicit data-plane role. If you supply these resources manually instead of via imageManagement, ensure the managed identity has **Storage Blob Data Reader** on artifacts storage and **Storage Blob Data Contributor** on build-logs storage before running imageBuild. See [troubleshooting](troubleshooting.md#storage-blob-data-access-fails-with-403).
 
 - Private endpoints (optional, for Zero Trust)
 
-### Required - Artifacts
+### Artifacts
 
-Custom images are built by executing **artifacts** during the image build process. Artifacts are packages containing PowerShell scripts and installers stored in Azure Blob Storage.
+Custom images can be built by executing **artifacts** during the image build process. Artifacts are packages containing PowerShell scripts and installers; blob-backed packages must be available to the build VM.
 
 **📚 [Understanding Artifacts](artifacts-guide.md)**
 
@@ -140,7 +136,7 @@ customer/parameters/imageBuild/
 └── prod.imageBuild.parameters.json
 ```
 
-**Prefix naming:** The `<prefix>` allows you to maintain multiple image build configurations (e.g., `demo`, `dev`, `prod`) and deploy them using the `Invoke-ImageBuilds.ps1` script by specifying the prefix(es).
+**Prefix naming:** The `<prefix>` allows you to maintain multiple image build configurations (e.g., `demo`, `dev`, `prod`). For the helper script, supply the full filename prefix before `.parameters.json`, such as `demo.imageBuild`.
 
 ---
 
@@ -233,29 +229,26 @@ References:
 
 ```mermaid
 graph TD
-    A[Parameter Files] --> B[Invoke-ImageBuilds.ps1]
-    B --> C[Create Bicep Deployment]
-    C --> D[Provision Build VM]
-    D --> E[Download Artifacts from Blob Storage]
-    E --> F[Execute Each Artifact via Run Commands]
-    F --> G[Run Windows Updates]
-    G --> H[Sysprep and Capture]
-    H --> I[Store in Compute Gallery]
-    I --> J[Replicate to Regions]
-    J --> K[Ready for Host Pool Deployment]
+  A[Template Spec form or parameter file] --> B[Deploy image build template]
+  B --> C[Provision build and orchestration VMs]
+  C --> D[Run built-in and custom artifact customizations]
+  D --> E[Run Windows Update if enabled]
+  E --> F[Run VDI customizations and finalize image]
+  F --> G[Sysprep and capture to Compute Gallery]
+  G --> H[Replicate to target regions]
+  H --> I[Ready for host pool deployment]
 ```
 
 ### Build Process Steps
 
 1. **Provision Build Resource Group** - A uniquely-named temporary resource group is created (new RG path) or an existing resource group is used
-2. **Provision Build VM** - Bicep creates a temporary VM in the build resource group
-3. **Download Artifacts** - Each artifact is downloaded from blob storage
-4. **Execute Customizations** - PowerShell scripts run sequentially via VM Run Commands using `Invoke-Customization.ps1`
-5. **Apply Updates** - Windows Updates are installed (optional)
+2. **Provision VMs** - Bicep creates image and orchestration VMs in the build resource group
+3. **Execute Customizations** - Built-in customizations and then custom artifacts run via VM Run Commands; each artifact is downloaded as it runs
+4. **Apply Updates** - Windows Update runs if enabled, followed by a restart
+5. **Finalize Customizations** - VDI customizations run, followed by optional optimization and cleanup
 6. **Sysprep** - Image is generalized for deployment
-7. **Capture** - VM is captured as an image version
-8. **Distribute** - Image is stored in Compute Gallery and replicated to target regions
-9. **Cleanup** - On the new RG path: the **entire temporary resource group is deleted** (VMs, disks, NICs, images). On the existing RG path: only the build VMs are deleted; the resource group is left intact.
+7. **Capture and Distribute** - The image version is captured in Compute Gallery and replicated to target regions
+8. **Cleanup** - Cleanup is initiated asynchronously: the temporary resource group is deleted on the new RG path; build resources are removed from the existing RG path.
 
 ### Customizations Array
 
@@ -556,20 +549,17 @@ Click the button for your target cloud to open the deployment UI in Azure Portal
 
 **Best for:** Repeatable builds using a parameter file exported from the Template Spec UI
 
-The `Invoke-ImageBuilds.ps1` script automates the image build deployment process.
+The `deployments/Invoke-ImageBuilds.ps1` script automates the image build deployment process. It resolves its template and default customer paths relative to the script, so it can run from any working directory. Run the examples below from the repository root.
 
 #### Basic Usage
 
 ```powershell
-# Navigate to deployments directory
-cd C:\repos\FederalAVD\deployments
-
 # Connect to Azure
 Connect-AzAccount -Environment AzureUSGovernment
 Set-AzContext -Subscription "your-subscription-id"
 
 # Build image using demo parameter files
-.\Invoke-ImageBuilds.ps1 -Location "usgovvirginia" -ParameterFilePrefixes @('demo')
+.\deployments\Invoke-ImageBuilds.ps1 -Location "usgovvirginia" -ParameterFilePrefixes @('demo.imageBuild')
 ```
 
 #### Multiple Builds
@@ -577,7 +567,7 @@ Set-AzContext -Subscription "your-subscription-id"
 Build multiple images simultaneously:
 
 ```powershell
-.\Invoke-ImageBuilds.ps1 -Location "usgovvirginia" -ParameterFilePrefixes @('dev', 'test', 'prod')
+.\deployments\Invoke-ImageBuilds.ps1 -Location "usgovvirginia" -ParameterFilePrefixes @('dev.imageBuild', 'test.imageBuild', 'prod.imageBuild')
 ```
 
 The parameter files can reuse the same `customizations[].name` and `vdiCustomizations[].name`
@@ -598,9 +588,11 @@ isolation does not prevent two builds from trying to publish the same image vers
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| **Location** | String | Yes | Azure region where build will execute |
-| **ParameterFilePrefixes** | Array | Yes | List of parameter file prefixes to process |
-| **SubscriptionId** | String | No | Target subscription (uses current context if not specified) |
+| **Location** | String | Yes | Subscription deployment location; build compute uses the subnet's region |
+| **ParameterFilePrefixes** | Array | No | Parameter file names without `.parameters.json`; defaults to an empty array, so supply at least one build to process |
+| **CustomerRootPath** | String | No | Customer root directory; defaults to the repository's `customer` directory |
+
+Select the target subscription in the current Azure context before running the script. It checks the customer directory first, then `deployments/imageBuild/parameters/` for each supplied name.
 
 ### Method 4: Manual Deployment with Azure CLI or PowerShell
 
@@ -613,20 +605,20 @@ Deploy using Azure CLI or PowerShell directly:
 ```powershell
 New-AzSubscriptionDeployment `
     -Location "usgovvirginia" `
-    -TemplateFile "imageBuild\imageBuild.json" `
-  -TemplateParameterFile "..\customer\parameters\imageBuild\demo.imageBuild.parameters.json" `
+    -TemplateFile "deployments\imageBuild\imageBuild.json" `
+    -TemplateParameterFile "customer\parameters\imageBuild\demo.imageBuild.parameters.json" `
     -Name "avd-image-build-$(Get-Date -Format 'yyyyMMddHHmm')"
 ```
 
 #### Azure CLI
 
-Executed from Deployments folder.
+Run from the repository root.
 
 ```bash
 az deployment sub create \
     --location usgovvirginia \
-    --template-file imageBuild/imageBuild.json \
-  --parameters @../customer/parameters/imageBuild/demo.imageBuild.parameters.json \
+    --template-file deployments/imageBuild/imageBuild.json \
+    --parameters @customer/parameters/imageBuild/demo.imageBuild.parameters.json \
     --name "avd-image-build-$(date +%Y%m%d%H%M)"
 ```
 
@@ -646,8 +638,8 @@ Monitor the deployment in Azure Portal:
 
 Check the build VM and its Run Command executions:
 
-1. Navigate to the Resource Group (e.g., `rg-avd-imagebuild-use2`)
-2. Find the build VM (e.g., `vm-avd-build`)
+1. Navigate to the image build resource group (`<build-resource-group>`)
+2. Find the image build VM (`<build-vm-name>`)
 3. View **Run Commands** to see execution progress
 4. Check Run Command output logs for detailed artifact execution results
 
@@ -715,7 +707,6 @@ Typical build duration: **45-90 minutes** depending on:
 
 **Solutions**:
 
-- Increase build timeout in Bicep template
 - Reduce Windows Update categories
 - Use a more recent base image (fewer updates needed)
 - Set `runWindowsUpdate = false` and manage updates separately
@@ -757,10 +748,10 @@ $ctx = $storageAccount.Context
 Get-AzStorageBlob -Container "image-customization-logs" -Context $ctx | Select-Object Name, LastModified, Length
 
 # Download a specific log
-Get-AzStorageBlob -Container "image-customization-logs" -Blob "vm-avd-build-Install-MyApp-output-*.log" -Context $ctx | Get-AzStorageBlobContent -Destination "."
+Get-AzStorageBlob -Container "image-customization-logs" -Blob "<build-vm-name>-Install-MyApp-output-<timestamp>.log" -Context $ctx | Get-AzStorageBlobContent -Destination "."
 
 # View log content directly
-$blob = Get-AzStorageBlob -Container "image-customization-logs" -Blob "vm-avd-build-FSLogix-output-*.log" -Context $ctx
+$blob = Get-AzStorageBlob -Container "image-customization-logs" -Blob "<build-vm-name>-FSLogix-<timestamp>.log" -Context $ctx
 $blob.ICloudBlob.DownloadText()
 ```
 
@@ -768,8 +759,8 @@ $blob.ICloudBlob.DownloadText()
 
 ```powershell
 # View Run Commands on the build VM
-$buildRg = "rg-avd-imagebuild-use2"
-$buildVm = Get-AzVM -ResourceGroupName $buildRg | Where-Object {$_.Name -like "*-build"}
+$buildRg = "<build-resource-group>"
+$buildVm = Get-AzVM -ResourceGroupName $buildRg -Name "<build-vm-name>"
 
 # Get Run Command execution results
 Get-AzVMRunCommand -ResourceGroupName $buildRg -VMName $buildVm.Name
@@ -830,7 +821,7 @@ Once the image build completes and replicates to your target region, reference i
 ```json
 {
   "imageReference": {
-    "id": "/subscriptions/xxx/resourceGroups/rg-image-management-usgovvirginia/providers/Microsoft.Compute/galleries/gal_imagemgt_usgovvirginia/images/avd-win11-23h2/versions/latest"
+    "id": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/avd-win11-23h2/versions/latest"
   }
 }
 ```
@@ -840,7 +831,7 @@ Once the image build completes and replicates to your target region, reference i
 ```json
 {
   "imageReference": {
-    "id": "/subscriptions/xxx/resourceGroups/rg-image-management-usgovvirginia/providers/Microsoft.Compute/galleries/gal_imagemgt_usgovvirginia/images/avd-win11-23h2/versions/1.0.0"
+    "id": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/avd-win11-23h2/versions/1.0.0"
   }
 }
 ```
