@@ -1,6 +1,6 @@
 # AVD Shared Services Deployment
 
-> **Related guides:** [Quick Start](../../docs/quick-start.md#step-1-deploy-avd-shared-services) |
+> **Related guides:** [Quick Start](../../docs/quick-start.md#path-c--build-and-customize) |
 > [Automation](../../docs/automation-guide.md) |
 > [Parameters](../../docs/parameters.md) |
 > [Naming](../../docs/naming-convention.md)

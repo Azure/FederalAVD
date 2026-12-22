@@ -2,7 +2,6 @@
 
 # Troubleshooting
 
-<a id="top-5-first-deployment-mistakes"></a>
 ## Top 5 First-Deployment Mistakes
 
 The most common errors on a first FederalAVD deployment. Each links to a full symptom → problem → fix section below.
@@ -10,10 +9,10 @@ The most common errors on a first FederalAVD deployment. Each links to a full sy
 > **Pre-flight tip:** Run `tools/Test-AvdVmSize.ps1 -Location <your-region>` before deploying to catch VM size availability and vCPU quota issues before they fail a 20-minute deployment. See [vCPU Quota Exhaustion](#vcpu-quota-exhaustion).
 
 1. [Storage data-plane RBAC — 403 when uploading artifacts](#storage-blob-data-access-fails-with-403)
-2. [Key Vault Crypto Officer missing — CMK deployment fails with Forbidden](#key-vault-crypto-officer-missing)
+2. [Key Vault Crypto Officer missing — CMK deployment fails with Forbidden](#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
 3. [timeStamp in parameter file causes stale versions or naming conflicts](#timestamp-in-parameter-file-causes-stale-image-versions)
-4. [Editing `customer-examples/` instead of `customer/parameters/` — changes disappear on git pull](#editing-customerexamples-or-missing-customer-changes)
-5. [Image Management deployed before AVD Shared Services — CMK encryption fails](#cmk-deployment-fails-image-management-deployed-before-key-vaults)
+4. [Editing `customer-examples/` instead of `customer/parameters/` — changes disappear on git pull](#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten)
+5. [Image Management deployed before AVD Shared Services — CMK encryption fails](#cmk-deployment-fails--image-management-deployed-before-avd-shared-services)
 
 ---
 
@@ -209,7 +208,7 @@ Corrupt Bizep Install
 
 ### Solution
 
-Reinstall Bicep by following the steps at [Bicep Installation](quick-start.md#bicep-installation)
+Reinstall Bicep by following the [Microsoft Bicep installation instructions](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install).
 
 ## Encryption at Host Not Enabled
 
@@ -592,7 +591,6 @@ az vm run-command list --resource-group rg-avd-sessionhosts --vm-name avd-vm-01 
 
 ---
 
-<a id="storage-blob-data-access-fails-with-403"></a>
 ## Storage Blob Data Access Fails with 403
 
 ### Symptom
@@ -715,7 +713,6 @@ pool, credentials Key Vault, and optional Disk Encryption Set roles.
 
 ---
 
-<a id="key-vault-crypto-officer-missing"></a>
 ## Key Vault Crypto Officer Missing — CMK Deployment Fails with Forbidden
 
 ### Symptom
@@ -750,7 +747,6 @@ For service principals or managed identities used in automation pipelines, assig
 
 ---
 
-<a id="timestamp-in-parameter-file-causes-stale-image-versions"></a>
 ## timeStamp in Parameter File Causes Stale Image Versions
 
 ### Symptom
@@ -778,7 +774,6 @@ After generating or exporting an Image Build parameter file, **remove the `timeS
 
 ---
 
-<a id="editing-customerexamples-or-missing-customer-changes"></a>
 ## Editing customer-examples/ Instead of customer/ — Changes Missing or Overwritten
 
 ### Symptom
@@ -807,7 +802,6 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 
 ---
 
-<a id="cmk-deployment-fails-image-management-deployed-before-key-vaults"></a>
 ## CMK Deployment Fails — Image Management Deployed Before AVD Shared Services
 
 ### Symptom

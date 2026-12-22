@@ -8,12 +8,12 @@ For detailed template inputs and examples, see the [Host Pool Template Reference
 
 ## Before you start
 
-- [ ] Complete the [quick-start prerequisites](quick-start.md#prerequisites), including permissions and licensing.
+- [ ] Complete the [quick-start prerequisites](quick-start.md#2-check-prerequisites), including permissions and licensing.
 - [ ] Choose pooled or personal hosts and review [host-pool management approaches](host-pool-management.md). The management approach cannot be changed after creation.
 - [ ] Identify the subscription, regions, VNet, subnet, DNS, and required outbound connectivity.
 - [ ] Decide whether to use a marketplace image, an existing gallery image, or a new custom image.
 - [ ] Decide how identity, user access, FSLogix, encryption, monitoring, and backup will be managed.
-- [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](quick-start.md#path-c--build-a-production-environment).
+- [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](quick-start.md#path-c--build-and-customize).
 
 For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](air-gapped-clouds.md#first-deployment-checklist).
 For a disposable demonstration instead, use the [Standard PoC](quick-start.md#path-a--try-federalavd).
@@ -343,7 +343,6 @@ access does not change Storage, Key Vault, Backup, or monitoring access. See
 [service-endpoint allowlists](parameters.md#service-endpoint-subnet-allowlists), and
 [AVD client connectivity](design.md#avd-client-connectivity-defaults).
 
-<a id="security-prerequisites-optional"></a>
 ### Data-plane roles and CMK
 
 Standalone [AVD Shared Services](../deployments/sharedServices/README.md) is optional when the
@@ -359,7 +358,7 @@ requires **Storage Blob Data Contributor** on the artifacts account. For standar
 CMK, the deploying identity needs **Key Vault Crypto Officer** on the encryption vault, including
 when the deployment creates it. For confidential VM disk CMK with `CustomerManagedHSM`, the
 deployment VM's user-assigned identity receives Crypto Officer; the deployer needs permission to
-assign that role. See [CMK troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing)
+assign that role. See [CMK troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
 and [custom roles](custom-roles.md).
 
 ### Backup verification
@@ -401,7 +400,7 @@ graph TD
 
 The host-pool orchestrator composes shared workspace, Key Vault, monitoring, and backup capabilities
 with the pool-specific resources; standalone components are not mandatory unless their resources
-must preexist or have separate ownership. See [deployment dependencies](quick-start.md#path-c--build-a-production-environment).
+must preexist or have separate ownership. See [deployment dependencies](quick-start.md#path-c--build-and-customize).
 
 ### Shared workspace serialization
 
@@ -410,7 +409,6 @@ updates can lose an application-group reference. Existing feed and global networ
 Shared Services ownership unless explicitly selected for management. `FeedAndHostPool` or `All`
 private routes can update an existing workspace's feed settings and affect every registered pool.
 
-<a id="c-dns-requirements"></a>
 ### DNS and required endpoints
 
 Create or reuse and link the private DNS zones needed by selected private endpoints. Common
@@ -430,7 +428,6 @@ subnet when required by Run Command orchestration. The Azure Files helper stays 
 default but can be domain-joined explicitly; the Azure NetApp Files helper joins automatically.
 See [deployment VM domain join](../deployments/hostpools/README.md#deployment-vm-domain-join).
 
-<a id="air-gapped-cloud-support"></a>
 ### Restricted-cloud dependencies
 
 For Secret and Top Secret, use approved cloud-specific endpoints, DNS zones, management tools, and

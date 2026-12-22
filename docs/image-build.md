@@ -66,7 +66,7 @@ The Azure identity running this deployment (user, service principal, or managed 
 
 ### Required - Image Management Resources
 
-Both resource group paths require an existing Azure Compute Gallery. Image Management is the recommended way to create it and other supporting resources, but those resources can also be supplied independently. Artifacts storage is required when the selected customizations use blobs from that storage; it is not required for every build. See [troubleshooting](troubleshooting.md#cmk-deployment-fails-image-management-deployed-before-key-vaults) for the Image Management CMK sequencing variant (Key Vaults → imageManagement → imageBuild).
+Both resource group paths require an existing Azure Compute Gallery. Image Management is the recommended way to create it and other supporting resources, but those resources can also be supplied independently. Artifacts storage is required when the selected customizations use blobs from that storage; it is not required for every build. See [troubleshooting](troubleshooting.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services) for the Image Management CMK sequencing variant (Key Vaults → imageManagement → imageBuild).
 
 **📦 [Deploy Image Management Resources](artifacts-guide.md#step-1-deploy-infrastructure-and-upload-artifacts)**
 
@@ -121,7 +121,7 @@ Export the working parameter file from the Template Spec UI and store it under
 > **Fallback:** If the Template Spec UI is unavailable, copy a sample from
 > `deployments/imageBuild/parameters/` to `customer/parameters/imageBuild/` before editing it. Never
 > edit shared samples directly because repository updates overwrite them. See
-> [troubleshooting](troubleshooting.md#editing-customerexamples-or-missing-customer-changes).
+> [troubleshooting](troubleshooting.md#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten).
 
 **One parameter file is required per image build:**
 

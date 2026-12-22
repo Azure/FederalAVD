@@ -26,8 +26,8 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | :-- | :-- |
 | Understand what FederalAVD can do | [Features](features.md) · [Design](design.md) |
 | Deploy my first environment | [Quick Start](quick-start.md) |
-| Deploy into my existing landing zone | [Path B](quick-start.md#path-b--deploy-into-existing-infrastructure) · [Host Pool Deployment](hostpool-deployment.md) |
-| Plan a production environment | [Path C](quick-start.md#path-c--build-a-production-environment) · [Design](design.md) · [BCDR](bcdr.md) |
+| Deploy a host pool with a marketplace or existing image | [Deploy a Host Pool](quick-start.md#path-b--deploy-a-host-pool) · [Host Pool Deployment](hostpool-deployment.md) |
+| Build custom images or add advanced options | [Build and Customize](quick-start.md#path-c--build-and-customize) · [Design](design.md) · [BCDR](bcdr.md) |
 | Build a custom Windows image | [Image Build](image-build.md) · [Artifacts](artifacts-guide.md) |
 | Add applications to images or hosts | [Artifacts](artifacts-guide.md) · [VM Applications](vm-applications.md) |
 | Meet security and compliance requirements | [Compliance](compliance.md) · [Secure Endpoint Architecture](secure-endpoint-architecture.md) |

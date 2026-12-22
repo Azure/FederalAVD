@@ -1,6 +1,6 @@
 ﻿# AVD Networking Infrastructure Template
 
-> **📖 User Guide:** For deployment instructions and scenarios, see the [Quick Start Guide - Networking](../../docs/quick-start.md#step-0-deploy-networking-infrastructure-greenfield)
+> **📖 User Guide:** For deployment instructions and scenarios, see the [Quick Start Guide - Networking](../../docs/quick-start.md#path-c--build-and-customize)
 >
 > **First deployment:** Use the Networking Template Spec portal form. On **Review + create**, select
 > **Create**, then download the generated template and parameters after submission. Use the examples
@@ -589,7 +589,7 @@ their networking policies. See the [DNS naming migration](../../docs/parameters.
 
 ## Additional Resources
 
-- 📖 [Quick Start Guide - Networking](../../docs/quick-start.md#step-0-deploy-networking-infrastructure-greenfield)
+- 📖 [Quick Start Guide - Networking](../../docs/quick-start.md#path-c--build-and-customize)
 - 📖 [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
 - 🔧 [Azure Virtual Network Documentation](https://learn.microsoft.com/azure/virtual-network/)
 - 🔧 [Azure Private Link Documentation](https://learn.microsoft.com/azure/private-link/)

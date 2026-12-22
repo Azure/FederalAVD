@@ -1085,7 +1085,7 @@ The tables below are a quick developer reference for which parameters to set. Al
 
 > **Storage double encryption:** `requireInfrastructureEncryption` is always `true` for all storage accounts in this solution. Enabling CMK (`CustomerManaged` or `CustomerManagedHSM`) on any storage parameter automatically produces double encryption — no additional configuration is required.
 
-> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployBackupAndDiskPrivateEndpoints` controls standard Backup/disk endpoints only; Storage and Key Vault have independent switches. See [Host Pool Deployment Guide — DNS Requirements](hostpool-deployment.md#c-dns-requirements).
+> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployBackupAndDiskPrivateEndpoints` controls standard Backup/disk endpoints only; Storage and Key Vault have independent switches. See [Host Pool Deployment Guide — DNS Requirements](hostpool-deployment.md#dns-and-required-endpoints).
 
 ---
 
