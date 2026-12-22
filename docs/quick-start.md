@@ -4,23 +4,21 @@
 
 Deploy your first Azure Virtual Desktop (AVD) environment without having to understand every FederalAVD component first. **Choose your goal, prepare the essentials, deploy, and validate.**
 
-![Three FederalAVD deployment paths: evaluation, existing infrastructure, and production](images/quick-start-paths.png)
+![Three FederalAVD deployment paths: try FederalAVD, deploy a host pool, and build and customize](images/quick-start-paths.png)
 
-*Choose the smallest deployment that meets your goal. The paths below are alternatives, not mandatory sequential stages.*
+*Choose the smallest path that meets your goal. Paths B and C both produce a production-ready host pool.*
 
 ## 1. Choose your path
 
 | Your goal | Recommended starting point | What to expect |
 | --- | --- | --- |
 | **Try FederalAVD** | **AVD Standard PoC** | Disposable evaluation environment with its own network and a marketplace image. |
-| **Deploy into existing infrastructure** | **AVD Host Pool** | Use your approved network and image; create or reuse supporting services as appropriate. |
-| **Build for production** | **AVD Host Pool**, plus only the prerequisites your design requires | Shared services, custom images, CMK, storage resilience, and operational automation when needed. |
+| **Deploy a host pool** | **AVD Host Pool** | Production-ready on your existing network with a marketplace or existing image; optionally create or reuse Key Vault, FSLogix storage, monitoring, and backup inline. |
+| **Build and customize** | **AVD Host Pool** plus selected prerequisites | Custom images, customer-managed keys, shared or standalone FSLogix storage, new networking, Session Host Replacer, and other advanced prerequisites. |
 
 **Using AVD-managed pooled session hosts in Azure Commercial?** Consider the separate **AVD Automated Host Pool** option. It uses preview AVD capabilities and a different VM lifecycle model. Read [Choose a Host Pool Management Approach](host-pool-management.md) before deciding. For Government, Secret, and Top Secret, use the standard-management path where supported.
 
 > **Evaluation is not production.** The Standard PoC uses simplified settings and is intended to be removed after testing. It may be blocked by policy in regulated subscriptions. Do not weaken production policies just to run it.
-
-<a id="prerequisites"></a><a id="required-deployer-roles-by-deployment"></a><a id="security-group"></a><a id="domain-services"></a>
 
 ## 2. Check prerequisites
 
@@ -36,11 +34,9 @@ Before deploying, confirm:
 
 For Azure Secret or Top Secret, start with [Air-Gapped Cloud Considerations](air-gapped-clouds.md) to prepare approved files, endpoints, and deployment tooling.
 
-<a id="bicep-installation"></a>Publishing the tracked ARM templates does not require Bicep. For Bicep authoring or compilation, see [Install Bicep tools](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install).
+Publishing the tracked ARM templates does not require Bicep. For Bicep authoring or compilation, see [Install Bicep tools](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install).
 
 **Additional permissions for optional features:** Uploading image artifacts can require **Storage Blob Data Contributor**; customer-managed keys can require **Key Vault Crypto Officer**. Azure control-plane roles alone do not grant these data-plane permissions. See [Troubleshooting](troubleshooting.md).
-
-<a id="recommended-first-deployment-workflow"></a>
 
 ## 3. Prepare the repository and publish deployment forms
 
@@ -87,16 +83,14 @@ The publisher defaults to the Host Pool, Custom Image, and all add-ons, not the 
 
 ## 4. Deploy your chosen path
 
-<a id="step-4-deploy-host-pool"></a><a id="poc-fast-path"></a>
-
 ### Path A — Try FederalAVD
 
 Use **AVD Standard PoC** when you want a disposable demonstration, not a pilot or production environment.
 
 1. Confirm the target subscription permits the evaluation resources and that the selected region offers a Windows 11 multi-session + Microsoft 365 Apps marketplace image (publisher `MicrosoftWindowsDesktop`, offer `office-365`, for example `win11-25h2-avd-m365`).
 2. Open the published **AVD Standard PoC** Template Spec form.
-3. Complete the required inputs, including region, local administrator credentials, and the Entra security group containing your test users. The hosts are Entra joined; users sign in with their own accounts, not the local administrator credentials.
-4. If FSLogix is enabled, set Storage public network access to **Enabled with restrictions**. The PoC creates and allows a Storage service endpoint on its host subnet; its default **Disabled** blocks ordinary host access because no private endpoint is created. Alternatively, disable FSLogix for a one-host connectivity test.
+3. Complete the required inputs, including region, local administrator credentials, and the Entra security group containing your test users. The hosts are Microsoft Entra ID joined; no AD DS or Entra Domain Services domain is required. Users sign in with their own accounts, not the local administrator credentials.
+4. If FSLogix is enabled, set Storage public network access to **Enabled with restrictions**. The PoC creates and allows a Storage service endpoint on its host subnet; its default **Disabled** blocks ordinary host access because no private endpoint is created. The PoC authenticates FSLogix access to Azure Files with the storage account key (NTLMv2), not Entra Kerberos. Alternatively, disable FSLogix for a one-host connectivity test.
 5. Have a tenant administrator configure [Microsoft Entra single sign-on](https://learn.microsoft.com/en-us/azure/virtual-desktop/configure-single-sign-on) for Windows Cloud Login and review Conditional Access.
 6. Select **Review + create**, validate the settings, and select **Create**.
 7. When deployment completes, follow [Validate your deployment](#5-validate-your-deployment).
@@ -104,9 +98,9 @@ Use **AVD Standard PoC** when you want a disposable demonstration, not a pilot o
 
 The PoC creates its own evaluation network. Its default FSLogix option deploys two session hosts; the NAT Gateway also incurs charges. It is not a shortcut around enterprise security and operational requirements.
 
-### Path B — Deploy into existing infrastructure
+### Path B — Deploy a host pool
 
-Use **AVD Host Pool** when your organization already has an approved landing zone and a suitable marketplace or Compute Gallery image.
+Use AVD Host Pool when a marketplace image or an existing Compute Gallery image meets your needs.
 
 1. Confirm the session-host subnet, connectivity, identity, and region.
 2. Open the published **AVD Host Pool** Template Spec form.
@@ -119,17 +113,17 @@ Use **AVD Host Pool** when your organization already has an approved landing zon
 
 For the detailed parameter walkthrough, see [Host Pool Deployment](hostpool-deployment.md).
 
-### Path C — Build a production environment
+### Path C — Build and customize
 
-Plan a **full host pool deployment**, and first deploy any independent prerequisites your design requires.
+Use this path when you need to build your own image or add advanced options such as customer-managed keys or shared FSLogix storage. The result is the same AVD Host Pool as Path B.
 
 | If you need... | Prepare this first |
 | --- | --- |
-| <a id="step-0-deploy-networking-infrastructure-greenfield"></a>A new approved network | [Networking](../deployments/networking/README.md) |
-| <a id="step-1-deploy-avd-shared-services"></a>Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../deployments/sharedServices/README.md) |
-| <a id="step-2-deploy-image-management-resources"></a>Custom Windows images | [Image Management](../deployments/imageManagement/README.md), then [Image Build](image-build.md) |
+| A new approved network | [Networking](../deployments/networking/README.md) |
+| Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../deployments/sharedServices/README.md) |
+| Custom Windows images | [Image Management](../deployments/imageManagement/README.md), then [Image Build](image-build.md) |
 | CMK-protected image-management resources | An approved encryption Key Vault (often via Shared Services) **before** Image Management |
-| Shared or secondary-region FSLogix storage | [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) |
+| Shared or standalone FSLogix storage | [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) |
 | Recurring host replacement for standard pooled hosts | [Session Host Replacer](session-host-replacer.md), after the host pool and image lifecycle are ready |
 
 **Typical examples:**
@@ -169,7 +163,7 @@ After a successful full deployment:
 ## Common first-deployment mistakes
 
 - **Trying to deploy everything:** Start with the host pool if networking and image prerequisites already exist.
-- **Using the PoC as a production baseline:** Use the full host pool form for pilot and production settings.
+- **Using the PoC as a production baseline:** Use Path B or Path C for a production-ready host pool; Path A is disposable evaluation.
 - **Missing data-plane roles:** Blob uploads and Key Vault key operations require their own permissions.
 - **Wrong VM region or subnet:** Session-host VM location must align with the selected VNet location.
 - **Assuming all clouds expose identical services:** Check [Cloud Limitations](limitations.md) and [Air-Gapped Clouds](air-gapped-clouds.md).

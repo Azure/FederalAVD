@@ -1,4 +1,6 @@
-﻿# Chargeback Approaches for Shared AVD Resources
+﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+
+# Chargeback Approaches for Shared AVD Resources
 
 This document covers cost attribution strategies for shared infrastructure resources in the FederalAVD deployment. All approaches use tagging already present in the deployment — no code changes are required.
 

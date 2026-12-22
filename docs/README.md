@@ -26,8 +26,8 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | :-- | :-- |
 | Understand what FederalAVD can do | [Features](features.md) · [Design](design.md) |
 | Deploy my first environment | [Quick Start](quick-start.md) |
-| Deploy into my existing landing zone | [Path B](quick-start.md#path-b--deploy-into-existing-infrastructure) · [Host Pool Deployment](hostpool-deployment.md) |
-| Plan a production environment | [Path C](quick-start.md#path-c--build-a-production-environment) · [Design](design.md) · [BCDR](bcdr.md) |
+| Deploy a host pool with a marketplace or existing image | [Deploy a Host Pool](quick-start.md#path-b--deploy-a-host-pool) · [Host Pool Deployment](hostpool-deployment.md) |
+| Build custom images or add advanced options | [Build and Customize](quick-start.md#path-c--build-and-customize) · [Design](design.md) · [BCDR](bcdr.md) |
 | Build a custom Windows image | [Image Build](image-build.md) · [Artifacts](artifacts-guide.md) |
 | Add applications to images or hosts | [Artifacts](artifacts-guide.md) · [VM Applications](vm-applications.md) |
 | Meet security and compliance requirements | [Compliance](compliance.md) · [Secure Endpoint Architecture](secure-endpoint-architecture.md) |
@@ -64,6 +64,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | [Custom Image Build](image-build.md) | Build session host images with FederalAVD's Run Command–based builder (no Azure Image Builder required). |
 | [Artifacts and Image Management](artifacts-guide.md) | Package, upload, and run software and configuration artifacts. |
 | [Update-ImageArtifacts.ps1](update-image-artifacts.md) | Download, package, and upload artifacts to the artifacts storage account. |
+| [OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) | Configure OneDrive Known Folder Move, Files On-Demand, FSLogix profile containers, and Storage Sense. |
 | [VM Applications](vm-applications.md) | Publish artifact packages as Azure Compute Gallery VM Applications. |
 
 ## Secure and configure identity

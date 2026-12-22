@@ -8,7 +8,7 @@
 
 `Update-ImageArtifacts.ps1` is a PowerShell script that downloads the latest software sources, stages artifacts from `customer/artifacts/` (overlaid on any repo-provided artifacts in `deployments/shared/artifacts/`), packages them as zip files, and either uploads them to the image management artifacts storage account or writes them to a local folder. Run it whenever you want to refresh what is available to image build deployments — for example, after adding a new software package or after a new version is released.
 
-> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start Step 2](quick-start.md#step-2-deploy-image-management-resources)), then use this script to populate the storage account. Alternatively, use `Deploy-ImageManagement.ps1 -UpdateArtifacts` to do both in one step. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
+> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start — Build and customize](quick-start.md#path-c--build-and-customize)), then use this script to populate the storage account. Alternatively, use `Deploy-ImageManagement.ps1 -UpdateArtifacts` to do both in one step. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
 
 To publish selected uploaded ZIP files as Azure Compute Gallery VM Applications, continue with the
 [VM Application publishing guide](vm-applications.md). Uploading artifacts alone does not publish
@@ -47,7 +47,7 @@ Three sequential phases:
 
 ### Required Permissions
 
-- **Storage Blob Data Contributor** on the image management artifacts storage account — required because the storage account disables shared key access (Zero Trust). `Contributor` or `Owner` on the subscription or resource group does **not** grant blob data access. See [full explanation](hostpool-deployment.md#security-prerequisites-optional).
+- **Storage Blob Data Contributor** on the image management artifacts storage account — required because the storage account disables shared key access (Zero Trust). `Contributor` or `Owner` on the subscription or resource group does **not** grant blob data access. See [full explanation](hostpool-deployment.md#data-plane-roles-and-cmk).
 
 ### Required Tools
 

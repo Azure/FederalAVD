@@ -102,7 +102,9 @@ recommendation is implementation guidance, not an authorization or certification
 
 ## NIST SP 800-53 Rev 5 / FedRAMP High
 
-**Reference:** [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) | [FedRAMP High Baseline](https://www.fedramp.gov/assets/resources/documents/FedRAMP_High_Security_Controls.xlsx)
+**Reference:** [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) | [FedRAMP legacy security controls baselines](https://www.fedramp.gov/legacy/)
+
+FedRAMP's legacy materials are for reference during its transition; check the [current rules](https://www.fedramp.gov/2026/) before using these mappings.
 
 ### Access Control (AC)
 
@@ -347,7 +349,7 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 | --- | --- | --- | --- |
 | Managed identity for workload authentication | Automation accounts, image build pipeline, FSLogix storage RBAC, Key Vault access — all use managed identities. | Optimal | Automatic |
 | Least-privilege service access | Role assignments are scoped to the minimum required resource and role. | Advanced | Automatic |
-| Secure image pipeline | Image build executes customizations via `Microsoft.Compute/virtualMachines/runCommands` (outbound-only ARM API calls) with managed identity — **not** Azure VM Image Builder, which requires WinRM/SSH to the build VM, a service-managed staging resource group with an unfirewalled storage account, and Key Vaults with public network access enabled. Images stored in Azure Compute Gallery with private access. See [Image Build — Why `imageBuild.bicep` Instead of Packer or Azure VM Image Builder (AIB)?](image-build.md#why-imagebuildbicep-instead-of-packer-or-azure-vm-image-builder-aib) | Advanced | Automatic (imageBuild template) |
+| Secure image pipeline | Image build executes customizations via `Microsoft.Compute/virtualMachines/runCommands` (outbound-only ARM API calls) with managed identity — **not** Azure VM Image Builder, which requires WinRM/SSH to the build VM, a service-managed staging resource group with an unfirewalled storage account, and Key Vaults with public network access enabled. Images stored in Azure Compute Gallery with private access. See [Image build approach](design.md#image-build-approach). | Advanced | Automatic (imageBuild template) |
 | Key Vault for application secrets | Domain join and VM admin credentials retrieved from Key Vault at deploy time — never stored in template or parameter files. | Optimal | Configurable (`existingCredentialsKeyVaultResourceId`) |
 
 #### Pillar 5: Data
@@ -465,13 +467,15 @@ universal HIPAA requirements.
 }
 ```
 
-> **Business Associate Agreements:** Azure's [HIPAA Business Associate Agreement](https://www.microsoft.com/en-us/trust-center/compliance/hipaa) covers the Azure platform services used by this solution. The deploying organization is responsible for executing a BAA with Microsoft before using Azure to store or process ePHI.
+> **Business Associate Agreements:** Review Microsoft's [Azure HIPAA guidance](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-hipaa-us) and verify that the applicable licensing terms include a BAA and that the selected services are in scope before processing ePHI.
 
 ---
 
 ## CJIS Security Policy (Law Enforcement / Criminal Justice)
 
-**Reference:** [CJIS Security Policy v5.9.2](https://le.fbi.gov/file-repository/cjis-security-policy-v5-9-2-20221214.pdf)
+**Reference:** [FBI CJIS Security Policy Resource Center](https://le.fbi.gov/cjis-division/cjis-security-policy-resource-center)
+
+The mappings below previously referenced v5.9.2; validate section references and requirements against the applicable policy version before use.
 
 The CJIS Security Policy governs access to Criminal Justice Information (CJI) and applies to all agencies and contractors with access to FBI CJIS systems. AVD is commonly used as a secure remote access mechanism for law enforcement personnel accessing CJI.
 
@@ -498,7 +502,7 @@ The CJIS Security Policy governs access to Criminal Justice Information (CJI) an
 
 ## StateRAMP (State and Local Government)
 
-**Reference:** [StateRAMP Security Requirements](https://stateramp.org/security-requirements/)
+**Reference:** [GovRAMP (formerly StateRAMP) Document Library](https://govramp.org/document-library)
 
 StateRAMP is the state and local government equivalent of FedRAMP, using the same NIST SP 800-53 control baseline. StateRAMP authorization levels map directly to FedRAMP:
 

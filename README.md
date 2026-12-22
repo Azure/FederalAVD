@@ -67,31 +67,30 @@ This simplified deployment is intended for evaluation, not production.
 
 **[Deploy Your First PoC](docs/quick-start.md#path-a--try-federalavd)**
 
-### 2. Deploy into Your Existing Environment
+### 2. Deploy a Host Pool
 
-**Best for:** Administrators with an existing Azure landing zone.
+**Best for:** Teams deploying a production-ready AVD host pool with a marketplace image or an existing Compute Gallery image.
 
-Deploy AVD using approved networking, identity infrastructure, and shared services.
+Use your existing network. The host-pool deployment can create or reuse Key Vault, FSLogix storage, monitoring, and backup inline.
 
-- Reuse existing infrastructure where supported.
-- Start with a marketplace or existing custom image.
-- Configure profile storage, security, and monitoring.
-- Add capabilities as your requirements evolve.
+- Select a marketplace image or an existing Compute Gallery image.
+- Create or reuse supporting resources inline as your design requires.
+- Configure host-pool security, access, profile storage, monitoring, and backup.
+- Use this path for production; add separately deployed prerequisites when needed.
 
-**[Start an Enterprise Deployment](docs/quick-start.md#path-b--deploy-into-existing-infrastructure)**
+**[Deploy a Host Pool](docs/quick-start.md#path-b--deploy-a-host-pool)**
 
-### 3. Build a Production Solution
+### 3. Build and Customize
 
-**Best for:** Architects and administrators with advanced requirements.
+**Best for:** Teams that need custom images or advanced prerequisites beyond the inline host-pool options.
 
-Build an AVD environment with custom images, shared infrastructure, encryption, private connectivity, and operational automation.
+The result is the same production-ready AVD Host Pool as Path B, with selected prerequisites built first.
 
-- Customize and maintain Windows images.
-- Configure shared resources and profile resiliency.
-- Implement required security controls.
-- Automate session host lifecycle operations.
+- Build custom images with Image Management and Image Build.
+- Add customer-managed keys, shared or standalone FSLogix storage, or a new network.
+- Add Session Host Replacer or other selected operational capabilities.
 
-**[Plan a Production Deployment](docs/quick-start.md#path-c--build-a-production-environment)** | **[Architecture & Design](docs/design.md)** | **[Security & Compliance](docs/compliance.md)**
+**[Build and Customize](docs/quick-start.md#path-c--build-and-customize)** | **[Architecture & Design](docs/design.md)** | **[Security & Compliance](docs/compliance.md)**
 
 ---
 
@@ -104,14 +103,14 @@ For most first-time deployments, the recommended approach is to publish Template
 ### Typical Deployment Process
 
 1. **Prepare** — Identify your subscription, region, networking, identity, and permissions.
-2. **Choose** — Select a proof of concept or full host pool deployment.
+2. **Choose** — Select the disposable Path A PoC or a production-ready host pool through Path B or Path C.
 3. **Configure** — Use the Azure portal form to select infrastructure and security options.
 4. **Deploy** — Azure provisions the selected resources.
 5. **Validate** — Verify the environment and add operational capabilities as needed.
 
-**Already have networking and a suitable image?** You can often begin directly with a full host pool deployment.
+**Already have networking and a suitable image?** Deploy a production-ready host pool directly through Path B.
 
-**Need custom images?** Deploy Image Management, upload artifacts, build your image, and use it in your host pool.
+**Need a custom image or advanced prerequisites?** Follow Path C to build or deploy them first, then use the same AVD Host Pool deployment as Path B.
 
 [View the Deployment Guide](docs/quick-start.md)
 

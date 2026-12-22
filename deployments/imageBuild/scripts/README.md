@@ -35,7 +35,7 @@ Installs OneDrive per-machine for all users and configures machine-wide startup.
 - **Output:** `C:\Windows\Logs\Install-OneDrive.log`
 
 OneDrive installation does not configure Known Folder Move. See the
-[OneDrive, FSLogix, and Storage Sense guidance](../../../docs/image-build.md#onedrive-fslogix-and-storage-sense).
+[OneDrive, FSLogix, and Storage Sense guidance](../../../docs/onedrive-fslogix.md).
 
 ### [Install-Teams.ps1](Install-Teams.ps1)
 
@@ -180,7 +180,7 @@ expanding container.
 Microsoft recommends evaluating every optimization against application, security, servicing, and
 user-experience requirements. See the
 [Optimizing Windows configuration for VDI desktops](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration)
-and the [FederalAVD Image Build guide](../../../docs/image-build.md#vdi-optimization).
+and the [FederalAVD Image Build guide](../../../docs/image-build.md#customizations-array).
 
 ### [Invoke-DiskCleanup.ps1](Invoke-DiskCleanup.ps1)
 

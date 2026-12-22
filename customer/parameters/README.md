@@ -43,7 +43,7 @@ passwords, secrets, tokens, or other credentials to these files. After the
 first successful UI deployment, use the saved files for repeat PowerShell, Azure CLI, or CI/CD
 deployments.
 
-See the [Quick Start first-deployment workflow](../../docs/quick-start.md#recommended-first-deployment-workflow)
+See the [Quick Start first-deployment workflow](../../docs/quick-start.md#3-prepare-the-repository-and-publish-deployment-forms)
 for Template Spec publishing and deployment order.
 
 ### Alternative: Start From a Sample Parameter File

@@ -207,5 +207,5 @@ Include:
 - Related documentation updates and any known limitations.
 
 Review the final diff for unrelated changes, generated-file synchronization, and
-sensitive data before submitting. Follow the CLA bot's instructions described in
-the [README](README.md#-contributing) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+sensitive data before submitting. Follow the CLA bot's instructions in this guide
+and the [Code of Conduct](CODE_OF_CONDUCT.md).

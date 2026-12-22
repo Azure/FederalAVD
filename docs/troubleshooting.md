@@ -2,17 +2,42 @@
 
 # Troubleshooting
 
-## Top 5 First-Deployment Mistakes {#top-5-first-deployment-mistakes}
+## Top 5 First-Deployment Mistakes
 
 The most common errors on a first FederalAVD deployment. Each links to a full symptom → problem → fix section below.
 
 > **Pre-flight tip:** Run `tools/Test-AvdVmSize.ps1 -Location <your-region>` before deploying to catch VM size availability and vCPU quota issues before they fail a 20-minute deployment. See [vCPU Quota Exhaustion](#vcpu-quota-exhaustion).
 
 1. [Storage data-plane RBAC — 403 when uploading artifacts](#storage-blob-data-access-fails-with-403)
-2. [Key Vault Crypto Officer missing — CMK deployment fails with Forbidden](#key-vault-crypto-officer-missing)
+2. [Key Vault Crypto Officer missing — CMK deployment fails with Forbidden](#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
 3. [timeStamp in parameter file causes stale versions or naming conflicts](#timestamp-in-parameter-file-causes-stale-image-versions)
-4. [Editing `customer-examples/` instead of `customer/parameters/` — changes disappear on git pull](#editing-customerexamples-or-missing-customer-changes)
-5. [Image Management deployed before AVD Shared Services — CMK encryption fails](#cmk-deployment-fails-image-management-deployed-before-key-vaults)
+4. [Editing `customer-examples/` instead of `customer/parameters/` — changes disappear on git pull](#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten)
+5. [Image Management deployed before AVD Shared Services — CMK encryption fails](#cmk-deployment-fails--image-management-deployed-before-avd-shared-services)
+
+---
+
+## Session host and connection troubleshooting
+
+If hosts do not join the domain or register, verify the domain-join credentials, VNet DNS,
+connectivity to domain controllers and AVD endpoints, and the VM extension logs. For profile
+failures, check FSLogix settings and event logs, storage permissions, and the selected storage
+authentication method. If users cannot connect, check application-group assignments, the Desktop
+Virtualization User role, host registration, and firewall rules.
+
+For private-endpoint resolution failures, check the private DNS zone and VNet links, VNet DNS
+settings, and name resolution from the session host.
+
+```powershell
+# Inspect VM extensions and custom script status
+Get-AzVMExtension -ResourceGroupName $resourceGroup -VMName $vmName
+Invoke-AzVMRunCommand -ResourceGroupName $resourceGroup -VMName $vmName `
+    -CommandId 'RunPowerShellScript' `
+    -ScriptString 'Get-Content C:\Packages\Plugins\Microsoft.Compute.CustomScriptExtension\*\Status\*.status'
+
+# Inspect host registration and user sessions
+Get-AzWvdSessionHost -ResourceGroupName $resourceGroup -HostPoolName $hostPoolName
+Get-AzWvdUserSession -ResourceGroupName $resourceGroup -HostPoolName $hostPoolName
+```
 
 ---
 
@@ -183,7 +208,7 @@ Corrupt Bizep Install
 
 ### Solution
 
-Reinstall Bicep by following the steps at [Bicep Installation](quick-start.md#bicep-installation)
+Reinstall Bicep by following the [Microsoft Bicep installation instructions](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install).
 
 ## Encryption at Host Not Enabled
 
@@ -566,7 +591,7 @@ az vm run-command list --resource-group rg-avd-sessionhosts --vm-name avd-vm-01 
 
 ---
 
-## Storage Blob Data Access Fails with 403 {#storage-blob-data-access-fails-with-403}
+## Storage Blob Data Access Fails with 403
 
 ### Symptom
 
@@ -688,7 +713,7 @@ pool, credentials Key Vault, and optional Disk Encryption Set roles.
 
 ---
 
-## Key Vault Crypto Officer Missing — CMK Deployment Fails with Forbidden {#key-vault-crypto-officer-missing}
+## Key Vault Crypto Officer Missing — CMK Deployment Fails with Forbidden
 
 ### Symptom
 
@@ -722,7 +747,7 @@ For service principals or managed identities used in automation pipelines, assig
 
 ---
 
-## timeStamp in Parameter File Causes Stale Image Versions {#timestamp-in-parameter-file-causes-stale-image-versions}
+## timeStamp in Parameter File Causes Stale Image Versions
 
 ### Symptom
 
@@ -749,7 +774,7 @@ After generating or exporting an Image Build parameter file, **remove the `timeS
 
 ---
 
-## Editing customer-examples/ Instead of customer/ — Changes Missing or Overwritten {#editing-customerexamples-or-missing-customer-changes}
+## Editing customer-examples/ Instead of customer/ — Changes Missing or Overwritten
 
 ### Symptom
 
@@ -777,7 +802,7 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 
 ---
 
-## CMK Deployment Fails — Image Management Deployed Before AVD Shared Services {#cmk-deployment-fails-image-management-deployed-before-key-vaults}
+## CMK Deployment Fails — Image Management Deployed Before AVD Shared Services
 
 ### Symptom
 
@@ -811,3 +836,53 @@ Deploy AVD Shared Services (Step 1) first, wait for it to succeed, then proceed 
 (Step 2). Run Image Build (Step 3) only when publishing a custom image. If you already deployed
 Image Management without CMK, deploy Step 1 and then redeploy Step 2 with the required storage or
 gallery image-version key-management options.
+
+## Image Build Troubleshooting
+
+### Build fails during artifact execution
+
+Check the artifact PowerShell script for errors, verify the build identity has Storage Blob Data Reader on artifact storage, and inspect the image VM's Run Command output. Test the artifact on a disposable VM before rebuilding the image. See [Storage Blob Data Access Fails with 403](#storage-blob-data-access-fails-with-403) for data-plane role requirements.
+
+### Windows Update times out or fails
+
+Check that the configured update source is reachable from the build subnet and that `updateService` and, when selected, `wsusServer` are correct. Reduce the selected update scope at the source, start from a more recent marketplace image, or set `installUpdates` to `false` and manage updates separately. Inspect Run Command output and collected logs before retrying.
+
+### Image is not available in a target region
+
+Confirm `imageVersionTargetRegions` includes the intended region, then inspect the Compute Gallery version's replication status and wait for replication to complete. Confirm the region's replica count is sufficient for the deployment.
+
+### Image Build logs
+
+If `collectCustomizationLogs` is enabled, output and error logs are written to the configured existing blob container. The selected user-assigned identity requires Storage Blob Data Contributor on log storage. Image Management can provision the storage and grant the role when `deployBuildLogsStorageAccount = true`.
+
+```powershell
+# Set this to the log storage account resource ID.
+$logStorageAccountId = '/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/<name>'
+$parts = $logStorageAccountId.Split('/')
+$storageAccount = Get-AzStorageAccount -ResourceGroupName $parts[4] -Name $parts[8]
+$ctx = $storageAccount.Context
+
+# List log names in the configured container.
+Get-AzStorageBlob -Container 'image-customization-logs' -Context $ctx |
+    Select-Object Name, LastModified, Length
+
+# Download a specific log after replacing the VM, artifact, and timestamp values.
+Get-AzStorageBlob -Container 'image-customization-logs' `
+    -Blob '<build-vm-name>-<artifact-name>-output-<timestamp>.log' -Context $ctx |
+    Get-AzStorageBlobContent -Destination '.'
+
+# View one blob's content directly.
+$blob = Get-AzStorageBlob -Container 'image-customization-logs' `
+    -Blob '<build-vm-name>-FSLogix-<timestamp>.log' -Context $ctx
+$blob.ICloudBlob.DownloadText()
+```
+
+To inspect guest Run Commands, select the build VM in Azure Portal and open **Run Commands**, or query it with Az PowerShell:
+
+```powershell
+$buildResourceGroup = '<build-resource-group>'
+$buildVm = Get-AzVM -ResourceGroupName $buildResourceGroup -Name '<build-vm-name>'
+Get-AzVMRunCommand -ResourceGroupName $buildResourceGroup -VMName $buildVm.Name
+```
+
+For artifact download activity, enable diagnostic logs on artifact storage and review blob access events alongside the VM Run Command output.

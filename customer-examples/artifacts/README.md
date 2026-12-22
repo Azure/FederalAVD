@@ -66,7 +66,7 @@ JSON escaping. The shared parser does not evaluate `@{}` hashtables or arbitrary
 objects. If an artifact accepts structured data as a string, serialize that payload in the format
 the artifact documents, such as the JSON string accepted by Edge `ManagedSearchEngines`.
 
-See [Artifact Development Guide](../../docs/artifacts-guide.md#passing-parameters-to-artifacts) for
+See [Artifact argument guidance](../../docs/artifacts-guide.md#the-invoke-customizationps1-orchestrator) for
 the complete shared argument contract. EXE, MSI, and BAT artifacts use their executable's own
 command-line syntax instead of PowerShell parameter splatting.
 

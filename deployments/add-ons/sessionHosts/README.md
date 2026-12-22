@@ -87,7 +87,7 @@ This template deploys at **resource group scope** — no subscription-level role
 | `Key Vault Secrets User` | **Disk encryption Key Vault** | *(Optional)* Read the CMK key URI when `diskEncryptionSetResourceId` is provided |
 | `Backup Contributor` | **Recovery Services Vault** | *(Optional)* Enroll VMs in a backup policy when `deployRecoveryServices = true` (personal host pools) |
 
-> **Note on `Contributor` scope:** Contributor on the hosts RG is the minimum practical scope. The VM, NIC, disk, extension, and Run Command resource types span three different resource providers (`Microsoft.Compute`, `Microsoft.Network`, `Microsoft.Insights`) and no single narrower built-in role covers all of them. For a tighter custom role definition see [Custom RBAC Roles — Session Hosts Add-On Operator](../../../docs/custom-roles.md#session-hosts-add-on-operator).
+> **Note on `Contributor` scope:** Contributor on the hosts RG is the minimum practical scope. The VM, NIC, disk, extension, and Run Command resource types span three different resource providers (`Microsoft.Compute`, `Microsoft.Network`, `Microsoft.Insights`) and no single narrower built-in role covers all of them. For a tighter custom role definition see [Custom RBAC Roles — Session Hosts Add-On Operator](../../../docs/custom-roles.md#5-session-hosts-add-on-operator).
 
 ### Comparison with `hostpool.bicep`
 

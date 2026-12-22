@@ -94,7 +94,7 @@ When configuring **Entra Kerberos** as the identity solution, the following limi
 
 ## Related Documentation
 
-- [Quick Start Guide - Security Groups](quick-start.md#security-group)
-- [Quick Start Guide - Domain Services](quick-start.md#domain-services)
+- [Quick Start Guide - Security Groups](quick-start.md#2-check-prerequisites)
+- [Quick Start Guide - Domain Services](quick-start.md#2-check-prerequisites)
 - [Azure Virtual Desktop Identity Options](https://learn.microsoft.com/en-us/azure/virtual-desktop/authentication)
 - [FSLogix Profile Management](https://learn.microsoft.com/en-us/fslogix/overview)

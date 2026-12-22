@@ -1,6 +1,6 @@
-↩ **Back to:** [Quick Start](quick-start.md)
-
 [**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+
+↩ **Back to:** [Quick Start](quick-start.md)
 
 # Air-Gapped Cloud Considerations
 
@@ -490,7 +490,7 @@ inventories and parameter details for each step.
    At **Review + create**, select **Create**. After each deployment is submitted, select **Download
    template and parameters** and save the generated parameter file under the matching
    `customer/parameters/` folder as described in the
-   [Quick Start workflow](quick-start.md#recommended-first-deployment-workflow).
+   [Quick Start workflow](quick-start.md#3-prepare-the-repository-and-publish-deployment-forms).
 5. **Deploy Image Management when a custom image is required.** Retain its
    `artifactsStorageAccountResourceId` output along with
    these output-to-input values required by Image Build:
@@ -557,6 +557,8 @@ on configuring the Az environment and publishing Template Specs.
 These cloud-wide references document service availability and differences from global Azure,
 including cloud-specific portals, endpoints, and service behavior:
 
+> **Access note:** These Microsoft documentation links require authorized Microsoft access.
+
 - **[Azure Government Secret differences from global Azure](https://review.learn.microsoft.com/en-us/microsoft-government-secret/azure/azure-government-secret/overview/azure-government-secret-differences-from-global-azure?branch=live)**
 - **[Azure Government Top Secret differences from global Azure](https://review.learn.microsoft.com/en-us/microsoft-government-topsecret/azure/azure-government-top-secret/overview/azure-government-top-secret-differences-from-global-azure?branch=live)**
 
@@ -565,6 +567,8 @@ including cloud-specific portals, endpoints, and service behavior:
 Session hosts require access to Azure Virtual Desktop service endpoints, including the AVD Agent
 installer sources and service FQDNs. Use the cloud-specific AVD references for the authoritative
 network requirements, required URLs, and installer permalinks:
+
+> **Access note:** These Microsoft documentation links require authorized Microsoft access.
 
 - **[Azure Government Secret AVD Service Documentation](https://review.learn.microsoft.com/en-us/microsoft-government-secret/azure/azure-government-secret/services/virtual-desktop-infrastructure/virtual-desktop?branch=live)** - Includes required endpoints and AVD Agent installer download URLs
 - **[Azure Government Top Secret AVD Service Documentation](https://review.learn.microsoft.com/en-us/microsoft-government-topsecret/azure/azure-government-top-secret/services/virtual-desktop-infrastructure/virtual-desktop?branch=live)** - Includes required endpoints and AVD Agent installer download URLs
@@ -655,7 +659,7 @@ target cloud's approved network boundary. Boot Loader failures do not trigger ag
 | **AVD Agent &</br>Boot Loader** | No | The deployment uses the default cloud-specific permalinks (see network requirements above) for both components. For the Agent, download or installation failure triggers host pool API endpoint discovery and another installation attempt. |
 
 📖 **Parameter Reference:** See
-[Host Pool Deployment - Air-Gapped Cloud Support](hostpool-deployment.md#air-gapped-cloud-support).
+[Host Pool Deployment - Air-Gapped Cloud Support](hostpool-deployment.md#restricted-cloud-dependencies).
 
 ---
 
@@ -809,7 +813,7 @@ The script automatically detects the connected environment and selects the corre
 > only to the AVD Agent, Boot Loader, FSLogix, and Teams bootstrapper; obtain Office, OneDrive,
 > and Teams MSIX from target-cloud sources.
 
-The `artifactsStorageAccountResourceId` is an output of the imageManagement deployment. See [Quick Start — Step 2](quick-start.md#step-2-deploy-image-management-resources).
+The `artifactsStorageAccountResourceId` is an output of the imageManagement deployment. See [Quick Start — Build and customize](quick-start.md#path-c--build-and-customize).
 
 ---
 
@@ -931,8 +935,6 @@ customer\artifacts\Windows-Catalog-Updates\
 folder and skips already-installed patches via exit code — including a superseded patch is harmless.
 
 #### Visual C++ Redistributable
-
-<a id="visual-c-redistributable-air-gapped"></a>
 
 The `Microsoft-VCRedistributable` example artifact installs the Visual C++ Redistributable during
 an image build. Unlike Windows patches, there is no KB number or fixed Patch Tuesday cadence —
@@ -1120,8 +1122,6 @@ The `Microsoft-Edge-Enterprise` example artifact installs the Edge Enterprise MS
 
 ### Microsoft 365 Apps, Teams, and OneDrive (air-gapped)
 
-<a id="microsoft-365-apps-teams-and-onedrive-air-gapped"></a>
-
 > **Custom image is required.** In air-gapped clouds, Microsoft 365 Apps (Office), New Teams for VDI, and OneDrive cannot be reliably installed at session host runtime — AGC has specific offline installation requirements for these products, and the runtime environment on a session host does not satisfy them. **Baking these into a custom image is the correct and supported approach.** This solution handles the offline installation automatically once you stage the installers.
 
 #### Why a custom image is required
@@ -1193,9 +1193,9 @@ required runtimes still fail; no public fallback download is introduced for a fa
 "downloadLatestMicrosoftContent":  { "value": false }
 ```
 
-> **`vdiOptimizationRestrictInternet`** — set this to `true` in air-gapped image builds. It locks down update channels for M365, Teams, OneDrive, Edge, WebView2, and the Windows Store so these apps do not attempt to phone home after deployment.
+> **`vdiOptimizationAirGapped`** — set this to `true` in air-gapped image builds to apply the selected Windows settings that reduce outbound calls to Microsoft services. This is independent of `vdiOptimizationProfile`. To lock down software update channels for M365, Teams, OneDrive, Edge, WebView2, and the Windows Store, select `NonPersistent-Full` or `NonPersistent-UpdatesOnly` for `vdiOptimizationProfile`.
 
-📖 **Image build parameter reference:** [image-build.md — Built-in Microsoft content](image-build.md#image-build-parameters)
+📖 **Image build parameter reference:** [Built-in Microsoft content](image-build.md#built-in-microsoft-content)
 
 ---
 
