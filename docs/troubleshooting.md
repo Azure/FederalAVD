@@ -519,9 +519,15 @@ the token value in a parameter file.
 
 ### Symptom
 
-The Session Hosts add-on deployment fails at the VM Run Command operation
-`initializeSessionHost` when the registration-token expression cannot be evaluated. Check the
-failed nested deployment operation for the service's error details.
+The Session Hosts add-on deployment fails at the `initializeSessionHost` Run Command with an error similar to:
+
+```text
+Unable to process template language expressions for resource
+'/subscriptions/<subscription-id>/resourceGroups/<hosts-resource-group>/providers/Microsoft.Compute/virtualMachines/<vm-name>/runCommands/initializeSessionHost'
+at line '1' and column '<n>'. 'The language expression property 'token' can't be evaluated.'
+```
+
+The key phrase is **`The language expression property 'token' can't be evaluated`**.
 
 ### Cause
 
