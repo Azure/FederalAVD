@@ -17,6 +17,31 @@ The most common errors on a first FederalAVD deployment. Each links to a full sy
 
 ---
 
+## Session host and connection troubleshooting
+
+If hosts do not join the domain or register, verify the domain-join credentials, VNet DNS,
+connectivity to domain controllers and AVD endpoints, and the VM extension logs. For profile
+failures, check FSLogix settings and event logs, storage permissions, and the selected storage
+authentication method. If users cannot connect, check application-group assignments, the Desktop
+Virtualization User role, host registration, and firewall rules.
+
+For private-endpoint resolution failures, check the private DNS zone and VNet links, VNet DNS
+settings, and name resolution from the session host.
+
+```powershell
+# Inspect VM extensions and custom script status
+Get-AzVMExtension -ResourceGroupName $resourceGroup -VMName $vmName
+Invoke-AzVMRunCommand -ResourceGroupName $resourceGroup -VMName $vmName `
+    -CommandId 'RunPowerShellScript' `
+    -ScriptString 'Get-Content C:\Packages\Plugins\Microsoft.Compute.CustomScriptExtension\*\Status\*.status'
+
+# Inspect host registration and user sessions
+Get-AzWvdSessionHost -ResourceGroupName $resourceGroup -HostPoolName $hostPoolName
+Get-AzWvdUserSession -ResourceGroupName $resourceGroup -HostPoolName $hostPoolName
+```
+
+---
+
 ## Role Assignment Failure
 
 ### Symptom
