@@ -9,6 +9,11 @@ pool without modifying any host pool infrastructure.
 > Don't use it with an automated host pool that has Session Host Configuration, where Azure Virtual
 > Desktop exclusively owns session-host creation and lifecycle. See
 > [Choose a Host Pool Management Approach](../../../docs/host-pool-management.md).
+>
+> **Registration token required.** The host pool must have a registration token valid for the
+> entire deployment. The add-on reads the existing token; it does not create one. Without a valid
+> token, deployment fails at `Initialize-SessionHost`. See
+> [registration token troubleshooting](../../../docs/troubleshooting.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
 
 ## Table of Contents
 
@@ -37,7 +42,7 @@ The template delegates VM creation to the same shared orchestration module used 
 ## Features
 
 - **Flexible naming** — convention mode (prefix + auto-incrementing index) or an explicit list of computer names
-- **Naming convention auto-detection** — infers VM, NIC, OS disk, and availability set naming patterns from the existing host pool name
+- **Configurable naming conventions** — uses `SHNAME`, `SHNAME-nic`, `SHNAME-osdisk`, and `avset-##` defaults unless naming parameters are supplied; the portal form can populate them from tags
 - **All identity solutions** — Active Directory Domain Services, Entra Domain Services, Entra ID (cloud-only), Entra Kerberos (cloud-only), and Entra Kerberos (hybrid)
 - **Marketplace and custom images** — supports marketplace SKUs or Azure Compute Gallery image versions
 - **Availability strategies** — None, Availability Zones, or Availability Sets (with automatic index calculation)
@@ -57,8 +62,33 @@ The template delegates VM creation to the same shared orchestration module used 
 
 Before deploying session hosts, ensure the following are in place:
 
-1. **Existing AVD host pool** with a valid registration token.  
-   > To generate a new token: Azure portal → Host Pool → Overview → Registration key → Generate new key.
+1. **Existing AVD host pool** with a registration token valid for the entire deployment.
+   [Microsoft documents](https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-desktop/troubleshoot-agent#step-3-generate-a-new-registration-key-for-the-vm)
+   an expiration from at least one hour to no more than 27 days after generation. Generate a token
+   shortly before deployment using one of these methods, without copying its value into parameters:
+
+   - **Portal:** Open the host pool, select **Overview > Registration key > Generate new key**,
+     choose an expiration date and time, and select **OK**.
+   - **PowerShell:** With `Az.DesktopVirtualization` installed and the host-pool subscription selected:
+
+     ```powershell
+     $expiry = (Get-Date).ToUniversalTime().AddHours(24).ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ')
+     New-AzWvdRegistrationInfo -ResourceGroupName '<host-pool-resource-group>' `
+       -HostPoolName '<host-pool-name>' -ExpirationTime $expiry | Out-Null
+     ```
+
+   - **Azure CLI:** In PowerShell, with the `desktopvirtualization` extension available and the
+     host-pool subscription selected:
+
+     ```powershell
+     $expiry = (Get-Date).ToUniversalTime().AddHours(24).ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ')
+     az desktopvirtualization hostpool update --resource-group '<host-pool-resource-group>' `
+       --name '<host-pool-name>' --registration-info "expiration-time=$expiry" `
+       'registration-token-operation=Update' --output none
+     ```
+
+   These examples use 24 hours; choose a lifetime that covers your deployment. For other shells,
+   see [Microsoft's registration-key instructions](https://learn.microsoft.com/en-us/azure/virtual-desktop/add-session-hosts-host-pool#generate-a-registration-key).
 
 2. **Credentials Key Vault** containing the required secrets (see [Key Vault Secrets](#key-vault-secrets)).
 
@@ -97,6 +127,11 @@ The full `hostpool.bicep` template (`targetScope = 'subscription'`) additionally
 
 ## Deployment
 
+> **Before deploying:** Ensure the host pool has a registration token valid for the entire
+> deployment. The add-on reads it and does not create one; without a valid token, deployment fails
+> at `Initialize-SessionHost`. See [Prerequisites](#prerequisites) and
+> [registration token troubleshooting](../../../docs/troubleshooting.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
+
 ### Template Spec Portal Form (First Deployment)
 
 Publish the add-on Template Specs with
@@ -126,13 +161,14 @@ Deploy `main.json` (the compiled ARM template) with your parameter values direct
 ```powershell
 New-AzResourceGroupDeployment `
   -ResourceGroupName '<vm-resource-group>' `
-  -TemplateFile 'deployments/add-ons/sessionHosts/main.json' `
+  -TemplateFile '.\deployments\add-ons\sessionHosts\main.json' `
   -hostPoolResourceId '<host-pool-resource-id>' `
   -credentialsKeyVaultResourceId '<key-vault-resource-id>' `
   -identitySolution 'ActiveDirectoryDomainServices' `
   -subnetResourceId '<subnet-resource-id>' `
+  -imageReference @{ id = '<gallery-image-version-resource-id>' } `
   -virtualMachineSize 'Standard_D4s_v5' `
-  -sessionHostNamePrefix 'avd' `
+  -sessionHostNamePrefix '<session-host-prefix>' `
   -sessionHostCount 2 `
   -sessionHostIndex 1
 ```
@@ -309,7 +345,8 @@ The credentials Key Vault must contain the following secrets before deployment:
 This template is designed to be published as an Azure Template Spec and consumed by the [Session Host Replacer](../sessionHostReplacer/README.md) function app. When used in that context:
 
 - The Session Host Replacer passes an explicit `sessionHostNames` array (overriding convention mode) to control exactly which VMs are created.
-- Naming convention parameters are omitted so the template auto-detects them from the host pool name.
+- The Replacer passes configured naming parameters when provided; otherwise, the template uses its `SHNAME`-based and `avset-##` defaults. It does not infer them from the host pool name.
+- Before deploying, the Replacer checks the existing registration token and attempts to reuse it when at least two hours remain; otherwise it creates a token valid for eight hours. The add-on itself only reads the token.
 - The same Key Vault and host pool configuration used during the original host pool deployment are reused.
 
 See the [Session Host Replacer documentation](../sessionHostReplacer/README.md) and [New-TemplateSpecs.ps1](../../../tools/New-TemplateSpecs.ps1) for publishing instructions.

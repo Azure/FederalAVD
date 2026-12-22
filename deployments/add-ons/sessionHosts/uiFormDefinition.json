@@ -17,15 +17,6 @@
               }
             },
             {
-              "name": "registrationTokenInfo",
-              "type": "Microsoft.Common.InfoBox",
-              "options": {
-                "style": "Info",
-                "text": "The selected host pool must have a valid registration token before deploying session hosts. Without one, the AVD agent cannot register the VMs and they will not appear in the host pool. To generate a new token, open the host pool in the Azure portal → Overview → Registration key → Generate new key.",
-                "uri": "https://learn.microsoft.com/en-us/azure/virtual-desktop/add-session-hosts-host-pool?tabs=portal%2Cgui&pivots=host-pool-standard"
-              }
-            },
-            {
               "name": "subscriptionsApi",
               "type": "Microsoft.Solutions.ArmApiControl",
               "request": {
@@ -60,6 +51,26 @@
               "constraints": {
                 "allowedValues": "[map(filter(steps('basics').hostPoolsApi.value, (hp) => not(equals(toLower(coalesce(hp.tags.hostPoolManagementType, '')), 'automated'))), (hp) => parse(concat('{\"label\":\"', hp.name, '\",\"description\":\"Resource Group: ', first(skip(split(hp.id, '/'), 4)), '\",\"value\":{\"id\":\"', hp.id, '\",\"name\":\"', hp.name, '\"}}')))]",
                 "required": true
+              }
+            },
+            {
+              "name": "registrationTokenInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[not(empty(steps('basics').hostPool))]",
+              "options": {
+                "style": "Warning",
+                "text": "The selected host pool must have a registration token that remains valid for the entire deployment. This add-on does not create one, and deployment fails at session host initialization without it. To generate a new token, open the host pool in the Azure portal → Overview → Registration key → Generate new key.",
+                "uri": "https://learn.microsoft.com/en-us/azure/virtual-desktop/add-session-hosts-host-pool?tabs=portal%2Cgui&pivots=host-pool-standard"
+              }
+            },
+            {
+              "name": "registrationTokenConfirmed",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "I confirmed the selected host pool has a valid registration token that will not expire during this deployment.",
+              "visible": "[not(empty(steps('basics').hostPool))]",
+              "constraints": {
+                "required": true,
+                "validationMessage": "Generate a registration token that remains valid for the entire deployment before continuing."
               }
             },
             {
