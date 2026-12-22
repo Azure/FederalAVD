@@ -1,278 +1,195 @@
-﻿# Federal Azure Virtual Desktop Automation
+﻿# FederalAVD
 
-![FederalAVD: AI-ready. Secure. Mission-ready desktops. AI networking, a virtual workspace, and a security shield.](docs/images/federalavd-banner.jpg)
+![FederalAVD secure, mission-ready virtual desktops banner](docs/images/federalavd-banner.jpg)
 
-> **Enterprise-grade Azure Virtual Desktop deployment automation for Azure Commercial, Government, Secret, and Top Secret clouds**
+## Deploy, customize, secure, and operate Azure Virtual Desktop.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Azure](https://img.shields.io/badge/Azure-AVD-0078D4?logo=microsoft-azure)](https://azure.microsoft.com/services/virtual-desktop/)
-[![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-enabled-8957e5?logo=github)](https://github.com/features/copilot)
+**FederalAVD** is an open-source deployment and automation solution for Azure Virtual Desktop (AVD), designed for Azure Commercial and supported US Government clouds.
 
-> **New to this repo?** Open GitHub Copilot Chat and ask *"How do I get started with FederalAVD?"* — Copilot is pre-loaded with repo context and can guide you through deployment decisions, parameter choices, and troubleshooting.
+Developed by Microsoft Cloud Solution Architects, FederalAVD simplifies deploying AVD infrastructure, creating custom Windows images, implementing security controls, and automating ongoing operations.
 
----
+Whether you're evaluating AVD or building an enterprise environment, FederalAVD provides repeatable, configurable deployments that reduce manual effort and help standardize your implementation.
 
-## Overview
-
-FederalAVD is a modular deployment and operations toolkit for Azure Virtual Desktop. It can deploy
-networking and shared prerequisites, image infrastructure, custom images, and either standard- or
-automated-management host pools. Independently deployable add-ons provide profile storage,
-monitoring, governance, maintenance, and session-host lifecycle automation.
-
-Most components support Azure Commercial, Azure Government, Azure Government Secret, and Azure
-Government Top Secret. Capabilities that depend on preview services, public service endpoints, or
-cloud-specific extensions have narrower support and are called out below.
-
-### Deployment sequence
-
-1. Use the **Standard PoC** for a disposable evaluation; otherwise choose the Standard or Automated Host Pool management approach.
-2. Deploy **Networking** when an approved VNet and the required subnets do not already exist.
-3. Deploy optional standalone components only when their resources must preexist, serve multiple consumers, or have separate ownership.
-4. Deploy the selected **Host Pool** as the terminal step for a complete production or pilot environment.
-
-Use the [Quick Start decision flow](docs/quick-start.md#what-do-you-need-before-the-host-pool) to choose the required components and determine their order.
-
-### What You Can Deploy
-
-| Deployment | What it can create | When and why to use it | Documentation |
-| --- | --- | --- | --- |
-| **Networking** | Resource groups, VNets, purpose-specific subnets, NSGs, NAT Gateway or NVA routing, optional AVD bypass routes, hub peering, DDoS Network Protection, and private DNS zones | Deploy first when approved landing-zone networking, required subnets, or DNS zones do not already exist. Skip when an approved VNet provides the required connectivity and DNS. | [Networking](deployments/networking/README.md) |
-| **AVD Shared Services** | New or existing managed AVD workspace, feed/global Private Link, one shared Key Vault for credentials and encryption, optional Log Analytics and AVD Insights resources, and optional shared FSLogix backup | Deploy before Image Management when it needs an encryption Key Vault for CMK. Also deploy independently when monitoring must preexist, credentials or shared resources need a separate owner, multiple consumers must reuse a workspace/Key Vault, or a standalone FSLogix Storage deployment needs the shared backup vault and policy. Otherwise a full host-pool deployment can create or adopt these resources inline. | [Shared Services](deployments/sharedServices/README.md) |
-| **Image Management** | Azure Compute Gallery, optional artifact and build-log storage, managed identity and RBAC, private endpoints, CMK resources, and a persistent image-build resource group | Deploy before Image Build when FederalAVD will create or retain a custom image. It can also be deployed alone to host scripts, installers, and runtime session-host artifacts without building an image. If CMK is selected, Shared Services or an approved Key Vault must exist first. Skip for marketplace or existing gallery images with no FederalAVD artifact hosting requirement. | [Image Management](deployments/imageManagement/README.md) |
-| **Image Build** | Temporary orchestration and image VMs; software installation; custom artifacts; Windows Update; AppX removal; profile-aware VDI optimization; Sysprep; gallery image capture and replication | Use after Image Management to bake and retain a controlled custom image without Azure VM Image Builder. Upload or stage required artifacts before the build. Skip when using a marketplace image, an existing gallery image, or runtime-only artifact delivery. | [Image Build](docs/image-build.md) |
-| **Standard Host Pool** | Orchestrates Shared Services, a pooled or personal control plane, directly managed session hosts, scaling, FSLogix storage, security, and optional backup | Use in Commercial, Government, Secret, or Top Secret when the organization needs direct VM lifecycle control, a personal pool, mature customization, or Session Host Replacer. Deploy it after any separately owned prerequisites and select an existing image and shared resources, or create supported resources inline. | [Host Pool Deployment](docs/hostpool-deployment.md) |
-| **Automated Host Pool** | Orchestrates Shared Services and a Commercial pooled host pool using Session Host Configuration, native Session Host Update, optional dynamic scaling, storage, security, and policy-managed guest capabilities | Use only for a pooled Azure Commercial host pool when Azure Virtual Desktop should own session-host creation, updates, scaling, and deletion, and the preview API dependency and asynchronous policy model are acceptable. For enterprise reuse, deploy prerequisite Shared Services independently; otherwise the orchestrator can create or adopt required resources. | [Automated Host Pool](deployments/automatedHostPools/README.md) |
-| **Add-Ons** | Independent deployments for alerts, standalone FSLogix storage, image validation, profile management, policies, additional hosts, image-driven replacement, run commands, and route/quota/key automation | Add only the capability the operating model requires. Deploy shared FSLogix storage before consuming host pools, and deploy Session Host Policy before hosts that should inherit its policy configuration. Other add-ons require the target host pool, VMs, storage, gallery image, monitoring data, or route table they operate on. | [Add-Ons](docs/add-ons.md) |
-
-### Cloud and Deployment-Method Boundaries
-
-| Capability | Support boundary |
-| --- | --- |
-| Core networking, shared services, image, and standard host-pool deployments | Azure Commercial, Government, Secret, and Top Secret, subject to resource-provider and regional availability |
-| Automated host pools | Azure Commercial only; pooled only; uses the preview `2025-11-01-preview` AVD API |
-| Entra Kerberos for cloud-only identities | Generally available in Azure Commercial and Azure US Government; group-scoped NTFS access and profile sharding require share-level RBAC that is limited to supported Commercial regions |
-| Template Spec portal forms and PowerShell / Azure CLI | Supported deployment paths in every cloud, including air-gapped clouds after required files are transferred |
-| Blue Button portal links | Azure Commercial and Azure Government only; unavailable in Secret and Top Secret |
-| Components that retrieve public service data at runtime | Require a reachable approved endpoint; they are not automatically usable in a disconnected cloud |
+**[Get Started](docs/quick-start.md)** | **[Explore Features](docs/features.md)** | **[Documentation](docs/README.md)**
 
 ---
 
-## Quick Start
+## Why FederalAVD?
 
-Ready to deploy? The **[Quick Start Guide](docs/quick-start.md)** walks you through the complete deployment process with decision trees, prerequisites, and step-by-step instructions.
+Deploying AVD involves more than creating virtual machines. Networking, identity, images, profile storage, security, and ongoing maintenance must work together.
 
-**New to FederalAVD?** → **[Start with the self-contained PoC](docs/quick-start.md#poc-fast-path)** (standalone NAT-backed VNet + marketplace image, no CMK) | **[Top 5 first-deployment mistakes](docs/troubleshooting.md#top-5-first-deployment-mistakes)**
+FederalAVD helps you:
 
-[Get Started](docs/quick-start.md) — choose your path (PoC · custom images · enterprise CMK), review prerequisites, and follow step-by-step instructions. The guide identifies which deployment methods are available in each cloud.
+- **Deploy consistently** using reusable Azure infrastructure templates.
+- **Start small or scale up** from a disposable proof of concept to enterprise deployments.
+- **Customize Windows images** with applications, updates, security configuration, and optimizations.
+- **Implement security controls** including private networking, encryption, and managed identities.
+- **Simplify operations** with automated session host replacement, monitoring, and maintenance.
+- **Support sovereign clouds** with deployment methods designed for restricted environments.
 
----
-
-## Capability Summary
-
-### Host Pools and Session Hosts
-
-FederalAVD provides two separate host-pool deployments. Both create the AVD control plane and can
-integrate profile storage and monitoring, but they have different VM ownership boundaries:
-
-| Capability | Standard host pool | Automated host pool |
-| --- | --- | --- |
-| Pool types | Pooled and personal | Pooled only |
-| VM lifecycle owner | Customer, FederalAVD tooling, or Session Host Replacer | Azure Virtual Desktop |
-| Cloud availability | Commercial, Government, Secret, and Top Secret | Commercial only |
-| Image source | Marketplace or Compute Gallery | Marketplace or Compute Gallery |
-| Capacity management | Fixed host count or scaling plans that start and stop existing VMs | Fixed count, power management, or dynamic create/delete/power-manage scaling |
-| Image update | Customer replacement workflow or Session Host Replacer | Native Session Host Update |
-| Additional VM deployment | Session Hosts add-on | Change Session Host Configuration or managed instance count |
-| Pool conversion | Not supported; deploy and migrate to a new host pool | Not supported; deploy and migrate to a new host pool |
-
-See [Choose a Host Pool Management Approach](docs/host-pool-management.md) before deployment.
-
-### Images and Application Delivery
-
-- Image Management can host artifact ZIPs even when no custom image is built.
-- Image Build can install FSLogix, Microsoft 365 Apps, OneDrive, Teams, Windows updates, and custom
-  artifact packages; remove selected AppX packages; apply VDI optimization; and capture replicated
-  Compute Gallery image versions.
-- Customer example artifacts include optional configuration and application patterns. Examples,
-  including STIG content, are not applied unless copied into the customer area and selected.
-- `Publish-VMApplications.ps1` can publish eligible artifact ZIPs as independently versioned Azure
-  Compute Gallery VM Applications. Uploading an artifact does not publish or assign it.
-- Standard hosts can receive provisioning customizations or externally managed software. Automated
-  hosts can use ordered policy-managed VM Applications and the configuration mechanisms documented
-  for Session Host Configuration.
-
-See [Artifacts](docs/artifacts-guide.md), [Image Build](docs/image-build.md), and
-[VM Applications](docs/vm-applications.md).
-
-### Identity, Profiles, and Data Protection
-
-- Five session-host identity choices: Active Directory Domain Services, Microsoft Entra Domain
-  Services, Entra Kerberos hybrid, Entra Kerberos cloud-only, and Entra ID with FSLogix storage keys.
-- Azure Files supports every identity choice. Azure NetApp Files support depends on the selected
-  domain-backed architecture; review the compatibility matrix before selection.
-- FSLogix Profile, Profile plus Office, and Cloud Cache container patterns, with Azure Files
-  sharding and group-scoped permissions where supported.
-- Profile storage can be created with a host pool, reused as an existing resource, or deployed
-  first with the standalone FSLogix Storage add-on for sharing across host pools.
-- Optional Azure Files backup registration uses an existing Recovery Services vault and policy;
-  AVD Shared Services can deploy the shared vault and policy. Personal-host VM backup is configured
-  separately by the standard host-pool path.
-- Optional platform-managed or customer-managed encryption, private endpoints, storage firewall
-  rules, and managed-disk network isolation are available where the selected service supports them.
-
-### Monitoring, Governance, and Operations
-
-- Log Analytics, AVD diagnostic settings, Azure Monitor Agent, Data Collection Rules, and optional
-  Data Collection Endpoints support AVD Insights monitoring.
-- The AVD Alerts add-on deploys host-pool, session-host, connection, FSLogix, VM, storage, NetApp,
-  and Service Health alert rules against existing monitoring and notification resources.
-- Session Host Policy can independently apply ordered VM Applications, Azure Monitor Agent and DCR
-  associations, Guest Attestation, and managed-disk isolation to a dedicated VM resource group.
-- Naming convention controls, resource tags, multi-subscription control-plane/monitoring placement,
-  custom RBAC guidance, compliance mappings, and air-gapped transfer guidance support enterprise
-  operations without claiming that every control is enabled by default.
+FederalAVD combines supported Azure services with open-source deployment and operational automation maintained through this repository.
 
 ---
 
-## Add-Ons
+## What Can You Build?
 
-Optional add-ons are independent deployments. Their prerequisites and compatibility boundaries vary:
+FederalAVD provides modular capabilities. Use what you need without deploying unnecessary components.
 
-| Add-On | Purpose | Compatibility / prerequisite | Documentation |
-| --- | --- | --- | --- |
-| 🚨 **AVD Alerts** | Deploys Azure Monitor scheduled-query, metric, and Service Health alerts for AVD, VMs, Azure Files, and Azure NetApp Files | Requires an existing Log Analytics workspace with required data and a global Action Group | [AVD Alerts](docs/avd-alerts.md) |
-| 📁 **FSLogix Storage** | Provisions Azure Files or Azure NetApp Files profile storage independently of a host-pool deployment | Use before consuming host pools when storage is shared; selected CMK, monitoring, and backup services must already exist | [FSLogix Storage](deployments/add-ons/fslogixStorage/README.md) |
-| 🔄 **Session Host Replacer** | Detects new gallery image versions and performs controlled drain-and-replace operations | Standard-management host pools only; not compatible with automated host pools | [Session Host Replacer](docs/session-host-replacer.md) |
-| 📊 **Storage Quota Manager** | Monitors and automatically increases Azure Files Premium share quotas before exhaustion | Targets all eligible shares in the selected storage resource group | [Storage Quota Manager](docs/storage-quota-manager.md) |
-| 🌐 **M365 Route Table Updater** | Reconciles Microsoft 365 service IP prefixes into an Azure route table for force-tunnel bypass | Requires runtime access to the Microsoft 365 endpoint service and an existing route table | [M365 Route Table Updater](docs/m365-route-table-updater.md) |
-| 🖥️ **Additional Session Hosts** | Adds VMs to an existing host pool without redeploying its control plane; also supplies the replacer's VM template | Standard-management host pools only | [Session Hosts](deployments/add-ons/sessionHosts/README.md) |
-| 📋 **Session Host Policy** | Applies ordered VM Applications, AVD Insights monitoring, Guest Attestation, and managed-disk isolation policies | Targets a dedicated VM resource group; capability availability must be verified in Secret and Top Secret | [Session Host Policy](deployments/add-ons/sessionHostPolicy/README.md) |
-| 📝 **Run Commands on VMs** | Executes inline, URI-hosted, or artifact-storage PowerShell on selected VMs | Resource-group scoped; use only where the VM lifecycle owner permits out-of-band configuration | [Run Commands](deployments/add-ons/runCommandsOnVms/README.md) |
-| 🔑 **Update FSLogix Storage Key** | Updates the selected storage account key in Windows Credential Manager on session hosts | For FSLogix storage-key authentication; requires VM and storage key permissions | [Update Storage Key](deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) |
+| Capability | What It Does |
+| :-- | :-- |
+| **AVD Deployment** | Deploy pooled or personal host pools, session hosts, and workspaces. |
+| **Networking** | Create VNets, subnets, routing, and private connectivity. |
+| **Image Management** | Build and publish customized Windows images to Azure Compute Gallery. |
+| **Applications** | Install software and apply configuration during image builds or deployment. |
+| **FSLogix** | Deploy Azure Files profile storage and supported resiliency options. |
+| **Security** | Configure encryption, private endpoints, and identity integration. |
+| **Operations** | Automate monitoring, image maintenance, and session host replacement. |
 
-### Operational Scripts
-
-| Tool | Purpose | Documentation |
-| --- | --- | --- |
-| `New-TemplateSpecs.ps1` | Publish guided portal forms for selected core deployments and add-ons as Azure Template Specs | [Quick Start](docs/quick-start.md#1-publish-the-core-template-specs) |
-| `Deploy-ImageManagement.ps1` | Deploy Image Management from a parameter file and optionally update artifact packages | [Automation](docs/automation-guide.md#step-2-deploy-image-management) |
-| `Update-ImageArtifacts.ps1` | Merge customer artifact definitions, download or use pre-staged payloads, package artifacts, and upload them to Image Management storage | [Update Image Artifacts](docs/update-image-artifacts.md) |
-| `Publish-VMApplications.ps1` | Publish selected artifact ZIPs as immutable Compute Gallery VM Application versions | [VM Applications](docs/vm-applications.md) |
-| `Invoke-ImageBuilds.ps1` | Submit repeatable image builds from parameter files | [Automation](docs/automation-guide.md) |
-| `Set-SessionHostMaintenanceMode.ps1` | Apply or remove AVD drain mode and a scaling-plan exclusion tag for a numeric host range | [Manual Image Replacement](docs/automation-guide.md#manual-approach-set-sessionhostmaintenancemodeps1) |
+[Explore All Capabilities](docs/features.md)
 
 ---
 
-## Zero Trust Security
+## Get Started
 
-This solution provides controls that can be selected to align a deployment with
-[Microsoft's Zero Trust principles for Azure Virtual Desktop](https://learn.microsoft.com/security/zero-trust/azure-infrastructure-avd).
-The controls are conditional: deploying FederalAVD does not by itself satisfy an organization's
-complete security or compliance baseline.
+**New to FederalAVD? Choose the path that matches your goal.**
 
-### Security Controls
+### 1. Try FederalAVD
 
-| Layer | Capability |
-| --- | --- |
-| **🌐 Network** | Session hosts without public IPs; optional private endpoints, firewalls, NSGs, routing, and private DNS |
-| **🔐 Identity** | Managed identities for service access; multiple supported session-host and FSLogix identity models; Key Vault-backed deployment credentials |
-| **📁 Data** | Azure platform encryption plus optional CMK, private storage connectivity, disk network isolation, and backup integration |
-| **🎯 Access** | Scoped RBAC assignments, application-group assignments, and optional session-host Azure Policy controls |
-| **📊 Monitoring** | Optional centralized diagnostics and performance collection, plus separately deployed operational alerts |
-| **⚙️ Configuration** | Repeatable Bicep deployments, artifact-based customization, image-managed fleet patterns, and policy-managed guest capabilities |
+**Best for:** First-time users exploring the solution.
 
-FederalAVD's AVD Insights configuration does not collect the Windows Security event log. Deploy a
-supplemental DCR or SIEM agent when audit requirements include Security events. See the
-[Compliance Control Mapping](docs/compliance.md#audit-and-accountability-au).
+Deploy a disposable AVD proof of concept with its own networking and a marketplace Windows image.
 
-- **[Secure Endpoint Architecture](docs/secure-endpoint-architecture.md)** - How endpoint definition,
-  control layers, lifecycle, AI service access, and evidence work together
-- **[Zero Trust Architecture Details](docs/features.md#zero-trust-architecture)** - Individual
-  security capabilities and deployment considerations
-- **[Compliance Control Mapping](docs/compliance.md)** - Control mappings, configuration
-  conditions, and assessment context
+- Experience the deployment process.
+- Explore the resulting AVD environment.
+- Validate the deployment and remove it when finished.
 
----
+This simplified deployment is intended for evaluation, not production.
 
-## 🌍 Identity Solutions
+**[Deploy Your First PoC](docs/quick-start.md#path-a--try-federalavd)**
 
-Support for multiple identity configurations to meet organizational requirements:
+### 2. Deploy into Your Existing Environment
 
-| Identity Solution | Description | Use Case |
-| --- | --- | --- |
-| **Active Directory Domain Services** | Traditional hybrid identity with AD domain join | Enterprise hybrid environments with on-premises AD |
-| **Entra Domain Services** | Managed domain services in Azure | Cloud-focused without on-premises AD infrastructure |
-| **Entra Kerberos (Hybrid)** | Entra ID-joined hosts with AD user accounts | Modernizing while maintaining AD user accounts |
-| **Entra Kerberos (Cloud-Only)** | Entra-joined hosts and Entra-only users with Azure Files Kerberos | Commercial and Azure US Government; no AD DS dependency; advanced group access is region-limited |
-| **Entra ID with Storage Keys** | Entra-joined hosts with FSLogix Azure Files credentials stored per host | Cloud-native deployments that do not use Kerberos; rotate keys operationally |
+**Best for:** Administrators with an existing Azure landing zone.
 
-**[Identity Solutions Details](docs/features.md#identity-solutions)**
+Deploy AVD using approved networking, identity infrastructure, and shared services.
 
----
+- Reuse existing infrastructure where supported.
+- Start with a marketplace or existing custom image.
+- Configure profile storage, security, and monitoring.
+- Add capabilities as your requirements evolve.
 
-## 📚 Documentation
+**[Start an Enterprise Deployment](docs/quick-start.md#path-b--deploy-into-existing-infrastructure)**
 
-### Getting Started
+### 3. Build a Production Solution
 
-- 📖 [Quick Start Guide](docs/quick-start.md) - Step-by-step deployment instructions with path selection (PoC / custom software / enterprise CMK)
-- 🤖 [End-to-End Automation Guide](docs/automation-guide.md) - Chaining steps together and passing outputs
-- 🛡️ [Secure Endpoint Architecture](docs/secure-endpoint-architecture.md) - Conceptual security and lifecycle operating model
-- 🏗️ [Design](docs/design.md) - Architecture and resource organization
-- ⚙️ [Parameters Reference](docs/parameters.md) - Per-solution parameter documentation index
+**Best for:** Architects and administrators with advanced requirements.
 
-### Deployment Guides
+Build an AVD environment with custom images, shared infrastructure, encryption, private connectivity, and operational automation.
 
-- 🌐 [Networking](deployments/networking/README.md) - Deploy VNets, subnets, routing, NSGs, and private DNS
-- 🔒 [AVD Shared Services](deployments/sharedServices/README.md) - Own the AVD workspace, feed/global Private Link, Key Vault, monitoring, and shared FSLogix backup resources
-- 📦 [Image Management](deployments/imageManagement/README.md) - Deploy gallery, artifact, logging, identity, and image-build resources
-- 🏢 [Host Pool Deployment](docs/hostpool-deployment.md) - Deploy AVD host pools
-- ⚙️ [Automated Host Pool](deployments/automatedHostPools/README.md) - Deploy Commercial pooled host pools managed by AVD
-- 🎨 [Image Build Guide](docs/image-build.md) - Build custom images
-- 📦 [Artifacts & Image Management](docs/artifacts-guide.md) - Software artifact system
-- 🔧 [Update-ImageArtifacts Script](docs/update-image-artifacts.md) - Script usage guide
+- Customize and maintain Windows images.
+- Configure shared resources and profile resiliency.
+- Implement required security controls.
+- Automate session host lifecycle operations.
 
-### Advanced Topics
-
-- ✨ [Features](docs/features.md) - Detailed feature descriptions
-- 🚫 [Limitations](docs/limitations.md) - Known limitations and workarounds
-- 🔧 [Troubleshooting](docs/troubleshooting.md) - Common issues and solutions
-- 🔐 [Entra Kerberos Setup](docs/entra-kerberos-cloud-only.md) - Kerberos configuration
-- 🌐 [Air-Gapped Clouds](docs/air-gapped-clouds.md) - Secret/Top Secret deployment
-
-### Add-Ons
-
-- 📚 [Complete Add-On Catalog](docs/add-ons.md)
-- 🚨 [AVD Alerts](docs/avd-alerts.md)
-- 📁 [FSLogix Storage](deployments/add-ons/fslogixStorage/README.md)
-- 🔄 [Session Host Replacer](docs/session-host-replacer.md)
-- 📊 [Storage Quota Manager](docs/storage-quota-manager.md)
-- 🌐 [M365 Route Table Updater](docs/m365-route-table-updater.md)
-- 🖥️ [Additional Session Hosts](deployments/add-ons/sessionHosts/README.md)
-- 📋 [Session Host Policy](deployments/add-ons/sessionHostPolicy/README.md)
-- 📝 [Run Commands on VMs](deployments/add-ons/runCommandsOnVms/README.md)
-- 🔑 [Update FSLogix Storage Key](deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md)
+**[Plan a Production Deployment](docs/quick-start.md#path-c--build-a-production-environment)** | **[Architecture & Design](docs/design.md)** | **[Security & Compliance](docs/compliance.md)**
 
 ---
 
-## 🤝 Contributing
+## How FederalAVD Works
 
-Start with the [contributor guide](CONTRIBUTING.md) for development setup, working
-with Copilot, task-specific workflows, validation, and pull request expectations.
+FederalAVD uses **Azure Resource Manager, Bicep, PowerShell, and Azure Template Specs** to deploy and configure infrastructure.
 
-This project welcomes contributions and suggestions. Most contributions require you to agree to a Contributor License Agreement (CLA) declaring that you have the right to, and actually do, grant us the rights to use your contribution.
+For most first-time deployments, the recommended approach is to publish Template Specs and use their guided Azure portal forms.
 
-When you submit a pull request, a CLA bot will automatically determine whether you need to provide a CLA and decorate the PR appropriately. Simply follow the instructions provided by the bot.
+### Typical Deployment Process
 
-This project has adopted the [Microsoft Open Source Code of Conduct](https://opensource.microsoft.com/codeofconduct/). For more information see the [Code of Conduct FAQ](https://opensource.microsoft.com/codeofconduct/faq/) or contact [opencode@microsoft.com](mailto:opencode@microsoft.com) with questions or comments.
+1. **Prepare** — Identify your subscription, region, networking, identity, and permissions.
+2. **Choose** — Select a proof of concept or full host pool deployment.
+3. **Configure** — Use the Azure portal form to select infrastructure and security options.
+4. **Deploy** — Azure provisions the selected resources.
+5. **Validate** — Verify the environment and add operational capabilities as needed.
+
+**Already have networking and a suitable image?** You can often begin directly with a full host pool deployment.
+
+**Need custom images?** Deploy Image Management, upload artifacts, build your image, and use it in your host pool.
+
+[View the Deployment Guide](docs/quick-start.md)
 
 ---
 
-## 📄 License
+## Host Pool Management Options
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+FederalAVD supports two distinct approaches.
+
+| | Standard Host Pool | Automated Host Pool |
+| --- | :-- | :-- |
+| **Host types** | Pooled and personal | Pooled only |
+| **VM lifecycle** | Directly managed | Managed by AVD |
+| **Image updates** | Customer workflow or Session Host Replacer | Native Session Host Update |
+| **Cloud support** | Commercial and supported Government clouds | Commercial only |
+| **Considerations** | Greater VM lifecycle control | Requires preview AVD capabilities |
+
+Automated host pools use a different AVD management model, not simply additional automation.
+
+[Compare Host Pool Management Options](docs/host-pool-management.md)
 
 ---
 
-## ™️ Trademarks
+## Azure Cloud Support
 
-This project may contain trademarks or logos for projects, products, or services. Authorized use of Microsoft trademarks or logos is subject to and must follow [Microsoft's Trademark & Brand Guidelines](https://www.microsoft.com/legal/intellectualproperty/trademarks/usage/general). Use of Microsoft trademarks or logos in modified versions of this project must not cause confusion or imply Microsoft sponsorship. Any use of third-party trademarks or logos are subject to those third-party's policies.
+FederalAVD is designed to support deployments across:
+
+- **Azure Commercial**
+- **Azure Government**
+- **Azure Government Secret**
+- **Azure Government Top Secret**
+
+Core deployment capabilities support these environments, subject to regional availability and service dependencies.
+
+Some capabilities have additional restrictions. For example, automated host pools currently require Azure Commercial and a preview API.
+
+Disconnected environments may require approved artifact-transfer procedures and locally published Template Specs.
+
+[Air-Gapped Cloud Guide](docs/air-gapped-clouds.md) | [Known Limitations](docs/limitations.md)
+
+---
+
+## Documentation
+
+| I Want To... | Start Here |
+| :-- | :-- |
+| Deploy my first environment | [Quick Start](docs/quick-start.md) |
+| Understand the architecture | [Architecture & Design](docs/design.md) |
+| Deploy a host pool | [Host Pool Deployment](docs/hostpool-deployment.md) |
+| Build custom Windows images | [Image Build](docs/image-build.md) |
+| Manage applications and artifacts | [Artifacts Guide](docs/artifacts-guide.md) |
+| Automate ongoing operations | [Add-Ons](docs/add-ons.md) |
+| Configure security and compliance | [Compliance](docs/compliance.md) |
+| Troubleshoot deployment issues | [Troubleshooting](docs/troubleshooting.md) |
+
+**[Browse All Documentation](docs/README.md)**
+
+---
+
+## Need Help?
+
+FederalAVD includes repository context for GitHub Copilot.
+
+Open the repository in a Copilot-enabled development environment and ask:
+
+- "How do I get started with FederalAVD?"
+- "What do I need to deploy an AVD host pool?"
+- "How do I create a custom Windows image?"
+- "Which deployment components can reuse my existing infrastructure?"
+
+See [Support](SUPPORT.md) for help. For bugs and feature requests, search existing [GitHub Issues](https://github.com/Azure/FederalAVD/issues) before opening a new issue.
+
+---
+
+## Project Information
+
+FederalAVD is a Microsoft CSA-developed, open-source project distributed under the [MIT License](LICENSE).
+
+The solution uses supported Azure services, but its custom automation is maintained through this GitHub project and is not a separately supported Microsoft product.
+
+Deploying FederalAVD does not automatically establish regulatory compliance. Organizations must validate configurations against their applicable requirements.

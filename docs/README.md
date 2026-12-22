@@ -1,85 +1,108 @@
 ﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
-# Documentation Index
+# FederalAVD Documentation
 
-Use the nav bar above for the primary workflow pages. This index organizes all documentation by topic and audience.
-
----
-
-## Getting Started
-
-| Page | Description |
-| --- | --- |
-| [Quick Start Guide](quick-start.md) | Start here to choose standard or automated host-pool management, select only the required deployment steps, and complete a first deployment. New to FederalAVD? See the [PoC callout in Step 4](quick-start.md#step-4-deploy-host-pool). [Top 5 first-deployment mistakes](troubleshooting.md#top-5-first-deployment-mistakes). |
-| [Choose a Host Pool Management Approach](host-pool-management.md) | Decision guide for standard versus automated host pools, including lifecycle ownership, cloud and workload support, autoscale, image updates, and where Session Host Replacer fits. |
-| [Secure Endpoint Architecture](secure-endpoint-architecture.md) | Conceptual security and lifecycle operating model that connects endpoint definition, control layers, AI service access, shared responsibility, evidence, and controlled host replacement. |
-| [Design](design.md) | Architecture overview — resource organization, naming conventions, resource group layout, and CAF alignment. |
-| [Features](features.md) | Capability overview — Zero Trust architecture, multi-subscription support, encryption options, and key solution characteristics. Intro to federal ZT mandates. |
-| [Solution Limitations](limitations.md) | Known constraints and unsupported scenarios — identity solution limitations, feature gaps, and workarounds. Read before designing a deployment. |
-| [Naming Convention](naming-convention.md) | How FederalAVD names resources — CAF default, `namingConvention` parameter, eight naming segments, cross-solution alignment, and examples. |
+Find the right guide by what you are trying to do. **New to FederalAVD? Start with the three steps below**, then return here only when you need more depth.
 
 ---
 
-## Deployment Guides
+## Start here
 
-| Page | Description |
-| --- | --- |
-| [Host Pool Deployment Guide](hostpool-deployment.md) | Deploying standard-management AVD host pools — prerequisites, deployment methods, parameter walkthrough, post-deployment tasks, scaling, and add-ons. |
-| [Automated Host Pool Deployment](../deployments/automatedHostPools/README.md) | Deploying pooled Commercial host pools where Azure Virtual Desktop manages session-host creation, updates, scaling, and deletion. |
-| [Custom Image Build Guide](image-build.md) | Building custom session host images with Azure Image Builder — prerequisites, build process, deployment methods, and monitoring. |
-| [Artifacts and Image Management Guide](artifacts-guide.md) | Artifact packaging and image management infrastructure — how artifacts are uploaded, referenced, and executed in image builds and session host deployments. |
-| [Update-ImageArtifacts.ps1 Script Guide](update-image-artifacts.md) | Reference for the script that downloads, packages, and uploads software artifacts to the artifacts storage account. Covers all download methods including winget, GitHub Releases, and UWP/MSIX preserve-layout. |
-| [Publish Artifact Packages as VM Applications](vm-applications.md) | Explicitly publish selected artifact ZIPs as managed-identity-backed Azure Compute Gallery VM Applications and emit IDs ready for host-pool assignment. |
-| [End-to-End Automation Guide](automation-guide.md) | CI/CD pipeline patterns for automating the full deployment and image refresh lifecycle. |
+| Step | Read | Why |
+| :-: | :-- | :-- |
+| **1** | [Quick Start](quick-start.md) | Choose a path, publish the guided forms, deploy, and validate. |
+| **2** | [Choose a Host Pool Management Approach](host-pool-management.md) | Decide between standard and automated host pools before your first full deployment. |
+| **3** | [Solution Limitations](limitations.md) | Check known constraints and cloud differences before you design. |
 
----
+**Just want to see it work?** [Path A — Try FederalAVD](quick-start.md#path-a--try-federalavd) deploys a disposable proof of concept.
 
-## Security and Compliance
-
-| Page | Description |
-| --- | --- |
-| [Compliance Control Mapping](compliance.md) | ISSO/AO authorization reference — control-by-control mapping to NIST SP 800-53 / FedRAMP High, DoD SRG IL4/IL5, CMMC 2.0, HIPAA, CJIS, StateRAMP, IRS P1075, ISO 27001, and federal Zero Trust mandates (OMB M-22-09, CISA ZTMM). |
-| [Custom RBAC Roles](custom-roles.md) | Least-privilege custom role definitions for each deployment operator (imageManagement, imageBuild, hostpool). Use when built-in roles are too broad. |
-| [Grant Graph API Permissions](grant-graph-perms.md) | How to grant Microsoft Graph API permissions to the managed identity used by automation. Required for certain Entra ID operations. |
-| [Air-Gapped Cloud Considerations](air-gapped-clouds.md) | Beginner path and authoritative deployment checklist for Azure Secret and Azure Top Secret, including marketplace versus custom images, private DNS deployment, endpoint validation, and artifact transfer. |
+**Something failed?** See [Common first-deployment mistakes](quick-start.md#common-first-deployment-mistakes) and [Troubleshooting](troubleshooting.md).
 
 ---
 
-## Identity and Storage Configuration
+## Find a guide by goal
 
-| Page | Description |
-| --- | --- |
-| [Entra Kerberos for Azure Files (Cloud-Only)](entra-kerberos-cloud-only.md) | Configuring Entra ID Kerberos authentication for FSLogix Azure Files storage with cloud-only (non-domain-joined) identities. |
-| [Entra Kerberos for Azure Files (Hybrid)](entra-kerberos-hybrid.md) | Configuring Entra ID Kerberos authentication for FSLogix Azure Files storage in hybrid (domain-joined) environments. |
-
----
-
-## Add-Ons
-
-| Page | Description |
-| --- | --- |
-| [**Add-Ons Overview**](add-ons.md) | Index of all available add-ons with selection guidance, Zero Trust alignment summary, and deployment methods. Start here. |
-| [AVD Alerts](avd-alerts.md) | 40 Azure Monitor alert rules covering host pool capacity, session host health, FSLogix profiles, VM performance, storage, and Service Health. |
-| [Session Host Replacer](session-host-replacer.md) | Automated Azure Function that drains and replaces session hosts in standard-management pools when a new gallery image version is published. |
-| [Storage Quota Manager](storage-quota-manager.md) | Timer-triggered Function App using SHR's shared infrastructure to adjust supported Azure Files SMB share capacity quotas. |
-| [M365 Route Table Updater](m365-route-table-updater.md) | Automated Azure Automation runbook that keeps an Azure Route Table current with M365 IP ranges. For force-tunneled environments. |
+| I want to... | Go to |
+| :-- | :-- |
+| Understand what FederalAVD can do | [Features](features.md) · [Design](design.md) |
+| Deploy my first environment | [Quick Start](quick-start.md) |
+| Deploy into my existing landing zone | [Path B](quick-start.md#path-b--deploy-into-existing-infrastructure) · [Host Pool Deployment](hostpool-deployment.md) |
+| Plan a production environment | [Path C](quick-start.md#path-c--build-a-production-environment) · [Design](design.md) · [BCDR](bcdr.md) |
+| Build a custom Windows image | [Image Build](image-build.md) · [Artifacts](artifacts-guide.md) |
+| Add applications to images or hosts | [Artifacts](artifacts-guide.md) · [VM Applications](vm-applications.md) |
+| Meet security and compliance requirements | [Compliance](compliance.md) · [Secure Endpoint Architecture](secure-endpoint-architecture.md) |
+| Deploy in Azure Secret or Top Secret | [Air-Gapped Cloud Considerations](air-gapped-clouds.md) |
+| Automate ongoing operations | [Add-Ons](add-ons.md) · [Session Host Replacer](session-host-replacer.md) |
+| Look up a parameter | [Parameters Reference](parameters.md) |
 
 ---
 
-## Operations and Cost Management
+## Plan
 
-| Page | Description |
-| --- | --- |
-| [Monthly Image Operations (Air-Gapped)](monthly-image-operations.md) | Operator runbook: low-to-high transfer, artifact refresh, image builds, pilot validation, approval-gated SHR production rollout, visual workflows, and troubleshooting. |
-| [BCDR — Business Continuity & Disaster Recovery](bcdr.md) | Availability zones, cross-region replication, FSLogix Cloud Cache, image gallery replication, VM backup, session host replacer rollback, and RTO/RPO reference. |
-| [Chargeback for Shared Resources](chargeback-shared-resources.md) | Cost attribution strategies for shared infrastructure (RSV, storage, networking) using existing deployment tags — no code changes required. |
+| Guide | Use it to... |
+| :-- | :-- |
+| [Features](features.md) | See capabilities, encryption options, multi-subscription support, and Zero Trust alignment. |
+| [Design](design.md) | Understand resource organization, resource group layout, and CAF alignment. |
+| [Choose a Host Pool Management Approach](host-pool-management.md) | Compare standard and automated host pools: lifecycle ownership, cloud support, scaling, and image updates. |
+| [Secure Endpoint Architecture](secure-endpoint-architecture.md) | Understand the security and lifecycle operating model behind the solution. |
+| [Solution Limitations](limitations.md) | Review unsupported scenarios, feature gaps, and workarounds. |
+| [Naming Convention](naming-convention.md) | Customize how deployed resources are named. |
 
----
+## Deploy
+
+| Guide | Use it to... |
+| :-- | :-- |
+| [Quick Start](quick-start.md) | Complete a first deployment using guided Azure portal forms. |
+| [Host Pool Deployment](hostpool-deployment.md) | Walk through standard host pool parameters, post-deployment tasks, and scaling. |
+| [Automated Host Pool Deployment](../deployments/automatedHostPools/README.md) | Deploy pooled host pools where AVD manages session hosts (Azure Commercial only, preview). |
+| [End-to-End Automation](automation-guide.md) | Automate deployments and image refreshes with CI/CD pipelines. |
+
+## Build images and applications
+
+| Guide | Use it to... |
+| :-- | :-- |
+| [Custom Image Build](image-build.md) | Build session host images with FederalAVD's Run Command–based builder (no Azure Image Builder required). |
+| [Artifacts and Image Management](artifacts-guide.md) | Package, upload, and run software and configuration artifacts. |
+| [Update-ImageArtifacts.ps1](update-image-artifacts.md) | Download, package, and upload artifacts to the artifacts storage account. |
+| [VM Applications](vm-applications.md) | Publish artifact packages as Azure Compute Gallery VM Applications. |
+
+## Secure and configure identity
+
+| Guide | Use it to... |
+| :-- | :-- |
+| [Compliance Control Mapping](compliance.md) | Map configurations to NIST 800-53, FedRAMP High, DoD SRG, CMMC, and other frameworks. |
+| [Custom RBAC Roles](custom-roles.md) | Grant least-privilege permissions to deployment operators. |
+| [Grant Graph API Permissions](grant-graph-perms.md) | Grant Microsoft Graph permissions to automation managed identities. |
+| [Entra Kerberos (Cloud-Only)](entra-kerberos-cloud-only.md) | Configure FSLogix Azure Files authentication for cloud-only identities. |
+| [Entra Kerberos (Hybrid)](entra-kerberos-hybrid.md) | Configure FSLogix Azure Files authentication for hybrid identities. |
+
+## Operate
+
+| Guide | Use it to... |
+| :-- | :-- |
+| [Add-Ons Overview](add-ons.md) | Choose operational add-ons. **Start here for operations.** |
+| [Session Host Replacer](session-host-replacer.md) | Drain and replace standard pooled hosts when a new image version is published. |
+| [AVD Alerts](avd-alerts.md) | Deploy Azure Monitor alerts for capacity, host health, FSLogix, and storage. |
+| [Storage Quota Manager](storage-quota-manager.md) | Adjust Azure Files share quotas automatically. |
+| [M365 Route Table Updater](m365-route-table-updater.md) | Keep route tables current with Microsoft 365 IP ranges in force-tunneled networks. |
+| [BCDR](bcdr.md) | Plan availability zones, replication, backup, and recovery. |
+| [Chargeback for Shared Resources](chargeback-shared-resources.md) | Attribute shared infrastructure costs using deployment tags. |
+
+## Azure Government Secret and Top Secret
+
+| Guide | Use it to... |
+| :-- | :-- |
+| [Air-Gapped Cloud Considerations](air-gapped-clouds.md) | Follow the first-deployment checklist, artifact transfer process, and private DNS guidance. **Start here.** |
+| [Monthly Image Operations](monthly-image-operations.md) | Run the monthly transfer, build, pilot, and rollout process. |
 
 ## Reference
 
-| Page | Description |
-| --- | --- |
-| [Parameters Reference](parameters.md) | Parameter documentation for all deployment templates — hostpool, imageBuild, imageManagement, sharedServices, networking — with compliance quick-reference. |
-| [Naming Convention](naming-convention.md) | Full naming convention reference — `namingConvention` parameter schema, CAF default patterns, RT-first/RT-last, segment descriptions, and aligned cross-solution examples. |
-| [Troubleshooting](troubleshooting.md) | Common deployment errors and fixes — role assignment failures, image build issues, FSLogix authentication errors, and more. |
+| Guide | Use it to... |
+| :-- | :-- |
+| [Parameters Reference](parameters.md) | Look up parameters for every deployment template. |
+| [Naming Convention](naming-convention.md) | See the full `namingConvention` schema and examples. |
+| [Troubleshooting](troubleshooting.md) | Fix common deployment, image build, and FSLogix errors. |
+
+---
+
+**Need help?** See [Support](../SUPPORT.md), or search [GitHub Issues](https://github.com/Azure/FederalAVD/issues) before opening a new issue.
