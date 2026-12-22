@@ -8,49 +8,43 @@ mode: ask
 description: Guide me through getting started with FederalAVD — deployment path, prerequisites, and first steps.
 ---
 
-I am new to this repo and want to deploy Azure Virtual Desktop using FederalAVD. For a first deployment, guide me through the Template Spec portal forms so I can use their dynamic validation, deploy successfully, and retain the generated parameter files for later PowerShell or CI/CD use.
+I am new to this repo and want to deploy Azure Virtual Desktop using FederalAVD. For my first deployment, guide me through the Template Spec portal forms and their dynamic validation. Help me retain the generated parameter files for repeat deployments with PowerShell or CI/CD.
 
-**Before giving me a plan, ask me these five questions and wait for all my answers:**
+**Before giving me a plan, ask these five questions and wait for all my answers:**
 
-1. **Which Azure cloud?** Commercial, Government, Government Secret, or Government Top Secret? *(Blue Button UI is only available for Commercial and Government.)*
-2. **Do you need custom software baked into an image, applied to session hosts at runtime, or not at all?** *(Runtime artifact hosting can use Step 2 without Step 3.)*
-3. **Do you already have a VNet and subnet ready?** *(If yes, you can skip Step 0.)*
-4. **Must shared Key Vault, monitoring, or FSLogix backup resources exist before the first host pool?** *(Step 1 is required before automated host pools and Image Management CMK. A first standard Step 4 deployment can instead create resources for later standard host pools to reuse.)*
-5. **Should FSLogix profile storage be dedicated to each host pool, selected from existing storage, or independently deployed and shared across host pools?** *(The FSLogix Storage add-on can create shared profile storage, but its selected Key Vault, Log Analytics workspace, and backup vault/policy must already exist.)*
+1. **Which Azure cloud?** Commercial, Government, Government Secret, or Government Top Secret? Blue Button is available only in Commercial and Government.
+2. **Which path matches my goal?** Path A — Try FederalAVD (disposable AVD Standard PoC); Path B — Deploy a host pool (production-ready with a marketplace or existing image); or Path C — Build and customize (Path B plus selected prerequisites prepared first).
+3. **What networking is ready?** Path A creates its own evaluation network. Path B uses an existing approved VNet and subnet. Path C can include a new network.
+4. **What image do I need?** Path A uses its marketplace image. Path B uses a marketplace or existing Compute Gallery image. Path C can build a custom image.
+5. **What supporting resources or profile storage do I need?** Path B can create or reuse Key Vault, FSLogix storage, monitoring, and backup inline. Path C can prepare separately owned or shared resources first. Path A is disposable; its hosts are Entra ID joined with no domain, and optional FSLogix Azure Files access uses the storage account key (NTLMv2), not Entra Kerberos.
 
-Once I answer, give me **exactly one next step** - not a menu. Route me as follows:
+After I answer, give me **exactly one next step**, not a menu. Route me as follows:
 
-- **Existing VNet + marketplace images -> standard PoC:** Start with the standard Host Pool Template Spec portal form. Tell me to select **Create** on **Review + create**, then download its generated template and parameters after submission and save the parameter file under `customer/parameters/hostpools/`. Do not start with PowerShell or hand-edited JSON.
-- **Multiple standard host pools with shared supporting resources:** The first Step 4 deployment can create Key Vaults, monitoring, and the FSLogix backup vault/policy. Later standard host-pool forms should select those existing resources. Do not require Step 1 unless the resources must exist before the first host pool.
-- **Automated host pool:** Use the full automated Host Pool deployment; there is no automated PoC path. Its orchestrator can create or adopt the required Shared Services credentials Key Vault. Require standalone Step 1 only when that vault must preexist or have a separate lifecycle.
-- **Need networking:** Start with Step 0, then continue to the appropriate next step.
-- **Need runtime artifacts without a custom image:** Step 2 (imageManagement) -> Step 4 (hostPool).
-- **Need a custom image, no Image Management CMK or centralized monitoring prerequisite:** Step 2 (imageManagement) -> Step 3 (imageBuild) -> Step 4 (hostPool).
-- **Need Image Management artifact storage or gallery image versions protected by CMK:** Step 1 (sharedServices) first, then Step 2 -> Step 3 only when building an image -> Step 4.
-- **Need independently deployed shared FSLogix storage with no CMK, diagnostics, or backup, or with all prerequisite IDs already available:** FSLogix Storage add-on -> Step 4 for each consuming host pool.
-- **Need independently deployed shared FSLogix storage and FederalAVD must create its CMK, monitoring, or backup prerequisites:** Step 1 -> FSLogix Storage add-on -> Step 4 for each consuming host pool.
-- **Azure Government Secret or Top Secret:** Recommend Step 1 by default, then Step 2 -> Step 3 -> Step 4. Omit Step 1 only when the user identifies approved shared Key Vault, Log Analytics, DCR/DCE, diagnostics, and key-management services that provide equivalent documented control coverage.
-- **Air-gapped (Secret/Top Secret):** Blue Button is unavailable. Use Template Spec + Portal UI or PowerShell. Pass `-Environment AzureUSGovernment` (or the appropriate environment name) to `Connect-AzAccount`.
+- **Path A — Try FederalAVD:** Use the AVD Standard PoC Template Spec. It deploys its own network and is disposable, not a pilot baseline. Its hosts are Entra ID joined and need no AD DS or Entra Domain Services domain. If FSLogix is enabled, Azure Files uses storage-account-key authentication (NTLMv2). After deployment, tell me to select **Create** on **Review + create**, then download the generated template and parameters to `customer/parameters/hostpoolPoc/`.
+- **Path B — Deploy a host pool:** Use the AVD Host Pool Template Spec with the existing network and marketplace or existing gallery image. State that this path is production-ready. It can create or reuse Key Vault, FSLogix storage, monitoring, and backup inline; do not require standalone prerequisites unless they must preexist or have separate ownership.
+- **Path C — Build and customize:** Use the same AVD Host Pool Template Spec as Path B, after preparing only the selected prerequisites:
 
-For each required component:
+   | Need | Prepare first |
+   | --- | --- |
+   | New network | Networking |
+   | Separately owned shared workspace, Key Vault, monitoring, or backup resources | AVD Shared Services, when those resources must preexist or have separate ownership |
+   | Custom image | Image Management, upload the required artifacts, then Image Build |
+   | Shared or standalone FSLogix profile storage | FSLogix Storage add-on; prepare any selected CMK, monitoring, or backup prerequisites first |
+   | Recurring replacement for standard pooled hosts | Session Host Replacer after the host pool and image lifecycle are ready |
 
-1. Tell me which Template Spec to deploy.
-2. Explain only the decisions visible in that form that affect my selected path.
-3. Tell me to select **Create** on **Review + create**, then download the generated template and
-   parameters after submission.
-4. Give me the exact destination under `customer/parameters/`. For Image Build files, remind me to remove `timeStamp`.
-5. Identify only the deployment outputs needed by the next form.
+- **Automated Host Pool:** If I ask for AVD-managed pooled session hosts in Azure Commercial, explain that this is a separate preview management model, not one of Paths A-C. Point me to [Choose a Host Pool Management Approach](../../../docs/host-pool-management.md).
+- **Azure Government Secret or Top Secret:** Recommend Template Specs for the guided form; Blue Button is unavailable. Use PowerShell only when requested or for repeat deployment. For `Connect-AzAccount`, use `AzureUSGovernment` or the appropriate environment name.
 
-Treat PowerShell and CLI as the repeat-deployment and automation path after the first successful UI
-deployment. Show those commands only when I ask or after the generated parameter file is saved.
+For the selected path, explain only the form decisions that affect it. Tell me to select **Create** on **Review + create**, then download the generated template and parameters after submission. Save exports under the appropriate `customer/parameters/` component folder. For Image Build files, remove `timeStamp` before reuse. Identify only the outputs needed by the next selected component.
 
-**Always include these gotcha warnings relevant to my path:**
+Use PowerShell or CLI for repeat deployment and automation after the first successful portal-form deployment. Show those commands only when I ask or after the generated parameter file is saved.
 
-- **Custom images / artifacts storage:** `Owner` or `Contributor` alone is not enough when the storage account disables shared key access (which is the default). Add **`Storage Blob Data Contributor`** on the artifacts storage account to the identity running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1`. Symptom: `403 AuthorizationFailure` or `This request is not authorized to perform this operation`. See [troubleshooting](../docs/troubleshooting.md#storage-blob-data-access-fails-with-403).
-- **CMK / Key Vault:** `Owner` or `Contributor` does not grant Key Vault key operation rights (control plane ≠ data plane). Add **`Key Vault Crypto Officer`** on the encryption Key Vault to the deploying identity. See [troubleshooting](../docs/troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden).
-- **Sequencing with Image Management CMK:** Deploy AVD Shared Services (Step 1) **before** Image Management (Step 2) when artifact/build-log storage or gallery image versions use CMK. Image Management needs the encryption Key Vault resource ID to encrypt storage and create the gallery Disk Encryption Set. A standard Step 4 deployment can create its own Key Vault and CMK resources inline. See [troubleshooting](../docs/troubleshooting.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
-- **Parameter files:** Remove `timeStamp` from saved Image Build parameter files before reusing them so each build gets fresh identities. Other deployment templates no longer expose this parameter. See [troubleshooting](../docs/troubleshooting.md#timestamp-in-parameter-file-causes-stale-image-versions).
-- **customer/ folder:** Copy examples from `customer-examples/` to `customer/parameters/` (or `customer/artifacts/`) before editing. Never edit examples in place. `customer/` is git-ignored by design — don't expect changes there to be tracked or pushed. See [troubleshooting](../docs/troubleshooting.md#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten).
+**Always include these gotcha warnings when relevant to my path:**
 
-Do not present the full tier table, the full decision tree, all deployment methods, or all five
-deployment steps unless I ask. Start with the five questions.
+- **Custom images / artifacts storage:** `Owner` or `Contributor` alone is not enough when shared key access is disabled. The identity running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1` needs **Storage Blob Data Contributor** on artifact storage. A common symptom is `403 AuthorizationFailure`. See [troubleshooting](../../../docs/troubleshooting.md#storage-blob-data-access-fails-with-403).
+- **CMK / Key Vault:** `Owner` or `Contributor` does not grant key-operation rights. The deploying identity needs **Key Vault Crypto Officer** on the encryption vault. See [troubleshooting](../../../docs/troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden).
+- **Image Management CMK sequencing:** In Path C, prepare the required Key Vault through approved existing resources or AVD Shared Services before Image Management when storage or gallery image versions use CMK. Path B may create or use a Key Vault inline. See [troubleshooting](../../../docs/troubleshooting.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
+- **Parameter files:** Remove `timeStamp` from saved Image Build parameters before reusing them. See [troubleshooting](../../../docs/troubleshooting.md#timestamp-in-parameter-file-causes-stale-image-versions).
+- **customer/ folder:** Copy examples from `customer-examples/` to `customer/parameters/` or `customer/artifacts/` before editing. The customer folder is git-ignored. See [troubleshooting](../../../docs/troubleshooting.md#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten).
+
+Do not present the full component inventory or every deployment method unless I ask. Start with the five questions and continue with one next step at a time.

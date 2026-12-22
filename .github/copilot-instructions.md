@@ -29,7 +29,7 @@ Step 1 (optional): AVD Shared Services — Key Vaults (required before Image Man
                                      (optional, for diagnostic settings on Key Vaults, Image
                                      Management storage accounts, and host pool monitoring)
 Step 2 (optional): Image Management — Storage account, compute gallery, managed identity for artifacts
-Step 3 (optional): Image Build      — Azure Image Builder job that produces a custom image version
+Step 3 (optional): Image Build      — FederalAVD's VM Run Command-based process that produces a custom Compute Gallery image version
 Step 4 (required): Host Pool        — AVD host pool, session hosts, FSLogix storage, monitoring
 ```
 
