@@ -1193,7 +1193,7 @@ required runtimes still fail; no public fallback download is introduced for a fa
 "downloadLatestMicrosoftContent":  { "value": false }
 ```
 
-> **`vdiOptimizationRestrictInternet`** — set this to `true` in air-gapped image builds. It locks down update channels for M365, Teams, OneDrive, Edge, WebView2, and the Windows Store so these apps do not attempt to phone home after deployment.
+> **`vdiOptimizationAirGapped`** — set this to `true` in air-gapped image builds to apply the selected Windows settings that reduce outbound calls to Microsoft services. This is independent of `vdiOptimizationProfile`. To lock down software update channels for M365, Teams, OneDrive, Edge, WebView2, and the Windows Store, select `NonPersistent-Full` or `NonPersistent-UpdatesOnly` for `vdiOptimizationProfile`.
 
 📖 **Image build parameter reference:** [image-build.md — Built-in Microsoft content](image-build.md#image-build-parameters)
 
