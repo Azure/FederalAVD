@@ -10,7 +10,7 @@ Use the nav bar above for the primary workflow pages. This index organizes all d
 
 | Page | Description |
 | --- | --- |
-| [Quick Start Guide](quick-start.md) | Start here to choose standard or automated host-pool management, select only the required deployment steps, and complete a first deployment. New to FederalAVD? See the [PoC callout in Step 4](quick-start.md#step-4-deploy-host-pool). [Top 5 first-deployment mistakes](troubleshooting.md#top-5-first-deployment-mistakes). |
+| [Quick Start Guide](quick-start.md) | Start here. Choose a path (try, deploy into existing infrastructure, or build for production), publish the guided forms, deploy, and validate. [Path A — Try FederalAVD](quick-start.md#path-a--try-federalavd). [Common first-deployment mistakes](quick-start.md#common-first-deployment-mistakes). |
 | [Choose a Host Pool Management Approach](host-pool-management.md) | Decision guide for standard versus automated host pools, including lifecycle ownership, cloud and workload support, autoscale, image updates, and where Session Host Replacer fits. |
 | [Secure Endpoint Architecture](secure-endpoint-architecture.md) | Conceptual security and lifecycle operating model that connects endpoint definition, control layers, AI service access, shared responsibility, evidence, and controlled host replacement. |
 | [Design](design.md) | Architecture overview — resource organization, naming conventions, resource group layout, and CAF alignment. |

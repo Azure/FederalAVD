@@ -1,5 +1,7 @@
 ﻿# FederalAVD
 
+![FederalAVD secure, mission-ready virtual desktops banner](docs/images/federalavd-banner.jpg)
+
 ## Deploy, customize, secure, and operate Azure Virtual Desktop.
 
 **FederalAVD** is an open-source deployment and automation solution for Azure Virtual Desktop (AVD), designed for Azure Commercial and supported US Government clouds.
@@ -180,7 +182,7 @@ Open the repository in a Copilot-enabled development environment and ask:
 - "How do I create a custom Windows image?"
 - "Which deployment components can reuse my existing infrastructure?"
 
-For bugs and feature requests, search existing [GitHub Issues](https://github.com/Azure/FederalAVD/issues) before opening a new issue.
+See [Support](SUPPORT.md) for help. For bugs and feature requests, search existing [GitHub Issues](https://github.com/Azure/FederalAVD/issues) before opening a new issue.
 
 ---
 

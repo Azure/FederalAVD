@@ -463,8 +463,10 @@ inventories and parameter details for each step.
 
    Optionally publish `-createHostPoolPoc $true` for a disposable first-step validation. This
    publishes the **AVD Standard PoC** Template Spec inside the target cloud; it does not use Blue
-   Button or another public portal link. Use this option only when the target region exposes the
-   form's matching Office 365 marketplace image and the required AVD dependencies are available.
+   Button or another public portal link. Use this option only when the target region offers a
+   `MicrosoftWindowsDesktop` / `office-365` SKU starting with `win11`, containing `avd` and `m365`,
+   and excluding `entn` and `ltsc`, and the required AVD dependencies are available. The form
+   selects the first match in reverse name order; the Bicep default is `win11-25h2-avd-m365`.
    After validating portal form publication, connectivity, Entra join, profile roaming, or SSO,
    delete the consolidated PoC resource group and clean up related directory or device records.
    Do not reuse or promote the PoC into a pilot or production environment. Return to this checklist
