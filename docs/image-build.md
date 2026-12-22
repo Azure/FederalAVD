@@ -252,22 +252,51 @@ graph TD
 
 ### Customizations Array
 
-The `customizations` parameter array defines which artifacts to run during image build:
+The Template Spec exports customizations in the ARM parameter-file structure. `blobNameOrUri` is
+the required artifact blob name or full URI; `arguments`, `successExitCodes`, and `restart` are
+optional:
 
 ```json
 {
-  "customizations": [
-    {
-      "name": "InstallFsLogix",
-      "blobName": "FSLogixInstallation.zip",
-      "arguments": ""
-    },
-    {
-      "name": "InstallMicrosoft365",
-      "blobName": "Office365Install.zip",
-      "arguments": ""
+  "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "customizations": {
+      "value": [
+        {
+          "name": "InstallFsLogix",
+          "blobNameOrUri": "FSLogixInstallation.zip",
+          "arguments": ""
+        },
+        {
+          "name": "InstallOffice",
+          "blobNameOrUri": "Office365Install.zip",
+          "arguments": ""
+        }
+      ]
     }
-  ]
+  }
+}
+```
+
+The `vdiCustomizations` array uses the same exported parameter-file structure and the same
+`blobNameOrUri` field. It does not support the `restart` property:
+
+```json
+{
+  "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "vdiCustomizations": {
+      "value": [
+        {
+          "name": "MonitoringAgent",
+          "blobNameOrUri": "MonitoringAgent.zip",
+          "arguments": "/quiet MODE=VDI"
+        }
+      ]
+    }
+  }
 }
 ```
 
@@ -285,14 +314,15 @@ Key parameters in `<prefix>.imageBuild.parameters.json`:
 
 | Parameter | Description | Example |
 | --- | --- | --- |
-| **imageDefinitionName** | Name for the image in Compute Gallery | `avd-win11-23h2` |
+| **customImageDefinitionName** | Optional name for a new image definition; if empty, the template derives one from publisher, offer, and SKU | `win11-25h2-avd` |
+| **imageDefinitionResourceId** | Resource ID of an existing Compute Gallery image definition; omit to create a new definition | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/galleries/{gallery}/images/win11-25h2-avd` |
 | **mpPublisher** | Base marketplace image publisher | `MicrosoftWindowsDesktop` |
-| **mpOffer** | Base marketplace image offer | `office-365` |
-| **mpSku** | Base marketplace image SKU | `win11-23h2-avd-m365` |
-| **imageVersionName** | Version number for the image | Leave blank for automatic timestamp-based versioning (e.g., `2026.0210.1435`), or specify custom version (e.g., `1.0.0`) |
+| **mpOffer** | Base marketplace image offer | `windows-11` |
+| **mpSku** | Base marketplace image SKU | `win11-25h2-avd` |
+| **imageMajorVersion**, **imageMinorVersion**, **imagePatch** | Set all three to `-1` for automatic timestamp-based versioning; set all three to nonnegative integers for a custom version | `1`, `0`, `0` creates version `1.0.0` |
 | **imageVersionExcludeFromLatest** | Exclude the primary gallery version from 'latest'; does not configure regional exclusions | `false` |
-| **replicaCount** | Number of replicas per region | `1` |
-| **replicationRegions** | Regions to replicate image to | `["usgovvirginia", "usgovarizona"]` |
+| **imageVersionDefaultReplicaCount** | Default number of replicas per image-version region | `1` |
+| **imageVersionTargetRegions** | Additional primary-gallery target regions and optional per-region settings; the source/build region is added automatically | `[{"name":"usgovarizona","regionalReplicaCount":1}]` |
 
 > `mpPublisher`/`mpOffer`/`mpSku` are also stamped as `sourceImagePublisher`/`sourceImageOffer`/`sourceImageSku` tags on the resulting Compute Gallery image definition, regardless of any `imageDefinitionPublisher`/`imageDefinitionOffer`/`imageDefinitionSku` override used to customize the definition's `identifier` fields. Downstream tooling (host pool and session host add-on portal forms) reads these tags to default session host licensing (`customImageLicenseType`) and the marketplace image publisher.
 
@@ -326,15 +356,16 @@ The portal selects Outlook (Classic) and leaves new Outlook unchecked by default
 | **customizations** | Array of artifacts to run during build (supports restarts) | See [Customizations Array](#customizations-array) above |
 | **vdiCustomizations** | Artifact array run last before sysprep (no restart; for software that generates unique IDs on first boot) | Same structure as `customizations` |
 | **vdiOptimizationProfile** | VDI optimization profile — see subsection below | `NonPersistent-Full` |
-| **vdiOptimizationRestrictInternet** | Restrict outbound internet traffic in the baked image | `true` for air-gapped clouds |
+| **vdiOptimizationAirGapped** | Apply Windows settings for air-gapped or internet-restricted environments | `true` for air-gapped clouds |
 | **cleanupDesktop** | Remove all shortcuts from common desktop | `false` |
 
 **Windows Updates:**
 
 | Parameter | Description | Example |
 | --- | --- | --- |
-| **runWindowsUpdate** | Install Windows Updates during build | `true` |
-| **windowsUpdateCategories** | Categories of updates to install | `Critical, Security, UpdateRollup` |
+| **installUpdates** | Install Windows Updates during build | `true` |
+| **updateService** | Update source: `MU`, `WU`, `WSUS`, `DCAT`, `STORE`, or `OTHER` | `MU` |
+| **wsusServer** | WSUS server URL; required when `updateService` is `WSUS` | `https://wsus.example.com:8531` |
 
 **Logging:**
 
@@ -480,11 +511,12 @@ These parameters reference Image Management outputs and belong in the same `<pre
 
 ### Automatic Image Versioning
 
-The image build process includes automatic timestamp-based versioning:
+The image build process generates an automatic timestamp-based version unless all three numeric
+version parameters are explicitly set:
 
 #### How Automatic Versioning Works
 
-- If `imageVersionName` is left blank (recommended), the build automatically generates a version number
+- Leave `imageMajorVersion`, `imageMinorVersion`, and `imagePatch` at their default value of `-1` to generate a version automatically
 - Version format: `YYYY.MMDD.HHMM` (e.g., `2026.0210.1435` for February 10, 2026 at 2:35 PM)
 - Each build gets a unique, sortable version number based on build time
 - Versions are chronologically sortable in the Compute Gallery
@@ -498,7 +530,7 @@ The image build process includes automatic timestamp-based versioning:
 
 #### Custom Versioning
 
-- Specify a custom `imageVersionName` value (e.g., `1.0.0`, `2.5.3`) to override automatic versioning
+- Set `imageMajorVersion`, `imageMinorVersion`, and `imagePatch` to nonnegative integers (for example, `1`, `0`, and `0` for version `1.0.0`) to use a custom version
 - Useful for release milestones or semantic versioning requirements
 
 #### Note About the `timeStamp` Parameter
@@ -709,7 +741,7 @@ Typical build duration: **45-90 minutes** depending on:
 
 - Reduce Windows Update categories
 - Use a more recent base image (fewer updates needed)
-- Set `runWindowsUpdate = false` and manage updates separately
+- Set `installUpdates = false` and manage updates separately
 
 #### Issue: Image Not Available in Target Region
 
@@ -717,7 +749,7 @@ Typical build duration: **45-90 minutes** depending on:
 
 **Solutions**:
 
-- Check `replicationRegions` parameter includes target region
+- Check `imageVersionTargetRegions` includes the target region
 - Wait for replication to complete (check Compute Gallery)
 - Verify replica count is sufficient
 
@@ -816,25 +848,41 @@ Get-AzVMRunCommand -ResourceGroupName $buildRg -VMName $buildVm.Name
 
 Once the image build completes and replicates to your target region, reference it in host pool deployments:
 
-**In `<prefix>.hostpool.parameters.json`:**
+Set the host-pool `customImageResourceId` parameter to a Compute Gallery image-version resource ID;
+the parameter-file contract is not an `imageReference` object or a bare image-definition ID.
+Repository parameter examples use the image definition's `/versions/latest` alias, and a specific
+version ID is also supported:
 
 ```json
 {
-  "imageReference": {
-    "id": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/avd-win11-23h2/versions/latest"
+  "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "customImageResourceId": {
+      "value": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/win11-25h2-avd/versions/latest"
+    }
   }
 }
 ```
 
-**Or use a specific version:**
+To pin deployments to a specific image version, use its version number instead of `latest`:
 
 ```json
 {
-  "imageReference": {
-    "id": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/avd-win11-23h2/versions/1.0.0"
+  "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "customImageResourceId": {
+      "value": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/win11-25h2-avd/versions/1.0.0"
+    }
   }
 }
 ```
+
+**Portal form discrepancy:** The current host-pool form lists image definitions and maps the
+selected definition ID directly to `customImageResourceId`, without adding a version segment. That
+does not match the image-version parameter contract above. Use a valid version ID in the parameter
+file; the form mapping needs separate correction and validation.
 
 ### With Session Host Replacer
 
