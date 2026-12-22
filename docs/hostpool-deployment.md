@@ -519,4 +519,4 @@ Get-AzVMImage -Location $location -PublisherName $publisher -Offer $offer -Skus 
 ```
 
 Availability differs by cloud and region. Other examples include `win11-25h2-avd` and
-`win10-22h2-avd-m365`; verify the correct offer and licensing for the target region.
+`win11-25h2-avd-m365`; verify the correct offer and licensing for the target region.

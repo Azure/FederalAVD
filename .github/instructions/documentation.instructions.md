@@ -19,9 +19,9 @@ applyTo: "**/*.md"
 - Write commands to run from the repository root; use paths such as `.\deployments\...`, `.\tools\...`, and `customer\parameters\...`.
 - Use `New-AzSubscriptionDeployment` or `az deployment sub create` for subscription-scoped templates.
 - Use current image examples: pooled `win11-25h2-avd-m365` (`office-365`) or `win11-25h2-avd` (`windows-11`); verify SKU values against the relevant form.
-- Use `<placeholders>` for subscription IDs, resource names, and resource groups. Do not invent names the naming convention would not produce.
+- Use <angle-bracket> placeholders in new or edited examples. Existing {curly} placeholders in unchanged reference sections may remain until that section is revised.
 - Never show literal passwords or secrets. Use `Read-Host -AsSecureString` or Key Vault references.
-- Do not publish restricted Secret/Top Secret endpoints, environment names, DNS zones, or locations.
+- Do not publish restricted Secret/Top Secret endpoints, environment names, DNS zone values, or locations. Links to access-controlled Microsoft documentation are allowed when labeled as requiring authorized access.
 - Do not claim compliance is achieved by deploying a template.
 - Report internal code defects through GitHub issues, not user-facing documentation.
 

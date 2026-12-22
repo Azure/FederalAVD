@@ -46,7 +46,7 @@ access. Parameter files retain Auto by default. Restricted access enables
 on the new storage account. Additional existing subnets can be selected across
 VNets with `storageServiceEndpointSubnetResourceIds`; they must already have
 Storage service endpoints. The selectors do not adopt or modify those networks.
-See the [subnet allowlist reference](../../../docs/parameters.md#service-endpoint-subnet-allowlists).
+See the [subnet allowlist reference](../../docs/parameters.md#service-endpoint-subnet-allowlists).
 
 ## Fixed network configuration
 

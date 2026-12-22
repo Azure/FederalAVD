@@ -1,7 +1,7 @@
 # AVD Image Build Samples — Azure VM Image Builder (AIB)
 
 This folder has two **sample** Azure VM Image Builder (AIB) templates, mirroring the two Packer
-samples in [`customer-examples/packer/zero-trust-image-build/`](../packer/zero-trust-image-build/):
+samples in the [Packer examples](../packer/README.md):
 
 **If your goal is the strongest achievable zero-trust posture for Azure image builds, use
 [`deployments/imageBuild/imageBuild.bicep`](../../deployments/imageBuild/imageBuild.bicep) — not

@@ -35,7 +35,8 @@ Step 4 (required): Host Pool        — AVD host pool, session hosts, FSLogix st
 
 Steps 0-3 are optional depending on your scenario:
 
-- **Standard host-pool PoC / marketplace images**: Skip to Step 4 only. A VNet and subnet are the only hard prerequisites.
+- **Path A — Try FederalAVD (AVD Standard PoC)**: Use the separate disposable PoC deployment for evaluation; it creates its own network and is not the standard Step 4 host-pool deployment.
+- **Path B — Deploy a host pool (AVD Host Pool)**: Use the standard host-pool deployment with a marketplace image or existing Compute Gallery image and an approved network. This path is production-ready; the first standard host pool can create shared Key Vault, monitoring, and FSLogix backup resources inline for later pools to reuse.
 - **Multiple standard host pools**: The first Step 4 deployment can create shared Key Vaults,
   monitoring, and the FSLogix backup vault/policy; later Step 4 deployments can select those
   existing resources. Step 1 is optional unless another component needs them first.

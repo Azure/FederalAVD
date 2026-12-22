@@ -631,7 +631,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 - 📖 [Artifacts & Image Management Guide](../../docs/artifacts-guide.md) - Comprehensive artifact guide
 - 📖 [Image Build Guide](../../docs/image-build.md) - Building custom images
 - 📖 [Update-ImageArtifacts Script](../../docs/update-image-artifacts.md) - Script documentation
-- 📖 [Deploy-ImageManagement Script](Deploy-ImageManagement.ps1) - Deployment script
+- 📖 [Deploy-ImageManagement Script](../Deploy-ImageManagement.ps1) - Deployment script
 - 🔧 [Azure Compute Gallery Documentation](https://learn.microsoft.com/azure/virtual-machines/azure-compute-gallery)
 - 🔧 [Azure Storage Security](https://learn.microsoft.com/azure/storage/common/storage-security-guide)
 - 🔧 [Managed Identities Documentation](https://learn.microsoft.com/azure/active-directory/managed-identities-azure-resources/)

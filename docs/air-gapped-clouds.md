@@ -1,6 +1,6 @@
-↩ **Back to:** [Quick Start](quick-start.md)
-
 [**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+
+↩ **Back to:** [Quick Start](quick-start.md)
 
 # Air-Gapped Cloud Considerations
 
@@ -557,6 +557,8 @@ on configuring the Az environment and publishing Template Specs.
 These cloud-wide references document service availability and differences from global Azure,
 including cloud-specific portals, endpoints, and service behavior:
 
+> **Access note:** These Microsoft documentation links require authorized Microsoft access.
+
 - **[Azure Government Secret differences from global Azure](https://review.learn.microsoft.com/en-us/microsoft-government-secret/azure/azure-government-secret/overview/azure-government-secret-differences-from-global-azure?branch=live)**
 - **[Azure Government Top Secret differences from global Azure](https://review.learn.microsoft.com/en-us/microsoft-government-topsecret/azure/azure-government-top-secret/overview/azure-government-top-secret-differences-from-global-azure?branch=live)**
 
@@ -565,6 +567,8 @@ including cloud-specific portals, endpoints, and service behavior:
 Session hosts require access to Azure Virtual Desktop service endpoints, including the AVD Agent
 installer sources and service FQDNs. Use the cloud-specific AVD references for the authoritative
 network requirements, required URLs, and installer permalinks:
+
+> **Access note:** These Microsoft documentation links require authorized Microsoft access.
 
 - **[Azure Government Secret AVD Service Documentation](https://review.learn.microsoft.com/en-us/microsoft-government-secret/azure/azure-government-secret/services/virtual-desktop-infrastructure/virtual-desktop?branch=live)** - Includes required endpoints and AVD Agent installer download URLs
 - **[Azure Government Top Secret AVD Service Documentation](https://review.learn.microsoft.com/en-us/microsoft-government-topsecret/azure/azure-government-top-secret/services/virtual-desktop-infrastructure/virtual-desktop?branch=live)** - Includes required endpoints and AVD Agent installer download URLs

@@ -252,8 +252,9 @@ See [Update-ImageArtifacts Script Guide](../../docs/update-image-artifacts.md) f
 #### `mpSku`
 
 - **Type:** String (Required if marketplace)
-- **Default:** `win11-24h2-avd`
-- **Examples:** `win11-24h2-avd`, `win10-22h2-avd`, `2022-datacenter-g2`
+- **Bicep default:** None; required when a marketplace image is selected.
+- **Portal form default:** `win11-25h2-avd` (`windows-11`).
+- **Examples:** `win11-25h2-avd`, `2022-datacenter-g2`
 
 > **Note:** `mpPublisher`/`mpOffer`/`mpSku` are also written as `sourceImagePublisher`/`sourceImageOffer`/`sourceImageSku` tags on the new (or remote-replicated) Compute Gallery image definition, independent of any `imageDefinitionPublisher`/`imageDefinitionOffer`/`imageDefinitionSku` override. This keeps a reliable record of the true base OS on the definition even when its `identifier` fields are customized, and is used by the host pool and session host add-on portal forms to default session host licensing.
 
@@ -559,7 +560,7 @@ Gallery image version encryption can use platform-managed keys, customer-managed
 
 - **Type:** String (2-64 characters)
 - **Description:** Image definition SKU (required if creating new)
-- **Example:** `win11-24h2-avd`
+- **Example:** `win11-25h2-avd`
 
 #### `imageDefinitionIsAcceleratedNetworkSupported`
 
@@ -755,7 +756,7 @@ the primary gallery are required.
 
 ### Example 1: Basic Marketplace Image
 
-Create Windows 11 24H2 AVD image with FSLogix and Office 365:
+Create a Windows 11 25H2 AVD image with FSLogix and Office 365:
 
 ```bicep
 targetScope = 'subscription'
@@ -770,7 +771,7 @@ module imageBuild './imageBuild.bicep' = {
     // Marketplace image
     mpPublisher: 'MicrosoftWindowsDesktop'
     mpOffer: 'windows-11'
-    mpSku: 'win11-24h2-avd'
+    mpSku: 'win11-25h2-avd'
     
     // Customizations
     downloadLatestMicrosoftContent: true
@@ -809,8 +810,8 @@ module imageBuild './imageBuild.bicep' = {
     
     // Source image
     mpPublisher: 'MicrosoftWindowsDesktop'
-    mpOffer: 'Windows-10'
-    mpSku: 'win10-22h2-avd'
+    mpOffer: 'windows-11'
+    mpSku: 'win11-25h2-avd'
     
     // Microsoft content from storage
     downloadLatestMicrosoftContent: false
@@ -850,7 +851,7 @@ module imageBuild './imageBuild.bicep' = {
     logContainerName: 'image-customization-logs'
     
     // Use existing image definition
-    imageDefinitionResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery/providers/Microsoft.Compute/galleries/gal-avd-prod/images/vmid-win10-22h2-avd'
+    imageDefinitionResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery/providers/Microsoft.Compute/galleries/gal-avd-prod/images/vmid-win11-25h2-avd'
     
     // Custom version
     imageMajorVersion: 2024
@@ -878,7 +879,7 @@ module imageBuild './imageBuild.bicep' = {
     // Source
     mpPublisher: 'MicrosoftWindowsDesktop'
     mpOffer: 'windows-11'
-    mpSku: 'win11-24h2-avd'
+    mpSku: 'win11-25h2-avd'
     
     // Customizations
     downloadLatestMicrosoftContent: true
@@ -938,7 +939,7 @@ module imageBuild './imageBuild.bicep' = {
     // Source
     mpPublisher: 'MicrosoftWindowsDesktop'
     mpOffer: 'windows-11'
-    mpSku: 'win11-24h2-avd'
+    mpSku: 'win11-25h2-avd'
     
     // Standard customizations
     downloadLatestMicrosoftContent: false

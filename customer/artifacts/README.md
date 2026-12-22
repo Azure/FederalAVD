@@ -66,7 +66,7 @@ JSON escaping. The shared parser does not evaluate `@{}` hashtables or arbitrary
 objects. If an artifact accepts structured data as a string, serialize that payload in the format
 the artifact documents, such as the JSON string accepted by Edge `ManagedSearchEngines`.
 
-See [Artifact Development Guide](../../docs/artifacts-guide.md#passing-parameters-to-artifacts) for
+See [Artifact Development Guide](../../docs/artifacts-guide.md#the-invoke-customizationps1-orchestrator) for
 the complete shared argument contract. EXE, MSI, and BAT artifacts use their executable's own
 command-line syntax instead of PowerShell parameter splatting.
 
@@ -90,37 +90,37 @@ product configuration, READMEs, and staged installers.
 
 | Package | Description | downloads.json key(s) |
 | --- | --- | --- |
-| [7-Zip](7-Zip/) | 7-Zip archiver | `7Zip` |
+| `7-Zip/` | 7-Zip archiver | `7Zip` |
 | [Adobe-Acrobat-Reader-DC](Adobe-Acrobat-Reader-DC/) | Adobe Acrobat Reader DC | `AdobeAcrobatReaderDC` |
 | [BuiltIn-UWP-Apps](BuiltIn-UWP-Apps/) | Provision built-in Windows UWP apps for all users | `WindowsCalculator`, `MicrosoftPaint`, `SnippingTool`, `Notepad`, `MicrosoftClipchamp`, `MicrosoftPhotos` |
 | [Configure-AVDSessionHostPolicy](Configure-AVDSessionHostPolicy/) | Configure session limits, lock behavior, time-zone redirection, RemoteApp shell, AVD security, graphics, Shortpath, and clipboard policies | None; bundled `AdminTemplates` and MIT notice |
-| [Configure-ChromePolicy](Configure-ChromePolicy/) | Apply Google Chrome Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
+| `Configure-ChromePolicy/` | Apply Google Chrome Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
 | [Configure-DesktopBackground](Configure-DesktopBackground/) | Set a custom desktop wallpaper; nine MissionReady images with Federal Generic as the default | — |
 | [EdgeFavoritesBackupRestore](EdgeFavoritesBackupRestore/) | Schedule per-user Edge favorites HTML backups with backup/restore shortcuts and selective HTML recovery | None |
 | [Configure-EdgePolicy](Configure-EdgePolicy/) | Apply Edge Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
-| [Configure-LocalServiceAccount](Configure-LocalServiceAccount/) | Create or update a local service account using a Key Vault password | — |
+| `Configure-LocalServiceAccount/` | Create or update a local service account using a Key Vault password | — |
 | [Configure-Office365Policy](Configure-Office365Policy/) | Apply Microsoft 365 Group Policy settings | None; bundled `AdminTemplates` and provenance notice |
 | [Configure-OneDrivePolicy](Configure-OneDrivePolicy/) | Configure OneDrive Known Folder Move and free-space thresholds | — |
 | [Configure-OneDrivePinnedFolders](Configure-OneDrivePinnedFolders/) | Stage a per-user OneDrive folder-pinning script with a delayed sign-in task and failure retries | — |
 | [Configure-SecureNetworkProtocols](Configure-SecureNetworkProtocols/) | Disable legacy TLS/SSL and weak cipher suites | — |
-| [Configure-WindowsUpdatePolicy](Configure-WindowsUpdatePolicy/) | Configure Windows Update / WSUS policy settings | — |
-| [DoD-InstallRoot](DoD-InstallRoot/) | Install DoD Root CA certificates | `DoDInstallRoot` |
+| `Configure-WindowsUpdatePolicy/` | Configure Windows Update / WSUS policy settings | — |
+| `DoD-InstallRoot/` | Install DoD Root CA certificates | `DoDInstallRoot` |
 | [DoD-STIGs](DoD-STIGs/) | Apply DoD STIGs via LGPO | `DoDSTIGGPOPackage`, `LGPO` |
-| [DoD-Windows11-STIG-Intune-Delta](DoD-Windows11-STIG-Intune-Delta/) | Windows 11 STIG delta settings for Intune-managed devices | — |
+| `DoD-Windows11-STIG-Intune-Delta/` | Windows 11 STIG delta settings for Intune-managed devices | — |
 | [Enable-CertPaddingCheck](Enable-CertPaddingCheck/) | Enable certificate padding check registry key | — |
 | [Git-for-Windows](Git-for-Windows/) | Git for Windows | `GitForWindows` |
-| [Google-Chrome-Enterprise](Google-Chrome-Enterprise/) | Google Chrome Enterprise MSI | `GoogleChromeEnterprise` |
-| [Microsoft-AVD-Multimedia-Redirection](Microsoft-AVD-Multimedia-Redirection/) | AVD multimedia redirection service and browser extensions (Azure Commercial only) | `AVDMultimediaRedirection` |
+| `Google-Chrome-Enterprise/` | Google Chrome Enterprise MSI | `GoogleChromeEnterprise` |
+| `Microsoft-AVD-Multimedia-Redirection/` | AVD multimedia redirection service and browser extensions (Azure Commercial only) | `AVDMultimediaRedirection` |
 | [Microsoft-AzCLI](Microsoft-AzCLI/) | Azure CLI | `AzCli` |
 | [Microsoft-Defender-VDI-Onboarding](Microsoft-Defender-VDI-Onboarding/) | Stage one-time Microsoft Defender for Endpoint non-persistent VDI onboarding | - (tenant package is manually staged) |
-| [Microsoft-Edge-Enterprise](Microsoft-Edge-Enterprise/) | Microsoft Edge Enterprise MSI | `MicrosoftEdgeEnterprise` |
-| [Microsoft-FSLogix](Microsoft-FSLogix/) | FSLogix Apps | `FSLogix` |
+| `Microsoft-Edge-Enterprise/` | Microsoft Edge Enterprise MSI | `MicrosoftEdgeEnterprise` |
+| `Microsoft-FSLogix/` | FSLogix Apps | `FSLogix` |
 | [Microsoft-Power-BI-Desktop](Microsoft-Power-BI-Desktop/) | Power BI Desktop | `PowerBIDesktop` |
 | [Microsoft-PowerShell-7](Microsoft-PowerShell-7/) | PowerShell 7 | `PowerShell7` |
 | [Microsoft-VSCode](Microsoft-VSCode/) | Visual Studio Code | `VSCode` |
-| [Microsoft-WSL2](Microsoft-WSL2/) | Install WSL 2 and prepare one selected Linux distribution in two image-build phases | `MicrosoftWSL2` and one of `WSLUbuntu2404`, `WSLUbuntu2204`, `WSLDebian`, `WSLKaliLinux`, `WSLRockyLinux9` |
-| [Notepad-PlusPlus](Notepad-PlusPlus/) | Notepad++ | `NotepadPlusPlus` |
-| [PuTTY](PuTTY/) | PuTTY SSH client | `PuTTY` |
-| [Use-KeyVault-Secret](Use-KeyVault-Secret/) | Retrieve an Azure Key Vault secret from a Run Command using a user-assigned managed identity | — |
+| `Microsoft-WSL2/` | Install WSL 2 and prepare one selected Linux distribution in two image-build phases | `MicrosoftWSL2` and one of `WSLUbuntu2404`, `WSLUbuntu2204`, `WSLDebian`, `WSLKaliLinux`, `WSLRockyLinux9` |
+| `Notepad-PlusPlus/` | Notepad++ | `NotepadPlusPlus` |
+| `PuTTY/` | PuTTY SSH client | `PuTTY` |
+| `Use-KeyVault-Secret/` | Retrieve an Azure Key Vault secret from a Run Command using a user-assigned managed identity | — |
 | [Windows-11-RSAT](Windows-11-RSAT/) | Install selected Windows 11 RSAT capabilities from preferred offline media with online fallback | — (optional manually staged payload) |
-| [Windows-Catalog-Updates](Windows-Catalog-Updates/) | Windows patches from Microsoft Update Catalog (air-gapped) | — (manually staged) |
+| `Windows-Catalog-Updates/` | Windows patches from Microsoft Update Catalog (air-gapped) | — (manually staged) |

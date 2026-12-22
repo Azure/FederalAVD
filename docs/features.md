@@ -203,12 +203,14 @@ This is the traditional hybrid identity model where both user accounts and sessi
 
 **Parameter Configuration:**
 
+Use a Key Vault reference for the domain-join password; keep the secret out of the documentation and parameter file. The host-pool template reads the `DomainJoinUserPassword` secret from `existingCredentialsKeyVaultResourceId` when the password parameter is empty.
+
 ```bicep
 identitySolution = 'ActiveDirectoryDomainServices'
 domainName = 'contoso.com'                                   // Required: Domain FQDN
-domainJoinUserPrincipalName = 'svc-avd@contoso.com'          // Required (unless credentialsKeyVaultResourceId is provided)
-domainJoinUserPassword = 'SecurePassword123!'                // Required (unless credentialsKeyVaultResourceId is provided)
-credentialsKeyVaultResourceId = '<resourceId>'               // Optional: Key Vault with domain join credentials
+domainJoinUserPrincipalName = 'svc-avd@contoso.com'          // Required (unless existingCredentialsKeyVaultResourceId is provided)
+domainJoinUserPassword = ''                                  // Keep empty when using the Key Vault reference
+existingCredentialsKeyVaultResourceId = '<resourceId>'       // Key Vault containing DomainJoinUserPassword
 vmOUPath = 'OU=AVD,OU=Computers,DC=contoso,DC=com'           // Optional: Session hosts; storage objects inherit this when fslogixOUPath is empty
 ```
 
@@ -240,9 +242,9 @@ This cloud-managed domain service option provides domain services without requir
 ```bicep
 identitySolution = 'EntraDomainServices'
 domainName = 'contoso.com'                                   // Required: Domain FQDN
-domainJoinUserPrincipalName = 'svc-avd@contoso.com'          // Required (unless credentialsKeyVaultResourceId is provided)
-domainJoinUserPassword = 'SecurePassword123!'                // Required (unless credentialsKeyVaultResourceId is provided)
-credentialsKeyVaultResourceId = '<resourceId>'               // Optional: Key Vault with domain join credentials
+domainJoinUserPrincipalName = 'svc-avd@contoso.com'          // Required (unless existingCredentialsKeyVaultResourceId is provided)
+domainJoinUserPassword = ''                                  // Keep empty when using the Key Vault reference
+existingCredentialsKeyVaultResourceId = '<resourceId>'       // Key Vault containing DomainJoinUserPassword
 vmOUPath = 'OU=AADDC Computers,DC=contoso,DC=com'            // Optional: Session hosts; storage objects inherit this when fslogixOUPath is empty
 ```
 
