@@ -502,7 +502,7 @@ starting remediation.
 
 ### Symptom
 
-Session hosts deploy successfully but never appear as **Available** in the host pool — they remain in an **Unavailable** or **Needs Assistance** state. The AVD agent on the VM may log errors indicating the registration token is invalid or expired.
+Session hosts deploy successfully but never appear as **Available** in the host pool — they remain in an **Unavailable** or **Needs Assistance** state. The AVD agent on the VM may log errors indicating the registration token is invalid or expired. For a deployment failure during initialization, see [Session host deployment fails at Initialize-SessionHost](#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
 
 ### Problem
 
@@ -510,21 +510,29 @@ The host pool registration token embedded in the deployment has a maximum validi
 
 ### Solution
 
-Generate a fresh registration token and redeploy the session hosts:
+For session hosts already deployed but not registered, follow Microsoft's
+[agent registration troubleshooting](https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-desktop/troubleshoot-agent#error-invalid_registration_token-or-expired_machine_token).
+For the Session Hosts add-on, generate a fresh token and redeploy as described below; do not put
+the token value in a parameter file.
 
-```powershell
-# Generate a new token valid for 2 hours
-$expiry = (Get-Date).ToUniversalTime().AddHours(2).ToString('yyyy-MM-ddTHH:mm:ssZ')
-New-AzWvdRegistrationInfo -ResourceGroupName 'rg-avd-control-plane-va' `
-    -HostPoolName 'vdpool-avd-01-va' `
-    -ExpirationTime $expiry
+## Session host deployment fails at Initialize-SessionHost (registration token)
 
-# Retrieve the new token value
-(Get-AzWvdHostPoolRegistrationToken -ResourceGroupName 'rg-avd-control-plane-va' `
-    -HostPoolName 'vdpool-avd-01-va').Token
-```
+### Symptom
 
-Pass the new token in your parameters file as `hostPoolRegistrationToken` and redeploy only the session hosts (use the session hosts add-on rather than a full host pool redeployment to avoid recreating control plane resources).
+The Session Hosts add-on deployment fails at the VM Run Command operation
+`initializeSessionHost` when the registration-token expression cannot be evaluated. Check the
+failed nested deployment operation for the service's error details.
+
+### Cause
+
+The host pool registration token is missing or expired. The add-on reads the existing token; it
+does not generate one.
+
+### Solution
+
+Generate a new host-pool registration token that remains valid for the entire deployment, then
+redeploy the Session Hosts add-on. See the [add-on prerequisites](../deployments/add-ons/sessionHosts/README.md#prerequisites)
+for portal, PowerShell, and Azure CLI instructions. Do not copy the token into deployment parameters.
 
 ## Run Commands Stuck or Blocking Redeployment
 
