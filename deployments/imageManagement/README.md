@@ -593,7 +593,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 - **No cost** for gallery itself
 - **Image storage** charged per region (GB/month)
 - **Replication** charged per GB transferred
-- Optimize by limiting `replicationRegions` in image builds
+- Optimize by limiting `imageVersionTargetRegions` in image builds
 
 ## Troubleshooting
 

@@ -1088,8 +1088,8 @@ Creates a new named image definition and replicates the image version to multipl
         "updateService": { "value": "MU" },
         "imageVersionTargetRegions": {
             "value": [
-                { "name": "eastus2", "replicaCount": 2, "storageAccountType": "Standard_LRS" },
-                { "name": "westus2", "replicaCount": 1, "storageAccountType": "Standard_LRS" }
+                { "name": "eastus2", "regionalReplicaCount": 2, "storageAccountType": "Standard_LRS" },
+                { "name": "westus2", "regionalReplicaCount": 1, "storageAccountType": "Standard_LRS" }
             ]
         }
     }
