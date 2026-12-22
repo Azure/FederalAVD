@@ -2,7 +2,7 @@
 
 > **Technical reference:** [Image Build template documentation](../deployments/imageBuild/README.md) covers every parameter and CI/CD usage.
 
-# Custom Image Build Guide
+# Custom image build guide
 
 ## Overview
 
@@ -12,7 +12,7 @@ FederalAVD provisions a Windows build VM, applies selected software and optimiza
 
 - [ ] An Azure Compute Gallery exists; both resource-group paths need it to publish the image version.
 - [ ] Provide artifacts storage if selected customizations use blob-backed packages or staged built-in installers. Full artifact URIs and supported download options can avoid some blob dependencies.
-- [ ] Choose a build subnet and allow outbound `AzureResourceManager` service-tag traffic on TCP 443. No inbound management path to the build VM is required.
+- [ ] Choose a build subnet and allow outbound `AzureResourceManager` service-tag traffic on TCP 443. No inbound management path to the build VM is required. See [Azure service tags](https://learn.microsoft.com/azure/virtual-network/service-tags-overview).
 - [ ] Confirm the deployment identity has the permissions for the selected resource-group path.
 - [ ] Review [Image hygiene](#image-hygiene), including MDE onboarding and encrypted OS disks, before using a captured image.
 
@@ -40,18 +40,6 @@ The Azure identity running the subscription deployment needs:
 
 The existing-resource-group path avoids subscription-level role-assignment rights. The supplied managed identity needs Contributor on the build resource group, Storage Blob Data Reader on artifact storage when used, and Storage Blob Data Contributor on log storage when collection is enabled. Image Management can grant these roles when corresponding resources are enabled. See [Storage Blob Data Access Fails with 403](troubleshooting.md#storage-blob-data-access-fails-with-403) for data-plane access details.
 
-| Parameter | Description | Example |
-| --- | --- | --- |
-| **computeGalleryResourceId** | Required Azure Compute Gallery resource ID. | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/galleries/{gallery}` |
-| **artifactsContainerUri** | Blob container URI for artifacts, when needed. | `https://{storage-account}.blob.core.usgovcloudapi.net/artifacts` |
-| **userAssignedIdentityResourceId** | Identity for storage access and existing-resource-group build VMs. | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/{identity}` |
-
-| Service tag | Port | Protocol | Purpose |
-| --- | --- | --- | --- |
-| `AzureResourceManager` | 443 | HTTPS | VM generalization, restart, and cleanup operations through ARM. |
-
-Allow the outbound service tag from the build subnet when network controls restrict traffic. See [Azure service tags](https://learn.microsoft.com/azure/virtual-network/service-tags-overview).
-
 ## Build with the portal form
 
 For a first deployment, publish the guided Template Spec form from the repository root:
@@ -75,6 +63,14 @@ If Template Specs are unavailable, copy a sample from `deployments/imageBuild/pa
 ## Common choices
 
 Custom images help standardize desktop environments, preinstall large software packages, apply Windows updates or security baselines, optimize the OS, and prepare builds for restricted networks. Preinstalled software can reduce repeated per-host setup and improve consistency.
+
+### Image Management inputs
+
+| Parameter | Description | Example |
+| --- | --- | --- |
+| **computeGalleryResourceId** | Required Azure Compute Gallery resource ID. | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/galleries/{gallery}` |
+| **artifactsContainerUri** | Blob container URI for artifacts, when needed. | `https://{storage-account}.blob.core.usgovcloudapi.net/artifacts` |
+| **userAssignedIdentityResourceId** | Identity for storage access and existing-resource-group build VMs. | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/{identity}` |
 
 ### Base image and gallery version
 
@@ -108,7 +104,7 @@ The selected publisher, offer, and SKU are stamped as `sourceImagePublisher`, `s
 
 Teams reuses installed machine-wide WebView2 and x64 VC++ runtimes. Required runtimes or installers must be available; missing required runtimes fail the build, while optional WebRTC absence warns and continues. See the [runtime baseline](../deployments/imageBuild/README.md#requireteamswebrtc). The form selects Outlook Classic by default, excludes new Outlook unless `OutlookForWindows` is selected, and removes `Microsoft.OutlookForWindows` by default.
 
-### Customizations Array
+### Customizations array
 
 Use the exported ARM parameter-file structure. `blobNameOrUri` accepts a blob name or full URI; arguments, success codes, and restart are optional for ordinary customizations. VDI customizations run last and do not support restart:
 
@@ -118,8 +114,7 @@ Use the exported ARM parameter-file structure. `blobNameOrUri` accepts a blob na
   "contentVersion": "1.0.0.0",
   "parameters": {
     "customizations": { "value": [
-      { "name": "InstallFsLogix", "blobNameOrUri": "FSLogixInstallation.zip", "arguments": "" },
-      { "name": "InstallOffice", "blobNameOrUri": "Office365Install.zip", "arguments": "" }
+      { "name": "InstallLineOfBusinessApp", "blobNameOrUri": "LineOfBusinessApp.zip", "arguments": "/quiet /norestart" }
     ] }
   }
 }
@@ -159,7 +154,7 @@ The optimization profile controls operating-system servicing, not OneDrive insta
 
 `vdiOptimizationAirGapped` independently disables selected Windows components that make outbound calls: SmartScreen (Explorer and Edge), Defender cloud protection (MAPS/BAFS), online font providers, Teredo IPv6, WER uploads, DiagTrack telemetry, OneSettings downloads, cross-device clipboard, News and Interests widgets, settings sync, activity history uploads, and Connected Devices Platform (CDP). This is a targeted subset of Microsoft's [Windows connection guidance](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services), not the complete Windows Restricted Traffic Limited Functionality Baseline. NCSI is intentionally unchanged because disabling passive polling can break Windows network-awareness APIs. Enforce complete outbound restrictions at the network layer; this option reduces unnecessary OS calls but is not a firewall. See the [optimizer reference](../deployments/imageBuild/scripts/README.md#optimize-avdimageps1).
 
-### Windows Updates
+### Windows updates
 
 | Parameter | Description | Example |
 | --- | --- | --- |
@@ -199,9 +194,9 @@ Set host-pool `customImageResourceId` to a Compute Gallery image-version ID. Rep
 }
 ```
 
-Replace `latest` with a version number to pin a release. The current host-pool form selects an image definition and emits its ID without a version segment; that mapping does not match the image-version parameter contract and needs separate correction.
+Supported values are `/versions/latest` or a specific image-version ID such as `/versions/1.0.0`.
 
-### Monitoring Image Builds
+### Monitoring image builds
 
 In **Subscriptions > Deployments**, inspect deployment status and nested errors. In the build resource group, inspect the build VM's **Run Commands** and their output.
 
@@ -311,6 +306,7 @@ Use distinct parameter-file prefixes for concurrent helper launches and distinct
 ### Image hygiene
 
 #### Prevent image-builder MDE onboarding
+
 Microsoft recommends that template VMs used for non-persistent VDI cloning are not onboarded to Microsoft Defender for Endpoint (MDE); otherwise deployed hosts can inherit the template's `senseGuid`. Defender for Cloud's **Can be onboarded** inventory state is not proof of onboarding. On the image VM, active onboarding requires `OnboardingState` value `1` and a running `Sense` service:
 
 ```powershell
@@ -330,17 +326,20 @@ Choose the exclusion method that owns onboarding:
 The FederalAVD Sysprep script warns about active MDE onboarding or retained device identity but does not block capture or perform tenant-specific offboarding. Review `C:\Windows\Logs\Invoke-Sysprep.log` before production use.
 
 #### BitLocker and Sysprep diagnostics
+
 Windows 11 automatic device encryption can encrypt the OS volume on an eligible Trusted Launch build VM even when BitLocker protection is suspended; encryption at host does not disable this guest behavior. Before finalization, the Sysprep script records volume protection, encryption percentage, method, and protector types. If encrypted, it starts decryption and waits up to 60 minutes for `FullyDecrypted` and zero percent encryption, verifies again before Sysprep, and fails rather than capturing an encrypted image.
 
 During Sysprep, a one-minute heartbeat records process CPU, threads, handles, working set, and Panther-log activity. On success, failure, wait errors, or the 30-minute timeout, the script returns registry state, direct child processes, full Sysprep Panther logs, and the last 500 lines of general Windows Panther logs through the image-build Run Command output. Compare heartbeat and `setupact.log` / `setuperr.log` changes to identify stalled work.
 
 References: [BitLocker automatic device encryption](https://learn.microsoft.com/windows-hardware/design/device-experiences/oem-bitlocker), [generalize a Windows VM](https://learn.microsoft.com/azure/virtual-machines/generalize), [Defender for Endpoint integration](https://learn.microsoft.com/azure/defender-for-cloud/enable-defender-for-endpoint) and its [architecture](https://learn.microsoft.com/azure/defender-for-cloud/integration-defender-for-endpoint), [Azure Policy exclusions](https://learn.microsoft.com/azure/governance/policy/concepts/assignment-structure#excluded-scopes) and [exemptions](https://learn.microsoft.com/azure/governance/policy/concepts/exemption-structure), and [MDE for non-persistent VDI](https://learn.microsoft.com/defender-endpoint/configure-endpoints-vdi).
+
 ### Operating practices
 
-- **Image management:** use semantic versions, test in dev/test, document image changes, retain previous versions for rollback, and automate rebuilds when artifacts change.
+- **Image management:** use generated timestamp versions or one consistent custom version scheme, test in dev/test, document image changes, retain previous versions for rollback, and automate rebuilds when artifacts change.
 - **Artifacts:** keep packages focused and modular, make scripts idempotent with error handling and detailed logs, and document dependencies and execution order.
 - **Security:** use managed identities, private endpoints where appropriate, least-privilege RBAC, securely stored installers, and approved compliance settings.
 - **Performance:** choose a recent base image, parallelize independent builds, build near artifact storage, minimize package sizes, and balance update frequency against build time.
+
 ## Troubleshooting
 
 - **Artifact execution or storage 403:** check Run Command output and blob data roles; see [Storage Blob Data Access Fails with 403](troubleshooting.md#storage-blob-data-access-fails-with-403) and [image-build logs](troubleshooting.md#image-build-logs).
