@@ -13,7 +13,7 @@ For detailed template inputs and examples, see the [Host Pool Template Reference
 - [ ] Identify the subscription, regions, VNet, subnet, DNS, and required outbound connectivity.
 - [ ] Decide whether to use a marketplace image, an existing gallery image, or a new custom image.
 - [ ] Decide how identity, user access, FSLogix, encryption, monitoring, and backup will be managed.
-- [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](automation-guide.md).
+- [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](quick-start.md#path-c--build-a-production-environment).
 
 For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](air-gapped-clouds.md#first-deployment-checklist).
 For a disposable demonstration instead, use the [Standard PoC](quick-start.md#path-a--try-federalavd).
@@ -41,6 +41,12 @@ explicitly excluded; Networking and Shared Services require their respective cre
    `customer/parameters/hostpools/` for subsequent deployments; do not store plaintext secrets there.
 5. Review the deployment and its nested operations, then complete [After deployment](#after-deployment).
 
+**Infrastructure-only option:** The form requires at least one VM. To deploy infrastructure without
+hosts, set `sessionHostCount` to `0` in an exported or sample parameter file and deploy it using
+[PowerShell or Azure CLI](#redeploy-with-powershell-or-azure-cli), then add hosts with the
+[Session Hosts add-on](../deployments/add-ons/sessionHosts/README.md). Some selected features can
+still create a temporary deployment-helper VM.
+
 ## Common choices
 
 ### Identity
@@ -58,6 +64,7 @@ Choose a region-available marketplace image or an existing Azure Compute Gallery
 A nonempty `customImageResourceId` selects a gallery image instead of marketplace inputs. To build
 your own image, deploy Image Management, upload the required artifacts, and run Image Build first;
 Image Management can also host runtime customization artifacts without an image build.
+Use `sessionHostCustomizations` to run selected artifacts from Image Management storage at host deployment; see the [Artifacts Guide](artifacts-guide.md).
 See [image parameters](../deployments/hostpools/README.md#extended-parameter-guidance) and the
 [Image Build guide](image-build.md).
 
@@ -95,6 +102,26 @@ Enable monitoring when required, or select approved existing Log Analytics, data
 workspace before other resources are deployed. Validate ingestion and alerts after deployment.
 See [monitoring parameters](../deployments/hostpools/README.md#monitoring) and [AVD Alerts](avd-alerts.md).
 
+### Reuse shared resources
+
+Select existing resources in the form or supply the corresponding parameters:
+
+| Resource | Portal control | Host-pool parameter |
+| --- | --- | --- |
+| AVD workspace | **Workspace Creation Option → Update an existing Workspace** | `existingFeedWorkspaceResourceId` |
+| Monitoring (LAW, DCR, DCE) | **Use Existing Monitoring Resources** | `existingLogAnalyticsWorkspaceResourceId`, `existingAVDInsightsDataCollectionRuleResourceId`, `existingDataCollectionEndpointResourceId` |
+| Credentials Key Vault | **Credentials source → Key Vault** | `existingCredentialsKeyVaultResourceId` |
+| Encryption Key Vault | **Key Vault for Encryption Keys → Use an existing Key Vault** | `existingEncryptionKeyVaultResourceId` |
+| Recovery Services vault | **Use Existing Recovery Services Vault** | `existingVmBackupVaultResourceId` (personal) or `existingFilesBackupVaultResourceId` (pooled) |
+
+For later host pools, retain the deployment outputs `workspaceResourceId`,
+`credentialsKeyVaultResourceId`, `encryptionKeyVaultResourceId`, `logAnalyticsWorkspaceResourceId`,
+`avdInsightsDataCollectionRuleResourceId`, `dataCollectionEndpointResourceId`,
+`fslogixBackupVaultResourceId`, `fslogixBackupPolicyName`, and `fslogixBackupPolicyResourceId`.
+Conditional outputs can be empty. For a pooled existing vault, use the policy name as
+`existingFilesBackupPolicyName`; it defaults to `filesharepolicy` and may need to be set in the
+exported parameter file when the existing policy has a different name.
+
 ### Backup
 
 Choose backup according to the host-pool type and your recovery objectives. Personal-host backups
@@ -102,6 +129,20 @@ protect VMs; pooled Azure Files FSLogix backup protects eligible Profile shares,
 Office shares are excluded from FSLogix backup enrollment, and Azure NetApp Files uses its own
 recovery capabilities. See [backup parameters](../deployments/hostpools/README.md#backup) and
 [business continuity and recovery](bcdr.md).
+
+| Host pool | `recoveryServices` | Use existing vault in form? | Result |
+| --- | --- | --- | --- |
+| Personal | `true` | No | Create a vault and back up VM OS disks |
+| Personal | `true` | Yes | Use `existingVmBackupVaultResourceId` and back up VM OS disks |
+| Pooled | `true` | No | For newly deployed Azure Files FSLogix storage, create a shared vault and back up Profile shares |
+| Pooled | `true` | Yes | For newly deployed Azure Files FSLogix storage, use `existingFilesBackupVaultResourceId` and its policy to back up Profile shares |
+| Either | `false` | Not applicable | Do not configure backup for that pool |
+
+**Soft-delete fallback:** New Azure Files FSLogix accounts enable share soft delete whether or not a
+Recovery Services vault is configured. `fslogixSoftDeleteRetentionDays` controls the separate
+share-deletion retention window; it does not replace backup snapshots. Existing accounts retain
+their own settings. The form's **Use Existing Recovery Services Vault** control is not a
+`useExistingRSV` template parameter.
 
 ## After deployment
 
@@ -135,7 +176,8 @@ template does not create a default schedule.
 Pooled ramp-down has separate force-logoff, wait, notification, and stop-host settings. When force
 logoff is enabled and a direct deployment omits the wait and message, the template uses 30 minutes
 and the message "Save your work and sign out. This session host is being removed by autoscale.";
-when disabled, it submits zero wait and no message. Pooled ramp-down waits are 0–120 minutes.
+when disabled, it ignores the supplied wait and submits zero wait and no message. When force logoff
+is enabled, pooled ramp-down waits must be 0–120 minutes.
 Personal schedules instead set disconnect and logoff actions per phase. Use strict `HH:mm` times;
 personal waits are 0–360 minutes and actions are `None`, `Deallocate`, or `Hibernate`.
 `rampUpAutoStartHosts` accepts `None`, `WithAssignedUser`, or `All`. Hibernate requires a compatible
@@ -359,7 +401,7 @@ graph TD
 
 The host-pool orchestrator composes shared workspace, Key Vault, monitoring, and backup capabilities
 with the pool-specific resources; standalone components are not mandatory unless their resources
-must preexist or have separate ownership. See [deployment dependencies](automation-guide.md).
+must preexist or have separate ownership. See [deployment dependencies](quick-start.md#path-c--build-a-production-environment).
 
 ### Shared workspace serialization
 
@@ -420,6 +462,24 @@ and service-principal-name writes on descendant computer objects. Follow your di
 approved account and credential lifecycle. For Entra Domain Services, use a managed-domain account
 with the permissions required by your join and OU configuration; membership in `AAD DC Administrators`
 is not universally required. See [Microsoft's domain-join guidance](https://learn.microsoft.com/entra/identity/domain-services/join-windows-vm).
+
+<details>
+<summary>AD DS OU delegation steps</summary>
+
+1. In **Active Directory Users and Computers**, create or select a dedicated domain-join account.
+  Apply your organization's credential lifecycle; a nonexpiring password is not required by these steps.
+2. Select **View → Advanced Features**, then create the target computer OU if needed.
+3. Open the OU's **Properties → Security → Advanced**, then select **Add**.
+4. Choose the domain-join account as principal. Set **Applies to** to **This object and all
+  descendant objects**, then grant **Create Computer Objects** and **Delete Computer Objects**.
+5. Add a second entry for the same account, applying it to **Descendant Computer objects**. Grant
+  **Read all properties**, **Write all properties**, **Read permissions**, **Modify permissions**,
+  **Change password**, **Reset password**, **Validated write to DNS host name**, and **Validated
+  write to service principal name**.
+6. Confirm the entries and close the dialogs. These are the original broad example permissions;
+  have the directory owner review and constrain them for your provisioning and reuse workflow.
+
+</details>
 
 Register `Microsoft.DesktopVirtualization` in the subscription and enable `EncryptionAtHost` when
 required by the chosen VM settings; see [encryption-at-host troubleshooting](troubleshooting.md#encryption-at-host-not-enabled).
