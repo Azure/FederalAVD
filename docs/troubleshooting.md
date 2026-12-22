@@ -836,3 +836,53 @@ Deploy AVD Shared Services (Step 1) first, wait for it to succeed, then proceed 
 (Step 2). Run Image Build (Step 3) only when publishing a custom image. If you already deployed
 Image Management without CMK, deploy Step 1 and then redeploy Step 2 with the required storage or
 gallery image-version key-management options.
+
+## Image Build Troubleshooting
+
+### Build fails during artifact execution
+
+Check the artifact PowerShell script for errors, verify the build identity has Storage Blob Data Reader on artifact storage, and inspect the image VM's Run Command output. Test the artifact on a disposable VM before rebuilding the image. See [Storage Blob Data Access Fails with 403](#storage-blob-data-access-fails-with-403) for data-plane role requirements.
+
+### Windows Update times out or fails
+
+Check that the configured update source is reachable from the build subnet and that `updateService` and, when selected, `wsusServer` are correct. Reduce the selected update scope at the source, start from a more recent marketplace image, or set `installUpdates` to `false` and manage updates separately. Inspect Run Command output and collected logs before retrying.
+
+### Image is not available in a target region
+
+Confirm `imageVersionTargetRegions` includes the intended region, then inspect the Compute Gallery version's replication status and wait for replication to complete. Confirm the region's replica count is sufficient for the deployment.
+
+### Image Build logs
+
+If `collectCustomizationLogs` is enabled, output and error logs are written to the configured existing blob container. The selected user-assigned identity requires Storage Blob Data Contributor on log storage. Image Management can provision the storage and grant the role when `deployBuildLogsStorageAccount = true`.
+
+```powershell
+# Set this to the log storage account resource ID.
+$logStorageAccountId = '/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/<name>'
+$parts = $logStorageAccountId.Split('/')
+$storageAccount = Get-AzStorageAccount -ResourceGroupName $parts[4] -Name $parts[8]
+$ctx = $storageAccount.Context
+
+# List log names in the configured container.
+Get-AzStorageBlob -Container 'image-customization-logs' -Context $ctx |
+    Select-Object Name, LastModified, Length
+
+# Download a specific log after replacing the VM, artifact, and timestamp values.
+Get-AzStorageBlob -Container 'image-customization-logs' `
+    -Blob '<build-vm-name>-<artifact-name>-output-<timestamp>.log' -Context $ctx |
+    Get-AzStorageBlobContent -Destination '.'
+
+# View one blob's content directly.
+$blob = Get-AzStorageBlob -Container 'image-customization-logs' `
+    -Blob '<build-vm-name>-FSLogix-<timestamp>.log' -Context $ctx
+$blob.ICloudBlob.DownloadText()
+```
+
+To inspect guest Run Commands, select the build VM in Azure Portal and open **Run Commands**, or query it with Az PowerShell:
+
+```powershell
+$buildResourceGroup = '<build-resource-group>'
+$buildVm = Get-AzVM -ResourceGroupName $buildResourceGroup -Name '<build-vm-name>'
+Get-AzVMRunCommand -ResourceGroupName $buildResourceGroup -VMName $buildVm.Name
+```
+
+For artifact download activity, enable diagnostic logs on artifact storage and review blob access events alongside the VM Run Command output.

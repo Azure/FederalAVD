@@ -11,7 +11,7 @@ Compute Gallery (Shared Image Gallery).
 `Microsoft.Compute/virtualMachines/runCommands` (an ARM API call with no inbound network path ever
 required), whereas Packer's `azure-arm` builder requires a WinRM connection from wherever
 `packer build` runs. See "Key Security-Model Differences" below, and
-`docs/image-build.md` ("Why imageBuild.bicep Instead of Packer or Azure VM Image Builder (AIB)?")
+`docs/design.md` ("Image build approach")
 for the full side-by-side comparison against both Packer and AIB. These samples exist for teams
 that have an independent reason to use Packer specifically (existing Packer tooling, multi-cloud
 consistency, etc.).

@@ -1844,7 +1844,7 @@ Get-ChildItem .\temp\extracted\ -Recurse
 
 **Image Build:**
 
-If you enabled `collectCustomizationLogs` during deployment, all logs are automatically saved to blob storage in the `image-customization-logs` container. See the [Image Build Guide - Getting Detailed Logs](image-build.md#getting-detailed-logs) for details on accessing these logs.
+If you enabled `collectCustomizationLogs` during deployment, all logs are automatically saved to blob storage in the `image-customization-logs` container. See the [Image Build logs troubleshooting guide](troubleshooting.md#image-build-logs) for details on accessing them.
 
 Alternatively, you can check logs directly on the build VM during or after the build:
 

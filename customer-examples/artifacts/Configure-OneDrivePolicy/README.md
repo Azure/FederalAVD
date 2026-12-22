@@ -583,7 +583,7 @@ with the intended silent account and KFM experience.
 - [Configure Storage Sense](https://learn.microsoft.com/en-us/windows/configuration/storage/storage-sense)
 - [FSLogix profile and ODFC containers](https://learn.microsoft.com/en-us/fslogix/concepts-container-types)
 - [FSLogix VHD disk compaction](https://learn.microsoft.com/en-us/fslogix/concepts-vhd-disk-compaction)
-- [FederalAVD image-build guidance](../../../docs/image-build.md#onedrive-fslogix-and-storage-sense)
+- [FederalAVD OneDrive and FSLogix guidance](../../../docs/onedrive-fslogix.md)
 
 ## Support
 

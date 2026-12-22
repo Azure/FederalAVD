@@ -369,7 +369,7 @@ All changes are logged to `C:\Windows\Logs\Optimize-AVDImage.log` with per-item 
 
 For pooled and personal host guidance covering per-machine OneDrive, Known Folder Move (KFM),
 Files On-Demand, Storage Sense, and FSLogix profile containers, see
-[OneDrive, FSLogix, and Storage Sense](../../docs/image-build.md#onedrive-fslogix-and-storage-sense).
+ [OneDrive, FSLogix, and Storage Sense](../../docs/onedrive-fslogix.md).
 The selected optimization profile describes the session-host lifecycle; it does not by itself
 install or configure OneDrive or FSLogix.
 
