@@ -72,10 +72,7 @@ See the [naming contract](../deployments/shared/modules/orchestration/naming/REA
 graph TD
     Start[Deployment goal] --> PoC{Disposable demo?}
     PoC -->|Yes| PoCDeploy[Disposable Standard PoC]
-    PoC -->|No| HostType{Host-pool type?}
-
-    HostType -->|Standard| Network{Approved VNet and subnets exist?}
-    HostType -->|Automated| Network
+    PoC -->|No| Network{Approved VNet and subnets exist?}
 
     Network -->|No| Networking[0. Deploy Networking]
     Network -->|Yes| Shared
@@ -138,8 +135,8 @@ Before deploying a host pool, ensure you have completed these prerequisites from
 
 ### Key Vault Prerequisites (Optional) {#security-prerequisites-optional}
 
-For enterprise deployments or any upstream consumer that requires Customer Managed Keys (CMK),
-deploy AVD Shared Services first:
+Deploy AVD Shared Services independently when a vault must exist before the host pool or needs
+separate ownership. Otherwise, the standard host-pool deployment can create or use a vault inline:
 
 **🔒 [Shared Services Deployment Guide](quick-start.md#step-1-deploy-avd-shared-services)**
 
@@ -147,18 +144,19 @@ The shared services deployment creates `rg-avd-operations-{loc}` with one Premiu
 both credential secrets and CMK keys. The vault is purge-protected when customer-managed encryption
 is selected.
 
-**When to deploy Key Vaults first:**
+**When to deploy AVD Shared Services first:**
 
 | Scenario | Recommendation |
 | --- | --- |
-| Using CMK for disks or FSLogix storage | 🔒 **Deploy Security first** — pass `existingEncryptionKeyVaultResourceId` to host pool |
-| Pre-provisioning credentials in a Key Vault | 🔒 **Deploy Security first** — pass `existingCredentialsKeyVaultResourceId` to host pool |
-| Multiple host pools sharing one encryption KV | 🔒 **Deploy Security first** — all host pools reference the same KV |
+| Single host pool using CMK | Create the vault inline or use an existing vault. For standard CMK, the deploying identity needs **Key Vault Crypto Officer**; see the confidential VM + HSM exception below. |
+| Vault needed before the host pool, such as for Image Management CMK or FSLogix Storage add-on CMK | Use an approved existing vault or **deploy AVD Shared Services first**. Pass the vault ID to each consumer. |
+| Shared vault for multiple host pools or separate vault ownership | **Deploy AVD Shared Services first** for independent ownership, or reuse an approved vault or one created by the first standard host pool. |
+| Pre-provisioned credentials | Use an existing credentials vault or deploy AVD Shared Services first, then pass `existingCredentialsKeyVaultResourceId` to the host pool. |
 | Disposable Standard PoC | ✅ **Use the dedicated AVD Standard PoC** — it creates its own fixed evaluation resources and ends in teardown |
 
-> **⚠️ Common mistake — Storage 403 when uploading artifacts:** `Owner` and `Contributor` grant control-plane access only and do not cover blob read/write when shared key access is disabled (the default in this solution). Add **Storage Blob Data Contributor** on the artifacts storage account to the identity running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1`. See [troubleshooting](troubleshooting.md#storage-blob-data-access-fails-with-403).
+> **⚠️ Common mistake — Storage 403 when uploading artifacts:** `Owner` and `Contributor` grant control-plane access only and do not cover blob read/write when shared key access is disabled (the default in this solution). Add **Storage Blob Data Contributor** on the artifacts storage account to the identity running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1`. See [troubleshooting](troubleshooting.md#storage-blob-data-access-fails-with-403-storage-blob-data-access-fails-with-403).
 
-> **⚠️ Common mistake — Key Vault Crypto Officer missing for CMK deployments:** `Owner` and `Contributor` do not grant Key Vault key operation rights — Azure enforces a strict control-plane / data-plane separation. Add **Key Vault Crypto Officer** on the encryption Key Vault to the deploying identity. See [troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing).
+> **⚠️ Common mistake — Key Vault Crypto Officer missing for CMK deployments:** `Owner` and `Contributor` do not grant Key Vault key operation rights — Azure enforces a strict control-plane / data-plane separation. Add **Key Vault Crypto Officer** on the encryption Key Vault to the deploying identity. See [troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden-key-vault-crypto-officer-missing).
 
 > **Why data plane roles are required separately from ARM roles**
 >
@@ -259,7 +257,7 @@ $deploymentName = [System.IO.Path]::GetFileNameWithoutExtension($paramFile)
 
 New-AzSubscriptionDeployment `
     -Location "usgovvirginia" `
-    -TemplateFile ".\hostpools\hostpool.json" `
+    -TemplateFile ".\deployments\hostpools\hostpool.json" `
   -TemplateParameterFile ".\customer\parameters\hostpools\$paramFile" `
     -Name $deploymentName
 ```
@@ -278,7 +276,7 @@ DEPLOYMENT_NAME="${PARAM_FILE%.json}"
 
 az deployment sub create \
     --location usgovvirginia \
-    --template-file ./hostpools/hostpool.json \
+    --template-file ./deployments/hostpools/hostpool.json \
   --parameters @./customer/parameters/hostpools/$PARAM_FILE \
     --name $DEPLOYMENT_NAME
 ```
@@ -308,10 +306,11 @@ customer/parameters/hostpools/
 └── test.hostpool.parameters.json
 ```
 
-> **Fallback:** If the Template Spec UI is unavailable, copy a sample from
-> `deployments/hostpools/parameters/` to `customer/parameters/hostpools/` before editing it. Never
+> **Fallback:** If the Template Spec UI is unavailable, copy a sample such as
+> [sample-minimal-entraid.hostpool.parameters.json](../deployments/hostpools/parameters/sample-minimal-entraid.hostpool.parameters.json)
+> to `customer/parameters/hostpools/` before editing it. Never
 > edit shared samples directly because repository updates overwrite them. See
-> [troubleshooting](troubleshooting.md#editing-customerexamples-or-missing-customer-changes).
+> [troubleshooting](troubleshooting.md#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten-editing-customerexamples-or-missing-customer-changes).
 
 ### Key Parameters
 
@@ -393,16 +392,16 @@ To deploy all host pool infrastructure without creating session host VMs, set `s
 
 #### Image Configuration
 
+Place these entries in the exported parameter file's `parameters` object.
+
 **Using Marketplace Image:**
 
 ```json
 {
-  "imageReference": {
-    "publisher": "MicrosoftWindowsDesktop",
-    "offer": "office-365",
-    "sku": "win11-23h2-avd-m365",
-    "version": "latest"
-  }
+  "imagePublisher": { "value": "MicrosoftWindowsDesktop" },
+  "imageOffer": { "value": "office-365" },
+  "imageSku": { "value": "win11-25h2-avd-m365" },
+  "customImageResourceId": { "value": "" }
 }
 ```
 
@@ -410,11 +409,13 @@ To deploy all host pool infrastructure without creating session host VMs, set `s
 
 ```json
 {
-  "imageReference": {
-    "id": "/subscriptions/xxx/resourceGroups/rg-image-management-usgovvirginia/providers/Microsoft.Compute/galleries/gal_imagemgt_usgovvirginia/images/avd-win11-23h2/versions/latest"
+  "customImageResourceId": {
+    "value": "/subscriptions/xxx/resourceGroups/rg-image-management-usgovvirginia/providers/Microsoft.Compute/galleries/gal_imagemgt_usgovvirginia/images/avd-win11-25h2/versions/1.0.0"
   }
 }
 ```
+
+A nonempty `customImageResourceId` selects the gallery image instead of the marketplace inputs.
 
 #### Session Host Customizations
 
@@ -539,7 +540,7 @@ customize a reference file instead:
 ```powershell
 # Copy example parameter file
 Copy-Item `
-  -Path ".\deployments\hostpools\parameters\demo.hostpool.parameters.json" `
+  -Path ".\deployments\hostpools\parameters\sample-minimal-entraid.hostpool.parameters.json" `
   -Destination ".\customer\parameters\hostpools\mycompany.hostpool.parameters.json"
 
 # Edit with your values
@@ -566,7 +567,7 @@ $keyVaultName = "kv-avd-secrets-usgovvirginia"
 
 Set-AzKeyVaultSecret -VaultName $keyVaultName `
     -Name "VirtualMachineAdminPassword" `
-    -SecretValue (ConvertTo-SecureString "P@ssw0rd123!" -AsPlainText -Force)
+  -SecretValue (Read-Host "Session host local administrator password" -AsSecureString)
 
 Set-AzKeyVaultSecret -VaultName $keyVaultName `
     -Name "VirtualMachineAdminUserName" `
@@ -583,7 +584,7 @@ $deploymentName = [System.IO.Path]::GetFileNameWithoutExtension($paramFile)
 
 New-AzSubscriptionDeployment `
     -Location "East US 2" `
-    -TemplateFile ".\hostpools\hostpool.json" `
+    -TemplateFile ".\deployments\hostpools\hostpool.json" `
   -TemplateParameterFile ".\customer\parameters\hostpools\$paramFile" `
     -Name $deploymentName
 ```
@@ -594,10 +595,10 @@ New-AzSubscriptionDeployment `
 
 ```powershell
 # Get deployment status
-Get-AzSubscriptionDeployment -Name "avd-mycompany-deploy-202602091530"
+Get-AzSubscriptionDeployment -Name $deploymentName
 
 # Watch deployment progress
-Get-AzSubscriptionDeployment -Name "avd-mycompany-deploy-202602091530" | Select-Object -ExpandProperty Properties
+Get-AzSubscriptionDeployment -Name $deploymentName | Select-Object -ExpandProperty Properties
 ```
 
 **Azure Portal:**
@@ -638,9 +639,9 @@ FSLogix is automatically configured during deployment. Verify configuration:
 2. Test user profile creation and roaming
 3. Verify storage account permissions
 
-### Configure Session Timeouts
+### Adjust Session Limits and Load Balancing
 
-Adjust session timeout settings based on your requirements:
+Adjust the session limit and load-balancing algorithm based on your requirements:
 
 **PowerShell:**
 
@@ -777,21 +778,20 @@ verify that no external App Attach configuration is associated with the host poo
 
 ### Adding Session Hosts
 
-To add more session hosts to an existing pool:
+To add hosts to an existing standard-management pool, use the [Session Hosts add-on](../deployments/add-ons/sessionHosts/README.md).
+Publish and deploy its Template Spec form first, then export its parameter file for later deployments.
+Use the add-on's parameters, not the host-pool parameter file. Verify the registration token and other
+prerequisites, and choose names or indexes that do not overlap existing hosts.
 
-1. **Update parameter file** - Increase `sessionHostCount`
-2. **Redeploy using the Session Hosts add-on:**
+For example, with convention-based names and an empty `sessionHostNames` array:
 
    ```powershell
-   # Update sessionHostCount in parameter file, then redeploy
-   $paramFile = "mycompany.hostpool.parameters.json"
-   $deploymentName = [System.IO.Path]::GetFileNameWithoutExtension($paramFile)
-   
-   New-AzSubscriptionDeployment `
-       -Location "East US 2" `
-       -TemplateFile ".\hostpools\hostpool.json" `
-       -TemplateParameterFile ".\customer\parameters\hostpools\$paramFile" `
-       -Name $deploymentName
+   New-AzResourceGroupDeployment `
+     -ResourceGroupName "<session-host-resource-group>" `
+     -TemplateFile ".\deployments\add-ons\sessionHosts\main.json" `
+     -TemplateParameterFile ".\customer\parameters\sessionHosts\my-session-hosts.parameters.json" `
+     -sessionHostCount 2 `
+     -sessionHostIndex 5
    ```
 
 ### Removing Session Hosts
@@ -1052,17 +1052,17 @@ Connect-AzAccount -Environment AzureCloud  # or AzureUSGovernment
 # Set subscription
 Set-AzContext -Subscription "<subscription-id>"
 
-# Create template specs
-cd C:\repos\FederalAVD\tools
-.\New-TemplateSpecs.ps1 -Location "eastus2"
+# Create template specs from the repository root
+.\tools\New-TemplateSpecs.ps1 -Location "eastus2"
 ```
 
 This creates template specs for:
 
-- Azure Virtual Desktop Host Pool
-- Azure Virtual Desktop Custom Image Build
-- Azure Virtual Desktop Networking
-- Add-ons (Session Host Replacer, Storage Quota Manager, etc.)
+- AVD Host Pool
+- AVD Custom Image
+- All registered add-ons (including Session Hosts, Session Host Replacer, and Storage Quota Manager)
+
+Networking is not published by default; add `-createNetwork $true` when needed.
 
 #### 💡 Best Practice: Generate Parameter Files from Template Spec UI
 
@@ -1083,7 +1083,7 @@ The easiest way to create parameter files for PowerShell/CLI deployments:
    ```powershell
    # Option 1: Use descriptive name based on environment/identifier
    $identifier = "prod"  # or extract from parameter file name
-   New-AzDeployment `
+  New-AzSubscriptionDeployment `
        -Location "eastus2" `
        -TemplateFile ".\deployments\hostpools\hostpool.json" `
        -TemplateParameterFile ".\my-saved-parameters.json" `
@@ -1092,14 +1092,14 @@ The easiest way to create parameter files for PowerShell/CLI deployments:
    # Option 2: Use parameter file name (most consistent)
    $paramFile = "prod.hostpool.parameters.json"
    $deploymentName = [System.IO.Path]::GetFileNameWithoutExtension($paramFile)
-   New-AzDeployment `
+  New-AzSubscriptionDeployment `
        -Location "eastus2" `
        -TemplateFile ".\deployments\hostpools\hostpool.json" `
        -TemplateParameterFile ".\customer\parameters\hostpools\$paramFile" `
        -Name $deploymentName
    
    # Option 3: Combine identifier with date (if uniqueness needed)
-   New-AzDeployment `
+  New-AzSubscriptionDeployment `
        -Location "eastus2" `
        -TemplateFile ".\deployments\hostpools\hostpool.json" `
        -TemplateParameterFile ".\my-saved-parameters.json" `
@@ -1334,13 +1334,13 @@ $Offer = 'office-365'
 (Get-AzVMImageSku -Location $Location -PublisherName $Publisher -Offer $Offer).Skus
 
 # List image versions
-$Sku = 'win11-23h2-avd-m365'
+$Sku = 'win11-25h2-avd-m365'
 Get-AzVMImage -Location $Location -PublisherName $Publisher -Offer $Offer -Skus $Sku | 
     Select-Object * | Format-List
 ```
 
 **Common marketplace images:**
-- `win11-23h2-avd-m365` - Windows 11 multi-session with Microsoft 365 Apps
+- `win11-25h2-avd-m365` - Windows 11 multi-session with Microsoft 365 Apps
 - `win11-23h2-avd` - Windows 11 multi-session
 - `win10-22h2-avd-m365` - Windows 10 multi-session with Microsoft 365 Apps
 
