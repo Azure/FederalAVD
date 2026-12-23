@@ -377,19 +377,7 @@ Use the same `namingConvention` object across FederalAVD deployments for consist
 
 ### Template Spec Portal Form (Recommended First Deployment)
 
-Publish only the Shared Services Template Spec from the repository root:
-
-```powershell
-.\tools\New-TemplateSpecs.ps1 `
-  -Location '<region>' `
-  -createSharedServices $true `
-  -createNetwork $false `
-  -createImageManagement $false `
-  -createCustomImage $false `
-  -createHostPool $false `
-  -createAutomatedHostPool $false `
-  -CreateAddOns $false
-```
+First, [publish the deployment forms](../../docs/quick-start.md#3-prepare-the-repository-and-publish-deployment-forms), including the optional Shared Services form.
 
 Publishing does not deploy Shared Services. In the Azure portal, open **Template Specs**, select
 **AVD Shared Services**, and choose **Deploy**. After submitting the deployment, download the

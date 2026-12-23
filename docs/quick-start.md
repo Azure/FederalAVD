@@ -22,21 +22,26 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 
 ## 2. Check prerequisites
 
-Before deploying, confirm:
+### Everyone
 
-- [ ] You have access to the intended Azure subscription and region.
-- [ ] Your deployment identity has **Owner**, or **Contributor + User Access Administrator**, or approved equivalent permissions at the scopes where resources and role assignments will be created, including subscription scope for deployments that create resource groups.
-- [ ] You have an appropriate Microsoft Entra security group containing your test users and the [licenses required for AVD](https://learn.microsoft.com/en-us/azure/virtual-desktop/licensing).
-- [ ] Required resource providers, including `Microsoft.DesktopVirtualization`, are registered; the VM image, VM quotas, and AVD service dependencies are available in your target cloud and region.
-- [ ] For a full host pool, you have an approved VNet and session-host subnet, or will deploy [Networking](../deployments/networking/README.md) first.
-- [ ] Your identity, DNS, and network design permits the required AVD, management, and profile-storage connectivity.
-- [ ] You have PowerShell and the **Az.Accounts** and **Az.Resources** modules on the publishing workstation. See [Install Azure PowerShell](https://learn.microsoft.com/en-us/powershell/azure/install-azure-powershell).
+- [ ] Access to the intended Azure subscription and region.
+- [ ] **Owner**, or **Contributor + User Access Administrator**, or equivalent permissions at the scopes where resources and role assignments will be created.
+- [ ] An Entra security group containing test users with the [licenses required for AVD](https://learn.microsoft.com/en-us/azure/virtual-desktop/licensing).
+- [ ] PowerShell with **Az.Accounts** and **Az.Resources**. See [Install Azure PowerShell](https://learn.microsoft.com/en-us/powershell/azure/install-azure-powershell).
+- [ ] Path A: a tenant administrator to configure [Entra single sign-on](https://learn.microsoft.com/en-us/azure/virtual-desktop/configure-single-sign-on).
+
+### Host pool (Paths B and C)
+
+- [ ] An approved VNet and session-host subnet, or the [Networking deployment](../deployments/networking/README.md).
+- [ ] DNS and identity design that permits AVD, management, and profile-storage traffic.
+
+**Also check:** Required resource providers, including `Microsoft.DesktopVirtualization`, are registered; the VM image, quota, and AVD dependencies are available in the target region.
+
+**Also check:** Optional artifact uploads and customer-managed keys can require Storage Blob Data Contributor and Key Vault Crypto Officer data-plane roles; see [Troubleshooting](troubleshooting.md).
 
 For Azure Secret or Top Secret, start with [Air-Gapped Cloud Considerations](air-gapped-clouds.md) to prepare approved files, endpoints, and deployment tooling.
 
 Publishing the tracked ARM templates does not require Bicep. For Bicep authoring or compilation, see [Install Bicep tools](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install).
-
-**Additional permissions for optional features:** Uploading image artifacts can require **Storage Blob Data Contributor**; customer-managed keys can require **Key Vault Crypto Officer**. Azure control-plane roles alone do not grant these data-plane permissions. See [Troubleshooting](troubleshooting.md).
 
 ## 3. Prepare the repository and publish deployment forms
 
@@ -45,41 +50,32 @@ FederalAVD's recommended first-deployment experience uses **Azure Template Specs
 1. Clone or download [Azure/FederalAVD](https://github.com/Azure/FederalAVD) and open a PowerShell session at the repository root.
 2. Sign in to the intended cloud and subscription. Use `AzureCloud` for Commercial or `AzureUSGovernment` for Government; for Secret or Top Secret, first follow the [cloud-specific connection instructions](air-gapped-clouds.md#connect-to-the-target-cloud).
 
-	```powershell
-	Connect-AzAccount -Environment '<environment-name>'
-	Set-AzContext -Subscription '<subscription-id>'
-	Get-AzContext | Select-Object Account, Subscription, Environment
-	```
+   ```powershell
+   Connect-AzAccount -Environment '<environment-name>'
+   Set-AzContext -Subscription '<subscription-id>'
+   Get-AzContext | Select-Object Account, Subscription, Environment
+   ```
 
-	If you downloaded a trusted ZIP, unblock its files from the repository root:
+   If you downloaded a trusted ZIP, unblock its files from the repository root:
 
-	```powershell
-	Get-ChildItem -Recurse | Unblock-File
-	```
+   ```powershell
+   Get-ChildItem -Recurse | Unblock-File
+   ```
 
-3. Choose an available region in that cloud and publish the specs needed for your path. From the repository root, preview with `-WhatIf`, then run the same command without it. Publishing creates or reuses the operations resource group and publishes forms; it does not deploy workloads.
+3. Choose an available region in that cloud. From the repository root, preview with `-WhatIf`, then publish. This creates or reuses the operations resource group and publishes forms; it does not deploy workloads.
 
-	For the PoC only:
+   ```powershell
+   .\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true -WhatIf
+   .\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true
+   ```
 
-	```powershell
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true -createHostPool $false -createCustomImage $false -createImageManagement $false -CreateAddOns $false -WhatIf
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true -createHostPool $false -createCustomImage $false -createImageManagement $false -CreateAddOns $false
-	```
-
-	For a standard host pool only:
-
-	```powershell
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false -WhatIf
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false
-	```
-
-	For production prerequisites, add `-createNetwork $true`, `-createSharedServices $true`, and `-createCustomImage $true` as needed. Image Management is published by default; remove `-createImageManagement $false` to include it in these examples. For the FSLogix Storage add-on, replace `-CreateAddOns $false` with `-AddOns 'fslogix-storage'`. To publish the Commercial-only automated host pool, add `-createAutomatedHostPool $true`. See the [publisher](../tools/New-TemplateSpecs.ps1) for other options.
+   Add `-createNetwork $true` and/or `-createSharedServices $true` when needed; add `-createAutomatedHostPool $true` for the Commercial-only automated host pool.
 
 4. In the target subscription, open **Template Specs**, select the published resource and version, and choose **Deploy**. The labels **AVD Standard PoC**, **AVD Host Pool**, and **AVD Automated Host Pool** are display names. With default naming, their resource names are `ts-avd-hostpool-poc-<location>`, `ts-avd-hostpool-<location>`, and `ts-avd-automated-hostpool-<location>`; the location is normally an abbreviation. The publisher reports the actual names. Custom naming can change them.
 
 **Why publish first?** The guided portal form exposes relevant choices and conditional settings. After submitting a deployment, select **Download template and parameters** and retain the parameters for repeatable future deployments. Store your organization-owned parameters under [`customer/parameters/`](../customer/README.md), not in tracked example folders. For Image Build, remove the generated `timeStamp` parameter before reuse.
 
-The publisher defaults to the Host Pool, Custom Image, Image Management, and all add-ons, not the PoC or other prerequisites. Publishing again normally creates a new major version. Use `Get-Help .\tools\New-TemplateSpecs.ps1 -Full` for the current options.
+The publisher defaults to the Host Pool, Custom Image, Image Management, and all cataloged add-ons, not the PoC or other prerequisites. Publishing again normally creates a new major version. Use `Get-Help .\tools\New-TemplateSpecs.ps1 -Full` for the current options.
 
 ## 4. Deploy your chosen path
 
@@ -91,7 +87,7 @@ Use **AVD Standard PoC** when you want a disposable demonstration, not a pilot o
 2. Open the published **AVD Standard PoC** Template Spec form.
 3. Complete the required inputs, including region, local administrator credentials, and the Entra security group containing your test users. The hosts are Microsoft Entra ID joined; no AD DS or Entra Domain Services domain is required. Users sign in with their own accounts, not the local administrator credentials.
 4. If FSLogix is enabled, set Storage public network access to **Enabled with restrictions**. The PoC creates and allows a Storage service endpoint on its host subnet; its default **Disabled** blocks ordinary host access because no private endpoint is created. The PoC authenticates FSLogix access to Azure Files with the storage account key (NTLMv2), not Entra Kerberos. Alternatively, disable FSLogix for a one-host connectivity test.
-5. Have a tenant administrator configure [Microsoft Entra single sign-on](https://learn.microsoft.com/en-us/azure/virtual-desktop/configure-single-sign-on) for Windows Cloud Login and review Conditional Access.
+5. Confirm Microsoft Entra single sign-on is configured for Windows Cloud Login and review Conditional Access.
 6. Select **Review + create**, validate the settings, and select **Create**.
 7. When deployment completes, follow [Validate your deployment](#5-validate-your-deployment).
 8. **Delete the consolidated PoC resource group** after testing, clean up related directory or device records, and verify cleanup. Keep or separately remove the Template Spec publishing resource group.

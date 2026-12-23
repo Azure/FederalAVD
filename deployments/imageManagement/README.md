@@ -269,18 +269,7 @@ Naming convention for custom files: `<prefix>.imageManagement.parameters.json`
 
 ### Portal deployment: Template Spec form (first deployment)
 
-Publish the Image Management Template Spec from the repository root:
-
-```powershell
-.\tools\New-TemplateSpecs.ps1 `
-    -Location '<region>' `
-    -createSharedServices $false `
-    -createNetwork $false `
-    -createCustomImage $false `
-    -createHostPool $false `
-    -createAutomatedHostPool $false `
-    -CreateAddOns $false
-```
+First, [publish the deployment forms](../../docs/quick-start.md#3-prepare-the-repository-and-publish-deployment-forms).
 
 Image Management is published by default; set `-createImageManagement $false` to omit it.
 In the Azure portal, open **Template Specs**, select **AVD Image Management**, and choose **Deploy**.

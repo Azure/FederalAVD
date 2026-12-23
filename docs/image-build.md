@@ -42,19 +42,7 @@ The existing-resource-group path avoids subscription-level role-assignment right
 
 ## Build with the portal form
 
-For a first deployment, publish the guided Template Spec form from the repository root:
-
-```powershell
-.\tools\New-TemplateSpecs.ps1 `
-  -Location '<region>' `
-  -createSharedServices $false `
-  -createNetwork $false `
-  -createImageManagement $false `
-  -createCustomImage $true `
-  -createHostPool $false `
-  -createAutomatedHostPool $false `
-  -CreateAddOns $false
-```
+For a first deployment, [publish the guided Template Spec forms](quick-start.md#3-prepare-the-repository-and-publish-deployment-forms).
 
 In Azure Portal, open **Template Specs**, select **AVD Custom Image**, and choose **Deploy**. After deployment, select **Download template and parameters**. Save the exported parameter file under `customer/parameters/imageBuild/`; remove the generated `timeStamp` parameter before reuse or later builds will reuse the same version timestamp.
 
