@@ -114,10 +114,9 @@ the article's literal recommendations) are documented separately below.
 
 | Value | Behavior |
 | --- | --- |
-| `None` | Applies no general optimization. `AirGapped` still operates independently. |
-| `NonPersistent-UpdatesOnly` | Applies nonpersistent settings, including services, tasks, and prefetch settings unrelated to updates. |
-| `NonPersistent-Full` | Applies full-profile and nonpersistent settings. |
-| `Persistent` | Applies full-profile settings without the nonpersistent sections; its task list still includes a Windows Update task. |
+| `None` | Skips profile optimization. `vdiOptimizationAirGapped` settings apply separately when enabled. |
+| `NonPersistent` | Applies full-profile and nonpersistent settings. |
+| `Persistent` | Full VDI tuning; leaves software update channels and Windows Update tasks intact for in-place servicing. |
 
 See [Choose a VDI optimization profile](../../../docs/image-build.md#choose-a-vdi-optimization-profile)
 for lifecycle and update-channel guidance.
@@ -131,7 +130,7 @@ web Search results, Search highlights, cloud-optimized content, consumer-account
 online tips, device metadata, maps, messaging, speech-model updates, storage-health model updates,
 cloud notifications, and Delivery Optimization cloud coordination. User-scope Spotlight and
 tailored-content restrictions are written to local User Group Policy. It applies independently of
-the selected optimization profile. These settings are a
+the selected optimization profile and does not set the power plan. These settings are a
 targeted subset of Microsoft's
 [Manage connections from Windows operating system components to Microsoft services](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services)
 guidance, not the complete Windows Restricted Traffic Limited Functionality Baseline.
@@ -146,7 +145,7 @@ access; `AirGapped` reduces unnecessary operating-system calls but is not an out
 Full optimization profiles intentionally enable Storage Sense even though the Microsoft VDI article
 generally recommends disabling it on Windows Enterprise multi-session.
 
-| Policy | `NonPersistent-Full` | `Persistent` | Effect |
+| Policy | `NonPersistent` | `Persistent` | Effect |
 | --- | --- | --- | --- |
 | Allow Storage Sense | Enabled | Enabled | Enables automatic user-content cleanup. |
 | Cadence | Daily (`1`) | Monthly (`30`) | Runs cleanup more often on pooled hosts. |

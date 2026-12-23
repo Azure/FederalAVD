@@ -139,7 +139,7 @@ Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `I
 | **appsToRemove** | AppX package names to remove. | `["Microsoft.BingWeather","Microsoft.XboxApp"]` |
 | **customizations** | Artifacts run before finalization; supports requested restarts. | See example above. |
 | **vdiCustomizations** | Artifacts run last before Sysprep; no restart. | See example above. |
-| **vdiOptimizationProfile** | Select the optimization profile below. | `NonPersistent-Full` |
+| **vdiOptimizationProfile** | Select the optimization profile below. | `NonPersistent` |
 | **vdiOptimizationAirGapped** | Apply selected Windows settings for restricted networks. | `true` |
 | **cleanupDesktop** | Remove common-desktop shortcuts. | `false` |
 
@@ -150,17 +150,22 @@ The profile does not install or configure OneDrive or FSLogix. See
 
 | Profile | Use for | What it changes | Windows Update and Store update channels | Notes |
 | --- | --- | --- | --- | --- |
-| `NonPersistent-Full` | Image-managed pooled hosts. | Configures services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Applies the nonpersistent update-related service, task, and policy settings for Windows Update and Store, as well as Microsoft 365, Teams, OneDrive, Edge, and WebView2. | Also applies the non-update settings in the nonpersistent sections. |
-| `NonPersistent-UpdatesOnly` | Image-managed hosts with other optimization managed separately. | Configures nonpersistent services, scheduled tasks, policies, and prefetch settings; these include settings unrelated to updates. | Applies the same nonpersistent update-related settings as `NonPersistent-Full`. | Despite its name, it is not limited to update settings. |
-| `Persistent` | Hosts serviced and managed in place. | Configures the full-profile services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Skips the nonpersistent update-channel section, but the full-profile task list includes a Windows Update scheduled task. | Verify update behavior with your management tools and policies. |
-| `None` (default) | Images optimized separately. | Skips profile-specific optimization. | Does not apply profile-specific update-channel settings. | If restricted-network settings are enabled, the optimizer still runs and attempts to set the High Performance power plan. |
+| `NonPersistent` | Image-managed pooled hosts. | Configures services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Applies the nonpersistent update-related service, task, and policy settings for Windows Update and Store, as well as Microsoft 365, Teams, OneDrive, Edge, and WebView2. | Also applies the non-update settings in the nonpersistent sections. |
+| `Persistent` | Hosts serviced and managed in place. | Full VDI tuning; leaves software update channels and Windows Update tasks intact for in-place servicing. | Does not apply profile-specific update-channel settings. | Restricted-network settings apply separately when enabled. |
+| `None` (default) | Images optimized separately. | Skips profile optimization. `vdiOptimizationAirGapped` settings apply separately when enabled. | Does not apply profile-specific update-channel settings. | Manage optimization and servicing separately. |
 
 `vdiOptimizationAirGapped` is independent of the profile and adds restricted-network policy
-and service settings; see the [optimizer reference](../deployments/imageBuild/scripts/README.md#optimize-avdimageps1).
+and service settings without setting the power plan; see the [optimizer reference](../deployments/imageBuild/scripts/README.md#optimize-avdimageps1).
 Match the profile to the host lifecycle: nonpersistent hosts can be replaced by
 [Session Host Replacer](session-host-replacer.md), while persistent or personal hosts may be serviced in place.
-The optimizer attempts to set the High Performance power plan whenever it runs, and individual
-settings can be skipped or fail; validate the resulting image before production.
+The full profiles attempt to set the High Performance power plan. Individual settings can be
+skipped or fail; validate the resulting image before production.
+
+The `NonPersistent-UpdatesOnly` profile has been removed. Change existing parameter files that
+select it to `NonPersistent` or `None`, and manage any desired update policies separately.
+The legacy value `NonPersistent-Full` remains accepted and behaves identically to `NonPersistent`.
+Maintain a tested image-refresh and security-signature update process for image-managed hosts,
+including disconnected hosts.
 
 ### Windows updates
 

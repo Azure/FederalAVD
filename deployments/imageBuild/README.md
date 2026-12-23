@@ -341,15 +341,14 @@ define the upstream requirements and detection sources.
 
 - **Type:** String
 - **Default:** `None` (Bicep and Portal form)
-- **Allowed Values:** `None`, `NonPersistent-UpdatesOnly`, `NonPersistent-Full`, `Persistent`
+- **Allowed Values:** `None`, `NonPersistent`, `Persistent`, and legacy alias `NonPersistent-Full`
 - **Description:** VDI optimization profile applied to the image by `Optimize-AVDImage.ps1`. Controls which optimization sections run and whether software update channels are locked down.
 
 | Value | Behavior |
 | --- | --- |
-| `None` | Skips profile-specific optimization. `vdiOptimizationAirGapped` can still run. |
-| `NonPersistent-UpdatesOnly` | Applies nonpersistent services, tasks, policies, and prefetch settings, including changes unrelated to updates. |
-| `NonPersistent-Full` | Applies full-profile and nonpersistent settings for image-managed hosts. |
-| `Persistent` | Applies full-profile settings without the nonpersistent sections; the full task list still includes a Windows Update task. |
+| `None` | Skips profile optimization. `vdiOptimizationAirGapped` settings apply separately when enabled. |
+| `NonPersistent` | Applies full-profile and nonpersistent settings for image-managed hosts. |
+| `Persistent` | Full VDI tuning; leaves software update channels and Windows Update tasks intact for in-place servicing. |
 
 See [Choose a VDI optimization profile](../../docs/image-build.md#choose-a-vdi-optimization-profile)
 for lifecycle and update-channel guidance.
@@ -361,11 +360,11 @@ The script applies up to 11 sections depending on the selected profile. No LGPO.
 | Section | Applies to | What it does |
 | --- | --- | --- |
 | **1 — System Services (All VDI)** | Full profiles | Disables ~15 services with no VDI value: Xbox services, cellular/hotspot, geolocation, maps, messaging, payments/NFC, Connected Devices Platform (CDP), Device Setup Manager, etc. |
-| **2 — System Services (NonPersistent)** | NonPersistent profiles | Disables Superfetch/SysMain, Windows Update, Windows Update Medic, VSS, WER, diagnostic services (DPS/DiagSvc/WdiSystemHost), DiagTrack telemetry, and Edge auto-update services. Sets Optimize Drives (`defragsvc`) to Manual so FSLogix VHD disk compaction can run while scheduled OS-disk defragmentation remains disabled. |
+| **2 — System Services (NonPersistent)** | `NonPersistent` | Disables Superfetch/SysMain, Windows Update, Windows Update Medic, VSS, WER, diagnostic services (DPS/DiagSvc/WdiSystemHost), DiagTrack telemetry, and Edge auto-update services. Sets Optimize Drives (`defragsvc`) to Manual so FSLogix VHD disk compaction can run while scheduled OS-disk defragmentation remains disabled. |
 | **3 — Scheduled Tasks (All VDI)** | Full profiles | Disables ~20 tasks: CEIP, Application Experience, power efficiency diagnostics, MUI, Retail Demo, disk activity logging, Windows Error Reporting queue processing, disk footprint optimizer, and more. |
-| **4 — Scheduled Tasks (NonPersistent)** | NonPersistent profiles | Disables defrag, WinSAT, memory diagnostics, StartComponentCleanup, Windows Update scan tasks, and update-channel tasks for M365, OneDrive, Edge/WebView2, and Microsoft Store. |
+| **4 — Scheduled Tasks (NonPersistent)** | `NonPersistent` | Disables defrag, WinSAT, memory diagnostics, StartComponentCleanup, Windows Update scan tasks, and update-channel tasks for M365, OneDrive, Edge/WebView2, and Microsoft Store. |
 | **5 — Registry / Policy Settings (All VDI)** | Full profiles | Applies ~80 policy values covering: telemetry (Basic minimum), feedback notifications, AutoPlay, Windows Ink, advertising ID, location, Cortana, cloud content/Spotlight, search, privacy, Start/taskbar, Windows Error Reporting (queued only), System Restore, hibernation, power plan (High Performance), and more. |
-| **6 — Registry / Policy Settings (NonPersistent)** | NonPersistent profiles | Configures update-related policy and registry settings for Windows, Microsoft 365, Teams, OneDrive, Edge, WebView2, and Store, as well as prefetch settings. |
+| **6 — Registry / Policy Settings (NonPersistent)** | `NonPersistent` | Configures update-related policy and registry settings for Windows, Microsoft 365, Teams, OneDrive, Edge, WebView2, and Store, as well as prefetch settings. |
 | **7 — Air-Gapped / Restricted Network** | `vdiOptimizationAirGapped = true` | See `vdiOptimizationAirGapped` below. |
 | **8 — Default User Profile** | Full profiles | Loads `C:\Users\Default\NTUSER.DAT` and applies performance-oriented visual effects, disables animations (DWM Aero Peek, thumbnail caching, taskbar/window animations, icon shadows), suppresses Content Delivery Manager (suggested/pre-installed apps, Spotlight tips, subscribed content), and applies User Configuration policy equivalents (cloud content, Start/taskbar, notifications, search, Explorer thumbnails). Every new user session inherits these settings. |
 | **9 — SMB / Network Tuning** | Full profiles | Tunes `LanmanWorkstation` parameters for VDI network share performance: disables bandwidth throttling, increases file/directory/not-found cache entry limits, sets dormant file limit. |
@@ -386,7 +385,7 @@ Ref: [Optimizing Windows configuration for VDI desktops](https://learn.microsoft
 
 - **Type:** Boolean
 - **Default:** `false`
-- **Description:** When `true`, applies settings for air-gapped or internet-restricted environments: disables SmartScreen (Explorer + Edge), Defender cloud protection (MAPS/BAFS), online font providers, Teredo IPv6, WER uploads, DiagTrack telemetry, OneSettings downloads, cross-device clipboard, News and Interests widgets, settings sync, activity history uploads, and the Connected Devices Platform (CDP). Applies independently of `vdiOptimizationProfile`, including when profile is `None`. Recommended for air-gapped or proxy-only government deployments. See [Optimize-AVDImage.ps1 - Air-Gapped Mode](scripts/README.md#air-gapped-mode) for full details.
+- **Description:** When `true`, applies settings for air-gapped or internet-restricted environments: disables SmartScreen (Explorer + Edge), Defender cloud protection (MAPS/BAFS), online font providers, Teredo IPv6, WER uploads, DiagTrack telemetry, OneSettings downloads, cross-device clipboard, News and Interests widgets, settings sync, activity history uploads, and the Connected Devices Platform (CDP). Applies independently of `vdiOptimizationProfile`, including when profile is `None`, and does not set the power plan. Recommended for air-gapped or proxy-only government deployments. See [Optimize-AVDImage.ps1 - Air-Gapped Mode](scripts/README.md#air-gapped-mode) for full details.
 
 ### Image Customizations - AppX Removal
 

@@ -14,9 +14,7 @@
 
     Optimization profiles (-OptimizationProfile):
       None                      - No optimization; only -AirGapped takes effect.
-      NonPersistent-UpdatesOnly - Lock down update channels only (OS, M365, Teams,
-                                  OneDrive, Edge, WebView2, Store).
-      NonPersistent-Full        - Full optimization for pooled AVD host pools.
+      NonPersistent             - Full optimization for pooled AVD host pools.
       Persistent                - Full optimization minus update-channel lockdown.
 
     Air-gapped / restricted network (-AirGapped):
@@ -28,9 +26,7 @@
     The optimization profile to apply. See the .DESCRIPTION for full details.
 
       None                     - No optimization; only -AirGapped takes effect.
-      NonPersistent-UpdatesOnly - Lock down update channels only (OS, M365, Teams,
-                                 OneDrive, Edge, WebView2, Store).
-      NonPersistent-Full       - Full optimization for pooled AVD host pools.
+      NonPersistent            - Full optimization for pooled AVD host pools.
       Persistent               - Full optimization minus update-channel lockdown.
 
 .PARAMETER AirGapped
@@ -40,16 +36,12 @@
     functionality (Section 7). Applies to all profiles, including None. Default is false.
 
 .EXAMPLE
-    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent-Full
+    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent
     Full optimization for a pooled AVD image. Internet traffic not restricted.
 
 .EXAMPLE
-    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent-Full -AirGapped $true
+    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent -AirGapped $true
     Full optimization for a pooled image in an air-gapped or restricted environment.
-
-.EXAMPLE
-    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent-UpdatesOnly
-    Lock down update channels only. Combine with your own optimization tooling.
 
 .EXAMPLE
     .\Optimize-AVDImage.ps1 -OptimizationProfile Persistent -AirGapped $true
@@ -61,7 +53,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('None', 'NonPersistent-UpdatesOnly', 'NonPersistent-Full', 'Persistent')]
+    [ValidateSet('None', 'NonPersistent', 'Persistent')]
     [string]$OptimizationProfile,
 
     # Accepts bool or string ('true'/'false'/'1'/'0') - Azure RunCommand passes all
@@ -74,8 +66,8 @@ $ErrorActionPreference = 'Stop'
 
 $LogFile = "$env:SystemRoot\Logs\Optimize-AVDImage.log"
 $AirGappedBool = $AirGapped -in @('true', '1', 'yes')
-$RunFullOptimization = $OptimizationProfile -in @('NonPersistent-Full', 'Persistent')
-$RunNonPersistentSections = $OptimizationProfile -in @('NonPersistent-UpdatesOnly', 'NonPersistent-Full')
+$RunFullOptimization = $OptimizationProfile -in @('NonPersistent', 'Persistent')
+$RunNonPersistentSections = $OptimizationProfile -eq 'NonPersistent'
 
 # Registry.pol write queue. Entries committed by Invoke-ApplyPolicyQueue.
 $script:PolQueue = [System.Collections.Generic.List[hashtable]]@()
@@ -454,15 +446,17 @@ try {
     # -----------------------------------------------------------------------
     # PRE-STEP - Power Plan: High Performance
     # -----------------------------------------------------------------------
-    Write-Log "--- Pre-step: Power Plan ---"
-    try {
-        & powercfg.exe /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
-        Write-Log "  [OK]   Power plan set to High Performance"
+    if ($RunFullOptimization) {
+        Write-Log "--- Pre-step: Power Plan ---"
+        try {
+            & powercfg.exe /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
+            Write-Log "  [OK]   Power plan set to High Performance"
+        }
+        catch {
+            Write-Log "  [WARN] Could not set power plan via powercfg - $_"
+        }
+        Write-Log ""
     }
-    catch {
-        Write-Log "  [WARN] Could not set power plan via powercfg - $_"
-    }
-    Write-Log ""
 
     # -----------------------------------------------------------------------
     # SECTION 1 - System Services: All VDI
@@ -607,16 +601,15 @@ try {
             @{ Path = '\Microsoft\Windows\SpacePort\'; Name = 'SpaceManagerTask' },
             # Speech model download
             @{ Path = '\Microsoft\Windows\Speech\'; Name = 'SpeechModelDownloadTask' },
-            # Update Orchestrator reporting
             @{ Path = '\Microsoft\Windows\UpdateOrchestrator\'; Name = 'Report policies' },
-            # Startup app notification
             @{ Path = '\Microsoft\Windows\UpdateOrchestrator\'; Name = 'StartupAppTask' },
             # Diagnostics - WDI resolution host
             @{ Path = '\Microsoft\Windows\WDI\'; Name = 'ResolutionHost' },
             # Windows Error Reporting queued reports
-            @{ Path = '\Microsoft\Windows\Windows Error Reporting\'; Name = 'QueueReporting' },
-            # Windows Update scheduled trigger
-            @{ Path = '\Microsoft\Windows\WindowsUpdate\'; Name = 'Scheduled Start' },
+            @{ Path = '\Microsoft\Windows\Windows Error Reporting\'; Name = 'QueueReporting' }
+            if ($RunNonPersistentSections) {
+                @{ Path = '\Microsoft\Windows\WindowsUpdate\'; Name = 'Scheduled Start' }
+            }
             # WLAN CDSSynchronization
             @{ Path = '\Microsoft\Windows\WlanSvc\'; Name = 'CDSSync' },
             # WOF hash management
@@ -807,7 +800,9 @@ try {
 
         # -- Delivery Optimization (AT: Computer Configuration > Windows Components > Delivery Optimization) --
         # 99 = Simple download mode; no contact with Delivery Optimization cloud services
-        Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
+        if ($RunNonPersistentSections) {
+            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
+        }
 
         # -- Maps (WinMaps.admx) --
         # TurnOffAutoUpdate: enabledValue=0; DisallowUntriggeredNetworkOnSettingsPage: enabledValue=0
@@ -863,7 +858,9 @@ try {
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Speech' -Name 'AllowSpeechModelUpdate' -Value 0
 
         # -- Microsoft Store: suppress OS upgrade offers (AT: Computer Configuration > Windows Components > Store) --
-        Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' -Name 'DisableOSUpgrade' -Value 1
+        if ($RunNonPersistentSections) {
+            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' -Name 'DisableOSUpgrade' -Value 1
+        }
 
         # -- OOBE: skip privacy settings experience at first logon (AT: Computer Configuration > Windows Components > OOBE) --
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Name 'DisablePrivacyExperience' -Value 1
@@ -1259,7 +1256,6 @@ try {
 
             # Microsoft-hosted content and background service downloads. Values match the
             # named ADMX policies already documented beside their full-profile copies.
-            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
             Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Maps' -Name 'AutoDownloadAndUpdateMapData' -Value 0
             Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Maps' -Name 'AllowUntriggeredNetworkTrafficOnSettingsPage' -Value 0
             Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Messaging' -Name 'AllowMessageSync' -Value 0
@@ -1280,6 +1276,10 @@ try {
             Set-PolicyValue -Path $airGappedUserCloudContent -Name 'DisableTailoredExperiencesWithDiagnosticData' -Value 1
             Set-PolicyValue -Path $airGappedUserCloudContent -Name 'ConfigureWindowsSpotlight' -Value 2
             Set-PolicyValue -Path $airGappedUserCloudContent -Name 'IncludeEnterpriseSpotlight' -Value 0
+        }
+
+        if (-not $RunNonPersistentSections) {
+            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
         }
 
         # DataCollection.admx "Allow Diagnostic Data": retain required diagnostic data

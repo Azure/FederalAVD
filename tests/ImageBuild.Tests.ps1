@@ -111,9 +111,9 @@ Describe 'ImageBuild script regression checks' {
 
         $optimizerText = Get-Content -LiteralPath $optimizerPath -Raw
         $optimizerExpectations = @(
-            "[ValidateSet('None', 'NonPersistent-UpdatesOnly', 'NonPersistent-Full', 'Persistent')]",
-            "`$RunFullOptimization = `$OptimizationProfile -in @('NonPersistent-Full', 'Persistent')",
-            "`$RunNonPersistentSections = `$OptimizationProfile -in @('NonPersistent-UpdatesOnly', 'NonPersistent-Full')",
+            "[ValidateSet('None', 'NonPersistent', 'Persistent')]",
+            "`$RunFullOptimization = `$OptimizationProfile -in @('NonPersistent', 'Persistent')",
+            "`$RunNonPersistentSections = `$OptimizationProfile -eq 'NonPersistent'",
             "Set-Service -Name 'defragsvc' -StartupType Manual",
             "`$ssCadence = if (`$OptimizationProfile -eq 'Persistent') { 30 } else { 1 }",
             "Set-PolicyValue -Path `$ssPolicyPath -Name 'AllowStorageSenseGlobal' -Value 1",
