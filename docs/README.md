@@ -81,7 +81,8 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 
 | Guide | Use it to... |
 | :-- | :-- |
-| [Add-Ons Overview](add-ons.md) | Choose operational add-ons. **Start here for operations.** |
+| [Day 2 Operations](operations.md) | **Start here for operations.** |
+| [Add-Ons Overview](add-ons.md) | Choose operational add-ons for specific tasks. |
 | [Session Host Replacer](session-host-replacer.md) | Drain and replace standard pooled hosts when a new image version is published. |
 | [AVD Alerts](avd-alerts.md) | Deploy Azure Monitor alerts for capacity, host health, FSLogix, and storage. |
 | [Storage Quota Manager](storage-quota-manager.md) | Adjust Azure Files share quotas automatically. |
