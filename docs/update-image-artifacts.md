@@ -29,7 +29,7 @@ applications.
     See [Release Mirror Staging](air-gapped-clouds.md#release-mirror-staging).
 
 - In air-gapped clouds (Secret/Top Secret), the script selects the target-cloud base manifest and downloads from its endpoints when reachable. The standard high-side workflow needs **no customer `downloads.json`**; use `-CustomerDownloadsMode None` to ignore customer download overlays without disabling base downloads or customer artifacts. Pre-stage manual prerequisites and complete selected customer packages under `customer/artifacts/` (or `<CustomerRootPath>\artifacts\`). See [Prepare the Low-to-High Transfer Bundle](air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
-- `-PackageOnly` output is a **low-side working directory**, not a transfer bundle. It uses the public base manifest and can include public OneDrive, Teams, Office Deployment Tool, AVD Agent/Boot Loader, and FSLogix outputs. Do not transfer the entire directory or use `*.zip`; explicitly select approved customer packages and manual prerequisites, leaving public base Microsoft files on low.
+- `-PackageOnly` output is a **low-side working directory**, not a transfer bundle. Add `-AirGapped` to skip base downloads available in both target clouds. Customer content is unchanged: inspect customer ZIPs for public installers. Do not transfer the entire directory or use `*.zip`; explicitly select approved packages and prerequisites.
 - Use `-DeleteExistingBlobs` for a clean upload when removing old packages.
 - Use `-CustomerRootPath <path>` to point to a folder outside the repo zip (e.g., a persistent share or pipeline workspace). Pre-staged artifact files go in `<CustomerRootPath>\artifacts\`; the downloads parameter file goes in `<CustomerRootPath>\parameters\imageManagement\`.
 - Use `-CustomerArtifactsMode None` to exclude customer artifacts, or `-CustomerDownloadsMode None` to ignore only customer download entries. The latter still packages customer artifacts and processes the cloud-selected base downloads.
@@ -107,13 +107,15 @@ Choose one of three parameter sets. The two upload modes identify a storage acco
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | **PackageOnly** | Switch | **Yes** | Package artifacts locally and skip all Azure context, storage account, and upload operations. |
+| **AirGapped** | Switch | No | With `PackageOnly` only, skip base entries with download URLs in both Secret and Top Secret manifests. Customer downloads and artifacts are unchanged. |
 | **OutputPath** | String | **Yes** | Folder that receives the generated artifact files. Existing files with the same names are overwritten. |
 
 Local package mode uses the public downloads manifest because it runs on an internet-connected
 system without an Azure cloud context. The download, preserve-layout, dependency deduplication,
 and compression behavior is otherwise identical to the upload modes.
-There is no target-cloud selection in this mode. Public base Microsoft outputs are not approved
-Secret/Top Secret packages; obtain the target-cloud versions within high instead.
+With `-AirGapped`, entries available from both target-cloud manifests are skipped before customer
+downloads are merged. Other base entries still use public sources. Use a fresh output directory;
+existing files are not removed. Obtain target-cloud versions within high instead.
 
 ### Common Parameters (all sets)
 
@@ -162,10 +164,9 @@ For preserve-layout UWP/MSIX entries, this runs the same package selection, arch
 and shared dependency deduplication used by storage upload mode. For example, the
 `BuiltIn-UWP-Apps` artifact is written as `C:\FederalAVD-PackageOutput\BuiltIn-UWP-Apps.zip`.
 
-For air-gapped use, copy only the explicit approved file allowlist into a separate transfer bundle.
-Do not copy this entire output directory or select every ZIP: the public base `FSLogix.zip` is not
-a customer artifact. Leave public OneDrive, Teams, ODT, AVD Agent/Boot Loader, and FSLogix outputs on
-low, including any copies embedded in customer packages. Follow
+For air-gapped use, add `-AirGapped` and copy only the explicit approved file allowlist into a
+separate transfer bundle. Do not copy the whole output or select every ZIP. Inspect customer
+packages and leave public OneDrive, Teams, and ODT payloads on low. Follow
 [Prepare the Low-to-High Transfer Bundle](air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
 
 ### High-Side Upload Without a Customer Download Manifest

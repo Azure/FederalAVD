@@ -248,7 +248,7 @@ assignments from an apparently identical version resolving to changed content.
 ## Air-Gapped Clouds
 
 VM Application publishing performs no software download. On a connected system, create packages
-with `Update-ImageArtifacts.ps1 -PackageOnly`, transfer them through the approved process, and
+with `Update-ImageArtifacts.ps1 -PackageOnly -AirGapped`, transfer them through the approved process, and
 upload them to Image Management storage in the target cloud. Then run the publisher while connected
 to that cloud.
 

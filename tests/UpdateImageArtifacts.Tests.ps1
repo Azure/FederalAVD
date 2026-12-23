@@ -106,6 +106,93 @@ Describe 'Artifact updater portable path initialization' {
     }
 }
 
+Describe 'Air-gapped local packaging' {
+    BeforeAll {
+        $downloadFunction = $ast.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-InternetFile'
+        }, $true)
+        $downloadStub = @'
+function Get-InternetFile {
+    param($Url, $OutputDirectory, $OutputFileName)
+    if (-not $OutputFileName) { $OutputFileName = 'download.bin' }
+    $path = Join-Path $OutputDirectory $OutputFileName
+    Set-Content -LiteralPath $path -Value $Url -Encoding ASCII
+    $path
+}
+'@
+    }
+    BeforeEach {
+        $fixtureRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        foreach ($relative in @('deployments\shared\artifacts', 'deployments\shared\data',
+            'customer\artifacts\Sample', 'customer\parameters\imageManagement', 'temp')) {
+            New-Item -Path (Join-Path $fixtureRoot $relative) -ItemType Directory -Force | Out-Null
+        }
+        $fixtureScript = Join-Path $fixtureRoot 'deployments\Update-ImageArtifacts.ps1'
+        $source.Replace($downloadFunction.Extent.Text, $downloadStub) |
+            Set-Content -LiteralPath $fixtureScript -Encoding ASCII
+        $data = Join-Path $fixtureRoot 'deployments\shared\data'
+        foreach ($name in @('secret', 'topsecret')) {
+            Copy-Item -LiteralPath (Join-Path $repoRoot "deployments\shared\data\$name.downloads.parameters.json") `
+                -Destination (Join-Path $data "$name.downloads.parameters.json")
+        }
+        $secret = Get-Content -LiteralPath (Join-Path $data 'secret.downloads.parameters.json') -Raw | ConvertFrom-Json
+        $public = [ordered]@{}
+        foreach ($key in $secret.PSObject.Properties.Name) {
+            $public[$key] = @{ DownloadUrl = "https://example.invalid/$key"; DestinationFileName = "$key.bin" }
+        }
+        $public | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $data 'public.downloads.parameters.json') -Encoding ASCII
+        'sample' | Set-Content -LiteralPath (Join-Path $fixtureRoot 'customer\artifacts\Sample\payload.txt') -Encoding ASCII
+        $output = Join-Path $fixtureRoot 'export'
+        $temp = Join-Path $fixtureRoot 'temp'
+        Mock Start-Job {}
+    }
+    It 'rejects AirGapped without PackageOnly before Azure access' {
+        { & $fixtureScript -AirGapped -StorageAccountResourceId 'fixture' } | Should -Throw '*only be used with -PackageOnly*'
+        { & $fixtureScript -AirGapped } | Should -Throw '*only be used with -PackageOnly*'
+        Test-Path -LiteralPath $output | Should -BeFalse
+    }
+    It 'filters only base entries available in both real cloud manifests' {
+        $result = @(& $fixtureScript -PackageOnly -AirGapped -OutputPath $output -TempDir $temp)
+        $expectedSkipped = @('AVDAgent', 'AVDAgentBootloader', 'FSLogix', 'Office365DeploymentTool',
+            'OneDrive', 'TeamsBootstrapper', 'Teams64BitMSIX')
+        $summary = @($result | Where-Object { $_ -like 'Base downloads skipped*' })
+        $summary.Count | Should -Be 1
+        $summary[0] | Should -Match 'available in the target cloud'
+        foreach ($key in $expectedSkipped) {
+            $summary[0] | Should -Match "\b$key\b"
+            Test-Path -LiteralPath (Join-Path $output "$key.bin") | Should -BeFalse
+        }
+        foreach ($key in @('WebView2Runtime', 'RemoteDesktopWebRTCRedirectorService', 'VisualStudioRedistributables')) {
+            Test-Path -LiteralPath (Join-Path $output "$key.bin") | Should -BeTrue
+        }
+        Test-Path -LiteralPath (Join-Path $output 'Sample.zip') | Should -BeTrue
+    }
+    It 'does not filter a customer override sharing a skipped base key' {
+        @{ AVDAgent = @{ DownloadUrl = 'https://example.invalid/customer'; DestinationFileName = 'customer.bin' } } |
+            ConvertTo-Json -Depth 5 |
+            Set-Content -LiteralPath (Join-Path $fixtureRoot 'customer\parameters\imageManagement\downloads.json') -Encoding ASCII
+        & $fixtureScript -PackageOnly -AirGapped -OutputPath $output -TempDir $temp | Out-Null
+        Test-Path -LiteralPath (Join-Path $output 'customer.bin') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $output 'AVDAgent.bin') | Should -BeFalse
+    }
+    It 'keeps a base download when either cloud has no URL for its key' {
+        $path = Join-Path $fixtureRoot 'deployments\shared\data\topsecret.downloads.parameters.json'
+        $topSecret = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+        $topSecret.AVDAgent.DownloadUrl = ''
+        $topSecret | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $path -Encoding ASCII
+        & $fixtureScript -PackageOnly -AirGapped -OutputPath $output -TempDir $temp | Out-Null
+        Test-Path -LiteralPath (Join-Path $output 'AVDAgent.bin') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $output 'AVDAgentBootloader.bin') | Should -BeFalse
+    }
+    It 'keeps all base downloads without AirGapped' {
+        & $fixtureScript -PackageOnly -OutputPath $output -TempDir $temp | Out-Null
+        foreach ($key in $secret.PSObject.Properties.Name) {
+            Test-Path -LiteralPath (Join-Path $output "$key.bin") | Should -BeTrue
+        }
+    }
+}
+
 Describe 'Artifact updater JSON download resolution' {
     BeforeAll {
         $definition = $ast.Find({

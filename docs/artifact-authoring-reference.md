@@ -306,7 +306,7 @@ working directory:
 
 ```powershell
 $work = Join-Path $env:TEMP "FederalAVD-Refresh-$([guid]::NewGuid().ToString('N'))"
-& .\deployments\Update-ImageArtifacts.ps1 -PackageOnly `
+& .\deployments\Update-ImageArtifacts.ps1 -PackageOnly -AirGapped `
    -CustomerRootPath '<customer-root-path>' `
     -OutputPath (Join-Path $work 'output') -TempDir (Join-Path $work 'temp')
 ```

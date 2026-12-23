@@ -180,10 +180,13 @@ the affected deployment.
 | Stage from approved internal sources | Correct target-cloud files unavailable to the high-side workstation |
 
 **Do not transfer the entire `-PackageOnly` output or copy the connected-side customer
-`downloads.json` to high.** Local packaging selects the public base manifest. Leave public
-`Office365DeploymentTool.exe`, `OneDriveSetup.exe`, and `MSTeams-x64.msix` on low, including
-copies inside customer ZIPs; obtain target-cloud equivalents on high. A target-cloud packaging
-option is planned (#108).
+`downloads.json` to high.** Use `-AirGapped` on low to skip base downloads available in both
+target clouds. Inspect customer ZIPs and leave public `Office365DeploymentTool.exe`,
+`OneDriveSetup.exe`, and `MSTeams-x64.msix` on low; customer content is not filtered.
+Obtain target-cloud equivalents on high.
+
+The optional low-transfer installers in the table are skipped by `-AirGapped`. Run without it
+or download them separately only when deliberately selecting a newer low-side version.
 
 ### Build on low
 
@@ -203,7 +206,7 @@ Copy-Item -Recurse -Path '.\customer-examples\artifacts\BuiltIn-UWP-Apps' `
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
-  -PackageOnly `
+  -PackageOnly -AirGapped `
   -OutputPath '<package-output-directory>'
 ```
 
