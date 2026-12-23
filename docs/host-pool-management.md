@@ -5,6 +5,8 @@
 Azure Virtual Desktop has two host pool management approaches. FederalAVD provides a separate
 deployment for each approach:
 
+![Which host pool do I deploy? Government, Secret, Top Secret, or personal desktops: Standard. Otherwise choose Automated only if you want AVD to manage VMs and accept a preview API; if unsure, choose Standard.](images/host-pool-decision.png)
+
 | FederalAVD deployment | Microsoft management approach | Who manages session-host VMs? |
 | --- | --- | --- |
 | **AVD Host Pool** (`deployments/hostpools`) | **Standard management** | You manage the VM lifecycle with FederalAVD, your existing automation, or the Session Host Replacer add-on. |

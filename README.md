@@ -8,7 +8,7 @@
 
 ## What you get
 
-| | |
+| Benefit | Details |
 | --- | --- |
 | **Deploy AVD fast** | Guided Azure portal forms for a PoC or a production host pool. |
 | **Secure defaults** | Trusted Launch, Secure Boot, vTPM, host encryption, and monitoring are enabled by default on standard host pools. |
@@ -65,6 +65,8 @@ For first-time deployments, publish Template Specs and use their guided Azure po
 ## Host Pool Management Options
 
 Standard host pools support pooled and personal desktops; automated host pools use AVD-managed pooled hosts and preview capabilities in Azure Commercial. If unsure, choose a standard host pool.
+
+![Which host pool do I deploy? Government, Secret, Top Secret, or personal desktops: Standard. Otherwise choose Automated only if you want AVD to manage VMs and accept a preview API; if unsure, choose Standard.](docs/images/host-pool-decision.png)
 
 [Compare Host Pool Management Options](docs/host-pool-management.md)
 
