@@ -20,15 +20,7 @@ For a disposable demonstration instead, use the [Standard PoC](quick-start.md#pa
 
 ## Deploy with the portal form
 
-Use the **AVD Host Pool** Template Spec form for every first deployment. From the repository root,
-sign in to the intended cloud and subscription, then publish the form as described in the
-[quick start](quick-start.md#3-prepare-the-repository-and-publish-deployment-forms). For example,
-preview the standard host-pool spec and then publish it:
-
-```powershell
-.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false -WhatIf
-.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false
-```
+Use the **AVD Host Pool** Template Spec form for every first deployment; [publish deployment forms](quick-start.md#3-prepare-the-repository-and-publish-deployment-forms) first.
 
 Publishing creates or reuses the operations resource group and publishes a form; it does not deploy
 the host pool. The default publisher selection also includes Custom Image, Image Management, and all add-ons unless

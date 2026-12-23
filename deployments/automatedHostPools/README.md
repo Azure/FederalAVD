@@ -408,24 +408,7 @@ a parameter file unless the Template Spec UI is unavailable.
 
 ### First Deployment: Template Spec Portal Forms
 
-From the repository root, connect to the target Azure Commercial subscription and publish the
-automated host-pool Template Spec. Set `-createSharedServices $true` only when the enterprise
-Shared Services form must also be published:
-
-```powershell
-Connect-AzAccount
-Set-AzContext -Subscription '<subscription-id>'
-
-.\tools\New-TemplateSpecs.ps1 `
-  -Location '<region>' `
-  -createSharedServices $false `
-  -createNetwork $false `
-  -createImageManagement $false `
-  -createCustomImage $false `
-  -createHostPool $false `
-  -createAutomatedHostPool $true `
-  -CreateAddOns $false
-```
+In the target Azure Commercial subscription, [publish the deployment forms](../../docs/quick-start.md#3-prepare-the-repository-and-publish-deployment-forms), including the optional automated host-pool form and Shared Services form if needed.
 
 Publishing makes the guided form available; it does not deploy the workload. In the Azure portal:
 
