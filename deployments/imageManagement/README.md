@@ -301,17 +301,20 @@ Commercial and Government clouds only:
 ### Direct deployment: PowerShell
 
 ```powershell
-New-AzSubscriptionDeployment `
-    -Location '<region>' `
-    -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
-    -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json' `
-  -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')"
+$deployment = New-AzSubscriptionDeployment `
+  -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')" `
+  -Location '<region>' `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json'
 
-.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<storage-account-resource-id>'
+$artifactsId = $deployment.Outputs.artifactsStorageAccountResourceId.Value
+if ($artifactsId) {
+  .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId $artifactsId
+}
 ```
 
-Use the deployment's `artifactsStorageAccountResourceId` output for the second command. If the
-deployment does not create an artifacts storage account, skip the upload. See
+Use the deployment's `artifactsStorageAccountResourceId` output for the second command. The upload
+is skipped automatically if the deployment does not create an artifacts storage account. See
 [Update-ImageArtifacts.ps1](../../docs/update-image-artifacts.md) for upload options, including
 `-CustomerRootPath` for customer content outside the repository.
 

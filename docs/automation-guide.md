@@ -191,6 +191,7 @@ Inputs from Step 1 (if CMK):
 
 ```powershell
 New-AzSubscriptionDeployment `
+  -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')" `
   -Location '<region>' `
   -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
   -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json'

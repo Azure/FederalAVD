@@ -158,6 +158,7 @@ For disconnected transfers, stage required files and add `-SkipDownloadingNewSou
 ```powershell
 # Primary build region
 New-AzSubscriptionDeployment `
+  -Name "ImageManagement-primary-$(Get-Date -Format 'yyyyMMddHHmmss')" `
   -Location '<primary-region>' `
   -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
   -TemplateParameterFile '.\customer\parameters\imageManagement\<primary-prefix>.imageManagement.parameters.json'
@@ -166,6 +167,7 @@ New-AzSubscriptionDeployment `
 
 # Secondary/DR region — gallery only (disable storage to save cost)
 New-AzSubscriptionDeployment `
+  -Name "ImageManagement-secondary-$(Get-Date -Format 'yyyyMMddHHmmss')" `
   -Location '<secondary-region>' `
   -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
   -TemplateParameterFile '.\customer\parameters\imageManagement\<secondary-prefix>.imageManagement.parameters.json'

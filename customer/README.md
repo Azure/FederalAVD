@@ -120,6 +120,7 @@ artifact packages in a **separate git repository** at a different path (e.g.,
 
 ```powershell
 New-AzSubscriptionDeployment `
+  -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')" `
   -Location '<region>' `
   -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
   -TemplateParameterFile '<customer-root-path>\parameters\imageManagement\<image-management-prefix>.imageManagement.parameters.json'
