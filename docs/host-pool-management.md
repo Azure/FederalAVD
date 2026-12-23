@@ -5,12 +5,14 @@
 Azure Virtual Desktop has two host pool management approaches. FederalAVD provides a separate
 deployment for each approach:
 
-![Which host pool do I deploy? Government, Secret, Top Secret, or personal desktops: Standard. Otherwise choose Automated only if you want AVD to manage VMs and accept a preview API; if unsure, choose Standard.](images/host-pool-decision.png)
-
 | FederalAVD deployment | Microsoft management approach | Who manages session-host VMs? |
 | --- | --- | --- |
 | **AVD Host Pool** (`deployments/hostpools`) | **Standard management** | You manage the VM lifecycle with FederalAVD, your existing automation, or the Session Host Replacer add-on. |
 | **AVD Automated Host Pool** (`deployments/automatedHostPools`) | **Session host configuration management** | The Azure Virtual Desktop service creates, updates, scales, and deletes the VMs from a persistent configuration. |
+
+![Decision tree: government clouds and personal desktops use standard; commercial pooled deployments use automated only when AVD owns VM lifecycle and the preview API is accepted; otherwise use standard.](images/host-pool-decision.png)
+
+Not sure? Choose a standard host pool.
 
 Both deployments create an Azure Virtual Desktop host pool. In this documentation, **standard host
 pool** and **automated host pool** distinguish who owns the session-host VM lifecycle; they do not
@@ -51,22 +53,6 @@ concurrency, profile and local-state requirements, isolation, performance expect
 applications support multi-session Windows. A heavy user can still use a pooled host when the pool
 is sized and isolated appropriately; a dedicated desktop is an architectural requirement, not a
 synonym for an important user.
-
-Use these public Microsoft references when recording the decision:
-
-- [Azure Virtual Desktop terminology](https://learn.microsoft.com/azure/virtual-desktop/terminology)
-  is the authoritative comparison of pooled and personal host pools, including assignment,
-  scaling, updates, profile storage, cost efficiency, and RemoteApp support.
-- [Session host VM sizing guidelines](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/session-host-virtual-machine-sizing-guidelines)
-  maps light, medium, heavy, and power workloads to single-session and multi-session capacity
-  assumptions. Use it as a starting point, then validate with a pilot or workload simulation.
-- [Personal desktop assignment](https://learn.microsoft.com/azure/virtual-desktop/configure-host-pool-personal-desktop-assignment-type)
-  explains automatic and direct one-to-one assignment and when dedicated resources improve
-  resource-intensive workloads.
-- [Enterprise-scale support for Azure Virtual Desktop](https://learn.microsoft.com/azure/cloud-adoption-framework/scenarios/azure-virtual-desktop/enterprise-scale-landing-zone)
-  is the current Cloud Adoption Framework reference for landing-zone, governance, networking,
-  storage, automation, and regional prerequisites. It supplements, but does not replace, the AVD
-  product guidance for choosing pooled or personal.
 
 After choosing pooled or personal, choose who owns the VM lifecycle:
 
@@ -246,3 +232,10 @@ the VM lifecycle boundary into the Azure Virtual Desktop service.
 - Add image lifecycle automation to a standard pool with [Session Host Replacer](session-host-replacer.md).
 - Publish independently versioned software with [Azure VM Applications](vm-applications.md).
 - Review Microsoft's authoritative [Host pool management approaches](https://learn.microsoft.com/azure/virtual-desktop/host-pool-management-approaches).
+
+## References
+
+- [Azure Virtual Desktop terminology](https://learn.microsoft.com/azure/virtual-desktop/terminology) compares pooled and personal host pools, including assignment, scaling, updates, profile storage, cost efficiency, and RemoteApp support.
+- [Session host VM sizing guidelines](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/session-host-virtual-machine-sizing-guidelines) maps workload levels to single-session and multi-session capacity assumptions.
+- [Personal desktop assignment](https://learn.microsoft.com/azure/virtual-desktop/configure-host-pool-personal-desktop-assignment-type) explains automatic and direct one-to-one assignment.
+- [Enterprise-scale support for Azure Virtual Desktop](https://learn.microsoft.com/azure/cloud-adoption-framework/scenarios/azure-virtual-desktop/enterprise-scale-landing-zone) covers landing-zone, governance, networking, storage, automation, and regional prerequisites.
