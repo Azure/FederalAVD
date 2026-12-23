@@ -601,12 +601,15 @@ try {
             @{ Path = '\Microsoft\Windows\SpacePort\'; Name = 'SpaceManagerTask' },
             # Speech model download
             @{ Path = '\Microsoft\Windows\Speech\'; Name = 'SpeechModelDownloadTask' },
+            # Update Orchestrator reporting
             @{ Path = '\Microsoft\Windows\UpdateOrchestrator\'; Name = 'Report policies' },
+            # Startup app notification
             @{ Path = '\Microsoft\Windows\UpdateOrchestrator\'; Name = 'StartupAppTask' },
             # Diagnostics - WDI resolution host
             @{ Path = '\Microsoft\Windows\WDI\'; Name = 'ResolutionHost' },
             # Windows Error Reporting queued reports
             @{ Path = '\Microsoft\Windows\Windows Error Reporting\'; Name = 'QueueReporting' }
+            # Windows Update scheduled trigger
             if ($RunNonPersistentSections) {
                 @{ Path = '\Microsoft\Windows\WindowsUpdate\'; Name = 'Scheduled Start' }
             }
@@ -800,9 +803,7 @@ try {
 
         # -- Delivery Optimization (AT: Computer Configuration > Windows Components > Delivery Optimization) --
         # 99 = Simple download mode; no contact with Delivery Optimization cloud services
-        if ($RunNonPersistentSections) {
-            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
-        }
+        Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
 
         # -- Maps (WinMaps.admx) --
         # TurnOffAutoUpdate: enabledValue=0; DisallowUntriggeredNetworkOnSettingsPage: enabledValue=0
@@ -858,9 +859,7 @@ try {
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Speech' -Name 'AllowSpeechModelUpdate' -Value 0
 
         # -- Microsoft Store: suppress OS upgrade offers (AT: Computer Configuration > Windows Components > Store) --
-        if ($RunNonPersistentSections) {
-            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' -Name 'DisableOSUpgrade' -Value 1
-        }
+        Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' -Name 'DisableOSUpgrade' -Value 1
 
         # -- OOBE: skip privacy settings experience at first logon (AT: Computer Configuration > Windows Components > OOBE) --
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Name 'DisablePrivacyExperience' -Value 1
@@ -1236,7 +1235,7 @@ try {
         Write-Log "--- Section 7: Air-Gapped / Restricted Network Settings ---"
 
         # Full profiles already apply the settings in this block in Sections 5 and 8.
-        # Air-gapped-only and UpdatesOnly runs need them applied independently.
+        # Air-gapped-only runs need them applied independently.
         if (-not $RunFullOptimization) {
             # Search.admx: enable both web-result blocks and disable search highlights.
             # These policies preserve local app and file search.
@@ -1256,6 +1255,7 @@ try {
 
             # Microsoft-hosted content and background service downloads. Values match the
             # named ADMX policies already documented beside their full-profile copies.
+            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
             Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Maps' -Name 'AutoDownloadAndUpdateMapData' -Value 0
             Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Maps' -Name 'AllowUntriggeredNetworkTrafficOnSettingsPage' -Value 0
             Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Messaging' -Name 'AllowMessageSync' -Value 0
@@ -1276,10 +1276,6 @@ try {
             Set-PolicyValue -Path $airGappedUserCloudContent -Name 'DisableTailoredExperiencesWithDiagnosticData' -Value 1
             Set-PolicyValue -Path $airGappedUserCloudContent -Name 'ConfigureWindowsSpotlight' -Value 2
             Set-PolicyValue -Path $airGappedUserCloudContent -Name 'IncludeEnterpriseSpotlight' -Value 0
-        }
-
-        if (-not $RunNonPersistentSections) {
-            Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 99
         }
 
         # DataCollection.admx "Allow Diagnostic Data": retain required diagnostic data

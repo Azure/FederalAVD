@@ -151,7 +151,7 @@ The profile does not install or configure OneDrive or FSLogix. See
 | Profile | Use for | What it changes | Windows Update and Store update channels | Notes |
 | --- | --- | --- | --- | --- |
 | `NonPersistent` | Image-managed pooled hosts. | Configures services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Applies the nonpersistent update-related service, task, and policy settings for Windows Update and Store, as well as Microsoft 365, Teams, OneDrive, Edge, and WebView2. | Also applies the non-update settings in the nonpersistent sections. |
-| `Persistent` | Hosts serviced and managed in place. | Full VDI tuning; leaves software update channels and Windows Update tasks intact for in-place servicing. | Does not apply profile-specific update-channel settings. | Restricted-network settings apply separately when enabled. |
+| `Persistent` | Hosts serviced and managed in place. | Configures services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Leaves software update channels and Windows Update tasks intact for in-place servicing; configures Delivery Optimization and Store OS-upgrade offers. | Restricted-network settings apply separately when enabled. |
 | `None` (default) | Images optimized separately. | Skips profile optimization. `vdiOptimizationAirGapped` settings apply separately when enabled. | Does not apply profile-specific update-channel settings. | Manage optimization and servicing separately. |
 
 `vdiOptimizationAirGapped` is independent of the profile and adds restricted-network policy
