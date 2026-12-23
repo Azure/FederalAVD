@@ -26,8 +26,8 @@ artifact refresh, builds, pilot validation, and an approval-gated production SHR
 The AVD, Office, Edge, and Chrome policy examples include ready-to-copy ADMX and matching English
 ADML in `AdminTemplates`, with their associated notices. Copy each complete selected example folder
 into `customer/artifacts/` and use the normal packaging workflow; no template download or archive
-extraction runs on the image VM. See the [bundled template layout](artifacts-guide.md#bundled-template-layout)
-for package details and the [unified template refresh](artifacts-guide.md#refresh-administrative-templates)
+extraction runs on the image VM. See the [bundled template layout](artifact-authoring-reference.md#bundled-template-layout)
+for package details and the [unified template refresh](artifact-authoring-reference.md#refresh-administrative-templates)
 for connected preparation and approval. Transfer complete reviewed updates through the approved
 process. Product installers remain separate dependencies. Windows inbox and installed OneDrive
 templates are not bundled. AVD always copies its bundled templates before configuring policies; see
@@ -170,7 +170,7 @@ or Teams MSIX payloads as customer artifacts does not make them target-cloud equ
 A code-only GitLab repository mirror carries committed files, branches, and tags, not GitHub
 Releases or their attached assets. Use the approved mirrored revision and verify included payloads
 against their inventories. The bundled VC++ and WebRTC snapshots travel with code and are staged
-automatically by the existing uploader; see [bundled Teams prerequisites](artifacts-guide.md#bundled-teams-prerequisites).
+automatically by the existing uploader; see [bundled Teams prerequisites](artifact-authoring-reference.md#bundled-teams-prerequisites).
 For other prerequisites, download the approved prerequisite bundle from the
 [FederalAVD Releases page](https://github.com/Azure/FederalAVD/releases) on low, verify it,
 and transfer it through the authorized low-to-high process. A separately configured release-asset
@@ -231,7 +231,7 @@ create a tag or release. To build from the current default branch without first 
 code release, run [Prepare offline artifact release](../.github/workflows/refresh-offline-artifacts.yml)
 instead. That workflow requires the `ARTIFACT_REDISTRIBUTION_APPROVAL` Actions variable, creates
 its own dated draft candidate, and waits for protected-environment approval before publication.
-See [scheduled artifact refresh](artifacts-guide.md#scheduled-artifact-refresh) for setup.
+See [scheduled artifact refresh](artifact-authoring-reference.md#scheduled-artifact-refresh) for setup.
 
 #### Publish for Transfer
 
@@ -252,7 +252,7 @@ See [scheduled artifact refresh](artifacts-guide.md#scheduled-artifact-refresh) 
    synchronize it after the workflow finishes attaching assets to the existing release.
 
 This manual publisher does not run automatically on releases, pushes, or tags. The separate
-[scheduled artifact refresh](artifacts-guide.md#scheduled-artifact-refresh) prepares dated offline
+[scheduled artifact refresh](artifact-authoring-reference.md#scheduled-artifact-refresh) prepares dated offline
 draft releases weekly when payload identity changes, with a monthly checkpoint and protected
 publication approval. Configure the standing redistribution approval and environment protections
 before enabling publication. Release assets still require a separate transfer from a code-only mirror.
@@ -503,6 +503,8 @@ inventories and parameter details for each step.
    | `buildLogsStorageAccountResourceId` | `logStorageAccountResourceId` |
    | `imageBuildResourceGroupResourceId` | `imageBuildResourceGroupId` |
 
+   The optional `Deploy-ImageManagement.ps1 -UpdateArtifacts` wrapper runs the updater without `-SkipDownloadingNewSources`, and it does not forward that option. In disconnected environments, upload with `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources` after staging all required approved files; use `-PackageOnly` on a connected preparation machine when creating a local package.
+
 6. **For a custom image, complete the artifact inventory and upload.** Review the
    [runtime prerequisites](#runtime-prerequisite-staging), the
    [air-gapped URL items](#items-downloaded-automatically-from-air-gapped-network-urls), and any
@@ -723,7 +725,7 @@ at the high-side artifact root and source folders under their artifact names. Ru
 `Update-ImageArtifacts.ps1 -CustomerDownloadsMode None` with the required storage-account parameter
 so cloud-specific base downloads still run. The four listed policy scripts only copy their bundled
 ADMX and English ADML; they never download or extract a source package on the image VM. Missing
-required files fail the artifact. See [bundled policy templates](artifacts-guide.md#bundled-policy-templates)
+required files fail the artifact. See [bundled policy templates](artifact-authoring-reference.md#bundled-policy-templates)
 for refresh and migration requirements.
 
 The other Configure policy examples do not require a separately downloaded template package:

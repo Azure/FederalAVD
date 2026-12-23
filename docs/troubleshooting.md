@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 # Troubleshooting
 
@@ -13,8 +13,6 @@ The most common errors on a first FederalAVD deployment. Each links to a full sy
 3. [timeStamp in parameter file causes stale versions or naming conflicts](#timestamp-in-parameter-file-causes-stale-image-versions)
 4. [Editing `customer-examples/` instead of `customer/parameters/` — changes disappear on git pull](#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten)
 5. [Image Management deployed before AVD Shared Services — CMK encryption fails](#cmk-deployment-fails--image-management-deployed-before-avd-shared-services)
-
----
 
 ## Session host and connection troubleshooting
 
@@ -611,6 +609,8 @@ az vm run-command list --resource-group '<session-host-resource-group>' --vm-nam
 
 Running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1` (or any script that uploads to the artifacts or build-logs storage account) fails with:
 
+`Deploy-ImageManagement.ps1` is an optional deployment wrapper. With `-UpdateArtifacts`, it passes only the artifacts storage resource ID and optional `CustomerRootPath` to the updater; run `Update-ImageArtifacts.ps1` directly for other updater options.
+
 ```text
 403 AuthorizationFailure
 This request is not authorized to perform this operation using this permission.
@@ -822,6 +822,8 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 
 The Image Management deployment (`Deploy-ImageManagement.ps1` / Step 2) fails with an error such as:
 
+The deployment script is an optional CLI wrapper; Image Management can also be deployed through its portal form or directly with the subscription deployment commands.
+
 ```text
 Resource 'kv-avd-…' was not found.
 ```
@@ -900,3 +902,254 @@ Get-AzVMRunCommand -ResourceGroupName $buildResourceGroup -VMName $buildVm.Name
 ```
 
 For artifact download activity, enable diagnostic logs on artifact storage and review blob access events alongside the VM Run Command output.
+
+---
+
+## Artifacts
+
+### Common issues
+
+#### Issue: Artifact script not executing
+
+**Symptoms:**
+
+- Run Command completes but artifact script doesn't execute
+- No errors in Invoke-Customization.ps1 log
+
+**Solutions:**
+
+1. **Check script exists in ZIP:**
+
+   ```powershell
+   # Extract and check contents
+   Expand-Archive -Path ".\MyApp.zip" -DestinationPath ".\temp" -Force
+   Get-ChildItem .\temp\ -Recurse
+   # Must see .ps1 file in ROOT of extracted content
+   ```
+
+2. **Verify ZIP structure:**
+   - ✅ Correct: `MyApp.zip\Deploy-MyApp.ps1`
+   - ❌ Wrong: `MyApp.zip\MyApp\Deploy-MyApp.ps1` (extra folder level)
+
+3. **Check Invoke-Customization log:**
+
+   ```powershell
+   # On the VM, check the log
+   Get-Content "C:\Windows\Logs\MyApp.log"
+   # Look for "Finding PowerShell script in"
+   ```
+
+#### Issue: Script fails with "File not found"
+
+**Symptoms:**
+
+- Script runs but can't find installer or supporting files
+- Error: "Cannot find path..."
+
+**Solutions:**
+
+1. **Use correct path resolution:**
+
+   ```powershell
+   # Wrong - don't use hardcoded paths
+   $Installer = "C:\Installers\app.msi"
+
+   # Correct - use script location
+   $ScriptPath = Split-Path -Parent $MyInvocation.MyCommand.Path
+   $Installer = Get-ChildItem -Path $ScriptPath -Filter "*.msi" | Select-Object -First 1
+
+   # Alternative
+   $ScriptPath = $PSScriptRoot
+   ```
+
+2. **Verify files are in artifact:**
+
+   ```powershell
+   # Check artifact folder contents before zipping
+   Get-ChildItem .\customer\artifacts\MyApp\ -Recurse
+   ```
+
+#### Issue: Parameters not being received
+
+**Symptoms:**
+
+- Script receives wrong parameter values or no parameters
+- Parameters show as empty or default values
+
+**Solutions:**
+
+1. **Verify parameter declaration:**
+
+   ```powershell
+   # Script must use standard named parameters
+   Param(
+       [Parameter(Mandatory = $false)]
+       [string]$InstallMode = 'Full',
+
+       [Parameter(Mandatory = $false)]
+       [switch]$SkipShortcuts
+   )
+   ```
+
+2. **Check arguments format:**
+
+   ```json
+   // Correct format in deployment
+   {
+     "name": "MyScript",
+     "blobNameOrUri": "MyScript.zip",
+     "arguments": "-InstallMode Minimal -SkipShortcuts"
+   }
+
+   // Not: "arguments": "InstallMode=Minimal;SkipShortcuts=True"
+   ```
+
+3. **Test locally with same syntax:**
+
+   ```powershell
+   # Test exactly as Invoke-Customization will call it
+   & .\Deploy-MyApp.ps1 -InstallMode Minimal -SkipShortcuts
+   ```
+
+4. **Add debug logging:**
+
+   ```powershell
+   # At start of script
+   Write-Host "Received parameters:"
+   Write-Host "  InstallMode: $InstallMode"
+   Write-Host "  SkipShortcuts: $SkipShortcuts"
+   ```
+
+#### Issue: Installation returns non-zero exit code
+
+**Symptoms:**
+
+- Installer executes but returns error code
+- Common codes: 1603, 1619, 1641, 3010
+
+**Solutions:**
+
+1. **Accept common success codes:**
+
+   ```powershell
+   $Process = Start-Process -FilePath $Installer -ArgumentList $Arguments -Wait -PassThru
+   $ExitCode = $Process.ExitCode
+
+   # 3010 = reboot required (still success)
+   # 1641 = reboot initiated; accept it only when that behavior is intentional
+   if ($ExitCode -eq 0 -or $ExitCode -eq 3010) {
+       Write-Log "Installation successful (exit code: $ExitCode)"
+       exit 0
+   }
+   else {
+       Write-Log -Category Error -Message "Installation failed with exit code: $ExitCode"
+       exit $ExitCode
+   }
+   ```
+
+2. **Enable detailed logging:**
+
+   ```powershell
+   # For MSI
+   $LogFile = Join-Path $env:TEMP "installer.log"
+   $Arguments = "/i `"$Installer`" /qn /norestart /l*v `"$LogFile`""
+
+   # For EXE (if supported)
+   $Arguments = "/silent /log:`"$LogFile`""
+   ```
+
+3. **Verify prerequisites:**
+   - Check if installer requires specific OS version
+   - Verify architecture matches (x86 vs x64)
+   - Ensure .NET Framework or VC++ redistributables are installed
+
+### Diagnostic tools
+
+#### View artifact versions
+
+```powershell
+# Check what's currently deployed
+$StorageAccount = "<storage-account-name>"
+$Container = "<container-name>"
+$Context = (Get-AzStorageAccount -ResourceGroupName "<resource-group-name>" -Name $StorageAccount).Context
+
+Get-AzStorageBlob -Container $Container -Context $Context |
+    Select-Object Name, LastModified, Length |
+    Format-Table -AutoSize
+```
+
+#### Download and inspect artifact
+
+```powershell
+# Download artifact for inspection
+$BlobName = "MyApp.zip"
+$LocalPath = ".\temp\$BlobName"
+
+Get-AzStorageBlobContent -Container $Container -Blob $BlobName -Destination $LocalPath -Context $Context
+
+# Extract and inspect
+Expand-Archive -Path $LocalPath -DestinationPath ".\temp\extracted" -Force
+Get-ChildItem .\temp\extracted\ -Recurse
+```
+
+#### Check Run Command logs
+
+**Image Build:**
+
+When `collectCustomizationLogs` is enabled and a logs storage account is supplied, supported Run
+Commands send output to blob storage. The container defaults to `image-customization-logs` and can
+be changed with `logContainerName`. See [Image Build logs](#image-build-logs) for details on accessing them.
+
+Alternatively, check logs directly on the build VM while it is available, before build cleanup:
+
+```powershell
+# On build VM during image build
+# Each customization creates its own log file
+Get-Content (Join-Path $env:SystemRoot 'Logs\<customization-name>.log')
+
+# List all customization logs
+Get-ChildItem (Join-Path $env:SystemRoot 'Logs') -Filter '*.log' |
+    Sort-Object LastWriteTime
+```
+
+**Session Host:**
+
+```powershell
+# On session host, check individual customization logs
+Get-Content (Join-Path $env:SystemRoot 'Logs\<customization-name>.log')
+
+# View all customization logs sorted by execution time
+Get-ChildItem (Join-Path $env:SystemRoot 'Logs') -Filter '*.log' |
+    Sort-Object LastWriteTime |
+    ForEach-Object {
+        Write-Host "`n=== $($_.Name) (Last Modified: $($_.LastWriteTime)) ===" -ForegroundColor Cyan
+        Get-Content $_.FullName -Tail 20
+    }
+
+# Check VM Run Command execution status
+Get-Content "C:\WindowsAzure\Logs\Plugins\Microsoft.CPlat.Core.RunCommandWindows\*\*\RunCommand.log" -Tail 100
+```
+
+### Getting help
+
+If you encounter issues not covered here:
+
+1. **Check existing documentation:**
+   - [Update-ImageArtifacts Script Guide](update-image-artifacts.md)
+   - [Troubleshooting Guide](troubleshooting.md)
+   - [Quick Start Guide](quick-start.md)
+
+2. **Review example artifacts:**
+   - `customer-examples/artifacts/Microsoft-VSCode/` - Simple installer example
+   - `customer-examples/artifacts/Configure-Office365Policy/` - Configuration example
+   - `customer-examples/artifacts/Microsoft-FSLogix/` - Download and install example
+
+3. **Search GitHub issues:**
+   - [FederalAVD Issues](https://github.com/Azure/FederalAVD/issues)
+   - Search for error messages or similar problems
+
+4. **Create a new issue:**
+   - Include artifact script code
+   - Include relevant log excerpts
+   - Describe expected vs. actual behavior
+   - Mention Azure environment (Commercial, Government, etc.)

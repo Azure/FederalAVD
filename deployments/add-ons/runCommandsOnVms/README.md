@@ -60,7 +60,7 @@ The storage-account path uses the shared `Invoke-Customization.ps1` wrapper, jus
 image builds and standard session-host customizations. For `.ps1` files and scripts
 inside ZIP artifacts, it parses named arguments into a parameter hashtable and splats
 them into the script. Strings, booleans, switches, and string arrays use the same
-[artifact argument contract](../../../docs/artifacts-guide.md#key-implementation-details).
+[artifact argument contract](../../../docs/artifacts-guide.md#powershell-argument-syntax).
 EXE, MSI, and BAT files also use the shared wrapper's execution and exit-code handling;
 the default accepted success exit codes are `0` and `3010`. Inline content and direct
 URI deployments do not use this wrapper and are unchanged.

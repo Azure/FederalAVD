@@ -59,7 +59,7 @@
 										"text": "Select the AVD Deployment features below that your landing zone networking must support. Your choices here affect the options on later screens.",
 										"link": {
 											"label": "Solution Feature Descriptions",
-											"uri": "https://github.com/shawntmeyer/AzureVirtualDesktop/blob/master/docs/avd.md#features"
+											"uri": "https://github.com/Azure/FederalAVD/blob/main/docs/features.md"
 										}
 									}
 								},

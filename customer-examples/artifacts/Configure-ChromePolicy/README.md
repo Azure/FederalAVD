@@ -293,4 +293,4 @@ Review the changes, then copy the updated `AdminTemplates` folder and
 [ChromePolicyTemplates.NOTICE.txt](ChromePolicyTemplates.NOTICE.txt) into
 `customer/artifacts/Configure-ChromePolicy/` and rerun `Update-ImageArtifacts.ps1`.
 For disconnected environments, transfer the complete updated artifact through the approved process.
-See [scheduled artifact refresh](../../../docs/artifacts-guide.md#scheduled-artifact-refresh) for workflow setup.
+See [scheduled artifact refresh](../../../docs/artifact-authoring-reference.md#scheduled-artifact-refresh) for workflow setup.

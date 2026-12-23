@@ -8,7 +8,7 @@
 
 `Update-ImageArtifacts.ps1` is a PowerShell script that downloads the latest software sources, stages artifacts from `customer/artifacts/` (overlaid on any repo-provided artifacts in `deployments/shared/artifacts/`), packages them as zip files, and either uploads them to the image management artifacts storage account or writes them to a local folder. Run it whenever you want to refresh what is available to image build deployments — for example, after adding a new software package or after a new version is released.
 
-> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start — Build and customize](quick-start.md#path-c--build-and-customize)), then run this script to populate the storage account. `Deploy-ImageManagement.ps1 -UpdateArtifacts` prints the suggested updater command after deployment; it does not invoke the updater or upload artifacts. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
+> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start — Build and customize](quick-start.md#path-c--build-and-customize)), then run this script to populate the storage account. The optional `Deploy-ImageManagement.ps1 -UpdateArtifacts` wrapper runs this updater after a successful deployment, passing only the artifacts storage resource ID and optional `CustomerRootPath`; it does not forward other updater options. Run this script directly to use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir`. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
 
 To publish selected uploaded ZIP files as Azure Compute Gallery VM Applications, continue with the
 [VM Application publishing guide](vm-applications.md). Uploading artifacts alone does not publish
@@ -16,12 +16,12 @@ applications.
 
 ## Notes
 
-- For recurring operation, see [scheduled artifact refresh](artifacts-guide.md#scheduled-artifact-refresh).
+- For recurring operation, see [scheduled artifact refresh](artifact-authoring-reference.md#scheduled-artifact-refresh).
     Repository snapshot PRs and offline releases have schedules; customer application staging runs in
     customer-controlled private scheduling and does not become automatic merely by merging workflows.
 
 - A code-only GitLab mirror carries committed files, not GitHub release assets. The
-    [bundled VC++ and WebRTC snapshots](artifacts-guide.md#bundled-teams-prerequisites) are staged
+    [bundled VC++ and WebRTC snapshots](artifact-authoring-reference.md#bundled-teams-prerequisites) are staged
     automatically from repository artifacts. Obtain other prerequisites through approved sources.
     The optional [prerequisite release publisher](air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
     supplies complete offline WebView2, VC++, WebRTC, and WinGet packages for a separate approved

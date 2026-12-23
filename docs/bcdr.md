@@ -151,6 +151,8 @@ imageBuild → builds and publishes in primary gallery
 
 Run the imageManagement template twice — once per region. Storage accounts and build logs storage are only needed in the build region (primary); the secondary deployment can deploy only the gallery:
 
+The `Deploy-ImageManagement.ps1` wrapper is optional. On the primary deployment, `-UpdateArtifacts` uploads after a successful deployment, passing only the artifacts storage resource ID and optional `CustomerRootPath`; run `Update-ImageArtifacts.ps1` directly to use any other updater options. Do not use `-UpdateArtifacts` for disconnected transfers; use the direct updater with `-SkipDownloadingNewSources` after staging required files.
+
 ```powershell
 # Primary build region
 .\deployments\Deploy-ImageManagement.ps1 -Location '<primary-region>' -ParameterFilePrefix '<primary-prefix>'

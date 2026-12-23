@@ -140,9 +140,11 @@ The Azure identity running this deployment needs different rights depending on w
 
 ### Deploy Prerequisites
 
-Deploy Image Management through its Template Spec portal form first. The included PowerShell script
-is the repeatable alternative after a working parameter file has been exported, or a fallback when
-the Template Spec UI is unavailable:
+Deploy Image Management through its Template Spec portal form first. The optional PowerShell wrapper
+is a repeatable alternative after a working parameter file has been exported, or a fallback when
+the Template Spec UI is unavailable. Its `-UpdateArtifacts` switch uploads after deployment and
+passes only the storage-account resource ID and optional `CustomerRootPath`; run
+`Update-ImageArtifacts.ps1` directly to use other updater options:
 
 ```powershell
 .\deployments\Deploy-ImageManagement.ps1 `
@@ -320,7 +322,7 @@ stops the build. Missing or failed optional WebRTC logs a warning and continues;
 validate SlimCore support for the selected endpoint or cloud. Successful installer code `3010`
 is accepted, and the existing post-Microsoft-software restart handles the pending restart.
 
-See [bundled Teams prerequisites](../../docs/artifacts-guide.md#bundled-teams-prerequisites)
+See [bundled Teams prerequisites](../../docs/artifact-authoring-reference.md#bundled-teams-prerequisites)
 for the mirrorable VC++ and WebRTC snapshots and replacement/staging rules. Microsoft's
 [AVD prerequisites](https://learn.microsoft.com/en-us/azure/virtual-desktop/teams-on-avd#prerequisites),
 [VDI endpoint requirements](https://learn.microsoft.com/en-us/microsoftteams/teams-client-vdi-requirements-deploy),

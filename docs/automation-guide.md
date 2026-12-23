@@ -40,7 +40,7 @@ flowchart TD
     end
 
     subgraph IM["📦 Step 2 · Image Management"]
-        IM_RUN["Deploy-ImageManagement.ps1"]
+        IM_RUN["Optional Deploy-ImageManagement.ps1 wrapper"]
         IM_O1(["computeGalleryResourceId"])
         IM_O2(["artifactsStorageAccountResourceId"])
         IM_O3(["artifactsBlobContainerUrl"])
@@ -178,7 +178,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 ## Step 2: Deploy Image Management
 
-**Script:** `deployments/Deploy-ImageManagement.ps1`  
+**Optional wrapper:** `deployments/Deploy-ImageManagement.ps1`
 **Template:** `deployments/imageManagement/imageManagement.json`
 
 ```text
@@ -187,8 +187,10 @@ Inputs from Step 1 (if CMK):
 
 Script invocation:
   .\deployments\Deploy-ImageManagement.ps1 -Location <region> -ParameterFilePrefix <prefix>
-  # Optional: add -UpdateArtifacts to print the suggested updater command
+  # Optional: add -UpdateArtifacts to upload artifacts after deployment and skip Step 3.
 ```
+
+With `-UpdateArtifacts`, the wrapper passes only the artifacts storage resource ID and, when supplied, `CustomerRootPath` to `Update-ImageArtifacts.ps1`. Run the updater directly to use other options such as `-SkipDownloadingNewSources` or `-DeleteExistingBlobs`.
 
 If your customer parameter files live outside the extracted repo zip, pass `-CustomerRootPath <path>` so the script reads from your external customer folder.
 
@@ -207,7 +209,7 @@ If your customer parameter files live outside the extracted repo zip, pass `-Cus
 
 ### Notes
 
-- Add `-UpdateArtifacts` to print the suggested Step 3 command after deployment; run `Update-ImageArtifacts.ps1` separately to upload artifacts.
+- Add `-UpdateArtifacts` to upload artifacts after deployment and skip Step 3. The wrapper does not forward other updater options; run `Update-ImageArtifacts.ps1` directly when those are needed.
 - If `deployArtifactsStorageAccount = false` in the parameter file, the artifacts-related outputs will be empty strings — skip Step 3 and omit `artifactsContainerUri` / `userAssignedIdentityResourceId` in Step 4.
 - The `managedIdentityResourceId` output (→ `userAssignedIdentityResourceId`) is only **required** when using the existing resource group path (`imageBuildResourceGroupId` is set), zero-trust artifacts storage, or log collection. Leave it empty to use the **temporary RG path** (see Step 4 notes).
 - If your customer parameter files live outside the extracted repo zip, pass `-CustomerRootPath <path>` to `Deploy-ImageManagement.ps1` and `Invoke-ImageBuilds.ps1` so they resolve the external customer folder.
@@ -217,7 +219,7 @@ If your customer parameter files live outside the extracted repo zip, pass `-Cus
 ## Step 3: Upload Artifacts
 
 **Script:** `deployments/Update-ImageArtifacts.ps1`  
-**When required:** Every time software packages are added or updated. `-UpdateArtifacts` only prints the suggested command; it does not upload artifacts or replace this step.
+**When required:** Every time software packages are added or updated. Skip Step 3 when Step 2 used `-UpdateArtifacts` and the deployment created an artifacts storage account; otherwise upload with this script.
 
 ```text
 Inputs from Step 2:
@@ -389,7 +391,7 @@ $galleryId   = $imgMgmt.Outputs.computeGalleryResourceId.Value
 $containerUrl = $imgMgmt.Outputs.artifactsBlobContainerUrl.Value
 $identityId  = $imgMgmt.Outputs.managedIdentityResourceId.Value
 
-# Step 3 (run separately after Image Management deployment)
+# Step 3 (for this direct deployment path)
 .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId $imgMgmt.Outputs.artifactsStorageAccountResourceId.Value
 
 # Step 4 — pre-populate these values in your imageBuild parameter file, or pass inline

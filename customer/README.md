@@ -99,6 +99,8 @@ If you keep customer content outside the extracted repo zip, pass `-CustomerRoot
 `Update-ImageArtifacts.ps1`, `Deploy-ImageManagement.ps1`, or `Invoke-ImageBuilds.ps1` so they
 read from your external customer folder instead of the repo-local `customer/` tree.
 
+`Deploy-ImageManagement.ps1` is an optional CLI wrapper. Its `-UpdateArtifacts` switch uploads after a successful deployment and passes only the storage-account resource ID and, when supplied, `CustomerRootPath` to the updater; run `Update-ImageArtifacts.ps1` directly to use other updater options.
+
 ## Source Control for Customer Content
 
 The `customer/` tree is excluded from git tracking by the root `.gitignore` (only `README.md`
