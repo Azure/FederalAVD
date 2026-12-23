@@ -81,20 +81,22 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 
 ### Basic Usage (Default Settings)
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1
+.\Configure-WindowsUpdatePolicy.ps1
 ```
 
 ### Disable Automatic Updates Through Policy
 
 ```powershell
-.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
+.\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
 ```
 
 ### Defer Updates 7 Days, Install on Sunday at 3 AM
 
 ```powershell
-.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 `
+.\Configure-WindowsUpdatePolicy.ps1 `
     -DeferQualityUpdatesPeriodInDays "7" `
     -ScheduledInstallDay "Sunday" `
     -ScheduledInstallTime "3"
@@ -103,7 +105,7 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 ### Maintenance Window Configuration
 
 ```powershell
-.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 `
+.\Configure-WindowsUpdatePolicy.ps1 `
     -DeferQualityUpdatesPeriodInDays "14" `
     -ScheduledInstallDay "Saturday" `
     -ScheduledInstallTime "2"
@@ -112,7 +114,7 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 ### Image-Based Deployment
 
 ```powershell
-.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
+.\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
 ```
 
 ## What the Script Does

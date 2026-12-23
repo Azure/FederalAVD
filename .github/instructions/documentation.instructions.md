@@ -17,6 +17,7 @@ applyTo: "**/*.md"
 
 - Verify every parameter name, default, output, and file path against its Bicep, `uiFormDefinition.json`, or script before documenting it. When form and Bicep defaults differ, state both.
 - Write commands to run from the repository root; use paths such as `.\deployments\...`, `.\tools\...`, and `customer\parameters\...`.
+- Exception: artifact entry scripts in `customer-examples/artifacts` and `customer/artifacts` run on the target VM from the artifact folder; show them as `.\<ScriptName>.ps1`.
 - Use `New-AzSubscriptionDeployment` or `az deployment sub create` for subscription-scoped templates.
 - Use current image examples: pooled `win11-25h2-avd-m365` (`office-365`) or `win11-25h2-avd` (`windows-11`); verify SKU values against the relevant form.
 - Use <angle-bracket> placeholders in new or edited examples. Existing {curly} placeholders in unchanged reference sections may remain until that section is revised.

@@ -6,9 +6,11 @@ stop installation.
 
 This artifact installs or removes the machine-wide Visual Studio Code x64 system installer.
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Microsoft-VSCode\Deploy-VSCode.ps1 -DeploymentType Install
-.\customer\artifacts\Microsoft-VSCode\Deploy-VSCode.ps1 -DeploymentType Uninstall
+.\Deploy-VSCode.ps1 -DeploymentType Install
+.\Deploy-VSCode.ps1 -DeploymentType Uninstall
 ```
 
 Install is the default and requires exactly one staged EXE. The lifecycle script never downloads

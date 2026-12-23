@@ -41,26 +41,28 @@ not new Outlook for Windows.
 
 ### AVD Image Defaults
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Configure-Office365Policy\Configure-Office365.ps1
+.\Configure-Office365.ps1
 ```
 
 ### Custom Windows
 
 ```powershell
-.\customer\artifacts\Configure-Office365Policy\Configure-Office365.ps1 -EmailCacheTime '3 months' -CalendarWindowScope AllCalendars -CalendarWindowMonths 3
+.\Configure-Office365.ps1 -EmailCacheTime '3 months' -CalendarWindowScope AllCalendars -CalendarWindowMonths 3
 ```
 
 ### Enable Automatic Updates
 
 ```powershell
-.\customer\artifacts\Configure-Office365Policy\Configure-Office365.ps1 -AutomaticUpdates Enabled
+.\Configure-Office365.ps1 -AutomaticUpdates Enabled
 ```
 
 ### Preserve Configurable Values
 
 ```powershell
-.\customer\artifacts\Configure-Office365Policy\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged
+.\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged
 ```
 
 The fixed Insider and update-UI policies are still staged; this is not a no-op invocation.
@@ -68,13 +70,13 @@ The fixed Insider and update-UI policies are still staged; this is not a no-op i
 ### Remove Managed Values
 
 ```powershell
-.\customer\artifacts\Configure-Office365Policy\Configure-Office365.ps1 -AutomaticUpdates NotConfigured -EmailCacheTime NotConfigured -CalendarWindowScope NotConfigured
+.\Configure-Office365.ps1 -AutomaticUpdates NotConfigured -EmailCacheTime NotConfigured -CalendarWindowScope NotConfigured
 ```
 
 ### Preview
 
 ```powershell
-.\customer\artifacts\Configure-Office365Policy\Configure-Office365.ps1 -WhatIf
+.\Configure-Office365.ps1 -WhatIf
 ```
 
 `-WhatIf` and declined confirmation return before logging, template copying, policy writes or

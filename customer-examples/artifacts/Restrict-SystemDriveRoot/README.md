@@ -2,8 +2,10 @@
 
 Run the artifact elevated or as SYSTEM during image customization:
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Restrict-SystemDriveRoot\Restrict-SystemDriveRoot.ps1
+.\Restrict-SystemDriveRoot.ps1
 ```
 
 Removes only the explicit Authenticated Users (`S-1-5-11`) Allow entry for

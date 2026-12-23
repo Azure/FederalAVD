@@ -146,9 +146,11 @@ removing the complete `ExtensionSettings` policy.
 
 ### Install MMR Extension for an Azure Commercial Image
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 $extensionSettings = '{"joeclbldhdmoijbaagobkhlpfjglcihd":{"installation_mode":"force_installed","update_url":"https://edge.microsoft.com/extensionwebstorebase/v1/crx"}}'
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 `
+.\Configure-EdgePolicy.ps1 `
     -ExtensionSettings $extensionSettings `
     -MultimediaRedirectionAllowedVideoSites 'learn.microsoft.com;video.example.com' `
     -MultimediaRedirectionHideAdvancedSettings $true
@@ -157,19 +159,19 @@ $extensionSettings = '{"joeclbldhdmoijbaagobkhlpfjglcihd":{"installation_mode":"
 ### Basic Usage (Default Settings)
 
 ```powershell
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1
+.\Configure-EdgePolicy.ps1
 ```
 
 ### Disable Developer Tools
 
 ```powershell
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 -DeveloperTools Blocked
+.\Configure-EdgePolicy.ps1 -DeveloperTools Blocked
 ```
 
 ### Limit Certificate-Warning Click-Through to Approved Origins
 
 ```powershell
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 `
+.\Configure-EdgePolicy.ps1 `
     -SSLErrorOverrideAllowed Blocked `
     -SSLErrorOverrideAllowedForOrigins @(
         'https://management.example.gov',
@@ -181,20 +183,20 @@ $extensionSettings = '{"joeclbldhdmoijbaagobkhlpfjglcihd":{"installation_mode":"
 
 ```powershell
 $domains = @('portal.azure.com', 'portal.azure.us', 'contoso.com')
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 -SmartScreenAllowListDomains $domains
+.\Configure-EdgePolicy.ps1 -SmartScreenAllowListDomains $domains
 ```
 
 ### Custom Popup Allowlist
 
 ```powershell
 $popups = @('[*.]mil', '[*.]gov', '[*.]contoso.com')
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 -PopupsAllowedForUrls $popups
+.\Configure-EdgePolicy.ps1 -PopupsAllowedForUrls $popups
 ```
 
 ### Complete Custom Configuration
 
 ```powershell
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 `
+.\Configure-EdgePolicy.ps1 `
     -DeveloperTools Blocked `
   -SmartScreenAllowListDomains @('portal.azure.us', 'contoso.gov') `
   -PopupsAllowedForUrls @('[*.]mil', '[*.]gov')
@@ -205,7 +207,7 @@ $popups = @('[*.]mil', '[*.]gov', '[*.]contoso.com')
 ```powershell
 $searchEngines = '[{"is_default": true, "keyword": "bing.com", "name": "Bing", "search_url": "https://www.bing.com/search?q={searchTerms}", "suggest_url": "https://www.bing.com/osjson.aspx?query={searchTerms}"}]'
 
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 -ManagedSearchEngines $searchEngines
+.\Configure-EdgePolicy.ps1 -ManagedSearchEngines $searchEngines
 ```
 
 ### Enforce a Single Default Search Provider (Legacy, Simpler Alternative)
@@ -213,7 +215,7 @@ $searchEngines = '[{"is_default": true, "keyword": "bing.com", "name": "Bing", "
 Use this instead of `ManagedSearchEngines` when you only need to enforce one provider:
 
 ```powershell
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 `
+.\Configure-EdgePolicy.ps1 `
     -DefaultSearchProviderName 'Bing' `
     -DefaultSearchProviderKeyword 'bing.com' `
     -DefaultSearchProviderSearchURL 'https://www.bing.com/search?q={searchTerms}' `
@@ -245,7 +247,7 @@ $searchEngines = @'
 ]
 '@
 
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 -ManagedSearchEngines $searchEngines
+.\Configure-EdgePolicy.ps1 -ManagedSearchEngines $searchEngines
 ```
 
 **Note:** JSON whitespace (including newlines) between tokens is valid and does not need to
@@ -254,7 +256,7 @@ be collapsed - the multi-line here-string above can be passed directly.
 ### Disable Address Bar Search
 
 ```powershell
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1 -DefaultSearchProviderEnabled $false
+.\Configure-EdgePolicy.ps1 -DefaultSearchProviderEnabled $false
 ```
 
 ## What the Script Does
@@ -422,7 +424,7 @@ templates alone do not replace the required artifact folder. See
 [Updating Administrative Templates](#updating-administrative-templates).
 
 ```powershell
-.\customer\artifacts\Configure-EdgePolicy\Configure-EdgePolicy.ps1
+.\Configure-EdgePolicy.ps1
 ```
 
 ## Default Configuration (Government Cloud)

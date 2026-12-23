@@ -4,9 +4,11 @@ This artifact deploys the official stable x64 PowerShell 7 ZIP for image builds 
 Gallery VM Applications. Copy this folder to `customer/artifacts/Microsoft-PowerShell-7` before
 packaging. There are no runtime downloads, Store dependencies, or per-user MSIX registration.
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\customer\artifacts\Microsoft-PowerShell-7\Deploy-PowerShell7.ps1 -DeploymentType Install
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\customer\artifacts\Microsoft-PowerShell-7\Deploy-PowerShell7.ps1 -DeploymentType Uninstall
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PowerShell7.ps1 -DeploymentType Install
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PowerShell7.ps1 -DeploymentType Uninstall
 ```
 
 Run under elevated **64-bit Windows PowerShell 5.1**, including Azure's SYSTEM execution context.

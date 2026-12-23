@@ -455,13 +455,13 @@ responsible for subsequent cleanup and its identity.
 
    ```powershell
    # Entra ID device cleanup only
-    .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+  .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
        -ManagedIdentityObjectId $objectId `
        -DeviceCleanupTarget Entra
 
    # Entra ID and Intune device cleanup
    # Use only where Intune is available and both cleanup options are enabled.
-    # .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+  # .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
    #     -ManagedIdentityObjectId $objectId `
    #     -DeviceCleanupTarget Entra, Intune
    ```

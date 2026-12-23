@@ -117,19 +117,21 @@ Copy-Item -Recurse -Path '.\customer-examples\artifacts\UserCertificateBackupRes
 On an approved elevated Windows test host, run the **64-bit Windows PowerShell
 5.1** deployment script. No STA or interactive desktop is needed for deployment:
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\UserCertificateBackupRestore\Deploy-UserCertificateBackupRestore.ps1
+.\Deploy-UserCertificateBackupRestore.ps1
 
 # Explicitly configure the shared backup/restore folder without expanding it
 # in the administrator/SYSTEM deployment context.
-.\customer\artifacts\UserCertificateBackupRestore\Deploy-UserCertificateBackupRestore.ps1 `
+.\Deploy-UserCertificateBackupRestore.ps1 `
     -CertificateFolder '{Documents}\CertificateBackups'
 
 # Validate the package and intended operation without installing it.
-.\customer\artifacts\UserCertificateBackupRestore\Deploy-UserCertificateBackupRestore.ps1 -WhatIf
+.\Deploy-UserCertificateBackupRestore.ps1 -WhatIf
 
 # Configure local computer GPO; template installation is implied.
-.\customer\artifacts\UserCertificateBackupRestore\Deploy-UserCertificateBackupRestore.ps1 `
+.\Deploy-UserCertificateBackupRestore.ps1 `
     -ConfigureLocalGpo `
     -CertificateFolder '{Documents}\CertificateBackups' `
     -ExpiryWarningDays 60
@@ -770,10 +772,10 @@ When replacing a deployed EXE installation, replace the common shortcut and remo
 ### Uninstallation
 
 ```powershell
-.\customer\artifacts\UserCertificateBackupRestore\Deploy-UserCertificateBackupRestore.ps1 `
+.\Deploy-UserCertificateBackupRestore.ps1 `
     -DeploymentType Uninstall -WhatIf
 
-.\customer\artifacts\UserCertificateBackupRestore\Deploy-UserCertificateBackupRestore.ps1 `
+.\Deploy-UserCertificateBackupRestore.ps1 `
     -DeploymentType Uninstall
 ```
 
@@ -797,7 +799,7 @@ hives. It does not repair FSLogix/DPAPI or remove Azure Gallery versions.
 Only when this deployment owns the settings/templates, explicitly request cleanup:
 
 ```powershell
-.\customer\artifacts\UserCertificateBackupRestore\Deploy-UserCertificateBackupRestore.ps1 `
+.\Deploy-UserCertificateBackupRestore.ps1 `
     -DeploymentType Uninstall -RemovePolicySettings -RemovePolicyTemplates
 ```
 

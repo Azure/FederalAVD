@@ -20,8 +20,10 @@ None - This script runs with default settings.
 
 ### Basic Usage
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Microsoft-FSLogix\Install-FSLogix.ps1
+.\Install-FSLogix.ps1
 ```
 
 ## What the Script Does
@@ -194,7 +196,7 @@ To use this script in air-gapped environments:
 3. **Run Script:**
 
    ```powershell
-   .\customer\artifacts\Microsoft-FSLogix\Install-FSLogix.ps1
+   .\Install-FSLogix.ps1
    ```
 
 ## Troubleshooting

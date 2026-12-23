@@ -87,8 +87,10 @@ Do not use Bicep to list secrets. Bicep should retrieve a named secret only thro
 
 ### Basic Usage
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Use-KeyVault-Secret\UseKeyVaultSecret.ps1 `
+.\UseKeyVaultSecret.ps1 `
     -VaultBaseUrl '<key-vault-uri>' `
     -SecretName "<secret-name>" `
     -UserAssignedIdentityClientId "<managed-identity-client-id>"
@@ -101,7 +103,7 @@ $vaultUrl = '<key-vault-uri>'
 $secret = '<secret-name>'
 $uami = '<managed-identity-client-id>'
 
-.\customer\artifacts\Use-KeyVault-Secret\UseKeyVaultSecret.ps1 -VaultBaseUrl $vaultUrl -SecretName $secret -UserAssignedIdentityClientId $uami
+.\UseKeyVaultSecret.ps1 -VaultBaseUrl $vaultUrl -SecretName $secret -UserAssignedIdentityClientId $uami
 ```
 
 ### Run Command add-on with script URI

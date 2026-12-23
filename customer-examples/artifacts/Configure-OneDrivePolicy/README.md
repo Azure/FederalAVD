@@ -140,21 +140,23 @@ Unregister-ScheduledTask -TaskName 'PersonalOneDriveFolderCleanup' -TaskPath '\'
 
 ### Basic Usage
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 -TenantId "<tenant-id>"
+.\Configure-OneDrivePolicy.ps1 -TenantId "<tenant-id>"
 ```
 
 ### With Variable
 
 ```powershell
 $tenantId = "<tenant-id>"
-.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 -TenantId $tenantId
+.\Configure-OneDrivePolicy.ps1 -TenantId $tenantId
 ```
 
 ### Custom Free-Space Thresholds
 
 ```powershell
-.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 `
+.\Configure-OneDrivePolicy.ps1 `
     -TenantId "<tenant-id>" `
     -WarningMinDiskSpaceLimitInMB 15360 `
     -MinDiskSpaceLimitInMB 10240
@@ -163,9 +165,9 @@ $tenantId = "<tenant-id>"
 ### Allow an Additional Business Tenant
 
 ```powershell
-.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 `
+.\Configure-OneDrivePolicy.ps1 `
     -TenantId "<tenant-id>" `
-    -AdditionalAllowedTenantIds "87654321-4321-4321-4321-210987654321"
+    -AdditionalAllowedTenantIds "<additional-tenant-id>"
 ```
 
 ### Finding Your Tenant ID
@@ -468,7 +470,7 @@ To use this script in air-gapped environments:
 2. **Run Script:**
 
    ```powershell
-    .\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 -TenantId "your-tenant-id"
+    .\Configure-OneDrivePolicy.ps1 -TenantId "<tenant-id>"
    ```
 
 ## Troubleshooting

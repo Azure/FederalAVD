@@ -233,9 +233,11 @@ To intentionally provision staged apps that are missing from the image, opt in:
 
 For direct execution from a copied, populated customer artifact folder:
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\BuiltIn-UWP-Apps\Install-BuiltinUwpApps.ps1                 # Upgrade existing provisioned apps only
-.\customer\artifacts\BuiltIn-UWP-Apps\Install-BuiltinUwpApps.ps1 -InstallMissing # Also add missing staged apps
+.\Install-BuiltinUwpApps.ps1                 # Upgrade existing provisioned apps only
+.\Install-BuiltinUwpApps.ps1 -InstallMissing # Also add missing staged apps
 ```
 
 This changes the previous install-or-update default. Existing prebuilt ZIPs keep their embedded

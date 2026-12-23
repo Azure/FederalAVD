@@ -9,9 +9,11 @@ This artifact installs or removes the 64-bit Google Chrome Enterprise MSI. Copy 
 
 ## Lifecycle Commands
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Google-Chrome-Enterprise\Deploy-GoogleChromeEnterprise.ps1 -DeploymentType Install
-.\customer\artifacts\Google-Chrome-Enterprise\Deploy-GoogleChromeEnterprise.ps1 -DeploymentType Uninstall
+.\Deploy-GoogleChromeEnterprise.ps1 -DeploymentType Install
+.\Deploy-GoogleChromeEnterprise.ps1 -DeploymentType Uninstall
 ```
 
 Install is the default. Removal finds an exact `Google Chrome` MSI registration published by

@@ -131,9 +131,11 @@ three extension-specific values while leaving `ExtensionSettings` intact.
 
 ### Install MMR Extension for an Azure Commercial Image
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 $extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"force_installed","update_url":"https://clients2.google.com/service/update2/crx"}}'
-.\customer\artifacts\Configure-ChromePolicy\Configure-ChromePolicy.ps1 `
+.\Configure-ChromePolicy.ps1 `
     -ExtensionSettings $extensionSettings `
     -MultimediaRedirectionAllowedCallSites 'calls.example.com' `
     -MultimediaRedirectionHideAdvancedSettings $true
@@ -142,25 +144,25 @@ $extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"
 ### Basic Usage (Default Settings)
 
 ```powershell
-.\customer\artifacts\Configure-ChromePolicy\Configure-ChromePolicy.ps1
+.\Configure-ChromePolicy.ps1
 ```
 
 ### Disable Developer Tools
 
 ```powershell
-.\customer\artifacts\Configure-ChromePolicy\Configure-ChromePolicy.ps1 -DeveloperTools Blocked
+.\Configure-ChromePolicy.ps1 -DeveloperTools Blocked
 ```
 
 ### Custom Safe Browsing Allowlist
 
 ```powershell
-.\customer\artifacts\Configure-ChromePolicy\Configure-ChromePolicy.ps1 -SafeBrowsingAllowlistDomains @('portal.azure.com', 'portal.azure.us', 'contoso.com')
+.\Configure-ChromePolicy.ps1 -SafeBrowsingAllowlistDomains @('portal.azure.com', 'portal.azure.us', 'contoso.com')
 ```
 
 ### Limit SSL-Warning Click-Through to Approved Origins
 
 ```powershell
-.\customer\artifacts\Configure-ChromePolicy\Configure-ChromePolicy.ps1 `
+.\Configure-ChromePolicy.ps1 `
     -SSLErrorOverrideAllowed Blocked `
     -SSLErrorOverrideAllowedForOrigins @(
         'https://management.example.gov',
@@ -171,7 +173,7 @@ $extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"
 ### Enforce a Single Default Search Provider
 
 ```powershell
-.\customer\artifacts\Configure-ChromePolicy\Configure-ChromePolicy.ps1 `
+.\Configure-ChromePolicy.ps1 `
     -DefaultSearchProviderName 'Bing' `
     -DefaultSearchProviderKeyword 'bing.com' `
     -DefaultSearchProviderSearchURL 'https://www.bing.com/search?q={searchTerms}' `
@@ -181,7 +183,7 @@ $extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"
 ### Disable Address Bar Search
 
 ```powershell
-.\customer\artifacts\Configure-ChromePolicy\Configure-ChromePolicy.ps1 -DefaultSearchProviderEnabled $false
+.\Configure-ChromePolicy.ps1 -DefaultSearchProviderEnabled $false
 ```
 
 ## What the Script Does

@@ -5,9 +5,11 @@ LGPO.exe. Copy this artifact to `customer/artifacts/` before customization or us
 
 ## Invocation and States
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Configure-DNSClientPolicy\Configure-DNSClientPolicy.ps1 -Suffixes 'corp.example.com','example.com'
-Get-Help .\customer\artifacts\Configure-DNSClientPolicy\Configure-DNSClientPolicy.ps1 -Full
+.\Configure-DNSClientPolicy.ps1 -Suffixes 'corp.example.com','example.com'
+Get-Help .\Configure-DNSClientPolicy.ps1 -Full
 ```
 
 `SuffixSearchList` accepts Enabled, Disabled and NotConfigured; its default is Enabled.
