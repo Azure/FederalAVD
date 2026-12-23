@@ -15,7 +15,7 @@ For detailed template inputs and examples, see the [Host Pool Template Reference
 - [ ] Decide how identity, user access, FSLogix, encryption, monitoring, and backup will be managed.
 - [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](quick-start.md#path-c--build-and-customize).
 
-For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](air-gapped-clouds.md#first-deployment-checklist).
+For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](air-gapped-clouds.md#deploy-step-by-step).
 For a disposable demonstration instead, use the [Standard PoC](quick-start.md#path-a--try-federalavd).
 
 ## Deploy with the portal form

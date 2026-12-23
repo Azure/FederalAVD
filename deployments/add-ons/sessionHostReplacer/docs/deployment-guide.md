@@ -369,4 +369,4 @@ See [operations and recovery](../README.md#two-timer-operations) and the
 
 - [Configuration and troubleshooting](../README.md)
 - [Lifecycle and coordination](replacement-flow.md)
-- [Air-gapped platform prerequisites](../../../../docs/air-gapped-clouds.md#shr-two-timer-prerequisites)
+- [Air-gapped platform prerequisites](../../../../docs/air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)

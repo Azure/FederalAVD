@@ -439,7 +439,7 @@ Code-only GitLab mirrors carry committed repository files, not GitHub release as
 unchanged VC++ and WebRTC snapshots are staged automatically from shared artifacts, with a
 [separate inventory and 25 MiB per-file budget](artifact-authoring-reference.md#bundled-teams-prerequisites).
 Customer files override snapshots; connected downloads may refresh the staging copy. The optional
-[prerequisite release publisher](air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
+[prerequisite release publisher](air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
 collects complete offline WebView2, VC++, WebRTC, and WinGet installers into an inventoried transfer
 envelope attached to an existing release; separately download and transfer it through the approved
 low-to-high process when needed. The
