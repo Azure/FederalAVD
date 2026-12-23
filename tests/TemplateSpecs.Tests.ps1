@@ -607,6 +607,38 @@ Describe 'Image Build, Image Validation and Session Host Replacer Template Spec 
 }
 
 Describe 'Template Spec naming conventions' {
+    It 'defaults Image Management, Custom Image, and Host Pool to true' {
+        foreach ($name in @('createImageManagement', 'createCustomImage', 'createHostPool')) {
+            $parameter = $scriptAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq $name }
+            $parameter | Should -Not -BeNullOrEmpty
+            $parameter.StaticType | Should -Be ([bool])
+            $parameter.DefaultValue.Extent.Text | Should -Be '$true'
+        }
+    }
+
+    It 'includes Image Management only when enabled: <Enabled>' -TestCases @(
+        @{ Enabled = $true }
+        @{ Enabled = $false }
+    ) {
+        param($Enabled)
+        $catalogBlock = $scriptAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and
+                $node.Extent.Text.StartsWith('if ($createImageManagement)')
+        }, $true)
+        $catalogBlock | Should -Not -BeNullOrEmpty
+        $createImageManagement = $Enabled
+        $templateSpecs = @()
+        $publisherRoot = Split-Path -Parent $scriptPath
+        Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot'))
+        $imageManagement = @($templateSpecs | Where-Object Purpose -eq 'image-management')
+        $imageManagement.Count | Should -Be ([int]$Enabled)
+        if ($Enabled) {
+            Test-Path -LiteralPath $imageManagement[0].TemplateFile -PathType Leaf | Should -BeTrue
+            Test-Path -LiteralPath $imageManagement[0].UiFormDefinition -PathType Leaf | Should -BeTrue
+        }
+    }
+
     It 'selects add-on catalog entries for <Case>' -TestCases @(
         @{ Case = 'default all'; Enabled = $true; Supplied = $false; Selection = @(); Expected = $null }
         @{ Case = 'disabled'; Enabled = $false; Supplied = $false; Selection = @(); Expected = @() }

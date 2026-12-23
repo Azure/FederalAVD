@@ -151,14 +151,24 @@ imageBuild → builds and publishes in primary gallery
 
 Run the imageManagement template twice — once per region. Storage accounts and build logs storage are only needed in the build region (primary); the secondary deployment can deploy only the gallery:
 
-The `Deploy-ImageManagement.ps1` wrapper is optional. On the primary deployment, `-UpdateArtifacts` uploads after a successful deployment, passing only the artifacts storage resource ID and optional `CustomerRootPath`; run `Update-ImageArtifacts.ps1` directly to use any other updater options. Do not use `-UpdateArtifacts` for disconnected transfers; use the direct updater with `-SkipDownloadingNewSources` after staging required files.
+Deploy each region with the [Image Management template](../deployments/imageManagement/README.md),
+then upload primary-region artifacts using [Update-ImageArtifacts.ps1](update-image-artifacts.md).
+For disconnected transfers, stage required files and add `-SkipDownloadingNewSources`.
 
 ```powershell
 # Primary build region
-.\deployments\Deploy-ImageManagement.ps1 -Location '<primary-region>' -ParameterFilePrefix '<primary-prefix>'
+New-AzSubscriptionDeployment `
+  -Location '<primary-region>' `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '.\customer\parameters\imageManagement\<primary-prefix>.imageManagement.parameters.json'
+
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<storage-account-resource-id>'
 
 # Secondary/DR region — gallery only (disable storage to save cost)
-.\deployments\Deploy-ImageManagement.ps1 -Location '<secondary-region>' -ParameterFilePrefix '<secondary-prefix>'
+New-AzSubscriptionDeployment `
+  -Location '<secondary-region>' `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '.\customer\parameters\imageManagement\<secondary-prefix>.imageManagement.parameters.json'
 ```
 
 Secondary region parameter file:

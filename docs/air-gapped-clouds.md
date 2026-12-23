@@ -503,7 +503,7 @@ inventories and parameter details for each step.
    | `buildLogsStorageAccountResourceId` | `logStorageAccountResourceId` |
    | `imageBuildResourceGroupResourceId` | `imageBuildResourceGroupId` |
 
-   The optional `Deploy-ImageManagement.ps1 -UpdateArtifacts` wrapper runs the updater without `-SkipDownloadingNewSources`, and it does not forward that option. In disconnected environments, upload with `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources` after staging all required approved files; use `-PackageOnly` on a connected preparation machine when creating a local package.
+   After deploying [Image Management](../deployments/imageManagement/README.md), upload with [Update-ImageArtifacts.ps1](update-image-artifacts.md) and `-SkipDownloadingNewSources` in disconnected environments after staging all required approved files; use `-PackageOnly` on a connected preparation machine when creating a local package.
 
 6. **For a custom image, complete the artifact inventory and upload.** Review the
    [runtime prerequisites](#runtime-prerequisite-staging), the

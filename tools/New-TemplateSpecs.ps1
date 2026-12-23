@@ -111,6 +111,10 @@ An explicitly empty array excludes all add-ons. Duplicate names are published on
 in catalog order; names are case-insensitive. Unknown or blank names are rejected.
 Do not combine this selector with -CreateAddOns $false.
 
+.PARAMETER createImageManagement
+
+Publish the Image Management Template Spec. Defaults to true; set to false to omit it.
+
 .EXAMPLE
 
 .\tools\New-TemplateSpecs.ps1 -Location eastus -WhatIf
@@ -140,7 +144,7 @@ names. The group is reused or created automatically when run without -WhatIf.
 
 .EXAMPLE
 
-.\tools\New-TemplateSpecs.ps1 -Location usgovvirginia -createCustomImage $false -createHostPool $false -AddOns 'session-host-replacer' -WhatIf
+.\tools\New-TemplateSpecs.ps1 -Location usgovvirginia -createCustomImage $false -createImageManagement $false -createHostPool $false -AddOns 'session-host-replacer' -WhatIf
 
 Preview only the Session Host Replacer Template Spec. Its deployment can create
 the required Session Hosts Template Spec; separate publication is not required.
@@ -164,10 +168,10 @@ need to retain and reviewing the destructive-action warnings.
 .NOTES
 
 Sign in and select the intended cloud and subscription before running the script.
-Only Location is required. By default, Custom Image, Host Pool, and all add-on
+Only Location is required. By default, Custom Image, Image Management, Host Pool, and all add-on
 Template Specs are selected. The other create parameters select additional entries;
 they publish templates, not workloads. These parameters are booleans, so use
--createCustomImage $false, -createHostPool $false, or -CreateAddOns $false to
+-createCustomImage $false, -createImageManagement $false, -createHostPool $false, or -CreateAddOns $false to
 exclude the corresponding default selections.
 Use -AddOns to narrow add-on publication without changing the core create flags.
 
@@ -182,7 +186,7 @@ param (
     [bool]$createSharedServices = $false,
     [bool]$createNetwork = $false,
     [bool]$createCustomImage = $true,
-    [bool]$createImageManagement = $false,
+    [bool]$createImageManagement = $true,
     [bool]$createHostPool = $true,
     [bool]$createHostPoolPoc = $false,
     [bool]$createAutomatedHostPool = $false,

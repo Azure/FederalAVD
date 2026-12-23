@@ -40,7 +40,7 @@ flowchart TD
     end
 
     subgraph IM["📦 Step 2 · Image Management"]
-        IM_RUN["Optional Deploy-ImageManagement.ps1 wrapper"]
+        IM_RUN["imageManagement.json"]
         IM_O1(["computeGalleryResourceId"])
         IM_O2(["artifactsStorageAccountResourceId"])
         IM_O3(["artifactsBlobContainerUrl"])
@@ -178,21 +178,28 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 ## Step 2: Deploy Image Management
 
-**Optional wrapper:** `deployments/Deploy-ImageManagement.ps1`\
 **Template:** `deployments/imageManagement/imageManagement.json`
+
+Deploy directly using the [Image Management guide](../deployments/imageManagement/README.md), then
+upload artifacts with [Update-ImageArtifacts.ps1](update-image-artifacts.md).
 
 ```text
 Inputs from Step 1 (if CMK):
   encryptionKeyVaultResourceId  →  imageManagement parameter: encryptionKeyVaultResourceId
 
-Script invocation:
-  .\deployments\Deploy-ImageManagement.ps1 -Location <region> -ParameterFilePrefix <prefix>
-  # Optional: add -UpdateArtifacts to upload artifacts after deployment and skip Step 3.
 ```
 
-With `-UpdateArtifacts`, the wrapper passes only the artifacts storage resource ID and, when supplied, `CustomerRootPath` to `Update-ImageArtifacts.ps1`. Run the updater directly to use other options such as `-SkipDownloadingNewSources` or `-DeleteExistingBlobs`.
+```powershell
+New-AzSubscriptionDeployment `
+  -Location '<region>' `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json'
 
-If your customer parameter files live outside the extracted repo zip, pass `-CustomerRootPath <path>` so the script reads from your external customer folder.
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<storage-account-resource-id>'
+```
+
+Use the deployment's `artifactsStorageAccountResourceId` output for the updater. If customer
+parameters are outside the repository, specify their full path with `-TemplateParameterFile`.
 
 ### Key outputs
 
@@ -209,17 +216,16 @@ If your customer parameter files live outside the extracted repo zip, pass `-Cus
 
 ### Notes
 
-- Add `-UpdateArtifacts` to upload artifacts after deployment and skip Step 3. The wrapper does not forward other updater options; run `Update-ImageArtifacts.ps1` directly when those are needed.
 - If `deployArtifactsStorageAccount = false` in the parameter file, the artifacts-related outputs will be empty strings — skip Step 3 and omit `artifactsContainerUri` / `userAssignedIdentityResourceId` in Step 4.
 - The `managedIdentityResourceId` output (→ `userAssignedIdentityResourceId`) is only **required** when using the existing resource group path (`imageBuildResourceGroupId` is set), zero-trust artifacts storage, or log collection. Leave it empty to use the **temporary RG path** (see Step 4 notes).
-- If your customer parameter files live outside the extracted repo zip, pass `-CustomerRootPath <path>` to `Deploy-ImageManagement.ps1` and `Invoke-ImageBuilds.ps1` so they resolve the external customer folder.
+- If customer files live outside the extracted repo zip, pass `-CustomerRootPath <path>` to `Update-ImageArtifacts.ps1` and `Invoke-ImageBuilds.ps1`; specify the external parameter file path directly for the Image Management deployment.
 
 ---
 
 ## Step 3: Upload Artifacts
 
 **Script:** `deployments/Update-ImageArtifacts.ps1`\
-**When required:** Every time software packages are added or updated. Skip Step 3 when Step 2 used `-UpdateArtifacts` and the deployment created an artifacts storage account; otherwise upload with this script.
+**When required:** After deploying an artifacts storage account and every time software packages are added or updated. Skip this step when no artifacts storage account is deployed.
 
 ```text
 Inputs from Step 2:

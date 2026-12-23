@@ -26,12 +26,12 @@ sign in to the intended cloud and subscription, then publish the form as describ
 preview the standard host-pool spec and then publish it:
 
 ```powershell
-.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -CreateAddOns $false -WhatIf
-.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -CreateAddOns $false
+.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false -WhatIf
+.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false
 ```
 
 Publishing creates or reuses the operations resource group and publishes a form; it does not deploy
-the host pool. The default publisher selection also includes Custom Image and all add-ons unless
+the host pool. The default publisher selection also includes Custom Image, Image Management, and all add-ons unless
 explicitly excluded; Networking and Shared Services require their respective create flags.
 
 1. In the target subscription, open **Template Specs**, select **AVD Host Pool**, its version, and **Deploy**.

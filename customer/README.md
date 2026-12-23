@@ -96,10 +96,10 @@ in each download entry names the artifact folder the downloaded installer is pla
 the script zips and uploads it.
 
 If you keep customer content outside the extracted repo zip, pass `-CustomerRootPath` to
-`Update-ImageArtifacts.ps1`, `Deploy-ImageManagement.ps1`, or `Invoke-ImageBuilds.ps1` so they
-read from your external customer folder instead of the repo-local `customer/` tree.
-
-`Deploy-ImageManagement.ps1` is an optional CLI wrapper. Its `-UpdateArtifacts` switch uploads after a successful deployment and passes only the storage-account resource ID and, when supplied, `CustomerRootPath` to the updater; run `Update-ImageArtifacts.ps1` directly to use other updater options.
+`Update-ImageArtifacts.ps1` or `Invoke-ImageBuilds.ps1` so they read from your external customer
+folder. Deploy [Image Management](../deployments/imageManagement/README.md) with the external
+parameter file path, then run [Update-ImageArtifacts.ps1](../docs/update-image-artifacts.md) with
+the deployment's `artifactsStorageAccountResourceId` output.
 
 ## Source Control for Customer Content
 
@@ -116,17 +116,17 @@ How you track your own changes depends on your workflow:
 
 Keep FederalAVD as an upstream source you never commit to. Maintain your parameter files and
 artifact packages in a **separate git repository** at a different path (e.g.,
-`C:\repos\FederalAVD-Config`). Point all scripts at it using `-CustomerRootPath`:
+`C:\repos\FederalAVD-Config`). Use that path for the parameter file and customer content:
 
 ```powershell
-.\deployments\Update-ImageArtifacts.ps1 `
-    -StorageAccountName "<name>" `
-    -ResourceGroupName "<rg>" `
-    -CustomerRootPath "<customer-root-path>"
+New-AzSubscriptionDeployment `
+  -Location '<region>' `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '<customer-root-path>\parameters\imageManagement\<image-management-prefix>.imageManagement.parameters.json'
 
-.\deployments\Deploy-ImageManagement.ps1 `
-  -Location '<region>' -ParameterFilePrefix '<image-management-prefix>' `
-  -CustomerRootPath "<customer-root-path>"
+.\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountResourceId '<storage-account-resource-id>' `
+    -CustomerRootPath '<customer-root-path>'
 
 .\deployments\Invoke-ImageBuilds.ps1 `
   -Location '<region>' -ParameterFilePrefixes @('<image-build-prefix>') `

@@ -62,24 +62,24 @@ FederalAVD's recommended first-deployment experience uses **Azure Template Specs
 	For the PoC only:
 
 	```powershell
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true -createHostPool $false -createCustomImage $false -CreateAddOns $false -WhatIf
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true -createHostPool $false -createCustomImage $false -CreateAddOns $false
+	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true -createHostPool $false -createCustomImage $false -createImageManagement $false -CreateAddOns $false -WhatIf
+	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPoolPoc $true -createHostPool $false -createCustomImage $false -createImageManagement $false -CreateAddOns $false
 	```
 
 	For a standard host pool only:
 
 	```powershell
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -CreateAddOns $false -WhatIf
-	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -CreateAddOns $false
+	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false -WhatIf
+	.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createHostPool $true -createCustomImage $false -createImageManagement $false -CreateAddOns $false
 	```
 
-	For production prerequisites, add `-createNetwork $true`, `-createSharedServices $true`, `-createImageManagement $true`, and `-createCustomImage $true` as needed. For the FSLogix Storage add-on, replace `-CreateAddOns $false` with `-AddOns 'fslogix-storage'`. To publish the Commercial-only automated host pool, add `-createAutomatedHostPool $true`. See the [publisher](../tools/New-TemplateSpecs.ps1) for other options.
+	For production prerequisites, add `-createNetwork $true`, `-createSharedServices $true`, and `-createCustomImage $true` as needed. Image Management is published by default; remove `-createImageManagement $false` to include it in these examples. For the FSLogix Storage add-on, replace `-CreateAddOns $false` with `-AddOns 'fslogix-storage'`. To publish the Commercial-only automated host pool, add `-createAutomatedHostPool $true`. See the [publisher](../tools/New-TemplateSpecs.ps1) for other options.
 
 4. In the target subscription, open **Template Specs**, select the published resource and version, and choose **Deploy**. The labels **AVD Standard PoC**, **AVD Host Pool**, and **AVD Automated Host Pool** are display names. With default naming, their resource names are `ts-avd-hostpool-poc-<location>`, `ts-avd-hostpool-<location>`, and `ts-avd-automated-hostpool-<location>`; the location is normally an abbreviation. The publisher reports the actual names. Custom naming can change them.
 
 **Why publish first?** The guided portal form exposes relevant choices and conditional settings. After submitting a deployment, select **Download template and parameters** and retain the parameters for repeatable future deployments. Store your organization-owned parameters under [`customer/parameters/`](../customer/README.md), not in tracked example folders. For Image Build, remove the generated `timeStamp` parameter before reuse.
 
-The publisher defaults to the Host Pool, Custom Image, and all add-ons, not the PoC or other prerequisites. Publishing again normally creates a new major version. Use `Get-Help .\tools\New-TemplateSpecs.ps1 -Full` for the current options.
+The publisher defaults to the Host Pool, Custom Image, Image Management, and all add-ons, not the PoC or other prerequisites. Publishing again normally creates a new major version. Use `Get-Help .\tools\New-TemplateSpecs.ps1 -Full` for the current options.
 
 ## 4. Deploy your chosen path
 
