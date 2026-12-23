@@ -44,6 +44,10 @@ operator decisions.
 
 ## Choose the Capacity Trade-Off
 
+![SideBySide deploys new hosts before draining and removing old ones; DeleteFirst drains a capacity-safe batch, deletes it, and redeploys with the same names.](images/shr-replacement-modes.png)
+
+The minimum capacity starts from `minimumCapacityPercentage` (set at deployment; default 80%). When an enabled scaling plan schedule is evaluable, its minimum-hosts percentage is used instead, with look-ahead adjustments; during ramp-up, peak, and the pre-ramp-up freeze, the higher of the configured and plan percentages applies. For targets of at least two hosts, the percentage is rounded up to whole hosts, with a minimum of one host and a cap of one host below the target count. When the target is one host, the minimum is one host.
+
 | | SideBySide | DeleteFirst |
 | --- | --- | --- |
 | Order | Deploy and validate replacements, then retire old hosts | Retire a capacity-safe batch, then replace it |
