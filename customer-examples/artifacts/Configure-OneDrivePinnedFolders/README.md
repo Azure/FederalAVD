@@ -141,7 +141,7 @@ Nested paths are relative to the OneDrive root: `Documents\jsignout` targets
 escape it as `\\` inside a JSON string.
 
 Use this as image/provisioning configuration, not a VM Application. See the
-[artifact argument contract](../../../docs/artifacts-guide.md#key-implementation-details).
+[artifact argument contract](../../../docs/artifacts-guide.md#powershell-argument-syntax).
 
 ## Verification and removal
 

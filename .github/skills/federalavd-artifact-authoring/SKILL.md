@@ -29,7 +29,7 @@ Use this workflow for content under `customer-examples/artifacts/` and entries i
    the pre-staging alternative. Do not use `WingetId` as an air-gapped strategy.
 9. Keep every `.ps1` file ASCII-only.
    For policy artifacts, follow the comment-based help standard in
-   [the artifacts guide](../../../docs/artifacts-guide.md#policy-artifact-help-standard).
+   [the artifacts guide](../../../docs/artifact-authoring-reference.md#policy-artifact-help-standard).
    Document every public parameter with `.PARAMETER` help grounded in the applicable
    ADMX and matching ADML; include policy provenance and operational caveats in `.NOTES`.
 10. Run the bundled validator from the repository root:

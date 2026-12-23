@@ -267,7 +267,7 @@ Naming convention for custom files: `<prefix>.imageManagement.parameters.json`
 
 ## Deployment
 
-### Template Spec Portal Form (First Deployment)
+### Portal deployment: Template Spec form (first deployment)
 
 Publish the Image Management Template Spec from the repository root:
 
@@ -288,7 +288,7 @@ On **Review + create**, select **Create**. After the deployment is submitted, se
 template and parameters** and store the working file under
 `customer\parameters\imageManagement\`.
 
-### Azure Portal Blue Button (Alternative)
+### Portal deployment: Blue Button (Commercial and Government alternative)
 
 Commercial and Government clouds only:
 
@@ -298,9 +298,9 @@ Commercial and Government clouds only:
 > **Air-gapped clouds (Azure Secret/Top Secret):** Blue Button is unavailable. Use the Template
 > Spec portal form above.
 
-### Deploy-ImageManagement.ps1 (Subsequent Deployments)
+### Optional CLI wrapper: Deploy-ImageManagement.ps1
 
-Use the provided `Deploy-ImageManagement.ps1` script in the `deployments\` folder. It prefers customer-owned parameter files in `customer\parameters\imageManagement\<Prefix>.imageManagement.parameters.json` and falls back to the repo examples in `imageManagement\parameters\<Prefix>.imageManagement.parameters.json`.
+Use this optional convenience wrapper for repeat deployments. It prefers customer-owned parameter files in `customer\parameters\imageManagement\<Prefix>.imageManagement.parameters.json` and falls back to the repo examples in `imageManagement\parameters\<Prefix>.imageManagement.parameters.json`.
 
 If you keep customer overrides outside the extracted repo zip, pass `-CustomerRootPath <path>` so the script reads parameters from your external customer folder.
 
@@ -317,13 +317,16 @@ If you keep customer overrides outside the extracted repo zip, pass `-CustomerRo
 # Production deployment
 .\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<production-prefix>'
 
-# Deploy infrastructure AND immediately upload artifacts in one step
+# Deploy infrastructure and upload artifacts after deployment
 .\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>' -UpdateArtifacts
+
+# Or run the updater separately
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<artifacts-storage-account-resource-id>'
 ```
 
-The script prints all deployment outputs. Use `-UpdateArtifacts` to automatically invoke `Update-ImageArtifacts.ps1` immediately after deployment using the storage account resource ID from the deployment outputs — useful for first-time setup when you want everything ready in one command.
+The script prints all deployment outputs. With `-UpdateArtifacts`, after a successful deployment it runs `Update-ImageArtifacts.ps1` using the artifacts storage account resource ID, and includes `CustomerRootPath` when supplied. If no artifacts storage account was deployed, it warns and skips the upload. This optional wrapper forwards no other updater options; run `Update-ImageArtifacts.ps1` directly to use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir`.
 
-### PowerShell (Direct)
+### Direct deployment: PowerShell
 
 ```powershell
 New-AzSubscriptionDeployment `
@@ -333,7 +336,7 @@ New-AzSubscriptionDeployment `
   -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')"
 ```
 
-### Azure CLI
+### Direct deployment: Azure CLI
 
 ```bash
 az deployment sub create \
@@ -628,7 +631,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 - 📖 [Artifacts & Image Management Guide](../../docs/artifacts-guide.md) - Comprehensive artifact guide
 - 📖 [Image Build Guide](../../docs/image-build.md) - Building custom images
 - 📖 [Update-ImageArtifacts Script](../../docs/update-image-artifacts.md) - Script documentation
-- 📖 [Deploy-ImageManagement Script](../Deploy-ImageManagement.ps1) - Deployment script
+- 📖 [Optional Deploy-ImageManagement script](../Deploy-ImageManagement.ps1) - CLI convenience wrapper
 - 🔧 [Azure Compute Gallery Documentation](https://learn.microsoft.com/azure/virtual-machines/azure-compute-gallery)
 - 🔧 [Azure Storage Security](https://learn.microsoft.com/azure/storage/common/storage-security-guide)
 - 🔧 [Managed Identities Documentation](https://learn.microsoft.com/azure/active-directory/managed-identities-azure-resources/)

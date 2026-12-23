@@ -114,7 +114,7 @@ Use the exported ARM parameter-file structure. `blobNameOrUri` accepts a blob na
   "contentVersion": "1.0.0.0",
   "parameters": {
     "customizations": { "value": [
-      { "name": "InstallLineOfBusinessApp", "blobNameOrUri": "LineOfBusinessApp.zip", "arguments": "/quiet /norestart" }
+      { "name": "InstallLineOfBusinessApp", "blobNameOrUri": "LineOfBusinessApp.zip", "arguments": "-InstallMode Silent" }
     ] }
   }
 }
@@ -126,13 +126,13 @@ Use the exported ARM parameter-file structure. `blobNameOrUri` accepts a blob na
   "contentVersion": "1.0.0.0",
   "parameters": {
     "vdiCustomizations": { "value": [
-      { "name": "MonitoringAgent", "blobNameOrUri": "MonitoringAgent.zip", "arguments": "/quiet MODE=VDI" }
+      { "name": "MonitoringAgent", "blobNameOrUri": "MonitoringAgent.zip", "arguments": "-Mode VDI" }
     ] }
   }
 }
 ```
 
-Each customization runs as a separate VM Run Command using `Invoke-Customization.ps1`. See [Understanding Artifacts](artifacts-guide.md) and [Creating Custom Artifacts](artifacts-guide.md#creating-custom-artifact-packages).
+Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `Invoke-Customization.ps1`; native installer switches apply only to EXE, MSI, and BAT artifacts. Each customization runs as a separate VM Run Command. See [Understanding Artifacts](artifacts-guide.md) and [Creating Custom Artifacts](artifacts-guide.md#create-an-artifact).
 
 | Parameter | Description | Example |
 | --- | --- | --- |

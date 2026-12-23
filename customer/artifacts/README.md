@@ -78,7 +78,7 @@ All 23 software installer examples keep canonical discovery/removal/process/logg
 in their root script, authored in [`ArtifactFramework.ps1`](../../tools/ArtifactFramework.ps1).
 The main script passes product matching rules, arguments, timeouts, and success codes explicitly;
 no external module is required. See the
-[reusable application helper contract](../../docs/artifacts-guide.md#reusable-application-helpers).
+[reusable application helper contract](../../docs/artifact-authoring-reference.md#reusable-application-helpers).
 
 Update embedded definitions with
 `& .\tools\Sync-ArtifactFramework.ps1 -ArtifactPath <package directories>` from the repository root.
