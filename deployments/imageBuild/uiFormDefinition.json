@@ -1335,6 +1335,15 @@
                                     "visible": "[if(equals(steps('imageCustomizations').updates.installUpdates, true), true, false)]"
                                 },
                                 {
+                                    "name": "microsoftUpdateWarning",
+                                    "type": "Microsoft.Common.InfoBox",
+                                    "visible": "[and(equals(steps('imageCustomizations').updates.installUpdates, true), equals(steps('imageCustomizations').updates.updateService, 'MU'))]",
+                                    "options": {
+                                        "style": "Warning",
+                                        "text": "Microsoft Update requires internet access. In Azure Government Secret and Azure Government Top Secret, the build does not fail but installs no updates. Select WSUS and provide an approved WSUS server URL, or turn off Install Updates."
+                                    }
+                                },
+                                {
                                     "name": "wsusServer",
                                     "type": "Microsoft.Common.TextBox",
                                     "label": "WSUS Url",
@@ -1367,27 +1376,27 @@
                                     "label": "VDI Optimization Profile",
                                     "defaultValue": "None (Skip optimization)",
                                     "multiLine": true,
-                                    "toolTip": "Select an optimization profile to apply Microsoft's VDI optimization settings to this image build. Choose None to skip optimization entirely (e.g., you are applying your own tooling). Image-Managed profiles lock down update channels; Host-Managed applies tuning while leaving update channels intact.",
+                                    "toolTip": "Select a VDI optimization profile for the host lifecycle. None skips profile-specific settings; restricted-network settings can still run independently.",
                                     "constraints": {
                                         "allowedValues": [
                                             {
                                                 "label": "Image-Managed - Full Optimization",
-                                                "description": "All software update channels are locked down in the image (Windows Update, M365, Teams, OneDrive, Edge, WebView2, Store) and full VDI tuning is applied: services, scheduled tasks, registry policies, default user hive, SMB tuning, autologgers, and optional feature removal. Recommended for most AVD pooled host pools where VMs are replaced on a regular cadence.",
+                                                "description": "Applies full VDI tuning and nonpersistent settings, including update-related services, tasks, and policies. Use for image-managed hosts replaced on a regular cadence.",
                                                 "value": "NonPersistent-Full"
                                             },
                                             {
                                                 "label": "Image-Managed - Updates Only",
-                                                "description": "All software update channels are locked down in the image only. No other services, tasks, or registry changes are made. Use this when you are bringing your own VDI tuning tooling and only need to ensure VMs do not self-update between image replacements.",
+                                                "description": "Applies nonpersistent settings, including update-related services, tasks, and policies. Despite the profile name, it also changes services, tasks, and settings unrelated to updates.",
                                                 "value": "NonPersistent-UpdatesOnly"
                                             },
                                             {
                                                 "label": "Host-Managed (SCCM / Intune)",
-                                                "description": "Full VDI tuning is applied (services, tasks, registry, user hive, SMB tuning) but all software update channels are left intact. Use for any AVD host pool - pooled or personal - where each VM is patched and managed in-place by SCCM, Intune, or similar tooling.",
+                                                "description": "Applies full VDI tuning without the nonpersistent update-channel section. The full-profile task list still includes a Windows Update task; verify in-place servicing with your management tools.",
                                                 "value": "Persistent"
                                             },
                                             {
                                                 "label": "None (Skip optimization)",
-                                                "description": "No optimization is applied. Only the Restrict Outbound Internet Traffic setting below takes effect if selected. Use this when you are applying your own optimization tooling in a separate customizer step.",
+                                                "description": "Skips profile-specific optimization. The restricted-network option can still run independently and attempts to set the High Performance power plan.",
                                                 "value": "None"
                                             }
                                         ],

@@ -115,9 +115,12 @@ the article's literal recommendations) are documented separately below.
 | Value | Behavior |
 | --- | --- |
 | `None` | Applies no general optimization. `AirGapped` still operates independently. |
-| `NonPersistent-UpdatesOnly` | Locks down OS, M365, Teams, OneDrive, Edge, WebView2, and Store update channels. |
-| `NonPersistent-Full` | Applies full pooled-host optimization plus update-channel lockdown. |
-| `Persistent` | Applies full optimization while retaining update channels for Intune, Configuration Manager, or similar management. |
+| `NonPersistent-UpdatesOnly` | Applies nonpersistent settings, including services, tasks, and prefetch settings unrelated to updates. |
+| `NonPersistent-Full` | Applies full-profile and nonpersistent settings. |
+| `Persistent` | Applies full-profile settings without the nonpersistent sections; its task list still includes a Windows Update task. |
+
+See [Choose a VDI optimization profile](../../../docs/image-build.md#choose-a-vdi-optimization-profile)
+for lifecycle and update-channel guidance.
 
 #### Air-Gapped Mode
 

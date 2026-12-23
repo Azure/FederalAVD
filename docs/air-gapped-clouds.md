@@ -360,16 +360,15 @@ filenames, dependencies, and checksums. Missing required files fail the artifact
 `downloadLatestMicrosoftContent` defaults to `false`, selecting staged Microsoft installers
 when configured; leave it false on high. `vdiOptimizationProfile` defaults to `None`, which
 skips profile optimization. `vdiOptimizationAirGapped` defaults to `false`; set it true for
-restricted-network settings independently of the profile. `NonPersistent-Full` and
-`NonPersistent-UpdatesOnly` also lock down update channels; choose the appropriate profile for
-the host lifecycle. See [image build](image-build.md).
+restricted-network settings independently of the profile. See
+[Choose a VDI optimization profile](image-build.md#choose-a-vdi-optimization-profile).
 
 ### Windows updates
 
 `installUpdates` defaults to `false`. `updateService` accepts `MU` (default) or `WSUS`, and
-`wsusServer` supplies the WSUS URL. On high, `MU` does not fail the build but installs nothing:
-either set `installUpdates = true`, `updateService = WSUS`, and an approved `wsusServer` URL,
-or leave `installUpdates` off.
+`wsusServer` supplies the WSUS URL. On high, `MU` installs nothing; the deployment rejects it
+when updates are enabled. Either set `installUpdates = true`, `updateService = WSUS`, and an
+approved `wsusServer` URL, or leave `installUpdates` off.
 
 ```json
 {
