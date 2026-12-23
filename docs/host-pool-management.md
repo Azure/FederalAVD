@@ -239,7 +239,3 @@ the VM lifecycle boundary into the Azure Virtual Desktop service.
 - [Session host VM sizing guidelines](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/session-host-virtual-machine-sizing-guidelines) maps workload levels to single-session and multi-session capacity assumptions.
 - [Personal desktop assignment](https://learn.microsoft.com/azure/virtual-desktop/configure-host-pool-personal-desktop-assignment-type) explains automatic and direct one-to-one assignment.
 - [Enterprise-scale support for Azure Virtual Desktop](https://learn.microsoft.com/azure/cloud-adoption-framework/scenarios/azure-virtual-desktop/enterprise-scale-landing-zone) covers landing-zone, governance, networking, storage, automation, and regional prerequisites.
-
-### Image attribution
-
-Visual in this file was generated with Microsoft Copilot.

@@ -20,14 +20,14 @@ For a disposable demonstration instead, use the [Standard PoC](quick-start.md#pa
 
 ## Recommended first production choices
 
-| Form area | Recommended start | Change it when |
+| Form area | Form default | Change it when |
 | --- | --- | --- |
-| Identity | AD DS join with manual credential entry (Portal defaults) | Use Entra ID for cloud-only joined hosts, or Entra Domain Services for a managed-domain design. AD DS requires domain-controller connectivity and domain-join credentials. |
-| Image | Marketplace Windows 11 multi-session Microsoft 365 image for pooled hosts (Portal defaults) | Use a gallery image when reusing an existing image, or build a custom image for a managed image lifecycle. Personal pools default to the Windows 11 Enterprise offer and SKU. |
-| FSLogix | Deploy storage; Premium Azure Files with Provisioned v2 (Portal defaults) | Clear deployment if profiles aren't needed. Choose Standard/Legacy when your workload and cost model favor HDD/pay-as-you-go, and validate SKU availability. |
-| Security: public access and private endpoints | Private connectivity; public access disabled and private endpoints enabled for newly created PaaS resources (Portal default) | Use restricted service endpoints when private endpoints are unavailable and the subnet and DNS design is approved. Unrestricted public access needs an explicit approved design. |
-| Monitoring | Enable AVD Insights and create monitoring resources (Portal defaults) | Reuse approved workspace, DCR, and DCE resources; disable only when permitted by the monitoring and policy design. |
-| Backup | Enable Azure Backup and create a Recovery Services vault as needed (Portal default) | Reuse an approved vault or disable backup when the recovery design does not require it. |
+| Identity | AD DS join with manual credential entry | Use Entra ID for cloud-only joined hosts, or Entra Domain Services for a managed-domain design. AD DS requires domain-controller connectivity and domain-join credentials. |
+| Image | Marketplace Windows 11 multi-session Microsoft 365 image for pooled hosts | Use a gallery image when reusing an existing image, or build a custom image for a managed image lifecycle. Personal pools default to the Windows 11 Enterprise offer and SKU. |
+| FSLogix | Deploy storage; Premium Azure Files with Provisioned v2 | Clear deployment if profiles aren't needed. Choose Standard/Legacy when your workload and cost model favor HDD/pay-as-you-go, and validate SKU availability. |
+| Security: public access and private endpoints | Private connectivity; public access disabled and private endpoints enabled for newly created PaaS resources | Use restricted service endpoints when private endpoints are unavailable and the subnet and DNS design is approved. Unrestricted public access needs an explicit approved design. |
+| Monitoring | Enable AVD Insights and create monitoring resources | Reuse approved workspace, DCR, and DCE resources; disable only when permitted by the monitoring and policy design. |
+| Backup | Enable Azure Backup and create a Recovery Services vault as needed | Reuse an approved vault or disable backup when the recovery design does not require it. |
 
 Portal defaults can differ from direct parameter-file defaults: `recoveryServices` is `true` in the
 form and `false` in Bicep. The form also defaults Profile Azure Files to Premium/Provisioned v2,

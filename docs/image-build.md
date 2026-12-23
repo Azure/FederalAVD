@@ -12,7 +12,7 @@ FederalAVD provisions a Windows build VM, applies selected software and optimiza
 
 Deployed Image Management? You already have the gallery, artifact storage, identity and build resource group this needs. Select its outputs in the form.
 
-- [ ] If not using Image Management, provide an existing Azure Compute Gallery; see [Advanced: build without Image Management](#build-without-image-management).
+- [ ] If not using Image Management, provide an existing Azure Compute Gallery; see [Advanced: resource-group paths and permissions](#resource-group-paths-and-permissions).
 - [ ] Provide artifacts storage if selected customizations use blob-backed packages or staged built-in installers. Full artifact URIs and supported download options can avoid some blob dependencies.
 - [ ] Choose a build subnet and allow outbound `AzureResourceManager` service-tag traffic on TCP 443. No inbound management path to the build VM is required. See [Azure service tags](https://learn.microsoft.com/azure/virtual-network/service-tags-overview).
 - [ ] Confirm the deployment identity has the permissions for the selected resource-group path.
@@ -237,7 +237,7 @@ az deployment sub create \
 
 ## Advanced
 
-### Build without Image Management
+### Resource-group paths and permissions
 
 | Resource-group path | How it works | Use when |
 | --- | --- | --- |
