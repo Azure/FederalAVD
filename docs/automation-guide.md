@@ -187,7 +187,7 @@ Inputs from Step 1 (if CMK):
 
 Script invocation:
   .\deployments\Deploy-ImageManagement.ps1 -Location <region> -ParameterFilePrefix <prefix>
-  # Add -UpdateArtifacts to upload artifacts after deploying Image Management
+  # Optional: add -UpdateArtifacts to print the suggested updater command
 ```
 
 If your customer parameter files live outside the extracted repo zip, pass `-CustomerRootPath <path>` so the script reads from your external customer folder.
@@ -207,7 +207,7 @@ If your customer parameter files live outside the extracted repo zip, pass `-Cus
 
 ### Notes
 
-- Add `-UpdateArtifacts` to the script call to roll Steps 2 and 3 into a single invocation for first-time setup.
+- Add `-UpdateArtifacts` to print the suggested Step 3 command after deployment; run `Update-ImageArtifacts.ps1` separately to upload artifacts.
 - If `deployArtifactsStorageAccount = false` in the parameter file, the artifacts-related outputs will be empty strings — skip Step 3 and omit `artifactsContainerUri` / `userAssignedIdentityResourceId` in Step 4.
 - The `managedIdentityResourceId` output (→ `userAssignedIdentityResourceId`) is only **required** when using the existing resource group path (`imageBuildResourceGroupId` is set), zero-trust artifacts storage, or log collection. Leave it empty to use the **temporary RG path** (see Step 4 notes).
 - If your customer parameter files live outside the extracted repo zip, pass `-CustomerRootPath <path>` to `Deploy-ImageManagement.ps1` and `Invoke-ImageBuilds.ps1` so they resolve the external customer folder.
@@ -217,7 +217,7 @@ If your customer parameter files live outside the extracted repo zip, pass `-Cus
 ## Step 3: Upload Artifacts
 
 **Script:** `deployments/Update-ImageArtifacts.ps1`  
-**When required:** Every time software packages are added or updated. Skip if Step 2 was run with `-UpdateArtifacts`.
+**When required:** Every time software packages are added or updated. `-UpdateArtifacts` only prints the suggested command; it does not upload artifacts or replace this step.
 
 ```text
 Inputs from Step 2:
@@ -389,7 +389,7 @@ $galleryId   = $imgMgmt.Outputs.computeGalleryResourceId.Value
 $containerUrl = $imgMgmt.Outputs.artifactsBlobContainerUrl.Value
 $identityId  = $imgMgmt.Outputs.managedIdentityResourceId.Value
 
-# Step 3 (if not using -UpdateArtifacts)
+# Step 3 (run separately after Image Management deployment)
 .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId $imgMgmt.Outputs.artifactsStorageAccountResourceId.Value
 
 # Step 4 — pre-populate these values in your imageBuild parameter file, or pass inline

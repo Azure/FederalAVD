@@ -1484,28 +1484,23 @@ installing the same application through both a customization and an enabled buil
       "customizations": {
          "value": [
             {
-               "name": "FSLogix",
-               "blobNameOrUri": "Microsoft-FSLogix.zip",
-               "arguments": ""
-            },
-            {
-               "name": "Teams",
-               "blobNameOrUri": "teamsbootstrapper.exe",
-               "arguments": "-p"
-            },
-            {
                "name": "Office365",
                "blobNameOrUri": "Configure-Office365Policy.zip",
                "arguments": ""
             },
             {
-               "name": "Chrome",
+               "name": "Google-Chrome-Enterprise",
                "blobNameOrUri": "Google-Chrome-Enterprise.zip",
                "arguments": "-DeploymentType Install"
+            },
+            {
+               "name": "Configure-EdgePolicy",
+               "blobNameOrUri": "Configure-EdgePolicy.zip",
+               "arguments": "-DeveloperTools Allowed"
             }
          ]
       }
-  }
+   }
 }
 ```
 
@@ -1551,29 +1546,29 @@ Edit your host pool parameters file:
       },
       "sessionHostCustomizations": {
          "value": [
-      {
-      // Configure-OneDrivePolicy: -TenantId is mandatory.
-      // Add -RemoteAppShell Enabled for RemoteApp (not full-desktop) host pools.
-      "name": "Configure-OneDrivePolicy",
-      "blobNameOrUri": "Configure-OneDrivePolicy.zip",
-      "arguments": "-TenantId <tenant-id> -WarningMinDiskSpaceLimitInMB 10240 -MinDiskSpaceLimitInMB 5120"
-      },
-      {
-      // Specify only the policies to manage. Use -RemoteAppShell Enabled for RemoteApp pools.
-      "name": "Configure-AVDSessionHostPolicy",
-      "blobNameOrUri": "Configure-AVDSessionHostPolicy.zip",
-      "arguments": "-MaxIdleTime '6 Hours' -MaxDisconnectionTime '6 Hours' -TimeZoneRedirection Enabled"
-      },
-      {
-        "name": "Install-LineOfBusinessApp",
-        "blobNameOrUri": "LOBApp.zip",
-        "arguments": "-InstallMode Full -SkipShortcuts"
-      },
-      {
-        "name": "Configure-EdgePolicy",
-        "blobNameOrUri": "Configure-EdgePolicy.zip",
-        "arguments": ""
-      }
+            {
+               // Configure-OneDrivePolicy: -TenantId is mandatory.
+               // Add -RemoteAppShell Enabled for RemoteApp (not full-desktop) host pools.
+               "name": "Configure-OneDrivePolicy",
+               "blobNameOrUri": "Configure-OneDrivePolicy.zip",
+               "arguments": "-TenantId <tenant-id> -WarningMinDiskSpaceLimitInMB 10240 -MinDiskSpaceLimitInMB 5120"
+            },
+            {
+               // Specify only the policies to manage. Use -RemoteAppShell Enabled for RemoteApp pools.
+               "name": "Configure-AVDSessionHostPolicy",
+               "blobNameOrUri": "Configure-AVDSessionHostPolicy.zip",
+               "arguments": "-MaxIdleTime '6 Hours' -MaxDisconnectionTime '6 Hours' -TimeZoneRedirection Enabled"
+            },
+            {
+               "name": "Install-LineOfBusinessApp",
+               "blobNameOrUri": "LOBApp.zip",
+               "arguments": "-InstallMode Full -SkipShortcuts"
+            },
+            {
+               "name": "Configure-EdgePolicy",
+               "blobNameOrUri": "Configure-EdgePolicy.zip",
+               "arguments": ""
+            }
          ]
       }
   }

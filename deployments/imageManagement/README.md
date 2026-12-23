@@ -317,11 +317,14 @@ If you keep customer overrides outside the extracted repo zip, pass `-CustomerRo
 # Production deployment
 .\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<production-prefix>'
 
-# Deploy infrastructure AND immediately upload artifacts in one step
+# Deploy infrastructure and print the suggested artifact-updater command
 .\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>' -UpdateArtifacts
+
+# Run the suggested updater command separately to upload artifacts
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<artifacts-storage-account-resource-id>'
 ```
 
-The script prints all deployment outputs. Use `-UpdateArtifacts` to automatically invoke `Update-ImageArtifacts.ps1` immediately after deployment using the storage account resource ID from the deployment outputs — useful for first-time setup when you want everything ready in one command.
+The script prints all deployment outputs. Use `-UpdateArtifacts` to print a suggested `Update-ImageArtifacts.ps1` command using the storage account resource ID from the deployment outputs. The helper does not invoke the updater; run the suggested command separately to upload artifacts.
 
 ### PowerShell (Direct)
 
