@@ -419,27 +419,6 @@ graph TD
 - Supports install, remove, and optional update behavior independent of the OS image
 - Runs asynchronously after VM creation; application readiness must be monitored separately
 
-### Choose the delivery model
-
-| Content type or requirement | Image build | Session-host customization | VM Application |
-| --- | --- | --- | --- |
-| Software must be ready before first logon | Preferred | Possible, but increases provisioning time | Not sufficient by itself because installation is asynchronous |
-| Independently versioned application with meaningful removal | Supported | Supported | Preferred |
-| Registry, policy, STIG, security onboarding, or bootstrap configuration | Preferred | Supported | Do not publish |
-| Environment-specific configuration | Avoid when possible | Preferred | Only when it is part of the application's lifecycle |
-| Automated host pool application delivery | Bake into image | Reserve private customizations for exceptions | Preferred for independently manageable software |
-
-Publish only software that installs and removes silently, synchronously, and independently. Keep
-`Configure-*`, `Set-*`, policy, security-baseline, and shared host-prerequisite packages as image or
-provisioning customizations unless they have a real, tested removal lifecycle.
-
-Choose one delivery model for each application on a given host. Do not both bake an application
-into the image and assign it as a VM Application unless its upgrade and removal logic explicitly
-supports that starting state. Otherwise, VM Application removal can remove software the image is
-expected to provide.
-
-## Architecture
-
 ### Workflow diagram
 
 ```text
@@ -516,23 +495,7 @@ assignment -> Azure-managed install, update, or removal.
 - Each Run Command imports and executes `Invoke-Customization.ps1`
 - Script is embedded inline via `loadTextContent()` function
 
-**Parameters support:**
-
-Arguments are passed as a single string to `Invoke-Customization.ps1`, which parses them into named parameters before calling your script. Supported forms include:
-
-| Type | Script declaration | Arguments string syntax |
-| --- | --- | --- |
-| **String** | `[string]$Mode = 'Full'` | `-Mode Minimal` or `-Mode "my value"` |
-| **Bool** | `[bool]$Enable = $true` | `-Enable $true` or `-Enable $false` |
-| **Switch** | `[switch]$SkipShortcuts` | `-SkipShortcuts` (no value = `$true`) |
-| **String array** | `[string[]]$Domains` | `-Domains @('a.com','b.com')` |
-
-**Array syntax rules (JSON parameter files):**
-
-- Use `@()` with single quotes — no JSON escaping needed: `"arguments": "-Domains @('a.com','b.com')"`
-- Spaces after commas are fine: `@('a.com', 'b.com')` works
-- Comma-separated quoted values also work: `"a.com", "b.com"` (requires `\"` escaping in JSON)
-- Values with internal spaces must be quoted in the array: `@('Adobe Acrobat Pro','Google Chrome')`
+For PowerShell argument tokenization and accepted string, boolean, switch, and array syntax, see the [Artifacts guide argument reference](artifacts-guide.md#powershell-argument-syntax).
 
 ## Reusable application helpers
 

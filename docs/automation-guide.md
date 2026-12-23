@@ -178,7 +178,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 ## Step 2: Deploy Image Management
 
-**Optional wrapper:** `deployments/Deploy-ImageManagement.ps1`
+**Optional wrapper:** `deployments/Deploy-ImageManagement.ps1`\
 **Template:** `deployments/imageManagement/imageManagement.json`
 
 ```text
@@ -218,7 +218,7 @@ If your customer parameter files live outside the extracted repo zip, pass `-Cus
 
 ## Step 3: Upload Artifacts
 
-**Script:** `deployments/Update-ImageArtifacts.ps1`  
+**Script:** `deployments/Update-ImageArtifacts.ps1`\
 **When required:** Every time software packages are added or updated. Skip Step 3 when Step 2 used `-UpdateArtifacts` and the deployment created an artifacts storage account; otherwise upload with this script.
 
 ```text

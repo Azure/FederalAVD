@@ -6,6 +6,25 @@
 
 An artifact is either a ZIP containing exactly one root-level PowerShell entry script and its required payloads, or a single EXE, MSI, BAT, or PS1 file. Image-build and session-host customizations run an artifact during provisioning; a VM Application publishes an independently versioned package with install and remove commands. Uploading a ZIP does not publish or assign a VM Application. See the [VM Applications guide](vm-applications.md) for publication and assignment.
 
+## Choose a delivery model
+
+| Content type or requirement | Image build | Session-host customization | VM Application |
+| --- | --- | --- | --- |
+| Software must be ready before first logon | Preferred | Possible, but increases provisioning time | Not sufficient by itself because installation is asynchronous |
+| Independently versioned application with meaningful removal | Supported | Supported | Preferred |
+| Registry, policy, STIG, security onboarding, or bootstrap configuration | Preferred | Supported | Do not publish |
+| Environment-specific configuration | Avoid when possible | Preferred | Only when it is part of the application's lifecycle |
+| Automated host pool application delivery | Bake into image | Reserve private customizations for exceptions | Preferred for independently manageable software |
+
+Publish only software that installs and removes silently, synchronously, and independently. Keep
+`Configure-*`, `Set-*`, policy, security-baseline, and shared host-prerequisite packages as image or
+provisioning customizations unless they have a real, tested removal lifecycle.
+
+Choose one delivery model for each application on a given host. Do not both bake an application
+into the image and assign it as a VM Application unless its upgrade and removal logic explicitly
+supports that starting state. Otherwise, VM Application removal can remove software the image is
+expected to provide.
+
 ## Before you start
 
 - [ ] Deploy Image Management or have an existing artifacts container and its URI available.
@@ -38,14 +57,10 @@ Do not add a second root-level uninstall script to the ZIP: the customization ru
 
 **Dual-use application script template:**
 
-Use `Deploy-[Name].ps1` for software that may also become a VM Application. The default
-`DeploymentType` must remain `Install` because image builds and session-host customizations do not
-pass that parameter. VM Application lifecycle commands pass it explicitly.
-
 ```powershell
 param(
-   [ValidateSet('Install', 'Uninstall')]
-   [string]$DeploymentType = 'Install',
+    [ValidateSet('Install', 'Uninstall')]
+    [string]$DeploymentType = 'Install',
     [int[]]$SuccessExitCodes = @(0, 3010)
 )
 
@@ -54,97 +69,97 @@ $Script:Name = 'Deploy-MyApplication'
 $LogPath = Join-Path -Path $env:SystemRoot -ChildPath 'Logs\Software'
 
 function New-Log {
-   param([Parameter(Mandatory = $true)][string]$Path)
+    param([Parameter(Mandatory = $true)][string]$Path)
 
-   if (-not (Test-Path -LiteralPath $Path)) {
-      New-Item -Path $Path -ItemType Directory -Force | Out-Null
-   }
-   $script:Log = Join-Path -Path $Path -ChildPath "$Script:Name-$(Get-Date -Format 'yyyy-MM-dd_HH-mm-ss').log"
+    if (-not (Test-Path -LiteralPath $Path)) {
+        New-Item -Path $Path -ItemType Directory -Force | Out-Null
+    }
+    $script:Log = Join-Path -Path $Path -ChildPath "$Script:Name-$(Get-Date -Format 'yyyy-MM-dd_HH-mm-ss').log"
 }
 
 function Write-Log {
-   param(
-      [ValidateSet('Info', 'Warning', 'Error')]
+    param(
+        [ValidateSet('Info', 'Warning', 'Error')]
         $Category = 'Info',
-      [Parameter(Mandatory = $true)][string]$Message
+        [Parameter(Mandatory = $true)][string]$Message
     )
 
-   $Content = "[$(Get-Date -Format 'MM/dd/yyyy HH:mm:ss')]`t$Category`t$Message"
-   Add-Content -LiteralPath $script:Log -Value $Content -ErrorAction Stop
+    $Content = "[$(Get-Date -Format 'MM/dd/yyyy HH:mm:ss')]`t$Category`t$Message"
+    Add-Content -LiteralPath $script:Log -Value $Content -ErrorAction Stop
     Write-Host $Content
 }
 
 function Invoke-MsiProcess {
-   param(
-      [Parameter(Mandatory = $true)][string]$ArgumentList,
-      [Parameter(Mandatory = $true)][string]$Action,
-      [int]$TimeoutMilliseconds = 600000
-   )
+    param(
+        [Parameter(Mandatory = $true)][string]$ArgumentList,
+        [Parameter(Mandatory = $true)][string]$Action,
+        [int]$TimeoutMilliseconds = 600000
+    )
 
-   $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $ArgumentList -PassThru
-   $null = $process.Handle
-   if (-not $process.WaitForExit($TimeoutMilliseconds)) {
-      $process.Kill()
-      throw "$Action timed out after $($TimeoutMilliseconds / 60000) minutes."
+    $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $ArgumentList -PassThru
+    $null = $process.Handle
+    if (-not $process.WaitForExit($TimeoutMilliseconds)) {
+        $process.Kill()
+        throw "$Action timed out after $($TimeoutMilliseconds / 60000) minutes."
     }
-   if ($null -eq $process.ExitCode -or $process.ExitCode -notin $SuccessExitCodes) {
-      throw "$Action failed with exit code $($process.ExitCode)."
-   }
+    if ($null -eq $process.ExitCode -or $process.ExitCode -notin $SuccessExitCodes) {
+        throw "$Action failed with exit code $($process.ExitCode)."
+    }
 
-   Write-Log -Message "$Action completed with exit code $($process.ExitCode)."
+    Write-Log -Message "$Action completed with exit code $($process.ExitCode)."
 }
 
 function Get-InstalledProductCode {
-   param([Parameter(Mandatory = $true)][string]$DisplayName)
+    param([Parameter(Mandatory = $true)][string]$DisplayName)
 
-   $uninstallPaths = @(
-      'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
-      'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
-   )
+    $uninstallPaths = @(
+        'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+        'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+    )
 
-   foreach ($path in $uninstallPaths) {
-      if (-not (Test-Path -LiteralPath $path)) {
-         continue
-      }
-      foreach ($key in Get-ChildItem -LiteralPath $path -ErrorAction SilentlyContinue) {
-         $application = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
-         if ($application.DisplayName -eq $DisplayName -and
-            $key.PSChildName -match '^\{[0-9A-Fa-f-]{36}\}$') {
-            $key.PSChildName
-         }
-      }
-   }
+    foreach ($path in $uninstallPaths) {
+        if (-not (Test-Path -LiteralPath $path)) {
+            continue
+        }
+        foreach ($key in Get-ChildItem -LiteralPath $path -ErrorAction SilentlyContinue) {
+            $application = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+            if ($application.DisplayName -eq $DisplayName -and
+                $key.PSChildName -match '^\{[0-9A-Fa-f-]{36}\}$') {
+                $key.PSChildName
+            }
+        }
+    }
 }
 
 New-Log -Path $LogPath
 try {
-   Write-Log -Message "Starting $DeploymentType for $SoftwareName."
+    Write-Log -Message "Starting $DeploymentType for $SoftwareName."
 
-   if ($DeploymentType -eq 'Install') {
-      $installerFiles = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.msi' -File)
-      if ($installerFiles.Count -ne 1) {
-         throw "Expected exactly one MSI in '$PSScriptRoot'; found $($installerFiles.Count)."
-      }
+    if ($DeploymentType -eq 'Install') {
+        $installerFiles = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.msi' -File)
+        if ($installerFiles.Count -ne 1) {
+            throw "Expected exactly one MSI in '$PSScriptRoot'; found $($installerFiles.Count)."
+        }
 
-      $arguments = "/i `"$($installerFiles[0].FullName)`" /qn /norestart"
-      Invoke-MsiProcess -ArgumentList $arguments -Action "$SoftwareName installation"
+        $arguments = "/i `"$($installerFiles[0].FullName)`" /qn /norestart"
+        Invoke-MsiProcess -ArgumentList $arguments -Action "$SoftwareName installation"
     }
-   else {
-      $productCodes = @(Get-InstalledProductCode -DisplayName $SoftwareName)
-      if ($productCodes.Count -eq 0) {
-         Write-Log -Message "$SoftwareName is not installed; removal is already complete."
-      }
-      foreach ($productCode in $productCodes) {
-         Invoke-MsiProcess -ArgumentList "/x $productCode /qn /norestart" `
+    else {
+        $productCodes = @(Get-InstalledProductCode -DisplayName $SoftwareName)
+        if ($productCodes.Count -eq 0) {
+            Write-Log -Message "$SoftwareName is not installed; removal is already complete."
+        }
+        foreach ($productCode in $productCodes) {
+            Invoke-MsiProcess -ArgumentList "/x $productCode /qn /norestart" `
             -Action "$SoftwareName removal"
-      }
+        }
     }
 
-   Write-Log -Message "$DeploymentType completed successfully for $SoftwareName."
-   exit 0
+    Write-Log -Message "$DeploymentType completed successfully for $SoftwareName."
+    exit 0
 }
 catch {
-   Write-Log -Category Error -Message $_.Exception.Message
+    Write-Log -Category Error -Message $_.Exception.Message
     exit 1
 }
 ```
@@ -224,7 +239,7 @@ The example packages are non-built-in customizations. If enabling built-in `inst
 
 Both host pools and the Session Hosts add-on accept `sessionHostCustomizations`. Their identity parameter is `artifactsUserAssignedIdentityResourceId` (Image Build uses `userAssignedIdentityResourceId`).
 
-```jsonc
+```json
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
   "contentVersion": "1.0.0.0",
@@ -238,7 +253,6 @@ Both host pools and the Session Hosts add-on accept `sessionHostCustomizations`.
     "sessionHostCustomizations": {
       "value": [
         {
-          // TenantId is required by Configure-OneDrivePolicy.
           "name": "Configure-OneDrivePolicy",
           "blobNameOrUri": "Configure-OneDrivePolicy.zip",
           "arguments": "-TenantId <tenant-id> -WarningMinDiskSpaceLimitInMB 10240 -MinDiskSpaceLimitInMB 5120"
@@ -259,6 +273,8 @@ Both host pools and the Session Hosts add-on accept `sessionHostCustomizations`.
 }
 ```
 
+Configure-OneDrivePolicy requires `-TenantId`.
+
 For first deployments, use the Template Spec portal form; these parameter-file examples are for repeatable deployments. See [Image Build](image-build.md) and [Host Pool Deployment](hostpool-deployment.md) for deployment workflows.
 
 ### VM applications
@@ -274,7 +290,7 @@ Arguments for ZIP and PS1 artifacts are parsed as PowerShell named parameters. E
 | Type | Script declaration | Arguments string syntax |
 | --- | --- | --- |
 | String | `[string]$Mode = 'Full'` | `-Mode Minimal` or `-Mode "my value"` |
-| Boolean | `[bool]$Enable = $true` | `-Enable true` or `-Enable false` |
+| Boolean | `[bool]$Enable = $true` | `-Enable true` or `-Enable $true` (`false` or `$false`) |
 | Switch | `[switch]$SkipShortcuts` | `-SkipShortcuts` (no value means `$true`) |
 | String array | `[string[]]$Domains` | `-Domains @('a.com', 'b.com')` |
 
@@ -330,7 +346,7 @@ Never pass secrets in customization arguments or artifact URIs: the runner logs 
 
 `deployments/shared/scripts/Invoke-Customization.ps1` handles one customization per VM Run Command. Bicep supplies the resolved URI, name, cloud-specific common parameters, and nonblank optional arguments and success codes.
 
-### Parameters
+### Invoke-Customization.ps1 parameters
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -344,8 +360,6 @@ Never pass secrets in customization arguments or artifact URIs: the runner logs 
 | `UserAssignedIdentityClientId` | string | No | Client ID for managed identity authentication |
 
 ### Execution flow
-
-**Execution Flow:**
 
 ```text
 1. START: Invoke-Customization.ps1 receives parameters from Run Command
@@ -400,9 +414,7 @@ The runner does not start a transcript. It logs supplied parameter values, so do
 
 ### Bicep integration
 
-**How Invoke-Customization.ps1 is Called:**
-
-**Image Builds:**
+Image builds:
 File: `deployments/imageBuild/modules/applyCustomization.bicep`. The module loads the shared
 script and supplies common parameters, the customization name and URI, and nonempty optional
 arguments and success codes. The excerpt below shows the actual script-loading expression:
@@ -411,7 +423,7 @@ arguments and success codes. The excerpt below shows the actual script-loading e
 var customizationScript = loadTextContent('../../shared/scripts/Invoke-Customization.ps1')
 ```
 
-**Session Hosts:**
+Session hosts:
 File: `deployments/shared/modules/orchestration/sessionHosts/invokeCustomizations.bicep`. This
 module omits blank optional arguments and success codes, and loads the script in its Run Command:
 
@@ -421,7 +433,7 @@ source: {
 }
 ```
 
-**Key Points:**
+Key points:
 
 - `loadTextContent()` embeds the entire script inline
 - `@batchSize(1)` ensures sequential execution
@@ -486,10 +498,6 @@ for the explicit file allowlist, excluded public outputs, management tools, tran
 high-side staging, and required network checks. A customer manifest authored specifically for
 approved internal source overrides is optional, not part of this standard handoff.
 
-### Repository snapshot refresh
-
-Bundled template and prerequisite snapshots are refreshed through reviewed pull requests, not automatically adopted on the default branch. Run the approved repository snapshot workflow or script only after confirming redistribution rights. Detailed package provenance, approval gates, schedules, and validation steps are in the [artifact authoring and maintenance reference](artifact-authoring-reference.md#scheduled-artifact-refresh).
-
 ### Version inventory
 
 #### uploadedFileVersionInfo.txt
@@ -517,49 +525,22 @@ Downloaded on = 12/15/2024 10:31:12 AM
 
 > For the full packaging and staging details (rules, directory layout, `-CustomerRootPath` usage, air-gapped file placement), see [Update-ImageArtifacts.ps1 Script Guide — Artifacts Directory Structure](update-image-artifacts.md#artifacts-directory-structure).
 
-### Bundled Teams prerequisites
+### Maintainer reference
 
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#bundled-teams-prerequisites) for the bundled installer inventory, provenance, and transfer notes.
+Detailed repository-maintenance, policy-template, helper-framework, and advanced authoring guidance is preserved in the [artifact authoring and maintenance reference](artifact-authoring-reference.md):
 
-### Policy artifact help standard
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#policy-artifact-help-standard) for comment-based help requirements.
-
-### Policy parameter values
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#policy-parameter-values) for stable policy argument values and behavior documentation.
-
-### Bundled policy templates
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#bundled-policy-templates) for template allowlists, provenance, and package requirements.
-
-#### Bundled template layout
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#bundled-template-layout) for the source and payload matrix.
-
-#### Refresh administrative templates
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#refresh-administrative-templates) for refresh procedures and validation.
-
-### Scheduled artifact refresh
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#scheduled-artifact-refresh) for repository snapshot and offline release schedules. Customer application refresh remains customer-controlled.
-
-#### Activate and operate
-
-See [scheduled artifact refresh](artifact-authoring-reference.md#activate-and-operate) for workflow activation and operations.
-
-#### Customer application refresh
-
-See [customer application refresh](artifact-authoring-reference.md#customer-application-refresh) for connected and high-side staging guidance.
-
-### Reusable application helpers
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#reusable-application-helpers) for the canonical helper framework, synchronization workflow, and lifecycle tests.
-
-### Advanced script patterns
-
-See the [artifact authoring and maintenance reference](artifact-authoring-reference.md#advanced-script-patterns) for optional registry, download, conditional, and multi-installer examples.
+- [Repository-managed templates and snapshots](artifact-authoring-reference.md#repository-managed-templates-and-snapshots)
+- [Bundled Teams prerequisites](artifact-authoring-reference.md#bundled-teams-prerequisites)
+- [Policy artifact help standard](artifact-authoring-reference.md#policy-artifact-help-standard)
+- [Policy parameter values](artifact-authoring-reference.md#policy-parameter-values)
+- [Bundled policy templates](artifact-authoring-reference.md#bundled-policy-templates)
+- [Bundled template layout](artifact-authoring-reference.md#bundled-template-layout)
+- [Refresh administrative templates](artifact-authoring-reference.md#refresh-administrative-templates)
+- [Scheduled artifact refresh](artifact-authoring-reference.md#scheduled-artifact-refresh)
+- [Activate and operate](artifact-authoring-reference.md#activate-and-operate)
+- [Customer application refresh](artifact-authoring-reference.md#customer-application-refresh)
+- [Reusable application helpers](artifact-authoring-reference.md#reusable-application-helpers)
+- [Advanced script patterns](artifact-authoring-reference.md#advanced-script-patterns)
 
 ## Troubleshooting
 
