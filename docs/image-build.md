@@ -143,24 +143,32 @@ Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `I
 | **vdiOptimizationAirGapped** | Apply selected Windows settings for restricted networks. | `true` |
 | **cleanupDesktop** | Remove common-desktop shortcuts. | `false` |
 
-The optimization profile controls operating-system servicing, not OneDrive installation or FSLogix configuration. See [OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) for per-machine OneDrive, KFM, Files On-Demand, profile-container, and Storage Sense guidance.
+### Choose a VDI optimization profile
 
-| VDI optimization profile | Behavior | Typical use |
-| --- | --- | --- |
-| `NonPersistent-Full` **(form default; Bicep default is `None`)** | Full VDI optimization and update-channel lockdown. | Pooled hosts replaced regularly. |
-| `NonPersistent-UpdatesOnly` | Update-channel lockdown only. | Other VDI hardening is managed separately. |
-| `Persistent` | Full optimization without update-channel lockdown. | Personal hosts managed by SCCM, Intune, or similar. |
-| `None` | No profile optimization; `vdiOptimizationAirGapped` can still apply. | Optimization is external. |
+The profile does not install or configure OneDrive or FSLogix. See
+[OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) for related guidance.
 
-`vdiOptimizationAirGapped` independently disables selected Windows components that make outbound calls: SmartScreen (Explorer and Edge), Defender cloud protection (MAPS/BAFS), online font providers, Teredo IPv6, WER uploads, DiagTrack telemetry, OneSettings downloads, cross-device clipboard, News and Interests widgets, settings sync, activity history uploads, and Connected Devices Platform (CDP). This is a targeted subset of Microsoft's [Windows connection guidance](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services), not the complete Windows Restricted Traffic Limited Functionality Baseline. NCSI is intentionally unchanged because disabling passive polling can break Windows network-awareness APIs. Enforce complete outbound restrictions at the network layer; this option reduces unnecessary OS calls but is not a firewall. See the [optimizer reference](../deployments/imageBuild/scripts/README.md#optimize-avdimageps1).
+| Profile | Use for | What it changes | Windows Update and Store update channels | Notes |
+| --- | --- | --- | --- | --- |
+| `NonPersistent-Full` | Image-managed pooled hosts. | Configures services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Applies the nonpersistent update-related service, task, and policy settings for Windows Update and Store, as well as Microsoft 365, Teams, OneDrive, Edge, and WebView2. | Also applies the non-update settings in the nonpersistent sections. |
+| `NonPersistent-UpdatesOnly` | Image-managed hosts with other optimization managed separately. | Configures nonpersistent services, scheduled tasks, policies, and prefetch settings; these include settings unrelated to updates. | Applies the same nonpersistent update-related settings as `NonPersistent-Full`. | Despite its name, it is not limited to update settings. |
+| `Persistent` | Hosts serviced and managed in place. | Configures the full-profile services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Skips the nonpersistent update-channel section, but the full-profile task list includes a Windows Update scheduled task. | Verify update behavior with your management tools and policies. |
+| `None` (default) | Images optimized separately. | Skips profile-specific optimization. | Does not apply profile-specific update-channel settings. | If restricted-network settings are enabled, the optimizer still runs and attempts to set the High Performance power plan. |
+
+`vdiOptimizationAirGapped` is independent of the profile and adds restricted-network policy
+and service settings; see the [optimizer reference](../deployments/imageBuild/scripts/README.md#optimize-avdimageps1).
+Match the profile to the host lifecycle: nonpersistent hosts can be replaced by
+[Session Host Replacer](session-host-replacer.md), while persistent or personal hosts may be serviced in place.
+The optimizer attempts to set the High Performance power plan whenever it runs, and individual
+settings can be skipped or fail; validate the resulting image before production.
 
 ### Windows updates
 
 | Parameter | Description | Example |
 | --- | --- | --- |
 | **installUpdates** | Install Windows Updates during the build. | `true` |
-| **updateService** | Update source: `MU`, `WU`, `WSUS`, `DCAT`, `STORE`, or `OTHER`. | `MU` |
-| **wsusServer** | WSUS server URL; required when `updateService` is `WSUS`. | `https://wsus.example.com:8531` |
+| **updateService** | Update source: `MU` or `WSUS`. With updates enabled, `MU` is rejected in Secret and Top Secret. | `MU` |
+| **wsusServer** | WSUS server URL; required when `updateService` is `WSUS`. | `https://<wsus-server>:<port>` |
 
 ### Logging
 

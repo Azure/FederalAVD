@@ -49,7 +49,7 @@ The resulting image is stored in an Azure Compute Gallery for distribution to AV
 - **Custom Software:** Deploy your own installers and scripts
 - **VDI Customizations:** Install software that generates unique identifiers after restart
 - **Windows Updates:** Install updates from Microsoft Update, Windows Update, WSUS, or other sources
-- **Built-in VDI Optimization:** `Optimize-AVDImage.ps1` runs automatically to disable unnecessary services, scheduled tasks, registry policies, and software update channels — with profiles for pooled (`NonPersistent-Full`), update-only (`NonPersistent-UpdatesOnly`), and persistent (`Persistent`) host pools, plus an air-gapped mode for internet-restricted environments
+- **Built-in VDI Optimization:** `Optimize-AVDImage.ps1` runs when a profile or air-gapped mode is selected, with separate full, nonpersistent, and restricted-network settings.
 
 ### Advanced Image Features
 
@@ -340,16 +340,19 @@ define the upstream requirements and detection sources.
 #### `vdiOptimizationProfile`
 
 - **Type:** String
-- **Default:** `NonPersistent-Full`
+- **Default:** `None` (Bicep and Portal form)
 - **Allowed Values:** `None`, `NonPersistent-UpdatesOnly`, `NonPersistent-Full`, `Persistent`
 - **Description:** VDI optimization profile applied to the image by `Optimize-AVDImage.ps1`. Controls which optimization sections run and whether software update channels are locked down.
 
 | Value | Behavior |
 | --- | --- |
-| `None` | No optimization. Only `vdiOptimizationAirGapped` takes effect. |
-| `NonPersistent-UpdatesOnly` | Locks down software update channels only (OS, M365, Teams, OneDrive, Edge, WebView2, Store). Use when you manage other VDI hardening separately. |
-| `NonPersistent-Full` | Full VDI optimization for pooled host pools (VMs replaced on a regular cadence). All optimization sections applied, including update-channel lockdown. |
-| `Persistent` | Full optimization minus update-channel lockdown. Use for personal host pools managed by SCCM, Intune, or similar tooling. |
+| `None` | Skips profile-specific optimization. `vdiOptimizationAirGapped` can still run. |
+| `NonPersistent-UpdatesOnly` | Applies nonpersistent services, tasks, policies, and prefetch settings, including changes unrelated to updates. |
+| `NonPersistent-Full` | Applies full-profile and nonpersistent settings for image-managed hosts. |
+| `Persistent` | Applies full-profile settings without the nonpersistent sections; the full task list still includes a Windows Update task. |
+
+See [Choose a VDI optimization profile](../../docs/image-build.md#choose-a-vdi-optimization-profile)
+for lifecycle and update-channel guidance.
 
 #### What Gets Optimized
 
@@ -362,7 +365,7 @@ The script applies up to 11 sections depending on the selected profile. No LGPO.
 | **3 — Scheduled Tasks (All VDI)** | Full profiles | Disables ~20 tasks: CEIP, Application Experience, power efficiency diagnostics, MUI, Retail Demo, disk activity logging, Windows Error Reporting queue processing, disk footprint optimizer, and more. |
 | **4 — Scheduled Tasks (NonPersistent)** | NonPersistent profiles | Disables defrag, WinSAT, memory diagnostics, StartComponentCleanup, Windows Update scan tasks, and update-channel tasks for M365, OneDrive, Edge/WebView2, and Microsoft Store. |
 | **5 — Registry / Policy Settings (All VDI)** | Full profiles | Applies ~80 policy values covering: telemetry (Basic minimum), feedback notifications, AutoPlay, Windows Ink, advertising ID, location, Cortana, cloud content/Spotlight, search, privacy, Start/taskbar, Windows Error Reporting (queued only), System Restore, hibernation, power plan (High Performance), and more. |
-| **6 — Registry / Policy Settings (NonPersistent)** | NonPersistent profiles | Applies ~60 additional values: telemetry set to 0, Windows Update disabled via policy, M365/Teams/OneDrive/Edge/WebView2/Store update channels locked down, Windows Insider disabled, Delivery Optimization peer-to-peer disabled, and duplicate/stale ADMX template markers added for GP display in RSOP. |
+| **6 — Registry / Policy Settings (NonPersistent)** | NonPersistent profiles | Configures update-related policy and registry settings for Windows, Microsoft 365, Teams, OneDrive, Edge, WebView2, and Store, as well as prefetch settings. |
 | **7 — Air-Gapped / Restricted Network** | `vdiOptimizationAirGapped = true` | See `vdiOptimizationAirGapped` below. |
 | **8 — Default User Profile** | Full profiles | Loads `C:\Users\Default\NTUSER.DAT` and applies performance-oriented visual effects, disables animations (DWM Aero Peek, thumbnail caching, taskbar/window animations, icon shadows), suppresses Content Delivery Manager (suggested/pre-installed apps, Spotlight tips, subscribed content), and applies User Configuration policy equivalents (cloud content, Start/taskbar, notifications, search, Explorer thumbnails). Every new user session inherits these settings. |
 | **9 — SMB / Network Tuning** | Full profiles | Tunes `LanmanWorkstation` parameters for VDI network share performance: disables bandwidth throttling, increases file/directory/not-found cache entry limits, sets dormant file limit. |
@@ -458,14 +461,15 @@ Ref: [Optimizing Windows configuration for VDI desktops](https://learn.microsoft
 #### `installUpdates`
 
 - **Type:** Boolean
-- **Default:** `true`
+- **Default:** `false`
 - **Description:** Install Windows updates during image build
 
 #### `updateService`
 
 - **Type:** String
 - **Default:** `MU`
-- **Allowed Values:** `MU` (Microsoft Update), `WU` (Windows Update), `WSUS`, `DCAT`, `STORE`, `OTHER`
+- **Allowed Values:** `MU` (Microsoft Update), `WSUS`
+- **Air-gapped clouds:** When updates are enabled, `MU` is rejected in Azure Government Secret and Top Secret; use `WSUS` with an approved server URL or turn updates off.
 
 #### `wsusServer`
 

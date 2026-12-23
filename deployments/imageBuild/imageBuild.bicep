@@ -113,12 +113,12 @@ param requireTeamsWebRtc bool = false
 param teamsCloudType string = 'Commercial'
 
 // Specifies the VDI optimization profile for VMs provisioned from this image.
-//   NonPersistent-UpdatesOnly - Locks down software update channels only (OS, M365, Teams,
-//     OneDrive, Edge, WebView2, Store). Use when managing other VDI hardening separately.
+//   NonPersistent-UpdatesOnly - Applies nonpersistent services, tasks, policies, and
+//     prefetch settings, including changes unrelated to software updates.
 //   NonPersistent-Full - Full optimization for pooled host pools (VMs replaced on a regular
 //     cadence). All sections applied including update-channel lockdown.
-//   Persistent - Full optimization minus update-channel lockdown. Use for personal host pools
-//     managed by SCCM, Intune, or similar tooling.
+//   Persistent - Full-profile settings without the nonpersistent sections; the full task
+//     list still includes a Windows Update task.
 //   None - Skip optimization. Only vdiOptimizationAirGapped takes effect when None.
 //
 // This replaces the former applyWindowsDesktopOptimizations + disableSoftwareUpdates parameters.
@@ -234,7 +234,7 @@ param installUpdates bool = false
   'MU'
   'WSUS'
 ])
-@description('Optional. The update service.')
+@description('Microsoft Update requires internet access and installs no updates in Azure Government Secret or Top Secret; select WSUS with an approved server URL or disable installUpdates.')
 param updateService string = 'MU'
 
 @description('Conditional. The WSUS Server Url if WSUS is specified. (i.e., https://wsus.corp.contoso.com:8531)')
@@ -391,7 +391,10 @@ var depPrefix = !empty(deploymentPrefix) ? namePattern('deploymentPrefix', { pre
 // The auto-generated and custom names include the deployment timestamp and build run ID so each
 // build gets a unique resource group name. This allows parallel builds and prevents naming conflicts.
 // The orchestration VM deletes the entire resource group at the end of the build.
-var imageBuildResourceGroupName = empty(imageBuildResourceGroupId)
+// Validate before resolving either the new or existing build resource-group scope.
+var imageBuildResourceGroupName = installUpdates && updateService == 'MU' && (startsWith(cloud, 'uss') || startsWith(cloud, 'usn'))
+  ? fail('updateService MU installs no updates in Azure Government Secret or Top Secret. Set updateService to WSUS with wsusServer, or set installUpdates to false.')
+  : empty(imageBuildResourceGroupId)
   ? (empty(customBuildResourceGroupName)
       ? namePattern('imageBuildResourceGroup', {
           resourceGroups: resourceAbbreviations.resourceGroups

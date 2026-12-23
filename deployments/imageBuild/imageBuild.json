@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "899073956674724144"
+      "templateHash": "18282115991136672271"
     }
   },
   "definitions": {
@@ -540,7 +540,7 @@
         "WSUS"
       ],
       "metadata": {
-        "description": "Optional. The update service."
+        "description": "Microsoft Update requires internet access and installs no updates in Azure Government Secret or Top Secret; select WSUS with an approved server URL or disable installUpdates."
       }
     },
     "wsusServer": {
@@ -944,7 +944,7 @@
     "downloads": "[if(startsWith(variables('cloud'), 'usn'), variables('$fxv#1'), if(startsWith(variables('cloud'), 'uss'), variables('$fxv#2'), variables('$fxv#3')))]",
     "artifactsContainerUriNormalized": "[if(endsWith(parameters('artifactsContainerUri'), '/'), take(parameters('artifactsContainerUri'), max(sub(length(parameters('artifactsContainerUri')), 1), 0)), parameters('artifactsContainerUri'))]",
     "depPrefix": "[if(not(empty(parameters('deploymentPrefix'))), __bicep.namePattern('deploymentPrefix', createObject('prefix', parameters('deploymentPrefix'))), '')]",
-    "imageBuildResourceGroupName": "[if(empty(parameters('imageBuildResourceGroupId')), if(empty(parameters('customBuildResourceGroupName')), __bicep.namePattern('imageBuildResourceGroup', createObject('resourceGroups', variables('resourceAbbreviations').resourceGroups, 'prefix', variables('depPrefix'), 'workload', variables('namingPolicy').defaults.workload, 'location', variables('locationAbbreviation'), 'timestamp', variables('buildTimestamp'), 'unique', take(variables('buildRunId'), variables('namingPolicy').limits.uniqueSuffix))), __bicep.namePattern('imageBuildCustomResourceGroup', createObject('name', parameters('customBuildResourceGroupName'), 'timestamp', variables('buildTimestamp'), 'unique', take(variables('buildRunId'), variables('namingPolicy').limits.uniqueSuffix)))), last(split(parameters('imageBuildResourceGroupId'), '/')))]",
+    "imageBuildResourceGroupName": "[if(and(and(parameters('installUpdates'), equals(parameters('updateService'), 'MU')), or(startsWith(variables('cloud'), 'uss'), startsWith(variables('cloud'), 'usn'))), fail('updateService MU installs no updates in Azure Government Secret or Top Secret. Set updateService to WSUS with wsusServer, or set installUpdates to false.'), if(empty(parameters('imageBuildResourceGroupId')), if(empty(parameters('customBuildResourceGroupName')), __bicep.namePattern('imageBuildResourceGroup', createObject('resourceGroups', variables('resourceAbbreviations').resourceGroups, 'prefix', variables('depPrefix'), 'workload', variables('namingPolicy').defaults.workload, 'location', variables('locationAbbreviation'), 'timestamp', variables('buildTimestamp'), 'unique', take(variables('buildRunId'), variables('namingPolicy').limits.uniqueSuffix))), __bicep.namePattern('imageBuildCustomResourceGroup', createObject('name', parameters('customBuildResourceGroupName'), 'timestamp', variables('buildTimestamp'), 'unique', take(variables('buildRunId'), variables('namingPolicy').limits.uniqueSuffix)))), last(split(parameters('imageBuildResourceGroupId'), '/'))))]",
     "adminPw": "[format('1qaz@WSX{0}', uniqueString(subscription().id, variables('imageBuildResourceGroupName')))]",
     "adminUserName": "vmadmin",
     "existingLogStorageAccountName": "[if(empty(parameters('logStorageAccountResourceId')), '', last(split(parameters('logStorageAccountResourceId'), '/')))]",
