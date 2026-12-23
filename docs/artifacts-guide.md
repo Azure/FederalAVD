@@ -151,7 +151,7 @@ try {
         }
         foreach ($productCode in $productCodes) {
             Invoke-MsiProcess -ArgumentList "/x $productCode /qn /norestart" `
-            -Action "$SoftwareName removal"
+                -Action "$SoftwareName removal"
         }
     }
 
@@ -298,9 +298,9 @@ Use single-quoted `@()` values in JSON argument strings. Spaces after commas are
 
 ```json
 {
-   "name": "MyApp",
-   "blobNameOrUri": "MyApp.zip",
-   "arguments": "-InstallMode Full -SkipShortcuts -LogPath C:\\Logs"
+    "name": "MyApp",
+    "blobNameOrUri": "MyApp.zip",
+    "arguments": "-InstallMode Full -SkipShortcuts -LogPath C:\\Logs"
 }
 ```
 
@@ -414,7 +414,8 @@ The runner does not start a transcript. It logs supplied parameter values, so do
 
 ### Bicep integration
 
-Image builds:
+**Image builds:**
+
 File: `deployments/imageBuild/modules/applyCustomization.bicep`. The module loads the shared
 script and supplies common parameters, the customization name and URI, and nonempty optional
 arguments and success codes. The excerpt below shows the actual script-loading expression:
@@ -423,13 +424,14 @@ arguments and success codes. The excerpt below shows the actual script-loading e
 var customizationScript = loadTextContent('../../shared/scripts/Invoke-Customization.ps1')
 ```
 
-Session hosts:
+**Session hosts:**
+
 File: `deployments/shared/modules/orchestration/sessionHosts/invokeCustomizations.bicep`. This
 module omits blank optional arguments and success codes, and loads the script in its Run Command:
 
 ```bicep
 source: {
-   script: loadTextContent('../../../scripts/Invoke-Customization.ps1')
+    script: loadTextContent('../../../scripts/Invoke-Customization.ps1')
 }
 ```
 
@@ -484,8 +486,8 @@ From the repository root on high, after connecting to the target cloud:
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
-   -StorageAccountResourceId '<artifactsStorageAccountResourceId>' `
-   -CustomerDownloadsMode None
+    -StorageAccountResourceId '<artifactsStorageAccountResourceId>' `
+    -CustomerDownloadsMode None
 ```
 
 This ignores customer download overlays but still includes customer artifacts and downloads the
