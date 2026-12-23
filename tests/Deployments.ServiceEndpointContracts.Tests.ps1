@@ -5,7 +5,7 @@ BeforeDiscovery {
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Count = 20; Zones = @('Blob') }
         @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 158; Zones = @('Files', 'KeyVault', 'Backup', 'Blob', 'Queue') }
         @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 152; Zones = @('File', 'KeyVault', 'Backup', 'Blob', 'Queue') }
-        @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Count = 17; Zones = @() }
+        @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Count = 9; Zones = @() }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 83; Zones = @('file', 'backup', 'blob', 'queue') }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Count = 108; Zones = @('blob', 'table', 'websites') }
         @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Count = 43; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
@@ -14,7 +14,6 @@ BeforeDiscovery {
     $entryCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Modules = @{ keyVaultServiceEndpointSubnetResourceIds = 'keyVault' } }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Modules = @{ storageServiceEndpointSubnetResourceIds = '' } }
-        @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'fslogix' } }
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Modules = @{ storageServiceEndpointSubnetResourceIds = 'functionApp'; functionAppServiceEndpointSubnetResourceIds = 'functionApp' } }
     )
@@ -189,6 +188,13 @@ Describe 'Service endpoint deployment contracts' {
         param($Directory, $Entry, $Families, $PrivateDefaults)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
         $names = $template.parameters.PSObject.Properties.Name
+        if ($Directory -eq 'hostpoolPoc') {
+            foreach ($name in @('storagePublicNetworkAccess', 'storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds', 'storagePrivateEndpoint')) {
+                $names | Should -Not -Contain $name
+            }
+            $template.resources.fslogix.properties.parameters.storagePublicNetworkAccess.value | Should -Be 'EnabledWithRestrictions'
+            return
+        }
         if ($Directory -eq 'sharedServices') {
             $template.parameters.privateEndpoint.defaultValue | Should -BeTrue
             $template.parameters.keyVaultPublicNetworkAccess.defaultValue | Should -Be 'Disabled'
@@ -246,7 +252,7 @@ Describe 'Service endpoint deployment contracts' {
                 $mode = $template.parameters."${family}PublicNetworkAccess"
                 $schema = if ($mode.'$ref') { $template.definitions.($mode.'$ref'.Replace('#/definitions/', '')) } else { $mode }
                 $schema.type | Should -Be 'string'
-                $mode.defaultValue | Should -Be $(if ($Directory -eq 'hostpoolPoc') { 'EnabledWithRestrictions' } else { 'Disabled' })
+                $mode.defaultValue | Should -Be 'Disabled'
                 @($schema.allowedValues | Sort-Object) | Should -Be @('Disabled', 'Enabled', 'EnabledWithRestrictions')
                 $template.parameters."${family}PermittedIPs".type | Should -Be 'array'
                 @($template.parameters."${family}PermittedIPs".defaultValue).Count | Should -Be 0
@@ -397,13 +403,13 @@ Describe 'Service endpoint deployment contracts' {
         $accounts[0].properties.publicNetworkAccess | Should -Be "[parameters('publicNetworkAccess')]"
     }
 
-    It 'preserves the PoC endpoint constants while forwarding its Storage public policy' {
+    It 'fixes the PoC endpoint and Storage public policy' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.json') -Raw | ConvertFrom-Json
         $bindings = $template.resources.fslogix.properties.parameters
         $bindings.storagePrivateEndpoint.value | Should -BeFalse
         $bindings.storagePrivateEndpointSubnetResourceId.value | Should -Be ''
-        $bindings.storagePublicNetworkAccess.value | Should -Be "[parameters('storagePublicNetworkAccess')]"
-        $bindings.storagePermittedIPs.value | Should -Be "[parameters('storagePermittedIPs')]"
+        $bindings.storagePublicNetworkAccess.value | Should -Be 'EnabledWithRestrictions'
+        $bindings.storagePermittedIPs.value.Count | Should -Be 0
     }
 
     It 'preserves the application script PrivateEndpoint argument independently of the Bicep input name' {
@@ -551,9 +557,9 @@ Describe 'Service endpoint deployment contracts' {
 
     It 'allows the owned PoC host subnet and sequences ACL creation after networking' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.json') -Raw | ConvertFrom-Json
-        $template.resources.fslogix.properties.parameters.storageServiceEndpointSubnetResourceIds.value | Should -Match "variables\('sessionHostSubnetResourceId'\)"
+        $template.resources.fslogix.properties.parameters.storageServiceEndpointSubnetResourceIds | Should -Match "variables\('sessionHostSubnetResourceId'\)"
         $template.resources.fslogix.dependsOn | Should -Contain 'network'
-        $template.variables.configureStorageServiceEndpoint | Should -Match 'EnabledWithRestrictions'
+        $template.variables.configureStorageServiceEndpoint | Should -Be "[parameters('deployFSLogixStorage')]"
         $template.resources.network.properties.parameters.subnets.value | Should -Match 'Microsoft.Storage'
     }
 }

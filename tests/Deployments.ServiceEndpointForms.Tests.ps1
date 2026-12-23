@@ -1373,8 +1373,7 @@ Describe 'New public-mode Portal controls' {
         foreach ($name in @('storagePublicNetworkAccess', 'storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
             $form.view.outputs.parameters.ContainsKey($name) | Should -BeFalse
         }
-        $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'EnabledWithRestrictions'
-        $template.parameters.storagePermittedIPs.defaultValue.Count | Should -Be 0
-        $template.parameters.storageServiceEndpointSubnetResourceIds.defaultValue.Count | Should -Be 0
+        $template.resources.fslogix.properties.parameters.storagePublicNetworkAccess.value | Should -Be 'EnabledWithRestrictions'
+        $template.resources.fslogix.properties.parameters.storagePermittedIPs.value.Count | Should -Be 0
     }
 }

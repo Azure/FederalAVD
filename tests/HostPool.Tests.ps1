@@ -1075,6 +1075,46 @@ Describe 'Standard host-pool PoC form' {
         @($sessionHostsStep.elements | Where-Object { $_.name -eq 'sessionHostCount' }).Count | Should -Be 0
     }
 
+    It 'uses Standard SSD for PoC session-host OS disks' {
+        $hostPoolTemplate.variables.osDiskSku | Should -Be 'StandardSSD_LRS'
+        $hostPoolTemplate.variables.vmConfigurationTags.vmOSDiskType | Should -Be "[variables('osDiskSku')]"
+        $hostPoolTemplate.variables.hostPoolVmTemplate.osDiskType | Should -Be "[variables('osDiskSku')]"
+        $hostPoolTemplate.resources.sessionHosts.properties.parameters.diskSku.value | Should -Be "[variables('osDiskSku')]"
+    }
+
+    It 'forwards resource-type tags from the Portal to PoC modules' {
+        $optionsStep = $pocForm.view.properties.steps | Where-Object { $_.name -eq 'options' }
+        $tagsSection = $optionsStep.elements | Where-Object { $_.name -eq 'tags' }
+        $tagControl = $tagsSection.elements | Where-Object { $_.name -eq 'resourceTags' }
+
+        $tagControl.type | Should -Be 'Microsoft.Common.TagsByResource'
+        foreach ($type in @(
+            'Microsoft.Resources/resourceGroups', 'Microsoft.Network/virtualNetworks',
+            'Microsoft.Network/networkSecurityGroups', 'Microsoft.Network/publicIPAddresses',
+            'Microsoft.Network/natGateways', 'Microsoft.Network/networkInterfaces',
+            'Microsoft.Compute/virtualMachines', 'Microsoft.DesktopVirtualization/Workspaces',
+            'Microsoft.DesktopVirtualization/hostPools', 'Microsoft.DesktopVirtualization/applicationGroups',
+            'Microsoft.Storage/storageAccounts', 'Microsoft.OperationalInsights/workspaces',
+            'Microsoft.Insights/dataCollectionEndpoints', 'Microsoft.Insights/dataCollectionRules'
+        )) {
+            $tagControl.resources | Should -Contain $type
+        }
+        $pocOutputs.tags | Should -Be "[steps('options').tags.resourceTags]"
+        $selectedTags = @{
+            'Microsoft.Resources/resourceGroups' = @{ Environment = 'PoC' }
+            'Microsoft.Compute/virtualMachines' = @{ Owner = 'Operations' }
+        }
+        $submittedTags = Invoke-CuiExpression $pocOutputs.tags @{ options = @{ tags = @{ resourceTags = $selectedTags } } }
+        $submittedTags['Microsoft.Resources/resourceGroups'].Environment | Should -Be 'PoC'
+        $submittedTags['Microsoft.Compute/virtualMachines'].Owner | Should -Be 'Operations'
+        $hostPoolTemplate.parameters.tags.type | Should -Be 'object'
+        @($hostPoolTemplate.parameters.tags.defaultValue.PSObject.Properties).Count | Should -Be 0
+        $hostPoolTemplate.resources.resourceGroup.properties.parameters.tags.value | Should -Match "parameters\('tags'\)"
+        foreach ($module in @('network', 'monitoring', 'workspace', 'controlPlane', 'fslogix', 'sessionHosts')) {
+            $hostPoolTemplate.resources.$module.properties.parameters.tags.value | Should -Be "[parameters('tags')]"
+        }
+    }
+
     It 'skips the deployment helper and NTFS ACL step for storage-account-key authentication' {
         $standardBicep = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\hostpool.bicep') -Raw
         $fslogixStorageAddonBicep = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\main.bicep') -Raw
@@ -1166,6 +1206,9 @@ Describe 'Standard host-pool PoC form' {
 
         $unmappedOutputs | Should -BeNullOrEmpty
         $missingRequiredParameters | Should -BeNullOrEmpty
+        $sampleParameters = Get-Content -LiteralPath $pocParametersPath -Raw | ConvertFrom-Json
+        @($sampleParameters.parameters.PSObject.Properties.Name | Where-Object { $_ -notin $templateParameterNames }) |
+            Should -BeNullOrEmpty
     }
 
     It 'publishes the dedicated PoC template with the dedicated PoC form' {
@@ -1202,7 +1245,7 @@ Describe 'Standard host-pool PoC form' {
         $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'virtualNetworkResourceId'
         $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'subnetResourceId'
         $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'storageServiceEndpointSubnetResourceIds'
-        $pocBicep | Should -Match 'storageServiceEndpointSubnetResourceIds: union\(storageServiceEndpointSubnetResourceIds, configureStorageServiceEndpoint \? \[sessionHostSubnetResourceId\] : \[\]\)'
+        $pocBicep | Should -Match 'storageServiceEndpointSubnetResourceIds: configureStorageServiceEndpoint \? \[sessionHostSubnetResourceId\] : \[\]'
         $pocFormJson | Should -Not -Match '"name": "subnet"'
 
         $pocParameters = Get-Content -LiteralPath $pocParametersPath -Raw | ConvertFrom-Json

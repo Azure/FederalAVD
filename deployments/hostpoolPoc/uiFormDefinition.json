@@ -269,6 +269,33 @@
                 "style": "Info",
                 "text": "For simplicity, this disposable PoC fixes the remaining choices: a standalone 10.250.0.0/16 virtual network, a private 10.250.0.0/24 session-host subnet, NAT Gateway outbound access, pooled depth-first load balancing, public AVD routes, Trusted Launch, no availability infrastructure, no scaling plan, no backup, no Private Endpoints, no AVD Private Link, no customer-managed keys, and no runtime customizations. After the demo, delete the consolidated PoC resource group and clean up any related directory or device records. Use a new full AVD Host Pool deployment for a pilot or production environment."
               }
+            },
+            {
+              "name": "tags",
+              "type": "Microsoft.Common.Section",
+              "label": "Resource Tags",
+              "elements": [
+                {
+                  "name": "resourceTags",
+                  "type": "Microsoft.Common.TagsByResource",
+                  "resources": [
+                    "Microsoft.Resources/resourceGroups",
+                    "Microsoft.Network/virtualNetworks",
+                    "Microsoft.Network/networkSecurityGroups",
+                    "Microsoft.Network/publicIPAddresses",
+                    "Microsoft.Network/natGateways",
+                    "Microsoft.Network/networkInterfaces",
+                    "Microsoft.Compute/virtualMachines",
+                    "Microsoft.DesktopVirtualization/Workspaces",
+                    "Microsoft.DesktopVirtualization/hostPools",
+                    "Microsoft.DesktopVirtualization/applicationGroups",
+                    "Microsoft.Storage/storageAccounts",
+                    "Microsoft.OperationalInsights/workspaces",
+                    "Microsoft.Insights/dataCollectionEndpoints",
+                    "Microsoft.Insights/dataCollectionRules"
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -283,11 +310,11 @@
         "virtualMachineAdminUserName": "[steps('sessionHosts').localAdminUsername]",
         "virtualMachineAdminPassword": "[steps('sessionHosts').localAdminPassword]",
         "appGroupSecurityGroups": "[steps('basics').groupPickerBlade.transformed.groups]",
-        "virtualMachineNamePrefix": "[toLower(take(concat('avd', replace(replace(replace(steps('basics').identifier, '.', ''), '_', ''), '-', '')), 12))]",
         "imageSku": "[steps('sessionHosts').office365SkusApi.transformed.latest]",
         "virtualMachineSize": "[steps('sessionHosts').virtualMachineSize]",
         "deployFSLogixStorage": "[steps('options').deployFSLogixStorage]",
-        "enableMonitoring": "[steps('options').enableMonitoring]"
+        "enableMonitoring": "[steps('options').enableMonitoring]",
+        "tags": "[steps('options').tags.resourceTags]"
       }
     }
   }

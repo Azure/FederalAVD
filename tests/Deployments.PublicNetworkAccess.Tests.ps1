@@ -20,6 +20,7 @@ BeforeDiscovery {
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+    . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
     $formCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Step = 'operations'; Services = @('keyVault') }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Step = 'storageAccounts'; Services = @('storage') }
@@ -107,28 +108,32 @@ Describe 'Service-family public-access Portal contracts' {
         $template = Get-Content -LiteralPath (Join-Path $directoryPath 'hostpoolPoc.json') -Raw | ConvertFrom-Json -AsHashtable
         foreach ($name in @('storagePublicNetworkAccess', 'storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds', 'fslogixProfileStorageTier', 'fslogixProfileStorageBillingModel')) {
             $form.view.outputs.parameters.ContainsKey($name) | Should -BeFalse
+            $template.parameters.ContainsKey($name) | Should -BeFalse
         }
-        $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'EnabledWithRestrictions'
-        $template.parameters.storagePermittedIPs.defaultValue.Count | Should -Be 0
-        $template.parameters.storageServiceEndpointSubnetResourceIds.defaultValue.Count | Should -Be 0
-        $template.parameters.fslogixProfileStorageTier.defaultValue | Should -Be 'Standard'
-        $template.parameters.fslogixProfileStorageBillingModel.defaultValue | Should -Be 'Legacy'
+        $bindings = $template.resources.fslogix.properties.parameters
+        $bindings.storagePublicNetworkAccess.value | Should -Be 'EnabledWithRestrictions'
+        $bindings.storagePermittedIPs.value.Count | Should -Be 0
+        $bindings.profileStorageTier.value | Should -Be 'Standard'
+        $bindings.profileStorageBillingModel.value | Should -Be 'Legacy'
     }
 
     It 'derives a valid PoC host prefix from the identifier' {
         $form = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpoolPoc\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
         $hostStep = $form.view.properties.steps | Where-Object name -eq 'sessionHosts'
         $hostStep.elements.name | Should -Not -Contain 'virtualMachineNamePrefix'
-        $expression = ConvertTo-CuiAst $form.view.outputs.parameters.virtualMachineNamePrefix
-        $expression.Name | Should -Be 'toLower'
-        $expression.Arguments[0].Name | Should -Be 'take'
-        $expression.Arguments[0].Arguments[1].Value | Should -Be 12
-        foreach ($identifier in @('Evaluation', 'A.b_c-d', 'ABCDEFGHIJKLMNO', 'a------------b')) {
-            $candidate = Invoke-CuiAst $expression.Arguments[0].Arguments[0] @{} @{ basics = @{ identifier = $identifier } }
-            $prefix = $candidate.Substring(0, [Math]::Min(12, $candidate.Length)).ToLowerInvariant()
+        $form.view.outputs.parameters.ContainsKey('virtualMachineNamePrefix') | Should -BeFalse
+        $source = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.bicep') -Raw
+        $expression = [regex]::Match($source, '(?m)^var virtualMachineNamePrefix = (.+)$').Groups[1].Value.Trim()
+        $expression | Should -Not -BeNullOrEmpty
+        $fixture = Join-Path $TestDrive 'poc-names.bicep'
+        [IO.File]::WriteAllText($fixture, "targetScope = 'local'`nvar identifiers = ['Evaluation', 'A.b_c-d', 'ABCDEFGHIJKLMNO', 'a------------b']`nvar results = [for identifier in identifiers: $expression]`noutput encodedResults string = base64(string({ results: results }))`n")
+        $prefixes = (Invoke-TestNamingVectors -TemplateFile $fixture).results.value
+        @($prefixes).Count | Should -Be 4
+        foreach ($prefix in $prefixes) {
             $prefix | Should -Match '^avd[a-z0-9]+$'
             ($prefix.Length + 3) | Should -BeLessOrEqual 15
         }
+        $prefixes[1] | Should -Be 'avdabcd'
     }
 
     It 'creates Image Management private endpoints independently of public access' {

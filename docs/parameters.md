@@ -244,10 +244,10 @@ Standard and Automated Host Pools use the [simplified flat networking contract](
 Image Management uses its [restored flat contract](#image-management-networking);
 Session Host Replacer retains its [typed networking contract](#typed-networking-solution-rollout).
 Shared Services retains [flat networking parameters with private defaults](#shared-services-subnet-placement-by-ownership).
-Other add-ons and Host Pool PoC retain their existing flat contracts.
+Other add-ons retain their existing flat contracts. The disposable Host Pool PoC uses a fixed
+restricted Storage policy instead of exposing networking parameters.
 
-FSLogix Storage and Host Pool PoC
-use independent networking policies per service family. Each policy applies only
+FSLogix Storage uses independent networking policies per service family. Each policy applies only
 to resources created by the deployment, not adopted resources, AVD connection/feed
 access, Recovery Services vaults, NetApp Files, or monitoring.
 
@@ -814,10 +814,8 @@ Function App allowlists. Image Validation retains only its VM subnet in the
 encryption-vault allowlist. This does not authorize access to existing profile shares;
 their owner must allow the outbound integration subnet on each target account.
 
-The disposable Host Pool PoC owns its new host subnet. When restricted storage is
-selected, it enables `Microsoft.Storage` on that new subnet, includes it in the
-storage ACL, and creates networking before storage ACLs. Additional selected
-existing subnets are never changed.
+The disposable Host Pool PoC owns its new host subnet. It enables `Microsoft.Storage` on that
+subnet, includes it in the restricted storage ACL, and creates networking before storage ACLs.
 
 For example, authorize service endpoints without public IP rules:
 

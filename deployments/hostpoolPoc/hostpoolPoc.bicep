@@ -3,11 +3,7 @@ targetScope = 'subscription'
 import { entraGroupType } from '../shared/modules/resourceModules/types/identityTypes.bicep'
 import { hostPoolNames } from '../shared/modules/orchestration/naming/naming.bicep'
 import { namingPolicy, resourceName } from '../shared/modules/orchestration/naming/internal.bicep'
-import { servicePublicNetworkAccessMode } from '../shared/modules/orchestration/networking/functions.bicep'
 import { escapeArmArrayTag } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
-
-@description('Optional. Additional allowed subnet IDs with existing Storage service endpoints. Restricted storage also enables the endpoint on the new PoC host subnet and allows it; existing subnets are not modified.')
-param storageServiceEndpointSubnetResourceIds string[] = []
 
 @maxLength(16)
 @description('Required. Short name identifying the disposable PoC deployment.')
@@ -24,11 +20,6 @@ param virtualMachineAdminUserName string
 @description('Required. Microsoft Entra security groups assigned to the desktop application group and VM User Login role.')
 param appGroupSecurityGroups entraGroupType[]
 
-@minLength(1)
-@maxLength(14)
-@description('Required. Session-host virtual machine name prefix.')
-param virtualMachineNamePrefix string
-
 @description('Optional. Region-available Windows 11 multi-session Microsoft 365 marketplace image SKU.')
 param imageSku string = 'win11-25h2-avd-m365'
 
@@ -38,36 +29,18 @@ param virtualMachineSize string = 'Standard_D4ads_v5'
 @description('Optional. Deploys Azure Files storage and configures FSLogix profile containers. Two session hosts are deployed when enabled; otherwise one is deployed.')
 param deployFSLogixStorage bool = true
 
-@allowed(['Standard', 'Premium'])
-@description('Optional. Profile media tier; Standard preserves existing parameter-file behavior.')
-param fslogixProfileStorageTier string = 'Standard'
-
-@allowed(['Legacy', 'ProvisionedV2'])
-@description('Optional. Profile billing model; Legacy preserves existing parameter-file behavior.')
-param fslogixProfileStorageBillingModel string = 'Legacy'
-
 @description('Optional. Deploys Log Analytics, an AVD Insights data collection rule, and a data collection endpoint.')
 param enableMonitoring bool = false
 
-@description('Optional. Address prefix for the standalone PoC virtual network.')
-param virtualNetworkAddressPrefix string = '10.250.0.0/16'
-
-@description('Optional. Address prefix for the private PoC session-host subnet.')
-param sessionHostSubnetAddressPrefix string = '10.250.0.0/24'
-
-@description('Optional. Key/value metadata applied to supported PoC resources.')
+@description('Optional. Resource-type-keyed tags applied to supported PoC resources.')
 param tags object = {}
-
-@description('Optional. Public endpoint policy for newly created storage resources. Independent of private endpoints and other service families.')
-param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'EnabledWithRestrictions'
-
-@description('Optional. Public IP addresses/CIDRs allowed for newly created storage resources. Retained in all access modes; does not grant authorization.')
-param storagePermittedIPs string[] = []
 
 var location = deployment().location
 var hpBaseName = toLower(identifier)
+var virtualMachineNamePrefix = toLower(take('avd${replace(replace(replace(identifier, '.', ''), '_', ''), '-', '')}', 12))
+var osDiskSku = 'StandardSSD_LRS'
 var sessionHostCount = deployFSLogixStorage ? 2 : 1
-var configureStorageServiceEndpoint = deployFSLogixStorage && storagePublicNetworkAccess == 'EnabledWithRestrictions'
+var configureStorageServiceEndpoint = deployFSLogixStorage
 
 var naming = hostPoolNames(namingPolicy.defaults, hpBaseName, {
   subscriptionId: subscription().subscriptionId
@@ -105,7 +78,7 @@ var vmConfigurationTags = {
   vmIdentityType: 'EntraId'
   vmNamePrefix: virtualMachineNamePrefix
   vmIndexPadding: 3
-  vmOSDiskType: 'Premium_LRS'
+  vmOSDiskType: osDiskSku
   vmDiskSizeGB: 0
   vmSize: virtualMachineSize
   vmAvailability: 'No infrastructure redundancy required'
@@ -160,12 +133,12 @@ module network '../networking/modules/vnet-sub-module.bicep' = {
     deployVnetResourceGroup: false
     vnetName: virtualNetworkName
     vnetAddressPrefixes: [
-      virtualNetworkAddressPrefix
+      '10.250.0.0/16'
     ]
     subnets: [
       union({
         name: sessionHostSubnetName
-        addressPrefix: sessionHostSubnetAddressPrefix
+        addressPrefix: '10.250.0.0/24'
         purpose: 'hosts'
       }, configureStorageServiceEndpoint ? { serviceEndpoints: [{ service: 'Microsoft.Storage' }] } : {})
     ]
@@ -261,7 +234,7 @@ module roleAssignmentVirtualMachineUserLogin '../hostpools/modules/rbac/vmUserLo
 var hostPoolVmTemplate = {
   namePrefix: virtualMachineNamePrefix
   hibernate: false
-  osDiskType: 'Premium_LRS'
+  osDiskType: osDiskSku
   diskSizeGB: 0
   securityType: 'TrustedLaunch'
   secureBoot: true
@@ -368,13 +341,13 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
     officeStorageAccountNamePrefix: naming.fslogixOfficeStorageAccountNamePrefix
     storageCount: 1
     storageIndex: 1
-    profileStorageTier: fslogixProfileStorageTier
-    profileStorageBillingModel: fslogixProfileStorageBillingModel
+    profileStorageTier: 'Standard'
+    profileStorageBillingModel: 'Legacy'
     profileStorageRedundancy: 'LocallyRedundant'
     storageSolution: 'AzureFiles'
-    storagePermittedIPs: storagePermittedIPs
-    storagePublicNetworkAccess: storagePublicNetworkAccess
-    storageServiceEndpointSubnetResourceIds: union(storageServiceEndpointSubnetResourceIds, configureStorageServiceEndpoint ? [sessionHostSubnetResourceId] : [])
+    storagePermittedIPs: []
+    storagePublicNetworkAccess: 'EnabledWithRestrictions'
+    storageServiceEndpointSubnetResourceIds: configureStorageServiceEndpoint ? [sessionHostSubnetResourceId] : []
     tags: tags
     encryptionUserAssignedIdentityResourceId: ''
     fslogixSoftDeleteRetentionDays: 14
@@ -408,7 +381,7 @@ module sessionHosts '../hostpools/modules/hosts/hosts.bicep' = {
     dedicatedHostResourceId: ''
     diskAccessId: ''
     diskSizeGB: 0
-    diskSku: 'Premium_LRS'
+    diskSku: osDiskSku
     domainJoinUserPassword: ''
     domainJoinUserPrincipalName: ''
     domainName: ''
