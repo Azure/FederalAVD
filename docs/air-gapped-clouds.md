@@ -40,7 +40,7 @@ working AVD service and installer access; image availability alone does not esta
 1. **Prepare the workstation and transfer bundle.** Follow
    [prepare the low-to-high transfer bundle](#prepare-the-low-to-high-transfer-bundle) through
    high-side verification. Transfer the repository, missing management tools, and selected
-   complete customer packages; upload after Image Management is deployed in step 6.
+   complete customer packages; upload them in step 6, after Image Management is deployed in step 5.
 2. **Connect to the target cloud.** Register and select the target environment and subscription;
    connect to Graph separately if using either Graph-dependent identity.
 3. **Publish the guided forms.** From the repository root, after connecting:
@@ -76,9 +76,11 @@ working AVD service and installer access; image availability alone does not esta
    when its CMK or policy-required Log Analytics resources must exist first.
 
    After each Portal submission, select **Download template and parameters** and save the file
-   under the matching `customer/parameters/` directory. Step 4 is the recommended IL6/IL7
-   compliance baseline; deployment does not grant authorization or certification. Control owners
-   must assess evidence and residual gaps. See [compliance](compliance.md).
+   under the matching `customer/parameters/` directory. AVD Shared Services is the recommended
+   IL6/IL7 baseline; its logging, monitoring, secrets, and key-management capabilities provide
+   implementation evidence for controls including AU-2, AU-3, AU-12, SI-4, IA-5, and SC-12.
+   Deployment does not grant authorization or certification. Control owners must assess evidence
+   and residual gaps. See [compliance](compliance.md).
 5. **Deploy Image Management for a custom image or artifact hosting.** Use the
    [Image Management form or direct deployment](../deployments/imageManagement/README.md).
    Retain `artifactsStorageAccountResourceId` for the uploader. For Image Build, the only required
@@ -282,11 +284,9 @@ An external customer root is optional via `-CustomerRootPath`.
 | Complete unpackaged customer artifact | `customer/artifacts/<artifact-name>/` | Compressed to `<artifact-name>.zip` |
 
 Choose either a prebuilt ZIP or its source folder for each artifact. Do not upload the outer
-prerequisite ZIP or create a combined customization. After direct
-[Image Management deployment](../deployments/imageManagement/README.md), use its
-`artifactsStorageAccountResourceId` output:
+prerequisite ZIP or create a combined customization.
 
-For example, stage the UWP ZIP at the artifact root:
+For example, a high-side artifact root with one prebuilt ZIP and two source folders:
 
 ```text
 customer\artifacts\
@@ -294,6 +294,9 @@ customer\artifacts\
     Windows-Catalog-Updates\
     Microsoft-VCRedistributable\
 ```
+
+After [Image Management deployment](../deployments/imageManagement/README.md), upload using its
+`artifactsStorageAccountResourceId` output:
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
@@ -395,7 +398,7 @@ customer\artifacts\Windows-Catalog-Updates\
     Install-WindowsCatalogUpdates.ps1
     01-<windows-update>.msu
     02-<dotnet-update>.msu
-    03-<feature-update>.cab
+    03-<update>.cab
 ```
 
 Review current Windows cumulative, .NET Framework and installed .NET runtime updates monthly,
@@ -469,7 +472,8 @@ Session hosts require the AVD Agent and Boot Loader. Set `agentDownloadUrl` and
 `agentBootLoaderDownloadUrl` to approved reachable sources when the cloud defaults are
 unavailable; uploaded artifacts can supply blob URLs. The AVD Agent falls back to the host
 pool's service address if its configured download or installation fails; the Boot Loader has
-no fallback.
+no fallback. A configured Agent URL does not disable that fallback; keep the host pool's service
+endpoints reachable within the approved network boundary.
 
 See [restricted cloud dependencies](hostpool-deployment.md#restricted-cloud-dependencies).
 
