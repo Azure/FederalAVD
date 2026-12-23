@@ -190,12 +190,12 @@ To create `BuiltIn-UWP-Apps.zip` locally without an Azure subscription or storag
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
-    -PackageOnly `
-    -OutputPath "C:\AirGapTransfer"
+    -PackageOnly -AirGapped `
+    -OutputPath '<package-output-directory>'
 ```
 
 This downloads each app package via `winget download`, deduplicates shared dependency packages
-into `SharedDependencies\`, then writes `C:\AirGapTransfer\BuiltIn-UWP-Apps.zip`. This is the
+into `SharedDependencies\`, then writes `BuiltIn-UWP-Apps.zip` to the output directory. This is the
 recommended workflow when preparing the zip for transfer to an air-gapped network.
 
 To package and upload directly to an existing artifacts storage account instead:

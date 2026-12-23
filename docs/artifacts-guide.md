@@ -466,8 +466,8 @@ The standard high-side workflow does **not** need a customer `downloads.json`: t
 Secret or Top Secret base manifest supplies the target-cloud Microsoft sources, while approved
 customer packages arrive with their payloads already included.
 
-`-PackageOnly` uses the **public base manifest**. Its output can include public OneDrive, Teams,
-Office Deployment Tool, AVD Agent/Boot Loader, and FSLogix files in addition to your customer ZIPs.
+Use `-PackageOnly -AirGapped` to skip public base downloads available in both target clouds.
+Customer downloads and artifacts are unaffected and may still include public installers.
 **Do not transfer the whole output directory or select `*.zip`.** Explicitly select approved
 customer artifacts and manual prerequisites into a separate transfer bundle; leave public base
 Microsoft outputs on low. Also inspect customer ZIPs for unsuitable embedded public installers.

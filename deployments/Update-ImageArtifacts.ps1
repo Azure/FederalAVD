@@ -39,6 +39,10 @@ Mutually exclusive with -StorageAccountResourceId.
 Packages artifacts into a local folder without requiring an Azure login, subscription, or storage
 account. Must be used together with -OutputPath.
 
+.PARAMETER AirGapped
+Use only with -PackageOnly. Skip base-manifest downloads available in both Secret and Top Secret.
+Customer downloads and artifacts are unchanged; inspect customer packages before transfer.
+
 .PARAMETER OutputPath
 Destination folder for artifacts produced in -PackageOnly mode. Existing files with the same names
 are overwritten. Must be used together with -PackageOnly.
@@ -111,9 +115,7 @@ Use a path on a high-performance drive when processing large artifact sets.
 
 .EXAMPLE
 # Build artifacts locally for transfer to an air-gapped environment without using Azure
-.\Update-ImageArtifacts.ps1 `
-    -PackageOnly `
-    -OutputPath "C:\AirGapTransfer"
+.\deployments\Update-ImageArtifacts.ps1 -PackageOnly -AirGapped -OutputPath '<package-output-directory>'
 #>
 
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByResourceId')]
@@ -129,6 +131,9 @@ param(
 
     [Parameter(Mandatory = $true, ParameterSetName = 'LocalPackage')]
     [switch]$PackageOnly,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$AirGapped,
 
     [Parameter(Mandatory = $true, ParameterSetName = 'LocalPackage')]
     [string]$OutputPath,
@@ -158,6 +163,13 @@ param(
     [switch]$CopyDownloadsToCustomerArtifacts
 )
 
+dynamicparam {
+    if ($AirGapped -and -not $PackageOnly) {
+        throw '-AirGapped can only be used with -PackageOnly.'
+    }
+}
+
+end {
 #region Variables
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($TempDir)) {
@@ -1335,6 +1347,23 @@ if ((!$SkipDownloadingNewSources) -and (Test-Path -Path $downloadFilePath)) {
         Write-Error "Configuration JSON content could not be converted to a PowerShell object" -ErrorAction 'Stop'
     }
 
+    if ($AirGapped) {
+        $secretPath = Join-Path $PSScriptRoot 'shared\data\secret.downloads.parameters.json'
+        $topSecretPath = Join-Path $PSScriptRoot 'shared\data\topsecret.downloads.parameters.json'
+        $secretDownloads = Get-Content -LiteralPath $secretPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $topSecretDownloads = Get-Content -LiteralPath $topSecretPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $skippedBaseEntries = @(
+            foreach ($key in @($Downloads.PSObject.Properties.Name)) {
+                if (-not [string]::IsNullOrWhiteSpace([string]$secretDownloads.$key.DownloadUrl) -and
+                    -not [string]::IsNullOrWhiteSpace([string]$topSecretDownloads.$key.DownloadUrl)) {
+                    $Downloads.PSObject.Properties.Remove($key)
+                    $key
+                }
+            }
+        )
+        Write-Output "Base downloads skipped (available in the target cloud): $($skippedBaseEntries -join ', ')"
+    }
+
     # Merge customer-owned downloads file if present
     if ($CustomerDownloadsMode -ne 'None' -and (Test-Path -Path $ResolvedAdditionalDownloadsFilePath)) {
         Write-Output "Merging additional downloads from '$ResolvedAdditionalDownloadsFilePath'."
@@ -1971,3 +2000,4 @@ Else {
     Write-Output "Artifacts URL   : $ArtifactsContainerUrl"
 }
 Write-Verbose ("[{0} exited]" -f $MyInvocation.MyCommand)
+}

@@ -200,8 +200,8 @@ WSL MSI and exactly one distribution, and package locally:
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
-    -PackageOnly `
-    -OutputPath 'C:\AirGapTransfer'
+    -PackageOnly -AirGapped `
+    -OutputPath '<package-output-directory>'
 ```
 
 Transfer `Microsoft-WSL2.zip` through the approved process, then upload it to the disconnected
@@ -212,7 +212,7 @@ from the internet. Rocky registration reads the staged `.wsl` image from `C:\Pro
 Record and verify SHA-256 hashes before and after transfer:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 'C:\AirGapTransfer\Microsoft-WSL2.zip'
+Get-FileHash -Algorithm SHA256 '<package-output-directory>\Microsoft-WSL2.zip'
 ```
 
 ## Validation after deployment

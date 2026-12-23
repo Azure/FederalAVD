@@ -102,11 +102,11 @@ foreach ($pattern in $assetPatterns) {
 ### 3. Package or upload
 
 ```powershell
-.\deployments\Update-ImageArtifacts.ps1 -PackageOnly -OutputPath 'C:\AirGapTransfer'
+.\deployments\Update-ImageArtifacts.ps1 -PackageOnly -AirGapped -OutputPath '<package-output-directory>'
 ```
 
 For a connected Azure environment, use the normal storage account parameters instead of
-`-PackageOnly`. The result is `Microsoft-WinGet.zip`.
+`-PackageOnly`, `-AirGapped`, and `-OutputPath`. The result is `Microsoft-WinGet.zip`.
 
 ### 4. Add the customization
 

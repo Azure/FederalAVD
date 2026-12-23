@@ -161,13 +161,13 @@ On low, `-PackageOnly` can prepare customer packages without Azure access:
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
-    -PackageOnly `
-    -OutputPath 'C:\FederalAVD-PackageOutput'
+    -PackageOnly -AirGapped `
+    -OutputPath '<package-output-directory>'
 ```
 
 **Do not transfer that whole output directory or the connected-side customer `downloads.json`.**
-Public AVD Agent/Boot Loader, FSLogix, Office Deployment Tool, OneDrive, and Teams installer outputs
-stay on low; obtain the appropriate target-cloud versions on high or from approved internal sources.
+Base downloads available in both target clouds are skipped; obtain appropriate target-cloud versions
+on high or from approved internal sources. Public Office, OneDrive, and Teams payloads stay on low.
 Check inside customer ZIPs too. Transfer selected customer software, approved offline updates and
 prerequisites, and only missing/changed repository or tool dependencies.
 Use the existing approved WSUS/offline patch process to select this month's OS and application
