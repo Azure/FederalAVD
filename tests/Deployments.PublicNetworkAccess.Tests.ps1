@@ -20,6 +20,7 @@ BeforeDiscovery {
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+    . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
     $formCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Step = 'operations'; Services = @('keyVault') }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Step = 'storageAccounts'; Services = @('storage') }
@@ -47,20 +48,9 @@ Describe 'Service-family public-access Portal contracts' {
         $template = Get-Content -LiteralPath (Join-Path $directoryPath "$Entry.json") -Raw | ConvertFrom-Json -AsHashtable
         $stepControl = $form.view.properties.steps | Where-Object name -eq $Step
         if ($Directory -eq 'hostpoolPoc') {
-            $public = $stepControl.elements | Where-Object name -eq storagePublicNetworking
-            $control = $public.elements | Where-Object name -eq storagePublicNetworkAccess
-            $control.type | Should -Be 'Microsoft.Common.DropDown'
-            ($control.constraints.allowedValues.value -join ',') | Should -Be 'Disabled,EnabledWithRestrictions,Enabled'
-            ($control.constraints.allowedValues.label -join ',') | Should -Be 'Disabled,Enabled with restrictions,Enabled'
-            $control.defaultValue | Should -Be 'Disabled'
-            $control.constraints.required | Should -BeTrue
-            foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-                $text = $public.elements | Where-Object name -eq "publicAccess${mode}Info"
-                $text.type | Should -Be 'Microsoft.Common.TextBlock'
-                $text.visible | Should -Be "[equals(steps('$Step').storagePublicNetworking.storagePublicNetworkAccess, '$mode')]"
-                $text.options.text | Should -Not -Match '^\['
-                $text.options.text.Length | Should -BeLessThan 180
-            }
+            $stepControl.elements.name | Should -Not -Contain 'storagePublicNetworking'
+            $stepControl.elements.name | Should -Not -Contain 'storageServiceEndpointAccess'
+            $stepControl.elements.name | Should -Not -Contain 'serviceEndpointVirtualNetworksApi'
         } elseif ($Directory -eq 'add-ons\sessionHostReplacer') {
             $stepControl.elements.name | Should -Not -Contain 'paasConnectivity'
             $app = $stepControl.elements | Where-Object name -eq functionAppAccess
@@ -110,6 +100,40 @@ Describe 'Service-family public-access Portal contracts' {
         foreach ($name in $form.view.outputs.parameters.Keys) {
             $template.parameters.ContainsKey($name) | Should -BeTrue -Because "$name must be an entry-template parameter in $Directory"
         }
+    }
+
+    It 'defaults PoC FSLogix storage to restricted network access' {
+        $directoryPath = Join-Path $repoRoot 'deployments\hostpoolPoc'
+        $form = Get-Content -LiteralPath (Join-Path $directoryPath 'uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $template = Get-Content -LiteralPath (Join-Path $directoryPath 'hostpoolPoc.json') -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($name in @('storagePublicNetworkAccess', 'storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds', 'fslogixProfileStorageTier', 'fslogixProfileStorageBillingModel')) {
+            $form.view.outputs.parameters.ContainsKey($name) | Should -BeFalse
+            $template.parameters.ContainsKey($name) | Should -BeFalse
+        }
+        $bindings = $template.resources.fslogix.properties.parameters
+        $bindings.storagePublicNetworkAccess.value | Should -Be 'EnabledWithRestrictions'
+        $bindings.storagePermittedIPs.value.Count | Should -Be 0
+        $bindings.profileStorageTier.value | Should -Be 'Standard'
+        $bindings.profileStorageBillingModel.value | Should -Be 'Legacy'
+    }
+
+    It 'derives a valid PoC host prefix from the identifier' {
+        $form = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpoolPoc\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $hostStep = $form.view.properties.steps | Where-Object name -eq 'sessionHosts'
+        $hostStep.elements.name | Should -Not -Contain 'virtualMachineNamePrefix'
+        $form.view.outputs.parameters.ContainsKey('virtualMachineNamePrefix') | Should -BeFalse
+        $source = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.bicep') -Raw
+        $expression = [regex]::Match($source, '(?m)^var virtualMachineNamePrefix = (.+)$').Groups[1].Value.Trim()
+        $expression | Should -Not -BeNullOrEmpty
+        $fixture = Join-Path $TestDrive 'poc-names.bicep'
+        [IO.File]::WriteAllText($fixture, "targetScope = 'local'`nvar identifiers = ['Evaluation', 'A.b_c-d', 'ABCDEFGHIJKLMNO', 'a------------b']`nvar results = [for identifier in identifiers: $expression]`noutput encodedResults string = base64(string({ results: results }))`n")
+        $prefixes = (Invoke-TestNamingVectors -TemplateFile $fixture).results.value
+        @($prefixes).Count | Should -Be 4
+        foreach ($prefix in $prefixes) {
+            $prefix | Should -Match '^avd[a-z0-9]+$'
+            ($prefix.Length + 3) | Should -BeLessOrEqual 15
+        }
+        $prefixes[1] | Should -Be 'avdabcd'
     }
 
     It 'creates Image Management private endpoints independently of public access' {

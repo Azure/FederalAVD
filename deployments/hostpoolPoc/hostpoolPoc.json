@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "3388331039644723317"
+      "templateHash": "6913222849352710472"
     }
   },
   "definitions": {
@@ -439,20 +439,6 @@
         "description": "Reference to an existing Microsoft Entra group by object ID and display name.",
         "__bicep_imported_from!": {
           "sourceTemplate": "../shared/modules/resourceModules/types/identityTypes.bicep"
-        }
-      }
-    },
-    "servicePublicNetworkAccessMode": {
-      "type": "string",
-      "allowedValues": [
-        "Disabled",
-        "Enabled",
-        "EnabledWithRestrictions"
-      ],
-      "metadata": {
-        "description": "Explicit service-family public endpoint policy. Independent of private endpoints and allowlists.",
-        "__bicep_imported_from!": {
-          "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
         }
       }
     }
@@ -1687,16 +1673,6 @@
     }
   ],
   "parameters": {
-    "storageServiceEndpointSubnetResourceIds": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "defaultValue": [],
-      "metadata": {
-        "description": "Optional. Additional allowed subnet IDs with existing Storage service endpoints. Restricted storage also enables the endpoint on the new PoC host subnet and allows it; existing subnets are not modified."
-      }
-    },
     "identifier": {
       "type": "string",
       "maxLength": 16,
@@ -1725,14 +1701,6 @@
         "description": "Required. Microsoft Entra security groups assigned to the desktop application group and VM User Login role."
       }
     },
-    "virtualMachineNamePrefix": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 14,
-      "metadata": {
-        "description": "Required. Session-host virtual machine name prefix."
-      }
-    },
     "imageSku": {
       "type": "string",
       "defaultValue": "win11-25h2-avd-m365",
@@ -1754,28 +1722,6 @@
         "description": "Optional. Deploys Azure Files storage and configures FSLogix profile containers. Two session hosts are deployed when enabled; otherwise one is deployed."
       }
     },
-    "fslogixProfileStorageTier": {
-      "type": "string",
-      "defaultValue": "Standard",
-      "allowedValues": [
-        "Standard",
-        "Premium"
-      ],
-      "metadata": {
-        "description": "Optional. Profile media tier; Standard preserves existing parameter-file behavior."
-      }
-    },
-    "fslogixProfileStorageBillingModel": {
-      "type": "string",
-      "defaultValue": "Legacy",
-      "allowedValues": [
-        "Legacy",
-        "ProvisionedV2"
-      ],
-      "metadata": {
-        "description": "Optional. Profile billing model; Legacy preserves existing parameter-file behavior."
-      }
-    },
     "enableMonitoring": {
       "type": "bool",
       "defaultValue": false,
@@ -1783,50 +1729,21 @@
         "description": "Optional. Deploys Log Analytics, an AVD Insights data collection rule, and a data collection endpoint."
       }
     },
-    "virtualNetworkAddressPrefix": {
-      "type": "string",
-      "defaultValue": "10.250.0.0/16",
-      "metadata": {
-        "description": "Optional. Address prefix for the standalone PoC virtual network."
-      }
-    },
-    "sessionHostSubnetAddressPrefix": {
-      "type": "string",
-      "defaultValue": "10.250.0.0/24",
-      "metadata": {
-        "description": "Optional. Address prefix for the private PoC session-host subnet."
-      }
-    },
     "tags": {
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Optional. Key/value metadata applied to supported PoC resources."
-      }
-    },
-    "storagePublicNetworkAccess": {
-      "$ref": "#/definitions/servicePublicNetworkAccessMode",
-      "defaultValue": "Disabled",
-      "metadata": {
-        "description": "Optional. Public endpoint policy for newly created storage resources. Independent of private endpoints and other service families."
-      }
-    },
-    "storagePermittedIPs": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "defaultValue": [],
-      "metadata": {
-        "description": "Optional. Public IP addresses/CIDRs allowed for newly created storage resources. Retained in all access modes; does not grant authorization."
+        "description": "Optional. Resource-type-keyed tags applied to supported PoC resources."
       }
     }
   },
   "variables": {
     "location": "[deployment().location]",
     "hpBaseName": "[toLower(parameters('identifier'))]",
+    "virtualMachineNamePrefix": "[toLower(take(format('avd{0}', replace(replace(replace(parameters('identifier'), '.', ''), '_', ''), '-', '')), 12))]",
+    "osDiskSku": "StandardSSD_LRS",
     "sessionHostCount": "[if(parameters('deployFSLogixStorage'), 2, 1)]",
-    "configureStorageServiceEndpoint": "[and(parameters('deployFSLogixStorage'), equals(parameters('storagePublicNetworkAccess'), 'EnabledWithRestrictions'))]",
+    "configureStorageServiceEndpoint": "[parameters('deployFSLogixStorage')]",
     "naming": "[__bicep.hostPoolNames(variables('namingPolicy').defaults, variables('hpBaseName'), createObject('subscriptionId', subscription().subscriptionId, 'cloud', environment().name, 'virtualMachinesLocation', variables('location'), 'controlPlaneLocation', variables('location'), 'globalFeedLocation', '', 'existingFeedWorkspaceResourceId', '', 'sharedServicesSubscriptionId', subscription().subscriptionId))]",
     "resourceGroupName": "[variables('naming').resourceGroupConsolidated]",
     "virtualNetworkName": "[__bicep.resourceName(variables('namingPolicy').defaults, 'pocVirtualNetwork', variables('naming').vmLocationAbbreviation, variables('hpBaseName'), '')]",
@@ -1836,9 +1753,9 @@
     "hostPoolResourceId": "[resourceId(subscription().subscriptionId, variables('resourceGroupName'), 'Microsoft.DesktopVirtualization/hostPools', variables('naming').hostPoolName)]",
     "vmConfigurationTags": {
       "vmIdentityType": "EntraId",
-      "vmNamePrefix": "[parameters('virtualMachineNamePrefix')]",
+      "vmNamePrefix": "[variables('virtualMachineNamePrefix')]",
       "vmIndexPadding": 3,
-      "vmOSDiskType": "Premium_LRS",
+      "vmOSDiskType": "[variables('osDiskSku')]",
       "vmDiskSizeGB": 0,
       "vmSize": "[parameters('virtualMachineSize')]",
       "vmAvailability": "No infrastructure redundancy required",
@@ -1865,9 +1782,9 @@
       "cm-resource-parent": "[variables('hostPoolResourceId')]"
     },
     "hostPoolVmTemplate": {
-      "namePrefix": "[parameters('virtualMachineNamePrefix')]",
+      "namePrefix": "[variables('virtualMachineNamePrefix')]",
       "hibernate": false,
-      "osDiskType": "Premium_LRS",
+      "osDiskType": "[variables('osDiskSku')]",
       "diskSizeGB": 0,
       "securityType": "TrustedLaunch",
       "secureBoot": true,
@@ -2836,12 +2753,12 @@
           },
           "vnetAddressPrefixes": {
             "value": [
-              "[parameters('virtualNetworkAddressPrefix')]"
+              "10.250.0.0/16"
             ]
           },
           "subnets": {
             "value": [
-              "[union(createObject('name', variables('sessionHostSubnetName'), 'addressPrefix', parameters('sessionHostSubnetAddressPrefix'), 'purpose', 'hosts'), if(variables('configureStorageServiceEndpoint'), createObject('serviceEndpoints', createArray(createObject('service', 'Microsoft.Storage'))), createObject()))]"
+              "[union(createObject('name', variables('sessionHostSubnetName'), 'addressPrefix', '10.250.0.0/24', 'purpose', 'hosts'), if(variables('configureStorageServiceEndpoint'), createObject('serviceEndpoints', createArray(createObject('service', 'Microsoft.Storage'))), createObject()))]"
             ]
           },
           "defaultRouting": {
@@ -8829,10 +8746,10 @@
             "value": 1
           },
           "profileStorageTier": {
-            "value": "[parameters('fslogixProfileStorageTier')]"
+            "value": "Standard"
           },
           "profileStorageBillingModel": {
-            "value": "[parameters('fslogixProfileStorageBillingModel')]"
+            "value": "Legacy"
           },
           "profileStorageRedundancy": {
             "value": "LocallyRedundant"
@@ -8841,14 +8758,12 @@
             "value": "AzureFiles"
           },
           "storagePermittedIPs": {
-            "value": "[parameters('storagePermittedIPs')]"
+            "value": []
           },
           "storagePublicNetworkAccess": {
-            "value": "[parameters('storagePublicNetworkAccess')]"
+            "value": "EnabledWithRestrictions"
           },
-          "storageServiceEndpointSubnetResourceIds": {
-            "value": "[union(parameters('storageServiceEndpointSubnetResourceIds'), if(variables('configureStorageServiceEndpoint'), createArray(variables('sessionHostSubnetResourceId')), createArray()))]"
-          },
+          "storageServiceEndpointSubnetResourceIds": "[if(variables('configureStorageServiceEndpoint'), createObject('value', createArray(variables('sessionHostSubnetResourceId'))), createObject('value', createArray()))]",
           "tags": {
             "value": "[parameters('tags')]"
           },
@@ -14242,7 +14157,7 @@
             "value": 0
           },
           "diskSku": {
-            "value": "Premium_LRS"
+            "value": "[variables('osDiskSku')]"
           },
           "domainJoinUserPassword": {
             "value": ""
@@ -14372,7 +14287,7 @@
             "value": "[variables('naming').virtualMachineNameConv]"
           },
           "virtualMachineNamePrefix": {
-            "value": "[parameters('virtualMachineNamePrefix')]"
+            "value": "[variables('virtualMachineNamePrefix')]"
           },
           "virtualMachineSize": {
             "value": "[parameters('virtualMachineSize')]"

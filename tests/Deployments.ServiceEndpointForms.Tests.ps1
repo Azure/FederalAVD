@@ -456,6 +456,7 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
             foreach ($suffix in @('PublicNetworkAccess', 'PermittedIPs', 'ServiceEndpointSubnetResourceIds')) {
                 $expected = $Folder -notin @('hostpools', 'automatedHostPools', 'imageManagement', 'sharedServices', 'add-ons\sessionHostReplacer') -and $service -in $Services
                 if ($Folder -eq 'imageManagement') { $expected = $service -eq 'storage' }
+                if ($Folder -eq 'hostpoolPoc') { $expected = $false }
                 $submittedParameters.ContainsKey("$service$suffix") | Should -Be $expected
             }
         }
@@ -542,15 +543,16 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
 }
 
     It 'keeps family private endpoints independent from public modes and other endpoint families' {
+        if ($Folder -eq 'hostpoolPoc') {
+            $sections.ContainsKey('storagePublicNetworking') | Should -BeFalse
+            $sections.ContainsKey('storageServiceEndpointAccess') | Should -BeFalse
+            $submittedParameters.ContainsKey('storagePrivateEndpoint') | Should -BeFalse
+            return
+        }
         foreach ($service in $Services) {
             $publicMode = $sections["${service}${publicSectionSuffix}"].elements | Where-Object name -eq "${service}PublicNetworkAccess"
             $publicMode.defaultValue | Should -Be $(if ($Folder -in @('add-ons\fslogixStorage', 'add-ons\sessionHostReplacer')) { 'Enabled with restrictions' } else { 'Disabled' })
             ($publicMode.constraints.allowedValues.value -join ',') | Should -Be 'Disabled,EnabledWithRestrictions,Enabled'
-            if ($Folder -eq 'hostpoolPoc') {
-                $form.view.outputs.parameters.ContainsKey("${service}PrivateEndpoint") | Should -BeFalse
-                $form.view.outputs.parameters.ContainsKey("${service}PrivateEndpointSubnetResourceId") | Should -BeFalse
-                continue
-            }
             $choiceSection = if ($Folder -in @('hostpools', 'automatedHostPools')) { $sections["${service}Networking"] } else { $sections["${service}${privateSectionSuffix}"] }
             $privateToggle = $choiceSection.elements | Where-Object name -eq "${service}PrivateEndpoint"
             if ($Folder -eq 'add-ons\sessionHostReplacer') {
@@ -630,6 +632,10 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
     }
 
     It 'uses a shared read-only cloud-relative inventory and explicit transformed completion' {
+        if ($Folder -eq 'hostpoolPoc') {
+            $api | Should -BeNullOrEmpty
+            return
+        }
         $api.request.method | Should -Be 'GET'
         $api.request.path | Should -Not -Match 'https?://|ResourceGraph'
         (Invoke-CuiExpression $api.request.path $fixture) | Should -Be '/subscriptions/test/providers/Microsoft.Network/virtualNetworks?api-version=2022-11-01'
@@ -659,6 +665,10 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
     }
 
     It 'offers VNet-first multiline options with distinct IDs and endpoint eligibility without nested lambda capture' {
+        if ($Folder -eq 'hostpoolPoc') {
+            $sections.ContainsKey('storageServiceEndpointAccess') | Should -BeFalse
+            return
+        }
         foreach ($service in $Services) {
             $control = $sections["${service}${sourcesSectionSuffix}"].elements | Where-Object name -eq "${service}ServiceEndpointSubnets"
             $control.multiselect | Should -BeTrue
@@ -684,6 +694,11 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
     }
 
     It 'retains IP and subnet allowlists while public access changes independently by service' {
+        if ($Folder -eq 'hostpoolPoc') {
+            $submittedParameters.ContainsKey('storagePermittedIPs') | Should -BeFalse
+            $submittedParameters.ContainsKey('storageServiceEndpointSubnetResourceIds') | Should -BeFalse
+            return
+        }
         foreach ($service in $Services) {
             $section = $sections["${service}${sourcesSectionSuffix}"]
             $selector = $section.elements | Where-Object name -eq "${service}ServiceEndpointSubnets"
@@ -769,6 +784,12 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
     }
 
     It 'hides and suppresses ACL controls for services not created by the deployment' {
+        if ($Folder -eq 'hostpoolPoc') {
+            $submittedParameters.ContainsKey('storagePublicNetworkAccess') | Should -BeFalse
+            $submittedParameters.ContainsKey('storagePermittedIPs') | Should -BeFalse
+            $submittedParameters.ContainsKey('storageServiceEndpointSubnetResourceIds') | Should -BeFalse
+            return
+        }
         switch ($Folder) {
             hostpools {
                 Set-CuiValue $fixture "steps('userProfiles').deployStorage" $false
@@ -785,7 +806,6 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
                 Set-CuiValue $fixture "steps('basics').resources.useExistingEncryptionKv" $true
             }
             'add-ons\fslogixStorage' { Set-CuiValue $fixture "steps('storage').storageService" 'AzureNetAppFiles' }
-            hostpoolPoc { Set-CuiValue $fixture "steps('options').deployFSLogixStorage" $false }
             imageManagement {
                 Set-CuiValue $fixture "steps('storageAccounts').deployArtifactsStorageAccount" $false
                 Set-CuiValue $fixture "steps('storageAccounts').deployBuildLogsStorageAccount" $false
@@ -1347,14 +1367,13 @@ Describe 'Portal API-backed collection expressions' {
 }
 
 Describe 'New public-mode Portal controls' {
-    It 'uses an explicit PoC public mode and gates controls and outputs on newly created storage' {
+    It 'uses the PoC storage defaults without exposing network controls' {
         $form = Get-Content (Join-Path $repoRoot 'deployments\hostpoolPoc\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
-        $section = ($form.view.properties.steps | Where-Object name -eq options).elements | Where-Object name -eq storageServiceEndpointAccess
-        $publicSection = ($form.view.properties.steps | Where-Object name -eq options).elements | Where-Object name -eq storagePublicNetworking
-        ($publicSection.elements | Where-Object name -eq storagePublicNetworkAccess).defaultValue | Should -Be 'Disabled'
-        $fixture = New-FormFixture options
-        Set-CuiValue $fixture "steps('options').deployFSLogixStorage" $false
-        (Invoke-CuiExpression $section.visible $fixture) | Should -BeFalse
-        (Invoke-CuiExpression $form.view.outputs.parameters.storagePublicNetworkAccess $fixture) | Should -Be 'Disabled'
+        $template = Get-Content (Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.json') -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($name in @('storagePublicNetworkAccess', 'storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
+            $form.view.outputs.parameters.ContainsKey($name) | Should -BeFalse
+        }
+        $template.resources.fslogix.properties.parameters.storagePublicNetworkAccess.value | Should -Be 'EnabledWithRestrictions'
+        $template.resources.fslogix.properties.parameters.storagePermittedIPs.value.Count | Should -Be 0
     }
 }

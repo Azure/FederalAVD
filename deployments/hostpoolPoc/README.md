@@ -33,20 +33,16 @@ The optional cloud-only FSLogix path uses storage-account-key authentication. It
 identity-based NTFS ACL configuration and does not create a temporary deployment-helper VM or
 deployment-helper resource group.
 
-The portal defaults new Profile storage to SSD (`Premium`) with provisioned-v2 billing.
-Capacity stays fixed at 100 GiB, with capacity-based IOPS and throughput recommendations.
-HDD and legacy billing remain selectable. Existing parameter files that omit
-`fslogixProfileStorageTier` and `fslogixProfileStorageBillingModel` retain Standard HDD
-pay-as-you-go. The PoC remains Profile-only; advanced sizing and existing-resource adoption
-belong in the full host-pool deployment or FSLogix Storage add-on.
+Session-host OS disks use Standard SSD. The portal uses Standard HDD Profile storage with legacy
+pay-as-you-go billing and a 100-GiB share quota. The PoC remains Profile-only; advanced sizing
+and existing-resource adoption belong in the full host-pool deployment or FSLogix Storage add-on.
 
-FSLogix storage supports Disabled, Enabled with restrictions, and Enabled public
-access. Parameter files retain Auto by default. Restricted access enables
-`Microsoft.Storage` on the newly created PoC host subnet and authorizes that subnet
-on the new storage account. Additional existing subnets can be selected across
-VNets with `storageServiceEndpointSubnetResourceIds`; they must already have
-Storage service endpoints. The selectors do not adopt or modify those networks.
-See the [subnet allowlist reference](../../docs/parameters.md#service-endpoint-subnet-allowlists).
+FSLogix storage uses restricted public endpoint access. The PoC enables `Microsoft.Storage` on
+its host subnet and authorizes that subnet on the storage account; Azure service exceptions apply.
+
+Use **Resource Tags** in the form to supply tags by resource type where required by policy. The
+selector covers supported PoC resources; validate policies for other resources, such as managed
+OS disks, separately.
 
 ## Fixed network configuration
 
@@ -59,9 +55,6 @@ See the [subnet allowlist reference](../../docs/parameters.md#service-endpoint-s
 | Custom DNS | None; Azure-provided DNS |
 | Peering | None |
 | Private endpoints | None |
-
-The address prefixes can be overridden through PowerShell or a parameter file, but the portal form
-keeps them fixed to preserve the streamlined experience.
 
 NAT Gateway incurs hourly and data-processing charges. It provides deterministic outbound
 connectivity but does not inspect or filter destinations. Delete the consolidated resource group
@@ -89,16 +82,8 @@ Copy the example from
 `customer-examples\parameters\hostpoolPoc\poc.hostpoolPoc.parameters.json` into the git-ignored
 `customer\parameters\hostpoolPoc\` folder before changing it.
 
+Older PoC parameter files must remove the retired network, storage, and VM-name-prefix
+inputs. Export a new parameter file from the Portal form for repeat deployments.
+
 After validation, tear the PoC down and start a new pilot or production design with the full AVD
 Host Pool deployment.
-
-## Storage-family network policy
-
-`storagePublicNetworkAccess` defaults `Disabled` and independently accepts
-`EnabledWithRestrictions` or `Enabled`. `storagePermittedIPs` and
-`storageServiceEndpointSubnetResourceIds` apply only to newly created FSLogix storage.
-The owned PoC topology has no private endpoints and exposes no PE flags. Restricted
-mode enables Microsoft.Storage on the owned host subnet and includes that subnet in
-the Storage allowlist; external customer subnets are not modified. Public mode is never
-inferred from allowlists. Key Vault, Function App, AVD, and monitoring are not part of
-this family's policy. The former global mode and IP input are removed.
