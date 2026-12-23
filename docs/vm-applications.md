@@ -17,16 +17,19 @@ model continues to own VM creation and replacement.
 | Prepare | `Update-ImageArtifacts.ps1` | Downloads or uses pre-staged files, creates artifact ZIPs, and uploads them to Image Management storage. |
 | Publish | `Publish-VMApplications.ps1` | Publishes only manifest-selected ZIPs as immutable, regionally replicated Gallery application versions. |
 | Assign | Host-pool parameters, Azure Policy, direct assignment, or customer automation | Declares which published versions a VM or fleet should install and in what order. |
-| Converge | Azure VM Applications | Runs install, optional update, and remove commands asynchronously on assigned VMs. |
+| Converge | Azure VM Applications | Creation-time `applicationProfile` installs run during VM provisioning; updates or assignments to existing VMs converge asynchronously. |
 
 These stages are intentionally independent. A pipeline may run them in sequence, but no stage
 implicitly performs the next one. In particular, uploading a ZIP does not publish it, and
 publishing a version does not install it on session hosts.
 
 For an automated host pool, add the returned `packageReferenceId` values to the ordered
-`sessionHostVmApplications` parameter and redeploy the host-pool solution. Its resource-group policy
-assignment owns the complete `applicationProfile.galleryApplications` array. New hosts receive the
-declaration during creation. Assign either a specific semantic version for a pinned rollout or an
+`sessionHostVmApplications` parameter and redeploy the host-pool solution. Its resource-group Modify
+policy assignment owns the complete `applicationProfile.galleryApplications` array and adds it to
+new VM create requests. Those applications install during VM provisioning before dependent
+extensions and AVD-owned session-host configuration. Set
+`treatFailureAsDeploymentFailure` to `true` when an installation failure must fail VM provisioning.
+Assign either a specific semantic version for a pinned rollout or an
 ID ending in `/versions/latest` to resolve the newest version not marked `excludeFromLatest`.
 Azure persists the concrete version resolved from a `latest` selector on the VM. The policy accepts
 that resolved version as compliant when it belongs to the same Gallery application definition;
@@ -36,18 +39,22 @@ Gallery so Azure can authorize linked application-version reads during VM creati
 is in another subscription, the deploying identity must be able to create role assignments at that
 gallery scope.
 Changed assignments and newly published versions selected through `latest` require an intentional
-update existing VMs separately; publication alone does not update them.
-Installation is asynchronous, so application readiness must be part of the pool's admission and
-monitoring process.
+update or policy remediation for existing VMs; publication alone does not update them. Those
+existing-VM operations converge asynchronously, so gate pool admission on application readiness.
 
 This is the preferred automated-host-pool path for software with meaningful install and remove
 behavior. Reserve private customizations for provisioning-time configuration, bootstrap actions,
 or documented exceptions that cannot provide an independent VM Application lifecycle.
 
-For a standard host pool, use direct assignment or customer-owned fleet automation. Use an image
-instead when software must be ready before logon or changes with the OS baseline. Keep policy,
-configuration, security onboarding, OS servicing, and shared host dependencies in their existing
-image, customization, or endpoint-management workflows.
+For a standard host pool, use direct creation-time assignment, customer-owned fleet automation, or
+the [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md). The add-on
+applies the ordered application list to every VM in a dedicated session-host resource group; its
+Modify policy covers new VM create requests. Existing VMs need an intentional update or policy
+remediation, which converges asynchronously, so gate admission on readiness. A creation-time
+`applicationProfile` assignment can make software available before first logon; use an image when
+software is coupled to the OS baseline. Keep policy, configuration, security onboarding, OS
+servicing, and shared host dependencies in their existing image, customization, or
+endpoint-management workflows.
 
 FederalAVD also provides the standalone
 [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md) for standard or

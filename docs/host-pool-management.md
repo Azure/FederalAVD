@@ -111,7 +111,7 @@ configuration package:
 | Delivery mechanism | Use when | Ongoing change |
 | --- | --- | --- |
 | Image | The software is required before logon, changes with the OS baseline, or cannot tolerate asynchronous installation | Build a new image version, then replace or update hosts through the selected VM lifecycle. |
-| Azure VM Application | Preferred for automated-host-pool software that has independent install and remove behavior and should be versioned outside the image | Package and upload the artifact, explicitly publish an immutable Gallery application version, then update its assignment. |
+| Azure VM Application | Independently versioned software with install/remove behavior; a creation-time `applicationProfile` assignment can make it available before first logon | Publish an immutable Gallery version, then assign at VM creation, through automated-pool parameters, or with the Session Host Policy add-on for a dedicated standard-pool resource group. Existing VMs need an update or policy remediation. |
 | Intune or configuration management | An existing endpoint-management system owns detection, deployment, compliance, and retry | Change the application or policy in that system. |
 | FederalAVD customization | A configuration or bootstrap action belongs at provisioning time and has an owned retry path; it is not the default for lifecycle-capable applications | Upload the artifact and update the customization declaration. Use `runCommandsOnVms` for intentional reruns on existing standard hosts. |
 
@@ -120,18 +120,21 @@ VM Application preparation, publication, and assignment are separate controls. R
 `Publish-VMApplications.ps1` publishes only entries declared in
 `customer/parameters/imageManagement/vmApplications.json` and returns immutable application-version
 resource IDs. For an automated host pool, place those IDs in `sessionHostVmApplications`; the
-FederalAVD policy assignment then owns the complete ordered VM Application array on current and
-future session hosts. New hosts receive the declaration during creation. After changing the list,
-existing hosts require a separate VM update or Azure Policy operation, and application
-installation remains asynchronous.
+FederalAVD Modify policy owns the complete ordered VM Application array on current and future
+session hosts. It adds the profile to new VM create requests, so those applications install during
+VM provisioning before dependent extensions and AVD-owned session-host configuration. Set
+`treatFailureAsDeploymentFailure` to `true` when an installation failure must block VM provisioning.
+After changing the list, existing hosts require a separate VM update or Azure Policy remediation;
+those installs are asynchronous and need readiness monitoring.
 
 See [Publish Artifact Packages as VM Applications](vm-applications.md) for package eligibility,
 publication, versioning, and lifecycle-command requirements.
 
 For automated host pools, start with VM Applications when software can be installed and removed
 independently. Use private customizations only for configuration, bootstrap actions, or a documented
-exception that cannot use the VM Application lifecycle. If software must be present before logon,
-bake it into the image or enforce a separate readiness gate.
+exception that cannot use the VM Application lifecycle. Creation-time VM Application assignment
+can provide software before first logon; use an image for software coupled to the OS baseline, and
+gate readiness when assigning applications to existing hosts.
 
 Use the resulting operating model to select the deployment path:
 

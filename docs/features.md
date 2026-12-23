@@ -649,8 +649,8 @@ The workflow deliberately separates four controls:
   `vmApplications.json` and returns immutable application-version resource IDs.
 3. **Assign:** Host-pool parameters, Azure Policy, direct assignment, or customer automation select
   the versions and installation order.
-4. **Converge:** Azure VM Applications asynchronously executes the declared lifecycle commands on
-  assigned VMs.
+4. **Converge:** Creation-time `applicationProfile` assignments execute during VM provisioning;
+  assignments and remediation on existing VMs converge asynchronously.
 
 Uploading an artifact does not publish or install it, and publishing a version does not assign it.
 This separation prevents ordinary artifact refreshes from silently changing session hosts.
@@ -664,13 +664,19 @@ This separation prevents ordinary artifact refreshes from silently changing sess
 - Install, update, and remove lifecycle commands
 - Ordered assignment of up to 25 applications to current and future automated session hosts
 
-For automated host pools, FederalAVD policy owns the complete ordered VM Application declaration.
-New hosts receive that declaration during creation. Assignment changes and newly published versions
-selected through `latest` require an intentional policy remediation or VM update for existing hosts.
-For standard host pools, use direct assignment or customer-owned fleet automation.
+For automated host pools, FederalAVD's Modify policy owns the complete ordered VM Application
+declaration and adds it to new VM create requests. Applications install during VM provisioning
+before dependent extensions and AVD-owned session-host configuration. Set
+`treatFailureAsDeploymentFailure` to `true` when an installation failure must fail VM provisioning.
+Assignment changes and newly published versions selected through `latest` require an intentional
+policy remediation or VM update for existing hosts; those operations are asynchronous. For standard
+host pools, use direct creation-time assignment, customer-owned fleet automation, or the
+[Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md), which applies an
+ordered list to every VM in a dedicated session-host resource group.
 
-Use an image instead when software must be present before logon or changes with the OS baseline. Keep
-policy, configuration, security onboarding, and shared host dependencies in their existing image,
+Creation-time VM Application assignment can provide software before first logon. Use an image when
+software changes with the OS baseline or is required as part of the base image. Keep policy,
+configuration, security onboarding, and shared host dependencies in their existing image,
 customization, or endpoint-management workflows.
 
 See [Publish Artifact Packages as VM Applications](vm-applications.md) for package eligibility,

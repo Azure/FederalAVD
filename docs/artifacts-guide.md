@@ -14,11 +14,18 @@ An artifact is either a ZIP containing exactly one root-level PowerShell entry s
 
 | Content type or requirement | Image build | Session-host customization | VM Application |
 | --- | --- | --- | --- |
-| Software must be ready before first logon | Preferred | Possible, but increases provisioning time | Not sufficient by itself because installation is asynchronous |
+| Software must be ready before first logon | Preferred | Possible, but increases provisioning time | Available before first logon when included in the VM's creation-time `applicationProfile`; set `treatFailureAsDeploymentFailure` to fail provisioning if installation fails. |
 | Independently versioned application with meaningful removal | Supported | Supported | Preferred |
 | Registry, policy, STIG, security onboarding, or bootstrap configuration | Preferred | Supported | Do not publish |
 | Environment-specific configuration | Avoid when possible | Preferred | Only when it is part of the application's lifecycle |
 | Automated host pool application delivery | Bake into image | Reserve private customizations for exceptions | Preferred for independently manageable software |
+
+A Gallery application in a VM's creation-time `applicationProfile` installs during VM
+provisioning, before dependent VM extensions and custom scripts. In standard host pools,
+`InitializeSessionHost` runs afterward to join the VM to AVD; automated pools continue
+through AVD-owned session-host configuration. This is provisioning-time installation,
+not post-processing. Assignments to existing VMs and policy remediation converge
+asynchronously; monitor readiness and gate admission when needed.
 
 Publish only software that installs and removes silently, synchronously, and independently. Keep
 `Configure-*`, `Set-*`, policy, security-baseline, and shared host-prerequisite packages as image or
@@ -283,7 +290,7 @@ For first deployments, use the Template Spec portal form; these parameter-file e
 
 ### VM applications
 
-Use the same root script only when it has a real, tested install/remove lifecycle. VM Application installation is asynchronous and must be monitored separately. Follow the [VM Applications guide](vm-applications.md) for manifest validation, versioning, publication, assignment, and remediation.
+Use the same root script only when it has a real, tested install/remove lifecycle. Creation-time VM Application assignment is part of VM provisioning; assignments or policy remediation on existing VMs complete asynchronously and need readiness monitoring. Follow the [VM Applications guide](vm-applications.md) for manifest validation, versioning, publication, assignment, and remediation.
 
 ## Arguments and exit codes
 

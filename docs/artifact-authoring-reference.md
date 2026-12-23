@@ -376,7 +376,8 @@ separately from checked-in snapshots.
    `packageReferenceId`.
 4. The version is assigned through automated-host-pool parameters, the Session Host Policy add-on,
    direct assignment, or customer automation.
-5. Azure executes the manifest lifecycle command asynchronously on each assigned VM.
+5. Creation-time `applicationProfile` assignments install during VM provisioning; later
+   assignments and remediation on existing VMs execute asynchronously.
 
 ### When artifacts are used
 
@@ -417,7 +418,7 @@ graph TD
 - Publishes immutable semantic versions to the Image Management Compute Gallery
 - Assigns ordered `packageReferenceId` values to target VMs
 - Supports install, remove, and optional update behavior independent of the OS image
-- Runs asynchronously after VM creation; application readiness must be monitored separately
+- Creation-time VM assignments are part of provisioning; updates to existing VMs are asynchronous and require readiness monitoring
 
 ### Workflow diagram
 
