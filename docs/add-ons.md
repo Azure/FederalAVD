@@ -4,6 +4,8 @@
 
 Add-ons extend the core FederalAVD deployment with operational automation, monitoring, and maintenance capabilities. Each add-on is deployed independently; its page identifies any required existing resources or deployment-order dependencies.
 
+For the overall routine, start with [Run FederalAVD after day 1](operations.md); use this guide to choose individual add-ons.
+
 ---
 
 ## Available Add-Ons

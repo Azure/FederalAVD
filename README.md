@@ -76,7 +76,7 @@ Standard host pools support pooled and personal desktops; automated host pools u
 
 ![Day 2 operations at a glance](docs/images/day2-operations.png)
 
-Explore [add-ons](docs/add-ons.md) for ongoing operations.
+Start with [Run FederalAVD after day 1](docs/operations.md) for the connected-cloud operating routine.
 
 ---
 
