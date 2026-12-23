@@ -21,9 +21,9 @@ be packaged once and used in either or both of these delivery models:
 2. **Azure Compute Gallery VM Application** - `Publish-VMApplications.ps1` publishes the ZIP with
    explicit install and remove commands. Azure then applies the published version to assigned VMs.
 
-Every package is stored in Image Management artifact storage. Publishing is a separate, explicit
-step: uploading a ZIP does not create a VM Application, and publishing one does not assign it to a
-host pool.
+Packages can be prepared locally, uploaded to Image Management artifact storage, or accessed via
+other supported artifact URIs. Publishing is a separate, explicit step: uploading a ZIP does not
+create a VM Application, and publishing one does not assign it to a host pool.
 
 ### Key Concepts
 
@@ -338,7 +338,7 @@ working directory:
 ```powershell
 $work = Join-Path $env:TEMP "FederalAVD-Refresh-$([guid]::NewGuid().ToString('N'))"
 & .\deployments\Update-ImageArtifacts.ps1 -PackageOnly `
-    -CustomerRootPath 'C:\FederalAVD-Customer' `
+   -CustomerRootPath '<customer-root-path>' `
     -OutputPath (Join-Path $work 'output') -TempDir (Join-Path $work 'temp')
 ```
 
@@ -355,7 +355,7 @@ Connect-AzAccount -Identity -Environment '<authorized-Azure-environment>'
 Set-AzContext -SubscriptionId '<approved-subscription-id>'
 & .\deployments\Update-ImageArtifacts.ps1 `
     -StorageAccountResourceId '<artifacts-storage-resource-id>' `
-    -CustomerRootPath 'C:\FederalAVD-Customer' -CustomerDownloadsMode None
+   -CustomerRootPath '<customer-root-path>' -CustomerDownloadsMode None
 ```
 
 High-side scheduling, network access, identity/RBAC, and private manifests require customer setup;
@@ -366,7 +366,7 @@ Windows system after establishing redistribution/repackaging rights:
 
 ```powershell
 & .\tools\Update-RepositoryArtifactSnapshots.ps1 -PackageNames AVD,Edge,Chrome,Office `
-   -ApprovalReference 'Your actual redistribution/repackaging approval record'
+   -ApprovalReference '<redistribution-approval-reference>'
 ```
 
 Use a single `-PackageNames` value to refresh only that family, or omit `-PackageNames` to refresh
@@ -500,7 +500,7 @@ expected to provide.
 │ │ Invoke-Customization.ps1 │    │ Invoke-Customization.ps1   │ │
 │ │ -Name "FSLogix"          │    │ -Name "Configure-Office"   │ │
 │ │ -Uri "https://..."       │    │ -Uri "https://..."         │ │
-│ │ -Arguments ""            │    │ -Arguments "-param value"  │ │
+│ │ Arguments omitted        │    │ -Arguments "-param value"  │ │
 │ └──────────┬───────────────┘    └───────────┬────────────────┘ │
 │            │                                │                  │
 │            ▼                                ▼                  │
@@ -522,7 +522,7 @@ expected to provide.
 │ • Determine file type (.zip, .ps1, .exe, .msi, .bat)           │
 │ • Extract if ZIP, find PS1 script inside                       │
 │ • Execute with optional Arguments parameter                    │
-│ • Log all activity to C:\Windows\Logs\[Name].log               │
+│ • Log wrapper messages and PowerShell output                   │
 │ • Return exit code to Run Command                              │
 └────────────────────────────────────────────────────────────────┘
 ```
@@ -536,7 +536,7 @@ assignment -> Azure-managed install, update, or removal.
 **Customization looping is handled by Bicep/ARM:**
 
 - Image builds: `deployments/imageBuild/modules/applyCustomizationsBatch.bicep`
-- Session hosts: `deployments/hostpools/modules/sessionHosts/modules/invokeCustomizations.bicep`
+- Session hosts: `deployments/shared/modules/orchestration/sessionHosts/invokeCustomizations.bicep`
 
 **Each artifact execution is independent:**
 
@@ -547,7 +547,7 @@ assignment -> Azure-managed install, update, or removal.
 
 **Parameters support:**
 
-Arguments are passed as a single string to `Invoke-Customization.ps1`, which parses them into typed named parameters before calling your script. All four PowerShell parameter types are supported:
+Arguments are passed as a single string to `Invoke-Customization.ps1`, which parses them into named parameters before calling your script. Supported forms include:
 
 | Type | Script declaration | Arguments string syntax |
 | --- | --- | --- |
@@ -577,6 +577,17 @@ and overrides belong at `customer/artifacts/`.
 
 `Update-ImageArtifacts.ps1` can automatically download software before packaging. Place a `downloads.json` file at `customer/parameters/imageManagement/downloads.json` (a ready-to-use example is at `customer-examples/parameters/imageManagement/downloads.json`) to define what to download and where to place it. Supported download methods include direct URL, web scraping, configurable JSON GET/POST APIs, the Edge Updates API, GitHub Releases API, winget, and winget preserve-layout for MSIX/UWP packages.
 
+The updater selects `deployments/shared/data/public.downloads.parameters.json` for Commercial,
+Government, and `-PackageOnly`; Top Secret uses `topsecret.downloads.parameters.json`, and the
+other cloud environments use `secret.downloads.parameters.json`. The customer file is a top-level
+map of named download entries, not an ARM parameter file. With the default `-CustomerDownloadsMode
+Merge`, a customer entry replaces the entire base entry with the same name; `None` disables the
+customer overlay. Source selectors include `DownloadUrl`, `JsonApi`, `WebSiteUrl` with
+`SearchString`, legacy Edge `APIUrl` with optional `APIArtifact`, `GitHubRepo` with its filename
+pattern field(s), and `WingetId`. `DestinationFolders` controls placement, and
+`DestinationFileName` supplies the filename where the selected method uses one. Use the exact
+source-specific fields in [the updater reference](update-image-artifacts.md#supported-download-methods).
+
 For a complete reference of all download methods, `downloads.json` fields, pipeline usage with `-CustomerRootPath`, and the full script parameter reference, see the **[Update-ImageArtifacts.ps1 Script Guide](update-image-artifacts.md)**.
 
 ### Air-Gapped Low-to-High Handoff
@@ -596,13 +607,15 @@ Obtain target-cloud Microsoft packages within high through approved distribution
 | Selected content | Place on high | Result |
 | --- | --- | --- |
 | Complete prebuilt artifact ZIP | `customer/artifacts/` root | Uploaded unchanged |
-| Complete source artifact folder, including script and payloads | `customer/artifacts/<ArtifactName>/` | Compressed to `<ArtifactName>.zip` |
+| Complete source artifact folder, including script and payloads | `customer/artifacts/<ArtifactName>/` | Compressed to `<ArtifactName>.zip` with folder contents at the ZIP root |
 | Built-in Teams prerequisites: `WebView2.exe`, `vc_redist.x64.exe`, `MsRdcWebRTCSvc.msi` | `customer/artifacts/` root | Uploaded as individual files |
 
-Choose a prebuilt ZIP or its source folder for a given artifact, not both. Do not nest a ZIP in
-another artifact folder. The ZIP must contain the script and all required installers, policy
-templates, and dependencies; scripts alone do not make an offline application package.
-Winget and public API lookups run only on low, never during high-side packaging or installation.
+Choose a prebuilt ZIP or its source folder for a given artifact, not both: a root-level ZIP
+overwrites the generated ZIP of the same name during staging. Do not nest a ZIP in another artifact
+folder. The ZIP must contain the script and all required installers, policy templates, and
+dependencies; scripts alone do not make an offline application package. In this recommended
+workflow, run WinGet and public API lookups on low and use complete packages on high; custom
+download entries and artifact scripts can otherwise initiate network requests.
 
 From the repository root on high, after connecting to the target cloud:
 
@@ -629,16 +642,16 @@ When `Invoke-Customization.ps1` downloads and executes an artifact during deploy
 | File Extension | Execution Behavior | Arguments Handling |
 | --- | --- | --- |
 | **.ps1** | Executed directly with PowerShell | Arguments string parsed into named parameters and splatted |
-| **.exe** | Executed with `Start-Process` | Arguments string passed directly to executable |
-| **.msi** | Executed with `msiexec.exe /i` | Arguments string passed directly to msiexec |
-| **.bat** | Executed with `cmd.exe` | Arguments string passed directly to batch file |
-| **.zip** | Extracted, then finds the first `.ps1` in the ZIP root and executes it | Arguments string parsed into named parameters and splatted to the PS1 |
+| **.exe** | Executed with `Start-Process` | Arguments string is split into tokens before being passed to the executable |
+| **.msi** | Executed with `msiexec.exe /i` | Arguments are tokenized; quiet and no-restart options are added when absent. Package-operation and forced/prompted restart switches are rejected. |
+| **.bat** | Executed with `cmd.exe` | Arguments string is split into tokens before being passed to the batch file |
+| **.zip** | Extracted, then finds a root-level `.ps1` and executes it | Arguments string parsed into named parameters and splatted to the PS1 |
 
 ZIP artifacts must contain exactly one root-level PowerShell script. The runtime does not use a
 declared entry point and does not guarantee which script is selected when multiple root scripts
 exist. Put helper scripts in a subdirectory and invoke them explicitly from the root script.
 
-Every artifact type validates its result against the optional `successExitCodes` customization
+Each supported artifact type validates its result against the optional `successExitCodes` customization
 property. Supply a comma-separated string of integer exit codes, such as `"0,1641,3010"`. When
 omitted or blank, the Run Command does not submit that parameter, so the script default of
 `"0,3010"` applies: `0` is normal success and `3010` is success with a reboot required. Exit code
@@ -662,6 +675,17 @@ subsequent restart. An exit code not in `successExitCodes` fails the customizati
 
 The optional `arguments` property follows the same omission behavior. When it is omitted or blank,
 the Run Command does not submit the parameter and the script's empty-string default applies.
+Only image-build `customizations` accepts `restart`; `vdiCustomizations` and session-host
+`sessionHostCustomizations` do not. A restart occurs after that customization succeeds.
+
+The Bicep contract is shared in `deployments/shared/modules/orchestration/customizations/types.bicep`:
+`name` and `blobNameOrUri` are required strings; `arguments` and comma-separated
+`successExitCodes` are optional strings. `restart` is an optional boolean only on
+`restartableArtifactCustomizationType`, used by image-build `customizations`. Image Build declares
+`customizations` and `vdiCustomizations` as arrays of these distinct types. Host pools and the
+session-host add-on declare `sessionHostCustomizations` as `artifactCustomizationType[]`. Their
+artifact identity parameter is named `artifactsUserAssignedIdentityResourceId`; Image Build uses
+`userAssignedIdentityResourceId`.
 
 For application artifacts that can also be published as VM Applications, use the same root script
 for both lifecycle actions:
@@ -680,7 +704,8 @@ else {
 }
 ```
 
-Image-build and session-host customizations use the default `Install` action.
+Image-build and session-host customizations use the default `Install` action when the caller omits
+`DeploymentType`.
 The VM Application manifest calls the same script with `-DeploymentType 'Install'` or
 `-DeploymentType 'Uninstall'`. Do not add a separate root-level `Uninstall-Application.ps1` because
 `Invoke-Customization.ps1` might select it as the ZIP entry point.
@@ -747,7 +772,9 @@ successful installation under image-build SYSTEM or VM Application execution.
 
 #### uploadedFileVersionInfo.txt
 
-Auto-generated by `Update-ImageArtifacts.ps1`, this file tracks downloaded software versions:
+When the download phase runs and the selected base manifest exists, `Update-ImageArtifacts.ps1`
+creates this file to track downloaded software versions. `-SkipDownloadingNewSources` does not
+generate a fresh inventory:
 
 ```text
 SoftwareName = Visual Studio Code
@@ -840,11 +867,12 @@ function Invoke-MsiProcess {
    )
 
    $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $ArgumentList -PassThru
+   $null = $process.Handle
    if (-not $process.WaitForExit($TimeoutMilliseconds)) {
       $process.Kill()
       throw "$Action timed out after $($TimeoutMilliseconds / 60000) minutes."
     }
-   if ($process.ExitCode -notin $SuccessExitCodes) {
+   if ($null -eq $process.ExitCode -or $process.ExitCode -notin $SuccessExitCodes) {
       throw "$Action failed with exit code $($process.ExitCode)."
    }
 
@@ -906,9 +934,9 @@ catch {
 }
 ```
 
-This example is intentionally synchronous and idempotent: it waits for MSI completion, accepts
-`0` and `3010`, fails on timeout or a real installer error, and treats removal of an absent
-application as success. Match `$SoftwareName` to the installed application's exact display name,
+This example waits for MSI completion, accepts `0` and `3010`, fails on timeout or an unavailable
+or unexpected exit code, and treats removal of an absent application as success. Verify repeated
+installation behavior for the selected MSI. Match `$SoftwareName` to the installed application's exact display name,
 or adapt discovery to a stable MSI ProductCode. The
 [`Microsoft-AzCLI`](../customer-examples/artifacts/Microsoft-AzCLI/) example contains a complete,
 tested implementation with Windows Installer serialization handling.
@@ -943,21 +971,23 @@ For a VM Application, the manifest command extracts the same ZIP and explicitly 
 
 Add other named parameters to the root script when the customization needs them. For example:
 
-```json
+```jsonc
+[
 // Choice - stable semantic token
-"arguments": "-DeveloperTools Allowed"
+{ "arguments": "-DeveloperTools Allowed" },
 
 // Switch — no value means $true; omitting the parameter uses the script default
-"arguments": "-SearchForApplications -AllowLocalUserRemoteInteractiveLogon"
+{ "arguments": "-SearchForApplications -AllowLocalUserRemoteInteractiveLogon" },
 
 // String array — @() with single quotes, spaces after commas are fine
-"arguments": "-Domains @('portal.azure.com', 'core.windows.net')"
+{ "arguments": "-Domains @('portal.azure.com', 'core.windows.net')" },
 
 // String array — values with internal spaces
-"arguments": "-Apps @('Adobe Acrobat Pro', 'Google Chrome')"
+{ "arguments": "-Apps @('Adobe Acrobat Pro', 'Google Chrome')" },
 
 // Mixed
-"arguments": "-Domains @('portal.azure.us','agency.gov') -SearchForApplications"
+{ "arguments": "-Domains @('portal.azure.us','agency.gov') -SearchForApplications" }
+]
 ```
 
 #### Step 3: Add Supporting Files
@@ -979,15 +1009,15 @@ Chrome/
 
 #### Step 4: Test Locally
 
-Before uploading, test your script locally:
+Before uploading, test the entry script on a representative target VM from its artifact folder:
 
 ```powershell
 # Image-build/customization behavior: no DeploymentType is passed
-.\customer\artifacts\Chrome\Deploy-Chrome.ps1
+.\Deploy-Chrome.ps1
 
 # VM Application install and remove behavior
-.\customer\artifacts\Chrome\Deploy-Chrome.ps1 -DeploymentType Install
-.\customer\artifacts\Chrome\Deploy-Chrome.ps1 -DeploymentType Uninstall
+.\Deploy-Chrome.ps1 -DeploymentType Install
+.\Deploy-Chrome.ps1 -DeploymentType Uninstall
 ```
 
 #### Step 5: Upload with Update-ImageArtifacts.ps1
@@ -996,7 +1026,7 @@ Once tested, upload the artifact to blob storage:
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
-   -StorageAccountResourceId '/subscriptions/.../storageAccounts/stabc123'
+   -StorageAccountResourceId '<artifacts-storage-account-resource-id>'
 ```
 
 The script creates `Chrome.zip` for image builds, session-host customizations, and VM Application
@@ -1008,7 +1038,7 @@ For local packaging on a connected preparation system without Azure access:
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 `
       -PackageOnly `
-      -OutputPath 'C:\FederalAVD-PackageOutput'
+      -OutputPath '<package-output-path>'
 ```
 
 For air-gapped transfer, select only the approved complete customer ZIPs and manual prerequisites
@@ -1050,7 +1080,7 @@ depends on mutable internet content.
 ```powershell
 Param(
     [Parameter(Mandatory = $false)]
-    [string]$InstallerUrl = "https://example.com/installer.exe"
+   [string]$InstallerUrl = "<installer-url>"
 )
 
 # Download the installer
@@ -1147,7 +1177,15 @@ $Installers = Get-ChildItem -Path $ScriptPath -Filter "*.exe"
 foreach ($Installer in $Installers) {
     Write-Log -Category Info -Message "Installing: $($Installer.Name)"
     
-    $Process = Start-Process -FilePath $Installer.FullName -ArgumentList "/S" -Wait -PassThru
+   $Process = Start-Process -FilePath $Installer.FullName -ArgumentList "/S" -PassThru -ErrorAction Stop
+   $null = $Process.Handle
+   if (-not $Process.WaitForExit(600000)) {
+      $Process.Kill()
+      throw "$($Installer.Name) timed out."
+   }
+   if ($null -eq $Process.ExitCode) {
+      throw "$($Installer.Name) did not report an exit code."
+   }
     
     if ($Process.ExitCode -in $SuccessExitCodes) {
         Write-Log -Category Info -Message "$($Installer.Name) completed successfully"
@@ -1203,12 +1241,13 @@ manifest lifecycle commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `APIVersion` | string | No | IMDS API version for managed identity tokens (default based on cloud) |
+| `APIVersion` | string | No | IMDS API version; the deployment modules supply a cloud-appropriate value |
 | `Arguments` | string | No | Arguments string passed to the artifact (default: empty) |
-| `BlobStorageSuffix` | string | Yes | Blob storage endpoint suffix (e.g., `blob.core.usgovcloudapi.net`) |
-| `BuildDir` | string | No | Build directory for temp files (used in image builds) |
-| `Name` | string | Yes | Name of the customization (used for logging) |
-| `Uri` | string | Yes | Full URI to the artifact in blob storage |
+| `BlobStorageSuffix` | string | No | Blob storage endpoint suffix supplied by the deployment modules for managed identity detection |
+| `BuildDir` | string | No | Build directory for temporary files; defaults to an empty string, which uses `$env:TEMP` |
+| `Name` | string | No | Customization name used for logging and the temporary directory; supplied by deployment modules |
+| `SuccessExitCodes` | string | No | Comma-separated accepted exit codes; defaults to `0,3010` |
+| `Uri` | string | No | Full HTTP or HTTPS artifact URI; supplied by deployment modules |
 | `UserAssignedIdentityClientId` | string | No | Client ID for managed identity authentication |
 
 ### How It Works
@@ -1218,7 +1257,7 @@ manifest lifecycle commands.
 ```text
 1. START: Invoke-Customization.ps1 receives parameters from Run Command
    ↓
-2. Start transcript logging to C:\Windows\Logs\[Name].log
+2. Log wrapper messages and supplied parameters to C:\Windows\Logs\[Name].log
    ↓
 3. Create temp directory ($env:TEMP\[Name] or BuildDir\[Name])
    ↓
@@ -1227,17 +1266,17 @@ manifest lifecycle commands.
      → Get OAuth token from Azure Instance Metadata Service (IMDS)
      → Add Bearer token to download headers
    - Else:
-     → Download without authentication (public or SAS token in URL)
+     → Download without a managed identity authorization header
    ↓
 5. Download artifact from Uri to temp directory
    ↓
 6. Determine file extension and handle accordingly:
    ├─ .EXE:
-   │  └─ Execute: Start-Process with Arguments
+   │  └─ Split Arguments into tokens and execute with Start-Process
    ├─ .MSI:
-   │  └─ Execute: msiexec.exe /i [file] with Arguments
+   │  └─ Tokenize Arguments and execute msiexec.exe /i [file] with quiet/no-restart defaults
    ├─ .BAT:
-   │  └─ Execute: cmd.exe with Arguments
+   │  └─ Split Arguments into tokens and execute with cmd.exe
    ├─ .PS1:
    │  ├─ If Arguments provided:
    │  │  ├─ Parse Arguments string into parameter hashtable
@@ -1251,11 +1290,9 @@ manifest lifecycle commands.
       │  └─ Call script with splatted parameters: & $Script @params
       └─ Else: & $Script
    ↓
-7. Cleanup temp directory (if in $env:TEMP)
+7. On success, clean up the temp directory if its parent is $env:TEMP
    ↓
-8. Stop transcript
-   ↓
-9. END: Exit code returned to Run Command
+8. END: Report success or failure to Run Command
 ```
 
 ### Argument Parsing
@@ -1309,13 +1346,15 @@ Called as:
 
 **For EXE/MSI/BAT files:**
 
-Arguments are passed directly to `Start-Process` without parsing. Use appropriate syntax for the executable:
+EXE and BAT arguments are split into tokens before `Start-Process`. MSI arguments use a separate
+tokenizer: the wrapper adds `/i`, adds `/quiet` and `/norestart` when absent, and rejects package
+operation switches and `/forcerestart` or `/promptrestart`. Use appropriate syntax for the executable:
 
 ```json
 {
   "name": "TeamsBootstrapper",
   "blobNameOrUri": "teamsbootstrapper.exe",
-  "arguments": "-p -o C:\\Logs"
+   "arguments": "-p"
 }
 ```
 
@@ -1323,42 +1362,41 @@ Arguments are passed directly to `Start-Process` without parsing. Use appropriat
 
 | Extension | Handler | Arguments Usage |
 | --- | --- | --- |
-| **.exe** | `Start-Process -FilePath $file -ArgumentList $args` | Direct pass-through |
-| **.msi** | `msiexec.exe /i $file $args` | Direct pass-through |
-| **.bat** | `cmd.exe $file $args` | Direct pass-through |
+| **.exe** | `Start-Process -FilePath $file -ArgumentList $args` | Tokenized arguments |
+| **.msi** | `msiexec.exe /i $file $args` | Tokenized arguments with quiet/no-restart defaults |
+| **.bat** | `cmd.exe $file $args` | Tokenized arguments |
 | **.ps1** | `& $script @parsedParams` | Parsed into parameters |
 | **.zip** | Extract → Find .ps1 → `& $script @parsedParams` | Parsed into parameters |
 
 ### Logging
 
-All activity is logged via PowerShell transcript:
+The wrapper writes its messages to a log file and forwards PowerShell artifact output to both the
+log and Run Command output. It does not start a PowerShell transcript or capture all native-process
+output in that file.
 
-**Log Location:** `C:\Windows\Logs\[Name].log`
+**Log Location:** `$env:SystemRoot\Logs\<Name>.log`
 
 **Log Content:**
 
-- All parameter values
+- Supplied parameter values, including the arguments and URI
 - Download progress
-- File type detection
 - Execution commands
 - Exit codes
 - Any errors
 
+Do not pass secrets in arguments or artifact URIs: the wrapper logs supplied parameter values.
+
 **Example Log:**
 
 ```text
-[12/22/2024 10:30:15] Starting 'MyApp' script with the following parameters.
-[12/22/2024 10:30:15] APIVersion: 2018-02-01
-[12/22/2024 10:30:15] BlobStorageSuffix: blob.core.usgovcloudapi.net
-[12/22/2024 10:30:15] Name: MyApp
-[12/22/2024 10:30:15] Uri: https://staccount.blob.core.usgovcloudapi.net/artifacts/MyApp.zip
-[12/22/2024 10:30:15] Arguments: -InstallMode Full
-[12/22/2024 10:30:16] Downloading 'https://...' to 'C:\Temp\MyApp'
-[12/22/2024 10:30:20] Finished downloading
-[12/22/2024 10:30:21] Extracting 'MyApp.zip' to 'C:\Temp\MyApp\MyApp'
-[12/22/2024 10:30:22] Finding PowerShell script in root of 'C:\Temp\MyApp\MyApp'
-[12/22/2024 10:30:22] Calling PowerShell Script with arguments '-InstallMode Full'
-[12/22/2024 10:32:45] Script completed
+[12/22/2024 10:30:15] Starting 'MyApp' customization.
+[12/22/2024 10:30:15] Accepted success exit codes: 0, 3010.
+[12/22/2024 10:30:16] Downloading '<artifact-uri>' to '<temporary-directory>'.
+[12/22/2024 10:30:20] Download complete.
+[12/22/2024 10:30:21] Extracting '<downloaded-zip>' to '<extracted-directory>'.
+[12/22/2024 10:30:22] Finding PowerShell script in '<extracted-directory>'.
+[12/22/2024 10:30:22] Calling '<entry-script>' with arguments '-InstallMode Full'
+[12/22/2024 10:32:45] 'MyApp' customization complete.
 ```
 
 ### Bicep Integration
@@ -1366,55 +1404,22 @@ All activity is logged via PowerShell transcript:
 **How Invoke-Customization.ps1 is Called:**
 
 **Image Builds:**
-File: `deployments/imageBuild/modules/applyCustomization.bicep`
+File: `deployments/imageBuild/modules/applyCustomization.bicep`. The module loads the shared
+script and supplies common parameters, the customization name and URI, and nonempty optional
+arguments and success codes. The excerpt below shows the actual script-loading expression:
 
 ```bicep
-resource runCommand 'Microsoft.Compute/virtualMachines/runCommands@2023-09-01' = {
-  parent: virtualMachine
-  name: customizer.name
-  location: location
-  properties: {
-    parameters: [
-      { name: 'APIVersion', value: apiVersion }
-      { name: 'BlobStorageSuffix', value: 'blob.${environment().suffixes.storage}' }
-      { name: 'UserAssignedIdentityClientId', value: userAssignedIdentityClientId }
-      { name: 'Name', value: customizer.name }
-      { name: 'Uri', value: customizer.uri }
-      { name: 'Arguments', value: customizer.?arguments ?? '' }
-      { name: 'BuildDir', value: buildDir }
-    ]
-    source: {
-      script: loadTextContent('../../../shared/scripts/Invoke-Customization.ps1')
-    }
-    treatFailureAsDeploymentFailure: true
-  }
-}
+var customizationScript = loadTextContent('../../shared/scripts/Invoke-Customization.ps1')
 ```
 
 **Session Hosts:**
-File: `deployments/hostpools/modules/sessionHosts/modules/invokeCustomizations.bicep`
+File: `deployments/shared/modules/orchestration/sessionHosts/invokeCustomizations.bicep`. This
+module omits blank optional arguments and success codes, and loads the script in its Run Command:
 
 ```bicep
-@batchSize(1)
-resource runCommands 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' = [for customizer in customizers: {
-  name: customizer.name
-  location: location
-  parent: virtualMachine
-  properties: {
-    parameters: [
-      { name: 'APIVersion', value: apiVersion }
-      { name: 'BlobStorageSuffix', value: 'blob.${environment().suffixes.storage}' }
-      { name: 'UserAssignedIdentityClientId', value: userAssignedIdentityClientId }
-      { name: 'Name', value: customizer.name }
-      { name: 'Uri', value: customizer.uri }
-      { name: 'Arguments', value: customizer.arguments }
-    ]
-    source: {
-      script: loadTextContent('../../../../shared/scripts/Invoke-Customization.ps1')
-    }
-    treatFailureAsDeploymentFailure: true
-  }
-}]
+source: {
+   script: loadTextContent('../../../scripts/Invoke-Customization.ps1')
+}
 ```
 
 **Key Points:**
@@ -1431,58 +1436,75 @@ resource runCommands 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' 
 
 #### Step 1: Deploy Infrastructure and Upload Artifacts
 
+After deploying Image Management, run the artifact updater separately. The helper's
+`-UpdateArtifacts` switch prints the suggested updater command when artifacts storage exists;
+it does not run the updater.
+
 ```powershell
-# Deploy infrastructure only
 .\deployments\Deploy-ImageManagement.ps1 `
-    -Location "East US 2" `
-    -ParameterFilePrefix "production"
+   -Location "<region>" `
+   -ParameterFilePrefix "<image-management-prefix>"
 
-# OR deploy and upload artifacts in one step
-.\deployments\Deploy-ImageManagement.ps1 `
-    -Location "East US 2" `
-    -ParameterFilePrefix "production" `
-    -UpdateArtifacts
-
-# To refresh artifacts separately (e.g. after adding new software)
+# Upload artifacts or refresh them after adding software
 .\deployments\Update-ImageArtifacts.ps1 `
-    -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+   -StorageAccountResourceId "<artifacts-storage-account-resource-id>"
 ```
+
+Run these workstation commands from the repository root.
+
+The deployment helper's parameters are `Location` (mandatory string), `ParameterFilePrefix`
+(mandatory string), `UpdateArtifacts` (optional switch), and `CustomerRootPath` (optional string,
+default empty/repository customer folder). `-UpdateArtifacts` only prints the next-step command.
+The updater has three parameter sets: mandatory `StorageAccountResourceId` (string); mandatory
+`StorageAccountName` and `ResourceGroupName` (strings); or mandatory `PackageOnly` (switch) and
+`OutputPath` (string). Optional `DeleteExistingBlobs`, `SkipDownloadingNewSources`, and
+`CopyDownloadsToCustomerArtifacts` switches default off. `CustomerRootPath` defaults empty,
+`CustomerArtifactsMode` defaults to `Overlay`, `CustomerDownloadsMode` defaults to `Merge`, and
+`TempDir` defaults to `[System.IO.Path]::GetTempPath()` and cannot be empty. Both mode parameters
+also accept `None`.
 
 #### Step 2: Reference Artifacts in Image Build
 
 Edit your image build parameters file:
 
+Copy and stage the referenced example artifact folders and their required payloads first. Avoid
+installing the same application through both a customization and an enabled built-in installer.
+
 ```json
 {
-  "artifactsContainerUri": {
-   "value": "<artifacts-container-uri>"
-  },
-  "artifactsUserAssignedIdentityResourceId": {
-   "value": "<artifacts-managed-identity-resource-id>"
-  },
-  "customizations": {
-    "value": [
-      {
-        "name": "FSLogix",
-        "blobNameOrUri": "FSLogix.zip",
-        "arguments": ""
+   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+   "contentVersion": "1.0.0.0",
+   "parameters": {
+      "artifactsContainerUri": {
+         "value": "<artifacts-container-uri>"
       },
-      {
-        "name": "Teams",
-        "blobNameOrUri": "teamsbootstrapper.exe",
-        "arguments": "-p"
+      "userAssignedIdentityResourceId": {
+         "value": "<artifacts-managed-identity-resource-id>"
       },
-      {
-        "name": "Office365",
-        "blobNameOrUri": "Configure-Office365.zip",
-        "arguments": ""
-      },
-      {
-        "name": "Chrome",
-        "blobNameOrUri": "Chrome.zip",
-        "arguments": "-InstallMode Enterprise -DisableUpdates"
+      "customizations": {
+         "value": [
+            {
+               "name": "FSLogix",
+               "blobNameOrUri": "Microsoft-FSLogix.zip",
+               "arguments": ""
+            },
+            {
+               "name": "Teams",
+               "blobNameOrUri": "teamsbootstrapper.exe",
+               "arguments": "-p"
+            },
+            {
+               "name": "Office365",
+               "blobNameOrUri": "Configure-Office365Policy.zip",
+               "arguments": ""
+            },
+            {
+               "name": "Chrome",
+               "blobNameOrUri": "Google-Chrome-Enterprise.zip",
+               "arguments": "-DeploymentType Install"
+            }
+         ]
       }
-    ]
   }
 }
 ```
@@ -1501,9 +1523,9 @@ Edit your image build parameters file:
 
 ```powershell
 New-AzSubscriptionDeployment `
-    -Location "East US 2" `
+   -Location "<region>" `
     -TemplateFile ".\deployments\imageBuild\imageBuild.json" `
-   -TemplateParameterFile ".\customer\parameters\imageBuild\production.imageBuild.parameters.json"
+   -TemplateParameterFile ".\customer\parameters\imageBuild\<image-build-parameters>.json"
 ```
 
 ### Standard Session Host Customization Integration
@@ -1518,14 +1540,17 @@ Edit your host pool parameters file:
 
 ```jsonc
 {
-  "artifactsContainerUri": {
-      "value": "<artifacts-container-uri>"
-  },
-  "artifactsUserAssignedIdentityResourceId": {
-      "value": "<artifacts-managed-identity-resource-id>"
-  },
-  "sessionHostCustomizations": {
-    "value": [
+   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+   "contentVersion": "1.0.0.0",
+   "parameters": {
+      "artifactsContainerUri": {
+         "value": "<artifacts-container-uri>"
+      },
+      "artifactsUserAssignedIdentityResourceId": {
+         "value": "<artifacts-managed-identity-resource-id>"
+      },
+      "sessionHostCustomizations": {
+         "value": [
       {
       // Configure-OneDrivePolicy: -TenantId is mandatory.
       // Add -RemoteAppShell Enabled for RemoteApp (not full-desktop) host pools.
@@ -1549,7 +1574,8 @@ Edit your host pool parameters file:
         "blobNameOrUri": "Configure-EdgePolicy.zip",
         "arguments": ""
       }
-    ]
+         ]
+      }
   }
 }
 ```
@@ -1565,9 +1591,9 @@ Edit your host pool parameters file:
 
 ```powershell
 New-AzSubscriptionDeployment `
-    -Location "East US 2" `
+   -Location "<region>" `
     -TemplateFile ".\deployments\hostpools\hostpool.json" `
-   -TemplateParameterFile ".\customer\parameters\hostpools\production.hostpool.parameters.json"
+   -TemplateParameterFile ".\customer\parameters\hostpools\<host-pool-parameters>.json"
 ```
 
 ## Best Practices
@@ -1614,7 +1640,7 @@ New-AzSubscriptionDeployment `
    - Use separate packages for unrelated functionality
 
 3. **Version Control**
-   - Let Deploy-ImageManagement.ps1 download latest versions
+   - Use Update-ImageArtifacts.ps1 to download and package the selected versions
    - Check uploadedFileVersionInfo.txt for current versions
    - Test with new versions before production deployment
 
@@ -1634,7 +1660,8 @@ New-AzSubscriptionDeployment `
    - Use arguments parameter for environment-specific values
    - Don't hardcode tenant IDs or configuration values
    - Store sensitive data in Key Vault, not in scripts
-   - Pass sensitive values as parameters from Key Vault references
+   - Retrieve sensitive values inside the artifact using an authorized identity; do not pass them
+     in customization arguments or URIs because the runner logs those values
 
 ### Security
 
@@ -1684,7 +1711,7 @@ New-AzSubscriptionDeployment `
    ```powershell
    # On the VM, check the log
    Get-Content "C:\Windows\Logs\MyApp.log"
-   # Look for "Finding PowerShell script in root"
+   # Look for "Finding PowerShell script in"
    ```
 
 #### Issue: Script Fails with "File Not Found"
@@ -1784,8 +1811,8 @@ New-AzSubscriptionDeployment `
    $ExitCode = $Process.ExitCode
    
    # 3010 = reboot required (still success)
-   # 1641 = reboot initiated (still success)
-   if ($ExitCode -eq 0 -or $ExitCode -eq 3010 -or $ExitCode -eq 1641) {
+   # 1641 = reboot initiated; accept it only when that behavior is intentional
+   if ($ExitCode -eq 0 -or $ExitCode -eq 3010) {
        Write-Log "Installation successful (exit code: $ExitCode)"
        exit 0
    }
@@ -1844,18 +1871,19 @@ Get-ChildItem .\temp\extracted\ -Recurse
 
 **Image Build:**
 
-If you enabled `collectCustomizationLogs` during deployment, all logs are automatically saved to blob storage in the `image-customization-logs` container. See the [Image Build logs troubleshooting guide](troubleshooting.md#image-build-logs) for details on accessing them.
+When `collectCustomizationLogs` is enabled and a logs storage account is supplied, supported Run
+Commands send output to blob storage. The container defaults to `image-customization-logs` and can
+be changed with `logContainerName`. See the [Image Build logs troubleshooting guide](troubleshooting.md#image-build-logs) for details on accessing them.
 
-Alternatively, you can check logs directly on the build VM during or after the build:
+Alternatively, check logs directly on the build VM while it is available, before build cleanup:
 
 ```powershell
 # On build VM during image build
 # Each customization creates its own log file
-Get-Content "C:\Windows\Logs\Deploy-MyApp.log"
+Get-Content (Join-Path $env:SystemRoot 'Logs\<customization-name>.log')
 
 # List all customization logs
-Get-ChildItem "C:\Windows\Logs\" -Filter "*.log" | 
-    Where-Object { $_.Name -match '^(Install-|Configure-|Enable-)' } |
+Get-ChildItem (Join-Path $env:SystemRoot 'Logs') -Filter '*.log' |
     Sort-Object LastWriteTime
 ```
 
@@ -1863,11 +1891,10 @@ Get-ChildItem "C:\Windows\Logs\" -Filter "*.log" |
 
 ```powershell
 # On session host, check individual customization logs
-Get-Content "C:\Windows\Logs\Deploy-MyApp.log"
+Get-Content (Join-Path $env:SystemRoot 'Logs\<customization-name>.log')
 
 # View all customization logs sorted by execution time
-Get-ChildItem "C:\Windows\Logs\" -Filter "*.log" | 
-    Where-Object { $_.Name -match '^(Install-|Configure-|Enable-)' } |
+Get-ChildItem (Join-Path $env:SystemRoot 'Logs') -Filter '*.log' |
     Sort-Object LastWriteTime |
     ForEach-Object {
         Write-Host "`n=== $($_.Name) (Last Modified: $($_.LastWriteTime)) ===" -ForegroundColor Cyan
