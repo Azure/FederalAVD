@@ -22,6 +22,8 @@ controlled image. A standard host pool supports either operating model:
 - **Persistent hosts:** Keep individual VMs for longer periods and update them in place with
   Intune, Configuration Manager, Azure Update Manager, scripts, or another management system.
 
+![Build once, choose your rollout: one Compute Gallery image version rolled out through Session Host Replacer, a manual or custom pipeline, or Session Host Update for automated host pools.](images/image-rollout-options.png)
+
 An automated host pool is always configuration-managed rather than a collection of individually
 maintained hosts. Azure Virtual Desktop creates and reconciles hosts from Session Host
 Configuration and performs replacement through Session Host Update.

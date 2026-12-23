@@ -6,6 +6,10 @@
 
 An artifact is either a ZIP containing exactly one root-level PowerShell entry script and its required payloads, or a single EXE, MSI, BAT, or PS1 file. Image-build and session-host customizations run an artifact during provisioning; a VM Application publishes an independently versioned package with install and remove commands. Uploading a ZIP does not publish or assign a VM Application. See the [VM Applications guide](vm-applications.md) for publication and assignment.
 
+![Update-ImageArtifacts.ps1 packages and uploads artifacts, the customization parameters declare them, and Bicep runs Invoke-Customization.ps1 for each one in order on the image build VM or session host.](images/artifact-flow.png)
+
+`Invoke-Customization.ps1` downloads with a managed identity token only when the artifact URL is in Azure Blob Storage and a user-assigned identity client ID is supplied; other URLs are downloaded without a token.
+
 ## Choose a delivery model
 
 | Content type or requirement | Image build | Session-host customization | VM Application |
