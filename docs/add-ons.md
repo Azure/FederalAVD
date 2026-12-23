@@ -63,6 +63,7 @@ add-on, and choose **Deploy**.
 .\tools\New-TemplateSpecs.ps1 `
   -Location 'usgovvirginia' `
   -createCustomImage $false `
+  -createImageManagement $false `
   -createHostPool $false `
   -AddOns 'session-host-replacer' `
   -WhatIf

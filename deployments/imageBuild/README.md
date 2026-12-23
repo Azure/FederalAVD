@@ -140,18 +140,19 @@ The Azure identity running this deployment needs different rights depending on w
 
 ### Deploy Prerequisites
 
-Deploy Image Management through its Template Spec portal form first. The optional PowerShell wrapper
-is a repeatable alternative after a working parameter file has been exported, or a fallback when
-the Template Spec UI is unavailable. Its `-UpdateArtifacts` switch uploads after deployment and
-passes only the storage-account resource ID and optional `CustomerRootPath`; run
-`Update-ImageArtifacts.ps1` directly to use other updater options:
+Deploy [Image Management](../imageManagement/README.md) through its Template Spec portal form first,
+or deploy the template directly with an exported parameter file. Then run
+[Update-ImageArtifacts.ps1](../../docs/update-image-artifacts.md) with the deployment's
+`artifactsStorageAccountResourceId` output:
 
 ```powershell
-.\deployments\Deploy-ImageManagement.ps1 `
-  -Location 'eastus' `
-  -Environment 'prod' `
-  -BlobStorageAccountNetworkAccess 'PrivateEndpoint' `
-  -PrivateEndpointSubnetResourceId '/subscriptions/.../subnets/endpoints'
+New-AzSubscriptionDeployment `
+  -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')" `
+  -Location '<region>' `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json'
+
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<storage-account-resource-id>'
 ```
 
 See [Update-ImageArtifacts Script Guide](../../docs/update-image-artifacts.md) for details.

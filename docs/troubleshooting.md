@@ -607,9 +607,7 @@ az vm run-command list --resource-group '<session-host-resource-group>' --vm-nam
 
 ### Symptom
 
-Running `Update-ImageArtifacts.ps1` or `Deploy-ImageManagement.ps1` (or any script that uploads to the artifacts or build-logs storage account) fails with:
-
-`Deploy-ImageManagement.ps1` is an optional deployment wrapper. With `-UpdateArtifacts`, it passes only the artifacts storage resource ID and optional `CustomerRootPath` to the updater; run `Update-ImageArtifacts.ps1` directly for other updater options.
+Running `Update-ImageArtifacts.ps1` (or any script that uploads to the artifacts or build-logs storage account) fails with:
 
 ```text
 403 AuthorizationFailure
@@ -820,9 +818,7 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 
 ### Symptom
 
-The Image Management deployment (`Deploy-ImageManagement.ps1` / Step 2) fails with an error such as:
-
-The deployment script is an optional CLI wrapper; Image Management can also be deployed through its portal form or directly with the subscription deployment commands.
+The [Image Management deployment](../deployments/imageManagement/README.md) (Step 2) fails with an error such as:
 
 ```text
 Resource 'kv-avd-…' was not found.

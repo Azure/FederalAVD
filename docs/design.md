@@ -1162,6 +1162,7 @@ $test = @{
     TemplateSpecNameSuffix = 'dedup-test'
     createHostPool = $true
     createCustomImage = $false
+    createImageManagement = $false
     CreateAddOns = $false
 }
 .\tools\New-TemplateSpecs.ps1 @test -WhatIf

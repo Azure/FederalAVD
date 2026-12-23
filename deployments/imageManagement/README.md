@@ -276,13 +276,13 @@ Publish the Image Management Template Spec from the repository root:
     -Location '<region>' `
     -createSharedServices $false `
     -createNetwork $false `
-    -createImageManagement $true `
     -createCustomImage $false `
     -createHostPool $false `
     -createAutomatedHostPool $false `
     -CreateAddOns $false
 ```
 
+Image Management is published by default; set `-createImageManagement $false` to omit it.
 In the Azure portal, open **Template Specs**, select **AVD Image Management**, and choose **Deploy**.
 On **Review + create**, select **Create**. After the deployment is submitted, select **Download
 template and parameters** and store the working file under
@@ -298,43 +298,25 @@ Commercial and Government clouds only:
 > **Air-gapped clouds (Azure Secret/Top Secret):** Blue Button is unavailable. Use the Template
 > Spec portal form above.
 
-### Optional CLI wrapper: Deploy-ImageManagement.ps1
-
-Use this optional convenience wrapper for repeat deployments. It prefers customer-owned parameter files in `customer\parameters\imageManagement\<Prefix>.imageManagement.parameters.json` and falls back to the repo examples in `imageManagement\parameters\<Prefix>.imageManagement.parameters.json`.
-
-If you keep customer overrides outside the extracted repo zip, pass `-CustomerRootPath <path>` so the script reads parameters from your external customer folder.
-
-```powershell
-# Basic deployment
-.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>'
-
-# Use an external customer folder
-.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>' -CustomerRootPath '<customer-root-path>'
-
-# Private endpoint deployment
-.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<private-endpoint-prefix>'
-
-# Production deployment
-.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<production-prefix>'
-
-# Deploy infrastructure and upload artifacts after deployment
-.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>' -UpdateArtifacts
-
-# Or run the updater separately
-.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<artifacts-storage-account-resource-id>'
-```
-
-The script prints all deployment outputs. With `-UpdateArtifacts`, after a successful deployment it runs `Update-ImageArtifacts.ps1` using the artifacts storage account resource ID, and includes `CustomerRootPath` when supplied. If no artifacts storage account was deployed, it warns and skips the upload. This optional wrapper forwards no other updater options; run `Update-ImageArtifacts.ps1` directly to use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir`.
-
 ### Direct deployment: PowerShell
 
 ```powershell
-New-AzSubscriptionDeployment `
-    -Location '<region>' `
-    -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
-    -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json' `
-  -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')"
+$deployment = New-AzSubscriptionDeployment `
+  -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')" `
+  -Location '<region>' `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json'
+
+$artifactsId = $deployment.Outputs.artifactsStorageAccountResourceId.Value
+if ($artifactsId) {
+  .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId $artifactsId
+}
 ```
+
+The script passes the deployment's `artifactsStorageAccountResourceId` output to the updater and
+skips the upload if the deployment does not create an artifacts storage account. See
+[Update-ImageArtifacts.ps1](../../docs/update-image-artifacts.md) for upload options, including
+`-CustomerRootPath` for customer content outside the repository.
 
 ### Direct deployment: Azure CLI
 
@@ -345,6 +327,9 @@ az deployment sub create \
     --parameters @./customer/parameters/imageManagement/'<prefix>'.imageManagement.parameters.json \
   --name "ImageManagement-$(date +%Y%m%d%H%M%S)"
 ```
+
+After deployment, upload artifacts with the PowerShell updater shown above, using the
+`artifactsStorageAccountResourceId` output.
 
 ## Outputs
 
@@ -631,7 +616,6 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 - 📖 [Artifacts & Image Management Guide](../../docs/artifacts-guide.md) - Comprehensive artifact guide
 - 📖 [Image Build Guide](../../docs/image-build.md) - Building custom images
 - 📖 [Update-ImageArtifacts Script](../../docs/update-image-artifacts.md) - Script documentation
-- 📖 [Optional Deploy-ImageManagement script](../Deploy-ImageManagement.ps1) - CLI convenience wrapper
 - 🔧 [Azure Compute Gallery Documentation](https://learn.microsoft.com/azure/virtual-machines/azure-compute-gallery)
 - 🔧 [Azure Storage Security](https://learn.microsoft.com/azure/storage/common/storage-security-guide)
 - 🔧 [Managed Identities Documentation](https://learn.microsoft.com/azure/active-directory/managed-identities-azure-resources/)

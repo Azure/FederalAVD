@@ -975,6 +975,7 @@ For more information, see [Template Specs | Microsoft Learn](https://learn.micro
       -ResourceGroupName '<resource-group-name>' `
       -Location '<location>' `
      -createCustomImage $false `
+     -createImageManagement $false `
      -createHostPool $false `
      -CreateAddOns $true
    ```
@@ -986,6 +987,7 @@ For more information, see [Template Specs | Microsoft Learn](https://learn.micro
       -ResourceGroupName '<resource-group-name>' `
      -Location 'eastus2' `
      -createCustomImage $false `
+     -createImageManagement $false `
      -createHostPool $false `
      -CreateAddOns $true
    ```

@@ -519,7 +519,7 @@
                             "visible": "[and(steps('prereqs').storage.enableZeroTrustStorage, equals(steps('imageCustomizations').downloadLatestMicrosoftContent, false))]",
                             "options": {
                                 "style": "Warning",
-                                "text": "This page of the wizard allows you to add image customizations by downloading blobs from the storage account selected on the 'Prerequisites' page and performing the defined actions. The blobs for the predefined installers listed below (i.e., FSLogix, Office, OneDrive, Teams) must be present in the storage account. Upload them with deployments/Update-ImageArtifacts.ps1, or deploy Image Management with Deploy-ImageManagement.ps1 -UpdateArtifacts. VDI optimization is applied by an in-box script and does not require any blob."
+                                "text": "This page of the wizard allows you to add image customizations by downloading blobs from the storage account selected on the 'Prerequisites' page and performing the defined actions. The blobs for the predefined installers listed below (i.e., FSLogix, Office, OneDrive, Teams) must be present in the storage account. After deploying Image Management, upload them with deployments/Update-ImageArtifacts.ps1. VDI optimization is applied by an in-box script and does not require any blob."
                             }
                         },
                         {
