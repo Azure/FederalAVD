@@ -15,12 +15,19 @@ Change the image version, not the host-pool definition. Build and publish a new
 gallery version, test that exact version, and then replace or update session hosts
 through the management model selected for the pool.
 
-- Standard-management pools can use Session Host Replacer (SHR) for image-driven
-  host replacement.
-- Automated pools use native Session Host Update instead of SHR or the Session
-  Hosts add-on.
-- Keep a previous gallery version available for the rollback strategy supported
-  by your rollout mode.
+These are three operating tracks, not three peer management modes: personal versus
+pooled describes pool type, while Standard management and Session Host Configuration
+describe who owns the VM lifecycle.
+
+- **Personal host pools:** use Standard management and service hosts in place with
+   your endpoint-management tools.
+- **Pooled, automated:** AVD owns the host lifecycle through Session Host
+   Configuration and uses native Session Host Update for image changes.
+- **Pooled, standard-management:** you own the VM lifecycle. Use SHR or your own
+   pipeline for image-managed fleets; service persistent hosts in place.
+
+Keep a previous gallery version available for the rollback strategy supported
+by your rollout mode.
 
 ## Separate publication from rollout
 
@@ -33,7 +40,7 @@ the rollout stays tied to the version that was tested.
 
 | Chore | Use | Guide |
 | --- | --- | --- |
-| Monthly updates | Custom Image plus Session Host Replacer for standard pools, or your own pipeline. | [Image Build](image-build.md), [Session Host Replacer](session-host-replacer.md), [Automation](automation-guide.md) |
+| Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](image-build.md), [Session Host Replacer](session-host-replacer.md), [Automation](automation-guide.md) |
 | Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](hostpool-deployment.md#scaling-plans) |
 | Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](avd-alerts.md) |
 | Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](storage-quota-manager.md) |
