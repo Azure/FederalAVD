@@ -107,7 +107,7 @@ just because this runbook mentions "resume" if it was already intentionally stop
 ### Confirm high-side readiness
 
 - Connect using the enclave's authorized instructions in
-  [Configure and Connect With Azure PowerShell](air-gapped-clouds.md#configure-and-connect-with-azure-powershell).
+  [connect to the target cloud](air-gapped-clouds.md#connect-to-the-target-cloud).
   Check the tenant, environment, and subscription before any write. Do not use Commercial defaults.
 - Use an approved repository/tool release already staged on high. Monthly operations do not
   require republishing Template Specs or redeploying host pools unless infrastructure changes.
@@ -269,7 +269,7 @@ from latest. Keep any deliberate production holds in place.
 > **Office caveat:** Staged ODT is not the full Office payload. The built-in Office path still needs
 > the authorized target-cloud Office content endpoint from the build VM. If unavailable, stop and
 > use an approved offline installation procedure; `downloadLatestMicrosoftContent=false` alone
-> does not make Office fully offline. See [Office content requirements](air-gapped-clouds.md#microsoft-365-apps-teams-and-onedrive-air-gapped).
+> does not make Office fully offline. See [Office content requirements](air-gapped-clouds.md#microsoft-365-office-teams-and-onedrive).
 
 **Gate:** Successful builds, inspected logs, complete regional replication, and exact candidate IDs
 in the change record. Freeze further publication to those definitions until this release completes.

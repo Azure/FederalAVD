@@ -36,7 +36,7 @@ For environments that mirror repository releases to the high side, see
 The repository source alone does not include App Installer's binaries, matching dependencies,
 or offline license. Obtain the complete artifact through an approved source or this standalone
 builder before staging it. The optional
-[prerequisite release publisher](../../../docs/air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
+[prerequisite release publisher](../../../docs/air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
 reuses this builder and includes the complete `Microsoft-WinGet.zip`, not just dependencies,
 alongside the Teams prerequisites. Keep the inner WinGet ZIP intact when staging from that release.
 

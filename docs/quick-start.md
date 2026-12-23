@@ -43,7 +43,7 @@ Publishing the tracked ARM templates does not require Bicep. For Bicep authoring
 FederalAVD's recommended first-deployment experience uses **Azure Template Specs** with guided Azure portal forms. This helps you select valid inputs without hand-authoring a large parameter file.
 
 1. Clone or download [Azure/FederalAVD](https://github.com/Azure/FederalAVD) and open a PowerShell session at the repository root.
-2. Sign in to the intended cloud and subscription. Use `AzureCloud` for Commercial or `AzureUSGovernment` for Government; for Secret or Top Secret, first follow the [cloud-specific connection instructions](air-gapped-clouds.md#configure-and-connect-with-azure-powershell).
+2. Sign in to the intended cloud and subscription. Use `AzureCloud` for Commercial or `AzureUSGovernment` for Government; for Secret or Top Secret, first follow the [cloud-specific connection instructions](air-gapped-clouds.md#connect-to-the-target-cloud).
 
 	```powershell
 	Connect-AzAccount -Environment '<environment-name>'

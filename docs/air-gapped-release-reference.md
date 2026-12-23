@@ -1,0 +1,91 @@
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+
+# Air-gapped release reference
+
+This maintainer reference describes building and publishing prerequisite release assets.
+Operators should follow the [air-gapped deployment guide](air-gapped-clouds.md) for transfer
+selection, high-side integrity checks, staging, and deployment.
+
+## Air-gapped prerequisite release publisher
+
+The manual [Build approved air-gapped artifact bundle workflow](../.github/workflows/release-airgap-artifacts.yml)
+attaches an inventoried transfer package to an existing published FederalAVD release. It does not
+commit vendor binaries or deploy Azure resources.
+
+| Payload | Included content | Destination after extracting the outer ZIP |
+| --- | --- | --- |
+| `Microsoft-WinGet.zip` | App Installer MSIX bundle, matching dependencies, metadata, offline license, runtime installer, and inventory from one stable winget-cli release | `customer/artifacts/Microsoft-WinGet.zip`; keep the inner ZIP intact |
+| `WebView2.exe` | Evergreen standalone x64 offline installer, not the online bootstrapper | `customer/artifacts/WebView2.exe` |
+| `vc_redist.x64.exe` | Complete x64 Visual C++ Redistributable | `customer/artifacts/vc_redist.x64.exe` |
+| `MsRdcWebRTCSvc.msi` | WebRTC Redirector Service MSI, included by default | `customer/artifacts/MsRdcWebRTCSvc.msi` |
+
+The publisher checks all four upstream WinGet assets and validates lengths and SHA-256 values
+against the inner inventory. The standalone builder verifies publisher-provided release digests
+when available; this does not independently validate every inner package's signature. Loose
+installers must have valid Microsoft signatures. No installer is executed during collection.
+WinGet supplies the package manager, not an offline catalog. The VC++ installer is x64; obtain an
+x86 runtime separately when needed.
+
+Store/UWP apps and codecs, Teams MSIX, Office, OneDrive, AVD agents, Boot Loader, and FSLogix
+are excluded. Obtain target-cloud packages from approved high-side sources.
+
+## Publish for transfer
+
+1. Merge the workflow, builders, and joiner into the default branch and publish a release
+   containing them. Manual dispatch builds from that release's immutable commit.
+2. Establish redistribution rights for each payload. The workflow checkbox and repository
+   license do not grant rights. Configure the `airgap-artifact-publication` environment with
+   required reviewers and appropriate default-branch restrictions.
+3. Confirm Actions permits the Windows runner and job `contents: write` permission. Dispatch
+   **Build approved air-gapped artifact bundle** using the exact workflow inputs:
+   `release_tag` for an existing published release, optional `winget_release_tag`,
+   `include_webrtc` when needed, and `redistribution_approved` after obtaining approval.
+   `include_webrtc` defaults to true. A dashed date also tries its dotted form; it does not
+   create a release.
+4. Approve the environment job, review the assets and inventory, and transfer through the
+   approved process. A code-only mirror does not carry release assets; synchronize a separately
+   configured asset mirror after publication if used.
+
+This workflow does not run automatically on releases, pushes, or tags. The separate
+[scheduled artifact refresh](artifact-authoring-reference.md#scheduled-artifact-refresh) prepares
+dated drafts weekly when payload identity changes, with a monthly checkpoint and protected
+publication approval. To build from the current default branch before a code release, run
+[Prepare offline artifact release](../.github/workflows/refresh-offline-artifacts.yml); it
+requires the `ARTIFACT_REDISTRIBUTION_APPROVAL` Actions variable, creates a dated draft, and
+requires protected-environment approval before publication.
+
+`transfer-manifest.json` records the repository revision, resolved versions, sizes, sources,
+hashes, destinations, and unresolved approvals and support checks. Evergreen URLs and an
+unpinned WinGet tag resolve at build time; retain the approved assets and inventory. Existing
+release assets are not overwritten. Inspect and remove incomplete uploads before retrying.
+When public redistribution is not approved, use local collection and an approved private
+publication process.
+
+## Build locally
+
+On a connected Windows system with PowerShell 7.2 or later, from the repository root:
+
+```powershell
+.\tools\New-AirGappedArtifactPackage.ps1 `
+  -OutputPath '<output-directory>\FederalAVD-AirGapPrerequisites.zip' `
+  -SourceRevision '<repository-release-tag-or-commit>' `
+  -WinGetReleaseTag '<approved-stable-winget-tag>'
+```
+
+Omit `-WinGetReleaseTag` for the latest stable release. WebRTC is included by default;
+`-IncludeWebRtc:$false` omits it and produces an informational warning. Existing local outputs
+require `-Force`. Failed final publication can leave incomplete output sets; inspect and discard
+them before retrying.
+
+## Other release candidates
+
+These are optional and are not included in the prerequisite publisher:
+
+| Candidate | Review boundary |
+| --- | --- |
+| Management-workstation tools | PowerShell 7, Az, optional Graph, and CLI/Bicep where used; include offline dependencies and record tested versions. |
+| Hardening tools and content | LGPO and selected approved STIG/baseline versions; review OS applicability separately. |
+| OS-specific servicing packages | Approved cumulative updates and servicing/checkpoint prerequisites, separated by Windows build and architecture. |
+
+Bundled policy templates already travel with repository source releases. Do not duplicate
+target-cloud application or agent distribution merely to increase the transfer ZIP.

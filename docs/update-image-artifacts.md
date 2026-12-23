@@ -23,7 +23,7 @@ applications.
 - A code-only GitLab mirror carries committed files, not GitHub release assets. The
     [bundled VC++ and WebRTC snapshots](artifact-authoring-reference.md#bundled-teams-prerequisites) are staged
     automatically from repository artifacts. Obtain other prerequisites through approved sources.
-    The optional [prerequisite release publisher](air-gapped-clouds.md#air-gapped-prerequisite-release-publisher)
+    The optional [prerequisite release publisher](air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
     supplies complete offline WebView2, VC++, WebRTC, and WinGet packages for a separate approved
     low-to-high transfer. Extract its outer ZIP before staging; this uploader does not unpack it.
     See [Release Mirror Staging](air-gapped-clouds.md#release-mirror-staging).
