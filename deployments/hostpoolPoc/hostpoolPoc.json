@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "3388331039644723317"
+      "templateHash": "13333436217735148185"
     }
   },
   "definitions": {
@@ -1806,7 +1806,7 @@
     },
     "storagePublicNetworkAccess": {
       "$ref": "#/definitions/servicePublicNetworkAccessMode",
-      "defaultValue": "Disabled",
+      "defaultValue": "EnabledWithRestrictions",
       "metadata": {
         "description": "Optional. Public endpoint policy for newly created storage resources. Independent of private endpoints and other service families."
       }

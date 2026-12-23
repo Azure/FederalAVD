@@ -1065,11 +1065,10 @@ Describe 'Standard host-pool PoC form' {
         $fslogix = $optionsStep.elements | Where-Object { $_.name -eq 'deployFSLogixStorage' }
         $monitoring = $optionsStep.elements | Where-Object { $_.name -eq 'enableMonitoring' }
 
-        $fslogix.type | Should -Be 'Microsoft.Common.OptionsGroup'
-        $fslogix.label | Should -Be 'FSLogix Profile Containers'
-        $fslogix.defaultValue | Should -Be 'Yes - deploy FSLogix profile containers (2 hosts)'
-        $monitoring.type | Should -Be 'Microsoft.Common.OptionsGroup'
-        $monitoring.defaultValue | Should -Be 'No - skip monitoring resources'
+        $fslogix.type | Should -Be 'Microsoft.Common.CheckBox'
+        $fslogix.defaultValue | Should -BeTrue
+        $monitoring.type | Should -Be 'Microsoft.Common.CheckBox'
+        $monitoring.defaultValue | Should -BeFalse
         $pocBicep | Should -Match 'var sessionHostCount = deployFSLogixStorage \? 2 : 1'
 
         $sessionHostsStep = $pocForm.view.properties.steps | Where-Object { $_.name -eq 'sessionHosts' }
@@ -1202,7 +1201,8 @@ Describe 'Standard host-pool PoC form' {
         $pocBicep | Should -Match 'natGatewayName:'
         $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'virtualNetworkResourceId'
         $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'subnetResourceId'
-        $pocOutputs.storageServiceEndpointSubnetResourceIds | Should -Match 'storageServiceEndpointSubnets'
+        $pocOutputs.PSObject.Properties.Name | Should -Not -Contain 'storageServiceEndpointSubnetResourceIds'
+        $pocBicep | Should -Match 'storageServiceEndpointSubnetResourceIds: union\(storageServiceEndpointSubnetResourceIds, configureStorageServiceEndpoint \? \[sessionHostSubnetResourceId\] : \[\]\)'
         $pocFormJson | Should -Not -Match '"name": "subnet"'
 
         $pocParameters = Get-Content -LiteralPath $pocParametersPath -Raw | ConvertFrom-Json

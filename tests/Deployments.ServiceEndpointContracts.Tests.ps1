@@ -246,7 +246,7 @@ Describe 'Service endpoint deployment contracts' {
                 $mode = $template.parameters."${family}PublicNetworkAccess"
                 $schema = if ($mode.'$ref') { $template.definitions.($mode.'$ref'.Replace('#/definitions/', '')) } else { $mode }
                 $schema.type | Should -Be 'string'
-                $mode.defaultValue | Should -Be 'Disabled'
+                $mode.defaultValue | Should -Be $(if ($Directory -eq 'hostpoolPoc') { 'EnabledWithRestrictions' } else { 'Disabled' })
                 @($schema.allowedValues | Sort-Object) | Should -Be @('Disabled', 'Enabled', 'EnabledWithRestrictions')
                 $template.parameters."${family}PermittedIPs".type | Should -Be 'array'
                 @($template.parameters."${family}PermittedIPs".defaultValue).Count | Should -Be 0

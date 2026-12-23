@@ -86,7 +86,7 @@ Use **AVD Standard PoC** when you want a disposable demonstration, not a pilot o
 1. Confirm the target subscription permits the evaluation resources and that the selected region offers a Windows 11 multi-session + Microsoft 365 Apps marketplace image (publisher `MicrosoftWindowsDesktop`, offer `office-365`, for example `win11-25h2-avd-m365`).
 2. Open the published **AVD Standard PoC** Template Spec form.
 3. Complete the required inputs, including region, local administrator credentials, and the Entra security group containing your test users. The hosts are Microsoft Entra ID joined; no AD DS or Entra Domain Services domain is required. Users sign in with their own accounts, not the local administrator credentials.
-4. If FSLogix is enabled, set Storage public network access to **Enabled with restrictions**. The PoC creates and allows a Storage service endpoint on its host subnet; its default **Disabled** blocks ordinary host access because no private endpoint is created. The PoC authenticates FSLogix access to Azure Files with the storage account key (NTLMv2), not Entra Kerberos. Alternatively, disable FSLogix for a one-host connectivity test.
+4. FSLogix uses restricted storage access on the PoC subnet by default; no change is needed.
 5. Confirm Microsoft Entra single sign-on is configured for Windows Cloud Login and review Conditional Access.
 6. Select **Review + create**, validate the settings, and select **Create**.
 7. When deployment completes, follow [Validate your deployment](#5-validate-your-deployment).

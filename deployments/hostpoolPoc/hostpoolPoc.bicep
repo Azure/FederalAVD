@@ -59,7 +59,7 @@ param sessionHostSubnetAddressPrefix string = '10.250.0.0/24'
 param tags object = {}
 
 @description('Optional. Public endpoint policy for newly created storage resources. Independent of private endpoints and other service families.')
-param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
+param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'EnabledWithRestrictions'
 
 @description('Optional. Public IP addresses/CIDRs allowed for newly created storage resources. Retained in all access modes; does not grant authorization.')
 param storagePermittedIPs string[] = []

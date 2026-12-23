@@ -47,20 +47,9 @@ Describe 'Service-family public-access Portal contracts' {
         $template = Get-Content -LiteralPath (Join-Path $directoryPath "$Entry.json") -Raw | ConvertFrom-Json -AsHashtable
         $stepControl = $form.view.properties.steps | Where-Object name -eq $Step
         if ($Directory -eq 'hostpoolPoc') {
-            $public = $stepControl.elements | Where-Object name -eq storagePublicNetworking
-            $control = $public.elements | Where-Object name -eq storagePublicNetworkAccess
-            $control.type | Should -Be 'Microsoft.Common.DropDown'
-            ($control.constraints.allowedValues.value -join ',') | Should -Be 'Disabled,EnabledWithRestrictions,Enabled'
-            ($control.constraints.allowedValues.label -join ',') | Should -Be 'Disabled,Enabled with restrictions,Enabled'
-            $control.defaultValue | Should -Be 'Disabled'
-            $control.constraints.required | Should -BeTrue
-            foreach ($mode in @('Disabled', 'EnabledWithRestrictions', 'Enabled')) {
-                $text = $public.elements | Where-Object name -eq "publicAccess${mode}Info"
-                $text.type | Should -Be 'Microsoft.Common.TextBlock'
-                $text.visible | Should -Be "[equals(steps('$Step').storagePublicNetworking.storagePublicNetworkAccess, '$mode')]"
-                $text.options.text | Should -Not -Match '^\['
-                $text.options.text.Length | Should -BeLessThan 180
-            }
+            $stepControl.elements.name | Should -Not -Contain 'storagePublicNetworking'
+            $stepControl.elements.name | Should -Not -Contain 'storageServiceEndpointAccess'
+            $stepControl.elements.name | Should -Not -Contain 'serviceEndpointVirtualNetworksApi'
         } elseif ($Directory -eq 'add-ons\sessionHostReplacer') {
             $stepControl.elements.name | Should -Not -Contain 'paasConnectivity'
             $app = $stepControl.elements | Where-Object name -eq functionAppAccess
@@ -109,6 +98,36 @@ Describe 'Service-family public-access Portal contracts' {
         }
         foreach ($name in $form.view.outputs.parameters.Keys) {
             $template.parameters.ContainsKey($name) | Should -BeTrue -Because "$name must be an entry-template parameter in $Directory"
+        }
+    }
+
+    It 'defaults PoC FSLogix storage to restricted network access' {
+        $directoryPath = Join-Path $repoRoot 'deployments\hostpoolPoc'
+        $form = Get-Content -LiteralPath (Join-Path $directoryPath 'uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $template = Get-Content -LiteralPath (Join-Path $directoryPath 'hostpoolPoc.json') -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($name in @('storagePublicNetworkAccess', 'storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds', 'fslogixProfileStorageTier', 'fslogixProfileStorageBillingModel')) {
+            $form.view.outputs.parameters.ContainsKey($name) | Should -BeFalse
+        }
+        $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'EnabledWithRestrictions'
+        $template.parameters.storagePermittedIPs.defaultValue.Count | Should -Be 0
+        $template.parameters.storageServiceEndpointSubnetResourceIds.defaultValue.Count | Should -Be 0
+        $template.parameters.fslogixProfileStorageTier.defaultValue | Should -Be 'Standard'
+        $template.parameters.fslogixProfileStorageBillingModel.defaultValue | Should -Be 'Legacy'
+    }
+
+    It 'derives a valid PoC host prefix from the identifier' {
+        $form = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpoolPoc\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $hostStep = $form.view.properties.steps | Where-Object name -eq 'sessionHosts'
+        $hostStep.elements.name | Should -Not -Contain 'virtualMachineNamePrefix'
+        $expression = ConvertTo-CuiAst $form.view.outputs.parameters.virtualMachineNamePrefix
+        $expression.Name | Should -Be 'toLower'
+        $expression.Arguments[0].Name | Should -Be 'take'
+        $expression.Arguments[0].Arguments[1].Value | Should -Be 12
+        foreach ($identifier in @('Evaluation', 'A.b_c-d', 'ABCDEFGHIJKLMNO', 'a------------b')) {
+            $candidate = Invoke-CuiAst $expression.Arguments[0].Arguments[0] @{} @{ basics = @{ identifier = $identifier } }
+            $prefix = $candidate.Substring(0, [Math]::Min(12, $candidate.Length)).ToLowerInvariant()
+            $prefix | Should -Match '^avd[a-z0-9]+$'
+            ($prefix.Length + 3) | Should -BeLessOrEqual 15
         }
     }
 
