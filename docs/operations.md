@@ -11,20 +11,13 @@ time. Routine image updates do not require redeploying the host-pool infrastruct
 
 ## Operating model
 
-Change the image version, not the host-pool definition. Build and publish a new
-gallery version, test that exact version, and then replace or update session hosts
-through the management model selected for the pool.
+Pool type decides who owns the VMs and how they get updates.
 
-These are three operating tracks, not three peer management modes: personal versus
-pooled describes pool type, while Standard management and Session Host Configuration
-describe who owns the VM lifecycle.
-
-- **Personal host pools:** use Standard management and service hosts in place with
-   your endpoint-management tools.
-- **Pooled, automated:** AVD owns the host lifecycle through Session Host
-   Configuration and uses native Session Host Update for image changes.
-- **Pooled, standard-management:** you own the VM lifecycle. Use SHR or your own
-   pipeline for image-managed fleets; service persistent hosts in place.
+| Pool type | Who owns the VMs | How hosts get updates |
+| --- | --- | --- |
+| Personal | You (standard management) | In place, with Intune where the cloud has it, or Configuration Manager or WSUS where it doesn't. |
+| Pooled, automated | AVD (session host configuration) | Native Session Host Update deploys hosts from the new image version. |
+| Pooled, standard management | You | Session Host Replacer (SHR) or your own pipeline replaces hosts from the new image version. |
 
 Keep a previous gallery version available for the rollback strategy supported
 by your rollout mode.
@@ -79,11 +72,7 @@ release workflow.
 
 ## Persistent or personal hosts
 
-Service persistent or personal hosts in place with your normal operating-system
-and application-management tools. The `Persistent` VDI optimization profile leaves
+Service persistent or personal hosts in place with Intune where the cloud has it, or
+Configuration Manager or WSUS where it doesn't. The `Persistent` VDI optimization profile leaves
 software update channels and Windows Update tasks intact; see [Choose a VDI
 optimization profile](image-build.md#choose-a-vdi-optimization-profile).
-
-## Image attribution
-
-Visual in this file was generated with Microsoft Copilot.
