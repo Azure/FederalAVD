@@ -313,8 +313,8 @@ if ($artifactsId) {
 }
 ```
 
-Use the deployment's `artifactsStorageAccountResourceId` output for the second command. The upload
-is skipped automatically if the deployment does not create an artifacts storage account. See
+The script passes the deployment's `artifactsStorageAccountResourceId` output to the updater and
+skips the upload if the deployment does not create an artifacts storage account. See
 [Update-ImageArtifacts.ps1](../../docs/update-image-artifacts.md) for upload options, including
 `-CustomerRootPath` for customer content outside the repository.
 
