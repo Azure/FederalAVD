@@ -8,7 +8,7 @@ An artifact is either a ZIP containing exactly one root-level PowerShell entry s
 
 ![Update-ImageArtifacts.ps1 packages and uploads artifacts, the customization parameters declare them, and Bicep runs Invoke-Customization.ps1 for each one in order on the image build VM or session host.](images/artifact-flow.png)
 
-The script downloads with a managed identity token only when the artifact URL is in Azure Blob Storage and a user-assigned identity client ID is supplied; other URLs are downloaded without a token.
+`Invoke-Customization.ps1` downloads with a managed identity token only when the artifact URL is in Azure Blob Storage and a user-assigned identity client ID is supplied; other URLs are downloaded without a token.
 
 ## Choose a delivery model
 
