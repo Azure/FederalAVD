@@ -133,7 +133,7 @@ Copy the relevant `.msu` files from the download cache to this folder.
 After placing patch files in the folder:
 
 ```powershell
-.\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
 ```
 
 There is no `downloads.json` entry for this artifact — patches must always be staged manually.

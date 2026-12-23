@@ -6,8 +6,8 @@ LGPO.exe. Copy this artifact to `customer/artifacts/` before customization or us
 ## Invocation and States
 
 ```powershell
-.\Configure-DNSClientPolicy.ps1 -Suffixes 'corp.example.com','example.com'
-Get-Help .\Configure-DNSClientPolicy.ps1 -Full
+.\customer\artifacts\Configure-DNSClientPolicy\Configure-DNSClientPolicy.ps1 -Suffixes 'corp.example.com','example.com'
+Get-Help .\customer\artifacts\Configure-DNSClientPolicy\Configure-DNSClientPolicy.ps1 -Full
 ```
 
 `SuffixSearchList` accepts Enabled, Disabled and NotConfigured; its default is Enabled.

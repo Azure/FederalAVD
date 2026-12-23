@@ -7,8 +7,8 @@ stop installation.
 This artifact installs, upgrades, or removes Git for Windows x64.
 
 ```powershell
-.\Deploy-GitforWindows.ps1 -DeploymentType Install
-.\Deploy-GitforWindows.ps1 -DeploymentType Uninstall
+.\customer\artifacts\Git-for-Windows\Deploy-GitforWindows.ps1 -DeploymentType Install
+.\customer\artifacts\Git-for-Windows\Deploy-GitforWindows.ps1 -DeploymentType Uninstall
 ```
 
 Install is the default. It first removes an existing machine-wide Git installation, writes the

@@ -44,7 +44,7 @@ An Azure Automation Account is deployed with a PowerShell 7.2 runbook and a recu
 
 ```powershell
 .\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
+  -ResourceGroupName '<operations-resource-group>' `
   -Location 'eastus2' `
   -createSharedServices $false `
   -createNetwork $false `
@@ -68,9 +68,9 @@ PowerShell or CI/CD deployments.
 
 ```powershell
 New-AzResourceGroupDeployment `
-  -ResourceGroupName 'rg-avd-networking-p-eus2' `
+  -ResourceGroupName '<network-resource-group>' `
   -TemplateFile '.\deployments\add-ons\updateRouteTableWithM365Routes\main.json' `
-  -routeTableResourceId '/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.Network/routeTables/{rt-name}' `
+  -routeTableResourceId '<route-table-resource-id>' `
   -m365Instance 'Worldwide'
 ```
 

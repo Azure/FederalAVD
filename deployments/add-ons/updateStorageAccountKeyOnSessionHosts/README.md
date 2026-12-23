@@ -80,10 +80,10 @@ and retain the working parameter file for subsequent rotations.
 ```powershell
 New-AzResourceGroupDeployment `
     -Location '<Azure location>' `
-    -TemplateFile 'https://raw.githubusercontent.com/Azure/federalavd/main/deployments/add-ons/updateStorageAccountKeyOnSessionHosts/main.json' `
-    -storageAccountResourceId '<FSLogix Storage Account Resource ID' `
-    -storageAccountKey <Key - Either 1 or 2> `
-    -vmNames @(comma separated list of Virtual Machines) `
-    -ResourceGroupName 'compute resource group'
+    -TemplateFile '.\deployments\add-ons\updateStorageAccountKeyOnSessionHosts\main.json' `
+    -storageAccountResourceId '<fslogix-storage-account-resource-id>' `
+    -storageAccountKey 1 `
+    -vmNames @('<vm-name>') `
+    -ResourceGroupName '<compute-resource-group>' `
     -Verbose
 ```

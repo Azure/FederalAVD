@@ -421,7 +421,7 @@ Copy-Item `
 $vmAdminUserName = Read-Host 'VM administrator username' -AsSecureString
 $vmAdminPassword = Read-Host 'VM administrator password' -AsSecureString
 
-$deployment = New-AzDeployment `
+$deployment = New-AzSubscriptionDeployment `
   -Name "shared-services-$(Get-Date -Format 'yyyyMMddHHmmss')" `
   -Location '<region>' `
   -TemplateFile '.\deployments\sharedServices\sharedServices.bicep' `

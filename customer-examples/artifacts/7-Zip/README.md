@@ -12,14 +12,14 @@ This artifact installs or removes the 64-bit edition of 7-Zip. Copy this folder 
 Install is the default so existing image-build and session-host customizations remain compatible:
 
 ```powershell
-.\Deploy-7-Zip.ps1
-.\Deploy-7-Zip.ps1 -DeploymentType Install
+.\customer\artifacts\7-Zip\Deploy-7-Zip.ps1
+.\customer\artifacts\7-Zip\Deploy-7-Zip.ps1 -DeploymentType Install
 ```
 
 Remove 7-Zip with the same artifact entry script:
 
 ```powershell
-.\Deploy-7-Zip.ps1 -DeploymentType Uninstall
+.\customer\artifacts\7-Zip\Deploy-7-Zip.ps1 -DeploymentType Uninstall
 ```
 
 Removal finds the 64-bit 7-Zip MSI ProductCode under the native HKLM uninstall registry hive and

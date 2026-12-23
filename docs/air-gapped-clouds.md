@@ -798,9 +798,8 @@ After placing manual files and (optionally) allowing the script to download air-
 ```powershell
 Connect-AzAccount -Environment '<environment-name>'
 Set-AzContext -Subscription "<subscription-id>"
-cd C:\repos\FederalAVD\deployments
 
-.\Update-ImageArtifacts.ps1 `
+.\deployments\Update-ImageArtifacts.ps1 `
     -StorageAccountResourceId "<artifactsStorageAccountResourceId>" `
     -CustomerDownloadsMode None
 ```
@@ -909,7 +908,7 @@ customer\artifacts\Windows-Catalog-Updates\
 3. Upload to the artifacts storage account:
 
    ```powershell
-   .\Update-ImageArtifacts.ps1 `
+   .\deployments\Update-ImageArtifacts.ps1 `
        -StorageAccountResourceId "<artifactsStorageAccountResourceId>" `
        -CustomerDownloadsMode None
    ```
@@ -969,7 +968,7 @@ re-download before every image build.
 4. Upload to the artifacts storage account:
 
    ```powershell
-   .\Update-ImageArtifacts.ps1 `
+   .\deployments\Update-ImageArtifacts.ps1 `
        -StorageAccountResourceId "<artifactsStorageAccountResourceId>" `
        -CustomerDownloadsMode None
    ```
@@ -1107,7 +1106,7 @@ The `Microsoft-Edge-Enterprise` example artifact installs the Edge Enterprise MS
 4. Upload to the artifacts storage account:
 
    ```powershell
-   .\Update-ImageArtifacts.ps1 `
+   .\deployments\Update-ImageArtifacts.ps1 `
        -StorageAccountResourceId "<artifactsStorageAccountResourceId>" `
        -CustomerDownloadsMode None
    ```

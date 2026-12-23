@@ -179,9 +179,9 @@ That script changes session acceptance and scaling-plan exclusion tags only; it 
 replacement or sign out users.
 
 ```powershell
-.\tools\Start-SessionHostMaintenanceReplacement.ps1 `
-  -FunctionAppName func-shr-prod-use2 `
-  -ResourceGroupName rg-avd-operations-use2 `
+.\deployments\add-ons\sessionHostReplacer\tools\Start-SessionHostMaintenanceReplacement.ps1 `
+  -FunctionAppName '<function-app-name>' `
+  -ResourceGroupName '<function-app-resource-group>' `
   -ApprovedImageVersion 2.0.0 `
   -ScheduledDateTime '2026-04-18 22:00' `
   -TimeZoneId 'Eastern Standard Time' `
@@ -401,11 +401,7 @@ responsible for subsequent cleanup and its identity.
    $objectId = $functionApp.Identity.PrincipalId
    ```
 
-2. Navigate to the sessionHostReplacer directory:
-
-   ```powershell
-   cd deployments/add-ons/sessionHostReplacer
-   ```
+2. Run the following commands from the repository root.
 
 3. **Connect to the correct Microsoft Graph environment.**
 
@@ -459,13 +455,13 @@ responsible for subsequent cleanup and its identity.
 
    ```powershell
    # Entra ID device cleanup only
-   .\tools\Set-GraphPermissions.ps1 `
+    .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
        -ManagedIdentityObjectId $objectId `
        -DeviceCleanupTarget Entra
 
    # Entra ID and Intune device cleanup
    # Use only where Intune is available and both cleanup options are enabled.
-   # .\tools\Set-GraphPermissions.ps1 `
+    # .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
    #     -ManagedIdentityObjectId $objectId `
    #     -DeviceCleanupTarget Entra, Intune
    ```
@@ -809,7 +805,7 @@ From the repository root, publish the add-on Template Specs:
 
 ```powershell
 .\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
+  -ResourceGroupName '<operations-resource-group>' `
   -Location 'eastus2' `
   -createSharedServices $false `
   -createNetwork $false `
@@ -963,21 +959,21 @@ For more information, see [Template Specs | Microsoft Learn](https://learn.micro
 1. Connect to the correct Azure environment where `<Environment>` equals 'AzureCloud', 'AzureUSGovernment', or the air-gapped equivalent:
 
    ```powershell
-   Connect-AzAccount -Environment <Environment>
+    Connect-AzAccount -Environment '<environment>'
    ```
 
 2. Ensure your context is set to the subscription where you want to store the template spec:
 
    ```powershell
-   Set-AzContext -Subscription <subscriptionID>
+    Set-AzContext -Subscription '<subscription-id>'
    ```
 
 3. From the repository root, execute the script with the core Template Specs disabled:
 
    ```powershell
    .\tools\New-TemplateSpecs.ps1 `
-     -ResourceGroupName <resource-group-name> `
-     -Location <location> `
+      -ResourceGroupName '<resource-group-name>' `
+      -Location '<location>' `
      -createCustomImage $false `
      -createHostPool $false `
      -CreateAddOns $true
@@ -987,7 +983,7 @@ For more information, see [Template Specs | Microsoft Learn](https://learn.micro
 
    ```powershell
    .\tools\New-TemplateSpecs.ps1 `
-     -ResourceGroupName 'rg-avd-management-use2' `
+      -ResourceGroupName '<resource-group-name>' `
      -Location 'eastus2' `
      -createCustomImage $false `
      -createHostPool $false `
@@ -1112,23 +1108,23 @@ For brownfield deployments with non-standard host pool naming (e.g., `prod-avd-h
 ```powershell
 # Set parameters
 $params = @{
-    resourceGroupName = "rg-avd-management-use2"
+    resourceGroupName = "<resource-group-name>"
     location = "eastus2"
-    hostPoolResourceId = "/subscriptions/.../resourceGroups/.../providers/Microsoft.DesktopVirtualization/hostpools/vdpool-prod"
+    hostPoolResourceId = "<host-pool-resource-id>"
     # Optional: Pre-authorize Graph cleanup before the first run, required for native Entra join.
     # The identity must be in the same Azure region as the Function App.
-    sessionHostReplacerUserAssignedIdentityResourceId = "/subscriptions/.../resourceGroups/.../providers/Microsoft.ManagedIdentity/userAssignedIdentities/mi-sessionhostreplacer"
+    sessionHostReplacerUserAssignedIdentityResourceId = "<managed-identity-resource-id>"
     # ... other parameters
 }
 
 # Deploy using Template Spec
 New-AzResourceGroupDeployment -ResourceGroupName $params.resourceGroupName `
-    -TemplateSpecId "/subscriptions/.../resourceGroups/.../providers/Microsoft.Resources/templateSpecs/sessionHostReplacer/versions/1.0" `
+    -TemplateSpecId "<template-spec-version-resource-id>" `
     -TemplateParameterObject $params
 
 # OR deploy directly from bicep file
 New-AzResourceGroupDeployment -ResourceGroupName $params.resourceGroupName `
-    -TemplateFile ".\deployments\add-ons\SessionHostReplacer\main.json" `
+    -TemplateFile ".\deployments\add-ons\sessionHostReplacer\main.json" `
     -TemplateParameterObject $params
 ```
 
@@ -1142,10 +1138,10 @@ Example deployment for an existing host pool with non-standard naming:
 
 ```powershell
 # Existing environment details
-$existingHostPoolId = "/subscriptions/12345678-1234-1234-1234-123456789012/resourceGroups/rg-production-avd/providers/Microsoft.DesktopVirtualization/hostPools/prod-avd-hostpool-01"
-$existingVMResourceGroupId = "/subscriptions/12345678-1234-1234-1234-123456789012/resourceGroups/rg-production-sessionhosts"
-$existingKeyVaultId = "/subscriptions/12345678-1234-1234-1234-123456789012/resourceGroups/rg-production-shared/providers/Microsoft.KeyVault/vaults/kv-prod-avd"
-$existingSubnetId = "/subscriptions/12345678-1234-1234-1234-123456789012/resourceGroups/rg-production-network/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-avd"
+$existingHostPoolId = "<host-pool-resource-id>"
+$existingVMResourceGroupId = "<session-host-resource-group-resource-id>"
+$existingKeyVaultId = "<credentials-key-vault-resource-id>"
+$existingSubnetId = "<session-host-subnet-resource-id>"
 
 # Deploy Session Host Replacer with naming overrides
 $params = @{
@@ -1185,8 +1181,8 @@ $params = @{
     removeIntuneDevice = $true
 }
 
-New-AzResourceGroupDeployment -ResourceGroupName "rg-avd-management" `
-    -TemplateFile ".\deployments\add-ons\SessionHostReplacer\main.json" `
+New-AzResourceGroupDeployment -ResourceGroupName "<resource-group-name>" `
+  -TemplateFile ".\deployments\add-ons\sessionHostReplacer\main.json" `
     -TemplateParameterObject $params
 ```
 
@@ -1215,10 +1211,10 @@ If you granted Graph API permissions **after** deployment (e.g., using system-as
 Session hosts must be tagged to opt-in to automatic replacement:
 
 ```powershell
-$vmName = "avdvm-001"
-$resourceGroup = "rg-avd-sessionhosts"
+$vmName = "<vm-name>"
+$resourceGroup = "<session-host-resource-group>"
 
-Update-AzTag -ResourceId "/subscriptions/.../resourceGroups/$resourceGroup/providers/Microsoft.Compute/virtualMachines/$vmName" `
+Update-AzTag -ResourceId "/subscriptions/<subscription-id>/resourceGroups/$resourceGroup/providers/Microsoft.Compute/virtualMachines/$vmName" `
     -Operation Merge `
     -Tag @{
         "IncludeInAutoReplace" = "true"
@@ -1288,7 +1284,7 @@ Use the same image definition in pilot and production:
 For an existing, already upgraded pilot Function App, preview the operational setting change:
 
 ```powershell
-.\tools\Set-SessionHostReplacerConfiguration.ps1 `
+.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
     -FunctionAppName '<pilot-shr-name>' `
     -ResourceGroupName '<operations-resource-group>' `
     -IncludeExcludedImageVersions $true `
@@ -2003,16 +1999,16 @@ traces
 
 ```powershell
 # Connect to the correct Microsoft Graph environment as described in the prerequisites, then verify.
-.\tools\Set-GraphPermissions.ps1 `
-    -ManagedIdentityObjectId <object-id> `
+.\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+  -ManagedIdentityObjectId '<object-id>' `
     -DeviceCleanupTarget Entra
 
 # If granted but not in token:
-1. Wait 10-60 minutes for Azure AD propagation
-2. Stop Function App completely
-3. Wait 2-3 minutes
-4. Start Function App
-5. Check logs for token roles - should include Device.ReadWrite.All
+# 1. Wait 10-60 minutes for Azure AD propagation
+# 2. Stop Function App completely
+# 3. Wait 2-3 minutes
+# 4. Start Function App
+# 5. Check logs for token roles - should include Device.ReadWrite.All
 ```
 
 #### 3. Session Hosts Not Being Replaced
@@ -2028,7 +2024,7 @@ traces
 
 ```powershell
 # Check tags
-$vm = Get-AzVM -ResourceGroupName "rg-sessionhosts" -Name "avdvm-001"
+$vm = Get-AzVM -ResourceGroupName "<session-host-resource-group>" -Name "<vm-name>"
 $vm.Tags
 
 # Required: IncludeInAutoReplace: "true" (case-sensitive)
@@ -2063,17 +2059,20 @@ Check that latest version differs from current host versions.
 - Quota limits exceeded
 - No available subnet IPs
 
-```powershell
-# Check deployment errors
+Check deployment errors:
+
+```kusto
 exceptions
 | where outerMessage contains "deployment"
 | order by timestamp desc
+```
 
+```powershell
 # Verify Template Spec exists
-Get-AzTemplateSpec -ResourceGroupName "rg-management" -Name "sessionhost-template"
+Get-AzTemplateSpec -ResourceGroupName "<template-spec-resource-group>" -Name "<template-spec-name>"
 
 # Check managed identity RBAC
-$mi = Get-AzUserAssignedIdentity -ResourceGroupName "rg-management" -Name "mi-sessionhostreplacer"
+$mi = Get-AzUserAssignedIdentity -ResourceGroupName "<identity-resource-group>" -Name "<managed-identity-name>"
 Get-AzRoleAssignment -ObjectId $mi.PrincipalId
 ```
 
@@ -2083,18 +2082,25 @@ Get-AzRoleAssignment -ObjectId $mi.PrincipalId
 
 ```powershell
 # Verify settings
-$app = Get-AzFunctionApp -ResourceGroupName "rg-management" -Name "func-sessionhostreplacer"
+$app = Get-AzFunctionApp -ResourceGroupName "<function-app-resource-group>" -Name "<function-app-name>"
 $app.ApplicationSettings["RemoveEntraDevice"]  # Should be "true"
 $app.ApplicationSettings["RemoveIntuneDevice"]  # Should be "true"
 
-# Check Graph API calls in logs
+```
+
+Check Graph API calls in logs:
+
+```kusto
 traces
 | where message contains "Removing session host" or message contains "Entra" or message contains "Intune"
 | order by timestamp desc
+```
 
-# After connecting to the correct Microsoft Graph environment, verify Graph permissions.
-.\tools\Set-GraphPermissions.ps1 `
-    -ManagedIdentityObjectId <object-id> `
+After connecting to the correct Microsoft Graph environment, verify Graph permissions:
+
+```powershell
+.\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+  -ManagedIdentityObjectId '<object-id>' `
     -DeviceCleanupTarget Entra
 ```
 
@@ -2122,7 +2128,7 @@ traces
 1. If verification timed out, manually verify VM deletion:
 
 ```powershell
-Get-AzVM -ResourceGroupName "rg-sessionhosts" -Name "vm-oldhost-001"
+Get-AzVM -ResourceGroupName "<session-host-resource-group>" -Name "<vm-name>"
 # Should return 'ResourceNotFound' error
 ```
 
@@ -2230,7 +2236,7 @@ traces
 Verify `enableShutdownRetention` is true and `shutdownRetentionDays` is configured:
 
 ```powershell
-$app = Get-AzFunctionApp -ResourceGroupName "rg-management" -Name "func-sessionhostreplacer"
+$app = Get-AzFunctionApp -ResourceGroupName "<function-app-resource-group>" -Name "<function-app-name>"
 $app.ApplicationSettings["EnableShutdownRetention"]   # Should be "true"
 $app.ApplicationSettings["ShutdownRetentionDays"]     # Should be 1-7
 ```
@@ -2256,14 +2262,14 @@ traces
 Check configuration:
 
 ```powershell
-$app = Get-AzFunctionApp -ResourceGroupName "rg-management" -Name "func-sessionhostreplacer"
+$app = Get-AzFunctionApp -ResourceGroupName "<function-app-resource-group>" -Name "<function-app-name>"
 $app.ApplicationSettings["MinimumDrainMinutes"]  # Recommended: 15-30
 ```
 
 Verify hosts have drain timestamp tag:
 
 ```powershell
-$vm = Get-AzVM -ResourceGroupName "rg-sessionhosts" -Name "vm-001"
+$vm = Get-AzVM -ResourceGroupName "<session-host-resource-group>" -Name "<vm-name>"
 $vm.Tags["AutoReplacePendingDrainTimestamp"]  # Should be ISO 8601 timestamp
 ```
 
@@ -2304,7 +2310,7 @@ traces
 
 ```powershell
 # Identify powered-off hosts needing replacement
-$vms = Get-AzVM -ResourceGroupName "rg-sessionhosts" -Status
+$vms = Get-AzVM -ResourceGroupName "<session-host-resource-group>" -Status
 $poweredOff = $vms | Where-Object { $_.PowerState -eq 'VM deallocated' }
 
 # Power on specific hosts if needed for user capacity
@@ -2371,11 +2377,11 @@ The function automatically cleans up failed deployments. If cleanup fails:
 
 ```powershell
 # Get all VMs in resource group
-$vms = Get-AzVM -ResourceGroupName "rg-sessionhosts"
+$vms = Get-AzVM -ResourceGroupName "<session-host-resource-group>"
 
 # Get registered session hosts
-$hostPool = Get-AzWvdHostPool -ResourceGroupName "rg-hostpool" -Name "vdpool-prod"
-$sessionHosts = Get-AzWvdSessionHost -HostPoolName $hostPool.Name -ResourceGroupName "rg-hostpool"
+$hostPool = Get-AzWvdHostPool -ResourceGroupName "<host-pool-resource-group>" -Name "<host-pool-name>"
+$sessionHosts = Get-AzWvdSessionHost -HostPoolName $hostPool.Name -ResourceGroupName "<host-pool-resource-group>"
 
 # Find VMs not registered as session hosts
 $orphanedVMs = $vms | Where-Object { 
@@ -2716,14 +2722,14 @@ to review or change supported operational settings:
 
 ```powershell
 # Review the current configuration without changing it.
-.\tools\Set-SessionHostReplacerConfiguration.ps1 `
-  -FunctionAppName <function-app-name> `
-  -ResourceGroupName <function-app-resource-group>
+.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
+  -FunctionAppName '<function-app-name>' `
+  -ResourceGroupName '<function-app-resource-group>'
 
 # Preview a safer, smaller DeleteFirst batch.
-.\tools\Set-SessionHostReplacerConfiguration.ps1 `
-  -FunctionAppName <function-app-name> `
-  -ResourceGroupName <function-app-resource-group> `
+.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
+  -FunctionAppName '<function-app-name>' `
+  -ResourceGroupName '<function-app-resource-group>' `
   -MinimumCapacityPercentage 90 `
   -MaxDeletionsPerCycle 2 `
   -WhatIf

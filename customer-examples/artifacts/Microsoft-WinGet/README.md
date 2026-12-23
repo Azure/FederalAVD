@@ -45,9 +45,7 @@ stable official release, verifies GitHub-published SHA256 digests when available
 installer, and creates a transfer-ready artifact:
 
 ```powershell
-cd C:\repos\FederalAVD\customer-examples\artifacts\Microsoft-WinGet\_build
-
-.\Build-MicrosoftWinGet.ps1 `
+.\customer-examples\artifacts\Microsoft-WinGet\_build\Build-MicrosoftWinGet.ps1 `
     -OutputPath 'C:\AirGapTransfer\Microsoft-WinGet.zip'
 ```
 
@@ -55,7 +53,7 @@ The latest stable release is selected by default. To create a reproducible packa
 release, pass its exact tag:
 
 ```powershell
-.\Build-MicrosoftWinGet.ps1 `
+.\customer-examples\artifacts\Microsoft-WinGet\_build\Build-MicrosoftWinGet.ps1 `
     -ReleaseTag 'v1.29.290' `
     -OutputPath 'C:\AirGapTransfer'
 ```
@@ -104,8 +102,7 @@ foreach ($pattern in $assetPatterns) {
 ### 3. Package or upload
 
 ```powershell
-cd deployments
-.\Update-ImageArtifacts.ps1 -PackageOnly -OutputPath 'C:\AirGapTransfer'
+.\deployments\Update-ImageArtifacts.ps1 -PackageOnly -OutputPath 'C:\AirGapTransfer'
 ```
 
 For a connected Azure environment, use the normal storage account parameters instead of

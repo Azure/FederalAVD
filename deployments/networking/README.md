@@ -166,7 +166,7 @@ required STUN/TURN connectivity.
   ```json
   [
     {
-      "name": "snet-avd-hosts",
+      "name": "<hosts-subnet-name>",
       "addressPrefix": "10.0.0.0/24"
     }
   ]
@@ -176,8 +176,8 @@ required STUN/TURN connectivity.
 
   ```json
   [
-    { "name": "snet-avd-hosts-1", "addressPrefix": "10.0.0.0/24" },
-    { "name": "snet-avd-hosts-2", "addressPrefix": "10.0.1.0/24" }
+    { "name": "<first-hosts-subnet-name>", "addressPrefix": "10.0.0.0/24" },
+    { "name": "<second-hosts-subnet-name>", "addressPrefix": "10.0.1.0/24" }
   ]
   ```
 
@@ -190,7 +190,7 @@ required STUN/TURN connectivity.
 
   ```json
   {
-    "name": "snet-avd-endpoints",
+    "name": "<private-endpoint-subnet-name>",
     "addressPrefix": "10.0.1.0/24"
   }
   ```
@@ -204,7 +204,7 @@ required STUN/TURN connectivity.
 
   ```json
   {
-    "name": "snet-avd-functions",
+    "name": "<function-app-subnet-name>",
     "addressPrefix": "10.0.2.0/24"
   }
   ```
@@ -393,15 +393,15 @@ their empty purpose slot; no new `networking` token or hash is added.
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\networking.json" `
+  -TemplateFile ".\deployments\networking\networking.json" `
   -deployVnet $true `
   -deployVnetResourceGroup $true `
-  -vnetResourceGroupName "rg-avd-networking-usgv" `
-  -vnetName "vnet-avd-usgv" `
+  -vnetResourceGroupName "<network-resource-group>" `
+  -vnetName "<virtual-network-name>" `
   -vnetAddressPrefixes @("10.100.0.0/16") `
-  -hostsSubnets @(@{name="snet-avd-hosts"; addressPrefix="10.100.0.0/24"}) `
+  -hostsSubnets @(@{name="<hosts-subnet-name>"; addressPrefix="10.100.0.0/24"}) `
   -defaultRouting "nat" `
-  -Name "avd-networking-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -Name "<deployment-name>"
 ```
 
 ### Example 2: VNet with Private Endpoints
@@ -409,21 +409,21 @@ New-AzSubscriptionDeployment `
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\networking.json" `
+  -TemplateFile ".\deployments\networking\networking.json" `
   -deployVnet $true `
   -deployVnetResourceGroup $true `
-  -vnetResourceGroupName "rg-avd-networking-usgv" `
-  -vnetName "vnet-avd-usgv" `
+  -vnetResourceGroupName "<network-resource-group>" `
+  -vnetName "<virtual-network-name>" `
   -vnetAddressPrefixes @("10.100.0.0/16") `
-  -hostsSubnets @(@{name="snet-avd-hosts"; addressPrefix="10.100.0.0/24"}) `
-  -privateEndpointsSubnet @{name="snet-avd-endpoints"; addressPrefix="10.100.1.0/24"} `
+  -hostsSubnets @(@{name="<hosts-subnet-name>"; addressPrefix="10.100.0.0/24"}) `
+  -privateEndpointsSubnet @{name="<private-endpoint-subnet-name>"; addressPrefix="10.100.1.0/24"} `
   -defaultRouting "nat" `
   -createAzureBlobZone $true `
   -createAzureFilesZone $true `
   -deployPrivateDNSZonesResourceGroup $true `
-  -privateDNSZonesResourceGroupName "rg-avd-privatedns-usgv" `
+  -privateDNSZonesResourceGroupName "<private-dns-resource-group>" `
   -linkPrivateDnsZonesToNewVnet $true `
-  -Name "avd-networking-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -Name "<deployment-name>"
 ```
 
 ### Example 3: NVA Force-Tunnel with AVD Bypass
@@ -431,17 +431,17 @@ New-AzSubscriptionDeployment `
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\networking.json" `
+  -TemplateFile ".\deployments\networking\networking.json" `
   -deployVnet $true `
   -deployVnetResourceGroup $true `
-  -vnetResourceGroupName "rg-avd-networking-usgv" `
-  -vnetName "vnet-avd-usgv" `
+  -vnetResourceGroupName "<network-resource-group>" `
+  -vnetName "<virtual-network-name>" `
   -vnetAddressPrefixes @("10.100.0.0/16") `
-  -hostsSubnets @(@{name="snet-avd-hosts"; addressPrefix="10.100.0.0/24"}) `
+  -hostsSubnets @(@{name="<hosts-subnet-name>"; addressPrefix="10.100.0.0/24"}) `
   -defaultRouting "nva" `
   -nvaIPAddress "10.1.0.4" `
   -includeAvdBypassRoutes $true `
-  -Name "avd-networking-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -Name "<deployment-name>"
 ```
 
 ### Example 4: Hub-Spoke with Peering
@@ -449,19 +449,19 @@ New-AzSubscriptionDeployment `
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\networking.json" `
+  -TemplateFile ".\deployments\networking\networking.json" `
   -deployVnet $true `
   -deployVnetResourceGroup $true `
-  -vnetResourceGroupName "rg-avd-networking-usgv" `
-  -vnetName "vnet-avd-spoke-usgv" `
+  -vnetResourceGroupName "<network-resource-group>" `
+  -vnetName "<spoke-virtual-network-name>" `
   -vnetAddressPrefixes @("10.100.0.0/16") `
-  -hostsSubnets @(@{name="snet-avd-hosts"; addressPrefix="10.100.0.0/24"}) `
+  -hostsSubnets @(@{name="<hosts-subnet-name>"; addressPrefix="10.100.0.0/24"}) `
   -defaultRouting "nva" `
   -nvaIPAddress "10.1.0.4" `
-  -hubVnetResourceId "/subscriptions/{sub}/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub" `
+  -hubVnetResourceId "<hub-virtual-network-resource-id>" `
   -virtualNetworkGatewayOnHub $true `
-  -privateDnsZonesVnetId "/subscriptions/{sub}/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub" `
-  -Name "avd-networking-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -privateDnsZonesVnetId "<hub-virtual-network-resource-id>" `
+  -Name "<deployment-name>"
 ```
 
 ### Example 5: Using Parameter File
@@ -469,9 +469,9 @@ New-AzSubscriptionDeployment `
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\networking.json" `
-  -TemplateParameterFile "..\..\customer\parameters\networking\prod.networking.parameters.json" `
-  -Name "avd-networking-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -TemplateFile ".\deployments\networking\networking.json" `
+  -TemplateParameterFile ".\customer\parameters\networking\<prefix>.networking.parameters.json" `
+  -Name "<deployment-name>"
 ```
 
 ### Azure CLI
@@ -479,16 +479,16 @@ New-AzSubscriptionDeployment `
 ```bash
 az deployment sub create \
   --location usgovvirginia \
-  --template-file ./networking.json \
+  --template-file ./deployments/networking/networking.json \
   --parameters \
     deployVnet=true \
     deployVnetResourceGroup=true \
-    vnetResourceGroupName="rg-avd-networking-usgv" \
-    vnetName="vnet-avd-usgv" \
+    vnetResourceGroupName="<network-resource-group>" \
+    vnetName="<virtual-network-name>" \
     vnetAddressPrefixes='["10.100.0.0/16"]' \
-    hostsSubnets='[{"name":"snet-avd-hosts","addressPrefix":"10.100.0.0/24"}]' \
+    hostsSubnets='[{"name":"<hosts-subnet-name>","addressPrefix":"10.100.0.0/24"}]' \
     defaultRouting="nat" \
-  --name avd-networking-$(date +%Y%m%d%H%M)
+  --name '<deployment-name>'
 ```
 
 ## Outputs

@@ -3,7 +3,7 @@
 Run the artifact elevated or as SYSTEM during image customization:
 
 ```powershell
-.\Restrict-SystemDriveRoot.ps1
+.\customer\artifacts\Restrict-SystemDriveRoot\Restrict-SystemDriveRoot.ps1
 ```
 
 Removes only the explicit Authenticated Users (`S-1-5-11`) Allow entry for

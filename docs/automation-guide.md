@@ -186,7 +186,7 @@ Inputs from Step 1 (if CMK):
   encryptionKeyVaultResourceId  →  imageManagement parameter: encryptionKeyVaultResourceId
 
 Script invocation:
-  .\Deploy-ImageManagement.ps1 -Location <region> -ParameterFilePrefix <prefix>
+  .\deployments\Deploy-ImageManagement.ps1 -Location <region> -ParameterFilePrefix <prefix>
   # Add -UpdateArtifacts to upload artifacts after deploying Image Management
 ```
 
@@ -248,8 +248,8 @@ Publication is a separate, explicit release gate driven by
 `customer/parameters/imageManagement/vmApplications.json`:
 
 ```powershell
-$publishedApplications = .\Publish-VMApplications.ps1 `
-  -ManifestPath '..\customer\parameters\imageManagement\vmApplications.json' `
+$publishedApplications = .\deployments\Publish-VMApplications.ps1 `
+  -ManifestPath '.\customer\parameters\imageManagement\vmApplications.json' `
   -GalleryResourceId $computeGalleryResourceId `
   -StorageAccountResourceId $artifactsStorageAccountResourceId
 ```
@@ -288,7 +288,7 @@ Inputs from Step 2:
   imageBuildResourceGroupResourceId  →  imageBuild parameter: imageBuildResourceGroupId (existing RG path only)
 
 Script invocation:
-  .\Invoke-ImageBuilds.ps1 -Location <region> -ParameterFilePrefixes @('prefix1','prefix2')
+  .\deployments\Invoke-ImageBuilds.ps1 -Location <region> -ParameterFilePrefixes @('<prefix-1>','<prefix-2>')
 ```
 
 These values are typically pre-populated in the image build parameter files after the first imageManagement deployment.
@@ -334,7 +334,7 @@ Inputs from Step 1:
 Example PowerShell invocation:
   $paramFile = "prod.hostpool.parameters.json"
   $deploymentName = [System.IO.Path]::GetFileNameWithoutExtension($paramFile)
-  New-AzDeployment `
+  New-AzSubscriptionDeployment `
       -Location <region> `
       -TemplateFile ".\deployments\hostpools\hostpool.json" `
   -TemplateParameterFile ".\customer\parameters\hostpools\$paramFile" `
@@ -382,13 +382,15 @@ Because there is no single orchestration script today, outputs must be captured 
 
 ```powershell
 # Step 2
-$imgMgmt = New-AzDeployment -Name "..." -Location $location -TemplateFile "..." -TemplateParameterFile "..."
+$imgMgmt = New-AzSubscriptionDeployment -Name '<deployment-name>' -Location $location `
+  -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+  -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json'
 $galleryId   = $imgMgmt.Outputs.computeGalleryResourceId.Value
 $containerUrl = $imgMgmt.Outputs.artifactsBlobContainerUrl.Value
 $identityId  = $imgMgmt.Outputs.managedIdentityResourceId.Value
 
 # Step 3 (if not using -UpdateArtifacts)
-.\Update-ImageArtifacts.ps1 -StorageAccountResourceId $imgMgmt.Outputs.artifactsStorageAccountResourceId.Value
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId $imgMgmt.Outputs.artifactsStorageAccountResourceId.Value
 
 # Step 4 — pre-populate these values in your imageBuild parameter file, or pass inline
 ```
@@ -535,13 +537,13 @@ per-pool release sequencing is required.
 
 ```powershell
 # Step 3 — refresh artifacts (skip if no software changes this cycle)
-.\Update-ImageArtifacts.ps1 `
+.\deployments\Update-ImageArtifacts.ps1 `
     -StorageAccountResourceId $artifactsStorageAccountResourceId
 
 # Step 4 — build new image
-.\Invoke-ImageBuilds.ps1 `
+.\deployments\Invoke-ImageBuilds.ps1 `
     -Location $location `
-    -ParameterFilePrefixes @('win11-m365')
+    -ParameterFilePrefixes @('<image-build-prefix>')
 
 # Step 5 is NOT required — Session Host Replacer picks up the new gallery version automatically.
 # Monitor replacement progress via the Azure Monitor Workbook deployed with the add-on.

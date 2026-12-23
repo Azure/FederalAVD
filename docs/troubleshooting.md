@@ -262,10 +262,10 @@ Recover or purge the soft-deleted vault before redeploying:
 Get-AzKeyVault -InRemovedState
 
 # Option 1: Recover the vault (restores it to the original resource group)
-Undo-AzKeyVaultRemoval -VaultName 'kv-avd-abc123-va' -ResourceGroupName 'rg-avd-operations-va' -Location 'usgovvirginia'
+Undo-AzKeyVaultRemoval -VaultName '<key-vault-name>' -ResourceGroupName '<resource-group-name>' -Location '<region>'
 
 # Option 2: Purge the vault permanently (irreversible — use only if recovery is not needed)
-Remove-AzKeyVault -VaultName 'kv-avd-abc123-va' -InRemovedState -Location 'usgovvirginia' -Force
+Remove-AzKeyVault -VaultName '<key-vault-name>' -InRemovedState -Location '<region>' -Force
 ```
 
 > **Note:** Purging a Key Vault is irreversible. All keys, secrets, and certificates in the vault are permanently deleted. Only purge if you are certain the vault contents are no longer needed.
@@ -558,20 +558,20 @@ Remove the Run Command resources before redeploying. The VM does not need to be 
 
 ```powershell
 # List all run commands on a VM
-Get-AzVMRunCommand -ResourceGroupName 'rg-avd-sessionhosts' -VMName 'avd-vm-01'
+Get-AzVMRunCommand -ResourceGroupName '<session-host-resource-group>' -VMName '<vm-name>'
 
 # Remove a specific run command by name
-Remove-AzVMRunCommand -ResourceGroupName 'rg-avd-sessionhosts' -VMName 'avd-vm-01' -RunCommandName 'DoD-STIGs-202604'
+Remove-AzVMRunCommand -ResourceGroupName '<session-host-resource-group>' -VMName '<vm-name>' -RunCommandName '<run-command-name>'
 
 # Remove ALL run commands from a single VM
-Get-AzVMRunCommand -ResourceGroupName 'rg-avd-sessionhosts' -VMName 'avd-vm-01' |
+Get-AzVMRunCommand -ResourceGroupName '<session-host-resource-group>' -VMName '<vm-name>' |
     ForEach-Object {
-        Remove-AzVMRunCommand -ResourceGroupName 'rg-avd-sessionhosts' -VMName 'avd-vm-01' -RunCommandName $_.Name
+        Remove-AzVMRunCommand -ResourceGroupName '<session-host-resource-group>' -VMName '<vm-name>' -RunCommandName $_.Name
     }
 
 # Remove all run commands from multiple VMs
-$resourceGroupName = 'rg-avd-sessionhosts'
-$vmNames = @('avd-vm-01', 'avd-vm-02', 'avd-vm-03')
+$resourceGroupName = '<session-host-resource-group>'
+$vmNames = @('<first-vm-name>', '<second-vm-name>', '<third-vm-name>')
 foreach ($vmName in $vmNames) {
     Get-AzVMRunCommand -ResourceGroupName $resourceGroupName -VMName $vmName |
         ForEach-Object {
@@ -584,16 +584,16 @@ foreach ($vmName in $vmNames) {
 
 ```bash
 # List all run commands on a VM
-az vm run-command list --resource-group rg-avd-sessionhosts --vm-name avd-vm-01
+az vm run-command list --resource-group '<session-host-resource-group>' --vm-name '<vm-name>'
 
 # Remove a specific run command
-az vm run-command delete --resource-group rg-avd-sessionhosts --vm-name avd-vm-01 --name DoD-STIGs-202604 --yes
+az vm run-command delete --resource-group '<session-host-resource-group>' --vm-name '<vm-name>' --name '<run-command-name>' --yes
 
 # Remove all run commands from a VM
-az vm run-command list --resource-group rg-avd-sessionhosts --vm-name avd-vm-01 \
+az vm run-command list --resource-group '<session-host-resource-group>' --vm-name '<vm-name>' \
   --query '[].name' -o tsv | \
   xargs -I{} az vm run-command delete \
-    --resource-group rg-avd-sessionhosts --vm-name avd-vm-01 --name {} --yes
+    --resource-group '<session-host-resource-group>' --vm-name '<vm-name>' --name {} --yes
 ```
 
 **Azure portal:**

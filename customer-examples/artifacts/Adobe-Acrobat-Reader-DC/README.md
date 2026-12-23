@@ -13,16 +13,16 @@ This artifact installs or removes the 64-bit Adobe Acrobat Reader DC package. Co
 Install is the default so existing image-build and session-host customizations remain compatible:
 
 ```powershell
-.\Deploy-AdobeReaderDC.ps1
-.\Deploy-AdobeReaderDC.ps1 -DeploymentType Install
+.\customer\artifacts\Adobe-Acrobat-Reader-DC\Deploy-AdobeReaderDC.ps1
+.\customer\artifacts\Adobe-Acrobat-Reader-DC\Deploy-AdobeReaderDC.ps1 -DeploymentType Install
 ```
 
 Both update modes install silently and suppress installer-initiated reboots. Automatic updates
 are disabled by default:
 
 ```powershell
-.\Deploy-AdobeReaderDC.ps1 -DeploymentType Install -DisableUpdates $true
-.\Deploy-AdobeReaderDC.ps1 -DeploymentType Install -DisableUpdates $false
+.\customer\artifacts\Adobe-Acrobat-Reader-DC\Deploy-AdobeReaderDC.ps1 -DeploymentType Install -DisableUpdates $true
+.\customer\artifacts\Adobe-Acrobat-Reader-DC\Deploy-AdobeReaderDC.ps1 -DeploymentType Install -DisableUpdates $false
 ```
 
 With `-DisableUpdates $true`, the installer receives `UPDATE_MODE=0` (manual updates) and
@@ -48,7 +48,7 @@ Official Adobe references:
 Remove the application with the same artifact entry script:
 
 ```powershell
-.\Deploy-AdobeReaderDC.ps1 -DeploymentType Uninstall
+.\customer\artifacts\Adobe-Acrobat-Reader-DC\Deploy-AdobeReaderDC.ps1 -DeploymentType Uninstall
 ```
 
 Installation runs the packaged EXE bootstrapper. Adobe's bootstrapper installs

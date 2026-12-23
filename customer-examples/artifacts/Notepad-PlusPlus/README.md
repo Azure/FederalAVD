@@ -7,8 +7,8 @@ stop installation.
 This artifact installs or removes the 64-bit Notepad++ application.
 
 ```powershell
-.\Deploy-NotepadPlusPlus.ps1 -DeploymentType Install
-.\Deploy-NotepadPlusPlus.ps1 -DeploymentType Uninstall
+.\customer\artifacts\Notepad-PlusPlus\Deploy-NotepadPlusPlus.ps1 -DeploymentType Install
+.\customer\artifacts\Notepad-PlusPlus\Deploy-NotepadPlusPlus.ps1 -DeploymentType Uninstall
 ```
 
 Install is the default and runs the staged EXE with `/S /noUpdater`. Removal runs

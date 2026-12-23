@@ -82,19 +82,19 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 ### Basic Usage (Default Settings)
 
 ```powershell
-.\Configure-WindowsUpdatePolicy.ps1
+.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1
 ```
 
 ### Disable Automatic Updates Through Policy
 
 ```powershell
-.\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
+.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
 ```
 
 ### Defer Updates 7 Days, Install on Sunday at 3 AM
 
 ```powershell
-.\Configure-WindowsUpdatePolicy.ps1 `
+.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 `
     -DeferQualityUpdatesPeriodInDays "7" `
     -ScheduledInstallDay "Sunday" `
     -ScheduledInstallTime "3"
@@ -103,7 +103,7 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 ### Maintenance Window Configuration
 
 ```powershell
-.\Configure-WindowsUpdatePolicy.ps1 `
+.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 `
     -DeferQualityUpdatesPeriodInDays "14" `
     -ScheduledInstallDay "Saturday" `
     -ScheduledInstallTime "2"
@@ -112,7 +112,7 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 ### Image-Based Deployment
 
 ```powershell
-.\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
+.\customer\artifacts\Configure-WindowsUpdatePolicy\Configure-WindowsUpdatePolicy.ps1 -DisableUpdates
 ```
 
 ## What the Script Does

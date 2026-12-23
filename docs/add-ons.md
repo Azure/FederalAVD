@@ -42,7 +42,7 @@ parameters only when the Template Spec UI is unavailable.
 
 ```powershell
 .\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
+  -ResourceGroupName '<operations-resource-group>' `
   -Location 'eastus2' `
   -createSharedServices $false `
   -createNetwork $false `

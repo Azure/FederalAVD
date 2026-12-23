@@ -458,7 +458,7 @@ approved public IPs to reach Storage. Merge it into the exported parameters befo
   "keyVaultPrivateEndpoint": { "value": true },
   "backupPrivateEndpoint": { "value": false },
   "keyVaultPrivateEndpointSubnetResourceId": {
-    "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/vault/subnets/endpoints"
+    "value": "<key-vault-private-endpoint-subnet-resource-id>"
   }
 }
 ```
@@ -822,14 +822,16 @@ existing subnets are never changed.
 For example, authorize service endpoints without public IP rules:
 
 ```json
+{
 "storagePublicNetworkAccess": { "value": "EnabledWithRestrictions" },
 "storagePrivateEndpoint": { "value": false },
 "storagePermittedIPs": { "value": [] },
 "storageServiceEndpointSubnetResourceIds": {
   "value": [
-    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/hosts",
-    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-operations/subnets/functions"
+    "<hosts-subnet-resource-id>",
+    "<function-app-subnet-resource-id>"
   ]
+}
 }
 ```
 

@@ -73,7 +73,7 @@ Vault secret. They do not have to identify the same UAMI.
       {
         "name": "Configure-LocalServiceAccount",
         "blobNameOrUri": "Configure-LocalServiceAccount.zip",
-        "arguments": "-AccountName svc-scanner -KeyVaultUri https://kv-security.vault.azure.net/ -SecretName scanner-password -UserAssignedIdentityClientId <key-vault-access-uami-client-id> -LocalGroups @('Administrators')",
+        "arguments": "-AccountName <local-account-name> -KeyVaultUri <key-vault-uri> -SecretName <secret-name> -UserAssignedIdentityClientId <key-vault-access-uami-client-id> -LocalGroups @('Administrators')",
         "successExitCodes": "0"
       }
     ]

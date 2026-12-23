@@ -130,14 +130,14 @@ cannot be selected for Service Health alerts.
 
 ```powershell
 New-AzActionGroup `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
-  -Name 'ag-avd-alerts-global' `
+  -ResourceGroupName '<operations-resource-group>' `
+  -Name '<action-group-name>' `
   -Location 'global' `
   -ShortName 'avdalerts' `
   -EmailReceiver @(
     New-AzActionGroupEmailReceiverObject `
-      -Name 'AVD Ops Team' `
-      -EmailAddress 'avd-ops@contoso.com'
+      -Name '<receiver-name>' `
+      -EmailAddress '<receiver-email>'
   )
 ```
 
@@ -145,17 +145,18 @@ New-AzActionGroup `
 
 ```bash
 az monitor action-group create \
-  --resource-group rg-avd-operations-p-eus2 \
-  --name ag-avd-alerts-global \
+  --resource-group '<operations-resource-group>' \
+  --name '<action-group-name>' \
   --location global \
   --short-name avdalerts \
-  --action email avd-ops-email avd-ops@contoso.com
+  --action email '<receiver-name>' '<receiver-email>'
 ```
 
 > **Tip:** If your deployment form shows no action groups in the dropdown, it is filtering for
 > `global`-location groups only. Verify your action group's location with:
+>
 > ```powershell
-> (Get-AzActionGroup -ResourceGroupName '{rg}' -Name '{ag}').Location  # expected: global
+> (Get-AzActionGroup -ResourceGroupName '<resource-group>' -Name '<action-group-name>').Location  # expected: global
 > ```
 
 ---
@@ -166,7 +167,7 @@ az monitor action-group create \
 
 ```powershell
 .\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
+  -ResourceGroupName '<operations-resource-group>' `
   -Location 'eastus2' `
   -createSharedServices $false `
   -createNetwork $false `
@@ -193,15 +194,15 @@ deployments.
 ```powershell
 New-AzSubscriptionDeployment `
   -Location 'eastus2' `
-  -TemplateFile '.\main.json' `
-  -resourceGroupName 'rg-avd-monitoring-p-eus2' `
+  -TemplateFile '.\deployments\add-ons\avdAlerts\main.json' `
+  -resourceGroupName '<monitoring-resource-group>' `
   -createResourceGroup $true `
-  -logAnalyticsWorkspaceResourceId '/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.OperationalInsights/workspaces/{ws}' `
-  -actionGroupResourceId '/subscriptions/{sub}/resourceGroups/{rg}/providers/microsoft.insights/actionGroups/{ag}' `
+  -logAnalyticsWorkspaceResourceId '<log-analytics-workspace-resource-id>' `
+  -actionGroupResourceId '<action-group-resource-id>' `
   -hostPoolInfo @(
     @{
-      hostPoolResourceId = '/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.DesktopVirtualization/hostPools/{hp}'
-      vmResourceGroupId  = '/subscriptions/{sub}/resourceGroups/{vm-rg}'
+      hostPoolResourceId = '<host-pool-resource-id>'
+      vmResourceGroupId  = '<vm-resource-group-resource-id>'
       hostPoolType       = 'Pooled'
     }
   )
@@ -212,13 +213,13 @@ New-AzSubscriptionDeployment `
 ```bash
 az deployment sub create \
   --location eastus2 \
-  --template-file main.json \
+  --template-file ./deployments/add-ons/avdAlerts/main.json \
   --parameters \
-    resourceGroupName='rg-avd-monitoring-p-eus2' \
+    resourceGroupName='<monitoring-resource-group>' \
     createResourceGroup=true \
-    logAnalyticsWorkspaceResourceId='/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.OperationalInsights/workspaces/{ws}' \
-    actionGroupResourceId='/subscriptions/{sub}/resourceGroups/{rg}/providers/microsoft.insights/actionGroups/{ag}' \
-    hostPoolInfo='[{"hostPoolResourceId":"...","vmResourceGroupId":"...","hostPoolType":"Pooled"}]'
+    logAnalyticsWorkspaceResourceId='<log-analytics-workspace-resource-id>' \
+    actionGroupResourceId='<action-group-resource-id>' \
+    hostPoolInfo='[{"hostPoolResourceId":"<host-pool-resource-id>","vmResourceGroupId":"<vm-resource-group-resource-id>","hostPoolType":"Pooled"}]'
 ```
 
 ---
@@ -301,7 +302,7 @@ Automation Account → Runbooks → `AvdStorageLogData` → Edit → Publish
 **Via Cloud Shell (required when `publicNetworkAccess: false` blocks local tools):**
 
 ```powershell
-$aa = '/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Automation/automationAccounts/{name}'
+$aa = '<automation-account-resource-id>'
 Invoke-AzRestMethod -Method POST -Path ($aa + '/runbooks/AvdStorageLogData/publish?api-version=2023-11-01')
 ```
 
@@ -324,7 +325,7 @@ an account with the same name exists again, causing the new create call to confl
 To clear the cached association before redeploying with `createJobSchedules: true`:
 
 ```powershell
-$base = '/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Automation/automationAccounts/{name}'
+$base = '<automation-account-resource-id>'
 $jsId = ((Invoke-AzRestMethod -Method GET -Path ($base + '/jobSchedules?api-version=2023-11-01')).Content | ConvertFrom-Json).value[0].properties.jobScheduleId
 Invoke-AzRestMethod -Method DELETE -Path ($base + '/jobSchedules/' + $jsId + '?api-version=2023-11-01')
 ```
@@ -362,7 +363,7 @@ The Action Group must be at the **global** location. The deployment form enforce
 deploying via PowerShell/CLI, verify the action group location:
 
 ```powershell
-(Get-AzActionGroup -ResourceGroupName '{rg}' -Name '{ag}').Location
+(Get-AzActionGroup -ResourceGroupName '<resource-group>' -Name '<action-group-name>').Location
 ```
 
 Expected: `global`

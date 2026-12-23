@@ -6,8 +6,8 @@ Local Group Policy without LGPO.exe. Copy to `customer/artifacts/` before use.
 ## Parameters and States
 
 ```powershell
-Get-Help .\Configure-PointAndPrintPolicy.ps1 -Full
-.\Configure-PointAndPrintPolicy.ps1 -PointAndPrintRestrictions Enabled -ApprovedServers 'print.corp.example.com'
+Get-Help .\customer\artifacts\Configure-PointAndPrintPolicy\Configure-PointAndPrintPolicy.ps1 -Full
+.\customer\artifacts\Configure-PointAndPrintPolicy\Configure-PointAndPrintPolicy.ps1 -PointAndPrintRestrictions Enabled -ApprovedServers 'print.corp.example.com'
 ```
 
 Policy selectors accept Enabled, Disabled and NotConfigured. Omitted selectors leave their

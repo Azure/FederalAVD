@@ -116,7 +116,7 @@ The template configures FSLogix `CCDLocations` registry keys on every session ho
   "fslogixProfileStorageTier": { "value": "Premium" },
   "fslogixExistingRemoteProfileStorageAccountResourceIds": {
     "value": [
-      "/subscriptions/<sub>/resourceGroups/rg-finance-01-storage-tx/providers/Microsoft.Storage/storageAccounts/safslogixfinance01tx"
+      "<remote-profile-storage-account-resource-id>"
     ]
   }
 }
@@ -153,10 +153,10 @@ Run the imageManagement template twice — once per region. Storage accounts and
 
 ```powershell
 # Primary build region
-.\Deploy-ImageManagement.ps1 -Location usgovvirginia -ParameterFilePrefix primary
+.\deployments\Deploy-ImageManagement.ps1 -Location '<primary-region>' -ParameterFilePrefix '<primary-prefix>'
 
 # Secondary/DR region — gallery only (disable storage to save cost)
-.\Deploy-ImageManagement.ps1 -Location usgovtexas -ParameterFilePrefix secondary
+.\deployments\Deploy-ImageManagement.ps1 -Location '<secondary-region>' -ParameterFilePrefix '<secondary-prefix>'
 ```
 
 Secondary region parameter file:
@@ -303,7 +303,6 @@ If no session hosts are pre-deployed, use **`deployments/add-ons/sessionHosts/`*
 
 ```powershell
 # From the repo root — deploy session hosts into the secondary host pool
-cd deployments/add-ons/sessionHosts
 
 # Edit or create a parameter file targeting the secondary region:
 #   - hostPoolResourceId: resource ID of the secondary host pool
@@ -312,9 +311,9 @@ cd deployments/add-ons/sessionHosts
 #   - subnet: secondary region subnet resource ID
 
 New-AzResourceGroupDeployment `
-  -ResourceGroupName <secondary hosts resource group> `
-  -TemplateFile sessionHosts.bicep `
-  -TemplateParameterFile parameters/sessionHosts.<env>.json
+  -ResourceGroupName '<secondary-hosts-resource-group>' `
+  -TemplateFile '.\deployments\add-ons\sessionHosts\main.json' `
+  -TemplateParameterFile '.\customer\parameters\<session-host-parameters>.json'
 ```
 
 Alternatively, trigger a **Session Host Replacer** run in the secondary region if it was pre-configured there. Session Host Replacer will deploy the configured number of hosts from the `latest` version in the secondary gallery automatically.

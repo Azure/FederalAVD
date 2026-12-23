@@ -31,7 +31,7 @@ The FSLogix Storage Quota Manager is a timer-triggered PowerShell Function App t
 
 ```powershell
 .\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
+  -ResourceGroupName '<operations-resource-group>' `
   -Location 'eastus2' `
   -createSharedServices $false `
   -createNetwork $false `

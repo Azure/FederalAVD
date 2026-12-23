@@ -108,19 +108,19 @@ runs Sysprep, so no separate AIB finalizer customizer is required.
 ### Basic Usage
 
 ```powershell
-.\Apply-STIGsAVD.ps1
+.\customer\artifacts\DoD-STIGs\Apply-STIGsAVD.ps1
 ```
 
 ### With Application Search
 
 ```powershell
-.\Apply-STIGsAVD.ps1 -SearchForApplications
+.\customer\artifacts\DoD-STIGs\Apply-STIGsAVD.ps1 -SearchForApplications
 ```
 
 ### Custom Application List
 
 ```powershell
-.\Apply-STIGsAVD.ps1 -ApplicationsToSTIG @('Google Chrome', 'Mozilla Firefox')
+.\customer\artifacts\DoD-STIGs\Apply-STIGsAVD.ps1 -ApplicationsToSTIG @('Google Chrome', 'Mozilla Firefox')
 ```
 
 When passing the same parameter through an image-build or session-host customization, keep the
@@ -134,7 +134,7 @@ converts it to a string array before splatting the parameters into this script:
 ### Allow Local User RDS Logon
 
 ```powershell
-.\Apply-STIGsAVD.ps1 -AllowLocalUserRemoteInteractiveLogon
+.\customer\artifacts\DoD-STIGs\Apply-STIGsAVD.ps1 -AllowLocalUserRemoteInteractiveLogon
 ```
 
 ### Packer Image Build
@@ -309,7 +309,7 @@ same directory as the script.
 ### Run Script
 
 ```powershell
-.\Apply-STIGsAVD.ps1
+.\customer\artifacts\DoD-STIGs\Apply-STIGsAVD.ps1
 ```
 
 ## Logging

@@ -24,13 +24,13 @@ This PowerShell script automates the installation of DoD InstallRoot certificate
 ### Basic Usage
 
 ```powershell
-.\Deploy-InstallRoot.ps1
+.\customer\artifacts\DoD-InstallRoot\Deploy-InstallRoot.ps1
 ```
 
 ### Uninstall
 
 ```powershell
-.\Deploy-InstallRoot.ps1 -DeploymentType Uninstall
+.\customer\artifacts\DoD-InstallRoot\Deploy-InstallRoot.ps1 -DeploymentType Uninstall
 ```
 
 ## What the Script Does
@@ -271,7 +271,7 @@ For an air-gapped environment:
 3. **Run Script:**
 
    ```powershell
-   .\Deploy-InstallRoot.ps1
+   .\customer\artifacts\DoD-InstallRoot\Deploy-InstallRoot.ps1
    ```
 
 ## CAC Authentication

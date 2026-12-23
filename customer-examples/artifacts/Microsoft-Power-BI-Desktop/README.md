@@ -7,8 +7,8 @@ stop installation.
 This artifact installs or removes Microsoft Power BI Desktop x64.
 
 ```powershell
-.\Deploy-PowerBIDesktop.ps1 -DeploymentType Install
-.\Deploy-PowerBIDesktop.ps1 -DeploymentType Uninstall
+.\customer\artifacts\Microsoft-Power-BI-Desktop\Deploy-PowerBIDesktop.ps1 -DeploymentType Install
+.\customer\artifacts\Microsoft-Power-BI-Desktop\Deploy-PowerBIDesktop.ps1 -DeploymentType Uninstall
 ```
 
 Install is the default and runs the staged EXE silently. Removal finds a

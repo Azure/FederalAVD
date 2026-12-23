@@ -43,7 +43,7 @@ The AVD Alerts Add-On deploys 42 Azure Monitor alert rules for Azure Virtual Des
 
 ```powershell
 .\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
+  -ResourceGroupName '<operations-resource-group>' `
   -Location 'eastus2' `
   -createSharedServices $false `
   -createNetwork $false `
@@ -69,10 +69,10 @@ deployments.
 New-AzSubscriptionDeployment `
   -Location 'eastus2' `
   -TemplateFile '.\deployments\add-ons\avdAlerts\main.json' `
-  -resourceGroupName 'rg-avd-operations-p-eus2' `
-  -logAnalyticsWorkspaceResourceId '/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.OperationalInsights/workspaces/{workspace}' `
-  -actionGroupResourceId '/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.Insights/actionGroups/{ag-name}' `
-  -hostPoolInfo @(@{hostPoolResourceId='/subscriptions/...'; vmResourceGroupId='/subscriptions/...'; hostPoolType='Pooled'})
+  -resourceGroupName '<operations-resource-group>' `
+  -logAnalyticsWorkspaceResourceId '<log-analytics-workspace-resource-id>' `
+  -actionGroupResourceId '<action-group-resource-id>' `
+  -hostPoolInfo @(@{hostPoolResourceId='<host-pool-resource-id>'; vmResourceGroupId='<vm-resource-group-resource-id>'; hostPoolType='Pooled'})
 ```
 
 ## Zero Trust Alignment

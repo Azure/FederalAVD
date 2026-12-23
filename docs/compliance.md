@@ -219,7 +219,7 @@ supported CMK mode rather than the double-encryption example.
 
 ```json
 {
-  "dedicatedHostGroupResourceId": { "value": "/subscriptions/.../dedicatedHostGroups/dhg-avd-prod" },
+  "dedicatedHostGroupResourceId": { "value": "<dedicated-host-group-resource-id>" },
   "keyManagementDisks": { "value": "PlatformManagedAndCustomerManagedHSM" },
   "keyManagementStorage": { "value": "CustomerManagedHSM" },
   "keyManagementRecoveryServicesVault": { "value": "CustomerManagedHSM" },
@@ -227,8 +227,8 @@ supported CMK mode rather than the double-encryption example.
   "keyVaultPublicNetworkAccess": { "value": "Disabled" },
   "backupPublicNetworkAccess": { "value": "Disabled" },
   "deployPrivateEndpoints": { "value": true },
-  "operationsPrivateEndpointSubnetResourceId": { "value": "/subscriptions/.../virtualNetworks/vnet-avd/subnets/pe-paas" },
-  "hostPoolResourcesPrivateEndpointSubnetResourceId": { "value": "/subscriptions/.../virtualNetworks/vnet-avd/subnets/pe-paas" },
+  "operationsPrivateEndpointSubnetResourceId": { "value": "<operations-private-endpoint-subnet-resource-id>" },
+  "hostPoolResourcesPrivateEndpointSubnetResourceId": { "value": "<host-pool-private-endpoint-subnet-resource-id>" },
   "recoveryServicesVaultStorageRedundancy": { "value": "GeoRedundant" },
   "fslogixProfileStorageRedundancy": { "value": "ZoneRedundant" },
   "recoveryServices": { "value": true }
@@ -628,8 +628,7 @@ Copy-Item -Path "customer-examples\artifacts\DoD-STIGs" `
 `Update-ImageArtifacts.ps1` packages `customer/artifacts/DoD-STIGs/` as `DoD-STIGs.zip` and uploads it to the artifacts storage account. It also downloads the STIG GPO package from the URL in `downloads.json` into the artifact folder before packaging. See [Artifacts Guide](artifacts-guide.md) and [Update-ImageArtifacts.ps1 guide](update-image-artifacts.md) for full instructions.
 
 ```powershell
-cd C:\repos\FederalAVD\deployments
-.\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
 ```
 
 > **Keep the STIG GPO package URL current.** The `DoDSTIGGPOPackage` entry in `customer/parameters/imageManagement/downloads.json` contains a direct link to the quarterly STIG GPO release from DISA — for example:

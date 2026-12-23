@@ -21,7 +21,7 @@ None - This script runs with default settings.
 ### Basic Usage
 
 ```powershell
-.\Install-FSLogix.ps1
+.\customer\artifacts\Microsoft-FSLogix\Install-FSLogix.ps1
 ```
 
 ## What the Script Does
@@ -194,7 +194,7 @@ To use this script in air-gapped environments:
 3. **Run Script:**
 
    ```powershell
-   .\Install-FSLogix.ps1
+   .\customer\artifacts\Microsoft-FSLogix\Install-FSLogix.ps1
    ```
 
 ## Troubleshooting

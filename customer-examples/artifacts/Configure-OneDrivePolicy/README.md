@@ -141,21 +141,21 @@ Unregister-ScheduledTask -TaskName 'PersonalOneDriveFolderCleanup' -TaskPath '\'
 ### Basic Usage
 
 ```powershell
-.\Configure-OneDrivePolicy.ps1 -TenantId "12345678-1234-1234-1234-123456789012"
+.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 -TenantId "<tenant-id>"
 ```
 
 ### With Variable
 
 ```powershell
-$tenantId = "12345678-1234-1234-1234-123456789012"
-.\Configure-OneDrivePolicy.ps1 -TenantId $tenantId
+$tenantId = "<tenant-id>"
+.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 -TenantId $tenantId
 ```
 
 ### Custom Free-Space Thresholds
 
 ```powershell
-.\Configure-OneDrivePolicy.ps1 `
-    -TenantId "12345678-1234-1234-1234-123456789012" `
+.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 `
+    -TenantId "<tenant-id>" `
     -WarningMinDiskSpaceLimitInMB 15360 `
     -MinDiskSpaceLimitInMB 10240
 ```
@@ -163,8 +163,8 @@ $tenantId = "12345678-1234-1234-1234-123456789012"
 ### Allow an Additional Business Tenant
 
 ```powershell
-.\Configure-OneDrivePolicy.ps1 `
-    -TenantId "12345678-1234-1234-1234-123456789012" `
+.\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 `
+    -TenantId "<tenant-id>" `
     -AdditionalAllowedTenantIds "87654321-4321-4321-4321-210987654321"
 ```
 
@@ -468,7 +468,7 @@ To use this script in air-gapped environments:
 2. **Run Script:**
 
    ```powershell
-    .\Configure-OneDrivePolicy.ps1 -TenantId "your-tenant-id"
+    .\customer\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1 -TenantId "your-tenant-id"
    ```
 
 ## Troubleshooting

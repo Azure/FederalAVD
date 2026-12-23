@@ -149,16 +149,14 @@ It downloads the packages with `winget`, keeps the best x64-compatible package v
 removes Arm dependencies, deduplicates shared framework packages, and creates one zip for transfer:
 
 ```powershell
-cd C:\repos\FederalAVD\customer-examples\artifacts\BuiltIn-UWP-Apps\_build
-
-.\Build-BuiltinUwpApps.ps1 `
+.\customer-examples\artifacts\BuiltIn-UWP-Apps\_build\Build-BuiltinUwpApps.ps1 `
     -OutputPath 'C:\AirGapTransfer\BuiltIn-UWP-Apps.zip'
 ```
 
 Pass `-AppStoreIds` to build a subset instead:
 
 ```powershell
-.\Build-BuiltinUwpApps.ps1 `
+.\customer-examples\artifacts\BuiltIn-UWP-Apps\_build\Build-BuiltinUwpApps.ps1 `
     -AppStoreIds @(
         '9WZDNCRFHVN5', # Calculator
         '9PCFS5B6T72H', # Paint
@@ -172,7 +170,7 @@ the app folder name, which is still compatible with the installer. Override a fo
 needed:
 
 ```powershell
-.\Build-BuiltinUwpApps.ps1 `
+.\customer-examples\artifacts\BuiltIn-UWP-Apps\_build\Build-BuiltinUwpApps.ps1 `
     -AppStoreIds @('9WZDNCRFHVN5') `
     -AppFolderNames @{ '9WZDNCRFHVN5' = 'Calculator' } `
     -OutputPath 'C:\AirGapTransfer'
@@ -191,9 +189,7 @@ disabled.
 To create `BuiltIn-UWP-Apps.zip` locally without an Azure subscription or storage account:
 
 ```powershell
-cd C:\repos\FederalAVD\deployments
-
-.\Update-ImageArtifacts.ps1 `
+.\deployments\Update-ImageArtifacts.ps1 `
     -PackageOnly `
     -OutputPath "C:\AirGapTransfer"
 ```
@@ -205,9 +201,7 @@ recommended workflow when preparing the zip for transfer to an air-gapped networ
 To package and upload directly to an existing artifacts storage account instead:
 
 ```powershell
-cd C:\repos\FederalAVD\deployments
-
-.\Update-ImageArtifacts.ps1 `
+.\deployments\Update-ImageArtifacts.ps1 `
     -StorageAccountName "<your-storage-account>" `
     -ResourceGroupName "<your-resource-group>"
 ```
@@ -240,8 +234,8 @@ To intentionally provision staged apps that are missing from the image, opt in:
 For direct execution from a copied, populated customer artifact folder:
 
 ```powershell
-.\Install-BuiltinUwpApps.ps1                 # Upgrade existing provisioned apps only
-.\Install-BuiltinUwpApps.ps1 -InstallMissing # Also add missing staged apps
+.\customer\artifacts\BuiltIn-UWP-Apps\Install-BuiltinUwpApps.ps1                 # Upgrade existing provisioned apps only
+.\customer\artifacts\BuiltIn-UWP-Apps\Install-BuiltinUwpApps.ps1 -InstallMissing # Also add missing staged apps
 ```
 
 This changes the previous install-or-update default. Existing prebuilt ZIPs keep their embedded

@@ -200,7 +200,7 @@ msiexec.exe /x ".\package\application.msi" /quiet /qn /norestart
 Remove by a known MSI ProductCode when it is stable for that release:
 
 ```text
-msiexec.exe /x "{00000000-0000-0000-0000-000000000000}" /quiet /qn /norestart
+msiexec.exe /x "<msi-product-code-with-braces>" /quiet /qn /norestart
 ```
 
 ProductCodes can change between MSI releases. Use the code for the packaged release, or use an

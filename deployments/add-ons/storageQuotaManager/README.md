@@ -54,7 +54,7 @@ From the repository root, publish the add-on Template Specs:
 
 ```powershell
 .\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName 'rg-avd-operations-p-eus2' `
+  -ResourceGroupName '<operations-resource-group>' `
   -Location 'eastus2' `
   -createSharedServices $false `
   -createNetwork $false `
@@ -233,8 +233,8 @@ For example, the array value in an exported parameter file is:
 {
   "storageResourceGroupIds": {
     "value": [
-      "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-finance-storage",
-      "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-hr-storage"
+      "<first-storage-resource-group-resource-id>",
+      "<second-storage-resource-group-resource-id>"
     ]
   }
 }

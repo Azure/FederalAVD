@@ -145,7 +145,7 @@ is the repeatable alternative after a working parameter file has been exported, 
 the Template Spec UI is unavailable:
 
 ```powershell
-.\Deploy-ImageManagement.ps1 `
+.\deployments\Deploy-ImageManagement.ps1 `
   -Location 'eastus' `
   -Environment 'prod' `
   -BlobStorageAccountNetworkAccess 'PrivateEndpoint' `
@@ -672,7 +672,7 @@ hibernation, Portal rendering, quota, capacity, or successful image capture.
     "name": "westus2",
     "storageAccountType": "Standard_ZRS",
     "regionalReplicaCount": 2,
-    "diskEncryptionSetResourceId": "/subscriptions/{sub-id}/resourceGroups/{west-rg}/providers/Microsoft.Compute/diskEncryptionSets/{west-des}"
+    "diskEncryptionSetResourceId": "<regional-disk-encryption-set-resource-id>"
   },
   {
     "name": "centralus",
@@ -765,8 +765,8 @@ module imageBuild './imageBuild.bicep' = {
   name: 'imageBuild-${utcNow('yyyyMMddHHmmss')}'
   params: {
     location: 'eastus'
-    computeGalleryResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery/providers/Microsoft.Compute/galleries/gal-avd'
-    subnetResourceId: '/subscriptions/{sub}/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-image'
+    computeGalleryResourceId: '<compute-gallery-resource-id>'
+    subnetResourceId: '<subnet-resource-id>'
     
     // Marketplace image
     mpPublisher: 'MicrosoftWindowsDesktop'
@@ -783,7 +783,7 @@ module imageBuild './imageBuild.bicep' = {
     // New image definition
     imageDefinitionPublisher: 'Contoso'
     imageDefinitionOffer: 'Windows11'
-    imageDefinitionSku: 'AVD-24H2'
+    imageDefinitionSku: '<image-definition-sku>'
     imageDefinitionSecurityType: 'TrustedLaunch'
   }
 }
@@ -803,10 +803,10 @@ module imageBuild './imageBuild.bicep' = {
     deploymentPrefix: 'prod'
     
     // Prerequisites
-    computeGalleryResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery/providers/Microsoft.Compute/galleries/gal-avd-prod'
-    artifactsContainerUri: 'https://saimgassets.blob.core.usgovcloudapi.net/artifacts/'
-    userAssignedIdentityResourceId: '/subscriptions/{sub}/resourceGroups/rg-identity/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-image-builder'
-    subnetResourceId: '/subscriptions/{sub}/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-image'
+    computeGalleryResourceId: '<compute-gallery-resource-id>'
+    artifactsContainerUri: '<artifacts-container-uri>'
+    userAssignedIdentityResourceId: '<managed-identity-resource-id>'
+    subnetResourceId: '<subnet-resource-id>'
     
     // Source image
     mpPublisher: 'MicrosoftWindowsDesktop'
@@ -847,11 +847,11 @@ module imageBuild './imageBuild.bicep' = {
     
     // Logging to existing imageManagement storage account
     collectCustomizationLogs: true
-    logStorageAccountResourceId: '/subscriptions/{sub}/resourceGroups/rg-image-management/providers/Microsoft.Storage/storageAccounts/stbuildlogs'
+    logStorageAccountResourceId: '<log-storage-account-resource-id>'
     logContainerName: 'image-customization-logs'
     
     // Use existing image definition
-    imageDefinitionResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery/providers/Microsoft.Compute/galleries/gal-avd-prod/images/vmid-win11-25h2-avd'
+    imageDefinitionResourceId: '<image-definition-resource-id>'
     
     // Custom version
     imageMajorVersion: 2024
@@ -873,8 +873,8 @@ module imageBuild './imageBuild.bicep' = {
   name: 'imageBuild-${utcNow('yyyyMMddHHmmss')}'
   params: {
     location: 'eastus'
-    computeGalleryResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery-east/providers/Microsoft.Compute/galleries/gal-avd-east'
-    subnetResourceId: '/subscriptions/{sub}/resourceGroups/rg-network-east/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-image'
+    computeGalleryResourceId: '<primary-compute-gallery-resource-id>'
+    subnetResourceId: '<primary-subnet-resource-id>'
     
     // Source
     mpPublisher: 'MicrosoftWindowsDesktop'
@@ -888,7 +888,7 @@ module imageBuild './imageBuild.bicep' = {
     installTeams: true
     
     // Existing definition
-    imageDefinitionResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery-east/providers/Microsoft.Compute/galleries/gal-avd-east/images/vmid-win11-avd'
+    imageDefinitionResourceId: '<primary-image-definition-resource-id>'
     
     // Image-version defaults for the source/build region
     imageVersionDefaultReplicaCount: 3
@@ -901,7 +901,7 @@ module imageBuild './imageBuild.bicep' = {
         name: 'centralus'
         storageAccountType: 'Standard_LRS'
         regionalReplicaCount: 2
-        diskEncryptionSetResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery-central/providers/Microsoft.Compute/diskEncryptionSets/des-avd-central'
+        diskEncryptionSetResourceId: '<regional-disk-encryption-set-resource-id>'
       }
       {
         name: 'westus2'
@@ -911,8 +911,8 @@ module imageBuild './imageBuild.bicep' = {
     ]
     
     // Disaster recovery to west region
-    remoteComputeGalleryResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery-west/providers/Microsoft.Compute/galleries/gal-avd-west'
-    remoteDiskEncryptionSetResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery-west/providers/Microsoft.Compute/diskEncryptionSets/des-avd-west'
+    remoteComputeGalleryResourceId: '<remote-compute-gallery-resource-id>'
+    remoteDiskEncryptionSetResourceId: '<remote-disk-encryption-set-resource-id>'
     remoteImageVersionStorageAccountType: 'Standard_ZRS'
     remoteImageVersionDefaultReplicaCount: 2
     remoteImageVersionExcludeFromLatest: false
@@ -931,10 +931,10 @@ module imageBuild './imageBuild.bicep' = {
   name: 'imageBuild-${utcNow('yyyyMMddHHmmss')}'
   params: {
     location: 'eastus'
-    computeGalleryResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery/providers/Microsoft.Compute/galleries/gal-avd'
-    artifactsContainerUri: 'https://saimgassets.blob.core.windows.net/artifacts/'
-    userAssignedIdentityResourceId: '/subscriptions/{sub}/resourceGroups/rg-identity/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-builder'
-    subnetResourceId: '/subscriptions/{sub}/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-avd/subnets/snet-image'
+    computeGalleryResourceId: '<compute-gallery-resource-id>'
+    artifactsContainerUri: '<artifacts-container-uri>'
+    userAssignedIdentityResourceId: '<managed-identity-resource-id>'
+    subnetResourceId: '<subnet-resource-id>'
     
     // Source
     mpPublisher: 'MicrosoftWindowsDesktop'
@@ -967,7 +967,7 @@ module imageBuild './imageBuild.bicep' = {
     ]
     
     // Use existing definition
-    imageDefinitionResourceId: '/subscriptions/{sub}/resourceGroups/rg-gallery/providers/Microsoft.Compute/galleries/gal-avd/images/vmid-win11-managed'
+    imageDefinitionResourceId: '<image-definition-resource-id>'
   }
 }
 ```
@@ -988,16 +988,16 @@ Builds a Windows 11 AVD image from marketplace with Windows Updates; creates a n
     "contentVersion": "1.0.0.0",
     "parameters": {
         "computeGalleryResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.Compute/galleries/gal_avd_image_management_use2"
+            "value": "<compute-gallery-resource-id>"
         },
         "subnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            "value": "<subnet-resource-id>"
         },
         "userAssignedIdentityResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uai-avd-image-management-use2"
+            "value": "<managed-identity-resource-id>"
         },
         "artifactsContainerUri": {
-            "value": "https://saimgassetsabc123use2.blob.core.windows.net/artifacts/"
+            "value": "<artifacts-container-uri>"
         }
     }
 }
@@ -1015,16 +1015,16 @@ Builds an image with VS Code installed from the artifacts storage account.
     "contentVersion": "1.0.0.0",
     "parameters": {
         "computeGalleryResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.Compute/galleries/gal_avd_image_management_use2"
+            "value": "<compute-gallery-resource-id>"
         },
         "subnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            "value": "<subnet-resource-id>"
         },
         "userAssignedIdentityResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uai-avd-image-management-use2"
+            "value": "<managed-identity-resource-id>"
         },
         "artifactsContainerUri": {
-            "value": "https://saimgassetsabc123use2.blob.core.windows.net/artifacts/"
+            "value": "<artifacts-container-uri>"
         },
         "customizations": {
             "value": [
@@ -1043,16 +1043,16 @@ Builds an image with VS Code installed from the artifacts storage account.
     "contentVersion": "1.0.0.0",
     "parameters": {
         "computeGalleryResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.Compute/galleries/gal_avd_image_management_use2"
+            "value": "<compute-gallery-resource-id>"
         },
         "subnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            "value": "<subnet-resource-id>"
         },
         "userAssignedIdentityResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uai-avd-image-management-use2"
+            "value": "<managed-identity-resource-id>"
         },
         "artifactsContainerUri": {
-            "value": "https://saimgassetsabc123use2.blob.core.windows.net/artifacts/"
+            "value": "<artifacts-container-uri>"
         },
         "installUpdates": { "value": true },
         "updateService": { "value": "WSUS" },
@@ -1071,20 +1071,20 @@ Creates a new named image definition and replicates the image version to multipl
     "contentVersion": "1.0.0.0",
     "parameters": {
         "computeGalleryResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.Compute/galleries/gal_avd_image_management_use2"
+            "value": "<compute-gallery-resource-id>"
         },
         "subnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            "value": "<subnet-resource-id>"
         },
         "userAssignedIdentityResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uai-avd-image-management-use2"
+            "value": "<managed-identity-resource-id>"
         },
         "artifactsContainerUri": {
-            "value": "https://saimgassetsabc123use2.blob.core.windows.net/artifacts/"
+            "value": "<artifacts-container-uri>"
         },
         "imageDefinitionPublisher": { "value": "Contoso" },
         "imageDefinitionOffer": { "value": "Windows11" },
-        "imageDefinitionSku": { "value": "AVD-24H2-M365" },
+            "imageDefinitionSku": { "value": "<image-definition-sku>" },
         "installUpdates": { "value": true },
         "updateService": { "value": "MU" },
         "imageVersionTargetRegions": {
