@@ -98,6 +98,8 @@ The result is the same production-ready AVD Host Pool as Path B, with selected p
 
 FederalAVD uses **Azure Resource Manager, Bicep, PowerShell, and Azure Template Specs** to deploy and configure infrastructure.
 
+![Image-managed lifecycle: package artifacts, build the image, publish a Compute Gallery image version, replace session hosts, and run every host from the same image.](docs/images/image-managed-lifecycle.png)
+
 For most first-time deployments, the recommended approach is to publish Template Specs and use their guided Azure portal forms.
 
 ### Typical Deployment Process
