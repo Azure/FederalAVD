@@ -49,7 +49,7 @@ operator decisions.
 DeleteFirst keeps a minimum number of healthy hosts online:
 
 - **Starting point:** `minimumCapacityPercentage`, set at deployment (default 80%).
-- **With a scaling plan:** when an enabled scaling plan schedule can be evaluated, its minimum-hosts percentage is used instead. During ramp-up and peak, the higher of the configured and plan percentages applies. In the hour before ramp-up, look-ahead uses the higher percentage when the upcoming ramp-up percentage exceeds the current plan percentage.
+- **With a scaling plan:** when an enabled scaling plan schedule can be evaluated, its minimum-hosts percentage is used instead. During ramp-up and peak, and in the hour before ramp-up when ramp-up needs more capacity, the higher of the configured and plan percentages applies.
 - **Whole hosts:** for targets of at least two hosts, the percentage is rounded up to whole hosts, with a minimum of one host and a cap of one host below the target count. A one-host target keeps one host.
 
 | | SideBySide | DeleteFirst |
