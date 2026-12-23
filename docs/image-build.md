@@ -10,35 +10,13 @@ FederalAVD provisions a Windows build VM, applies selected software and optimiza
 
 ## Before you start
 
-- [ ] An Azure Compute Gallery exists; both resource-group paths need it to publish the image version.
+Deployed Image Management? You already have the gallery, artifact storage, identity and build resource group this needs. Select its outputs in the form.
+
+- [ ] If not using Image Management, provide an existing Azure Compute Gallery; see [Advanced: build without Image Management](#build-without-image-management).
 - [ ] Provide artifacts storage if selected customizations use blob-backed packages or staged built-in installers. Full artifact URIs and supported download options can avoid some blob dependencies.
 - [ ] Choose a build subnet and allow outbound `AzureResourceManager` service-tag traffic on TCP 443. No inbound management path to the build VM is required. See [Azure service tags](https://learn.microsoft.com/azure/virtual-network/service-tags-overview).
 - [ ] Confirm the deployment identity has the permissions for the selected resource-group path.
 - [ ] Review [Image hygiene](#image-hygiene), including MDE onboarding and encrypted OS disks, before using a captured image.
-
-| Resource-group path | How it works | Use when |
-| --- | --- | --- |
-| **Recommended: existing resource group (pre-staged by Image Management)** | Set `imageBuildResourceGroupId`. Image Management can create a persistent build resource group, managed identity, gallery, artifact storage, and build-log storage. | Production builds, least privilege, and repeated refreshes. |
-| **Quick: temporary resource group** | Leave `imageBuildResourceGroupId` empty. Each deployment creates a unique build resource group and initiates deletion after capture. The compute gallery remains an existing prerequisite. | A short-lived build without a pre-staged build resource group. Supply artifact storage and an authorized user-assigned identity if selected features need them. |
-
-Image Management commonly provides these image-build resources:
-
-| Resource | Purpose |
-| --- | --- |
-| Azure Compute Gallery | Stores captured image versions for distribution; required for either path. |
-| Artifacts storage account and container | Holds scripts, installers, and other build artifacts. |
-| Build-logs storage account and container | Persists customization logs when collection is enabled. |
-| Managed identity | Accesses storage and is attached to VMs on the existing-resource-group path. |
-| Image-build resource group | Persistent workspace reused between builds on the recommended path. |
-
-The Azure identity running the subscription deployment needs:
-
-| Path | Required role | Why |
-| --- | --- | --- |
-| **Quick: temporary resource group** | Owner, or Contributor plus User Access Administrator at subscription scope | Creates the temporary resource group and assigns Contributor to the orchestration VM identity. |
-| **Recommended: existing resource group** | `Microsoft.Resources/deployments/write` at subscription scope, Contributor on the build resource group, and Contributor on the gallery resource group | The template is subscription-scoped, deploys VMs to the existing group, and creates the image version in the gallery. No role assignments are created in this path. |
-
-The existing-resource-group path avoids subscription-level role-assignment rights. The supplied managed identity needs Contributor on the build resource group, Storage Blob Data Reader on artifact storage when used, and Storage Blob Data Contributor on log storage when collection is enabled. Image Management can grant these roles when corresponding resources are enabled. See [Storage Blob Data Access Fails with 403](troubleshooting.md#storage-blob-data-access-fails-with-403) for data-plane access details.
 
 ## Build with the portal form
 
@@ -258,6 +236,32 @@ az deployment sub create \
 ```
 
 ## Advanced
+
+### Build without Image Management
+
+| Resource-group path | How it works | Use when |
+| --- | --- | --- |
+| **Recommended: existing resource group (pre-staged by Image Management)** | Set `imageBuildResourceGroupId`. Image Management can create a persistent build resource group, managed identity, gallery, artifact storage, and build-log storage. | Production builds, least privilege, and repeated refreshes. |
+| **Quick: temporary resource group** | Leave `imageBuildResourceGroupId` empty. Each deployment creates a unique build resource group and initiates deletion after capture. The compute gallery remains an existing prerequisite. Supply artifact storage and an authorized user-assigned identity if selected features need them. | A short-lived build without a pre-staged build resource group. |
+
+Image Management commonly provides these image-build resources:
+
+| Resource | Purpose |
+| --- | --- |
+| Azure Compute Gallery | Stores captured image versions for distribution; required for either path. |
+| Artifacts storage account and container | Holds scripts, installers, and other build artifacts. |
+| Build-logs storage account and container | Persists customization logs when collection is enabled. |
+| Managed identity | Accesses storage and is attached to VMs on the existing-resource-group path. |
+| Image-build resource group | Persistent workspace reused between builds on the recommended path. |
+
+The Azure identity running the subscription deployment needs:
+
+| Path | Required role | Why |
+| --- | --- | --- |
+| **Quick: temporary resource group** | Owner, or Contributor plus User Access Administrator at subscription scope | Creates the temporary resource group and assigns Contributor to the orchestration VM identity. |
+| **Recommended: existing resource group** | `Microsoft.Resources/deployments/write` at subscription scope, Contributor on the build resource group, and Contributor on the gallery resource group | The template is subscription-scoped, deploys VMs to the existing group, and creates the image version in the gallery. No role assignments are created in this path. |
+
+The existing-resource-group path avoids subscription-level role-assignment rights. The supplied managed identity needs Contributor on the build resource group, Storage Blob Data Reader on artifact storage when used, and Storage Blob Data Contributor on log storage when collection is enabled. Image Management can grant these roles when corresponding resources are enabled. See [Storage Blob Data Access Fails with 403](troubleshooting.md#storage-blob-data-access-fails-with-403) for data-plane access details.
 
 ### Build architecture
 
