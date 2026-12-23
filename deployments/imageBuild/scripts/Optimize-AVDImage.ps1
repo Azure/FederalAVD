@@ -14,9 +14,7 @@
 
     Optimization profiles (-OptimizationProfile):
       None                      - No optimization; only -AirGapped takes effect.
-      NonPersistent-UpdatesOnly - Lock down update channels only (OS, M365, Teams,
-                                  OneDrive, Edge, WebView2, Store).
-      NonPersistent-Full        - Full optimization for pooled AVD host pools.
+      NonPersistent             - Full optimization for pooled AVD host pools.
       Persistent                - Full optimization minus update-channel lockdown.
 
     Air-gapped / restricted network (-AirGapped):
@@ -28,9 +26,7 @@
     The optimization profile to apply. See the .DESCRIPTION for full details.
 
       None                     - No optimization; only -AirGapped takes effect.
-      NonPersistent-UpdatesOnly - Lock down update channels only (OS, M365, Teams,
-                                 OneDrive, Edge, WebView2, Store).
-      NonPersistent-Full       - Full optimization for pooled AVD host pools.
+      NonPersistent            - Full optimization for pooled AVD host pools.
       Persistent               - Full optimization minus update-channel lockdown.
 
 .PARAMETER AirGapped
@@ -40,16 +36,12 @@
     functionality (Section 7). Applies to all profiles, including None. Default is false.
 
 .EXAMPLE
-    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent-Full
+    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent
     Full optimization for a pooled AVD image. Internet traffic not restricted.
 
 .EXAMPLE
-    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent-Full -AirGapped $true
+    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent -AirGapped $true
     Full optimization for a pooled image in an air-gapped or restricted environment.
-
-.EXAMPLE
-    .\Optimize-AVDImage.ps1 -OptimizationProfile NonPersistent-UpdatesOnly
-    Lock down update channels only. Combine with your own optimization tooling.
 
 .EXAMPLE
     .\Optimize-AVDImage.ps1 -OptimizationProfile Persistent -AirGapped $true
@@ -61,7 +53,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('None', 'NonPersistent-UpdatesOnly', 'NonPersistent-Full', 'Persistent')]
+    [ValidateSet('None', 'NonPersistent', 'Persistent')]
     [string]$OptimizationProfile,
 
     # Accepts bool or string ('true'/'false'/'1'/'0') - Azure RunCommand passes all
@@ -74,8 +66,8 @@ $ErrorActionPreference = 'Stop'
 
 $LogFile = "$env:SystemRoot\Logs\Optimize-AVDImage.log"
 $AirGappedBool = $AirGapped -in @('true', '1', 'yes')
-$RunFullOptimization = $OptimizationProfile -in @('NonPersistent-Full', 'Persistent')
-$RunNonPersistentSections = $OptimizationProfile -in @('NonPersistent-UpdatesOnly', 'NonPersistent-Full')
+$RunFullOptimization = $OptimizationProfile -in @('NonPersistent', 'Persistent')
+$RunNonPersistentSections = $OptimizationProfile -eq 'NonPersistent'
 
 # Registry.pol write queue. Entries committed by Invoke-ApplyPolicyQueue.
 $script:PolQueue = [System.Collections.Generic.List[hashtable]]@()
@@ -454,15 +446,17 @@ try {
     # -----------------------------------------------------------------------
     # PRE-STEP - Power Plan: High Performance
     # -----------------------------------------------------------------------
-    Write-Log "--- Pre-step: Power Plan ---"
-    try {
-        & powercfg.exe /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
-        Write-Log "  [OK]   Power plan set to High Performance"
+    if ($RunFullOptimization) {
+        Write-Log "--- Pre-step: Power Plan ---"
+        try {
+            & powercfg.exe /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
+            Write-Log "  [OK]   Power plan set to High Performance"
+        }
+        catch {
+            Write-Log "  [WARN] Could not set power plan via powercfg - $_"
+        }
+        Write-Log ""
     }
-    catch {
-        Write-Log "  [WARN] Could not set power plan via powercfg - $_"
-    }
-    Write-Log ""
 
     # -----------------------------------------------------------------------
     # SECTION 1 - System Services: All VDI
@@ -614,9 +608,11 @@ try {
             # Diagnostics - WDI resolution host
             @{ Path = '\Microsoft\Windows\WDI\'; Name = 'ResolutionHost' },
             # Windows Error Reporting queued reports
-            @{ Path = '\Microsoft\Windows\Windows Error Reporting\'; Name = 'QueueReporting' },
+            @{ Path = '\Microsoft\Windows\Windows Error Reporting\'; Name = 'QueueReporting' }
             # Windows Update scheduled trigger
-            @{ Path = '\Microsoft\Windows\WindowsUpdate\'; Name = 'Scheduled Start' },
+            if ($RunNonPersistentSections) {
+                @{ Path = '\Microsoft\Windows\WindowsUpdate\'; Name = 'Scheduled Start' }
+            }
             # WLAN CDSSynchronization
             @{ Path = '\Microsoft\Windows\WlanSvc\'; Name = 'CDSSync' },
             # WOF hash management
@@ -1239,7 +1235,7 @@ try {
         Write-Log "--- Section 7: Air-Gapped / Restricted Network Settings ---"
 
         # Full profiles already apply the settings in this block in Sections 5 and 8.
-        # Air-gapped-only and UpdatesOnly runs need them applied independently.
+        # Air-gapped-only runs need them applied independently.
         if (-not $RunFullOptimization) {
             # Search.admx: enable both web-result blocks and disable search highlights.
             # These policies preserve local app and file search.

@@ -34,6 +34,7 @@ Describe 'Image Build update source validation' {
         $warning = $updates | Where-Object name -eq 'microsoftUpdateWarning'
         $warning.type | Should -Be 'Microsoft.Common.InfoBox'
         $warning.options.style | Should -Be 'Warning'
+        $warning.options.text | Should -Be 'Microsoft Update requires internet access. In Azure Government Secret and Azure Government Top Secret, deployment is rejected when Install Updates uses Microsoft Update. Select WSUS and provide an approved WSUS server URL, or turn off Install Updates.'
         foreach ($enabled in @($true, $false)) {
             foreach ($service in @('MU', 'WSUS')) {
                 $steps = @{ imageCustomizations = @{ updates = @{ installUpdates = $enabled; updateService = $service } } }

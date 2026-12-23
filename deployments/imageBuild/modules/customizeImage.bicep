@@ -2,11 +2,11 @@ targetScope = 'resourceGroup'
 
 import { artifactCustomizationType, restartableArtifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
 
-// The optimization profile to apply. NonPersistent-UpdatesOnly locks down update channels only;
-// NonPersistent-Full applies full VDI optimization; Persistent applies full optimization minus
+// The optimization profile to apply. NonPersistent applies full VDI optimization;
+// Persistent applies full optimization minus
 // update-channel lockdown; None skips optimization (AirGapped still applies).
 @description('VDI optimization profile; None skips profile optimization but independent air-gapped settings can still apply.')
-@allowed(['None', 'NonPersistent-UpdatesOnly', 'NonPersistent-Full', 'Persistent'])
+@allowed(['None', 'NonPersistent', 'NonPersistent-Full', 'Persistent'])
 param vdiOptimizationProfile string
 
 // When true, applies settings for air-gapped or internet-restricted environments: disables SmartScreen
@@ -714,7 +714,7 @@ resource optimizeImage 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01
     parameters: [
       {
         name: 'OptimizationProfile'
-        value: vdiOptimizationProfile
+        value: vdiOptimizationProfile == 'NonPersistent-Full' ? 'NonPersistent' : vdiOptimizationProfile
       }
       {
         name: 'AirGapped'

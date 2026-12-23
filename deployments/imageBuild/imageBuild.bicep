@@ -113,13 +113,13 @@ param requireTeamsWebRtc bool = false
 param teamsCloudType string = 'Commercial'
 
 // Specifies the VDI optimization profile for VMs provisioned from this image.
-//   NonPersistent-UpdatesOnly - Applies nonpersistent services, tasks, policies, and
-//     prefetch settings, including changes unrelated to software updates.
-//   NonPersistent-Full - Full optimization for pooled host pools (VMs replaced on a regular
+//   NonPersistent - Full optimization for pooled host pools (VMs replaced on a regular
 //     cadence). All sections applied including update-channel lockdown.
-//   Persistent - Full-profile settings without the nonpersistent sections; the full task
-//     list still includes a Windows Update task.
-//   None - Skip optimization. Only vdiOptimizationAirGapped takes effect when None.
+//   NonPersistent-Full - Legacy alias for NonPersistent.
+//   Persistent - Full VDI tuning; leaves software update channels and Windows Update tasks
+//     intact for in-place servicing.
+//   None - Skips profile optimization. vdiOptimizationAirGapped settings apply separately
+//     when enabled.
 //
 // This replaces the former applyWindowsDesktopOptimizations + disableSoftwareUpdates parameters.
 // Ref:
@@ -127,7 +127,7 @@ param teamsCloudType string = 'Commercial'
 @description('Selects the VDI optimization profile. None skips profile optimization; independent vdiOptimizationAirGapped settings can still apply.')
 @allowed([
   'None'
-  'NonPersistent-UpdatesOnly'
+  'NonPersistent'
   'NonPersistent-Full'
   'Persistent'
 ])
@@ -234,7 +234,7 @@ param installUpdates bool = false
   'MU'
   'WSUS'
 ])
-@description('Microsoft Update requires internet access and installs no updates in Azure Government Secret or Top Secret; select WSUS with an approved server URL or disable installUpdates.')
+@description('Optional. Microsoft Update requires internet access and installs no updates in Azure Government Secret or Top Secret; select WSUS with an approved server URL or disable installUpdates.')
 param updateService string = 'MU'
 
 @description('Conditional. The WSUS Server Url if WSUS is specified. (i.e., https://wsus.corp.contoso.com:8531)')
