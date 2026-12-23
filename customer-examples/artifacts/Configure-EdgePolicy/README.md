@@ -146,6 +146,8 @@ removing the complete `ExtensionSettings` policy.
 
 ### Install MMR Extension for an Azure Commercial Image
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 $extensionSettings = '{"joeclbldhdmoijbaagobkhlpfjglcihd":{"installation_mode":"force_installed","update_url":"https://edge.microsoft.com/extensionwebstorebase/v1/crx"}}'
 .\Configure-EdgePolicy.ps1 `

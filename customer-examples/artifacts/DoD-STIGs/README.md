@@ -107,6 +107,8 @@ runs Sysprep, so no separate AIB finalizer customizer is required.
 
 ### Basic Usage
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Apply-STIGsAVD.ps1
 ```

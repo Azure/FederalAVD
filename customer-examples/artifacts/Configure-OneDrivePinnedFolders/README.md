@@ -115,8 +115,10 @@ an air-gapped OneDrive solution.
 
 Run directly on an approved elevated test host:
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\Configure-OneDrivePinnedFolders\Configure-OneDrivePinnedFolders.ps1 `
+.\Configure-OneDrivePinnedFolders.ps1 `
     -Folders @('Documents\jsignout', 'Documents\cspid', 'Shared Documents\Reports') `
     -WaitTimeoutSeconds 900 -RetryIntervalSeconds 10
 ```

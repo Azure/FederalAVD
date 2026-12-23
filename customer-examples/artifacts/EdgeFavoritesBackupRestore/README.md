@@ -168,11 +168,13 @@ Copy-Item -Recurse -Path '.\customer-examples\artifacts\EdgeFavoritesBackupResto
 
 Run on an approved elevated Windows test host:
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
-.\customer\artifacts\EdgeFavoritesBackupRestore\Deploy-EdgeFavoritesBackupRestore.ps1
+.\Deploy-EdgeFavoritesBackupRestore.ps1
 
 # Explicit per-user share; single quotes preserve expansion for the user worker.
-.\customer\artifacts\EdgeFavoritesBackupRestore\Deploy-EdgeFavoritesBackupRestore.ps1 `
+.\Deploy-EdgeFavoritesBackupRestore.ps1 `
     -BackupRoot '\\files.example.test\UserBackups\%USERNAME%' -BackupSetName 'PrimaryAVD'
 ```
 

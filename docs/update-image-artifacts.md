@@ -153,9 +153,7 @@ Download the latest sources and write generated artifact files to a low-side wor
 No Azure PowerShell login, subscription, or storage account is required:
 
 ```powershell
-cd C:\repos\FederalAVD\deployments
-
-.\Update-ImageArtifacts.ps1 `
+.\deployments\Update-ImageArtifacts.ps1 `
     -PackageOnly `
     -OutputPath "C:\FederalAVD-PackageOutput"
 ```
@@ -196,10 +194,9 @@ Download latest sources and upload — resource ID from deployment output:
 ```powershell
 Connect-AzAccount -Environment AzureUSGovernment
 Set-AzContext -Subscription "<subscription-id>"
-cd C:\repos\FederalAVD\deployments
 
-.\Update-ImageArtifacts.ps1 `
-    -StorageAccountResourceId "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-avd-image-management-usgv/providers/Microsoft.Storage/storageAccounts/saimgassetsabc123usgv"
+.\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountResourceId "<artifacts-storage-account-resource-id>"
 ```
 
 ### Standard Update (by Name + Resource Group)
@@ -207,9 +204,9 @@ cd C:\repos\FederalAVD\deployments
 Useful when you know the storage account name but don't have the full resource ID handy:
 
 ```powershell
-.\Update-ImageArtifacts.ps1 `
-    -StorageAccountName "saimgassetsabc123usgv" `
-    -ResourceGroupName "rg-avd-image-management-usgv"
+.\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountName "<artifacts-storage-account-name>" `
+    -ResourceGroupName "<image-management-resource-group>"
 ```
 
 ### Re-Package and Re-Upload Without Downloading
@@ -217,9 +214,9 @@ Useful when you know the storage account name but don't have the full resource I
 Skip the download phase and re-package the existing staged artifacts directory contents (useful when artifacts are already current or download endpoints are unreachable):
 
 ```powershell
-.\Update-ImageArtifacts.ps1 `
-    -StorageAccountName "saimgassetsabc123usgv" `
-    -ResourceGroupName "rg-avd-image-management-usgv" `
+.\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountName "<artifacts-storage-account-name>" `
+    -ResourceGroupName "<image-management-resource-group>" `
     -SkipDownloadingNewSources
 ```
 
@@ -228,8 +225,8 @@ Skip the download phase and re-package the existing staged artifacts directory c
 Delete all existing blobs first, then upload fresh:
 
 ```powershell
-.\Update-ImageArtifacts.ps1 `
-    -StorageAccountResourceId "/subscriptions/.../storageAccounts/saimgassetsabc123usgv" `
+.\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountResourceId "<artifacts-storage-account-resource-id>" `
     -DeleteExistingBlobs
 ```
 
@@ -238,9 +235,9 @@ Delete all existing blobs first, then upload fresh:
 Merge additional downloads (e.g., PowerShell 7, VS Code, LGPO) on top of the auto-detected base file by placing `downloads.json` under `customer/parameters/imageManagement/`:
 
 ```powershell
-.\Update-ImageArtifacts.ps1 `
-    -StorageAccountName "saimgassetsabc123usgv" `
-    -ResourceGroupName "rg-avd-image-management-usgv"
+.\deployments\Update-ImageArtifacts.ps1 `
+    -StorageAccountName "<artifacts-storage-account-name>" `
+    -ResourceGroupName "<image-management-resource-group>"
 ```
 
 If `customer/parameters/imageManagement/downloads.json` exists, the script merges it automatically.

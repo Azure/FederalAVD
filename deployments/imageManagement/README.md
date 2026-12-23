@@ -305,22 +305,20 @@ Use the provided `Deploy-ImageManagement.ps1` script in the `deployments\` folde
 If you keep customer overrides outside the extracted repo zip, pass `-CustomerRootPath <path>` so the script reads parameters from your external customer folder.
 
 ```powershell
-cd deployments
-
 # Basic deployment
-.\Deploy-ImageManagement.ps1 -Location usgovvirginia -ParameterFilePrefix basic
+.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>'
 
 # Use an external customer folder
-.\Deploy-ImageManagement.ps1 -Location usgovvirginia -ParameterFilePrefix basic -CustomerRootPath D:\FederalAVD\customer
+.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>' -CustomerRootPath '<customer-root-path>'
 
 # Private endpoint deployment
-.\Deploy-ImageManagement.ps1 -Location usgovvirginia -ParameterFilePrefix privateEndpoint
+.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<private-endpoint-prefix>'
 
 # Production deployment
-.\Deploy-ImageManagement.ps1 -Location usgovvirginia -ParameterFilePrefix production
+.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<production-prefix>'
 
 # Deploy infrastructure AND immediately upload artifacts in one step
-.\Deploy-ImageManagement.ps1 -Location usgovvirginia -ParameterFilePrefix basic -UpdateArtifacts
+.\deployments\Deploy-ImageManagement.ps1 -Location '<region>' -ParameterFilePrefix '<parameter-file-prefix>' -UpdateArtifacts
 ```
 
 The script prints all deployment outputs. Use `-UpdateArtifacts` to automatically invoke `Update-ImageArtifacts.ps1` immediately after deployment using the storage account resource ID from the deployment outputs — useful for first-time setup when you want everything ready in one command.
@@ -328,10 +326,10 @@ The script prints all deployment outputs. Use `-UpdateArtifacts` to automaticall
 ### PowerShell (Direct)
 
 ```powershell
-New-AzDeployment `
-  -Location 'usgovvirginia' `
-  -TemplateFile '.\imageManagement\imageManagement.json' `
-    -TemplateParameterFile '..\customer\parameters\imageManagement\basic.imageManagement.parameters.json' `
+New-AzSubscriptionDeployment `
+    -Location '<region>' `
+    -TemplateFile '.\deployments\imageManagement\imageManagement.json' `
+    -TemplateParameterFile '.\customer\parameters\imageManagement\<prefix>.imageManagement.parameters.json' `
   -Name "ImageManagement-$(Get-Date -Format 'yyyyMMddHHmmss')"
 ```
 
@@ -339,9 +337,9 @@ New-AzDeployment `
 
 ```bash
 az deployment sub create \
-  --location usgovvirginia \
-  --template-file ./imageManagement/imageManagement.json \
-    --parameters @../customer/parameters/imageManagement/basic.imageManagement.parameters.json \
+    --location '<region>' \
+    --template-file ./deployments/imageManagement/imageManagement.json \
+    --parameters @./customer/parameters/imageManagement/'<prefix>'.imageManagement.parameters.json \
   --name "ImageManagement-$(date +%Y%m%d%H%M%S)"
 ```
 
@@ -417,8 +415,7 @@ After deploying imageManagement, complete the following before running an image 
 After deployment, use the `Update-ImageArtifacts.ps1` script to download, package, and upload artifacts:
 
 ```powershell
-cd deployments
-.\Update-ImageArtifacts.ps1 `
+.\deployments\Update-ImageArtifacts.ps1 `
     -StorageAccountResourceId "<artifactsStorageAccountResourceId from deployment output>"
 ```
 
@@ -437,11 +434,11 @@ Use these resources to build custom images:
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile "..\imageBuild\imageBuild.json" `
+    -TemplateFile ".\deployments\imageBuild\imageBuild.json" `
   -computeGalleryResourceId $computeGalleryResourceId `
   -artifactsContainerUri $artifactsContainerUri `
   -userAssignedIdentityResourceId $managedIdentityResourceId `
-  -Name "avd-image-build-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -Name "<deployment-name>"
 ```
 
 > See [Image Build Guide](../../docs/image-build.md) for details
@@ -472,10 +469,10 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
         "storageNetworkAccess": { "value": "PrivateEndpoint" },
         "storagePublicNetworkAccess": { "value": "Disabled" },
         "privateEndpointSubnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
+            "value": "<private-endpoint-subnet-resource-id>"
         },
         "azureBlobPrivateDnsZoneResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
+            "value": "<blob-private-dns-zone-resource-id>"
         },
         "deployBuildLogsStorageAccount": { "value": true }
     }
@@ -493,7 +490,7 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
         "storagePublicNetworkAccess": { "value": "EnabledWithRestrictions" },
         "storageServiceEndpointSubnetResourceIds": {
             "value": [
-                "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+                "<hosts-subnet-resource-id>"
             ]
         },
         "storagePermittedIPs": { "value": ["203.0.113.0/24"] }
@@ -511,16 +508,16 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
         "storageNetworkAccess": { "value": "PrivateEndpoint" },
         "storagePublicNetworkAccess": { "value": "Disabled" },
         "privateEndpointSubnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
+            "value": "<private-endpoint-subnet-resource-id>"
         },
         "azureBlobPrivateDnsZoneResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
+            "value": "<blob-private-dns-zone-resource-id>"
         },
         "deployBuildLogsStorageAccount": { "value": true },
         "keyManagementStorageAccounts": { "value": "CustomerManaged" },
         "keyManagementGalleryImageVersions": { "value": "CustomerManaged" },
         "encryptionKeyVaultResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-operations-use2/providers/Microsoft.KeyVault/vaults/kv-avd-abc123-use2"
+            "value": "<encryption-key-vault-resource-id>"
         },
         "tags": {
             "value": {

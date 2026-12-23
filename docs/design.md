@@ -1157,7 +1157,7 @@ For an isolated standard host-pool test, sign in to the intended cloud and run:
 
 ```powershell
 $test = @{
-    ResourceGroupName = 'rg-avd-template-tests'
+    ResourceGroupName = '<template-spec-resource-group>'
     Location = '<region>'
     TemplateSpecNameSuffix = 'dedup-test'
     createHostPool = $true

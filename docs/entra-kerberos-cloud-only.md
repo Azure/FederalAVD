@@ -79,7 +79,7 @@ from the Session Host Replacer permission helper, which grants device-cleanup pe
 # Parameters
 $SubscriptionId = "<Your Subscription ID>"
 $ResourceGroupName = "<Your Resource Group Name>"
-$IdentityName = "id-avd-storage-automation"
+$IdentityName = "<managed-identity-name>"
 $Location = "<Region>"
 $Environment = "<authorized-azure-environment-name>"
 

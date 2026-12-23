@@ -6,6 +6,8 @@ stop installation.
 
 This artifact installs or removes the 64-bit Notepad++ application.
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Deploy-NotepadPlusPlus.ps1 -DeploymentType Install
 .\Deploy-NotepadPlusPlus.ps1 -DeploymentType Uninstall

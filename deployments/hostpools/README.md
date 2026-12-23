@@ -905,15 +905,15 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\hostpool.json" `
-  -TemplateParameterFile "..\..\customer\parameters\hostpools\finance.parameters.json" `
-  -identifier "finance" `
+  -TemplateFile ".\deployments\hostpools\hostpool.json" `
+  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
+  -identifier "<host-pool-identifier>" `
   -identitySolution "EntraDomainServices" `
-  -domainName "contoso.com" `
+  -domainName "<domain-name>" `
   -virtualMachineSize "Standard_D4ads_v5" `
   -virtualMachineCount 5 `
-  -subnetResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-avd-hosts" `
-  -Name "avd-hostpool-finance-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -subnetResourceId "<subnet-resource-id>" `
+  -Name "<deployment-name>"
 ```
 
 ### Example 2: Session Hosts Only (Add Capacity)
@@ -921,13 +921,13 @@ New-AzSubscriptionDeployment `
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\add-ons\sessionHosts\main.json" `
-  -existingHostPoolResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.DesktopVirtualization/hostPools/hp-finance" `
+  -TemplateFile ".\deployments\add-ons\sessionHosts\main.json" `
+  -existingHostPoolResourceId "<host-pool-resource-id>" `
   -virtualMachineCount 5 `
-  -virtualMachineNamePrefix "avd-vm-fin-" `
+  -virtualMachineNamePrefix "<session-host-prefix>" `
   -virtualMachineSize  "Standard_D4ads_v5" `
-  -subnetResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-avd-hosts" `
-  -Name "avd-add-hosts-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -subnetResourceId "<subnet-resource-id>" `
+  -Name "<deployment-name>"
 ```
 
 ### Example 3: Zero Trust with Private Endpoints
@@ -935,15 +935,15 @@ New-AzSubscriptionDeployment `
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\hostpool.json" `
-  -TemplateParameterFile "..\..\customer\parameters\hostpools\secure.parameters.json" `
+  -TemplateFile ".\deployments\hostpools\hostpool.json" `
+  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
   -storagePublicNetworkAccess 'Disabled' `
   -keyVaultPublicNetworkAccess 'Disabled' `
   -backupPublicNetworkAccess 'Disabled' `
   -deployPrivateEndpoints $true `
-  -operationsPrivateEndpointSubnetResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-endpoints" `
-  -hostPoolResourcesPrivateEndpointSubnetResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/snet-endpoints" `
-  -Name "avd-hostpool-secure-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -operationsPrivateEndpointSubnetResourceId "<private-endpoint-subnet-resource-id>" `
+  -hostPoolResourcesPrivateEndpointSubnetResourceId "<private-endpoint-subnet-resource-id>" `
+  -Name "<deployment-name>"
 ```
 
 ## Examples — Parameter Files
@@ -960,14 +960,14 @@ are references and a fallback when the Template Spec UI is unavailable.
     "contentVersion": "1.0.0.0",
     "parameters": {
         "identitySolution": { "value": "EntraId" },
-        "identifier": { "value": "dept1" },
+        "identifier": { "value": "<host-pool-identifier>" },
         "virtualMachineAdminUserName": { "value": "avdAdmin" },
         "virtualMachineAdminPassword": { "value": "<REDACTED>" },
-        "virtualMachineNamePrefix": { "value": "avd-dept1" },
+        "virtualMachineNamePrefix": { "value": "<session-host-name-prefix>" },
         "virtualMachineSize": { "value": "Standard_D4ads_v5" },
         "virtualMachineCount": { "value": 2 },
         "virtualMachineSubnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            "value": "<hosts-subnet-resource-id>"
         }
     }
 }
@@ -981,39 +981,39 @@ are references and a fallback when the Template Spec UI is unavailable.
     "contentVersion": "1.0.0.0",
     "parameters": {
         "identitySolution": { "value": "ActiveDirectoryDomainServices" },
-        "identifier": { "value": "finance" },
-        "domainName": { "value": "contoso.com" },
-        "domainJoinUserPrincipalName": { "value": "svc-avd-join@contoso.com" },
+        "identifier": { "value": "<host-pool-identifier>" },
+        "domainName": { "value": "<domain-name>" },
+        "domainJoinUserPrincipalName": { "value": "<domain-join-user-principal-name>" },
         "domainJoinUserPassword": { "value": "<REDACTED>" },
         "virtualMachineAdminUserName": { "value": "avdAdmin" },
         "virtualMachineAdminPassword": { "value": "<REDACTED>" },
-        "virtualMachineNamePrefix": { "value": "avd-fin" },
+        "virtualMachineNamePrefix": { "value": "<session-host-name-prefix>" },
         "virtualMachineSize": { "value": "Standard_D4ads_v5" },
         "virtualMachineCount": { "value": 5 },
         "virtualMachineSubnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            "value": "<hosts-subnet-resource-id>"
         },
         "storagePublicNetworkAccess": { "value": "Disabled" },
         "keyVaultPublicNetworkAccess": { "value": "Disabled" },
         "backupPublicNetworkAccess": { "value": "Disabled" },
         "deployPrivateEndpoints": { "value": true },
         "operationsPrivateEndpointSubnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
+            "value": "<private-endpoint-subnet-resource-id>"
         },
         "hostPoolResourcesPrivateEndpointSubnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/privateEndpoints"
+            "value": "<private-endpoint-subnet-resource-id>"
         },
         "azureBlobPrivateDnsZoneResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
+            "value": "<blob-private-dns-zone-resource-id>"
         },
         "azureFilesPrivateDnsZoneResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.file.core.windows.net"
+            "value": "<file-private-dns-zone-resource-id>"
         },
         "azureKeyVaultPrivateDnsZoneResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+            "value": "<key-vault-private-dns-zone-resource-id>"
         },
         "azureBackupPrivateDnsZoneResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking-use2/providers/Microsoft.Network/privateDnsZones/privatelink.<geo>.backup.windowsazure.com"
+            "value": "<backup-private-dns-zone-resource-id>"
         },
 
         "deployFSLogixStorage": { "value": true },
@@ -1030,22 +1030,22 @@ are references and a fallback when the Template Spec UI is unavailable.
     "contentVersion": "1.0.0.0",
     "parameters": {
         "identitySolution": { "value": "EntraId" },
-        "identifier": { "value": "prod" },
+        "identifier": { "value": "<host-pool-identifier>" },
         "virtualMachineAdminUserName": { "value": "avdAdmin" },
         "virtualMachineAdminPassword": { "value": "<REDACTED>" },
-        "virtualMachineNamePrefix": { "value": "avd-prod" },
+        "virtualMachineNamePrefix": { "value": "<session-host-name-prefix>" },
         "virtualMachineSize": { "value": "Standard_D4ads_v5" },
         "virtualMachineCount": { "value": 10 },
         "virtualMachineSubnetResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-networking-use2/providers/Microsoft.Network/virtualNetworks/vnet-avd-use2/subnets/hosts"
+            "value": "<hosts-subnet-resource-id>"
         },
         "customImageResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-use2/providers/Microsoft.Compute/galleries/gal_avd_use2/images/win11-24h2-avd-m365/versions/latest"
+            "value": "<gallery-image-version-resource-id>"
         },
         "keyManagementDisks": { "value": "CustomerManaged" },
         "keyManagementStorage": { "value": "CustomerManaged" },
         "encryptionKeyVaultResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-operations-use2/providers/Microsoft.KeyVault/vaults/kv-avd-abc123-use2"
+            "value": "<encryption-key-vault-resource-id>"
         },
         "deployFSLogixStorage": { "value": true },
         "enableMonitoring": { "value": true },
@@ -1059,12 +1059,12 @@ are references and a fallback when the Template Spec UI is unavailable.
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\hostpool.json" `
-  -TemplateParameterFile "..\..\customer\parameters\hostpools\graphics.parameters.json" `
-  -customImageResourceId "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/galleries/{gallery}/images/win11-graphics/versions/latest" `
+  -TemplateFile ".\deployments\hostpools\hostpool.json" `
+  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
+  -customImageResourceId "<gallery-image-version-resource-id>" `
   -virtualMachineSize "Standard_NV12ads_A10_v5" `
   -installNvidiaGpuDriver $true `
-  -Name "avd-hostpool-graphics-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -Name "<deployment-name>"
 ```
 
 ### Example 5: Azure NetApp Files for Large Deployment
@@ -1072,14 +1072,14 @@ New-AzSubscriptionDeployment `
 ```powershell
 New-AzSubscriptionDeployment `
   -Location "usgovvirginia" `
-  -TemplateFile ".\hostpool.json" `
-  -TemplateParameterFile "..\..\customer\parameters\hostpools\enterprise.parameters.json" `
+  -TemplateFile ".\deployments\hostpools\hostpool.json" `
+  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
   -storageService "AzureNetAppFiles" `
-  -netAppFilesAccountName "anf-avd-storage" `
-  -netAppFilesCapacityPoolName "pool-premium" `
+  -netAppFilesAccountName "<netapp-account-name>" `
+  -netAppFilesCapacityPoolName "<netapp-capacity-pool-name>" `
   -netAppFilesVolumeQuotaGB 4096 `
   -virtualMachineCount 100 `
-  -Name "avd-hostpool-enterprise-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -Name "<deployment-name>"
 ```
 
 ## Outputs

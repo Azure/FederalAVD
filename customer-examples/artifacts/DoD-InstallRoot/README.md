@@ -23,6 +23,8 @@ This PowerShell script automates the installation of DoD InstallRoot certificate
 
 ### Basic Usage
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Deploy-InstallRoot.ps1
 ```

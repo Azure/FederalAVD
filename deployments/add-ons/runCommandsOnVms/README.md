@@ -37,11 +37,11 @@ Run a single PowerShell script from a public URI on selected VMs. This is the si
 
 ```powershell
 New-AzResourceGroupDeployment `
-    -ResourceGroupName 'rg-avd-sessionhosts-usgv' `
-    -TemplateFile 'https://raw.githubusercontent.com/Azure/federalavd/main/deployments/add-ons/runCommandsOnVms/main.json' `
-    -vmNames @('avd-vm-01', 'avd-vm-02', 'avd-vm-03') `
-    -runCommandName 'InstallSoftware' `
-    -scriptUri 'https://raw.githubusercontent.com/contoso/scripts/main/Install-Software.ps1' `
+    -ResourceGroupName '<session-host-resource-group>' `
+    -TemplateFile '.\deployments\add-ons\runCommandsOnVms\main.json' `
+    -vmNames @('<first-vm-name>', '<second-vm-name>', '<third-vm-name>') `
+    -runCommandName '<run-command-name>' `
+    -scriptUri '<script-uri>' `
     -Verbose
 ```
 
@@ -103,13 +103,13 @@ $scripts = @(
 
 # Deploy with storage account and managed identity
 New-AzResourceGroupDeployment `
-    -ResourceGroupName 'rg-avd-sessionhosts-usgv' `
-    -TemplateFile 'https://raw.githubusercontent.com/Azure/federalavd/main/deployments/add-ons/runCommandsOnVms/main.json' `
-    -vmNames @('avd-vm-01', 'avd-vm-02', 'avd-vm-03') `
+    -ResourceGroupName '<session-host-resource-group>' `
+    -TemplateFile '.\deployments\add-ons\runCommandsOnVms\main.json' `
+    -vmNames @('<first-vm-name>', '<second-vm-name>', '<third-vm-name>') `
     -scripts $scripts `
-    -scriptsStorageAccountName 'sastorageaccountusgv' `
-    -scriptsContainerName 'scripts' `
-    -scriptsUserAssignedIdentityResourceId '/subscriptions/SUB-ID/resourceGroups/rg-identity/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uai-scripts' `
+    -scriptsStorageAccountName '<scripts-storage-account-name>' `
+    -scriptsContainerName '<scripts-container-name>' `
+    -scriptsUserAssignedIdentityResourceId '<scripts-managed-identity-resource-id>' `
     -Verbose
 ```
 
@@ -147,10 +147,10 @@ Write-Host "Windows Defender configured successfully"
 
 # Deploy with inline script content
 New-AzResourceGroupDeployment `
-    -ResourceGroupName 'rg-avd-sessionhosts-usgv' `
-    -TemplateFile 'https://raw.githubusercontent.com/Azure/federalavd/main/deployments/add-ons/runCommandsOnVms/main.json' `
-    -vmNames @('avd-vm-01', 'avd-vm-02', 'avd-vm-03') `
-    -runCommandName 'ConfigureDefender' `
+    -ResourceGroupName '<session-host-resource-group>' `
+    -TemplateFile '.\deployments\add-ons\runCommandsOnVms\main.json' `
+    -vmNames @('<first-vm-name>', '<second-vm-name>', '<third-vm-name>') `
+    -runCommandName '<run-command-name>' `
     -scriptContent $scriptContent `
     -timeoutInSeconds 300 `
     -Verbose

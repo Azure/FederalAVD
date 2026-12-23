@@ -87,19 +87,21 @@ Do not use Bicep to list secrets. Bicep should retrieve a named secret only thro
 
 ### Basic Usage
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\UseKeyVaultSecret.ps1 `
-    -VaultBaseUrl 'https://myvault.vault.usgovcloudapi.net' `
-    -SecretName "DbPassword" `
-    -UserAssignedIdentityClientId "00000000-0000-0000-0000-000000000000"
+    -VaultBaseUrl '<key-vault-uri>' `
+    -SecretName "<secret-name>" `
+    -UserAssignedIdentityClientId "<managed-identity-client-id>"
 ```
 
 ### With Variables
 
 ```powershell
-$vaultUrl = 'https://myvault.vault.azure.net'
-$secret = 'StorageKey'
-$uami = '11111111-2222-3333-4444-555555555555'
+$vaultUrl = '<key-vault-uri>'
+$secret = '<secret-name>'
+$uami = '<managed-identity-client-id>'
 
 .\UseKeyVaultSecret.ps1 -VaultBaseUrl $vaultUrl -SecretName $secret -UserAssignedIdentityClientId $uami
 ```
@@ -113,18 +115,18 @@ $scripts = @(
     @{
         name = 'UseKeyVaultSecret'
         blobNameOrUri = 'UseKeyVaultSecret.ps1'
-        arguments = '-VaultBaseUrl "https://myvault.vault.usgovcloudapi.net" -SecretName "DbPassword" -UserAssignedIdentityClientId "00000000-0000-0000-0000-000000000000"'
+        arguments = '-VaultBaseUrl "<key-vault-uri>" -SecretName "<secret-name>" -UserAssignedIdentityClientId "<managed-identity-client-id>"'
     }
 )
 
 New-AzResourceGroupDeployment `
-    -ResourceGroupName 'rg-avd-sessionhosts-usgv' `
-    -TemplateFile 'https://raw.githubusercontent.com/Azure/federalavd/main/deployments/add-ons/runCommandsOnVms/main.json' `
-    -vmNames @('avd-vm-01') `
+    -ResourceGroupName '<session-host-resource-group>' `
+    -TemplateFile '.\deployments\add-ons\runCommandsOnVms\main.json' `
+    -vmNames @('<vm-name>') `
     -scripts $scripts `
-    -scriptsStorageAccountName 'stscriptstoreusgv' `
-    -scriptsContainerName 'scripts' `
-    -scriptsUserAssignedIdentityResourceId '/subscriptions/SUB-ID/resourceGroups/rg-identity/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uai-scripts' `
+    -scriptsStorageAccountName '<scripts-storage-account-name>' `
+    -scriptsContainerName '<scripts-container-name>' `
+    -scriptsUserAssignedIdentityResourceId '<scripts-managed-identity-resource-id>' `
     -Verbose
 ```
 
@@ -215,9 +217,9 @@ $protectedParameter = @{
 }
 
 New-AzResourceGroupDeployment `
-    -ResourceGroupName 'rg-avd-sessionhosts-usgv' `
-    -TemplateFile 'https://raw.githubusercontent.com/Azure/federalavd/main/deployments/add-ons/runCommandsOnVms/main.json' `
-    -vmNames @('avd-vm-01') `
+    -ResourceGroupName '<session-host-resource-group>' `
+    -TemplateFile '.\deployments\add-ons\runCommandsOnVms\main.json' `
+    -vmNames @('<vm-name>') `
     -runCommandName 'UseProtectedSecret' `
     -scriptContent $scriptContent `
     -protectedParameter $protectedParameter `

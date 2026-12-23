@@ -2,6 +2,8 @@
 
 Run the artifact elevated or as SYSTEM during image customization:
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Restrict-SystemDriveRoot.ps1
 ```

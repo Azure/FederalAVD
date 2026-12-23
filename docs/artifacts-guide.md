@@ -1455,10 +1455,10 @@ Edit your image build parameters file:
 ```json
 {
   "artifactsContainerUri": {
-    "value": "https://staccount.blob.core.usgovcloudapi.net/artifacts/"
+   "value": "<artifacts-container-uri>"
   },
   "artifactsUserAssignedIdentityResourceId": {
-    "value": "/subscriptions/.../userAssignedIdentities/uami-artifacts"
+   "value": "<artifacts-managed-identity-resource-id>"
   },
   "customizations": {
     "value": [
@@ -1500,7 +1500,7 @@ Edit your image build parameters file:
 #### Step 3: Deploy Image Build
 
 ```powershell
-New-AzDeployment `
+New-AzSubscriptionDeployment `
     -Location "East US 2" `
     -TemplateFile ".\deployments\imageBuild\imageBuild.json" `
    -TemplateParameterFile ".\customer\parameters\imageBuild\production.imageBuild.parameters.json"
@@ -1516,13 +1516,13 @@ Same as image build - artifacts must be uploaded to blob storage.
 
 Edit your host pool parameters file:
 
-```json
+```jsonc
 {
   "artifactsContainerUri": {
-    "value": "https://staccount.blob.core.usgovcloudapi.net/artifacts/"
+      "value": "<artifacts-container-uri>"
   },
   "artifactsUserAssignedIdentityResourceId": {
-    "value": "/subscriptions/.../userAssignedIdentities/uami-artifacts"
+      "value": "<artifacts-managed-identity-resource-id>"
   },
   "sessionHostCustomizations": {
     "value": [
@@ -1531,7 +1531,7 @@ Edit your host pool parameters file:
       // Add -RemoteAppShell Enabled for RemoteApp (not full-desktop) host pools.
       "name": "Configure-OneDrivePolicy",
       "blobNameOrUri": "Configure-OneDrivePolicy.zip",
-      "arguments": "-TenantId 12345678-1234-1234-1234-123456789012 -WarningMinDiskSpaceLimitInMB 10240 -MinDiskSpaceLimitInMB 5120"
+      "arguments": "-TenantId <tenant-id> -WarningMinDiskSpaceLimitInMB 10240 -MinDiskSpaceLimitInMB 5120"
       },
       {
       // Specify only the policies to manage. Use -RemoteAppShell Enabled for RemoteApp pools.
@@ -1564,7 +1564,7 @@ Edit your host pool parameters file:
 #### Step 3: Deploy Host Pool
 
 ```powershell
-New-AzDeployment `
+New-AzSubscriptionDeployment `
     -Location "East US 2" `
     -TemplateFile ".\deployments\hostpools\hostpool.json" `
    -TemplateParameterFile ".\customer\parameters\hostpools\production.hostpool.parameters.json"
@@ -1817,9 +1817,9 @@ New-AzDeployment `
 
 ```powershell
 # Check what's currently deployed
-$StorageAccount = "staccount"
-$Container = "artifacts"
-$Context = (Get-AzStorageAccount -ResourceGroupName "rg-name" -Name $StorageAccount).Context
+$StorageAccount = "<storage-account-name>"
+$Container = "<container-name>"
+$Context = (Get-AzStorageAccount -ResourceGroupName "<resource-group-name>" -Name $StorageAccount).Context
 
 Get-AzStorageBlob -Container $Container -Context $Context | 
     Select-Object Name, LastModified, Length |

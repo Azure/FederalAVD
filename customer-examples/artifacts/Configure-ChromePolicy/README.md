@@ -131,6 +131,8 @@ three extension-specific values while leaving `ExtensionSettings` intact.
 
 ### Install MMR Extension for an Azure Commercial Image
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 $extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"force_installed","update_url":"https://clients2.google.com/service/update2/crx"}}'
 .\Configure-ChromePolicy.ps1 `

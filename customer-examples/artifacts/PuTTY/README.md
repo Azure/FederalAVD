@@ -7,6 +7,8 @@ stop installation.
 This artifact installs or removes the PuTTY x64 MSI. Copy it to `customer/artifacts/PuTTY` before
 packaging.
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Deploy-PuTTY.ps1 -DeploymentType Install
 .\Deploy-PuTTY.ps1 -DeploymentType Uninstall

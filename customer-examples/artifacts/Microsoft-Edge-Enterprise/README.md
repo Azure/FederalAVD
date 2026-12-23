@@ -45,7 +45,7 @@ Add the following entry to `customer/parameters/imageManagement/downloads.json`:
 Then run:
 
 ```powershell
-.\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
 ```
 
 `Update-ImageArtifacts.ps1` calls the Edge Updates API, resolves the latest Stable x64 MSI URL,
@@ -77,7 +77,7 @@ and uploads it to your artifacts storage account alongside the script.
 3. Transfer the folder to the air-gapped network, then upload to blob storage:
 
    ```powershell
-   .\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+   .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
    ```
 
    The script auto-detects the environment and selects the correct base downloads file. Add

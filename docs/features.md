@@ -493,18 +493,18 @@ Define security groups that control access to FSLogix storage:
 ```bicep
 fslogixUserGroups = [
   {
-    name: 'AVD-Users-Group1'     // Group name (AD or Entra)
+    name: '<first-user-group-name>' // Group name (AD or Entra)
     id: '<guid>'                 // Entra Object Id
   }
   {
-    name: 'AVD-Users-Group2'
+    name: '<second-user-group-name>'
     id: '<guid>'
   }
 ]
 
 fslogixAdminGroups = [
   {
-    name: 'AVD-Admins'
+    name: '<admin-group-name>'
     id: '<guid>'
   }
 ]
@@ -927,14 +927,14 @@ Configure FSLogix to use storage accounts in multiple Azure regions, providing g
 **Region 1 (Primary) - USGov Virginia:**
 
 ```bicep
-identifier = 'finance'
+identifier = '<host-pool-identifier>'
 availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
 fslogixStorageService = 'AzureFiles'
 fslogixProfileStorageTier = 'Premium'
 fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference primary region storage
-  '/subscriptions/.../resourceGroups/rg-finance-01-storage-usgovaz/providers/Microsoft.Storage/storageAccounts/stfinance01usgovaz'
+  '<remote-profile-storage-account-resource-id>'
 ]
 deployFSLogixStorage = true                                   // Deploy storage in primary region
 controlPlaneLocation = 'usgovvirginia'
@@ -943,7 +943,7 @@ controlPlaneLocation = 'usgovvirginia'
 **Region 2 (Secondary) - USGov Arizona:**
 
 ```bicep
-identifier = 'finance'
+identifier = '<host-pool-identifier>'
 availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
@@ -951,7 +951,7 @@ fslogixStorageService = 'AzureFiles'
 fslogixProfileStorageTier = 'Premium'
 deployFSLogixStorage = true                                   // Deploy storage in secondary region
 fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference primary region storage
-  '/subscriptions/.../resourceGroups/rg-finance-01-storage-use/providers/Microsoft.Storage/storageAccounts/stfinance01use'
+  '<remote-profile-storage-account-resource-id>'
 ]
 controlPlaneLocation = 'usgovvirginia'
 ```

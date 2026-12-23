@@ -76,7 +76,7 @@ Use the Template Spec portal form for the guided experience. For PowerShell:
 $user = Read-Host 'Session host local admin username' -AsSecureString
 $pass = Read-Host 'Session host local admin password' -AsSecureString
 
-New-AzDeployment `
+New-AzSubscriptionDeployment `
   -Location '<azure-region>' `
   -Name 'federalavd-poc' `
   -TemplateFile '.\deployments\hostpoolPoc\hostpoolPoc.json' `

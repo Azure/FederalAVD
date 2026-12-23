@@ -6,6 +6,8 @@ stop installation.
 
 This artifact installs or removes the Microsoft Azure CLI x64 MSI.
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Deploy-AzCLI.ps1 -DeploymentType Install
 .\Deploy-AzCLI.ps1 -DeploymentType Uninstall

@@ -66,12 +66,12 @@ Publish the template spec using the `New-TemplateSpecs.ps1` tool or publish manu
 
 ```powershell
 New-AzTemplateSpec `
-    -Name 'ts-m365-route-table-updater' `
-    -ResourceGroupName 'rg-avd-operations' `
+    -Name '<template-spec-name>' `
+    -ResourceGroupName '<operations-resource-group>' `
     -Version '1.0' `
     -Location 'eastus2' `
-    -TemplateFile '.\main.json' `
-    -UIFormDefinitionFile '.\uiFormDefinition.json'
+    -TemplateFile '.\deployments\add-ons\updateRouteTableWithM365Routes\main.json' `
+    -UIFormDefinitionFile '.\deployments\add-ons\updateRouteTableWithM365Routes\uiFormDefinition.json'
 ```
 
 On **Review + create**, select **Create**. After the deployment is submitted, select **Download
@@ -84,9 +84,9 @@ deployments.
 
 ```powershell
 New-AzResourceGroupDeployment `
-    -ResourceGroupName 'rg-avd-operations' `
-    -TemplateFile '.\main.json' `
-    -routeTableResourceId '/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Network/routeTables/<name>' `
+    -ResourceGroupName '<operations-resource-group>' `
+    -TemplateFile '.\deployments\add-ons\updateRouteTableWithM365Routes\main.json' `
+    -routeTableResourceId '<route-table-resource-id>' `
     -m365EndpointInstance 'worldwide'
 ```
 
@@ -94,10 +94,10 @@ New-AzResourceGroupDeployment `
 
 ```bash
 az deployment group create \
-  --resource-group rg-avd-operations \
-  --template-file main.json \
+    --resource-group '<operations-resource-group>' \
+    --template-file ./deployments/add-ons/updateRouteTableWithM365Routes/main.json \
   --parameters \
-      routeTableResourceId='/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Network/routeTables/<name>' \
+    routeTableResourceId='<route-table-resource-id>' \
       m365EndpointInstance='worldwide'
 ```
 
@@ -147,7 +147,7 @@ $jsResponse = Invoke-AzRestMethod -Method GET -Path ($base + '/jobSchedules?api-
 $jsResponse.Content | ConvertFrom-Json | Select-Object -ExpandProperty value
 
 # Delete a specific job schedule (replace the GUID with the jobScheduleId from the list above)
-$jsId = 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+$jsId = '<job-schedule-id>'
 Invoke-AzRestMethod -Method DELETE -Path ($base + '/jobSchedules/' + $jsId + '?api-version=2023-11-01')
 ```
 

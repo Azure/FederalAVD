@@ -11,6 +11,8 @@ This artifact installs or removes the 64-bit edition of 7-Zip. Copy this folder 
 
 Install is the default so existing image-build and session-host customizations remain compatible:
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Deploy-7-Zip.ps1
 .\Deploy-7-Zip.ps1 -DeploymentType Install

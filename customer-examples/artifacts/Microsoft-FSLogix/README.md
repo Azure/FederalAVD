@@ -20,6 +20,8 @@ None - This script runs with default settings.
 
 ### Basic Usage
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Install-FSLogix.ps1
 ```

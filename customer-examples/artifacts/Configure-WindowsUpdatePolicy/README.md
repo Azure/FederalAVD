@@ -81,6 +81,8 @@ disabled encoding; deadlines, other policy and Windows defaults can still affect
 
 ### Basic Usage (Default Settings)
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Configure-WindowsUpdatePolicy.ps1
 ```

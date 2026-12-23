@@ -57,7 +57,7 @@ entry is optional — include it only if your image requires 32-bit VC++ runtime
 Then run:
 
 ```powershell
-.\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+.\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
 ```
 
 ### Option 2 — Manual download (connected, no automation)
@@ -78,7 +78,7 @@ Place the downloaded file(s) in this folder before uploading to blob storage.
 3. Transfer the folder to the air-gapped network, then upload to blob storage:
 
    ```powershell
-   .\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
+    .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
    ```
 
    The script auto-detects the environment and selects the correct base downloads file. Add

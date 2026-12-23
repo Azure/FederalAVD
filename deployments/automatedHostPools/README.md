@@ -478,7 +478,7 @@ Copy-Item customer-examples\parameters\sharedServices\automatedHostPoolPrerequis
 
 $vmAdminUserName = Read-Host 'VM administrator username' -AsSecureString
 $vmAdminPassword = Read-Host 'VM administrator password' -AsSecureString
-$sharedServicesDeployment = New-AzDeployment `
+$sharedServicesDeployment = New-AzSubscriptionDeployment `
   -Name 'automated-host-pool-prerequisites' `
   -Location 'eastus' `
   -TemplateFile .\deployments\sharedServices\sharedServices.bicep `
@@ -507,7 +507,7 @@ New-Item -ItemType Directory -Force customer\parameters\automatedHostPools | Out
 Copy-Item customer-examples\parameters\automatedHostPools\example.automatedHostPool.parameters.json `
   customer\parameters\automatedHostPools\myPool.parameters.json
 
-New-AzDeployment `
+New-AzSubscriptionDeployment `
   -Location eastus `
   -TemplateFile .\deployments\automatedHostPools\automatedHostPool.json `
   -TemplateParameterFile .\customer\parameters\automatedHostPools\myPool.parameters.json `
@@ -873,17 +873,17 @@ don't wait, or the update fails or is cancelled, autoscale stays disabled. Run t
 
 ```powershell
 # Preview without changing anything
-.\Update-AutomatedHostPoolImage.ps1 -HostPoolName vdpool-avd-auto-01-use2 `
-    -HostPoolResourceGroupName rg-avd-control-plane-use2 -WhatIf
+.\deployments\automatedHostPools\Update-AutomatedHostPoolImage.ps1 -HostPoolName '<host-pool-name>' `
+  -HostPoolResourceGroupName '<host-pool-resource-group>' -WhatIf
 
 # Schedule tonight, two hosts per batch
-.\Update-AutomatedHostPoolImage.ps1 -HostPoolName vdpool-avd-auto-01-use2 `
-    -HostPoolResourceGroupName rg-avd-control-plane-use2 `
+.\deployments\automatedHostPools\Update-AutomatedHostPoolImage.ps1 -HostPoolName '<host-pool-name>' `
+  -HostPoolResourceGroupName '<host-pool-resource-group>' `
     -ScheduledDateTime '2026-10-03 22:00' -TimeZone 'Eastern Standard Time' -MaxVmsRemoved 2
 
 # Re-enable autoscale after a scheduled update completes
-.\Update-AutomatedHostPoolImage.ps1 -HostPoolName vdpool-avd-auto-01-use2 `
-    -HostPoolResourceGroupName rg-avd-control-plane-use2 -EnableScalingPlans
+.\deployments\automatedHostPools\Update-AutomatedHostPoolImage.ps1 -HostPoolName '<host-pool-name>' `
+  -HostPoolResourceGroupName '<host-pool-resource-group>' -EnableScalingPlans
 ```
 
 Requirements:

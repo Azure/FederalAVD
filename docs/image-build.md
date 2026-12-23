@@ -243,17 +243,17 @@ Run from the repository root with an exported parameter file:
 ```powershell
 New-AzSubscriptionDeployment `
   -Location 'usgovvirginia' `
-  -TemplateFile 'deployments\imageBuild\imageBuild.json' `
-  -TemplateParameterFile 'customer\parameters\imageBuild\demo.imageBuild.parameters.json' `
-  -Name "avd-image-build-$(Get-Date -Format 'yyyyMMddHHmm')"
+  -TemplateFile '.\deployments\imageBuild\imageBuild.json' `
+  -TemplateParameterFile '.\customer\parameters\imageBuild\<prefix>.imageBuild.parameters.json' `
+  -Name "<deployment-name>"
 ```
 
 ```bash
 az deployment sub create \
   --location usgovvirginia \
-  --template-file deployments/imageBuild/imageBuild.json \
-  --parameters @customer/parameters/imageBuild/demo.imageBuild.parameters.json \
-  --name "avd-image-build-$(date +%Y%m%d%H%M)"
+  --template-file ./deployments/imageBuild/imageBuild.json \
+  --parameters @./customer/parameters/imageBuild/'<prefix>'.imageBuild.parameters.json \
+  --name '<deployment-name>'
 ```
 
 ## Advanced

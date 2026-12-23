@@ -41,6 +41,8 @@ not new Outlook for Windows.
 
 ### AVD Image Defaults
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Configure-Office365.ps1
 ```

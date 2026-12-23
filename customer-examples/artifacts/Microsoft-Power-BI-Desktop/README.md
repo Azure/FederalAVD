@@ -6,6 +6,8 @@ stop installation.
 
 This artifact installs or removes Microsoft Power BI Desktop x64.
 
+Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
+
 ```powershell
 .\Deploy-PowerBIDesktop.ps1 -DeploymentType Install
 .\Deploy-PowerBIDesktop.ps1 -DeploymentType Uninstall

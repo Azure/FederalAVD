@@ -117,16 +117,18 @@ artifact packages in a **separate git repository** at a different path (e.g.,
 `C:\repos\FederalAVD-Config`). Point all scripts at it using `-CustomerRootPath`:
 
 ```powershell
-.\Update-ImageArtifacts.ps1 `
+.\deployments\Update-ImageArtifacts.ps1 `
     -StorageAccountName "<name>" `
     -ResourceGroupName "<rg>" `
-    -CustomerRootPath "C:\repos\FederalAVD-Config"
+    -CustomerRootPath "<customer-root-path>"
 
-.\Deploy-ImageManagement.ps1 `
-    -CustomerRootPath "C:\repos\FederalAVD-Config"
+.\deployments\Deploy-ImageManagement.ps1 `
+  -Location '<region>' -ParameterFilePrefix '<image-management-prefix>' `
+  -CustomerRootPath "<customer-root-path>"
 
-.\Invoke-ImageBuilds.ps1 `
-    -CustomerRootPath "C:\repos\FederalAVD-Config"
+.\deployments\Invoke-ImageBuilds.ps1 `
+  -Location '<region>' -ParameterFilePrefixes @('<image-build-prefix>') `
+  -CustomerRootPath "<customer-root-path>"
 ```
 
 The scripts expect `<CustomerRootPath>\artifacts\` and `<CustomerRootPath>\parameters\` as the
@@ -176,16 +178,16 @@ directly against this folder and ignore git for the customer tree.
 If you are working directly from the Azure/FederalAVD repository:
 
 ```powershell
-git -C C:\repos\FederalAVD pull
+git pull
 ```
 
 The `customer/` folder is gitignored from the perspective of the upstream repo, so a pull will
 never overwrite your files. If you have forked the repo, pull from the upstream remote:
 
 ```powershell
-git -C C:\repos\FederalAVD remote add upstream https://github.com/Azure/FederalAVD
-git -C C:\repos\FederalAVD fetch upstream
-git -C C:\repos\FederalAVD merge upstream/main
+git remote add upstream https://github.com/Azure/FederalAVD
+git fetch upstream
+git merge upstream/main
 ```
 
 ### Using robocopy (ZIP/share distribution)
