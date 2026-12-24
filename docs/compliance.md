@@ -21,6 +21,8 @@ Parameters and values: [Built for compliance](../README.md#built-for-compliance)
 
 ### Choose settings for your standard
 
+![Pick your standard: choose your standard, its cloud, and the settings to turn on.](images/pick-your-standard.png)
+
 | Standard | Typical cloud | Turn on | Guide |
 | --- | --- | --- | --- |
 | Any production deployment | Any | Defaults; STIG/CIS image; MFA/Conditional Access; Windows Security events to SIEM. | [Responsibilities](#what-this-solution-does-not-cover) |
