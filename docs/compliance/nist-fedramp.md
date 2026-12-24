@@ -2,6 +2,8 @@
 
 [Back to Compliance](../compliance.md)
 
+# NIST SP 800-53 Rev 5 / FedRAMP High
+
 ## Encryption Requirements, Policy Mappings, and Configuration Choices
 
 Keep three layers separate when selecting encryption settings:
@@ -43,18 +45,6 @@ Recheck the assigned definitions and deployed resources when preparing assessmen
 
 ---
 
-> **⚠️ Log Analytics Workspace may be a compliance prerequisite, not just a CMK prerequisite.** Government/commercial subscriptions under FedRAMP High, DoD IL4/IL5, or CMMC governance frequently have management-group-level Azure Policy initiatives assigned that include **`DeployIfNotExists`** diagnostic-settings policies — for example, the built-in [*Deploy Diagnostic Settings for Key Vault to Log Analytics workspace*](https://portal.azure.com/#blade/Microsoft_Azure_Policy/PolicyDetailBlade/definitionId/%2Fproviders%2FMicrosoft.Authorization%2FpolicyDefinitions%2Fbef3f64c-5290-43b7-85b0-9b254eef4c47) policy (ID `bef3f64c-5290-43b7-85b0-9b254eef4c47`) and its newer replacement, [*Enable logging by category group for Key vaults ... to Log Analytics*](https://portal.azure.com/#blade/Microsoft_Azure_Policy/PolicyDetailBlade/definitionId/%2Fproviders%2FMicrosoft.Authorization%2FpolicyDefinitions%2F6b359d8f-f88d-4052-aa7c-32015963ecc1) (ID `6b359d8f-f88d-4052-aa7c-32015963ecc1`). These policies require a **target Log Analytics Workspace resource ID** to be specified as a policy assignment parameter before they can remediate (auto-configure diagnostic settings on) newly created Key Vaults, storage accounts, and other resources. If no workspace exists yet when this solution's Key Vaults or storage accounts are created, policy remediation either fails or leaves the resource flagged non-compliant until someone manually re-runs remediation against the correct workspace.
->
-> **Recommendation:** In any workload subscription with these policy initiatives assigned, deploy [AVD Shared Services](../../deployments/sharedServices/README.md) with `deployMonitoring: true` **first**, then supply its `logAnalyticsWorkspaceResourceId` output to your policy assignment parameters. By default monitoring uses the operations subscription; set `logAnalyticsWorkspaceSubscriptionId` when the target workspace must live in a centralized monitoring subscription. This turns Step 1 from an optional CMK-only step into an effective compliance prerequisite for policy-governed environments.
-
-**Secret (IL6) and Top Secret (ICD 503) posture:** For Azure Government Secret and Top Secret, deploy AVD Shared Services as
-the default baseline even when it is not a hard template dependency. Its centralized logging,
-monitoring, secrets, and key-management capabilities support implementation evidence for AU-2,
-AU-3, AU-12, SI-4, IA-5, and SC-12. Omit the deployment only when approved shared services provide
-equivalent capabilities and the responsible control owners have documented that coverage.
-
----
-
 ## NIST SP 800-53 Rev 5 / FedRAMP High
 
 **Reference:** [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) | [FedRAMP legacy security controls baselines](https://www.fedramp.gov/legacy/)
@@ -87,14 +77,14 @@ FedRAMP's legacy materials are for reference during its transition; check the [c
 | IA-2 | Identification and Authentication | AVD user authentication is handled by Entra ID (all identity solutions). MFA enforcement is a conditional access policy outside the scope of this solution but applies to the same identity plane. | Automatic | Identity solution selection |
 | IA-3 | Device Identification | Host join type follows `machineIdentity`; AD DS hosts are hybrid Entra joined only when synchronized. Intune enrollment is optional (`intuneEnrollment`, default `false`) and unavailable in Secret and Top Secret. | Configurable | `machineIdentity`, `intuneEnrollment` |
 | IA-5(1) | Authenticator Management — Password-Based | When the Key Vault credential source is selected, VM admin and domain-join secrets are retrieved from Key Vault. Manual entry is also supported; protect secure parameter inputs and do not commit secret values. | Configurable | `virtualMachineAdminPasswordKvSecretName`, domain-join Key Vault inputs |
-| IA-5(7) | Authenticator Management — No Embedded Credentials | Managed identities are used for many Azure service operations. Entra ID FSLogix Azure Files uses storage account keys for SMB credentials, and Run Command log output can use a supplied SAS URI; see the scoped exceptions above. | Partial / path-dependent | Managed identities; FSLogix Entra ID key path; Run Command output URI |
+| IA-5(7) | Authenticator Management — No Embedded Credentials | Managed identities are used for many Azure service operations. Entra ID FSLogix Azure Files uses storage account keys for SMB credentials, and Run Command log output can use a supplied SAS URI; see the [scoped exceptions](../compliance.md#built-in-and-default-security-capabilities). | Partial / path-dependent | Managed identities; FSLogix Entra ID key path; Run Command output URI |
 
 ### System and Communications Protection (SC)
 
 | Control | Title | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- | --- |
-| SC-7 | Boundary Protection | Deploy private endpoints and independently disable ordinary public endpoint access. Storage/Key Vault retain documented trusted-service exceptions; verify client DNS and connectivity rather than treating endpoint creation as a public-access restriction. | Configurable | Host Pools: `deployPrivateEndpoints: true`, `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`; Automated also uses `fslogixPrivateEndpoint`. Service-specific overrides are supported in the same entry; see [networking inputs](../parameters.md#standard-host-pool-networking). |
-| SC-7(5) | Boundary Protection — Deny by Default | An explicit public mode of `Disabled` resolves to `publicNetworkAccess: Disabled` and firewall `defaultAction: Deny`, independently of endpoint flags. Trusted-service exceptions remain applicable. | Configurable | Host Pools: `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`. Other entries retain their independent service-family policies. |
+| SC-7 | Boundary Protection | Deploy private endpoints and independently disable ordinary public endpoint access. Storage/Key Vault retain [documented trusted-service exceptions](../compliance.md#built-in-and-default-security-capabilities); verify client DNS and connectivity rather than treating endpoint creation as a public-access restriction. | Configurable | Host Pools: `deployPrivateEndpoints: true`, `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`; Automated also uses `fslogixPrivateEndpoint`. Service-specific overrides are supported in the same entry; see [networking inputs](../parameters.md#standard-host-pool-networking). |
+| SC-7(5) | Boundary Protection — Deny by Default | An explicit public mode of `Disabled` resolves to `publicNetworkAccess: Disabled` and firewall `defaultAction: Deny`, independently of endpoint flags. [Trusted-service exceptions](../compliance.md#built-in-and-default-security-capabilities) remain applicable. | Configurable | Host Pools: `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`. Other entries retain their independent service-family policies. |
 | SC-8 | Transmission Confidentiality | All AVD session traffic uses TLS 1.2+. AVD workspace and host pool can be configured with private link to prevent feed URL traversal over public internet. | Configurable | `hostPoolPublicNetworkAccess`, `workspaceFeedPublicNetworkAccess` |
 | SC-8(1) | Cryptographic Protection | All Azure PaaS endpoints enforce HTTPS-only. Storage accounts reject HTTP. Key Vaults enforce TLS. | Automatic | Built-in |
 | SC-12 | Cryptographic Key Establishment and Management | Ordinary CMK paths configure Key Vault rotation and expiry policies (`keyExpirationInDays`, default 180 days). Confidential VM secure-release keys have a separate lifecycle and do not receive that automatic rotation policy. Platform-managed key lifecycle evidence is inherited from Azure. | Inherited + Configurable | Key management selection, `keyExpirationInDays`, confidential disk encryption configuration |
@@ -121,5 +111,3 @@ FedRAMP's legacy materials are for reference during its transition; check the [c
 | CP-7 | Alternate Processing Site | Supported cross-region backup restore can contribute to alternate-site planning, but does not establish an alternate processing site or satisfy CP-7 by itself. Validate restore capacity, dependencies, data locations, and measured RPO/RTO against the contingency plan. **Azure Site Recovery (ASR) is not implemented**; any assigned ASR-specific policy and proposed exemption must be reviewed separately. See [bcdr.md](../bcdr.md#azure-site-recovery-asr-is-not-implemented). | Configurable (partial) | Backup/restore configuration and contingency-plan evidence |
 | CP-9 | Information System Backup — FSLogix profiles | Azure Backup snapshot policy protects FSLogix Azure Files shares (pooled) or VM disks (personal). | Configurable | `recoveryServices: true` |
 | CP-9 | Information System Backup — zone resilience | Azure Files storage can be deployed with Zone Redundant Storage to survive an availability zone failure without restore. | Configurable | `fslogixProfileStorageRedundancy: ZoneRedundant` |
-
----

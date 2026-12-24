@@ -2,6 +2,8 @@
 
 [Back to Compliance](../compliance.md)
 
+# DoD SRG IL4 / IL5 and Confidential Computing
+
 ## DoD Cloud Computing SRG — Impact Level 4 (IL4)
 
 **Reference:** [DoD Cloud Computing SRG](https://public.cyber.mil/dccs/dccs-documents/) | [Azure Government IL4 documentation](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-dod-il4)
@@ -88,7 +90,3 @@ For workloads requiring hardware-level memory encryption and attestation (beyond
 | Hardware-isolated VM execution | Confidential VMs use AMD SEV-SNP or Intel TDX to encrypt VM memory in hardware. The hypervisor cannot read guest memory. | `securityType: ConfidentialVM` |
 | Confidential OS disk encryption | Optional confidential OS disk encryption uses a secure-release key and attestation policy; VM type and HSM selection alone do not enable it. | `securityType: ConfidentialVM`, `confidentialVMOSDiskEncryption: true`, and supported CMK configuration |
 | Key release policy | Secure-release keys are exportable only to an attested environment matching their release policy. Do not describe these keys as never leaving the HSM or receiving ordinary CMK automatic rotation. Validate policy/cloud compatibility and manage their lifecycle separately. | Confidential OS disk encryption path; see [Key Vault key release and attestation](https://learn.microsoft.com/en-us/azure/key-vault/keys/secure-keys#key-release-and-attestation) |
-
----
-
----

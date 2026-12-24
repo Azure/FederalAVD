@@ -2,6 +2,8 @@
 
 [Back to Compliance](../compliance.md)
 
+# Federal Zero Trust
+
 ## Federal Zero Trust Standards
 
 Federal agencies are required to implement Zero Trust Architecture (ZTA) under multiple mandates. The following standards apply to AVD deployments in federal environments.
@@ -31,7 +33,7 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 | --- | --- | --- | --- |
 | MFA for all users | Entra ID authentication for all AVD sessions. MFA enforcement via Conditional Access Policy (outside template scope, same identity plane). | Advanced | External (Entra ID CA) |
 | Phishing-resistant MFA for privileged users | FIDO2 / Windows Hello for Business (supported by Entra ID). | Advanced | External (Entra ID CA) |
-| Non-person entity (NPE) authentication via managed identities | Managed identities cover many Azure service operations. Entra ID FSLogix Azure Files has a key-based SMB path; Run Command output can use a supplied SAS URI. Review those documented exceptions. | Advanced (partial) | Path-dependent |
+| Non-person entity (NPE) authentication via managed identities | Managed identities cover many Azure service operations. Entra ID FSLogix Azure Files has a key-based SMB path; Run Command output can use a supplied SAS URI. Review those [documented exceptions](../compliance.md#built-in-and-default-security-capabilities). | Advanced (partial) | Path-dependent |
 | Privileged access management | Key Vault secrets for domain join and VM admin credentials. RBAC scoped to minimum required roles. | Advanced | Automatic |
 | Continuous access evaluation | CAE requires participating clients and resource services. These templates do not establish that identity/token revocation terminates an existing AVD desktop session; validate supported client/service behavior and session revocation controls separately. See [CAE guidance](https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-continuous-access-evaluation). | Advanced (potential alignment) | External (identity, client, and service configuration) |
 
@@ -54,7 +56,7 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 | ZTMM Capability | Implementation | Maturity Level | Type |
 | --- | --- | --- | --- |
 | Network micro-segmentation | When private connectivity is selected, applicable new PaaS resources use private endpoints. Standard host-pool NICs attach to a private subnet and have no public-IP resource; egress, NSGs, and routes remain environment-owned. | Advanced | Configurable + External |
-| Deny by default for PaaS | New Storage, Key Vault, and Backup resources default to disabled public access in the standard host-pool path. Verify trusted-service exceptions, adopted resources, and overrides. | Advanced → Optimal | Configurable |
+| Deny by default for PaaS | New Storage, Key Vault, and Backup resources default to disabled public access in the standard host-pool path. Verify [trusted-service exceptions](../compliance.md#built-in-and-default-security-capabilities), adopted resources, and overrides. | Advanced → Optimal | Configurable |
 | Encrypted traffic (data in transit) | All AVD session traffic over TLS 1.2+. All PaaS endpoints HTTPS-only. | Optimal | Automatic |
 | Private endpoint name resolution | Private DNS zones resolve PaaS FQDNs to private addresses when linked networks and client resolvers are configured. Exfiltration prevention requires additional network and DNS controls. | Advanced (potential alignment) | Configurable (service-specific DNS inputs) |
 | Private connectivity to AVD control plane | AVD Private Link routes selected feed and host-pool traffic privately. The feed stays publicly reachable by default unless `workspaceFeedPublicNetworkAccess` is set to Disabled and the required endpoints/DNS are configured. | Configurable | `avdPrivateLinkPrivateRoutes`, `hostPoolPublicNetworkAccess`, `workspaceFeedPublicNetworkAccess` |
@@ -66,7 +68,7 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 
 | ZTMM Capability | Implementation | Maturity Level | Type |
 | --- | --- | --- | --- |
-| Managed identity for workload authentication | Automation accounts, image-build artifact access, and Key Vault access use managed identities where supported. Entra ID FSLogix Azure Files can use storage-account keys for SMB; see the documented exception. | Advanced (partial) | Path-dependent |
+| Managed identity for workload authentication | Automation accounts, image-build artifact access, and Key Vault access use managed identities where supported. Entra ID FSLogix Azure Files can use storage-account keys for SMB; see the [documented exception](../compliance.md#built-in-and-default-security-capabilities). | Advanced (partial) | Path-dependent |
 | Least-privilege service access | Role assignments are scoped to the minimum required resource and role. | Advanced | Automatic |
 | Secure image pipeline | Image Build executes customizations through `Microsoft.Compute/virtualMachines/runCommands`; supported Azure access uses managed identity. Images publish to Azure Compute Gallery, where access is controlled by RBAC and any gallery-sharing configuration; the Gallery itself receives no private endpoint from Image Management. See [Image build approach](../design.md#image-build-approach). | Advanced | Automatic (imageBuild template) |
 | Key Vault for application secrets | When the Key Vault source is selected, domain-join and VM admin secrets are retrieved from Key Vault. Manual credential input is also supported. | Configurable (potential alignment) | `existingCredentialsKeyVaultResourceId` |
@@ -94,5 +96,3 @@ For DoD components, the [DoD ZT Strategy](https://dodcio.defense.gov/Portals/0/D
 | **Data** | Key control and cryptographic separation where required | HSM-backed CMK for resources in the applicable IL5 separation scope; do not treat it as a blanket requirement for all DoD sensitive data |
 | **Visibility & Analytics** | Continuous monitoring with automated response | SIEM integration with Log Analytics workspace (Microsoft Sentinel or third-party — outside template scope) |
 | **Automation & Orchestration** | Policy-driven remediation for non-compliant resources | The automated host-pool policy stage assigns VM identity, AMA, DCR/DCE, configuration, encryption, and tagging policies to the dedicated service-managed session-host resource group |
-
----

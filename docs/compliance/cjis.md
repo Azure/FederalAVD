@@ -2,6 +2,8 @@
 
 [Back to Compliance](../compliance.md)
 
+# CJIS Security Policy
+
 ## CJIS Security Policy (Law Enforcement / Criminal Justice)
 
 **Reference:** [FBI CJIS Security Policy Resource Center](https://le.fbi.gov/cjis-division/cjis-security-policy-resource-center)
@@ -28,5 +30,3 @@ The CJIS Security Policy governs access to Criminal Justice Information (CJI) an
 > **CJIS audit gap:** CJIS §5.9 requires logging of CJI access events. The AVD Insights DCR captures session connect/disconnect events but **not** the Windows Security event log (logon events 4624/4634, privilege use 4672). For deployments subject to this requirement, add a DCR or SIEM agent targeting the Security event log.
 
 **CJIS channel partner / CJIS Systems Agency (CSA):** Deploying organizations must obtain a signed CJIS Security Addendum with their state CSA. The Azure Government CJIS compliance package and [FBI CJIS audit documentation](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-cjis) cover the platform layer.
-
----

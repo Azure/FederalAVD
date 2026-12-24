@@ -83,6 +83,16 @@ Adopted resources require separate configuration evidence; their existence does 
 
 Managed identities are the default for Azure service access, not universal. The Entra ID FSLogix Azure Files path obtains storage-account keys with `listKeys` and passes them to session-host initialization as protected Run Command parameters; the [Update Storage Account Key add-on](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) also retrieves and rotates account keys. Function Apps receive a generated Application Insights connection string. Run Command stdout/stderr output accepts a SAS URI or a managed-identity-accessible blob URI. These are runtime/configuration paths, not literal credentials committed in templates.
 
+> **⚠️ Log Analytics Workspace may be a compliance prerequisite, not just a CMK prerequisite.** Government/commercial subscriptions under FedRAMP High, DoD IL4/IL5, or CMMC governance frequently have management-group-level Azure Policy initiatives assigned that include **`DeployIfNotExists`** diagnostic-settings policies — for example, the built-in [*Deploy Diagnostic Settings for Key Vault to Log Analytics workspace*](https://portal.azure.com/#blade/Microsoft_Azure_Policy/PolicyDetailBlade/definitionId/%2Fproviders%2FMicrosoft.Authorization%2FpolicyDefinitions%2Fbef3f64c-5290-43b7-85b0-9b254eef4c47) policy (ID `bef3f64c-5290-43b7-85b0-9b254eef4c47`) and its newer replacement, [*Enable logging by category group for Key vaults ... to Log Analytics*](https://portal.azure.com/#blade/Microsoft_Azure_Policy/PolicyDetailBlade/definitionId/%2Fproviders%2FMicrosoft.Authorization%2FpolicyDefinitions%2F6b359d8f-f88d-4052-aa7c-32015963ecc1) (ID `6b359d8f-f88d-4052-aa7c-32015963ecc1`). These policies require a **target Log Analytics Workspace resource ID** to be specified as a policy assignment parameter before they can remediate (auto-configure diagnostic settings on) newly created Key Vaults, storage accounts, and other resources. If no workspace exists yet when this solution's Key Vaults or storage accounts are created, policy remediation either fails or leaves the resource flagged non-compliant until someone manually re-runs remediation against the correct workspace.
+>
+> **Recommendation:** In any workload subscription with these policy initiatives assigned, deploy [AVD Shared Services](../deployments/sharedServices/README.md) with `deployMonitoring: true` **first**, then supply its `logAnalyticsWorkspaceResourceId` output to your policy assignment parameters. By default monitoring uses the operations subscription; set `logAnalyticsWorkspaceSubscriptionId` when the target workspace must live in a centralized monitoring subscription. In policy-governed environments, deploy Shared Services monitoring before the host pool, not only when CMK is needed.
+
+**Secret (IL6) and Top Secret (ICD 503) posture:** For Azure Government Secret and Top Secret, deploy AVD Shared Services as
+the default baseline even when it is not a hard template dependency. Its centralized logging,
+monitoring, secrets, and key-management capabilities support implementation evidence for AU-2,
+AU-3, AU-12, SI-4, IA-5, and SC-12. Omit the deployment only when approved shared services provide
+equivalent capabilities and the responsible control owners have documented that coverage.
+
 ---
 
 ## Summary: Configuration Choices to Review

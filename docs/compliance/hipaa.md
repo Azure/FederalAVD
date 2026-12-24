@@ -2,6 +2,8 @@
 
 [Back to Compliance](../compliance.md)
 
+# HIPAA Security Rule
+
 ## HIPAA Security Rule (Healthcare)
 
 **Reference:** [45 CFR Part 164, Subpart C — Security Standards](https://www.hhs.gov/hipaa/for-professionals/security/index.html) | [NIST SP 800-66 Rev 2 (HIPAA Implementation Guide)](https://csrc.nist.gov/pubs/sp/800/66/r2/final)
@@ -43,5 +45,3 @@ universal HIPAA requirements.
 ```
 
 > **Business Associate Agreements:** Review Microsoft's [Azure HIPAA guidance](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-hipaa-us) and verify that the applicable licensing terms include a BAA and that the selected services are in scope before processing ePHI.
-
----

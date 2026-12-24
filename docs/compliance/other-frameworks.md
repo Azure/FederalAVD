@@ -2,6 +2,8 @@
 
 [Back to Compliance](../compliance.md)
 
+# StateRAMP, IRS 1075, and ISO 27001
+
 ## StateRAMP (State and Local Government)
 
 **Reference:** [GovRAMP (formerly StateRAMP) Document Library](https://govramp.org/document-library)
@@ -67,5 +69,3 @@ ISO 27001 is an internationally recognized information security management syste
 | **A.8.25** Secure Development Life Cycle | Policies for secure software development | Infrastructure-as-code in Git; image build pipeline with integrity verification | Automatic |
 
 > **Certification path:** Achieving ISO/IEC 27001 certification requires an accredited certification body (CB) audit of the organization's ISMS, not just the technical controls. This mapping supports the technical evidence package for Annex A controls but does not substitute for the full ISMS and Statement of Applicability (SoA).
-
----
