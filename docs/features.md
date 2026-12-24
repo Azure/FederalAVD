@@ -175,6 +175,10 @@ monitoringSubscriptionId = '22222222-2222-2222-2222-222222222222'     // Monitor
 
 This solution supports five different identity configurations to meet various organizational requirements. The `identitySolution` parameter determines how user authentication, session host domain membership, and azure files authentication are handled.
 
+![Identity and profile storage picker: AD DS and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only (Azure Commercial only) and Entra ID storage keys use Entra joined hosts. Sharding applies to Azure Files only. FSLogix Profile Container is the recommended default, and OneDrive is available in every cloud with cloud-specific endpoints.](images/identity-profile-storage.png)
+
+In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
+
 ### Active Directory Domain Services (ADDS)
 
 This is the traditional hybrid identity model where both user accounts and session hosts exist in the same Active Directory domain.
@@ -316,7 +320,7 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 
 **Limitations:**
 
-- While in preview, it is only supported in Azure Commercial
+- **Azure Commercial only.** Microsoft supports Entra Kerberos for cloud-only identities only in Azure Public regions, so this option is not available in Azure Government, Secret, or Top Secret. See [regional availability](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable#regional-availability-for-microsoft-entra-kerberos).
 
 **Parameter Configuration:**
 
@@ -364,6 +368,9 @@ This solution deploys and fully configures FSLogix profile storage, making it re
 
 ### Authorization and Identity Matrix
 
+The identity rows describe Azure Files. The final row describes Azure NetApp Files, which the
+Portal offers with AD DS and does not shard.
+
 | Identity | Standard access | Selected-group boundary | Profile NTFS | Sharding |
 | --- | --- | --- | --- | --- |
 | AD DS | Default share permission | `fileshares` Azure RBAC; one role per group/share | Authenticated Users + Creator Owner | `None`, `ShardPerms`, `ShardOSS` |
@@ -371,12 +378,12 @@ This solution deploys and fully configures FSLogix profile storage, making it re
 | Entra Kerberos - Cloud Only | Default share permission | `fileshares` Azure RBAC; cloud security groups | Authenticated Users + Creator Owner | `None`, `ShardPerms` |
 | Entra Domain Services | Default share permission | Group NTFS ACLs on the share root | Selected groups + Creator Owner | `None`, `ShardPerms`, `ShardOSS` |
 | Entra ID storage keys | Storage account key | Not supported | Not configured | `None` |
-| Azure NetApp Files | SMB/Kerberos | Group NTFS ACLs | Selected groups + Creator Owner | Supports domain-backed modes |
+| Azure NetApp Files | SMB/Kerberos | Group NTFS ACLs | Selected groups + Creator Owner | `None` |
 
 **`defaultSharePermission` means `StorageFileDataSmbShareContributor`.** When selected groups use
 `fileshares` RBAC, FederalAVD changes it to `None`; otherwise the standard permission remains.
 
-**Selection behavior:**
+**Azure Files selection behavior:**
 
 | Selection | Storage layout | Authorization | FSLogix configuration |
 | --- | --- | --- | --- |
@@ -409,7 +416,7 @@ the users or storage authentication are described as hybrid.
 FederalAVD's current `EntraKerberos-Hybrid` mode means **hybrid users on Entra-only joined hosts**.
 It does not create hybrid-Entra joined hosts. Therefore:
 
-| Current FederalAVD host identity | OSS (`ShardOSS`) | Alternative |
+| Current FederalAVD host identity with Azure Files | OSS (`ShardOSS`) | Alternative |
 | --- | --- | --- |
 | `ActiveDirectoryDomainServices` / `EntraDomainServices` | Supported with traditional AD user/group SIDs | OSS or permission-based sharding |
 | `EntraKerberos-Hybrid` / `EntraKerberos-CloudOnly` | Rejected | `ShardPerms` or no sharding |
@@ -449,7 +456,7 @@ FSLogix containers can be configured in multiple ways:
 
 ### Sharding Options
 
-Sharding distributes user profiles across multiple storage accounts to overcome performance or capacity limits:
+Azure Files sharding distributes user profiles across multiple storage accounts to address performance or capacity limits. Azure NetApp Files uses `None`; restricting its access to selected groups is not sharding.
 
 | Sharding Option | Parameter Value | Description | Identity Solution Support |
 | --- | --- | --- | --- |

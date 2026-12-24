@@ -60,6 +60,10 @@ receive desktop access, and prepare the appropriate credentials or existing cred
 See [identity parameters](../deployments/hostpools/README.md#identity--authentication) and the
 [identity solutions overview](features.md#identity-solutions).
 
+![Identity and profile storage picker: AD DS and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only (Azure Commercial only) and Entra ID storage keys use Entra joined hosts. Sharding applies to Azure Files only. FSLogix Profile Container is the recommended default, and OneDrive is available in every cloud with cloud-specific endpoints.](images/identity-profile-storage.png)
+
+In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
+
 ### Image
 
 Choose a region-available marketplace image or an existing Azure Compute Gallery image version.
@@ -85,8 +89,10 @@ If you build a custom image, select the [VDI optimization profile](image-build.m
 For pooled hosts, choose Azure Files or Azure NetApp Files, or use approved existing storage where
 supported. For a separately owned or shared profile-storage lifecycle, deploy the
 [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) first and supply its
-Profile and applicable Office account outputs in role/shard order. Existing storage keeps its own
-networking and access configuration; validate DNS, permissions, and session-host access.
+Profile and applicable Office Azure Files account outputs in role/shard order, or its NetApp
+volume outputs in Profile-then-Office order. NetApp group restrictions do not shard volumes.
+Existing storage keeps its own networking and access configuration; validate DNS, permissions,
+and session-host access.
 See [storage parameters](../deployments/hostpools/README.md#storage) and the
 [Entra Kerberos cloud-only](entra-kerberos-cloud-only.md) or [hybrid](entra-kerberos-hybrid.md) guides.
 
