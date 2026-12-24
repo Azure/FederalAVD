@@ -13,11 +13,11 @@ time. Routine image updates do not require redeploying the host-pool infrastruct
 
 Pool type decides who owns the VMs and how they get updates.
 
-| Pool type | Who owns the VMs | How hosts get updates |
-| --- | --- | --- |
-| Personal | You (standard management) | In place, with Intune where the cloud has it, or Configuration Manager or WSUS where it doesn't. |
-| Pooled, automated | AVD (session host configuration) | Native Session Host Update deploys hosts from the new image version. |
-| Pooled, standard management | You | Session Host Replacer (SHR) or your own pipeline replaces hosts from the new image version. |
+| Pool type | Who owns the VMs | How hosts get updates | [Image profile](image-build.md#choose-a-vdi-optimization-profile) |
+| --- | --- | --- | --- |
+| Personal | You (standard management) | In place, with Intune where the cloud has it, or Configuration Manager or WSUS where it doesn't. | Persistent |
+| Pooled, automated | AVD (session host configuration) | Native Session Host Update deploys hosts from the new image version. | NonPersistent |
+| Pooled, standard management | You | Session Host Replacer (SHR) or your own pipeline replaces hosts from the new image version. | NonPersistent |
 
 Keep a previous gallery version available for the rollback strategy supported
 by your rollout mode.

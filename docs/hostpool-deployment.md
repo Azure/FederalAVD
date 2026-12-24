@@ -70,6 +70,10 @@ Use `sessionHostCustomizations` to run selected artifacts from Image Management 
 See [image parameters](../deployments/hostpools/README.md#extended-parameter-guidance) and the
 [Image Build guide](image-build.md).
 
+If you build a custom image, select the [VDI optimization profile](image-build.md#choose-a-vdi-optimization-profile) that matches this pool type: Persistent for personal, NonPersistent for pooled.
+
+![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](images/match-image-to-pool.png)
+
 | Parameter | Use |
 | --- | --- |
 | `imagePublisher`, `imageOffer`, `imageSku` | Marketplace image, for example `MicrosoftWindowsDesktop`, `office-365`, `win11-25h2-avd-m365` |
