@@ -23,8 +23,11 @@ disks or manage VM power state. Availability Set assignment is creation-time onl
 
 FSLogix `ShardOSS` and nonempty `fslogixOSSGroups` require supported domain-joined session hosts.
 Current `EntraKerberos-Hybrid` means hybrid users on Entra-only joined hosts, so use `ShardPerms`
-instead. Parameter-file and policy guards reject unsupported OSS requests explicitly.
-See [the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
+without Cloud Cache, or use unsharded Cloud Cache. Parameter-file and policy guards reject
+unsupported OSS requests explicitly. Entra Domain Services OSS remains live-untested. See
+[Cloud Cache and sharding](design.md#cloud-cache-and-sharding) for the sharding compatibility check
+and the additional-host and replacer parameter-file requirement. See
+[the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
 
 The [Image Validation parameter reference](../deployments/add-ons/imageValidation/README.md#parameters)
 covers explicit resource names, existing image-version and credentials inputs,

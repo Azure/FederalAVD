@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "3698677987736675742"
+      "templateHash": "10095973142563310503"
     }
   },
   "definitions": {
@@ -52,6 +52,35 @@
     {
       "namespace": "__bicep",
       "members": {
+        "validateCloudCacheSharding": {
+          "parameters": [
+            {
+              "type": "bool",
+              "name": "configureHosts"
+            },
+            {
+              "type": "string",
+              "name": "storageService"
+            },
+            {
+              "type": "string",
+              "name": "shardingOption"
+            },
+            {
+              "type": "string",
+              "name": "containerType"
+            }
+          ],
+          "output": {
+            "type": "bool",
+            "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/fslogix/fslogix.bicep"
+            }
+          }
+        },
         "validateObjectSpecificSettings": {
           "parameters": [
             {
@@ -327,6 +356,18 @@
       "defaultValue": [],
       "metadata": {
         "description": "Optional. Ordered group names for per-group FSLogix ObjectSpecific settings; paired with shard positions."
+      }
+    },
+    "fslogixShardOptions": {
+      "type": "string",
+      "defaultValue": "None",
+      "allowedValues": [
+        "None",
+        "ShardPerms",
+        "ShardOSS"
+      ],
+      "metadata": {
+        "description": "Optional. Existing Azure Files sharding mode; required for Cloud Cache compatibility validation."
       }
     },
     "fslogixRemoteNetAppVolumeResourceIds": {
@@ -617,7 +658,8 @@
     "calculatedAvailabilitySetsCount": "[add(sub(variables('endAvSetRange'), variables('beginAvSetRange')), 1)]",
     "calculatedAvailabilitySetsIndex": "[variables('beginAvSetRange')]",
     "effectiveVmBackupPolicyName": "[if(not(empty(parameters('vmBackupPolicyName'))), parameters('vmBackupPolicyName'), 'AvdPolicyVm')]",
-    "objectSpecificSettingsAreValid": "[__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(parameters('fslogixConfigureSessionHosts'), not(empty(parameters('fslogixOSSGroups')))))]"
+    "objectSpecificSettingsAreValid": "[__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(parameters('fslogixConfigureSessionHosts'), not(empty(parameters('fslogixOSSGroups')))))]",
+    "cloudCacheShardingIsValid": "[__bicep.validateCloudCacheSharding(parameters('fslogixConfigureSessionHosts'), parameters('fslogixStorageService'), parameters('fslogixShardOptions'), parameters('fslogixContainerType'))]"
   },
   "resources": {
     "kvCredentials": {
@@ -713,7 +755,7 @@
             "value": "[parameters('encryptionAtHost')]"
           },
           "fslogixConfigureSessionHosts": {
-            "value": "[and(variables('objectSpecificSettingsAreValid'), parameters('fslogixConfigureSessionHosts'))]"
+            "value": "[and(and(variables('objectSpecificSettingsAreValid'), variables('cloudCacheShardingIsValid')), parameters('fslogixConfigureSessionHosts'))]"
           },
           "fslogixContainerType": {
             "value": "[parameters('fslogixContainerType')]"

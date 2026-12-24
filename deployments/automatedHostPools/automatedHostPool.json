@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "4462474218394529505"
+      "templateHash": "8261507181160552704"
     }
   },
   "definitions": {
@@ -806,6 +806,35 @@
             "description": "Selects an explicit existing vault ID first, otherwise the newly created combined vault ID; empty IDs remain empty.",
             "__bicep_imported_from!": {
               "sourceTemplate": "../shared/modules/orchestration/keyVaults/keyVaults.bicep"
+            }
+          }
+        },
+        "validateCloudCacheSharding": {
+          "parameters": [
+            {
+              "type": "bool",
+              "name": "configureHosts"
+            },
+            {
+              "type": "string",
+              "name": "storageService"
+            },
+            {
+              "type": "string",
+              "name": "shardingOption"
+            },
+            {
+              "type": "string",
+              "name": "containerType"
+            }
+          ],
+          "output": {
+            "type": "bool",
+            "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../shared/modules/orchestration/fslogix/fslogix.bicep"
             }
           }
         },
@@ -3370,6 +3399,7 @@
     "fslogixStorageCount": "[if(equals(parameters('fslogixShardOptions'), 'None'), 1, length(parameters('fslogixUserGroups')))]",
     "deployFslogixStorageCmk": "[and(and(parameters('deployFSLogixStorage'), equals(variables('fslogixStorageSolution'), 'AzureFiles')), contains(parameters('fslogixKeyManagementStorage'), 'CustomerManaged'))]",
     "fslogixShardingConfigurationIsValid": "[if(and(__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(or(parameters('deployFSLogixStorage'), parameters('fslogixConfigureSessionHosts')), equals(parameters('fslogixShardOptions'), 'ShardOSS'))), or(or(and(not(parameters('deployFSLogixStorage')), not(parameters('fslogixConfigureSessionHosts'))), equals(parameters('fslogixShardOptions'), 'None')), not(empty(parameters('fslogixUserGroups'))))), true(), fail('fslogixUserGroups must contain at least one group when sharding is enabled.'))]",
+    "fslogixCloudCacheShardingIsValid": "[__bicep.validateCloudCacheSharding(parameters('fslogixConfigureSessionHosts'), variables('fslogixStorageSolution'), parameters('fslogixShardOptions'), parameters('fslogixContainerType'))]",
     "fslogixExistingLocalStorageConfigurationIsValid": "[or(or(or(not(parameters('fslogixConfigureSessionHosts')), parameters('deployFSLogixStorage')), not(equals(variables('fslogixStorageSolution'), 'AzureFiles'))), equals(length(parameters('fslogixExistingLocalProfileStorageAccountResourceIds')), variables('fslogixStorageCount')))]",
     "fslogixExistingRemoteStorageConfigurationIsValid": "[or(or(or(not(parameters('fslogixConfigureSessionHosts')), not(equals(variables('fslogixStorageSolution'), 'AzureFiles'))), empty(parameters('fslogixExistingRemoteProfileStorageAccountResourceIds'))), equals(length(parameters('fslogixExistingRemoteProfileStorageAccountResourceIds')), variables('fslogixStorageCount')))]",
     "existingProfileAccountIds": "[map(concat(parameters('fslogixExistingLocalProfileStorageAccountResourceIds'), parameters('fslogixExistingRemoteProfileStorageAccountResourceIds')), lambda('id', toLower(lambdaVariables('id'))))]",
@@ -16076,7 +16106,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "1865302238621210813"
+              "templateHash": "1733341203811811976"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes FSLogix storage with optional Azure Files backup registration."
@@ -16171,6 +16201,33 @@
                   "output": {
                     "type": "bool",
                     "value": "[if(or(not(parameters('requested')), contains(createArray('ActiveDirectoryDomainServices', 'EntraDomainServices'), parameters('identitySolution'))), true(), fail('FSLogix Object Specific Settings require AD-domain-joined session hosts. FederalAVD EntraKerberos-Hybrid, EntraKerberos-CloudOnly, and EntraId modes use Entra-only joined hosts. Use ShardPerms with Entra Kerberos instead.'))]"
+                  },
+                  "metadata": {
+                    "__bicep_export!": true
+                  }
+                },
+                "validateCloudCacheSharding": {
+                  "parameters": [
+                    {
+                      "type": "bool",
+                      "name": "configureHosts"
+                    },
+                    {
+                      "type": "string",
+                      "name": "storageService"
+                    },
+                    {
+                      "type": "string",
+                      "name": "shardingOption"
+                    },
+                    {
+                      "type": "string",
+                      "name": "containerType"
+                    }
+                  ],
+                  "output": {
+                    "type": "bool",
+                    "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
                   },
                   "metadata": {
                     "__bicep_export!": true
@@ -21513,7 +21570,7 @@
           "virtualMachinesTimeZone": {
             "value": "[parameters('virtualMachinesTimeZone')]"
           },
-          "configureFSLogix": "[if(and(and(variables('fslogixShardingConfigurationIsValid'), variables('fslogixExistingStorageConfigurationIsValid')), variables('fslogixExistingNetAppConfigurationIsValid')), createObject('value', parameters('fslogixConfigureSessionHosts')), createObject('value', parameters('fslogixConfigureSessionHosts')))]",
+          "configureFSLogix": "[if(and(and(and(variables('fslogixShardingConfigurationIsValid'), variables('fslogixCloudCacheShardingIsValid')), variables('fslogixExistingStorageConfigurationIsValid')), variables('fslogixExistingNetAppConfigurationIsValid')), createObject('value', parameters('fslogixConfigureSessionHosts')), createObject('value', parameters('fslogixConfigureSessionHosts')))]",
           "enableCloudKerberosTicketRetrieval": {
             "value": "[parameters('enableCloudKerberosTicketRetrieval')]"
           },

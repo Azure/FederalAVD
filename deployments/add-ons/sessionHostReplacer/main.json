@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "9389136793940545042"
+      "templateHash": "18145667481614765443"
     }
   },
   "definitions": {
@@ -582,6 +582,35 @@
             "description": "Applies the shared short uniqueness length to the existing two-scope identity recipe used by Replacer and route-table automation.",
             "__bicep_imported_from!": {
               "sourceTemplate": "../../shared/modules/orchestration/naming/internal.bicep"
+            }
+          }
+        },
+        "validateCloudCacheSharding": {
+          "parameters": [
+            {
+              "type": "bool",
+              "name": "configureHosts"
+            },
+            {
+              "type": "string",
+              "name": "storageService"
+            },
+            {
+              "type": "string",
+              "name": "shardingOption"
+            },
+            {
+              "type": "string",
+              "name": "containerType"
+            }
+          ],
+          "output": {
+            "type": "bool",
+            "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../shared/modules/orchestration/fslogix/fslogix.bicep"
             }
           }
         },
@@ -2496,6 +2525,18 @@
         "description": "Optional. Ordered group names for per-group FSLogix ObjectSpecific settings; paired with shard positions."
       }
     },
+    "fslogixShardOptions": {
+      "type": "string",
+      "defaultValue": "None",
+      "allowedValues": [
+        "None",
+        "ShardPerms",
+        "ShardOSS"
+      ],
+      "metadata": {
+        "description": "Optional. Existing Azure Files sharding mode; required for Cloud Cache compatibility validation."
+      }
+    },
     "agentBootLoaderDownloadUrl": {
       "type": "string",
       "defaultValue": "",
@@ -2544,7 +2585,7 @@
         "_generator": {
           "name": "bicep",
           "version": "0.50.24.23643",
-          "templateHash": "3698677987736675742"
+          "templateHash": "10095973142563310503"
         }
       },
       "definitions": {
@@ -2590,6 +2631,35 @@
         {
           "namespace": "__bicep",
           "members": {
+            "validateCloudCacheSharding": {
+              "parameters": [
+                {
+                  "type": "bool",
+                  "name": "configureHosts"
+                },
+                {
+                  "type": "string",
+                  "name": "storageService"
+                },
+                {
+                  "type": "string",
+                  "name": "shardingOption"
+                },
+                {
+                  "type": "string",
+                  "name": "containerType"
+                }
+              ],
+              "output": {
+                "type": "bool",
+                "value": "[[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
+              },
+              "metadata": {
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "../../shared/modules/orchestration/fslogix/fslogix.bicep"
+                }
+              }
+            },
             "validateObjectSpecificSettings": {
               "parameters": [
                 {
@@ -2865,6 +2935,18 @@
           "defaultValue": [],
           "metadata": {
             "description": "Optional. Ordered group names for per-group FSLogix ObjectSpecific settings; paired with shard positions."
+          }
+        },
+        "fslogixShardOptions": {
+          "type": "string",
+          "defaultValue": "None",
+          "allowedValues": [
+            "None",
+            "ShardPerms",
+            "ShardOSS"
+          ],
+          "metadata": {
+            "description": "Optional. Existing Azure Files sharding mode; required for Cloud Cache compatibility validation."
           }
         },
         "fslogixRemoteNetAppVolumeResourceIds": {
@@ -3155,7 +3237,8 @@
         "calculatedAvailabilitySetsCount": "[[add(sub(variables('endAvSetRange'), variables('beginAvSetRange')), 1)]",
         "calculatedAvailabilitySetsIndex": "[[variables('beginAvSetRange')]",
         "effectiveVmBackupPolicyName": "[[if(not(empty(parameters('vmBackupPolicyName'))), parameters('vmBackupPolicyName'), 'AvdPolicyVm')]",
-        "objectSpecificSettingsAreValid": "[[__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(parameters('fslogixConfigureSessionHosts'), not(empty(parameters('fslogixOSSGroups')))))]"
+        "objectSpecificSettingsAreValid": "[[__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(parameters('fslogixConfigureSessionHosts'), not(empty(parameters('fslogixOSSGroups')))))]",
+        "cloudCacheShardingIsValid": "[[__bicep.validateCloudCacheSharding(parameters('fslogixConfigureSessionHosts'), parameters('fslogixStorageService'), parameters('fslogixShardOptions'), parameters('fslogixContainerType'))]"
       },
       "resources": {
         "kvCredentials": {
@@ -3251,7 +3334,7 @@
                 "value": "[[parameters('encryptionAtHost')]"
               },
               "fslogixConfigureSessionHosts": {
-                "value": "[[and(variables('objectSpecificSettingsAreValid'), parameters('fslogixConfigureSessionHosts'))]"
+                "value": "[[and(and(variables('objectSpecificSettingsAreValid'), variables('cloudCacheShardingIsValid')), parameters('fslogixConfigureSessionHosts'))]"
               },
               "fslogixContainerType": {
                 "value": "[[parameters('fslogixContainerType')]"
@@ -6055,15 +6138,6 @@
                   }
                 },
                 {
-                  "name": "registrationTokenInfo",
-                  "type": "Microsoft.Common.InfoBox",
-                  "options": {
-                    "style": "Info",
-                    "text": "The selected host pool must have a valid registration token before deploying session hosts. Without one, the AVD agent cannot register the VMs and they will not appear in the host pool. To generate a new token, open the host pool in the Azure portal → Overview → Registration key → Generate new key.",
-                    "uri": "https://learn.microsoft.com/en-us/azure/virtual-desktop/add-session-hosts-host-pool?tabs=portal%2Cgui&pivots=host-pool-standard"
-                  }
-                },
-                {
                   "name": "subscriptionsApi",
                   "type": "Microsoft.Solutions.ArmApiControl",
                   "request": {
@@ -6098,6 +6172,26 @@
                   "constraints": {
                     "allowedValues": "[[map(filter(steps('basics').hostPoolsApi.value, (hp) => not(equals(toLower(coalesce(hp.tags.hostPoolManagementType, '')), 'automated'))), (hp) => parse(concat('{\"label\":\"', hp.name, '\",\"description\":\"Resource Group: ', first(skip(split(hp.id, '/'), 4)), '\",\"value\":{\"id\":\"', hp.id, '\",\"name\":\"', hp.name, '\"}}')))]",
                     "required": true
+                  }
+                },
+                {
+                  "name": "registrationTokenInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[[not(empty(steps('basics').hostPool))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The selected host pool must have a registration token that remains valid for the entire deployment. This add-on does not create one, and deployment fails at session host initialization without it. To generate a new token, open the host pool in the Azure portal → Overview → Registration key → Generate new key.",
+                    "uri": "https://learn.microsoft.com/en-us/azure/virtual-desktop/add-session-hosts-host-pool?tabs=portal%2Cgui&pivots=host-pool-standard"
+                  }
+                },
+                {
+                  "name": "registrationTokenConfirmed",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "I confirmed the selected host pool has a valid registration token that will not expire during this deployment.",
+                  "visible": "[[not(empty(steps('basics').hostPool))]",
+                  "constraints": {
+                    "required": true,
+                    "validationMessage": "Generate a registration token that remains valid for the entire deployment before continuing."
                   }
                 },
                 {
@@ -7630,40 +7724,35 @@
                   "visible": "[[and(not(equals(steps('basics').hostPoolProps.properties.hostPoolType, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'))]",
                   "elements": [
                     {
-                      "name": "shardHeader",
-                      "type": "Microsoft.Common.TextBlock",
-                      "visible": "[[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]",
-                      "options": {
-                        "text": "Sharding and User Group(s) to Share Assignment(s)"
-                      }
-                    },
-                    {
-                      "name": "objectSpecificSettingsIdentity",
-                      "type": "Microsoft.Common.TextBlock",
-                      "visible": "[[and(steps('userProfiles').configureSessionHosts, not(contains(steps('hosts').identity.machineIdentity, 'DomainServices')))]",
-                      "options": {
-                        "text": "Object Specific Settings require supported AD-domain-joined session hosts. Hybrid synchronized users and their traditional group SIDs do not enable OSS on Entra-only joined hosts. For Entra Kerberos, use permission-based sharding instead; storage-key authentication supports no sharding."
-                      }
-                    },
-                    {
-                      "name": "shardingInfoBox1",
-                      "type": "Microsoft.Common.InfoBox",
-                      "visible": "[[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]",
-                      "options": {
-                        "style": "Info",
-                        "text": "Choose how user profiles are distributed across storage accounts. 'Sharding via Permissions' uses multiple accounts without requiring group assignment. 'Sharding via Object Specific Settings' (OSS) provides per-account group assignment and requires selecting one group per storage account.",
-                        "uri": "https://learn.microsoft.com/en-us/fslogix/how-to-configure-object-specific-settings"
-                      }
-                    },
-                    {
                       "name": "shardingOption",
-                      "type": "Microsoft.Common.OptionsGroup",
-                      "label": "Sharding Options",
-                      "defaultValue": "[[if(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardPerms'), 'Sharding via Permissions', if(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardOSS'), 'Sharding via Object Specific Settings', 'No Sharding'))]",
+                      "type": "Microsoft.Common.DropDown",
+                      "label": "Sharding",
+                      "defaultValue": "[[if(and(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardPerms'), not(contains(if(empty(steps('userProfiles').fslogixContainerType), '', steps('userProfiles').fslogixContainerType), 'CloudCache'))), 'Sharding via Permissions', if(and(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardOSS')), 'Sharding via Object Specific Settings', 'No Sharding'))]",
+                      "multiLine": true,
+                      "toolTip": "Select the sharding method used by the existing host pool storage. Cloud Cache sharding requires Object Specific Settings on supported domain-joined hosts.",
                       "constraints": {
-                        "allowedValues": "[[parse('[{\"label\":\"No Sharding\",\"value\":\"None\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\"},{\"label\":\"Sharding via Object Specific Settings\",\"value\":\"ShardOSS\"}]')]"
+                        "required": true,
+                        "allowedValues": "[[filter(if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one existing Profile and Office storage account pair for all users.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Use one existing account pair per group with permissions restricting access to the matching shard.\"},{\"label\":\"Sharding via Object Specific Settings\",\"value\":\"ShardOSS\",\"description\":\"Map each group SID to its matching storage paths.\"}]'), parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one existing Profile and Office storage account pair for all users.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Use one existing account pair per group with permissions restricting access to the matching shard.\"}]')), (option) => or(not(contains(if(empty(steps('userProfiles').fslogixContainerType), '', steps('userProfiles').fslogixContainerType), 'CloudCache')), not(equals(option.value, 'ShardPerms'))))]"
                       },
-                      "visible": "[[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]"
+                      "visible": "[[and(steps('userProfiles').configureSessionHosts, or(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), contains(steps('userProfiles').userIdentity, 'EntraKerberos')))]"
+                    },
+                    {
+                      "name": "cloudCacheShardingError",
+                      "type": "Microsoft.Common.InfoBox",
+                      "visible": "[[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), equals(steps('userProfiles').azureFiles.shardingOption, 'ShardPerms'))]",
+                      "options": {
+                        "style": "Error",
+                        "text": "Cloud Cache cannot use permission-based sharding. Select Object Specific Settings for supported domain-joined hosts, select No Sharding, or use a container type without Cloud Cache."
+                      }
+                    },
+                    {
+                      "name": "existingShardingMismatchWarning",
+                      "type": "Microsoft.Common.InfoBox",
+                      "visible": "[[and(steps('userProfiles').configureSessionHosts, not(empty(steps('basics').hostsRGProps.tags.fslSharding)), not(empty(steps('userProfiles').azureFiles.shardingOption)), not(equals(steps('basics').hostsRGProps.tags.fslSharding, steps('userProfiles').azureFiles.shardingOption)))]",
+                      "options": {
+                        "style": "Warning",
+                        "text": "The selected sharding method differs from the host pool's recorded storage configuration. Verify the existing storage and host pool metadata; this form does not migrate profile containers."
+                      }
                     },
                     {
                       "name": "userGroupSelector",
@@ -8193,6 +8282,7 @@
             "fslogixContainerType": "[[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').fslogixContainerType, 'ProfileContainer')]",
             "fslogixSizeInMBs": "[[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').sizeInMBs, 30000)]",
             "fslogixStorageService": "[[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').storageService, 'AzureFiles')]",
+            "fslogixShardOptions": "[[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), or(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), contains(steps('userProfiles').userIdentity, 'EntraKerberos'))), coalesce(steps('userProfiles').azureFiles.shardingOption, 'None'), 'None')]",
             "fslogixLocalProfileStorageAccountResourceIds": "[[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles')), steps('userProfiles').azureFiles.existingLocalStorageAccounts, parse('[]'))]",
             "fslogixLocalOfficeStorageAccountResourceIds": "[[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'Office')), steps('userProfiles').azureFiles.existingLocalOfficeStorageAccounts, parse('[]'))]",
             "fslogixRemoteProfileStorageAccountResourceIds": "[[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache')), steps('userProfiles').azureFiles.existingRemoteStorageAccounts, parse('[]'))]",
@@ -8295,8 +8385,9 @@
     "paramOuPath": "[if(not(empty(parameters('ouPath'))), createObject('ouPath', parameters('ouPath')), createObject())]",
     "paramSessionHostCustomizations": "[if(not(empty(parameters('sessionHostCustomizations'))), createObject('sessionHostCustomizations', parameters('sessionHostCustomizations')), createObject())]",
     "objectSpecificSettingsAreValid": "[__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(parameters('fslogixConfigureSessionHosts'), not(empty(parameters('fslogixOSSGroups')))))]",
+    "cloudCacheShardingIsValid": "[__bicep.validateCloudCacheSharding(parameters('fslogixConfigureSessionHosts'), parameters('fslogixStorageService'), parameters('fslogixShardOptions'), parameters('fslogixContainerType'))]",
     "validatedOfficeStorageAccounts": "[if(and(parameters('fslogixConfigureSessionHosts'), equals(parameters('fslogixStorageService'), 'AzureFiles')), __bicep.validateOfficeStorageAccounts(parameters('fslogixLocalProfileStorageAccountResourceIds'), parameters('fslogixRemoteProfileStorageAccountResourceIds'), parameters('fslogixLocalOfficeStorageAccountResourceIds'), parameters('fslogixRemoteOfficeStorageAccountResourceIds'), contains(parameters('fslogixContainerType'), 'Office'), parameters('fslogixOSSGroups')), createObject('local', createArray(), 'remote', createArray()))]",
-    "fslogixParameters": "[if(and(variables('objectSpecificSettingsAreValid'), parameters('fslogixConfigureSessionHosts')), createObject('fslogixConfigureSessionHosts', true(), 'fslogixContainerType', parameters('fslogixContainerType'), 'fslogixLocalProfileStorageAccountResourceIds', parameters('fslogixLocalProfileStorageAccountResourceIds'), 'fslogixLocalOfficeStorageAccountResourceIds', variables('validatedOfficeStorageAccounts').local, 'fslogixLocalNetAppVolumeResourceIds', parameters('fslogixLocalNetAppVolumeResourceIds'), 'fslogixRemoteProfileStorageAccountResourceIds', parameters('fslogixRemoteProfileStorageAccountResourceIds'), 'fslogixRemoteOfficeStorageAccountResourceIds', variables('validatedOfficeStorageAccounts').remote, 'fslogixRemoteNetAppVolumeResourceIds', parameters('fslogixRemoteNetAppVolumeResourceIds'), 'fslogixOSSGroups', parameters('fslogixOSSGroups'), 'fslogixSizeInMBs', parameters('fslogixSizeInMBs'), 'fslogixStorageService', parameters('fslogixStorageService')), createObject())]",
+    "fslogixParameters": "[if(and(and(variables('objectSpecificSettingsAreValid'), variables('cloudCacheShardingIsValid')), parameters('fslogixConfigureSessionHosts')), createObject('fslogixConfigureSessionHosts', true(), 'fslogixContainerType', parameters('fslogixContainerType'), 'fslogixLocalProfileStorageAccountResourceIds', parameters('fslogixLocalProfileStorageAccountResourceIds'), 'fslogixLocalOfficeStorageAccountResourceIds', variables('validatedOfficeStorageAccounts').local, 'fslogixLocalNetAppVolumeResourceIds', parameters('fslogixLocalNetAppVolumeResourceIds'), 'fslogixRemoteProfileStorageAccountResourceIds', parameters('fslogixRemoteProfileStorageAccountResourceIds'), 'fslogixRemoteOfficeStorageAccountResourceIds', variables('validatedOfficeStorageAccounts').remote, 'fslogixRemoteNetAppVolumeResourceIds', parameters('fslogixRemoteNetAppVolumeResourceIds'), 'fslogixOSSGroups', parameters('fslogixOSSGroups'), 'fslogixSizeInMBs', parameters('fslogixSizeInMBs'), 'fslogixStorageService', parameters('fslogixStorageService')), createObject())]",
     "monitoringResourceGroupId": "[if(not(empty(parameters('avdInsightsDataCollectionRulesResourceId'))), format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('avdInsightsDataCollectionRulesResourceId'), '/')[2], split(parameters('avdInsightsDataCollectionRulesResourceId'), '/')[4]), if(not(empty(parameters('dataCollectionEndpointResourceId'))), format('/subscriptions/{0}/resourceGroups/{1}', split(parameters('dataCollectionEndpointResourceId'), '/')[2], split(parameters('dataCollectionEndpointResourceId'), '/')[4]), ''))]",
     "hostPoolResourceGroupId": "[format('/subscriptions/{0}/resourceGroups/{1}', variables('hostPoolSubscriptionId'), variables('hostPoolResourceGroupName'))]",
     "roleAssignmentsResourceGroups": "[union(createArray(createObject('resourceGroupId', variables('hostPoolResourceGroupId'), 'roleDefinitionId', 'e307426c-f9b6-4e81-87de-d99efb3c32bc', 'roleDescription', 'DVHPCont')), if(not(empty(variables('monitoringResourceGroupId'))), createArray(createObject('resourceGroupId', parameters('virtualMachinesResourceGroupId'), 'roleDefinitionId', '749f88d5-cbae-40b8-bcfc-e573ddc772fa', 'roleDescription', 'MonCont')), createArray()), if(and(not(empty(variables('monitoringResourceGroupId'))), not(equals(variables('monitoringResourceGroupId'), parameters('virtualMachinesResourceGroupId')))), createArray(createObject('resourceGroupId', variables('monitoringResourceGroupId'), 'roleDefinitionId', '749f88d5-cbae-40b8-bcfc-e573ddc772fa', 'roleDescription', 'MonCont')), createArray()))]",

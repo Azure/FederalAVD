@@ -8,7 +8,7 @@ import { entraGroupType } from '../shared/modules/resourceModules/types/identity
 import { scalingDayType } from '../shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep'
 import { hostPoolNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
 import { resolveKeyVaultDeployment, selectKeyVaultResourceId } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
-import { fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
+import { fslogixShareNames, validateCloudCacheSharding, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 // Portal presets emit independent access policies. Parameter files can override each policy,
 // firewall allowlist and endpoint without changing the preset UI or predeploying resource owners.
@@ -939,6 +939,7 @@ var deployFslogixStorageCmk = deployFSLogixStorage && fslogixStorageSolution == 
 var fslogixShardingConfigurationIsValid = validateObjectSpecificSettings(identitySolution, (deployFSLogixStorage || fslogixConfigureSessionHosts) && fslogixShardOptions == 'ShardOSS') && ((!deployFSLogixStorage && !fslogixConfigureSessionHosts) || fslogixShardOptions == 'None' || !empty(fslogixUserGroups))
   ? true
   : fail('fslogixUserGroups must contain at least one group when sharding is enabled.')
+var fslogixCloudCacheShardingIsValid = validateCloudCacheSharding(fslogixConfigureSessionHosts, fslogixStorageSolution, fslogixShardOptions, fslogixContainerType)
 var fslogixExistingLocalStorageConfigurationIsValid = !fslogixConfigureSessionHosts || deployFSLogixStorage || fslogixStorageSolution != 'AzureFiles' || length(fslogixExistingLocalProfileStorageAccountResourceIds) == fslogixStorageCount
 var fslogixExistingRemoteStorageConfigurationIsValid = !fslogixConfigureSessionHosts || fslogixStorageSolution != 'AzureFiles' || empty(fslogixExistingRemoteProfileStorageAccountResourceIds) || length(fslogixExistingRemoteProfileStorageAccountResourceIds) == fslogixStorageCount
 var existingProfileAccountIds = map(concat(fslogixExistingLocalProfileStorageAccountResourceIds, fslogixExistingRemoteProfileStorageAccountResourceIds), id => toLower(id))
@@ -1407,7 +1408,7 @@ module sessionHostPolicy 'policy/main.bicep' = {
     diskSizeGB: diskSizeGB
     enableAcceleratedNetworking: enableAcceleratedNetworking
     virtualMachinesTimeZone: virtualMachinesTimeZone
-    configureFSLogix: fslogixShardingConfigurationIsValid && fslogixExistingStorageConfigurationIsValid && fslogixExistingNetAppConfigurationIsValid
+    configureFSLogix: fslogixShardingConfigurationIsValid && fslogixCloudCacheShardingIsValid && fslogixExistingStorageConfigurationIsValid && fslogixExistingNetAppConfigurationIsValid
       ? fslogixConfigureSessionHosts
       : fslogixConfigureSessionHosts
     enableCloudKerberosTicketRetrieval: enableCloudKerberosTicketRetrieval

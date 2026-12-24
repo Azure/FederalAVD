@@ -7,7 +7,7 @@ import { functionAppPaasNetworkingType, sessionHostReplacerPrivateDnsZoneResourc
 import { artifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
 import { functionAppNames, resourceNameForType, namingConventionConfig } from '../../shared/modules/orchestration/naming/naming.bicep'
 import { namingPolicy, namePattern, scopeIdUnique } from '../../shared/modules/orchestration/naming/internal.bicep'
-import { validateOfficeStorageAccounts, validateObjectSpecificSettings } from '../../shared/modules/orchestration/fslogix/fslogix.bicep'
+import { validateCloudCacheSharding, validateOfficeStorageAccounts, validateObjectSpecificSettings } from '../../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 func initiationMinuteField(schedule string) string => filter(split(replace(trim(schedule), '\t', ' '), ' '), field => !empty(field))[1]
 
@@ -549,6 +549,10 @@ param fslogixRemoteNetAppVolumeResourceIds string[] = []
 @description('Optional. Ordered group names for per-group FSLogix ObjectSpecific settings; paired with shard positions.')
 param fslogixOSSGroups string[] = []
 
+@allowed(['None', 'ShardPerms', 'ShardOSS'])
+@description('Optional. Existing Azure Files sharding mode; required for Cloud Cache compatibility validation.')
+param fslogixShardOptions string = 'None'
+
 @description('Optional. Custom URL for AVD Agent Boot Loader MSI installer. When empty, defaults to publicly documented sources (go.microsoft.com links for public clouds, aka.ms perma-links for air-gapped clouds).')
 param agentBootLoaderDownloadUrl string = ''
 
@@ -735,6 +739,7 @@ var paramSessionHostCustomizations = !empty(sessionHostCustomizations)
 
 // FSLogix conditional parameters
 var objectSpecificSettingsAreValid = validateObjectSpecificSettings(identitySolution, fslogixConfigureSessionHosts && !empty(fslogixOSSGroups))
+var cloudCacheShardingIsValid = validateCloudCacheSharding(fslogixConfigureSessionHosts, fslogixStorageService, fslogixShardOptions, fslogixContainerType)
 var validatedOfficeStorageAccounts = fslogixConfigureSessionHosts && fslogixStorageService == 'AzureFiles'
   ? validateOfficeStorageAccounts(
       fslogixLocalProfileStorageAccountResourceIds,
@@ -746,7 +751,7 @@ var validatedOfficeStorageAccounts = fslogixConfigureSessionHosts && fslogixStor
     )
   : { local: [], remote: [] }
 // Use the same consumer contract as the session-host template; disabled FSLogix adds no inputs.
-var fslogixParameters = objectSpecificSettingsAreValid && fslogixConfigureSessionHosts
+var fslogixParameters = objectSpecificSettingsAreValid && cloudCacheShardingIsValid && fslogixConfigureSessionHosts
   ? {
       fslogixConfigureSessionHosts: true
       fslogixContainerType: fslogixContainerType

@@ -27,6 +27,11 @@ func validateObjectSpecificSettings(identitySolution string, requested bool) boo
   ? true
   : fail('FSLogix Object Specific Settings require AD-domain-joined session hosts. FederalAVD EntraKerberos-Hybrid, EntraKerberos-CloudOnly, and EntraId modes use Entra-only joined hosts. Use ShardPerms with Entra Kerberos instead.')
 
+@export()
+func validateCloudCacheSharding(configureHosts bool, storageService string, shardingOption string, containerType string) bool => !configureHosts || !startsWith(storageService, 'AzureFiles') || shardingOption != 'ShardPerms' || !contains(containerType, 'CloudCache')
+  ? true
+  : fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.')
+
 // Validate caller-supplied account arrays without sorting or deduplicating their shard positions.
 // Office counts must match Profile counts in each region; a remote set and selected groups must
 // also match the local shard count. Office account names must be unique across both regions and

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "3765765964830212654"
+      "templateHash": "16744105643628654812"
     }
   },
   "definitions": {
@@ -2087,6 +2087,35 @@
             }
           }
         },
+        "validateCloudCacheSharding": {
+          "parameters": [
+            {
+              "type": "bool",
+              "name": "configureHosts"
+            },
+            {
+              "type": "string",
+              "name": "storageService"
+            },
+            {
+              "type": "string",
+              "name": "shardingOption"
+            },
+            {
+              "type": "string",
+              "name": "containerType"
+            }
+          ],
+          "output": {
+            "type": "bool",
+            "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
+          },
+          "metadata": {
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../shared/modules/orchestration/fslogix/fslogix.bicep"
+            }
+          }
+        },
         "validateObjectSpecificSettings": {
           "parameters": [
             {
@@ -3645,6 +3674,7 @@
     "existingFslogixOfficeAccountIds": "[map(concat(if(and(parameters('deployFSLogixStorage'), variables('fslogixOfficeEnabled')), map(range(0, variables('fslogixStorageCount')), lambda('i', resourceId(subscription().subscriptionId, variables('effectiveStorageResourceGroup'), 'Microsoft.Storage/storageAccounts', format('{0}{1}', variables('effectiveFslogixOfficeStorageAccountNamePrefix'), padLeft(add(lambdaVariables('i'), parameters('fslogixStorageIndex')), 2, '0'))))), parameters('fslogixExistingLocalOfficeStorageAccountResourceIds')), parameters('fslogixExistingRemoteOfficeStorageAccountResourceIds')), lambda('id', toLower(lambdaVariables('id'))))]",
     "fslogixExistingOfficeStorageConfigurationIsValid": "[if(or(or(or(not(parameters('fslogixConfigureSessionHosts')), not(startsWith(parameters('fslogixStorageService'), 'AzureFiles'))), not(variables('fslogixOfficeEnabled'))), and(and(and(and(or(parameters('deployFSLogixStorage'), equals(length(parameters('fslogixExistingLocalOfficeStorageAccountResourceIds')), length(parameters('fslogixExistingLocalProfileStorageAccountResourceIds')))), equals(length(parameters('fslogixExistingRemoteOfficeStorageAccountResourceIds')), length(parameters('fslogixExistingRemoteProfileStorageAccountResourceIds')))), empty(intersection(variables('existingFslogixProfileAccountIds'), variables('existingFslogixOfficeAccountIds')))), equals(length(variables('existingFslogixProfileAccountIds')), length(union(variables('existingFslogixProfileAccountIds'), variables('existingFslogixProfileAccountIds'))))), equals(length(variables('existingFslogixOfficeAccountIds')), length(union(variables('existingFslogixOfficeAccountIds'), variables('existingFslogixOfficeAccountIds')))))), true(), fail('Office Azure Files containers require separate, non-overlapping Office account IDs paired one-for-one with each local and remote Profile array, in the same shard order. No Profile-account fallback or data migration is performed.'))]",
     "fslogixShardingConfigurationIsValid": "[if(and(__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(or(parameters('deployFSLogixStorage'), parameters('fslogixConfigureSessionHosts')), equals(parameters('fslogixShardOptions'), 'ShardOSS'))), or(or(or(and(not(parameters('deployFSLogixStorage')), not(parameters('fslogixConfigureSessionHosts'))), equals(parameters('identitySolution'), 'EntraId')), equals(parameters('fslogixShardOptions'), 'None')), not(empty(parameters('fslogixUserGroups'))))), true(), fail('fslogixUserGroups must contain at least one group when sharding is enabled.'))]",
+    "fslogixCloudCacheShardingIsValid": "[__bicep.validateCloudCacheSharding(parameters('fslogixConfigureSessionHosts'), parameters('fslogixStorageService'), parameters('fslogixShardOptions'), parameters('fslogixContainerType'))]",
     "fslogixExistingLocalStorageConfigurationIsValid": "[or(or(or(not(parameters('fslogixConfigureSessionHosts')), parameters('deployFSLogixStorage')), not(startsWith(parameters('fslogixStorageService'), 'AzureFiles'))), equals(length(variables('effectiveFslogixExistingLocalProfileStorageAccountResourceIds')), variables('fslogixStorageCount')))]",
     "fslogixExistingRemoteStorageConfigurationIsValid": "[or(or(or(not(parameters('fslogixConfigureSessionHosts')), not(startsWith(parameters('fslogixStorageService'), 'AzureFiles'))), empty(variables('effectiveFslogixExistingRemoteProfileStorageAccountResourceIds'))), equals(length(variables('effectiveFslogixExistingRemoteProfileStorageAccountResourceIds')), variables('fslogixStorageCount')))]",
     "fslogixExistingStorageConfigurationIsValid": "[if(and(variables('fslogixExistingLocalStorageConfigurationIsValid'), variables('fslogixExistingRemoteStorageConfigurationIsValid')), true(), fail('Existing FSLogix Azure Files storage must include one local account, and when supplied one remote account, per shard. Storage Account Keys use one account per location.'))]",
@@ -15599,7 +15629,7 @@
           "officeShareSizeInGB": {
             "value": "[variables('effectiveFslogixOfficeShareSizeInGB')]"
           },
-          "storageCount": "[if(variables('fslogixShardingConfigurationIsValid'), createObject('value', variables('fslogixStorageCount')), createObject('value', variables('fslogixStorageCount')))]",
+          "storageCount": "[if(and(variables('fslogixShardingConfigurationIsValid'), variables('fslogixCloudCacheShardingIsValid')), createObject('value', variables('fslogixStorageCount')), createObject('value', variables('fslogixStorageCount')))]",
           "storageIndex": {
             "value": "[parameters('fslogixStorageIndex')]"
           },
@@ -15642,7 +15672,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "1865302238621210813"
+              "templateHash": "1733341203811811976"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes FSLogix storage with optional Azure Files backup registration."
@@ -15737,6 +15767,33 @@
                   "output": {
                     "type": "bool",
                     "value": "[if(or(not(parameters('requested')), contains(createArray('ActiveDirectoryDomainServices', 'EntraDomainServices'), parameters('identitySolution'))), true(), fail('FSLogix Object Specific Settings require AD-domain-joined session hosts. FederalAVD EntraKerberos-Hybrid, EntraKerberos-CloudOnly, and EntraId modes use Entra-only joined hosts. Use ShardPerms with Entra Kerberos instead.'))]"
+                  },
+                  "metadata": {
+                    "__bicep_export!": true
+                  }
+                },
+                "validateCloudCacheSharding": {
+                  "parameters": [
+                    {
+                      "type": "bool",
+                      "name": "configureHosts"
+                    },
+                    {
+                      "type": "string",
+                      "name": "storageService"
+                    },
+                    {
+                      "type": "string",
+                      "name": "shardingOption"
+                    },
+                    {
+                      "type": "string",
+                      "name": "containerType"
+                    }
+                  ],
+                  "output": {
+                    "type": "bool",
+                    "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
                   },
                   "metadata": {
                     "__bicep_export!": true
@@ -21393,7 +21450,7 @@
             "value": "[parameters('encryptionAtHost')]"
           },
           "diskEncryptionSetResourceId": "[if(variables('deployDiskCmk'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), if(variables('deployCvmDiskCmk'), createObject('value', reference('cvmDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', '')))]",
-          "fslogixConfigureSessionHosts": "[if(and(and(and(variables('fslogixShardingConfigurationIsValid'), variables('fslogixExistingStorageConfigurationIsValid')), variables('fslogixExistingNetAppConfigurationIsValid')), variables('fslogixExistingOfficeStorageConfigurationIsValid')), createObject('value', parameters('fslogixConfigureSessionHosts')), createObject('value', parameters('fslogixConfigureSessionHosts')))]",
+          "fslogixConfigureSessionHosts": "[if(and(and(and(and(variables('fslogixShardingConfigurationIsValid'), variables('fslogixCloudCacheShardingIsValid')), variables('fslogixExistingStorageConfigurationIsValid')), variables('fslogixExistingNetAppConfigurationIsValid')), variables('fslogixExistingOfficeStorageConfigurationIsValid')), createObject('value', parameters('fslogixConfigureSessionHosts')), createObject('value', parameters('fslogixConfigureSessionHosts')))]",
           "fslogixContainerType": {
             "value": "[parameters('fslogixContainerType')]"
           },

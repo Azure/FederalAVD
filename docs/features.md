@@ -175,7 +175,7 @@ monitoringSubscriptionId = '22222222-2222-2222-2222-222222222222'     // Monitor
 
 This solution supports five different identity configurations to meet various organizational requirements. The `identitySolution` parameter determines how user authentication, session host domain membership, and azure files authentication are handled.
 
-![Identity and profile storage picker: AD DS and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only (Azure Commercial only) and Entra ID storage keys use Entra joined hosts. Sharding applies to Azure Files only. FSLogix Profile Container is the recommended default, and OneDrive is available in every cloud with cloud-specific endpoints.](images/identity-profile-storage.png)
+![Identity and profile storage picker: AD DS and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only (Azure Commercial only) and Entra ID storage keys use Entra joined hosts. Azure Files supports the displayed sharding choices, Azure NetApp Files uses no sharding, and Entra Domain Services OSS is live-untested. FSLogix Profile Container is the recommended default, and OneDrive is available in every cloud with cloud-specific endpoints.](images/identity-profile-storage.png)
 
 In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
 
@@ -387,10 +387,21 @@ Portal offers with AD DS and does not shard.
 
 | Selection | Storage layout | Authorization | FSLogix configuration |
 | --- | --- | --- | --- |
-| `None`, no groups | One Profile/Office account pair | Standard share permission | Standard `VHDLocations` |
-| `None`, groups | One Profile/Office account pair | Every selected group receives access to that pair | Standard `VHDLocations` |
-| `ShardPerms` | One account pair per ordered group | Group N receives access only to shard N | Ordered `VHDLocations`; denied shares are skipped |
-| `ShardOSS` | One account pair per ordered group | Identity-specific share/NTFS boundary above | Host-side group SID to path mappings |
+| `None`, no groups | One Profile/Office account pair | Standard share permission | `VHDLocations` or Cloud Cache `CCDLocations` |
+| `None`, groups | One Profile/Office account pair | Every selected group receives access to that pair | `VHDLocations` or Cloud Cache `CCDLocations` |
+| `ShardPerms` | One account pair per ordered group | Group N receives access only to shard N | Ordered `VHDLocations`; denied shares are skipped. Cloud Cache is rejected with `ShardPerms`. |
+| `ShardOSS` | One account pair per ordered group | Identity-specific share/NTFS boundary above | Host-side group SID mappings to `VHDLocations` or Cloud Cache `CCDLocations` |
+
+Cloud Cache support by identity:
+
+| Identity | Standard `VHDLocations` | Cloud Cache `CCDLocations` |
+| --- | --- | --- |
+| AD DS | `None`, `ShardPerms`, `ShardOSS` | `None`, `ShardOSS` |
+| Entra Domain Services | `None`, `ShardPerms`, `ShardOSS` eligible; OSS is live-untested | `None`, `ShardOSS` eligible; OSS is live-untested |
+| Entra Kerberos Hybrid | `None`, `ShardPerms` | `None`; `ShardPerms` is rejected |
+| Entra Kerberos Cloud Only | `None`, `ShardPerms` | `None`; `ShardPerms` is rejected |
+| Entra ID storage keys | `None` | `None` |
+| Azure NetApp Files | `None` only | `None` only |
 
 **Domain Integration Requirements:**
 
@@ -418,9 +429,13 @@ It does not create hybrid-Entra joined hosts. Therefore:
 
 | Current FederalAVD host identity with Azure Files | OSS (`ShardOSS`) | Alternative |
 | --- | --- | --- |
-| `ActiveDirectoryDomainServices` / `EntraDomainServices` | Supported with traditional AD user/group SIDs | OSS or permission-based sharding |
-| `EntraKerberos-Hybrid` / `EntraKerberos-CloudOnly` | Rejected | `ShardPerms` or no sharding |
+| `ActiveDirectoryDomainServices` / `EntraDomainServices` | Eligible with traditional domain user/group SIDs | OSS, or permission-based sharding without Cloud Cache. Entra Domain Services OSS requires live validation. |
+| `EntraKerberos-Hybrid` / `EntraKerberos-CloudOnly` | Rejected | `ShardPerms` without Cloud Cache, or no sharding |
 | `EntraId` (storage keys) | Rejected | No sharding |
+
+Entra Domain Services group synchronization, SID resolution, and OSS behavior require validation in
+the target environment; form eligibility alone does not establish a successful deployment.
+See [Cloud Cache and sharding](design.md#cloud-cache-and-sharding) for replica and provider limits.
 
 Successful AD SID lookup, a Kerberos server object, partial/full Kerberos tickets, or working
 Azure Files access does not establish supported OSS identity context. Entra-only clients can
@@ -462,7 +477,7 @@ Azure Files sharding distributes user profiles across multiple storage accounts 
 | --- | --- | --- | --- |
 | None | `None` | Single storage account for all users | All identity solutions |
 | Sharding with Permissions | `ShardPerms` | Multiple storage accounts with group-based authorization: Azure RBAC for AD DS and Entra Kerberos, NTFS group ACLs for Entra Domain Services | All except EntraId |
-| Sharding with Object Specific Settings | `ShardOSS` | Multiple storage accounts using FSLogix's Object Specific Settings registry configuration | ADDS, Entra DS in current FederalAVD host deployments |
+| Sharding with Object Specific Settings | `ShardOSS` | Multiple storage accounts using FSLogix's Object Specific Settings registry configuration | AD DS and Entra Domain Services in current FederalAVD host deployments; Entra Domain Services OSS is live-untested |
 
 **Parameter:** `fslogixShardOptions`
 
@@ -472,7 +487,7 @@ Azure Files sharding distributes user profiles across multiple storage accounts 
 | --- | --- | --- | --- |
 | `None` with groups | One or more ordered security groups | Group source must match the identity row above | None |
 | `ShardPerms` | One group per shard, in stable order | AD DS/Entra groups, or Entra DS groups as applicable | Entra-only hosts are supported for Entra Kerberos |
-| `ShardOSS` | One group per shard plus matching host-side SID/path mapping | Traditional AD group SIDs | Supported domain-backed or hybrid-Entra joined VDI; FederalAVD rejects OSS for Entra-only hosts |
+| `ShardOSS` | One group per shard plus matching host-side SID/path mapping | Traditional AD group SIDs | Supported domain-backed VDI; Entra Domain Services is untested live. FederalAVD rejects OSS for Entra-only hosts. |
 
 The optional Graph identity automates storage application updates and consent; it does not provide
 FSLogix authorization, OSS eligibility, or group membership.

@@ -252,6 +252,27 @@ Azure Files NTFS commands receive one scalar `ShareName` for their Profile or Of
 The NetApp permission command derives its two possible share targets from the container type.
 Generic storage-resource modules still accept explicit resource names.
 
+#### Cloud Cache and sharding
+
+Use `ShardOSS` to shard Azure Files when configuring Cloud Cache on supported domain-joined hosts.
+Permission-based `ShardPerms` uses an ordered `VHDLocations` list of alternative shards, whereas
+Cloud Cache uses `CCDLocations` as replicas of the same container and writes to every provider.
+FederalAVD rejects `ShardPerms` with Cloud Cache when it configures session hosts. Entra-only
+hosts cannot use OSS, so choose unsharded Cloud Cache or permission sharding without Cloud Cache.
+Storage-only deployments can still provision shards for independently managed hosts.
+
+Cloud Cache supports at most four providers per user's container, not four groups across the
+deployment. With OSS, each group is mapped to its own local and optional remote replica; two
+regions therefore use two providers per group. These rules follow Microsoft's descriptions of
+[multiple VHD locations](https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples#example-4-advanced)
+and [Cloud Cache locations](https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings?tabs=ccd#ccdlocations).
+Expected logging or sign-out effects when access to a provider is denied need a lab test.
+
+Additional-host and Session Host Replacer parameter files must specify the existing
+`fslogixShardOptions` for this check. Older files default to `None` for compatibility; that default
+does not identify existing permission-sharded storage. The replacer validates the value itself and
+does not forward the new parameter to older additional-host Template Specs.
+
 SHR, additional-host templates, and initialization scripts use the same four canonical container
 values: `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, and
 `CloudCacheProfileOfficeContainer`. Legacy space-separated and Office-only values are not accepted.

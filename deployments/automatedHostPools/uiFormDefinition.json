@@ -2511,27 +2511,11 @@
                   "label": "Sharding",
                   "defaultValue": "No Sharding",
                   "multiLine": true,
-                  "toolTip": "Sharding distributes profiles across storage account pairs. Object Specific Settings is available for supported domain-backed host scenarios.",
+                  "toolTip": "Sharding distributes profiles across storage account pairs. Cloud Cache sharding requires Object Specific Settings on supported domain-joined hosts.",
                   "visible": "[and(contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "No Sharding",
-                        "value": "None",
-                        "description": "Use one Profile and Office storage account pair for all users. The separate group restriction control can limit the pair to selected groups."
-                      },
-                      {
-                        "label": "Sharding via Permissions",
-                        "value": "ShardPerms",
-                        "description": "Create one Profile and Office account pair per selected group. Azure RBAC or group NTFS permissions grant each group access only to its ordered pair, and FSLogix skips denied shares."
-                      },
-                      {
-                        "label": "Sharding via Object Specific Settings",
-                        "value": "ShardOSS",
-                        "description": "Create ordered Profile and Office account pairs and configure FSLogix Object Specific Settings with matching group SIDs and paths. Use only on supported domain-backed VDI hosts."
-                      }
-                    ]
+                    "allowedValues": "[filter(parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one Profile and Office storage account pair for all users. The separate group restriction control can limit the pair to selected groups.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Create one Profile and Office account pair per selected group. Azure RBAC or group NTFS permissions grant each group access only to its ordered pair, and FSLogix skips denied shares.\"},{\"label\":\"Sharding via Object Specific Settings\",\"value\":\"ShardOSS\",\"description\":\"Create ordered Profile and Office account pairs and configure FSLogix Object Specific Settings with matching group SIDs and paths. Use only on supported domain-backed VDI hosts.\"}]'), (option) => or(not(equals(steps('profiles').configureSessionHosts, true)), not(contains(if(empty(steps('profiles').storage.containerType), '', steps('profiles').storage.containerType), 'CloudCache')), not(equals(option.value, 'ShardPerms'))))]"
                   }
                 },
                 {
@@ -2540,22 +2524,20 @@
                   "label": "Sharding",
                   "defaultValue": "No Sharding",
                   "multiLine": true,
-                  "toolTip": "Entra-only joined hosts support no sharding or permission-based sharding. Object Specific Settings is not supported.",
+                  "toolTip": "Entra-only joined hosts support permission-based sharding without Cloud Cache. Object Specific Settings is not supported.",
                   "visible": "[and(contains(steps('profiles').storage.service, 'AzureFiles'), equals(steps('hosts').identity.machineIdentity, 'EntraID'))]",
                   "constraints": {
                     "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "No Sharding",
-                        "value": "None",
-                        "description": "Use one Profile and Office storage account pair for all users. The separate group restriction control can limit the pair to selected groups."
-                      },
-                      {
-                        "label": "Sharding via Permissions",
-                        "value": "ShardPerms",
-                        "description": "Create one Profile and Office account pair per selected group. Azure RBAC grants each group access only to its ordered pair, and FSLogix skips denied shares."
-                      }
-                    ]
+                    "allowedValues": "[filter(parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one Profile and Office storage account pair for all users. The separate group restriction control can limit the pair to selected groups.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Create one Profile and Office account pair per selected group. Azure RBAC grants each group access only to its ordered pair, and FSLogix skips denied shares.\"}]'), (option) => or(not(equals(steps('profiles').configureSessionHosts, true)), not(contains(if(empty(steps('profiles').storage.containerType), '', steps('profiles').storage.containerType), 'CloudCache')), not(equals(option.value, 'ShardPerms'))))]"
+                  }
+                },
+                {
+                  "name": "cloudCacheShardingError",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('profiles').configureSessionHosts, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('profiles').storage.containerType, 'CloudCache'), equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'ShardPerms'))]",
+                  "options": {
+                    "style": "Error",
+                    "text": "Cloud Cache cannot use permission-based sharding. Select Object Specific Settings for supported domain-joined hosts, select No Sharding, or use a container type without Cloud Cache."
                   }
                 },
                 {

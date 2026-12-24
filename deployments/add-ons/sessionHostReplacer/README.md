@@ -1036,7 +1036,10 @@ ObjectSpecific settings, not Entra object IDs used by the storage NTFS provision
 With session-host FSLogix configuration enabled, nonempty OSS groups require
 `ActiveDirectoryDomainServices` or `EntraDomainServices`. Current `EntraKerberos-Hybrid` creates
 Entra-only joined hosts and rejects OSS even for synchronized AD groups. Use permission-based
-sharding instead; see [the OSS identity boundary](../../../docs/features.md#object-specific-settings-and-session-host-identity).
+sharding without Cloud Cache or use unsharded Cloud Cache; see
+[the OSS identity boundary](../../../docs/features.md#object-specific-settings-and-session-host-identity).
+Set `fslogixShardOptions` to the actual existing Azure Files sharding mode in parameter files;
+its compatibility default is `None`. See [Cloud Cache and sharding](../../../docs/design.md#cloud-cache-and-sharding).
 
 Before upgrading, stop new initiations and follow the active-cycle configuration precautions.
 Republish the additional-host Template Spec and update SHR together; update an external
