@@ -1060,7 +1060,7 @@ preserved.
 
 > **For the full ISSO/AO-facing compliance reference** — including control-by-control mappings to NIST SP 800-53 Rev 5 / FedRAMP High, DoD SRG IL4, and IL5, plus always-on controls and a shared-responsibility summary — see **[Compliance Control Mapping](compliance.md)**.
 
-The tables below are a quick developer reference for configurable settings. Defaults vary by deployment path; verify each value and workload requirement rather than treating a parameter value as a framework baseline.
+The Portal form starts from the most secure baseline and collects the extra inputs that baseline needs. Direct Bicep deployments use minimal defaults so fewer parameters are required. Reuse the Portal-downloaded parameter file when you want to preserve its selected baseline in code. The tables below are a quick developer reference; verify each setting against workload requirements.
 
 ### NIST SP 800-53 Rev 5 / FedRAMP High
 

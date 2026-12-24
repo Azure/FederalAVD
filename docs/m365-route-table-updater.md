@@ -84,7 +84,6 @@ New-AzResourceGroupDeployment `
 | Diagnostic logging | Automation Account job logs → Log Analytics workspace |
 
 > **No Private Link or Hybrid Worker required for this runbook.** It calls Azure Resource Manager to update route entries and the Microsoft 365 endpoints API over public HTTPS, using its managed identity for Azure. Blocking inbound public access does not restrict those outbound paths or establish complete boundary/audit requirements; assess egress and logging against the selected baseline. See [add-ons.md — Zero Trust Alignment](add-ons.md#zero-trust-alignment) for implementation context.
->
 
 ## Redeployment
 

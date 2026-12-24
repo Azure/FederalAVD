@@ -69,18 +69,18 @@ working AVD service and installer access; image availability alone does not esta
    default is `win11-25h2-avd-m365`. After testing, delete its resource group and clean up
    directory/device records. Do not promote the PoC: deploy a new full Host Pool instead.
 4. **Deploy Networking and Shared Services.** Use an existing approved VNet and subnet or
-  deploy Networking. For Secret (IL6) and Top Secret (ICD 503), deploy AVD Shared Services by default for centralized
+   deploy Networking. For Secret (IL6) and Top Secret (ICD 503), deploy AVD Shared Services by default for centralized
    audit, monitoring, secrets, and key management. Omit it only when the approved architecture
    supplies equivalent Key Vault, Log Analytics, DCR, DCE, diagnostic settings, and key-management
    capabilities, with control-owner evidence. Shared Services must precede Image Management
    when its CMK or policy-required Log Analytics resources must exist first.
 
    After each Portal submission, select **Download template and parameters** and save the file
-  under the matching `customer/parameters/` directory. AVD Shared Services is the recommended
-  Secret/Top Secret baseline; its logging, monitoring, secrets, and key-management capabilities provide
+   under the matching `customer/parameters/` directory. AVD Shared Services is the recommended
+   Secret/Top Secret baseline; its logging, monitoring, secrets, and key-management capabilities provide
    implementation evidence for controls including AU-2, AU-3, AU-12, SI-4, IA-5, and SC-12.
-  Deployment alone does not confer mission approval; control owners assess evidence and residual
-  gaps. See [compliance](compliance.md).
+   Deployment alone does not grant an ATO; control owners assess evidence and residual
+   gaps. See [compliance](compliance.md).
 5. **Deploy Image Management for a custom image or artifact hosting.** Use the
    [Image Management form or direct deployment](../deployments/imageManagement/README.md).
    Retain `artifactsStorageAccountResourceId` for the uploader. For Image Build, the only required

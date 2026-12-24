@@ -22,7 +22,7 @@ It deploys AVD with secure defaults and maps its settings to common federal and 
 
 ![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](docs/images/compliance-built-in.png)
 
-These are defaults for the standard **AVD Host Pool** form and template; verify image and regional support.
+The **AVD Host Pool** Portal form starts from the most secure baseline. These protections are on in both the form and the template; verify image and regional support.
 
 | Protection | Parameter | Default |
 | --- | --- | --- |
@@ -36,6 +36,8 @@ These are defaults for the standard **AVD Host Pool** form and template; verify 
 | AVD Private Link routes | `avdPrivateLinkPrivateRoutes` | `FeedAndHostPool` (new workspace) |
 | Boot integrity monitoring | `integrityMonitoring` | `true` |
 | Key Vault purge protection | `keyVaultEnablePurgeProtection` | `true` |
+
+**Start with the Portal form.** It also defaults to HSM-backed double encryption for disks and turns on backup, and it collects the inputs those settings need. Direct Bicep deployments use minimal defaults so fewer parameters are required. To keep the secure baseline in code, select **Download template and parameters** after a Portal deployment and reuse that file.
 
 The workspace feed stays publicly reachable by default (`workspaceFeedPublicNetworkAccess: Enabled`); set it to `Disabled` when your boundary requires it.
 
