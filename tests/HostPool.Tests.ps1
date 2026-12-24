@@ -1021,7 +1021,7 @@ Describe 'Standard host-pool PoC form' {
         ) -join "`n"
 
         $flowContent | Should -Match '(?i)\bdisposable\b'
-        $flowContent | Should -Match '(?i)\btear (?:it )?down\b'
+        $flowContent | Should -Match '(?i)\btear (?:it|this deployment|the PoC) down\b'
         $flowContent | Should -Match '(?i)\bpilot\b'
         $flowContent | Should -Match '(?i)start a new'
         $flowContent | Should -Match '(?i)full AVD Host Pool'
@@ -1031,21 +1031,19 @@ Describe 'Standard host-pool PoC form' {
         $basicsStep = $pocForm.view.properties.steps | Where-Object { $_.name -eq 'basics' }
         $policyWarning = $basicsStep.elements |
             Where-Object { $_.name -eq 'policyCompatibilityWarning' }
-        $documentation = @(
-            Get-Content -LiteralPath $quickStartPath -Raw
-            Get-Content -LiteralPath $hostPoolReadmePath -Raw
-        )
+        $quickStart = Get-Content -LiteralPath $quickStartPath -Raw
+        $pocReadme = Get-Content -LiteralPath $hostPoolReadmePath -Raw
 
         $policyWarning.type | Should -Be 'Microsoft.Common.InfoBox'
         $policyWarning.options.style | Should -Be 'Warning'
         $policyWarning.options.text | Should -Match '(?i)Azure Policy guardrails'
         $policyWarning.options.text | Should -Match '(?i)may deny this deployment'
         $policyWarning.options.text | Should -Match '(?i)Do not weaken production guardrails'
-        foreach ($content in $documentation) {
-            $content | Should -Match '(?i)Azure Policy guardrails'
-            $content | Should -Match '(?i)may deny the deployment'
-            $content | Should -Match '(?i)Do not weaken production guardrails'
-        }
+        $quickStart | Should -Match '(?i)blocked by policy in regulated subscriptions'
+        $quickStart | Should -Match '(?i)Do not weaken production policies'
+        $pocReadme | Should -Match '(?i)Azure Policy guardrails'
+        $pocReadme | Should -Match '(?i)may deny the deployment'
+        $pocReadme | Should -Match '(?i)Do not weaken production guardrails'
     }
 
     It 'fixes the isolated PoC ownership and security posture' {

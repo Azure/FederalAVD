@@ -32,6 +32,8 @@ function Invoke-TestNamingFormExpression {
         steps = { param($name) $Steps[$name] }.GetNewClosure()
         'if' = { param($condition, $yes, $no) if ($condition) { $yes } else { $no } }
         empty = { param($value) $null -eq $value -or $value.Length -eq 0 }
+        length = { if ($args.Count -eq 1 -and $args[0] -is [string]) { $args[0].Length } else { $args.Count } }
+        sub = { param($left, $right) $left - $right }
         equals = { param($left, $right) $left -ceq $right }
         contains = { param($value, $item) if ($value -is [string]) { $value.Contains($item) } else { $value -contains $item } }
         startsWith = { param($value, $prefix) $null -ne $value -and $value.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }
@@ -44,7 +46,7 @@ function Invoke-TestNamingFormExpression {
         'and' = { $false -notin $args }
     }
     $body = $Expression.Substring(1, $Expression.Length - 2)
-    $body = [regex]::Replace($body, "'(?:[^']|'')*'|\b(?:steps|if|empty|equals|contains|startsWith|int|concat|coalesce|parse|not|or|and)\(|(?<!\$)\b(?:true|false)\b", {
+    $body = [regex]::Replace($body, "'(?:[^']|'')*'|\b(?:steps|if|empty|length|sub|equals|contains|startsWith|int|concat|coalesce|parse|not|or|and)\(|(?<!\$)\b(?:true|false)\b", {
         param($match)
         if ($match.Value.StartsWith("'")) { $match.Value }
         elseif ($match.Value -in @('true', 'false')) { '$' + $match.Value }
@@ -67,10 +69,13 @@ function Invoke-TestNamingVectors {
     [IO.File]::WriteAllText($parametersPath, "using './$([IO.Path]::GetFileName($TemplateFile))'")
     $raw = @(& $bicep local-deploy $parametersPath --format Json 2>&1)
     if ($LASTEXITCODE -ne 0) { throw "Local naming vectors failed: $($raw -join [Environment]::NewLine)" }
-    if (($raw -join [Environment]::NewLine).TrimStart() -notlike '{*') {
+    $diagnostics = @($raw | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+    $diagnostics | ForEach-Object { Write-Verbose $_.ToString() }
+    $json = @($raw | Where-Object { $_ -is [string] }) -join [Environment]::NewLine
+    if ($json.TrimStart() -notlike '{*') {
         throw "Local naming vectors returned unexpected diagnostics: $($raw -join [Environment]::NewLine)"
     }
-    $encoded = ($raw -join [Environment]::NewLine | ConvertFrom-Json).outputs.encodedResults
+    $encoded = ($json | ConvertFrom-Json).outputs.encodedResults
     $values = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded)) | ConvertFrom-Json
     $parameters = [pscustomobject]@{}
     foreach ($property in $values.PSObject.Properties) {

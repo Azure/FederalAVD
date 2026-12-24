@@ -39,7 +39,7 @@ Describe 'FSLogix Storage Portal progressive disclosure' {
     It 'preserves the flat parameter contract and defaults advanced controls to unchecked' {
         $arm = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\main.json') -Raw |
             ConvertFrom-Json -AsHashtable
-        $parameters.Count | Should -Be 80
+        $parameters.Count | Should -Be 83
         foreach ($name in $parameters.Keys) {
             $arm.parameters.ContainsKey($name) | Should -BeTrue
         }
@@ -678,19 +678,16 @@ Describe 'FSLogix producer v2 inputs' {
         ($files.elements | Where-Object name -EQ 'storageSku').defaultValue | Should -Be 'Premium'
     }
 
-    It 'hides the standard-host shard count without removing its internal validation references' {
+    It 'calculates standard-host shard counts without a hidden slider' {
         $form = Get-Content (Join-Path $repoRoot 'deployments\hostpools\uiFormDefinition.json') -Raw | ConvertFrom-Json
         $step = $form.view.properties.steps | Where-Object name -EQ 'userProfiles'
         $files = $step.elements | Where-Object name -EQ 'azureFiles'
-        $count = $files.elements | Where-Object name -EQ 'storageCount'
-        $count.type | Should -Be 'Microsoft.Common.Slider'
-        $count.visible | Should -BeFalse
-        $count.min | Should -Be $count.max
-        $count.min | Should -Match 'userGroupPickerBlade\.transformed\.groups'
-        ($files.elements | Where-Object name -EQ 'storageIndex').max | Should -Match '\.storageCount'
+        $files.elements.name | Should -Not -Contain 'storageCount'
+        ($files.elements | Where-Object name -EQ 'storageIndex').max | Should -Match 'userGroupPickerBlade\.transformed\.groups'
         $text = $files.elements | ConvertTo-Json -Depth 100
-        $text | Should -Match 'existingLocalStorageAccounts.*?storageCount'
-        $text | Should -Match 'existingRemoteStorageAccounts.*?storageCount'
+        $text | Should -Match 'existingLocalStorageAccounts.*?userGroupPickerBlade\.transformed\.groups'
+        $text | Should -Match 'existingRemoteStorageAccounts.*?userGroupPickerBlade\.transformed\.groups'
+        $text | Should -Not -Match '\.storageCount'
         ($form.view.outputs.parameters | ConvertTo-Json -Depth 100) | Should -Not -Match '\.storageCount'
         foreach ($name in @('entraIdTexBlock', 'noShardingTexBlock')) {
             $guidance = ($files.elements | Where-Object name -EQ $name).options.text

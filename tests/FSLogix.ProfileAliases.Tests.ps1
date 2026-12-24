@@ -298,15 +298,16 @@ Describe 'Session host consumer defaults' {
 }
 
 Describe 'PoC storage defaults' {
-    It 'preserves omitted parameter-file behavior while the portal selects SSD v2' {
+    It 'uses Standard legacy storage for the optional FSLogix PoC' {
         $directory = Join-Path $repoRoot 'deployments\hostpoolPoc'
         $template = Get-Content -LiteralPath (Join-Path $directory 'hostpoolPoc.json') -Raw | ConvertFrom-Json -Depth 100
         $form = Get-Content -LiteralPath (Join-Path $directory 'uiFormDefinition.json') -Raw | ConvertFrom-Json
-        $template.parameters.fslogixProfileStorageTier.defaultValue | Should -Be 'Standard'
-        $template.parameters.fslogixProfileStorageBillingModel.defaultValue | Should -Be 'Legacy'
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'fslogixProfileStorageTier'
+        $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'fslogixProfileStorageBillingModel'
         $options = $form.view.properties.steps | Where-Object name -EQ 'options'
-        ($options.elements | Where-Object name -EQ 'profileStorageTier').defaultValue | Should -Be 'SSD (Premium)'
-        ($options.elements | Where-Object name -EQ 'profileStorageBillingModel').defaultValue | Should -Be 'Provisioned v2 (recommended)'
-        $template.resources.fslogix.properties.parameters.profileStorageBillingModel.value | Should -Be "[parameters('fslogixProfileStorageBillingModel')]"
+        ($options.elements | Where-Object name -EQ 'deployFSLogixStorage').defaultValue | Should -BeTrue
+        ($options.elements | Where-Object name -EQ 'fslogixInfo').options.text | Should -Match 'Standard Azure Files with pay-as-you-go billing'
+        $template.resources.fslogix.properties.parameters.profileStorageTier.value | Should -Be 'Standard'
+        $template.resources.fslogix.properties.parameters.profileStorageBillingModel.value | Should -Be 'Legacy'
     }
 }

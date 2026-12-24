@@ -788,7 +788,7 @@
             {
               "name": "entraKerberosRbacInfo",
               "type": "Microsoft.Common.InfoBox",
-              "visible": "[and(contains(steps('identity').identitySolution, 'EntraKerberos'), equals(if(equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly'), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'ShardPerms'))]",
+              "visible": "[and(equals(steps('identity').machineIdentity, 'EntraID'), contains(steps('identity').identitySolution, 'EntraKerberos'), equals(if(equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly'), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'ShardPerms'))]",
               "options": {
                 "style": "Info",
                 "text": "Each selected Entra group receives Azure RBAC only on its matching Profile and Office shares; FSLogix skips denied shares. Hybrid groups must be AD-created and synchronized. Standard NTFS permissions and Creator Owner isolation remain; no AD lookup account or helper-VM DC connectivity is required."

@@ -2176,7 +2176,7 @@
             {
               "name": "entraKerberosInfoBox",
               "type": "Microsoft.Common.InfoBox",
-              "visible": "[and(contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage)]",
+              "visible": "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage)]",
               "options": {
                 "style": "Info",
                 "text": "Entra Kerberos requires application configuration and consent. Automation needs Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All permissions. MFA exclusions remain manual.",
@@ -2188,7 +2188,7 @@
               "type": "Microsoft.Common.CheckBox",
               "label": "Select a User Assigned Identity to automate most post-deployment tasks",
               "defaultValue": false,
-              "visible": "[and(contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage)]"
+              "visible": "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage)]"
             },
             {
               "name": "managedIdentity",
@@ -2196,7 +2196,7 @@
               "label": "User Assigned Identity",
               "toolTip": "Existing identity with Microsoft Graph Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All permissions, from any region in the selected subscription.",
               "resourceType": "Microsoft.ManagedIdentity/userAssignedIdentities",
-              "visible": "[and(contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage, steps('profiles').automateEntraKerberosTasks)]",
+              "visible": "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage, steps('profiles').automateEntraKerberosTasks)]",
               "scope": {
                 "subscriptionId": "[steps('basics').subscription.subscriptionId]"
               },
@@ -2657,7 +2657,7 @@
                 {
                   "name": "entraKerberosRbacInfo",
                   "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').userIdentity, 'EntraKerberos'), or(steps('profiles').access.restrictUserAccess, equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'ShardPerms')))]",
+                  "visible": "[and(steps('profiles').deployStorage, equals(steps('hosts').identity.machineIdentity, 'EntraID'), contains(steps('profiles').userIdentity, 'EntraKerberos'), or(steps('profiles').access.restrictUserAccess, equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'ShardPerms')))]",
                   "options": {
                     "style": "Info",
                     "text": "Each selected Entra group receives Azure RBAC only on its matching Profile and Office shares. Standard NTFS permissions protect each profile directory. Hybrid groups must be created in AD DS and synchronized; no AD lookup account or helper-VM DC connectivity is required."
@@ -2729,7 +2729,7 @@
                     "name": "ObjectPickerBlade",
                     "extension": "Microsoft_AAD_IAM",
                     "parameters": {
-                      "queries": "[if(or(equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'), equals(steps('profiles').userIdentity, 'EntraKerberos-Hybrid')), 4194304, 32)]",
+                      "queries": "[if(or(equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'), and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('profiles').userIdentity, 'EntraKerberos-Hybrid'))), 4194304, 32)]",
                       "disablers": 4,
                       "selectionMaximum": 50,
                       "selectionMinimum": 0,
@@ -4860,7 +4860,7 @@
         "fslogixProfileShareSizeInGB": "[if(steps('profiles').deployStorage, int(steps('profiles').storage.shareSizeInGB), 100)]",
         "fslogixProfileSizeInMBs": "[if(steps('profiles').configureSessionHosts, steps('profiles').storage.profileSizeInMBs, 30000)]",
         "fslogixOUPath": "[if(and(steps('profiles').deployStorage, equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices')), steps('profiles').storage.ouPath, '')]",
-        "fslogixAppUpdateUserAssignedIdentityResourceId": "[if(and(contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage, steps('profiles').automateEntraKerberosTasks), steps('profiles').managedIdentity.id, '')]",
+        "fslogixAppUpdateUserAssignedIdentityResourceId": "[if(and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage, steps('profiles').automateEntraKerberosTasks), steps('profiles').managedIdentity.id, '')]",
         "fslogixStorageIndex": "[if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.storageIndex, 1)]",
         "enableFSLogixBackup": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup)]",
         "existingFilesBackupVaultResourceId": "[if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, steps('profiles').storage.useExistingRecoveryServicesVault), steps('profiles').storage.recoveryServicesVault.id, '')]",
