@@ -1060,13 +1060,13 @@ preserved.
 
 > **For the full ISSO/AO-facing compliance reference** — including control-by-control mappings to NIST SP 800-53 Rev 5 / FedRAMP High, DoD SRG IL4, and IL5, plus always-on controls and a shared-responsibility summary — see **[Compliance Control Mapping](compliance.md)**.
 
-The tables below are a quick developer reference for which parameters to set. All compliance-relevant settings are optional — the solution defaults to functional minimums for maximum compatibility.
+The tables below are a quick developer reference for configurable settings. Defaults vary by deployment path; verify each value and workload requirement rather than treating a parameter value as a framework baseline.
 
 ### NIST SP 800-53 Rev 5 / FedRAMP High
 
 **Reference:** [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
 
-| Control | Template | Parameter | Default | Compliant Value |
+| Control | Template | Parameter | Default | Example stricter setting (validate) |
 | --- | --- | --- | --- | --- |
 | **SC-28** Protection of Information at Rest — VM disks | `hostpool.bicep` | `keyManagementDisks` | `PlatformManaged` | `CustomerManaged` or `CustomerManagedHSM` |
 | **SC-28** Protection of Information at Rest — FSLogix storage | `hostpool.bicep` | `keyManagementStorage` | `PlatformManaged` | `CustomerManaged` or `CustomerManagedHSM` |
@@ -1074,18 +1074,18 @@ The tables below are a quick developer reference for which parameters to set. Al
 | **SC-28** Protection of Information at Rest — artifacts/build-log storage | `imageManagement.bicep` | `keyManagementStorageAccounts` | `PlatformManaged` | `CustomerManaged` or `CustomerManagedHSM` |
 | **SC-28** Protection of Information at Rest — gallery image versions | `imageManagement.bicep` | `keyManagementGalleryImageVersions` | `PlatformManaged` | `CustomerManaged` or `CustomerManagedHSM` |
 | **SC-28(1)** Encryption At Host *(supplemental)* | `hostpool.bicep` | `encryptionAtHost` | `true` | `true` ✅ *(already default — encrypts temp disk and host cache; not the primary IL5 disk encryption mechanism — see note below)* |
-| **SC-7 / SC-5** Boundary Protection / DoS Protection | `hostpool.bicep` | `deployBackupAndDiskPrivateEndpoints` | `false` | `true` |
+| **SC-7 / SC-5** Boundary Protection / DoS Protection | `hostpool.bicep` | `deployPrivateEndpoints`, `backupPrivateEndpoint`, `diskPrivateEndpoint` | `true` for new supported endpoints | `true` |
 | **CP-9** Information System Backup — FSLogix zone resilience | `hostpool.bicep` | `fslogixProfileStorageRedundancy` | `LocallyRedundant` | `ZoneRedundant` *(zone-enabled regions)* |
 | **CP-6** Alternate Storage Site — personal VM backup | `hostpool.bicep` | `recoveryServicesVaultStorageRedundancy` | `LocallyRedundant` | `GeoRedundant` |
 | **SI-3 / IA-3** Trusted Launch / integrity | `hostpool.bicep` | `securityType` | `TrustedLaunch` | `TrustedLaunch` ✅ *(already default)* |
 
-> **RSV CMK with private endpoints:** CMK on the personal host pool VM Recovery Services vault is fully compatible with `deployBackupAndDiskPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) — SC-28 and SC-7 are satisfied simultaneously with no trade-off. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so CMK on that vault has low security value. See [BCDR Guide — Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) for full details.
-
-> **Encryption At Host vs. CMK disk encryption:** `encryptionAtHost = true` encrypts the VM's temp disk and OS/data disk caches at the physical host before data reaches Azure Storage. It is a valuable supplemental control but is **not** listed as a compliant path for IL5 storage isolation in the [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#disk-encryption-for-virtual-machines). The IL5-compliant approach is **Server-Side Encryption with Customer-Managed Keys via a Disk Encryption Set**, which is exactly what `keyManagementDisks = 'CustomerManagedHSM'` applies. EAH and SSE+CMK are complementary — use both.
-
-> **Storage double encryption:** `requireInfrastructureEncryption` is always `true` for all storage accounts in this solution. Enabling CMK (`CustomerManaged` or `CustomerManagedHSM`) on any storage parameter automatically produces double encryption — no additional configuration is required.
-
-> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployBackupAndDiskPrivateEndpoints` controls standard Backup/disk endpoints only; Storage and Key Vault have independent switches. See [Host Pool Deployment Guide — DNS Requirements](hostpool-deployment.md#dns-and-required-endpoints).
+> **RSV CMK with private endpoints:** CMK on the personal host pool VM Recovery Services vault can be selected with `backupPrivateEndpoint = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) when required by policy. These settings can be selected together; validate boundary behavior and evidence for the applicable controls. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so assess vault CMK against the actual data and metadata scope. See [BCDR Guide — Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) for full details.
+>
+> **Encryption At Host vs. CMK disk encryption:** `encryptionAtHost = true` encrypts the VM's temp disk and OS/data disk caches at the physical host before data reaches Azure Storage. It is supplemental and does not replace the Server-Side Encryption with Customer-Managed Keys via a Disk Encryption Set described in [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#disk-encryption-for-virtual-machines). `keyManagementDisks = 'CustomerManagedHSM'` selects that CMK/HSM path. EAH and SSE+CMK are distinct settings; validate the required combination against the applicable baseline.
+>
+> **Storage infrastructure encryption:** `requireInfrastructureEncryption` defaults to `true` in the shared storage-account module for supported account kinds; the property is omitted for legacy `Storage` kind. Infrastructure encryption and CMK are separate settings. See the storage module contract and verify the resource kind used by the selected deployment.
+>
+> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](hostpool-deployment.md#dns-and-required-endpoints).
 
 ---
 
@@ -1093,26 +1093,25 @@ The tables below are a quick developer reference for which parameters to set. Al
 
 **Reference:** [Azure Government isolation guidelines for Impact Level 5](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5)
 
-IL5 data hosted in Azure Government IL4 regions (Arizona, Texas, Virginia) requires **both** compute isolation **and** HSM-backed storage encryption. Both are mandatory per the [DoD Cloud Computing SRG](https://public.cyber.mil/dccs/dccs-documents/); compute isolation alone or encryption alone is not sufficient.
+IL5 workloads in US Gov Arizona, Texas, or Virginia require Dedicated Host placement per [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#virtual-machines). Storage encryption and HSM-backed key separation apply to the services and data in the documented scope; do not infer that every resource requires the same HSM setting solely from the IL5 label.
 
 > **Dedicated Hosts are mandatory in US Gov regions.** The IL5 guidance states explicitly: *"When you deploy VMs in Azure Government regions US Gov Arizona, US Gov Texas, and US Gov Virginia, you must use Azure Dedicated Host."* This applies to all VMs including AVD session hosts. In the dedicated DoD regions (US DoD Central, US DoD East) no extra isolation configuration is required — physical separation is provided by design.
 >
 > **Exemptions:** If Dedicated Hosts are operationally or financially infeasible for your workload, you may request a technical exception through your Authorizing Official (AO). Exceptions must be formally documented in your System Security Plan (SSP) with compensating controls and a written risk acceptance signed by the AO.
-
+>
 > **Encryption At Host is not the IL5 disk encryption mechanism.** The IL5 guidance requires either Azure Disk Encryption (ADE/BitLocker) or SSE with customer-managed keys on the storage holding the disks. `keyManagementDisks = 'CustomerManagedHSM'` implements SSE+CMK via a Disk Encryption Set — this is the correct path. `encryptionAtHost = true` is an additional complementary control but does not satisfy the IL5 storage isolation requirement on its own.
 
-Set the following parameters in addition to the NIST 800-53 values above:
+Review these parameters in addition to the NIST 800-53 settings. Apply HSM key protection only to resources within the approved IL5 cryptographic-separation scope:
 
-| Requirement | Template | Parameter | Required Value |
+| Requirement | Template | Parameter | Example setting when in scope |
 | --- | --- | --- | --- |
-| Compute isolation (dedicated physical hosts) | `hostpool.bicep` | `deployToDedicatedHosts` | `true` |
-| Dedicated host group | `hostpool.bicep` | `dedicatedHostGroupResourceId` | Resource ID of pre-provisioned dedicated host group |
+| Compute isolation (US Gov AZ/TX/VA) | `hostpool.bicep` | `dedicatedHostResourceId` or `dedicatedHostGroupResourceId` | Existing host or host group resource ID; DoD regions have physical separation by design. |
 | HSM key protection — VM disks | `hostpool.bicep` | `keyManagementDisks` | `CustomerManagedHSM` |
 | HSM key protection — FSLogix storage | `hostpool.bicep` | `keyManagementStorage` | `CustomerManagedHSM` |
 | HSM key protection — Recovery Services Vault | `hostpool.bicep` | `keyManagementRecoveryServicesVault` | `CustomerManagedHSM` |
 | HSM key protection — artifacts/build-log storage | `imageManagement.bicep` | `keyManagementStorageAccounts` | `CustomerManagedHSM` |
 | HSM key protection — gallery image versions | `imageManagement.bicep` | `keyManagementGalleryImageVersions` | `CustomerManagedHSM` |
 
-> **Pre-requisite:** At least one dedicated host must be deployed in a dedicated host group in the target Azure Government region before deploying the host pool. See [Azure Dedicated Hosts documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/dedicated-hosts).
-
-> **Key Vault:** Using `CustomerManagedHSM` deploys Azure Key Vault Premium (FIPS 140 Level 3 validated HSM). To use a pre-existing Key Vault from the security deployment, set `existingEncryptionKeyVaultResourceId` accordingly.
+> **Pre-requisite:** Pre-provision a dedicated host or host group in the target Azure Government region. A host group requires Automatic Host Assignment. See [Azure Dedicated Hosts documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/dedicated-hosts).
+>
+> **Key Vault:** `CustomerManagedHSM` uses an HSM-backed Key Vault key. Current Microsoft documentation identifies FIPS 140-3 Level 3 validated HSMs for Key Vault Premium and Managed HSM; verify the selected service and cloud. To use a pre-existing Key Vault from the security deployment, set `existingEncryptionKeyVaultResourceId` accordingly.

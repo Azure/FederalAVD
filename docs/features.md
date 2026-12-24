@@ -16,13 +16,13 @@ This solution is designed to align with Microsoft's Zero Trust security principl
 
 **Network Security:**
 
-- Private endpoints for Azure Storage Accounts, Key Vaults, Recovery Services Vaults, and other PaaS solutions eliminate public internet exposure
+- Private endpoints provide private paths for configured Storage, Key Vault, Recovery Services, and other PaaS resources; disable public access separately where the boundary requires it
 - Optional integration with Azure Firewall or Network Virtual Appliances for inspection
 
 **Identity and Access:**
 
 - Supports multiple identity solutions including Microsoft Entra ID (cloud-only and hybrid)
-- Managed identities for Azure resource authentication (no stored credentials)
+- Managed identities for many Azure resource operations; credential handling depends on the selected identity and FSLogix authentication path
 
 **Data Protection:**
 
@@ -1070,7 +1070,7 @@ For IL5 environments, CMK with HSM protection is required. See [IL5 Isolation](#
 - System-Assigned Managed Identity (for Recovery Services Vault CMK — SAI is always used; Azure also requires it when the vault has a private endpoint)
 - Disk Encryption Set (for disk and gallery image version CMK)
 
-> **Recovery Services Vault CMK with private endpoints:** CMK on the personal host pool VM Recovery Services vault is fully compatible with `deployBackupAndDiskPrivateEndpoints = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the Key Vault firewall bypass even when `publicNetworkAccess` is `Disabled`. SC-28 (CMK on RSV) and SC-7 (private-only KV) are satisfied simultaneously — no trade-off is required. See [Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) in the BCDR guide for full details.
+> **Recovery Services Vault CMK with private endpoints:** A personal host pool can use CMK and a private endpoint for its VM backup vault. `backupPrivateEndpoint`, `backupPublicNetworkAccess`, `keyVaultPrivateEndpoint`, and `keyVaultPublicNetworkAccess` are separate settings; `backupPrivateEndpoint` and `keyVaultPrivateEndpoint` default from `deployPrivateEndpoints`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and may use the Key Vault firewall bypass when public access is disabled. Validate the selected network path and key access; these settings provide implementation evidence but do not by themselves establish control outcomes. See [Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) in the BCDR guide for full details.
 
 ## SMB Multichannel
 

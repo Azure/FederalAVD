@@ -252,7 +252,7 @@ The script automatically selects the base downloads file from `deployments/share
 | AzureCloud | `deployments/shared/data/public.downloads.parameters.json` |
 | AzureUSGovernment | `deployments/shared/data/public.downloads.parameters.json` |
 | Azure Secret (IL6) | `deployments/shared/data/secret.downloads.parameters.json` |
-| Azure Top Secret (IL7) | `deployments/shared/data/topsecret.downloads.parameters.json` |
+| Azure Top Secret (ICD 503) | `deployments/shared/data/topsecret.downloads.parameters.json` |
 
 The base files contain the software entries that are required by the image build template (FSLogix, M365, OneDrive, Teams, WebView2, etc.). To include optional or customer-specific software on top, create `customer/parameters/imageManagement/downloads.json`.
 

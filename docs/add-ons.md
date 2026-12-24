@@ -153,21 +153,21 @@ All Automation Account add-ons in this solution share the same execution pattern
 - Runbooks communicate only with **Azure Resource Manager (ARM) over HTTPS** — no private endpoints, no VNet resources, no on-premises targets
 - Inbound public access is **blocked** (`publicNetworkAccess: false`)
 
-ARM endpoints are identity-gated, TLS-protected, audited, and FedRAMP High authorized. For ARM-only runbooks using managed identity, inbound blocking is the only meaningful network exposure. Once that is addressed, no additional network isolation is required for Zero Trust or NIST 800-53 compliance.
+Runbooks call Azure Resource Manager over HTTPS using managed identities. Inbound blocking limits access to the Automation Account, but it does not by itself establish a boundary or Zero Trust outcome. Assess egress, data paths, audit coverage, and retention against the selected baseline and cloud.
 
-Although the Automation cloud worker runs on shared compute, this is not a compliance issue for ARM-only workloads:
+For ARM-only workloads, the cloud worker avoids the need for a private network path to target resources:
 
 - All calls are identity-bound — no ambient credential exists on the worker
 - No sensitive data is processed or stored on the worker
 - No private network access occurs from the worker
 - All operations are recorded in Azure Activity Logs and Automation job logs
 
-This design satisfies the following NIST SP 800-53 controls without Private Link or a Hybrid Worker:
+This execution pattern can provide implementation evidence for the following control objectives without Private Link or a Hybrid Worker; assess it with the full boundary and workload evidence:
 
-| Control | How it is met |
+| Control | Potential implementation evidence |
 | --- | --- |
 | **SC-7 / SC-7(5)** Boundary Protection | Inbound public access blocked; all outbound calls go to identity-gated ARM endpoints |
-| **AC-4** Information Flow Enforcement | Traffic flows only to authorized ARM endpoints over TLS 1.2+; no unrestricted egress |
+| **AC-4** Information Flow Enforcement | Runbook calls target the ARM endpoints needed by the operation over TLS 1.2+; validate outbound policy separately |
 | **AC-3** Access Enforcement | Managed identity enforces least-privilege per explicit role assignment; no shared credential |
 | **IA-2 / IA-5** Identity & Authentication | System-assigned managed identity — no password, no stored secret, no shared key |
 | **SC-12 / SC-13** Cryptographic Protection | All ARM traffic over TLS 1.2+; identity tokens are short-lived and cryptographically signed |
@@ -183,6 +183,6 @@ A Hybrid Runbook Worker and Private Link are required only when a runbook must r
 - Internal REST APIs behind a firewall or NSG
 - On-premises resources
 
-None of the Automation Account add-ons in this solution access any of those resources. The cloud worker is the correct and compliant choice for this workload pattern.
+These ARM-only runbooks do not need a private path to those resource types. Use a Hybrid Runbook Worker and private connectivity when a runbook must reach private resources, and assess that design against the workload's requirements.
 
 See the individual add-on pages and [compliance.md](compliance.md) for full control mapping details.
