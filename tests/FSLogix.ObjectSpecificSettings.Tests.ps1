@@ -61,6 +61,150 @@ Describe 'Standalone storage external OSS controls' {
         }
     }
 
+    It 'uses the host identity for standard form sharding: <Family> / <Authentication>' -TestCases @(
+        @{ Family = 'ActiveDirectoryDomainServices'; Authentication = 'EntraId'; ExpectedVisible = $true; ExpectedOSS = $true; ExpectedSharding = 'ShardOSS'; ExpectedGroups = 2; ExpectedCount = 2; ExpectedQuery = 4194304 }
+        @{ Family = 'ActiveDirectoryDomainServices'; Authentication = 'EntraKerberos-CloudOnly'; ExpectedVisible = $true; ExpectedOSS = $true; ExpectedSharding = 'ShardOSS'; ExpectedGroups = 2; ExpectedCount = 2; ExpectedQuery = 4194304 }
+        @{ Family = 'EntraDomainServices'; Authentication = 'EntraId'; ExpectedVisible = $true; ExpectedOSS = $true; ExpectedSharding = 'ShardOSS'; ExpectedGroups = 2; ExpectedCount = 2; ExpectedQuery = 32 }
+        @{ Family = 'EntraDomainServices'; Authentication = 'EntraKerberos-Hybrid'; ExpectedVisible = $true; ExpectedOSS = $true; ExpectedSharding = 'ShardOSS'; ExpectedGroups = 2; ExpectedCount = 2; ExpectedQuery = 32 }
+        @{ Family = 'EntraID'; Authentication = 'EntraId'; ExpectedVisible = $false; ExpectedOSS = $true; ExpectedSharding = 'None'; ExpectedGroups = 0; ExpectedCount = 1; ExpectedQuery = 32 }
+        @{ Family = 'EntraID'; Authentication = 'EntraKerberos-Hybrid'; ExpectedVisible = $true; ExpectedOSS = $false; ExpectedSharding = 'ShardPerms'; ExpectedGroups = 2; ExpectedCount = 2; ExpectedQuery = 4194304 }
+        @{ Family = 'EntraID'; Authentication = 'EntraKerberos-CloudOnly'; ExpectedVisible = $true; ExpectedOSS = $false; ExpectedSharding = 'ShardPerms'; ExpectedGroups = 2; ExpectedCount = 2; ExpectedQuery = 32 }
+    ) {
+        param($Family, $Authentication, $ExpectedVisible, $ExpectedOSS, $ExpectedSharding, $ExpectedGroups, $ExpectedCount, $ExpectedQuery)
+        $groups = @(
+            @{ id = '11111111-1111-1111-1111-111111111111'; name = 'Shard A' }
+            @{ id = '22222222-2222-2222-2222-222222222222'; name = 'Shard B' }
+        )
+        $selection = if ($Family -eq 'EntraID' -and $Authentication -ne 'EntraId') { 'ShardPerms' } else { 'ShardOSS' }
+        $steps = @{
+            hosts = @{ identity = @{ machineIdentity = $Family } }
+            userProfiles = @{
+                userIdentity = $Authentication
+                configureSessionHosts = $true
+                deployStorage = $true
+                profileSolution = 'FSLogix'
+                automateEntraKerberosTasks = $true
+                managedIdentity = 'fixture-managed-identity'
+                storageService = 'AzureFiles'
+                azureFiles = @{
+                    shardingOption = $selection
+                    restrictUserAccess = $false
+                    userGroupPickerBlade = @{ transformed = @{ groups = $groups } }
+                }
+                azureNetAppFiles = @{
+                    restrictUserAccess = $false
+                    userGroupPickerBlade = @{ transformed = @{ groups = @() } }
+                }
+            }
+        }
+        $azureFiles = $standardControls | Where-Object name -eq 'azureFiles'
+        $azureFilesControls = @(Get-TestFormElement -Elements $azureFiles.elements)
+        $sharding = $azureFilesControls | Where-Object name -eq 'shardingOption'
+        $selector = $azureFilesControls | Where-Object name -eq 'userGroupSelector'
+        $storageIndex = $azureFilesControls | Where-Object name -eq 'storageIndex'
+        $kerberosInfo = $standardControls | Where-Object name -eq 'entraKerberosInfoBox'
+        $kerberosEnabled = $Family -eq 'EntraID' -and $Authentication -like 'EntraKerberos*'
+        $options = @(Invoke-TestNamingFormExpression -Expression $sharding.constraints.allowedValues -Steps $steps)
+
+        (Invoke-TestNamingFormExpression -Expression $sharding.visible -Steps $steps) | Should -Be $ExpectedVisible
+        ($options.value -contains 'ShardOSS') | Should -Be $ExpectedOSS
+        (Invoke-TestNamingFormExpression -Expression $selector.visible -Steps $steps) | Should -Be $ExpectedVisible
+        $azureFilesControls.name | Should -Not -Contain 'storageCount'
+        (Invoke-TestNamingFormExpression -Expression $storageIndex.max -Steps $steps) | Should -Be (99 - $ExpectedCount)
+        (Invoke-TestNamingFormExpression -Expression $standardPicker.bladeReference.parameters.queries -Steps $steps) | Should -Be $ExpectedQuery
+        (Invoke-TestNamingFormExpression -Expression $standardForm.view.outputs.parameters.fslogixShardOptions -Steps $steps) | Should -Be $ExpectedSharding
+        (Invoke-TestNamingFormExpression -Expression $kerberosInfo.visible -Steps $steps) | Should -Be $kerberosEnabled
+        $expectedIdentity = if ($kerberosEnabled) { 'fixture-managed-identity' } else { '' }
+        (Invoke-TestNamingFormExpression -Expression $standardForm.view.outputs.parameters.fslogixAppUpdateUserAssignedIdentityResourceId -Steps $steps) | Should -Be $expectedIdentity
+        $actualGroups = Invoke-TestNamingFormExpression -Expression $standardForm.view.outputs.parameters.fslogixUserGroups -Steps $steps
+        @($actualGroups | Where-Object { $null -ne $_ }).Count | Should -Be $ExpectedGroups
+        $steps.userProfiles.azureFiles.userGroupPickerBlade.transformed.groups = @()
+        (Invoke-TestNamingFormExpression -Expression $storageIndex.max -Steps $steps) | Should -Be 98
+    }
+
+    It 'validates existing standard storage account counts from the active shard groups' {
+        $steps = @{
+            hosts = @{ identity = @{ machineIdentity = 'EntraDomainServices' } }
+            userProfiles = @{
+                userIdentity = 'EntraId'
+                configureSessionHosts = $true
+                deployStorage = $false
+                fslogixContainerType = 'CloudCacheProfileContainer'
+                azureFiles = @{
+                    shardingOption = 'ShardOSS'
+                    userGroupPickerBlade = @{ transformed = @{ groups = @('group-a', 'group-b') } }
+                    existingLocalStorageAccounts = @('local-a', 'local-b')
+                    existingRemoteStorageAccounts = @('remote-a', 'remote-b')
+                }
+            }
+        }
+        $azureFiles = $standardControls | Where-Object name -eq 'azureFiles'
+        $azureFilesControls = @(Get-TestFormElement -Elements $azureFiles.elements)
+        $local = $azureFilesControls | Where-Object name -eq 'wrongNumberOfLocalStorageAccounts'
+        $remote = $azureFilesControls | Where-Object name -eq 'wrongNumberOfRemoteStorageAccounts'
+        (Invoke-TestNamingFormExpression -Expression $local.visible -Steps $steps) | Should -BeFalse
+        (Invoke-TestNamingFormExpression -Expression $remote.visible -Steps $steps) | Should -BeFalse
+        $steps.userProfiles.azureFiles.existingLocalStorageAccounts = @('local-a')
+        $steps.userProfiles.azureFiles.existingRemoteStorageAccounts = @('remote-a')
+        (Invoke-TestNamingFormExpression -Expression $local.visible -Steps $steps) | Should -BeTrue
+        (Invoke-TestNamingFormExpression -Expression $remote.visible -Steps $steps) | Should -BeTrue
+        $steps.userProfiles.azureFiles.existingRemoteStorageAccounts = @()
+        (Invoke-TestNamingFormExpression -Expression $remote.visible -Steps $steps) | Should -BeFalse
+    }
+
+    It 'uses the host identity for automated form sharding: <Family> / <Authentication>' -TestCases @(
+        @{ Family = 'ActiveDirectoryDomainServices'; Authentication = 'EntraKerberos-CloudOnly'; ExpectedSharding = 'ShardOSS'; ExpectedQuery = 4194304; ExpectedKerberos = $false }
+        @{ Family = 'EntraDomainServices'; Authentication = 'EntraKerberos-Hybrid'; ExpectedSharding = 'ShardOSS'; ExpectedQuery = 32; ExpectedKerberos = $false }
+        @{ Family = 'EntraID'; Authentication = 'EntraKerberos-Hybrid'; ExpectedSharding = 'ShardPerms'; ExpectedQuery = 4194304; ExpectedKerberos = $true }
+        @{ Family = 'EntraID'; Authentication = 'EntraKerberos-CloudOnly'; ExpectedSharding = 'ShardPerms'; ExpectedQuery = 32; ExpectedKerberos = $true }
+    ) {
+        param($Family, $Authentication, $ExpectedSharding, $ExpectedQuery, $ExpectedKerberos)
+        $groups = @(
+            @{ id = '11111111-1111-1111-1111-111111111111'; name = 'Shard A' }
+            @{ id = '22222222-2222-2222-2222-222222222222'; name = 'Shard B' }
+        )
+        $steps = @{
+            hosts = @{ identity = @{ machineIdentity = $Family } }
+            profiles = @{
+                userIdentity = $Authentication
+                profileSolution = 'FSLogix'
+                configureSessionHosts = $true
+                deployStorage = $true
+                automateEntraKerberosTasks = $true
+                managedIdentity = @{ id = 'fixture-managed-identity' }
+                storage = @{ service = 'AzureFiles'; shardOptions = 'ShardOSS'; shardOptionsEntra = 'ShardPerms' }
+                access = @{ restrictUserAccess = $false; userGroupPickerBlade = @{ transformed = @{ groups = $groups } } }
+            }
+        }
+        $domain = $automatedControls | Where-Object name -eq 'shardOptions'
+        $entra = $automatedControls | Where-Object name -eq 'shardOptionsEntra'
+        $kerberosInfo = $automatedControls | Where-Object name -eq 'entraKerberosInfoBox'
+        $kerberosRbac = $automatedControls | Where-Object name -eq 'entraKerberosRbacInfo'
+        (Invoke-TestNamingFormExpression -Expression $domain.visible -Steps $steps) | Should -Be (-not $ExpectedKerberos)
+        (Invoke-TestNamingFormExpression -Expression $entra.visible -Steps $steps) | Should -Be $ExpectedKerberos
+        $domain.constraints.allowedValues.value | Should -Contain 'ShardOSS'
+        $entra.constraints.allowedValues.value | Should -Not -Contain 'ShardOSS'
+        (Invoke-TestNamingFormExpression -Expression $automatedPicker.bladeReference.parameters.queries -Steps $steps) | Should -Be $ExpectedQuery
+        (Invoke-TestNamingFormExpression -Expression $automatedForm.view.outputs.parameters.fslogixShardOptions -Steps $steps) | Should -Be $ExpectedSharding
+        (Invoke-TestNamingFormExpression -Expression $kerberosInfo.visible -Steps $steps) | Should -Be $ExpectedKerberos
+        (Invoke-TestNamingFormExpression -Expression $kerberosRbac.visible -Steps $steps) | Should -Be $ExpectedKerberos
+        $expectedIdentity = if ($ExpectedKerberos) { 'fixture-managed-identity' } else { '' }
+        (Invoke-TestNamingFormExpression -Expression $automatedForm.view.outputs.parameters.fslogixAppUpdateUserAssignedIdentityResourceId -Steps $steps) | Should -Be $expectedIdentity
+        $actualGroups = Invoke-TestNamingFormExpression -Expression $automatedForm.view.outputs.parameters.fslogixUserGroups -Steps $steps
+        @($actualGroups | Where-Object { $null -ne $_ }).Count | Should -Be 2
+    }
+
+    It 'shows the standalone Kerberos RBAC notice only for active Kerberos storage: <Family>' -TestCases @(
+        @{ Family = 'ActiveDirectoryDomainServices'; Expected = $false }
+        @{ Family = 'EntraDomainServices'; Expected = $false }
+        @{ Family = 'EntraID'; Expected = $true }
+    ) {
+        param($Family, $Expected)
+        $steps = New-StorageFormSteps -Family $Family -Authentication 'EntraKerberos-Hybrid' -Sharding 'ShardPerms'
+        $notice = $storageControls | Where-Object name -eq 'entraKerberosRbacInfo'
+        (Invoke-TestNamingFormExpression -Expression $notice.visible -Steps $steps) | Should -Be $Expected
+    }
+
     It 'selects storage authentication rather than claiming to join consumer hosts' {
         $family = $identityControls | Where-Object name -eq 'machineIdentity'
         $family.label | Should -Be 'Storage Authentication Family'

@@ -188,24 +188,31 @@ Describe 'Template Spec publication size messages' {
         $messages[0] | Should -BeExactly "$Status ts-test/2.0.0 | Deduplicated (4 linked) | 16.4/2,000 KB checked; 1,983.6 KB free."
     }
 
-    It 'warns only at or below 200,000 bytes of headroom for <Headroom> bytes remaining' -TestCases @(
-        @{ Headroom = 200001; ExpectedWarnings = 0 }
-        @{ Headroom = 200000; ExpectedWarnings = 1 }
-        @{ Headroom = 199999; ExpectedWarnings = 1 }
-        @{ Headroom = 0; ExpectedWarnings = 1 }
+    It 'reports <Packaging> headroom at the appropriate severity for <Headroom> bytes remaining' -TestCases @(
+        @{ Packaging = 'Inline'; Headroom = 200001; ExpectedWarnings = 0; ExpectedVerbose = 0 }
+        @{ Packaging = 'Inline'; Headroom = 200000; ExpectedWarnings = 0; ExpectedVerbose = 1 }
+        @{ Packaging = 'Inline'; Headroom = 199999; ExpectedWarnings = 0; ExpectedVerbose = 1 }
+        @{ Packaging = 'Inline'; Headroom = 0; ExpectedWarnings = 0; ExpectedVerbose = 1 }
+        @{ Packaging = 'Deduplicated'; Headroom = 200001; ExpectedWarnings = 0; ExpectedVerbose = 0 }
+        @{ Packaging = 'Deduplicated'; Headroom = 200000; ExpectedWarnings = 1; ExpectedVerbose = 0 }
+        @{ Packaging = 'Deduplicated'; Headroom = 199999; ExpectedWarnings = 1; ExpectedVerbose = 0 }
+        @{ Packaging = 'Deduplicated'; Headroom = 0; ExpectedWarnings = 1; ExpectedVerbose = 0 }
     ) {
-        param($Headroom, $ExpectedWarnings)
+        param($Packaging, $Headroom, $ExpectedWarnings, $ExpectedVerbose)
 
         $bytes = 2000000 - 16384 - $Headroom
-        $publication = @{ PayloadBytes = $bytes; Packaging = 'Inline'; ArtifactCount = 0 }
+        $publication = @{ PayloadBytes = $bytes; Packaging = $Packaging; ArtifactCount = 0 }
         $templateSpec = @{ Name = 'ts-test' }
         $version = '1.0.0'
         $status = 'Published'
-        $records = @(& $sizeSummary 3>&1)
+        $VerbosePreference = 'Continue'
+        $records = @(& $sizeSummary 3>&1 4>&1)
         $warnings = @($records | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+        $verbose = @($records | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] })
         $warnings.Count | Should -Be $ExpectedWarnings
-        if ($ExpectedWarnings -gt 0) {
-            $warnings[0].Message | Should -BeExactly 'ts-test/1.0.0 is approaching the Template Spec size limit (10% headroom or less).'
+        $verbose.Count | Should -Be $ExpectedVerbose
+        if ($ExpectedWarnings + $ExpectedVerbose -gt 0) {
+            (@($warnings) + @($verbose))[0].Message | Should -BeExactly 'ts-test/1.0.0 is approaching the Template Spec size limit (10% headroom or less).'
         }
     }
 
