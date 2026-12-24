@@ -1066,7 +1066,7 @@ The Portal form starts from the most secure baseline and collects the extra inpu
 
 **Reference:** [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
 
-| Control | Template | Parameter | Default | Example stricter setting (validate) |
+| Control | Template | Parameter | Bicep default | Example stricter setting (validate) |
 | --- | --- | --- | --- | --- |
 | **SC-28** Protection of Information at Rest — VM disks | `hostpool.bicep` | `keyManagementDisks` | `PlatformManaged` | `CustomerManaged` or `CustomerManagedHSM` |
 | **SC-28** Protection of Information at Rest — FSLogix storage | `hostpool.bicep` | `keyManagementStorage` | `PlatformManaged` | `CustomerManaged` or `CustomerManagedHSM` |

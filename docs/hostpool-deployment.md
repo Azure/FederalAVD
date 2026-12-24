@@ -26,7 +26,7 @@ For a disposable demonstration instead, use the [Standard PoC](quick-start.md#pa
 | Image | Marketplace Windows 11 multi-session Microsoft 365 image for pooled hosts | Use a gallery image when reusing an existing image, or build a custom image for a managed image lifecycle. Personal pools default to the Windows 11 Enterprise offer and SKU. |
 | FSLogix | Deploy storage; Premium Azure Files with Provisioned v2 | Clear deployment if profiles aren't needed. Choose Standard/Legacy when your workload and cost model favor HDD/pay-as-you-go, and validate SKU availability. |
 | Security: public access and private endpoints | Private connectivity; public access disabled and private endpoints enabled for newly created PaaS resources | Use restricted service endpoints when private endpoints are unavailable and the subnet and DNS design is approved. Unrestricted public access needs an explicit approved design. |
-| Disk encryption keys | HSM-backed double encryption | Direct Bicep minimal default: `PlatformManaged` |
+| Disk encryption keys | HSM-backed double encryption | Use `PlatformManaged` or another CMK mode when policy allows. Confidential VMs do not support double-encryption modes. |
 | Monitoring | Enable AVD Insights and create monitoring resources | Reuse approved workspace, DCR, and DCE resources; disable only when permitted by the monitoring and policy design. |
 | Backup | Enable Azure Backup and create a Recovery Services vault as needed | Reuse an approved vault or disable backup when the recovery design does not require it. |
 
