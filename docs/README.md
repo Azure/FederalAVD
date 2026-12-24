@@ -13,6 +13,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | **1** | [Quick Start](quick-start.md) | Choose a path, publish the guided forms, deploy, and validate. |
 | **2** | [Choose a Host Pool Management Approach](host-pool-management.md) | Decide between standard and automated host pools before your first full deployment. |
 | **3** | [Solution Limitations](limitations.md) | Check known constraints and cloud differences before you design. |
+| **4** | [Compliance: start here](compliance.md#start-here) | Pick the settings that match your standard. |
 
 **Just want to see it work?** [Path A — Try FederalAVD](quick-start.md#path-a--try-federalavd) deploys a disposable proof of concept.
 
@@ -30,7 +31,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | Build custom images or add advanced options | [Build and Customize](quick-start.md#path-c--build-and-customize) · [Design](design.md) · [BCDR](bcdr.md) |
 | Build a custom Windows image | [Image Build](image-build.md) · [Artifacts](artifacts-guide.md) |
 | Add applications to images or hosts | [Artifacts](artifacts-guide.md) · [VM Applications](vm-applications.md) |
-| Meet security and compliance requirements | [Compliance](compliance.md) · [Secure Endpoint Architecture](secure-endpoint-architecture.md) |
+| Meet security and compliance requirements | [Compliance: start here](compliance.md#start-here) · [Full control mapping](compliance.md) · [Secure Endpoint Architecture](secure-endpoint-architecture.md) |
 | Deploy in Azure Secret or Top Secret | [Air-Gapped Cloud Considerations](air-gapped-clouds.md) |
 | Automate ongoing operations | [Add-Ons](add-ons.md) · [Session Host Replacer](session-host-replacer.md) |
 | Look up a parameter | [Parameters Reference](parameters.md) |

@@ -4,6 +4,8 @@
 
 **FederalAVD** is an open-source deployment and automation solution for Azure Virtual Desktop (AVD) in Azure Commercial and supported US Government clouds.
 
+It deploys AVD with secure defaults and maps its settings to common federal and regulated-industry standards, so you start closer to an ATO.
+
 **[Get Started](docs/quick-start.md)** | **[Documentation](docs/README.md)**
 
 ## What you get
@@ -11,14 +13,16 @@
 | Benefit | Details |
 | --- | --- |
 | **Deploy AVD fast** | Guided Azure portal forms for a PoC or a production host pool. |
-| **Secure defaults** | Trusted Launch, Secure Boot, vTPM, host encryption, and monitoring are enabled by default on standard host pools. |
+| **Compliance head start** | Secure defaults, options for CMK/HSM, dedicated hosts, Confidential VMs and a DISA STIG image, plus control mappings for your SSP. |
 | **Easy to run** | Use an image-managed lifecycle: update the image and replace hosts with the new version. |
 
 [Explore features](docs/features.md)
 
-## Secure by default
+## Built for compliance
 
-These are defaults for the standard **AVD Host Pool** form and template; verify image and regional support.
+![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](docs/images/compliance-built-in.png)
+
+The **AVD Host Pool** Portal form starts from the most secure baseline. These protections are on in both the form and the template; verify image and regional support.
 
 | Protection | Parameter | Default |
 | --- | --- | --- |
@@ -27,8 +31,17 @@ These are defaults for the standard **AVD Host Pool** form and template; verify 
 | Virtual TPM | `vTpmEnabled` | `true` |
 | Encryption at host | `encryptionAtHost` | `true` |
 | AVD Insights monitoring | `enableMonitoring` | `true` |
+| Private endpoints for new PaaS resources | `deployPrivateEndpoints` | `true` |
+| Public network access (Storage, Key Vault, Backup) | `storagePublicNetworkAccess`, `keyVaultPublicNetworkAccess`, `backupPublicNetworkAccess` | `Disabled` |
+| AVD Private Link routes | `avdPrivateLinkPrivateRoutes` | `FeedAndHostPool` (new workspace) |
+| Boot integrity monitoring | `integrityMonitoring` | `true` |
+| Key Vault purge protection | `keyVaultEnablePurgeProtection` | `true` |
 
-Compliance depends on your configuration and authorization process; see [Compliance](docs/compliance.md).
+**Start with the Portal form.** It also defaults to HSM-backed double encryption for disks and turns on backup, and it collects the inputs those settings need. Direct Bicep deployments use minimal defaults so fewer parameters are required. To keep the secure baseline in code, select **Download template and parameters** after a Portal deployment and reuse that file.
+
+The workspace feed stays publicly reachable by default (`workspaceFeedPublicNetworkAccess: Enabled`); set it to `Disabled` when your boundary requires it.
+
+Pick your standard in [Compliance: start here](docs/compliance.md#start-here). Deploying FederalAVD does not by itself make a system compliant; your configuration, evidence and authorizing official decide that.
 
 ## Get Started
 
@@ -134,5 +147,3 @@ See [Support](SUPPORT.md) for help. For bugs and feature requests, search existi
 FederalAVD is a Microsoft CSA-developed, open-source project distributed under the [MIT License](LICENSE).
 
 The solution uses supported Azure services, but its custom automation is maintained through this GitHub project and is not a separately supported Microsoft product.
-
-Deploying FederalAVD does not automatically establish regulatory compliance. Organizations must validate configurations against their applicable requirements.

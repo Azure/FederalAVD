@@ -2,18 +2,53 @@
 
 # Compliance Control Mapping
 
-This page maps Federal AVD solution capabilities to security control requirements across common federal compliance frameworks. It is engineering implementation guidance — a starting point for documenting control implementation in a System Security Plan (SSP) or for review by an ISSO/AO, not an attestation or authorization.
+FederalAVD deploys Azure Virtual Desktop with secure defaults and configurable settings mapped to NIST SP 800-53 / FedRAMP High, DoD SRG IL4/IL5, CMMC 2.0, HIPAA, CJIS, IRS 1075, StateRAMP, and Zero Trust. This page maps workload-layer template capabilities; platform inheritance and service scope vary by cloud. See [Secure Endpoint Architecture](secure-endpoint-architecture.md) for the shared-responsibility and evidence model.
 
-> **Scope:** This mapping covers workload-layer capabilities available in this solution's Bicep templates. Platform-level controls may be inherited from the applicable Azure cloud and service authorization package; verify the service's audit scope and shared responsibilities rather than assuming every deployment inherits the same Azure Government baseline. See [Azure compliance documentation](https://learn.microsoft.com/en-us/azure/compliance/).
+## Start here
 
-See [Secure Endpoint Architecture](secure-endpoint-architecture.md) for the control-layer,
-shared-responsibility, lifecycle, and evidence model behind these mappings. Neither that architecture nor this mapping establishes compliance without organization-specific configuration, validation, evidence, assessment, and authorization.
+![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](images/compliance-built-in.png)
+
+### What you get by default
+
+- VM security: Trusted Launch, Secure Boot/vTPM, host encryption.
+- Monitoring: AVD Insights on; Windows Security events need separate collection.
+- New PaaS network defaults: private endpoints; public access disabled.
+- AVD Private Link: FeedAndHostPool for new workspaces; feed stays public.
+- Integrity/purge protection: on for supported VMs and new vaults.
+- Options: CMK/HSM, Dedicated Hosts, Confidential VMs, DISA STIG hardening.
+
+Parameters and values: [Built for compliance](../README.md#built-for-compliance).
+
+### Choose settings for your standard
+
+| Standard | Typical cloud | Turn on | Guide |
+| --- | --- | --- | --- |
+| Any production deployment | Any | Defaults; STIG/CIS image; MFA/Conditional Access; Windows Security events to SIEM. | [Responsibilities](#what-this-solution-does-not-cover) |
+| FedRAMP High / NIST 800-53 High, CMMC 2.0 L2, IRS 1075, CJIS, HIPAA, StateRAMP | Commercial, GCC High / Azure Government | CMK where policy requires (`keyManagementDisks`, `keyManagementStorage`, `keyManagementRecoveryServicesVault`); `recoveryServices: true`; `workspaceFeedPublicNetworkAccess: Disabled` if required. | [FedRAMP/NIST](#nist-sp-800-53-rev-5--fedramp-high), [CMMC](#cmmc-20-level-2-defense-industrial-base--cui), [IRS](#irs-publication-1075-federal-tax-information), [CJIS](#cjis-security-policy-law-enforcement--criminal-justice), [HIPAA](#hipaa-security-rule-healthcare), [StateRAMP](#stateramp-state-and-local-government) |
+| DoD IL4 | Azure Government | US Gov/DoD region; CMK per policy. | [IL4](#dod-cloud-computing-srg--impact-level-4-il4) |
+| DoD IL5 | Azure Government (DoD regions or US Gov with dedicated hosts) | Dedicated Host in US Gov AZ/TX/VA; HSM keys for in-scope resources; DISA STIG image. | [IL5](#dod-cloud-computing-srg--impact-level-5-il5) |
+| Secret (IL6) / Top Secret (ICD 503) | Azure Government Secret / Top Secret | Air-gapped publishing; AVD Shared Services logging/key baseline; DISA STIG image. | [Air-Gapped Clouds](air-gapped-clouds.md) |
+| Hardware memory isolation (optional) | Where supported | `securityType: ConfidentialVM`. | [Confidential Computing](#confidential-computing-optional-deep-isolation) |
+
+**Portal form = secure baseline.** The form defaults to HSM-backed disk double encryption and backup. Bicep defaults are minimal (`PlatformManaged`, `recoveryServices: false`) to reduce required parameters; reuse Portal-downloaded parameters to keep the baseline in code.
+
+Starting points only. Confirm with your ISSO or authorizing official.
+
+### What you still own
+
+- Set user/admin MFA and Conditional Access; see [What This Solution Does Not Cover](#what-this-solution-does-not-cover).
+- Send Windows Security events to a SIEM; AVD Insights omits them.
+- Maintain your SSP, evidence, assessment, and ATO package.
+
+### Jump to your framework
+
+[NIST/FedRAMP](#nist-sp-800-53-rev-5--fedramp-high) · [IL4](#dod-cloud-computing-srg--impact-level-4-il4) · [IL5](#dod-cloud-computing-srg--impact-level-5-il5) · [Confidential](#confidential-computing-optional-deep-isolation) · [Zero Trust](#federal-zero-trust-standards) · [CMMC](#cmmc-20-level-2-defense-industrial-base--cui) · [HIPAA](#hipaa-security-rule-healthcare) · [CJIS](#cjis-security-policy-law-enforcement--criminal-justice) · [StateRAMP](#stateramp-state-and-local-government) · [IRS 1075](#irs-publication-1075-federal-tax-information) · [ISO 27001](#isoiec-270012022-international--commercial)
 
 ---
 
 ## How Controls Are Implemented
 
-The implementation types describe capabilities in the selected deployment path, not proof that an entire control is satisfied:
+Use these implementation types to distinguish default, selected, partial, external, and inherited capabilities in the selected deployment path:
 
 | Category | Meaning |
 | --- | --- |
@@ -33,16 +68,18 @@ Adopted resources require separate configuration evidence; their existence does 
 
 | Capability | What It Does | Relevant Controls |
 | --- | --- | --- |
-| **Infrastructure encryption** | Where `requireInfrastructureEncryption: true` is configured, Azure Storage adds an independent infrastructure encryption layer to service-level encryption. This is separate from selecting CMK and from managed-disk double encryption. | SC-28, SC-28(1) |
-| **Managed Identities (no stored credentials)** | All Azure service-to-service access (image build, FSLogix storage RBAC, Key Vault access, automation) uses system-assigned or user-assigned managed identities. No passwords or connection strings are stored in code or parameter files. | IA-5(1), IA-5(7) |
+| **Infrastructure encryption** | Where `requireInfrastructureEncryption: true` is configured for a supported storage account kind, Azure Storage adds an independent infrastructure encryption layer. Some kinds omit this property; it is separate from CMK and managed-disk double encryption. | SC-28, SC-28(1) |
+| **Managed identities for service access** | Managed identities cover many Azure service operations, including artifact access, Key Vault, and automation. Some paths use storage account keys or SAS-capable URIs; see the exceptions below. | IA-5(1), IA-5(7) |
 | **Key Vault for secrets** | Key Vault credential paths keep domain join and VM admin credentials out of parameter values. Other supported credential paths require separate handling and evidence. | IA-5(1), SC-12 |
 | **Scoped RBAC assignments** | Resource, key, share, resource-group, and subscription scopes are used according to the workflow. Some orchestration paths require Contributor or RBAC administration roles; review the exact grants rather than assuming every assignment is resource-level least privilege. | AC-3, AC-6 |
-| **Trusted Launch (default)** | Session host VMs default to `securityType: TrustedLaunch` — enables vTPM, Secure Boot, and integrity monitoring. Prevents boot-level rootkits and unauthorized firmware modifications. | SI-3, SI-7 |
+| **Trusted Launch (default)** | Standard session hosts default to `securityType: TrustedLaunch`, enabling vTPM and Secure Boot. These provide boot-integrity protections and evidence; they do not replace image hardening or runtime monitoring. | SI-3, SI-7 |
 | **Encryption at Host** | `encryptionAtHost: true` is the default. Encrypts the VM temp disk and OS/data disk host cache at the physical host before data reaches Azure Storage. | SC-28(1) |
 | **Key Vault and RSV audit logs** | All Key Vaults and the Recovery Services Vault emit diagnostic logs (AuditEvent, resource logs) to Log Analytics when `enableMonitoring: true` (the default). | AU-2, AU-3, AU-12 |
 | **AVD Insights Data Collection** | The Azure Monitor Agent (AMA) extension and AVD Insights DCR are deployed directly to each session host VM at provisioning time. The DCR collects TerminalServices session events (connect/disconnect), System events (all levels), FSLogix operational events, Application errors/warnings, and AVD-specific performance counters. Sent to Log Analytics via the Data Collection Endpoint. **Does not collect Windows Security event log** — see gap note below. | AU-2, AU-12, SI-4 |
 | **TLS in transit** | All AVD session traffic uses RDP over TLS 1.2+. All Azure PaaS endpoints (storage, Key Vault) enforce HTTPS-only. | SC-8, SC-8(1) |
 | **Private DNS Zones** | Private DNS supports resolution of private endpoint addresses when zones, links, and client resolvers are configured correctly. It does not by itself prevent DNS exfiltration or implement DNSSEC. | SC-20, SC-21 (partial) |
+
+Managed identities are the default for Azure service access, not universal. The Entra ID FSLogix Azure Files path obtains storage-account keys with `listKeys` and passes them to session-host initialization as protected Run Command parameters; the [Update Storage Account Key add-on](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) also retrieves and rotates account keys. Function Apps receive a generated Application Insights connection string. Run Command stdout/stderr output accepts a SAS URI or a managed-identity-accessible blob URI. These are runtime/configuration paths, not literal credentials committed in templates.
 
 ---
 
@@ -91,12 +128,11 @@ Recheck the assigned definitions and deployed resources when preparing assessmen
 >
 > **Recommendation:** In any workload subscription with these policy initiatives assigned, deploy [AVD Shared Services](../deployments/sharedServices/README.md) with `deployMonitoring: true` **first**, then supply its `logAnalyticsWorkspaceResourceId` output to your policy assignment parameters. By default monitoring uses the operations subscription; set `logAnalyticsWorkspaceSubscriptionId` when the target workspace must live in a centralized monitoring subscription. This turns Step 1 from an optional CMK-only step into an effective compliance prerequisite for policy-governed environments.
 
-**IL6/IL7 posture:** For Azure Government Secret and Top Secret, deploy AVD Shared Services as
+**Secret (IL6) and Top Secret (ICD 503) posture:** For Azure Government Secret and Top Secret, deploy AVD Shared Services as
 the default baseline even when it is not a hard template dependency. Its centralized logging,
 monitoring, secrets, and key-management capabilities support implementation evidence for AU-2,
 AU-3, AU-12, SI-4, IA-5, and SC-12. Omit the deployment only when approved shared services provide
-equivalent capabilities and the responsible control owners have documented that coverage. This
-recommendation is implementation guidance, not an authorization or certification determination.
+equivalent capabilities and the responsible control owners have documented that coverage.
 
 ---
 
@@ -130,9 +166,9 @@ FedRAMP's legacy materials are for reference during its transition; check the [c
 | Control | Title | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- | --- |
 | IA-2 | Identification and Authentication | AVD user authentication is handled by Entra ID (all identity solutions). MFA enforcement is a conditional access policy outside the scope of this solution but applies to the same identity plane. | Automatic | Identity solution selection |
-| IA-3 | Device Identification | Session hosts are Entra ID joined or hybrid joined and registered as managed devices. Trusted Launch vTPM provides hardware-based device attestation. | Automatic | `securityType: TrustedLaunch` (default) |
-| IA-5(1) | Authenticator Management — Password-Based | VM admin and domain join credentials are stored in Key Vault, not in parameter files. Credentials are retrieved at deployment time via Key Vault secret reference. | Configurable | `virtualMachineAdminPasswordKvSecretName` |
-| IA-5(7) | Authenticator Management — No Embedded Credentials | All Azure service-to-service authentication uses managed identities. No connection strings, storage account keys, or SAS tokens are embedded in code or configuration. | Automatic | Built-in |
+| IA-3 | Device Identification | Host join type follows `machineIdentity`; AD DS hosts are hybrid Entra joined only when synchronized. Intune enrollment is optional (`intuneEnrollment`, default `false`) and unavailable in Secret and Top Secret. | Configurable | `machineIdentity`, `intuneEnrollment` |
+| IA-5(1) | Authenticator Management — Password-Based | When the Key Vault credential source is selected, VM admin and domain-join secrets are retrieved from Key Vault. Manual entry is also supported; protect secure parameter inputs and do not commit secret values. | Configurable | `virtualMachineAdminPasswordKvSecretName`, domain-join Key Vault inputs |
+| IA-5(7) | Authenticator Management — No Embedded Credentials | Managed identities are used for many Azure service operations. Entra ID FSLogix Azure Files uses storage account keys for SMB credentials, and Run Command log output can use a supplied SAS URI; see the scoped exceptions above. | Partial / path-dependent | Managed identities; FSLogix Entra ID key path; Run Command output URI |
 
 ### System and Communications Protection (SC)
 
@@ -148,7 +184,7 @@ FedRAMP's legacy materials are for reference during its transition; check the [c
 | SC-28 | Protection of Information at Rest — FSLogix storage | Azure Files is encrypted at rest with platform-managed keys by default. Optional CMK provides customer key control. Storage infrastructure encryption is a separate setting, not proof that CMK is required. | Inherited + Configurable | `keyManagementStorage`: `PlatformManaged`, `CustomerManaged`, or `CustomerManagedHSM` |
 | SC-28 | Protection of Information at Rest — Recovery Services Vault (personal host pool VM backup) | Azure Backup provides encryption at rest. When CMK is selected, the personal host pool vault uses a host-pool-scoped key and its system-assigned identity. Verify the selected backup and key configuration. | Inherited + Configurable | `recoveryServices: true`; applicable `keyManagementRecoveryServicesVault` selection |
 | SC-28 | Protection of Information at Rest — shared FSLogix snapshot vault (pooled host pools) | For snapshot-tier Azure Files backup, profile data and snapshots remain in the storage account and use its encryption configuration; the operations vault holds backup metadata. This is not proof that SC-28 is fully satisfied, nor a blanket exemption for vault metadata. Vaulted Azure Files backup has a different data location and must be assessed separately. | Configurable; assess data and metadata separately | Storage encryption, backup tier, and applicable vault requirements |
-| SC-28(1) | Cryptographic Protection — supplemental | Encryption at host encrypts temp disk and disk caches at the physical host. Infrastructure double encryption adds a second platform-managed encryption layer on all storage. | Automatic | `encryptionAtHost: true` (default) |
+| SC-28(1) | Cryptographic Protection — supplemental | Encryption at host protects VM temp disks and host caches. Infrastructure encryption is separate and applies only where enabled for a supported storage account kind; it is not an all-storage guarantee. | Configurable / conditional | `encryptionAtHost`; `requireInfrastructureEncryption` |
 
 ### System and Information Integrity (SI)
 
@@ -194,7 +230,7 @@ SRG requirements, service scope, contract, and authorization conditions.
 
 IL5 adds separation requirements. Microsoft's documented cryptographic-separation approach
 uses owner-managed keys held in FIPS-validated HSMs; its applicability depends on the service,
-region, and authorized design. This is an IL5-specific implementation requirement, not a
+region, and approved design. This is an IL5-specific implementation requirement, not a
 universal requirement for every government workload.
 
 > **Dedicated Hosts are mandatory in US Gov regions.** Per the DoD SRG and [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#virtual-machines): *"When you deploy VMs in Azure Government regions US Gov Arizona, US Gov Texas, and US Gov Virginia, you must use Azure Dedicated Host."* In the dedicated DoD regions (US DoD Central, US DoD East) physical separation is provided by design and Dedicated Hosts are not required.
@@ -204,8 +240,8 @@ universal requirement for every government workload.
 | Requirement | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- |
 | Compute isolation — dedicated physical hosts (US Gov AZ/TX/VA) | Standard session hosts can use pre-provisioned Azure Dedicated Host(s) or a Dedicated Host Group. Verify the selected host SKU, region, and placement. | Configurable | `dedicatedHostResourceId` or `dedicatedHostGroupResourceId` |
-| HSM-backed CMK for cryptographic separation | Use owner-managed, HSM-protected keys for resources within the documented cryptographic-separation scope. This solution creates RSA-HSM keys in Premium Key Vaults when an HSM mode is selected. Verify current FIPS validation evidence for the target cloud and service. Disk double encryption is a separate policy/design choice, and snapshot vault metadata needs its own applicability assessment. | Configurable | Applicable `CustomerManagedHSM` or supported `PlatformManagedAndCustomerManagedHSM` selections |
-| HSM keys for image pipeline resources in scope | Select HSM-backed CMK for storage accounts and gallery image versions where required by the authorized image pipeline design. Do not infer a requirement for every logging or metadata resource solely from the IL5 label. | Configurable | `keyManagementStorageAccounts: CustomerManagedHSM`, `keyManagementGalleryImageVersions: CustomerManagedHSM` |
+| HSM-backed CMK for cryptographic separation | Use owner-managed, HSM-protected keys for resources within the documented cryptographic-separation scope. This solution creates RSA-HSM keys in Premium Key Vaults when an HSM mode is selected. Current Microsoft documentation identifies FIPS 140-3 Level 3 validated HSMs for Key Vault Premium and Managed HSM; verify service and cloud scope. Disk double encryption is a separate policy/design choice, and snapshot vault metadata needs its own applicability assessment. | Configurable | Applicable `CustomerManagedHSM` or supported `PlatformManagedAndCustomerManagedHSM` selections |
+| HSM keys for image pipeline resources in scope | Select HSM-backed CMK for storage accounts and gallery image versions where required by the approved image pipeline design. Do not infer a requirement for every logging or metadata resource solely from the IL5 label. | Configurable | `keyManagementStorageAccounts: CustomerManagedHSM`, `keyManagementGalleryImageVersions: CustomerManagedHSM` |
 | Disk encryption and owner key control | This solution offers managed-disk SSE with a CMK-backed Disk Encryption Set. Microsoft documents other encryption paths too; validate the selected mechanism against the current authorization requirements. Encryption at host complements disk encryption but does not provide customer key control by itself. Require double encryption only where the applicable policy or design calls for it. | Configurable | `keyManagementDisks: CustomerManagedHSM` or supported `PlatformManagedAndCustomerManagedHSM`; `encryptionAtHost` |
 | VM private disk export/import access (optional) | A Disk Access private endpoint provides private disk export/import connectivity. Verify the disk's network access policy and public access settings separately; an endpoint alone does not block every public path. | Configurable | `deployPrivateEndpoints: true`, `hostPoolResourcesPrivateEndpointSubnetResourceId`, and Personal host pool disk/backup configuration |
 
@@ -260,10 +296,9 @@ For workloads requiring hardware-level memory encryption and attestation (beyond
 
 ## Summary: Configuration Choices to Review
 
-No fixed parameter set establishes NIST, FedRAMP, or DoD compliance. Review these choices
-against the approved system boundary, assigned policies, service availability, and recovery
-requirements. The names below are standard host-pool entry inputs; other solutions can expose
-different subsets.
+Review these choices against the system boundary, assigned policies, service availability, and
+recovery requirements. The names below are standard host-pool entry inputs; other solutions can
+expose different subsets.
 
 | Parameter | Configuration Choice | Applicability |
 | --- | --- | --- |
@@ -291,7 +326,7 @@ Federal agencies are required to implement Zero Trust Architecture (ZTA) under m
 
 | Standard | Issuing Body | Scope | Key Requirement |
 | --- | --- | --- | --- |
-| [OMB M-22-09](https://www.whitehouse.gov/wp-content/uploads/2022/01/M-22-09.pdf) | OMB | All federal civilian agencies | Agencies must meet specific ZT targets by end of FY2024. Establishes five ZT pillars and mandates adoption of CISA ZTMM. |
+| [OMB M-22-09](https://www.whitehouse.gov/wp-content/uploads/2022/01/M-22-09.pdf) | OMB | All federal civilian agencies | Directed agencies to meet specific ZT targets by the end of FY2024; that deadline has passed. The memo established five ZT pillars and directed adoption of CISA ZTMM. |
 | [CISA Zero Trust Maturity Model v2.0](https://www.cisa.gov/resources-tools/resources/zero-trust-maturity-model) | CISA | All federal civilian agencies | Primary maturity framework. Five pillars (Identity, Devices, Networks, Applications & Workloads, Data) with Traditional → Initial → Advanced → Optimal maturity levels. Recommended implementation framework for M-22-09. |
 | [NIST SP 800-207](https://csrc.nist.gov/pubs/sp/800/207/final) | NIST | All federal agencies | Foundational ZTA architectural guidance. Defines the core principle: "never trust, always verify" — access decisions made per-request based on identity, device, and context, not network location. |
 | [DoD Zero Trust Strategy (2022)](https://dodcio.defense.gov/Portals/0/Documents/Library/ZTStrategy.pdf) | DoD CIO | DoD components | DoD-specific ZT execution roadmap. Seven pillars (User, Device, Application & Workload, Data, Network & Environment, Automation & Orchestration, Visibility & Analytics). Targets ZT "Target Level" by FY2027. |
@@ -312,7 +347,7 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 | --- | --- | --- | --- |
 | MFA for all users | Entra ID authentication for all AVD sessions. MFA enforcement via Conditional Access Policy (outside template scope, same identity plane). | Advanced | External (Entra ID CA) |
 | Phishing-resistant MFA for privileged users | FIDO2 / Windows Hello for Business (supported by Entra ID). | Advanced | External (Entra ID CA) |
-| Non-person entity (NPE) authentication via managed identities | All service-to-service access uses system-assigned or user-assigned managed identities. No stored credentials, API keys, or SAS tokens in code. | Optimal | Automatic |
+| Non-person entity (NPE) authentication via managed identities | Managed identities cover many Azure service operations. Entra ID FSLogix Azure Files has a key-based SMB path; Run Command output can use a supplied SAS URI. Review those documented exceptions. | Advanced (partial) | Path-dependent |
 | Privileged access management | Key Vault secrets for domain join and VM admin credentials. RBAC scoped to minimum required roles. | Advanced | Automatic |
 | Continuous access evaluation | CAE requires participating clients and resource services. These templates do not establish that identity/token revocation terminates an existing AVD desktop session; validate supported client/service behavior and session revocation controls separately. See [CAE guidance](https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-continuous-access-evaluation). | Advanced (potential alignment) | External (identity, client, and service configuration) |
 
@@ -322,11 +357,11 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 
 | ZTMM Capability | Implementation | Maturity Level | Type |
 | --- | --- | --- | --- |
-| Device inventory and compliance | Session hosts are registered as managed devices via Entra ID join or hybrid join. | Initial | Automatic |
-| Hardware-based attestation | Trusted Launch enables vTPM and Secure Boot. Guest Attestation extension validates boot integrity and is deployed to every session host. | Advanced | Automatic (`securityType: TrustedLaunch`) |
-| Measured boot / boot integrity monitoring | vTPM records measured boot sequence. Deviations from baseline firmware/OS state are detectable via Integrity Monitoring. | Advanced | Automatic |
+| Device inventory and compliance | Host join type follows `machineIdentity`; optional Intune enrollment defaults to false and is unavailable in Secret and Top Secret. | Initial | Configurable |
+| Hardware-based attestation | Trusted Launch enables vTPM and Secure Boot. Guest Attestation deploys only when `integrityMonitoring` is enabled; the form maps Standard to false. | Advanced | Configurable (`securityType`, `integrityMonitoring`) |
+| Measured boot / boot integrity monitoring | The `integrityMonitoring` setting enables attestation/monitoring for supported non-Standard VM security types; the form defaults it on for Trusted Launch and Confidential VM. | Advanced | Configurable |
 | Confidential computing attestation | Confidential VMs use AMD SEV-SNP or Intel TDX with hardware attestation — the hypervisor cannot read or modify guest memory. | Optimal | Configurable (`securityType: ConfidentialVM`) |
-| Encryption of device storage | OS and data disks encrypted via Disk Encryption Set + CMK with a platform-managed infrastructure encryption layer (double encryption). Encryption at host adds VM temp disk and cache encryption. | Optimal | Configurable (`keyManagementDisks: PlatformManagedAndCustomerManaged/HSM`) |
+| Encryption of device storage | Azure provides platform-managed encryption by default. CMK and disk double encryption are separate options; encryption at host protects temp disks and host caches. | Requires assessment | Inherited + Configurable |
 
 #### Pillar 3: Networks
 
@@ -334,11 +369,11 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 
 | ZTMM Capability | Implementation | Maturity Level | Type |
 | --- | --- | --- | --- |
-| Network micro-segmentation | Private endpoints for all PaaS resources. Session hosts in dedicated subnet. No direct internet exposure. | Advanced | Configurable (service-specific private endpoint inputs) |
-| Deny by default for PaaS | `publicNetworkAccess: Disabled` on all PaaS resources when private endpoints + no permitted IPs. | Advanced → Optimal | Configurable |
+| Network micro-segmentation | When private connectivity is selected, applicable new PaaS resources use private endpoints. Standard host-pool NICs attach to a private subnet and have no public-IP resource; egress, NSGs, and routes remain environment-owned. | Advanced | Configurable + External |
+| Deny by default for PaaS | New Storage, Key Vault, and Backup resources default to disabled public access in the standard host-pool path. Verify trusted-service exceptions, adopted resources, and overrides. | Advanced → Optimal | Configurable |
 | Encrypted traffic (data in transit) | All AVD session traffic over TLS 1.2+. All PaaS endpoints HTTPS-only. | Optimal | Automatic |
 | Private endpoint name resolution | Private DNS zones resolve PaaS FQDNs to private addresses when linked networks and client resolvers are configured. Exfiltration prevention requires additional network and DNS controls. | Advanced (potential alignment) | Configurable (service-specific DNS inputs) |
-| Private connectivity to AVD control plane | AVD workspace and host pool private link prevents feed URL and broker traffic traversal over public internet. | Optimal | Configurable (`hostPoolPublicNetworkAccess`, `workspaceFeedPublicNetworkAccess`) |
+| Private connectivity to AVD control plane | AVD Private Link routes selected feed and host-pool traffic privately. The feed stays publicly reachable by default unless `workspaceFeedPublicNetworkAccess` is set to Disabled and the required endpoints/DNS are configured. | Configurable | `avdPrivateLinkPrivateRoutes`, `hostPoolPublicNetworkAccess`, `workspaceFeedPublicNetworkAccess` |
 | Azure Monitor private link | Azure Monitor data collection traffic routed through a network-managed AMPLS private link scope — no monitoring data over public internet. | Advanced | Reuse existing (`azureMonitorPrivateLinkScopeResourceId`) |
 
 #### Pillar 4: Applications and Workloads
@@ -347,10 +382,10 @@ Advanced/Optimal maturity. Validate the complete capability and organizational i
 
 | ZTMM Capability | Implementation | Maturity Level | Type |
 | --- | --- | --- | --- |
-| Managed identity for workload authentication | Automation accounts, image build pipeline, FSLogix storage RBAC, Key Vault access — all use managed identities. | Optimal | Automatic |
+| Managed identity for workload authentication | Automation accounts, image-build artifact access, and Key Vault access use managed identities where supported. Entra ID FSLogix Azure Files can use storage-account keys for SMB; see the documented exception. | Advanced (partial) | Path-dependent |
 | Least-privilege service access | Role assignments are scoped to the minimum required resource and role. | Advanced | Automatic |
-| Secure image pipeline | Image build executes customizations via `Microsoft.Compute/virtualMachines/runCommands` (outbound-only ARM API calls) with managed identity — **not** Azure VM Image Builder, which requires WinRM/SSH to the build VM, a service-managed staging resource group with an unfirewalled storage account, and Key Vaults with public network access enabled. Images stored in Azure Compute Gallery with private access. See [Image build approach](design.md#image-build-approach). | Advanced | Automatic (imageBuild template) |
-| Key Vault for application secrets | Domain join and VM admin credentials retrieved from Key Vault at deploy time — never stored in template or parameter files. | Optimal | Configurable (`existingCredentialsKeyVaultResourceId`) |
+| Secure image pipeline | Image Build executes customizations through `Microsoft.Compute/virtualMachines/runCommands`; supported Azure access uses managed identity. Images publish to Azure Compute Gallery, where access is controlled by RBAC and any gallery-sharing configuration; the Gallery itself receives no private endpoint from Image Management. See [Image build approach](design.md#image-build-approach). | Advanced | Automatic (imageBuild template) |
+| Key Vault for application secrets | When the Key Vault source is selected, domain-join and VM admin secrets are retrieved from Key Vault. Manual credential input is also supported. | Configurable (potential alignment) | `existingCredentialsKeyVaultResourceId` |
 
 #### Pillar 5: Data
 
@@ -409,9 +444,9 @@ implementation or establish that every CMMC requirement is satisfied.
 | **SC** System & Communications Protection | 3.13.1 | Monitor and control communications at external boundaries | Private endpoints + `publicNetworkAccess: Disabled` enforce deny-by-default at PaaS boundary | Configurable (service-specific private endpoint and public-access inputs) |
 | **SC** | 3.13.2 | Employ architectural designs, software development techniques, and engineering principles | Subscription-scoped Bicep templates enforce consistent deployment; no ad-hoc resource creation | Automatic |
 | **SC** | 3.13.5 | Implement subnetworks for publicly accessible system components | Session hosts deploy to private VNet subnets with no public IPs | Automatic |
-| **SC** | 3.13.6 | Deny network communications traffic by default | `publicNetworkAccess: Disabled` on PaaS + private DNS = deny-by-default for all PaaS traffic | Configurable |
+| **SC** | 3.13.6 | Deny network communications traffic by default | New Storage, Key Vault, and Backup resources default to disabled public access; private DNS alone does not enforce network denial, and service exceptions/overrides still apply. | Configurable |
 | **SC** | 3.13.8 | Implement cryptographic mechanisms to prevent unauthorized disclosure during transmission | TLS 1.2+ for AVD sessions; HTTPS-only for storage and Key Vault | Automatic |
-| **SC** | 3.13.10 | Establish and manage cryptographic keys | CMK keys in Azure Key Vault with rotation policy. HSM option (FIPS 140-2 Level 3) available. | Configurable (`keyManagementDisks/Storage/RSV: CustomerManaged`) |
+| **SC** | 3.13.10 | Establish and manage cryptographic keys | CMK keys in Azure Key Vault with rotation policy. HSM option uses FIPS 140-3 Level 3 validated HSMs per current Microsoft guidance; verify the target service/cloud. | Configurable (`keyManagementDisks/Storage/RSV: CustomerManagedHSM`) |
 | **SC** | 3.13.16 | Protect the confidentiality of CUI at rest | Azure encryption at rest with platform-managed keys or selected CMK provides implementation evidence. Validate the cryptographic protection and key management against applicable requirements; CMK and double encryption are not prescribed by this practice alone. | Inherited + Configurable (applicable key-management inputs) |
 | **SI** System & Information Integrity | 3.14.1 | Identify, report, and correct information and information system flaws | Trusted Launch + vTPM measured boot detects firmware/OS integrity violations | Automatic |
 | **SI** | 3.14.6 | Monitor organizational systems to detect attacks and indicators of potential attacks | AVD Insights DCR → Log Analytics. Azure Monitor alerts configurable. SIEM integration outside scope. | Automatic |
@@ -431,7 +466,7 @@ satisfy all Level 2 technical or organizational requirements.
 
 **Reference:** [45 CFR Part 164, Subpart C — Security Standards](https://www.hhs.gov/hipaa/for-professionals/security/index.html) | [NIST SP 800-66 Rev 2 (HIPAA Implementation Guide)](https://csrc.nist.gov/pubs/sp/800/66/r2/final)
 
-HIPAA Technical Safeguards (§164.312) govern the technology and policy that protects ePHI (electronic Protected Health Information). This solution supports a HIPAA-compliant AVD deployment for healthcare organizations, health plans, and their business associates.
+HIPAA Technical Safeguards (§164.312) govern the technology and policy that protects ePHI (electronic Protected Health Information). FederalAVD supports the technical safeguards of a HIPAA-aligned AVD deployment for healthcare organizations, health plans, and their business associates.
 
 > **HIPAA flexibility note:** HIPAA uses "Required" and "Addressable" specifications. Addressable specifications must be implemented if reasonable and appropriate; if not, the organization must document why and implement an equivalent measure. This table notes which specification type applies.
 
@@ -444,8 +479,8 @@ HIPAA Technical Safeguards (§164.312) govern the technology and policy that pro
 | **(b)** Audit Controls | Required | Hardware/software/procedural mechanisms that record and examine activity | AMA + DCR deployed to each session host. Key Vault audit logs to Log Analytics. Note: Windows Security event log not collected — supplemental DCR required for full ePHI access audit trail. | Automatic (partial) |
 | **(c)(1)** Integrity — Electronic Mechanism | Addressable | Protect ePHI from improper alteration or destruction | Trusted Launch vTPM provides measured boot. Azure Backup (RSV) for profile and file share protection. | Automatic + Configurable (`recoveryServices: true`) |
 | **(d)** Person or Entity Authentication | Required | Verify that a person seeking access is the one claimed | Entra ID authentication for all AVD sessions. MFA via Conditional Access Policy (outside template scope). | External (CA Policy) |
-| **(e)(1)** Transmission Security — Integrity Controls | Addressable | Guard against unauthorized modification of ePHI in transit | TLS 1.2+ for all AVD session traffic | Automatic |
-| **(e)(2)(ii)** Transmission Security — Encryption | Addressable | Encrypt ePHI in transit when deemed appropriate | TLS 1.2+ for all PaaS endpoints. Private endpoints eliminate public transit path. | Configurable (service-specific private endpoint inputs) |
+| **(e)(1)** Transmission Security — Integrity Controls | Addressable | Guard against improper modification of ePHI in transit | TLS 1.2+ for all AVD session traffic | Automatic |
+| **(e)(2)(ii)** Transmission Security — Encryption | Addressable | Encrypt ePHI in transit when deemed appropriate | TLS 1.2+ for PaaS endpoints. Configured private endpoints provide a private route; public access is controlled separately. | Configurable (service-specific private endpoint and public-access inputs) |
 
 ### Example HIPAA-Oriented Security Settings
 
@@ -482,19 +517,19 @@ The CJIS Security Policy governs access to Criminal Justice Information (CJI) an
 | CJIS Section | Requirement | Implementation | Type |
 | --- | --- | --- | --- |
 | **5.5** Access Control | Ensure only authorized individuals access CJI | Entra ID authentication + RBAC; no public exposure of session hosts | Automatic |
-| **5.6.2.1** Advanced Authentication (MFA) | MFA required for all remote access to CJI | MFA enforced via Entra ID Conditional Access Policy (outside template scope; mandatory for any CJIS-compliant deployment) | External (CA Policy) |
+| **5.6.2.1** Advanced Authentication (MFA) | Apply MFA to remote access to CJI where required by the applicable CJIS policy | Configure Entra ID Conditional Access; policy is outside template scope. | External (CA Policy) |
 | **5.6.2.2** Advanced Authentication — Phishing-Resistant | FIDO2 or certificate-based auth for privileged access | Entra ID supports FIDO2 and CBA with CAC/PIV | External (CA Policy) |
 | **5.8.1** Boundary Protection | Isolate CJI systems from non-CJI systems | Private endpoints, VNet isolation, dedicated subnets. No session host public IPs. | Configurable (service-specific private endpoint inputs) |
 | **5.8.2** Encryption — Data at Rest | Encrypt CJI at rest using FIPS-validated cryptography (AES-256) | Azure disk/storage services perform data encryption; optional CMK in Key Vault controls the wrapping keys, not an AES data-encryption operation performed in Key Vault. Verify the approved cryptographic module, algorithm, and key-management configuration for the applicable policy version. | Inherited + Configurable (applicable key-management inputs) |
 | **5.8.3** Encryption — Data in Transit | Encrypt CJI in transit (minimum AES-128, FIPS-validated) | TLS 1.2+ (AES-256 cipher suites) for all AVD session and PaaS traffic | Automatic |
-| **5.8.4** Encryption — Key Management | Keys protected from unauthorized access; stored separately from encrypted data | Platform-managed key controls require Azure evidence; selected CMK paths use Key Vault access controls and configurable audit logging. A CMK label alone does not prove the key-management requirements. | Inherited + Configurable |
+| **5.8.4** Encryption — Key Management | Keys protected from unauthorized access; stored separately from encrypted data | Platform-managed key controls require Azure evidence; selected CMK paths use Key Vault access controls and configurable audit logging. A CMK label alone does not provide sufficient key-management evidence. | Inherited + Configurable |
 | **5.9** Formal Audits | Log access to CJI; retain audit logs | AMA + DCR deployed to session hosts. Key Vault access logs. Note: Windows Security event log gap — supplemental DCR required for full CJI access audit. | Automatic (partial) |
 | **5.10** Personnel Security | Background checks, training (organizational, outside template scope) | — | Organizational |
 | **5.11** Physical Protection | Physical security of terminals accessing CJI | Azure datacenter physical security inherited from platform. End-user device policies outside scope. | Inherited / External |
 | **5.12** Systems and Communications Protection | Protect CJI during storage and transmission | Private endpoints support private PaaS connectivity; verify public access settings and actual client, session, management, and data routes. Private DNS and PaaS endpoints alone do not prove that no CJI traverses public internet. | Configurable (partial) |
 | **5.13** Formal Audits — System Audit | System must generate audit records for CJI access | Key Vault audit logs + TerminalServices session events collected. Windows Security event log required separately. | Automatic (partial) |
 
-> **CJIS audit gap:** CJIS §5.9 requires logging of CJI access events. The AVD Insights DCR captures session connect/disconnect events but **not** the Windows Security event log (logon events 4624/4634, privilege use 4672). For CJIS compliance, a supplemental DCR or SIEM agent targeting the Security event log is required.
+> **CJIS audit gap:** CJIS §5.9 requires logging of CJI access events. The AVD Insights DCR captures session connect/disconnect events but **not** the Windows Security event log (logon events 4624/4634, privilege use 4672). For deployments subject to this requirement, add a DCR or SIEM agent targeting the Security event log.
 
 **CJIS channel partner / CJIS Systems Agency (CSA):** Deploying organizations must obtain a signed CJIS Security Addendum with their state CSA. The Azure Government CJIS compliance package and [FBI CJIS audit documentation](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-cjis) cover the platform layer.
 
@@ -518,7 +553,7 @@ StateRAMP authorization or satisfy every requirement. Verify the applicable prog
 assessment evidence, organization-defined requirements, and assigned policies. Do not infer
 mandatory CMK/HSM or acceptability of a Key Vault tier solely from a Moderate/High label.
 
-> **StateRAMP and CJIS:** Many state/local deployments require both StateRAMP and CJIS compliance simultaneously (e.g., a state portal used for law enforcement and general government). The CJIS Advanced Authentication requirement (MFA) is an additional requirement on top of StateRAMP controls — both are addressed by Entra ID Conditional Access Policy.
+> **StateRAMP and CJIS:** Some state/local deployments are in scope for both frameworks (for example, a portal used for law enforcement and general government). Apply the applicable CJIS Advanced Authentication requirements in addition to relevant StateRAMP controls; configure MFA through Entra ID Conditional Access.
 
 ---
 
@@ -549,7 +584,7 @@ IRS Publication 1075 (P1075) governs the handling of Federal Tax Information (FT
 
 ISO 27001 is an internationally recognized information security management system (ISMS) standard used by commercial organizations and international government entities. Annex A controls map closely to NIST 800-53.
 
-> **Platform inheritance:** Microsoft Azure holds ISO/IEC 27001:2022 certification. The Azure Government regions used for federal AVD deployments are covered under Microsoft's certification scope. The deploying organization inherits platform-level controls and is responsible for workload-layer controls documented here.
+> **Platform inheritance:** Microsoft publishes ISO/IEC 27001:2022 audit evidence. Verify that the selected cloud, service, and region are within the current published scope; the deploying organization remains responsible for workload-layer controls documented here.
 
 | ISO 27001 Annex A Control | Title | Implementation | Type |
 | --- | --- | --- | --- |
@@ -564,13 +599,13 @@ ISO 27001 is an internationally recognized information security management syste
 | **A.8.24** Use of Cryptography | Appropriate cryptography and key management | Azure encryption at rest plus optional CMK/HSM and ordinary CMK lifecycle policies support the organization's cryptographic policy. Validate requirements through the ISMS and Statement of Applicability; this mapping does not mandate CMK/HSM on every resource. | Inherited + Configurable |
 | **A.8.25** Secure Development Life Cycle | Policies for secure software development | Infrastructure-as-code in Git; image build pipeline with integrity verification | Automatic |
 
-> **Certification path:** Achieving ISO 27001 certification requires an accredited certification body (CB) audit of the organization's ISMS, not just the technical controls. This mapping supports the technical evidence package for Annex A controls but does not substitute for the full ISMS and Statement of Applicability (SoA).
+> **Certification path:** Achieving ISO/IEC 27001 certification requires an accredited certification body (CB) audit of the organization's ISMS, not just the technical controls. This mapping supports the technical evidence package for Annex A controls but does not substitute for the full ISMS and Statement of Applicability (SoA).
 
 ---
 
 ## What This Solution Does Not Cover
 
-The following are required for a complete authorization but are outside the scope of this deployment template. They must be documented separately in the SSP.
+These organizational and operational responsibilities are outside the deployment templates and should be documented in the SSP.
 
 | Area | Requirement | Where to Address |
 | --- | --- | --- |

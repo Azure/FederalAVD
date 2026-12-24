@@ -1,4 +1,4 @@
-﻿[Home](../README.md) | [Documentation](README.md) | [Host Pool Deployment](hostpool-deployment.md) | [Troubleshooting](troubleshooting.md)
+[Home](../README.md) | [Documentation](README.md) | [Host Pool Deployment](hostpool-deployment.md) | [Troubleshooting](troubleshooting.md)
 
 # Get started with FederalAVD
 
@@ -73,7 +73,7 @@ FederalAVD's recommended first-deployment experience uses **Azure Template Specs
 
 4. In the target subscription, open **Template Specs**, select the published resource and version, and choose **Deploy**. The labels **AVD Standard PoC**, **AVD Host Pool**, and **AVD Automated Host Pool** are display names. With default naming, their resource names are `ts-avd-hostpool-poc-<location>`, `ts-avd-hostpool-<location>`, and `ts-avd-automated-hostpool-<location>`; the location is normally an abbreviation. The publisher reports the actual names. Custom naming can change them.
 
-**Why publish first?** The guided portal form exposes relevant choices and conditional settings. After submitting a deployment, select **Download template and parameters** and retain the parameters for repeatable future deployments. Store your organization-owned parameters under [`customer/parameters/`](../customer/README.md), not in tracked example folders. For Image Build, remove the generated `timeStamp` parameter before reuse.
+**Why publish first?** The Portal form starts from the most secure baseline, shows only the choices that apply, and collects the inputs that baseline needs; direct Bicep deployments use minimal defaults. After submitting a deployment, select **Download template and parameters** and retain the parameters for repeatable future deployments. Store your organization-owned parameters under [`customer/parameters/`](../customer/README.md), not in tracked example folders. For Image Build, remove the generated `timeStamp` parameter before reuse.
 
 The publisher defaults to the Host Pool, Custom Image, Image Management, and all cataloged add-ons, not the PoC or other prerequisites. Publishing again normally creates a new major version. Use `Get-Help .\tools\New-TemplateSpecs.ps1 -Full` for the current options.
 
@@ -102,7 +102,7 @@ Use AVD Host Pool when a marketplace image or an existing Compute Gallery image 
 2. Open the published **AVD Host Pool** Template Spec form.
 3. Select your existing networking and image resources.
 4. Choose whether the deployment should create or reuse supported workspace, FSLogix storage, Key Vault, monitoring, and backup resources.
-5. Configure host pool type, session hosts, access, and required security settings.
+5. Configure host pool type, session hosts, access, and required security settings. To match a standard (FedRAMP High, IL5, CMMC and so on), see [Compliance: start here](compliance.md#start-here).
 6. Review the deployment, create it, and [validate the result](#5-validate-your-deployment).
 
 **You do not need to deploy every standalone component first.** The full host-pool orchestrator can compose supporting shared services. Use standalone deployments when resources must preexist, be shared across consumers, or have independent ownership and lifecycle.
@@ -131,7 +131,7 @@ Use this path when you need to build your own image or add advanced options such
 
 For a custom image, use the **AVD Image Management** form, then [upload artifacts](update-image-artifacts.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](image-build.md) for the required networking and identity inputs.
 
-Use the [Design Guide](design.md), [Compliance Guidance](compliance.md), and [Host Pool Management Decision Guide](host-pool-management.md) to confirm production choices. Compliance depends on the actual configuration and authorization process, not on deployment of the template alone.
+Use the [Design Guide](design.md), [Compliance: start here](compliance.md#start-here), and [Host Pool Management Decision Guide](host-pool-management.md) to confirm production choices.
 
 ## 5. Validate your deployment
 
@@ -170,7 +170,3 @@ For specific errors and fixes, see [Troubleshooting](troubleshooting.md).
 ---
 
 **Next:** [Host Pool Deployment](hostpool-deployment.md) · [Custom Image Build](image-build.md) · [Complete Documentation](README.md)
-
-### Image attribution
-
-Visual in this file was generated with Microsoft Copilot.

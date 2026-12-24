@@ -196,11 +196,12 @@ throughput from supported clients. Existing/adopted accounts are not hardened by
 
 ### Provisioned-v2 sizing and compatible interfaces
 
-New Portal deployments default to SSD provisioned v2. Bicep/ARM parameter omission retains
-the previous media and legacy billing defaults, so upgrading an existing parameter file does
-not silently request a different SKU. Existing-account inputs only configure consumers;
-they never modify the supplied account's SKU or shares. An explicit billing change on an
-already-deployed account is not a migration mechanism. Create new accounts and plan a supported
+New Portal deployments select SSD provisioned v2 and include the selected values in the exported
+parameter file. Direct Bicep/ARM deployments keep the minimal legacy media and billing defaults
+when those inputs are omitted, so an existing parameter file does not silently request a different
+SKU. Existing-account inputs only configure
+consumers; they never modify the supplied account's SKU or shares. An explicit billing change on
+an already-deployed account is not a migration mechanism. Create new accounts and plan a supported
 data transition; never assume a legacy account can be converted by redeployment.
 
 Profile and Office have independent capacity, billing, IOPS and throughput settings. Office

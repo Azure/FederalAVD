@@ -85,7 +85,7 @@ New-AzSubscriptionDeployment `
 | Diagnostic logging | Automation Account job logs → Log Analytics workspace |
 | Global action group enforced | UI form lists only `global`-location action groups — required for Service Health alerts |
 
-> **No Private Link or Hybrid Worker required.** The AVD Alerts runbook communicates exclusively with Azure Resource Manager using its managed identity. ARM endpoints are identity-gated, TLS-protected, and FedRAMP High authorized. Blocking inbound public access is the only required network control. See [add-ons.md — Zero Trust Alignment](add-ons.md#zero-trust-alignment) for the NIST control mapping and full rationale.
+> **No Private Link or Hybrid Worker required for ARM-only runbooks.** The AVD Alerts runbook calls Azure Resource Manager over HTTPS using its managed identity. Blocking inbound public access limits entry to the Automation Account; it does not establish complete boundary, egress, or audit requirements. Assess the selected cloud and workload baseline. See [add-ons.md — Zero Trust Alignment](add-ons.md#zero-trust-alignment) for implementation context.
 
 ## Redeployment
 
