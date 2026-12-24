@@ -2,7 +2,7 @@
 
 [Back to Compliance](../compliance.md)
 
-# NIST SP 800-53 Rev 5 / FedRAMP High
+# NIST and FedRAMP High Mappings
 
 ## Encryption Requirements, Policy Mappings, and Configuration Choices
 
@@ -83,8 +83,8 @@ FedRAMP's legacy materials are for reference during its transition; check the [c
 
 | Control | Title | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- | --- |
-| SC-7 | Boundary Protection | Deploy private endpoints and independently disable ordinary public endpoint access. Storage/Key Vault retain [documented trusted-service exceptions](../compliance.md#built-in-and-default-security-capabilities); verify client DNS and connectivity rather than treating endpoint creation as a public-access restriction. | Configurable | Host Pools: `deployPrivateEndpoints: true`, `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`; Automated also uses `fslogixPrivateEndpoint`. Service-specific overrides are supported in the same entry; see [networking inputs](../parameters.md#standard-host-pool-networking). |
-| SC-7(5) | Boundary Protection — Deny by Default | An explicit public mode of `Disabled` resolves to `publicNetworkAccess: Disabled` and firewall `defaultAction: Deny`, independently of endpoint flags. [Trusted-service exceptions](../compliance.md#built-in-and-default-security-capabilities) remain applicable. | Configurable | Host Pools: `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`. Other entries retain their independent service-family policies. |
+| SC-7 | Boundary Protection | Deploy private endpoints and independently disable ordinary public endpoint access. Storage/Key Vault retain [documented trusted-service exceptions](../parameters.md#standard-host-pool-networking); verify client DNS and connectivity rather than treating endpoint creation as a public-access restriction. | Configurable | Host Pools: `deployPrivateEndpoints: true`, `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`; Automated also uses `fslogixPrivateEndpoint`. Service-specific overrides are supported in the same entry; see [networking inputs](../parameters.md#standard-host-pool-networking). |
+| SC-7(5) | Boundary Protection — Deny by Default | An explicit public mode of `Disabled` resolves to `publicNetworkAccess: Disabled` and firewall `defaultAction: Deny`, independently of endpoint flags. [Trusted-service exceptions](../parameters.md#standard-host-pool-networking) remain applicable. | Configurable | Host Pools: `storagePublicNetworkAccess: Disabled`, `keyVaultPublicNetworkAccess: Disabled`, `backupPublicNetworkAccess: Disabled`. Other entries retain their independent service-family policies. |
 | SC-8 | Transmission Confidentiality | All AVD session traffic uses TLS 1.2+. AVD workspace and host pool can be configured with private link to prevent feed URL traversal over public internet. | Configurable | `hostPoolPublicNetworkAccess`, `workspaceFeedPublicNetworkAccess` |
 | SC-8(1) | Cryptographic Protection | All Azure PaaS endpoints enforce HTTPS-only. Storage accounts reject HTTP. Key Vaults enforce TLS. | Automatic | Built-in |
 | SC-12 | Cryptographic Key Establishment and Management | Ordinary CMK paths configure Key Vault rotation and expiry policies (`keyExpirationInDays`, default 180 days). Confidential VM secure-release keys have a separate lifecycle and do not receive that automatic rotation policy. Platform-managed key lifecycle evidence is inherited from Azure. | Inherited + Configurable | Key management selection, `keyExpirationInDays`, confidential disk encryption configuration |
