@@ -24,7 +24,7 @@ For the official Microsoft documentation see [Enable Microsoft Entra Kerberos Au
 | --- | --- | --- | --- |
 | No restriction, `None` | Standard share permission | Authenticated Users + Creator Owner | Standard `VHDLocations` |
 | Restrict groups, `None` | Selected cloud groups at `fileshares` Azure RBAC scope | Authenticated Users + Creator Owner | Standard `VHDLocations` |
-| `ShardPerms` | Group N at shard N only | Authenticated Users + Creator Owner | Ordered paths; denied shares are skipped |
+| `ShardPerms` | Group N at shard N only | Authenticated Users + Creator Owner | Ordered paths; denied shares are skipped. Not compatible with Cloud Cache. |
 | `ShardOSS` | Not supported | Not supported | Not exposed for cloud-only identities |
 
 ## Prerequisites

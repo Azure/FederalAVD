@@ -249,6 +249,7 @@ New-AzResourceGroupDeployment `
 | `fslogixConfigureSessionHosts` | bool | `false` | Configure FSLogix profile container settings on session hosts |
 | `fslogixContainerType` | string | `ProfileContainer` | FSLogix container type: `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, `CloudCacheProfileOfficeContainer` |
 | `fslogixStorageService` | string | `AzureFiles` | Storage backend: `AzureFiles`, `AzureNetAppFiles` |
+| `fslogixShardOptions` | string | `None` | Existing Azure Files mode: `None`, `ShardPerms`, or `ShardOSS`. Supply the actual mode for Cloud Cache compatibility validation. |
 | `fslogixLocalProfileStorageAccountResourceIds` | array | `[]` | Local Profile Azure Files account IDs in shard order |
 | `fslogixLocalOfficeStorageAccountResourceIds` | array | `[]` | Separate local Office accounts, paired with Profile accounts in the same shard order; required for Office containers on Azure Files |
 | `fslogixLocalNetAppVolumeResourceIds` | array | `[]` | Local Azure NetApp Files volume resource IDs. Provide one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order. |

@@ -11,7 +11,7 @@
 // targetScope = resourceGroup (default)
 
 import { artifactCustomizationType } from '../../shared/modules/orchestration/customizations/types.bicep'
-import { validateObjectSpecificSettings } from '../../shared/modules/orchestration/fslogix/fslogix.bicep'
+import { validateCloudCacheSharding, validateObjectSpecificSettings } from '../../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 @description('Optional. Override download URL for the AVD Agent Boot Loader installer. Leave empty to use the default Microsoft-hosted URL for the current cloud.')
 param agentBootLoaderDownloadUrl string = ''
@@ -125,6 +125,10 @@ param fslogixLocalOfficeStorageAccountResourceIds string[] = []
 
 @description('Optional. Ordered group names for per-group FSLogix ObjectSpecific settings; paired with shard positions.')
 param fslogixOSSGroups string[] = []
+
+@allowed(['None', 'ShardPerms', 'ShardOSS'])
+@description('Optional. Existing Azure Files sharding mode; required for Cloud Cache compatibility validation.')
+param fslogixShardOptions string = 'None'
 
 @description('Optional. Resource IDs of remote Azure NetApp Files volumes for FSLogix cloud cache failover. Provide none, one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order.')
 param fslogixRemoteNetAppVolumeResourceIds string[] = []
@@ -269,6 +273,14 @@ var calculatedAvailabilitySetsIndex = beginAvSetRange
 
 var effectiveVmBackupPolicyName = !empty(vmBackupPolicyName) ? vmBackupPolicyName : 'AvdPolicyVm'
 var objectSpecificSettingsAreValid = validateObjectSpecificSettings(identitySolution, fslogixConfigureSessionHosts && !empty(fslogixOSSGroups))
+var cloudCacheShardingIsValid = validateCloudCacheSharding(
+  fslogixConfigureSessionHosts,
+  fslogixStorageService,
+  fslogixShardOptions,
+  fslogixContainerType,
+  fslogixOSSGroups,
+  length(fslogixLocalProfileStorageAccountResourceIds)
+)
 
 // ── Credentials from Key Vault ────────────────────────────────────────────────
 resource kvCredentials 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
@@ -310,7 +322,7 @@ module sessionHosts '../../shared/modules/orchestration/sessionHosts/sessionHost
     enableIPv6: enableIPv6
     enableMonitoring: enableMonitoring
     encryptionAtHost: encryptionAtHost
-    fslogixConfigureSessionHosts: objectSpecificSettingsAreValid && fslogixConfigureSessionHosts
+    fslogixConfigureSessionHosts: objectSpecificSettingsAreValid && cloudCacheShardingIsValid && fslogixConfigureSessionHosts
     fslogixContainerType: fslogixContainerType
     fslogixLocalNetAppVolumeResourceIds: fslogixLocalNetAppVolumeResourceIds
     fslogixLocalProfileStorageAccountResourceIds: fslogixLocalProfileStorageAccountResourceIds

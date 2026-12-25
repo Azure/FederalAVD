@@ -10,6 +10,7 @@ The image optimization profile describes how the session-host operating system i
 install OneDrive, enable Known Folder Move (KFM), or configure FSLogix. Treat these as related but
 separate choices:
 
+- **OneDrive is available in every cloud FederalAVD supports** (Commercial, Government, Secret, and Top Secret). Each cloud has its own OneDrive endpoints and service backend. The OneDrive, Known Folder Move, and Files On-Demand configuration is the same in every cloud.
 - Set `installOneDrive` to `true` to install OneDrive per-machine. Per-machine installation is
   required for supported OneDrive use on nonpersistent virtual desktops.
 - Use the
@@ -20,9 +21,7 @@ separate choices:
 - Use the latest FSLogix release for nonpersistent OneDrive deployments. A Profile Container is
   the recommended default when the complete Windows profile and Microsoft 365 state should roam.
   Do not allow the same user's container to be used concurrently by multiple sessions.
-- Ensure the session hosts can reach the required OneDrive and Microsoft 365 endpoints. KFM and
-  Files On-Demand are not offline or air-gapped data services; an online-only file needs cloud
-  connectivity when it is opened.
+- Ensure the session hosts can reach their cloud's OneDrive and Microsoft 365 endpoints through the approved network path. KFM and Files On-Demand are not offline data services; an online-only file needs that connectivity when it is opened.
 
 | Host-pool scenario | Recommended configuration |
 | --- | --- |
@@ -30,7 +29,7 @@ separate choices:
 | **Pooled with external hardening** | `None`; manage update channels, OneDrive, Storage Sense, and FSLogix settings in the external management baseline. |
 | **Personal, persistent** | `Persistent`; per-machine OneDrive; KFM and Files On-Demand recommended based on organizational data policy. Storage Sense runs monthly and dehydrates eligible cloud content after 30 days. FSLogix remains optional based on the profile architecture. |
 | **RemoteApp** | Test the complete published-app sign-in and sign-out flow. Use the KFM artifact's `-RemoteAppShell Enabled` when OneDrive must remain active with RemoteApp sessions. |
-| **Air-gapped or disconnected** | Do not configure KFM or rely on online-only files unless all required OneDrive endpoints are reachable through the approved network path. Pre-stage the OneDrive installer only when the service itself will be reachable at runtime. |
+| **Air-gapped clouds (Secret and Top Secret)** | Same OneDrive configuration as the other clouds, using the cloud's own OneDrive endpoints and service. Install OneDrive per-machine in the custom image from the target cloud's installer; see the [air-gapped guide](air-gapped-clouds.md#microsoft-365-office-teams-and-onedrive). |
 
 ## How Profile Space Is Reclaimed
 

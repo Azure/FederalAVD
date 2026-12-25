@@ -57,8 +57,8 @@ The default recommendation for cross-region DR is **independent per-region FSLog
 
 This is preferred for most deployments because:
 
-- **No WAN write penalty** — Cross-region Cloud Cache commits every profile write over the WAN before acknowledging it to the OS. On a high-latency cross-region path this degrades I/O performance for every user session, every day — not only during a failover event.
-- **No IOPS downgrade** — The natural alternative to Cloud Cache for cross-region redundancy is geo-redundant storage (GRS). However, Azure Files GRS is only available on Standard (HDD-backed) accounts, which cannot meet the IOPS requirements for production-scale AVD deployments. Premium Azure Files (required for adequate IOPS) is only available with ZRS or LRS — neither of which replicates cross-region. Cloud Cache with two Premium accounts is therefore the only performant cross-region replication option, and it carries the WAN write penalty described above.
+- **No cross-region sync cost** — Cloud Cache copies every change to the other region in the background and holds each user's sign-out until that copy catches up. Over a slow or busy cross-region link, sign-outs get longer and the remote copy can lag.
+- **No IOPS downgrade** — The natural alternative to Cloud Cache for cross-region redundancy is geo-redundant storage (GRS). However, Azure Files GRS is only available on Standard (HDD-backed) accounts, which cannot meet the IOPS requirements for production-scale AVD deployments. Premium Azure Files (required for adequate IOPS) is only available with ZRS or LRS — neither of which replicates cross-region. Cloud Cache with two Premium accounts is therefore the only performant cross-region replication option, and it carries the sign-out and sync trade-offs described above.
 - **Lower cost** — No secondary storage account is needed for profile data; only the compute and networking infrastructure in the secondary region.
 
 Deploy the secondary host pool with its own FSLogix storage. Accept that users who fail over will start from an empty or per-region profile. Use OneDrive Known Folder Move (KFM) to roam Desktop/Documents/Pictures natively, reducing the practical impact of per-region profiles.
@@ -67,7 +67,7 @@ Deploy the secondary host pool with its own FSLogix storage. Accept that users w
 
 ### When Cloud Cache Is the Right Answer
 
-Use FSLogix Cloud Cache for cross-region scenarios only when **near-zero profile RPO is a firm requirement** — i.e., users must continue exactly where they left off, including unsaved profile state, after a regional failover. Cloud Cache is the correct and supported mechanism for this; just go in with eyes open on the performance trade-off.
+Use FSLogix Cloud Cache for cross-region scenarios only when **near-zero profile RPO is a firm requirement** — i.e., users must keep their full profile after a regional failover. Cloud Cache is the correct and supported mechanism for this; plan for the sign-out and sync trade-offs.
 
 See [Profile High Availability — FSLogix Cloud Cache](#profile-high-availability--fslogix-cloud-cache) for configuration details.
 
@@ -78,11 +78,11 @@ See [Profile High Availability — FSLogix Cloud Cache](#profile-high-availabili
 **What it protects against:** Storage account or full region outage for user profile data, with near-zero RPO.
 
 **RTO:** Near-zero — sessions continue without interruption during storage failure.  
-**RPO:** Near-zero — only writes in-flight at the exact moment of failure are at risk.
+**RPO:** Changes not yet copied to the other location when the failure hit. Usually small, but it grows with latency and throughput. Sign-out normally waits until every location is current.
 
-> **Performance trade-off:** Cloud Cache commits every profile write simultaneously to all configured locations before acknowledging it to the OS. Across a cross-region WAN path, this adds latency to every write I/O for the duration of every user session — not only during failover. Measure round-trip latency between session hosts and the secondary storage endpoint before enabling cross-region Cloud Cache in production. Note that GRS-based storage is not a viable alternative: Azure Files GRS requires Standard accounts, which do not provide sufficient IOPS for production AVD. Cloud Cache with two Premium LRS/ZRS accounts in separate regions is the only performant cross-region replication path, with the WAN write penalty as the accepted trade-off. Intra-region Cloud Cache (two Premium accounts in the same region, different zones) does not carry this cross-region penalty and is appropriate for zone-HA scenarios.
+> **Trade-off:** Sessions run from the session host's local disk, and Cloud Cache copies changes to every location in the background, so writes aren't held for the remote region. Sign-out waits until every location has the user's latest changes, so a slow cross-region link makes sign-outs longer. Measure latency and throughput to the remote storage before enabling cross-region Cloud Cache. GRS-based storage is not a viable alternative: Azure Files GRS requires Standard accounts, which do not provide sufficient IOPS for production AVD. Cloud Cache with two Premium LRS/ZRS accounts in separate regions is the only performant cross-region replication path. For a single region, zone-redundant storage is usually enough; Microsoft's FSLogix FAQ says Cloud Cache isn't required for high availability.
 
-FSLogix Cloud Cache is an **active/active** replication mechanism built into the FSLogix agent. Every VHD/X container write is committed to all configured storage locations simultaneously before being acknowledged. On storage failure, the agent continues writing to surviving locations. When the failed location recovers, the agent automatically reconciles the container from the surviving copy.
+FSLogix Cloud Cache keeps the user's profile on the session host's local disk and copies changes to every configured location in the background, each on its own thread. If a location becomes unavailable, Cloud Cache queues changes and copies them when it returns. A location that falls behind is brought back in sync at the next sign-in. See Microsoft's [Cloud Cache overview](https://learn.microsoft.com/en-us/fslogix/concepts-fslogix-cloud-cache).
 
 ### How It Works in This Solution
 
@@ -91,19 +91,22 @@ The host pool template supports Cloud Cache across both Azure Files and Azure Ne
 | Parameter | Purpose |
 | --- | --- |
 | `fslogixContainerType` | Must be `CloudCacheProfileContainer` or `CloudCacheProfileOfficeContainer` |
-| `fslogixStorageService` or `deployFSLogixStorage` | Creates the **primary-region** storage during deployment |
+| `deployFSLogixStorage` and `fslogixConfigureSessionHosts` | Set to `false` and `true`, respectively, to configure hosts with pre-provisioned storage |
+| `fslogixExistingLocalProfileStorageAccountResourceIds` | **Pre-provisioned** local-region Azure Files accounts |
 | `fslogixExistingRemoteProfileStorageAccountResourceIds` | **Pre-provisioned** secondary-region Azure Files accounts |
 | `fslogixExistingRemoteNetAppVolumeResourceIds` | **Pre-provisioned** secondary-region Azure NetApp Files volumes |
 
-The template configures FSLogix `CCDLocations` registry keys on every session host to include the primary-region storage first (preferred read path), followed by all remote locations. The local deployment-created storage is automatically included; pre-existing remote storage is appended.
+The template configures FSLogix `CCDLocations` registry keys on every session host to include local-region storage first (preferred read path), followed by remote locations. Supply existing local and remote storage when using the storage-first approach below.
+
+Session hosts set `HealthyProvidersRequiredForRegister = 1` for Profile and Office containers, so a user can sign in only when at least one storage location is reachable.
 
 ### Prerequisites for Cross-Region Cloud Cache
 
-1. **Secondary-region storage must be pre-provisioned** — the host pool template does not create remote storage accounts. Deploy a second host pool in the secondary region using the same `identifier` and `index` (or set `deployFSLogixStorage = true` in a secondary region host pool deployment) to create the storage first, then pass its resource ID as `fslogixExistingRemoteProfileStorageAccountResourceIds` in the primary region deployment.
+1. **Create storage in both regions first** — Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) in each region with the same identity solution and container type as the host pools. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` throughout. For each host pool, set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`; pass its region's `profileStorageAccountResourceIds` output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. For Office containers, also pass the corresponding `officeStorageAccountResourceIds` outputs through `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, paired in shard order. Deploy each host pool once.
 
 2. **Network reachability** — session hosts must be able to reach the remote storage account's SMB endpoint (port 445) over your WAN fabric (ExpressRoute, VPN, or VNet peering). Azure Private Endpoints on the secondary storage account must be resolvable from the primary region.
 
-3. **Identity solution** — Cloud Cache with multiple accounts requires a directory-backed identity solution: `EntraDS`, `ADDS`, `EntraKerberos-Hybrid`, or `EntraKerberos-CloudOnly`. The `EntraId` option (storage key auth) only writes to the first configured account and does not provide cross-region redundancy.
+3. **Identity solution** — More than one local Profile account (sharding) requires a directory-backed identity solution: `EntraDomainServices`, `ActiveDirectoryDomainServices`, `EntraKerberos-Hybrid`, or `EntraKerberos-CloudOnly`. Storage-key `EntraId` supports one local plus at most one remote Azure Files account, with no Object Specific Settings groups.
 
 4. **FSLogix sizing** — ensure `fslogixSizeInMBs` is sized appropriately; Cloud Cache synchronizes the full container to all locations.
 
@@ -113,7 +116,13 @@ The template configures FSLogix `CCDLocations` registry keys on every session ho
 {
   "fslogixContainerType": { "value": "CloudCacheProfileContainer" },
   "fslogixStorageService": { "value": "AzureFiles" },
-  "fslogixProfileStorageTier": { "value": "Premium" },
+  "deployFSLogixStorage": { "value": false },
+  "fslogixConfigureSessionHosts": { "value": true },
+  "fslogixExistingLocalProfileStorageAccountResourceIds": {
+    "value": [
+      "<local-profile-storage-account-resource-id>"
+    ]
+  },
   "fslogixExistingRemoteProfileStorageAccountResourceIds": {
     "value": [
       "<remote-profile-storage-account-resource-id>"
@@ -277,7 +286,7 @@ Do not pre-deploy session hosts. In a failover event, trigger a Session Host Rep
 - [ ] imageManagement deployed in secondary region (gallery pre-created)
 - [ ] imageBuild referencing `remoteComputeGalleryResourceId` = secondary gallery
 - [ ] Secondary-region networking deployed (VNet, subnets, DNS, ExpressRoute/VPN to primary)
-- [ ] Domain connectivity available in secondary region (if ADDS/EntraDS)
+- [ ] Domain connectivity available in secondary region (if ActiveDirectoryDomainServices/EntraDomainServices)
 - [ ] FSLogix secondary storage pre-provisioned (if Cloud Cache)
 - [ ] Host pool deployed with same `identifier` + `index`, secondary subnet, `existingFeedWorkspaceResourceId` set
 - [ ] `customImageResourceId` pointing to secondary gallery
@@ -458,7 +467,7 @@ graph TB
 
     subgraph SharedInfra["Tenant-Wide"]
         workspace["AVD Workspace\n(Global Feed)"]
-        entraId["Entra ID / ADDS\n(identity)"]
+        entraId["Entra ID / ActiveDirectoryDomainServices\n(identity)"]
     end
 
     imgMgmt1 --> imageBuild
@@ -480,7 +489,7 @@ graph TB
 
 **On primary region failure:**
 
-1. Cloud Cache has already synchronized all profile writes to `fslogix2` — no data recovery needed
+1. Profiles are already in `fslogix2`, except changes that hadn't finished copying when the outage hit. No restore step is needed.
 2. Users connect to `workspace` — the feed shows both app groups; the secondary app group routes to `hp2`
 3. Session hosts in `hp2` start via Start VM on Connect (if warm standby) or are deployed by Session Host Replacer (if cold)
 4. Images are already present in the secondary gallery — no image build or replication is needed
@@ -492,7 +501,7 @@ graph TB
 | Pattern | RTO | RPO | Action on Failure | Prerequisites |
 | --- | --- | --- | --- | --- |
 | **Availability Zones** | 0 | 0 | None | Default — enabled by default |
-| **FSLogix Cloud Cache** | ~0 | Near-zero | None | Remote storage pre-provisioned; network path to secondary storage |
+| **FSLogix Cloud Cache** | ~0 for a storage failure | Unsynced changes only | None | Remote storage pre-provisioned; network path to secondary storage |
 | **Image Gallery replication** | 0 | 0 | None (pre-replicated) | Secondary imageManagement deployed; `remoteComputeGalleryResourceId` set in imageBuild |
 | **Warm standby host pool** | Minutes | Depends on profile strategy | Power on VMs or wait for Start VM on Connect | Secondary host pool pre-deployed with deallocated VMs |
 | **Cold standby host pool** | Hours | Depends on profile strategy | Deploy session hosts from pre-replicated image | Secondary host pool infra deployed; no VMs |
@@ -513,9 +522,9 @@ The imageManagement template does not deploy a remote gallery — it must be dep
 
 `fslogixExistingRemoteNetAppVolumeResourceIds` accepts secondary-region ANF volumes, but Azure NetApp Files Cross-Region Replication must be configured separately outside of this template. CRR volumes in the secondary region are read-only until promoted. You must promote the secondary ANF volume before it can serve as a writable Cloud Cache target. Consult the [ANF Cross-Region Replication documentation](https://learn.microsoft.com/en-us/azure/azure-netapp-files/cross-region-replication-introduction) before implementing this option.
 
-### EntraId Identity Solution Does Not Support Cloud Cache Multi-Account
+### EntraId Identity Solution Supports One Local and One Remote Account
 
-When `identitySolution = 'EntraId'` (storage key authentication), FSLogix is configured to write to only the first storage account. Cloud Cache multi-account cross-region writes are not supported with this identity solution. Use `EntraKerberos-CloudOnly`, `EntraKerberos-Hybrid`, `EntraDS`, or `ADDS` for full Cloud Cache support.
+Storage-key `EntraId` supports Cloud Cache with one local Azure Files Profile account and at most one remote Azure Files Profile account. The host-pool template truncates additional local and remote arrays for this identity, and both initializer copies require one local account, at most one remote account, and no Object Specific Settings groups. Use `EntraKerberos-CloudOnly`, `EntraKerberos-Hybrid`, `EntraDomainServices`, or `ActiveDirectoryDomainServices` for directory-backed, higher-account-count layouts.
 
 ### Backup Schedule Is Not Parameterized
 
@@ -537,7 +546,7 @@ process. Incremental ARM deployments do not stop existing protection or delete r
 
 ### No Automated Failover Routing
 
-FederalAVD does not include automated DNS failover, Azure Traffic Manager configuration, or user re-routing logic. When a failover event occurs, users must be directed to the secondary workspace (if using separate workspaces) or they must select the secondary region's application group manually (if using a shared workspace with both regions' app groups registered). Automate user routing decisions through your identity provider's conditional access policies or workspace assignment tooling.
+FederalAVD does not include automated DNS failover or user re-routing logic. When a failover event occurs, users must be directed to the secondary workspace (if using separate workspaces) or they must select the secondary region's application group manually (if using a shared workspace with both regions' app groups registered). Automate user routing decisions through your identity provider's conditional access policies or workspace assignment tooling.
 
 ### Azure Site Recovery (ASR) Is Not Implemented
 

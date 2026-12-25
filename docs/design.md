@@ -252,6 +252,36 @@ Azure Files NTFS commands receive one scalar `ShareName` for their Profile or Of
 The NetApp permission command derives its two possible share targets from the container type.
 Generic storage-resource modules still accept explicit resource names.
 
+#### Cloud Cache and sharding
+
+Use `ShardOSS` to shard Azure Files when configuring Cloud Cache on supported domain-joined hosts.
+Permission-based `ShardPerms` uses an ordered `VHDLocations` list of alternative shards, whereas
+Cloud Cache uses `CCDLocations` as replicas of the same container and writes to every provider.
+FederalAVD rejects `ShardPerms` with Cloud Cache when it configures session hosts. Entra-only
+hosts cannot use OSS, so choose unsharded Cloud Cache or permission sharding without Cloud Cache.
+Storage-only deployments can still provision shards for independently managed hosts.
+
+Put each user in exactly one shard group. Microsoft states that with multiple locations a user should have access to only one, and does not document which Object Specific Settings group applies when a user is in several.
+
+In each region, the initializer builds local Profile paths before appending remote Profile paths: [shared initializer](../deployments/shared/scripts/Initialize-SessionHost.ps1) and [automated-host-pool initializer](../deployments/automatedHostPools/scripts/Initialize-SessionHost.ps1). This produces the local-first `CCDLocations` order used for Cloud Cache failover.
+
+Cloud Cache supports at most four providers per user's container, not four groups across the
+deployment. With OSS, each group is mapped to its own local and optional remote replica; two
+regions therefore use two providers per group. These rules follow Microsoft's descriptions of
+[multiple VHD locations](https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples#example-4-advanced)
+and [Cloud Cache locations](https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings?tabs=ccd#ccdlocations).
+Expected logging or sign-out effects when access to a provider is denied need a lab test.
+
+Additional-host and Session Host Replacer deployments don't rely on `fslogixShardOptions` alone. With Cloud Cache on Azure Files, more than one local Profile account and no Object Specific Settings groups is rejected, so older parameter files that omit the parameter still fail safely. Set `fslogixShardOptions` to the existing mode anyway.
+
+Initialization sets `HealthyProvidersRequiredForRegister = 1` for Profile and Office containers when Cloud Cache is selected. Hosts receive it when the initializer runs (new or replacement hosts, or a configuration rerun); existing hosts keep their current behavior until then.
+
+#### Object Specific Settings and session-host identity
+
+Object Specific Settings require traditional AD group SIDs on a domain-joined or hybrid-Entra joined host. SID lookup and successful Kerberos authentication do not make an Entra-only host a hybrid-joined host. FederalAVD's `EntraKerberos-Hybrid` mode describes hybrid users on Entra-only joined session hosts, so it does not enable OSS. Host-pool, additional-host, Replacer, and automated-host-pool policy deployments reject OSS for Entra Kerberos and Entra ID instead of silently switching to permission sharding. AD DS and Entra Domain Services remain the domain-backed caller paths. Entra Domain Services has not been validated in a live deployment for SID resolution and OSS routing.
+
+Standalone storage provisioning does not configure consumer hosts and therefore does not impose the OSS host-identity guard. It can provision OSS storage for separately managed hybrid-Entra joined Citrix or VDI hosts; the external operator must translate ordered group names to traditional AD SIDs and configure matching host-side paths.
+
 SHR, additional-host templates, and initialization scripts use the same four canonical container
 values: `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, and
 `CloudCacheProfileOfficeContainer`. Legacy space-separated and Office-only values are not accepted.

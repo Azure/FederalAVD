@@ -175,6 +175,10 @@ monitoringSubscriptionId = '22222222-2222-2222-2222-222222222222'     // Monitor
 
 This solution supports five different identity configurations to meet various organizational requirements. The `identitySolution` parameter determines how user authentication, session host domain membership, and azure files authentication are handled.
 
+![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](images/identity-profile-storage.png)
+
+In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
+
 ### Active Directory Domain Services (ADDS)
 
 This is the traditional hybrid identity model where both user accounts and session hosts exist in the same Active Directory domain.
@@ -316,7 +320,7 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 
 **Limitations:**
 
-- While in preview, it is only supported in Azure Commercial
+- **Azure Commercial only.** Microsoft supports Entra Kerberos for cloud-only identities only in Azure Public regions, so this option is not available in Azure Government, Secret, or Top Secret. See [regional availability](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable#regional-availability-for-microsoft-entra-kerberos).
 
 **Parameter Configuration:**
 
@@ -364,26 +368,22 @@ This solution deploys and fully configures FSLogix profile storage, making it re
 
 ### Authorization and Identity Matrix
 
-| Identity | Standard access | Selected-group boundary | Profile NTFS | Sharding |
-| --- | --- | --- | --- | --- |
-| AD DS | Default share permission | `fileshares` Azure RBAC; one role per group/share | Authenticated Users + Creator Owner | `None`, `ShardPerms`, `ShardOSS` |
-| Entra Kerberos - Hybrid | Default share permission | `fileshares` Azure RBAC; synchronized Entra groups | Authenticated Users + Creator Owner | `None`, `ShardPerms` |
-| Entra Kerberos - Cloud Only | Default share permission | `fileshares` Azure RBAC; cloud security groups | Authenticated Users + Creator Owner | `None`, `ShardPerms` |
-| Entra Domain Services | Default share permission | Group NTFS ACLs on the share root | Selected groups + Creator Owner | `None`, `ShardPerms`, `ShardOSS` |
-| Entra ID storage keys | Storage account key | Not supported | Not configured | `None` |
-| Azure NetApp Files | SMB/Kerberos | Group NTFS ACLs | Selected groups + Creator Owner | Supports domain-backed modes |
+The identity rows describe Azure Files. The final row describes Azure NetApp Files, which the
+Portal offers with AD DS and does not shard.
+
+| Identity | Standard access | Selected-group boundary | Profile NTFS |
+| --- | --- | --- | --- |
+| AD DS | Default share permission | `fileshares` Azure RBAC; one role per group/share | Authenticated Users + Creator Owner |
+| Entra Kerberos - Hybrid | Default share permission | `fileshares` Azure RBAC; synchronized Entra groups | Authenticated Users + Creator Owner |
+| Entra Kerberos - Cloud Only | Default share permission | `fileshares` Azure RBAC; cloud security groups | Authenticated Users + Creator Owner |
+| Entra Domain Services | Default share permission | Group NTFS ACLs on the share root | Selected groups + Creator Owner |
+| Entra ID storage keys | Storage account key | Not supported | Not configured |
+| Azure NetApp Files | SMB/Kerberos | Group NTFS ACLs | Selected groups + Creator Owner |
 
 **`defaultSharePermission` means `StorageFileDataSmbShareContributor`.** When selected groups use
 `fileshares` RBAC, FederalAVD changes it to `None`; otherwise the standard permission remains.
 
-**Selection behavior:**
-
-| Selection | Storage layout | Authorization | FSLogix configuration |
-| --- | --- | --- | --- |
-| `None`, no groups | One Profile/Office account pair | Standard share permission | Standard `VHDLocations` |
-| `None`, groups | One Profile/Office account pair | Every selected group receives access to that pair | Standard `VHDLocations` |
-| `ShardPerms` | One account pair per ordered group | Group N receives access only to shard N | Ordered `VHDLocations`; denied shares are skipped |
-| `ShardOSS` | One account pair per ordered group | Identity-specific share/NTFS boundary above | Host-side group SID to path mappings |
+With `None`, selecting groups restricts the single account pair to those groups; it does not shard.
 
 **Domain Integration Requirements:**
 
@@ -400,39 +400,7 @@ This solution deploys and fully configures FSLogix profile storage, making it re
 
 ### Object Specific Settings and Session-Host Identity
 
-User identity, session-host join, and Azure Files authentication are separate choices.
-Synchronized groups can have traditional AD SIDs without the session host being AD-domain joined.
-Microsoft [explicitly excludes OSS on Entra-only joined VMs with hybrid identities](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities).
-Hybrid synchronized identities support OSS when the VM is **hybrid-Entra joined**, not merely when
-the users or storage authentication are described as hybrid.
-
-FederalAVD's current `EntraKerberos-Hybrid` mode means **hybrid users on Entra-only joined hosts**.
-It does not create hybrid-Entra joined hosts. Therefore:
-
-| Current FederalAVD host identity | OSS (`ShardOSS`) | Alternative |
-| --- | --- | --- |
-| `ActiveDirectoryDomainServices` / `EntraDomainServices` | Supported with traditional AD user/group SIDs | OSS or permission-based sharding |
-| `EntraKerberos-Hybrid` / `EntraKerberos-CloudOnly` | Rejected | `ShardPerms` or no sharding |
-| `EntraId` (storage keys) | Rejected | No sharding |
-
-Successful AD SID lookup, a Kerberos server object, partial/full Kerberos tickets, or working
-Azure Files access does not establish supported OSS identity context. Entra-only clients can
-[access on-premises resources](https://learn.microsoft.com/en-us/entra/identity/devices/device-sso-to-on-premises-resources);
-this restriction is not a claim that Windows cannot query AD or resolve SIDs.
-
-Microsoft's standard Azure Files Entra Kerberos flow supports Entra joined **or hybrid-Entra joined**
-clients, not AD-only joined clients. Hybrid join with Entra Kerberos can avoid registering each storage
-account in AD and can serve migration goals. AD DS storage authentication remains a straightforward
-choice for an AD-centric deployment. The current combined FederalAVD host-pool identity parameter
-does not expose a separate hybrid-device-join plus Entra-Kerberos configuration.
-
-Host-pool, additional-session-host, replacement, and policy configuration enforce this
-boundary even when parameter files bypass the Portal. Requested OSS fails explicitly; it is not
-silently converted to permission-based sharding. Disabled session-host FSLogix configuration ignores
-OSS groups. Standalone storage provisioning is separate: it does not configure session hosts and
-does not itself establish OSS eligibility. It can provision Entra Kerberos hybrid storage with
-`ShardOSS` for independently managed, supported hybrid-Entra joined Citrix/VDI hosts; see the
-[external-host storage workflow](../deployments/add-ons/fslogixStorage/README.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss).
+Object Specific Settings need traditional AD group SIDs on a domain-joined or hybrid-Entra joined host ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)). FederalAVD's Entra Kerberos options use Entra-only joined hosts, even for hybrid users, so they can't use `ShardOSS`. Host-pool, additional-host, replacement and policy deployments reject OSS for those options instead of switching to permission sharding. The standalone storage add-on can provision OSS shards for separately managed hybrid-Entra joined hosts; see the [external-host storage workflow](../deployments/add-ons/fslogixStorage/README.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss). Design detail: [Object Specific Settings and session-host identity](design.md#object-specific-settings-and-session-host-identity).
 
 ### Container Types
 
@@ -442,30 +410,45 @@ FSLogix containers can be configured in multiple ways:
 | --- | --- | --- |
 | Profile Container | `ProfileContainer` | Standard user profile storage (recommended) |
 | Profile & Office Container | `ProfileOfficeContainer` | Separate containers for profile and Office cache data |
-| Cloud Cache Profile Container | `CloudCacheProfileContainer` | Active/active redundancy with local caching |
-| Cloud Cache Profile & Office Container | `CloudCacheProfileOfficeContainer` | Cloud Cache for both profile and Office data |
+| Cloud Cache Profile Container | `CloudCacheProfileContainer` | Copies the profile to every listed location; use when profiles must survive a regional outage |
+| Cloud Cache Profile & Office Container | `CloudCacheProfileOfficeContainer` | Same, with a separate Office container |
 
 **Parameter:** `fslogixContainerType`
 
 ### Sharding Options
 
-Sharding distributes user profiles across multiple storage accounts to overcome performance or capacity limits:
+**Do you need sharding?** Most host pools don't. One storage account holds every profile. Shard only when one account can't carry your users' load; FederalAVD then uses one Profile account (plus one Office account, if enabled) per user group.
 
-| Sharding Option | Parameter Value | Description | Identity Solution Support |
-| --- | --- | --- | --- |
-| None | `None` | Single storage account for all users | All identity solutions |
-| Sharding with Permissions | `ShardPerms` | Multiple storage accounts with group-based authorization: Azure RBAC for AD DS and Entra Kerberos, NTFS group ACLs for Entra Domain Services | All except EntraId |
-| Sharding with Object Specific Settings | `ShardOSS` | Multiple storage accounts using FSLogix's Object Specific Settings registry configuration | ADDS, Entra DS in current FederalAVD host deployments |
+![How a user finds their profile: with permission sharding the host tries every share and the user lands on the first one they can open; with Object Specific Settings the host maps each group to its share; with Cloud Cache the profile runs from the host's local cache and every listed share gets a full copy. Put each user in exactly one shard group.](images/how-users-find-profiles.png)
 
-**Parameter:** `fslogixShardOptions`
+**Two ways to shard**
 
-**Sharding prerequisites:**
+- **By permissions (`ShardPerms`).** Every session host lists every storage account. At sign-in, FSLogix tries them in order and uses the first one the user can open. Each group can open only its own account. Works on domain-joined and Entra-joined hosts (not with storage keys). Doesn't work with Cloud Cache.
+- **By Object Specific Settings (`ShardOSS`).** Each session host gets a map: group A goes to account 1, group B to account 2. FSLogix sends each user straight to their group's account. Needs domain-joined hosts. Works with Cloud Cache.
 
-| Mode | Required inputs | Identity prerequisite | Host prerequisite |
-| --- | --- | --- | --- |
-| `None` with groups | One or more ordered security groups | Group source must match the identity row above | None |
-| `ShardPerms` | One group per shard, in stable order | AD DS/Entra groups, or Entra DS groups as applicable | Entra-only hosts are supported for Entra Kerberos |
-| `ShardOSS` | One group per shard plus matching host-side SID/path mapping | Traditional AD group SIDs | Supported domain-backed or hybrid-Entra joined VDI; FederalAVD rejects OSS for Entra-only hosts |
+Put each user in exactly one group. List the groups in `fslogixUserGroups` in shard order; group N uses account N.
+
+**Parameter:** `fslogixShardOptions` (`None`, `ShardPerms`, `ShardOSS`)
+
+**What each setup supports**
+
+| Storage and session-host identity | No sharding | `ShardPerms`, no Cloud Cache | `ShardOSS`, no Cloud Cache | Cloud Cache + `ShardPerms` | Cloud Cache + `ShardOSS` |
+| --- | --- | --- | --- | --- | --- |
+| Azure Files + AD DS | Yes | Yes | Yes | No | Yes |
+| Azure Files + Entra Domain Services | Yes | Yes | Untested\* | No | Untested\* |
+| Azure Files + Entra Kerberos, hybrid users | Yes | Yes | No† | No | No† |
+| Azure Files + Entra Kerberos, cloud-only users (Azure Commercial only) | Yes | Yes | No† | No | No† |
+| Azure Files + storage account keys | Yes | No | No | No | No |
+| Azure NetApp Files + AD DS | Yes | No | No | No | No |
+
+"No sharding" works with a standard container or Cloud Cache.
+
+\* The Portal allows this, but neither Microsoft nor FederalAVD has confirmed it. Validate group sync, SID lookup, and Object Specific Settings in your environment.
+
+† FederalAVD joins Entra Kerberos session hosts to Microsoft Entra ID only. Microsoft states that Object Specific Settings need traditional AD SIDs and work with hybrid identities only on hybrid Entra joined VMs ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)).
+
+Cloud Cache writes to every location it lists, so permission shards would become copies of one profile. See [Cloud Cache and sharding](design.md#cloud-cache-and-sharding).
+Cloud Cache setup and trade-offs: [FSLogix Cloud Cache](#fslogix-cloud-cache).
 
 The optional Graph identity automates storage application updates and consent; it does not provide
 FSLogix authorization, OSS eligibility, or group membership.
@@ -553,15 +536,6 @@ The `fslogixStorageIndex` parameter (0-99) allows you to:
 - Deploy additional storage accounts for capacity expansion
 - Create storage accounts with non-overlapping name ranges
 
-### Cloud Cache Configuration
-
-For business continuity, you can configure Cloud Cache with remote storage accounts:
-
-- `fslogixExistingRemoteProfileStorageAccountResourceIds` - Storage accounts in different regions
-- `fslogixExistingRemoteNetAppVolumeResourceIds` - NetApp volumes in different regions
-
-This supports active/active disaster recovery configurations as documented in the FSLogix Cloud Cache guidance.
-
 ### Azure NetApp Files Integration
 
 When using Azure NetApp Files (`fslogixStorageService = 'AzureNetAppFiles'`):
@@ -580,7 +554,7 @@ When using Azure NetApp Files (`fslogixStorageService = 'AzureNetAppFiles'`):
 **Domain Integration:**
 
 - `existingSharedActiveDirectoryConnection` - Use existing AD connection or create new one
-- Supports the same identity solutions as Azure Files
+- Portal: AD DS only. Entra Domain Services support is tracked in #122.
 
 ### Deployed Resources
 
@@ -866,16 +840,19 @@ fslogixProfileStorageTier = 'Premium'          // Production-grade storage
 
 ### FSLogix Cloud Cache
 
-Configure FSLogix Cloud Cache to enable local caching of user profiles with synchronization to cloud storage. This provides improved performance and resilience by maintaining a local copy of profile data while asynchronously syncing to Azure Storage or Azure NetApp Files.
+**Cloud Cache, in plain terms.** The profile runs from the session host's local disk, and FSLogix copies every change to each storage location you list, usually one in this region and one in another. If one location goes down, users keep working from the other.
 
-**Cloud Cache Benefits:**
+**You don't need it for one region.** Zone-redundant Azure Files already survives a datacenter failure, and Microsoft says standard containers on highly available storage can be enough ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq)). Use Cloud Cache when profiles must survive a regional outage.
 
-- Reduced latency for profile operations (local disk performance)
-- Continued operation during temporary storage connectivity issues
-- Automatic synchronization when connectivity is restored
-- Support for multiple storage locations as redundancy targets
+**What it costs**
 
-**Reference:** [FSLogix Cloud Cache](https://learn.microsoft.com/en-us/fslogix/concepts-container-types#cloud-cache)
+- Local disk: each signed-in user's cache can grow to the full profile size (`fslogixSizeInMBs`, 30,000 MB by default).
+- Slower sign-out: FSLogix waits until every location has the user's latest changes.
+- Sign-in needs storage: if no storage location is reachable when a user signs in, FederalAVD blocks the sign-in with the FSLogix error instead of running the profile only from the local disk (`HealthyProvidersRequiredForRegister = 1`, as Microsoft's Cloud Cache examples recommend).
+- One region at a time per user. It's a copy, not load balancing.
+- No permission sharding; shard with Object Specific Settings.
+
+See Microsoft's [Cloud Cache overview](https://learn.microsoft.com/en-us/fslogix/concepts-fslogix-cloud-cache).
 
 **Parameter Configuration:**
 
@@ -892,41 +869,25 @@ fslogixContainerType = 'CloudCacheProfileOfficeContainer'       // Profile + Off
 - `CloudCacheProfileContainer` - FSLogix Cloud Cache Profile Container
 - `CloudCacheProfileOfficeContainer` - FSLogix Cloud Cache Profile & Office Container
 
-**Deployment Considerations:**
+**Remote storage (Cloud Cache only):**
 
-- Requires additional local disk space for cache (minimum 20GB per user)
-- Configure cache location on high-performance local disk (preferably SSD)
-- Monitor cache sync status and disk space usage
+- `fslogixExistingRemoteProfileStorageAccountResourceIds` - Existing remote Azure Files Profile storage account resource IDs in Cloud Cache provider order.
+- `fslogixExistingRemoteNetAppVolumeResourceIds` - Existing remote Azure NetApp Files volume resource IDs in Cloud Cache provider order.
 
 ### Multi-Region Redundancy
 
 Configure FSLogix to use storage accounts in multiple Azure regions, providing geographic redundancy and disaster recovery capabilities. This is achieved through the FSLogix Cloud Cache feature combined with multi-region storage account deployments.
 
-**Multi-Region Patterns:**
-
-**Active-Passive Configuration:**
-
-- Deploy session hosts in primary region pointing to primary storage
-- Deploy storage account in secondary region for disaster recovery
-- Use Cloud Cache container types to support multiple storage locations
-- FSLogix automatically failover to secondary if primary is unavailable
-
-**Active-Active Configuration:**
-
-- Deploy session hosts in multiple regions
-- Each region has its own storage accounts
-- Cloud Cache can synchronize across regions
-- Users can connect to either region seamlessly
-- Use Azure Front Door or Traffic Manager for global load balancing
+**Two regions.** Deploy a host pool and storage in each region. Each region's hosts list their own storage first and the other region's second, so every profile has a copy in both. Assign each user to one region's host pool at a time; Cloud Cache copies profiles, it doesn't balance users between regions. To fail over, assign users to the surviving region's host pool. See Microsoft's [primary/failover and multi-region examples](https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples).
 
 **Reference:** [Multi-region FSLogix configuration](https://learn.microsoft.com/en-us/fslogix/concepts-container-storage-options)
 
 **Implementation Approach:**
 
-1. **Deploy Host Pools in Multiple Regions**: Use separate host pool deployments for each region with the same `identifier` parameter
-2. **Enable Cloud Cache**: Set `fslogixContainerType = 'CloudCacheProfileContainer'` or `'CloudCacheProfileOfficeContainer'`
-3. **Configure Multiple Storage Locations**: Session hosts are configured to point to storage accounts in both regions through FSLogix registry settings
-4. **Network Connectivity**: Ensure virtual network connectivity between regions (peering or virtual WAN)
+1. **Create both regions' storage**: Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) in each region with the host pools' identity solution and container type. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` in both regions and host pools. Both deployments create the same Profile share name, and the same Office share name when enabled. Record each `profileStorageAccountResourceIds` output.
+2. **Deploy each host pool**: Set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`. Pass that region's Profile account output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. No host pool redeployment is needed.
+3. **Pair Office accounts when enabled**: For `CloudCacheProfileOfficeContainer`, also pass each add-on's `officeStorageAccountResourceIds` output to the matching `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, in the same shard order as the Profile accounts.
+4. **Verify network and failover**: Ensure both regions have SMB reachability and test the full profile failover from the surviving host pool.
 
 **Example Multi-Region Deployment:**
 
@@ -938,11 +899,14 @@ availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
 fslogixStorageService = 'AzureFiles'
-fslogixProfileStorageTier = 'Premium'
-fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference primary region storage
-  '<remote-profile-storage-account-resource-id>'
+deployFSLogixStorage = false
+fslogixConfigureSessionHosts = true
+fslogixExistingLocalProfileStorageAccountResourceIds = [ // Region 1 add-on Profile output
+  '<region-1-profile-storage-account-resource-id>'
 ]
-deployFSLogixStorage = true                                   // Deploy storage in primary region
+fslogixExistingRemoteProfileStorageAccountResourceIds = [ // Region 2 add-on Profile output
+  '<region-2-profile-storage-account-resource-id>'
+]
 controlPlaneLocation = 'usgovvirginia'
 ```
 
@@ -954,10 +918,13 @@ availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
 fslogixStorageService = 'AzureFiles'
-fslogixProfileStorageTier = 'Premium'
-deployFSLogixStorage = true                                   // Deploy storage in secondary region
-fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference primary region storage
-  '<remote-profile-storage-account-resource-id>'
+deployFSLogixStorage = false
+fslogixConfigureSessionHosts = true
+fslogixExistingLocalProfileStorageAccountResourceIds = [ // Region 2 add-on Profile output
+  '<region-2-profile-storage-account-resource-id>'
+]
+fslogixExistingRemoteProfileStorageAccountResourceIds = [ // Region 1 add-on Profile output
+  '<region-1-profile-storage-account-resource-id>'
 ]
 controlPlaneLocation = 'usgovvirginia'
 ```
@@ -968,7 +935,6 @@ FSLogix session hosts in each region are configured via registry to use both loc
 **Deployment Considerations:**
 
 - Plan for network latency between regions when accessing remote storage
-- Use Azure Front Door or Traffic Manager for global load balancing to route users to nearest region
 - Consider costs of cross-region data transfer and storage replication
 - Implement monitoring for failover detection and alerting
 - Test disaster recovery procedures regularly
@@ -985,7 +951,7 @@ FSLogix session hosts in each region are configured via registry to use both loc
 **Storage Layer:**
 
 1. Enable Zone-Redundant Storage (ZRS) for FSLogix storage accounts
-2. Configure Cloud Cache for improved performance and temporary resilience
+2. Use Cloud Cache when profiles must survive a regional outage
 3. Implement multi-region storage for critical workloads
 4. Enable backup for Azure Files shares using Azure Backup
 

@@ -567,6 +567,10 @@ try {
                 Write-Log -message "Gathering Azure Files Storage Account Parameters"
                 [array]$OSSGroupsArray = @(ConvertFrom-JsonString -JsonString $OSSGroups -Name 'OSSGroups')
                 [array]$LocalProfileStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $LocalProfileStorageAccountNames -Name 'LocalProfileStorageAccountNames')
+
+                if ($CloudCacheBool -and $LocalProfileStorageAccountNamesArray.Count -gt 1 -and $OSSGroupsArray.Count -eq 0) {
+                    throw 'FSLogix Cloud Cache with more than one local Profile storage account requires one Object Specific Settings group per account. Permission-based sharding cannot be used with Cloud Cache.'
+                }
                 [array]$RemoteProfileStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $RemoteProfileStorageAccountNames -Name 'RemoteProfileStorageAccountNames')
                 [array]$LocalOfficeStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $LocalOfficeStorageAccountNames -Name 'LocalOfficeStorageAccountNames')
                 [array]$RemoteOfficeStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $RemoteOfficeStorageAccountNames -Name 'RemoteOfficeStorageAccountNames')
@@ -683,6 +687,8 @@ try {
         $RegSettings.Add([PSCustomObject]@{ Name = 'VolumeType'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'String'; Value = 'VHDX' })
         
         if ($CloudCacheBool -eq $True) {
+            # Microsoft's Cloud Cache examples recommend 1 to block sign-in without a healthy provider; PreventLoginWithFailure and PreventLoginWithTempProfile provide the user experience.
+            $RegSettings.Add([PSCustomObject]@{ Name = 'HealthyProvidersRequiredForRegister'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'DWord'; Value = 1 })
             $RegSettings.Add([PSCustomObject]@{ Name = 'ClearCacheOnLogoff'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'DWord'; Value = 1 })
         }
         
@@ -700,6 +706,7 @@ try {
             $RegSettings.Add([PSCustomObject]@{ Name = 'VolumeType'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'String'; Value = 'VHDX' })
             
             If ($CloudCacheBool -eq $True) {
+                $RegSettings.Add([PSCustomObject]@{ Name = 'HealthyProvidersRequiredForRegister'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'DWord'; Value = 1 })
                 $RegSettings.Add([PSCustomObject]@{ Name = 'ClearCacheOnLogoff'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'DWord'; Value = 1 })
             }   
         }

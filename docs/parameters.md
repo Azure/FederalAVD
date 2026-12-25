@@ -23,8 +23,11 @@ disks or manage VM power state. Availability Set assignment is creation-time onl
 
 FSLogix `ShardOSS` and nonempty `fslogixOSSGroups` require supported domain-joined session hosts.
 Current `EntraKerberos-Hybrid` means hybrid users on Entra-only joined hosts, so use `ShardPerms`
-instead. Parameter-file and policy guards reject unsupported OSS requests explicitly.
-See [the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
+without Cloud Cache, or use unsharded Cloud Cache. Parameter-file and policy guards reject
+unsupported OSS requests explicitly. Entra Domain Services OSS is untested in a live deployment. See
+[Cloud Cache and sharding](design.md#cloud-cache-and-sharding) for the sharding compatibility check
+and how additional-host and replacer deployments derive it. See
+[the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
 
 The [Image Validation parameter reference](../deployments/add-ons/imageValidation/README.md#parameters)
 covers explicit resource names, existing image-version and credentials inputs,
@@ -147,11 +150,13 @@ and tags; see [migration requirements](design.md#consumer-contract-migration-and
 
 </details>
 
-Shared authentication, shard count/index and group inputs remain neutral. Backend selection remains in
-`fslogixStorageService`. Profile media is ignored with NetApp; NetApp service level is ignored with
-Azure Files. NetApp rejects nondefault Azure Files billing, performance, redundancy and Office
-overrides. Its Profile quota remains the quota for both NetApp volumes. Explicit null values are
-not accepted for these tuning inputs; use blank for generated Profile account naming.
+Shared authentication and group inputs remain neutral; Azure Files uses shard count/index inputs.
+Backend selection remains in `fslogixStorageService`. The Portal does not shard NetApp volumes;
+selected-group restrictions control access to the existing Profile and Office volumes. Profile media
+is ignored with NetApp; NetApp service level is ignored with Azure Files. NetApp rejects nondefault
+Azure Files billing, performance, redundancy and Office overrides. Its Profile quota remains the
+quota for both NetApp volumes. Explicit null values are not accepted for these tuning inputs; use
+blank for generated Profile account naming.
 
 For each role, `fslogixProfileProvisionedIops` / `fslogixOfficeProvisionedIops` and
 `fslogixProfileProvisionedThroughputMiBps` / `fslogixOfficeProvisionedThroughputMiBps` default

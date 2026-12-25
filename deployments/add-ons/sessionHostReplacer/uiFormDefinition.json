@@ -2271,14 +2271,32 @@
                   "name": "shardingOption",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Sharding",
-                  "defaultValue": "[if(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardPerms'), 'Sharding via Permissions', if(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardOSS'), 'Sharding via Object Specific Settings', 'No Sharding'))]",
+                  "defaultValue": "[if(and(equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardPerms'), not(contains(if(empty(steps('userProfiles').fslogixContainerType), '', steps('userProfiles').fslogixContainerType), 'CloudCache'))), 'Sharding via Permissions', if(and(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), equals(steps('basics').hostsRGProps.tags.fslSharding, 'ShardOSS')), 'Sharding via Object Specific Settings', 'No Sharding'))]",
                   "multiLine": true,
-                  "toolTip": "Select the sharding method used by the existing host pool storage.",
+                  "toolTip": "Select the sharding method used by the existing host pool storage. Cloud Cache sharding requires Object Specific Settings on supported domain-joined hosts.",
                   "constraints": {
                     "required": true,
-                    "allowedValues": "[parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one existing Profile and Office storage account pair for all users.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Use one existing account pair per group. Share permissions limit each group to its ordered pair, and FSLogix skips denied shares.\"},{\"label\":\"Sharding via Object Specific Settings\",\"value\":\"ShardOSS\",\"description\":\"Use one existing account pair per group with FSLogix Object Specific Settings mapping each group SID to its matching storage paths.\"}]')]"
+                    "allowedValues": "[filter(if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one existing Profile and Office storage account pair for all users.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Use one existing account pair per group with permissions restricting access to the matching shard.\"},{\"label\":\"Sharding via Object Specific Settings\",\"value\":\"ShardOSS\",\"description\":\"Map each group SID to its matching storage paths.\"}]'), parse('[{\"label\":\"No Sharding\",\"value\":\"None\",\"description\":\"Use one existing Profile and Office storage account pair for all users.\"},{\"label\":\"Sharding via Permissions\",\"value\":\"ShardPerms\",\"description\":\"Use one existing account pair per group with permissions restricting access to the matching shard.\"}]')), (option) => or(not(contains(if(empty(steps('userProfiles').fslogixContainerType), '', steps('userProfiles').fslogixContainerType), 'CloudCache')), not(equals(option.value, 'ShardPerms'))))]"
                   },
-                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('hosts').identity.machineIdentity, 'DomainServices'))]"
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, or(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), contains(steps('userProfiles').userIdentity, 'EntraKerberos')))]"
+                },
+                {
+                  "name": "cloudCacheShardingError",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), equals(steps('userProfiles').azureFiles.shardingOption, 'ShardPerms'))]",
+                  "options": {
+                    "style": "Error",
+                    "text": "Cloud Cache cannot use permission-based sharding. Select Object Specific Settings for supported domain-joined hosts, select No Sharding, or use a container type without Cloud Cache."
+                  }
+                },
+                {
+                  "name": "existingShardingMismatchWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, not(empty(steps('basics').hostsRGProps.tags.fslSharding)), not(empty(steps('userProfiles').azureFiles.shardingOption)), not(equals(steps('basics').hostsRGProps.tags.fslSharding, steps('userProfiles').azureFiles.shardingOption)))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The selected sharding method differs from the host pool's recorded storage configuration. Verify the existing storage and host pool metadata; this form does not migrate profile containers."
+                  }
                 },
                 {
                   "name": "userGroupSelector",
@@ -2468,7 +2486,7 @@
                 {
                   "name": "singleSACCTextBox",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), or(equals(steps('userProfiles').userIdentity, 'EntraId'), and(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), equals(steps('userProfiles').azureFiles.shardingOption, 'None'))))]",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), or(and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('userProfiles').userIdentity, 'EntraId')), equals(steps('userProfiles').azureFiles.shardingOption, 'None')))]",
                   "options": {
                     "text": "Optionally, select a remote region (not in the same region as your session hosts) and then a single storage account from the selected region for active/active disaster recovery or high availability of user profiles using FSLogix Cloud Cache."
                   }
@@ -2476,7 +2494,7 @@
                 {
                   "name": "morethanOneSACCTextBox",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), or(contains(steps('userProfiles').userIdentity, 'EntraKerberos'), and(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), not(equals(steps('userProfiles').azureFiles.shardingOption, 'None')))))]",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, contains(steps('userProfiles').fslogixContainerType, 'CloudCache'), not(and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('userProfiles').userIdentity, 'EntraId'))), not(equals(steps('userProfiles').azureFiles.shardingOption, 'None')))]",
                   "options": {
                     "text": "Optionally, select a remote region (not in the same region as your session hosts) and then the same number of storage accounts as the groups selected/provided above in the selected remote region. The session hosts will be configured to also store user profiles on these remote storage accounts using FSLogix Cloud Cache."
                   }
@@ -3920,6 +3938,7 @@
         "fslogixContainerType": "[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').fslogixContainerType, 'ProfileContainer')]",
         "fslogixSizeInMBs": "[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').sizeInMBs, 30000)]",
         "fslogixStorageService": "[if(steps('userProfiles').configureSessionHosts, steps('userProfiles').storageService, 'AzureFiles')]",
+        "fslogixShardOptions": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), or(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), contains(steps('userProfiles').userIdentity, 'EntraKerberos'))), coalesce(steps('userProfiles').azureFiles.shardingOption, 'None'), 'None')]",
         "fslogixLocalProfileStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles')), steps('userProfiles').azureFiles.existingLocalStorageAccounts, parse('[]'))]",
         "fslogixLocalOfficeStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'Office')), steps('userProfiles').azureFiles.existingLocalOfficeStorageAccounts, parse('[]'))]",
         "fslogixRemoteProfileStorageAccountResourceIds": "[if(and(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').storageService, 'AzureFiles'), contains(steps('userProfiles').fslogixContainerType, 'CloudCache')), steps('userProfiles').azureFiles.existingRemoteStorageAccounts, parse('[]'))]",

@@ -27,6 +27,13 @@ See [Choose a Host Pool Management Approach](host-pool-management.md) for the fu
 
 ## Identity Solution Limitations
 
+### FSLogix Sharding Limitations
+
+- Azure NetApp Files uses no sharding. Selected-group restrictions do not create profile shards.
+- `ShardPerms` does not work for Cloud Cache; Cloud Cache uses `CCDLocations` as full profile replicas rather than alternative `VHDLocations` shards.
+- Entra-only hosts do not support `ShardOSS`. FederalAVD uses `ShardPerms` or no sharding for Entra Kerberos hosts.
+- Entra Domain Services exposes `ShardOSS` in the form and backend, but managed-domain SID and profile routing must be validated in a live deployment. Microsoft has not published support for this, and FederalAVD has not tested it in a live deployment.
+
 ### Active Directory Domain Services and Entra Kerberos
 
 #### Active Directory Group Requirements

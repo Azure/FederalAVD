@@ -7,7 +7,7 @@ import { entraGroupType } from '../shared/modules/resourceModules/types/identity
 import { scalingDayType } from '../shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep'
 import { hostPoolNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
 import { resolveKeyVaultDeployment, selectKeyVaultResourceId } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
-import { escapeArmArrayTag, fslogixShareNames, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
+import { escapeArmArrayTag, fslogixShareNames, validateCloudCacheSharding, validateObjectSpecificSettings } from '../shared/modules/orchestration/fslogix/fslogix.bicep'
 
 // Deploys an Azure Virtual Desktop host pool including the AVD control plane (host pool, workspace, application groups),
 // session host VMs, FSLogix storage, monitoring, private networking, and optional Customer Managed Key encryption.
@@ -1295,6 +1295,14 @@ var fslogixExistingOfficeStorageConfigurationIsValid = !fslogixConfigureSessionH
 var fslogixShardingConfigurationIsValid = validateObjectSpecificSettings(identitySolution, (deployFSLogixStorage || fslogixConfigureSessionHosts) && fslogixShardOptions == 'ShardOSS') && ((!deployFSLogixStorage && !fslogixConfigureSessionHosts) || identitySolution == 'EntraId' || fslogixShardOptions == 'None' || !empty(fslogixUserGroups))
   ? true
   : fail('fslogixUserGroups must contain at least one group when sharding is enabled.')
+var fslogixCloudCacheShardingIsValid = validateCloudCacheSharding(
+  fslogixConfigureSessionHosts,
+  fslogixStorageService,
+  fslogixShardOptions,
+  fslogixContainerType,
+  fslogixShardOptions == 'ShardOSS' ? map(fslogixUserGroups, group => group.name) : [],
+  deployFSLogixStorage ? fslogixStorageCount : length(effectiveFslogixExistingLocalProfileStorageAccountResourceIds)
+)
 var fslogixExistingLocalStorageConfigurationIsValid = !fslogixConfigureSessionHosts || deployFSLogixStorage || !startsWith(fslogixStorageService, 'AzureFiles') || length(effectiveFslogixExistingLocalProfileStorageAccountResourceIds) == fslogixStorageCount
 var fslogixExistingRemoteStorageConfigurationIsValid = !fslogixConfigureSessionHosts || !startsWith(fslogixStorageService, 'AzureFiles') || empty(effectiveFslogixExistingRemoteProfileStorageAccountResourceIds) || length(effectiveFslogixExistingRemoteProfileStorageAccountResourceIds) == fslogixStorageCount
 var fslogixExistingStorageConfigurationIsValid = fslogixExistingLocalStorageConfigurationIsValid && fslogixExistingRemoteStorageConfigurationIsValid
@@ -1768,7 +1776,7 @@ module fslogix '../shared/modules/orchestration/fslogix/fslogix.bicep' = if (dep
     officeStorageTier: effectiveFslogixOfficeStorageTier
     officeStorageRedundancy: effectiveFslogixOfficeStorageRedundancy
     officeShareSizeInGB: effectiveFslogixOfficeShareSizeInGB
-    storageCount: fslogixShardingConfigurationIsValid ? fslogixStorageCount : fslogixStorageCount
+    storageCount: fslogixShardingConfigurationIsValid && fslogixCloudCacheShardingIsValid ? fslogixStorageCount : fslogixStorageCount
     storageIndex: fslogixStorageIndex
     profileStorageTier: effectiveFslogixProfileStorageTier
     profileStorageRedundancy: fslogixProfileStorageRedundancy
@@ -1844,7 +1852,7 @@ module sessionHosts 'modules/hosts/hosts.bicep' = {
     enableMonitoring: enableMonitoring
     encryptionAtHost: encryptionAtHost
     diskEncryptionSetResourceId: effectiveDiskEncryptionSetResourceId
-    fslogixConfigureSessionHosts: fslogixShardingConfigurationIsValid && fslogixExistingStorageConfigurationIsValid && fslogixExistingNetAppConfigurationIsValid && fslogixExistingOfficeStorageConfigurationIsValid
+    fslogixConfigureSessionHosts: fslogixShardingConfigurationIsValid && fslogixCloudCacheShardingIsValid && fslogixExistingStorageConfigurationIsValid && fslogixExistingNetAppConfigurationIsValid && fslogixExistingOfficeStorageConfigurationIsValid
       ? fslogixConfigureSessionHosts
       : fslogixConfigureSessionHosts
     fslogixContainerType: fslogixContainerType

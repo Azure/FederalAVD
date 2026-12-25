@@ -2,7 +2,9 @@
 
 FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
 `EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
-not OSS. Portal and parameter-file eligibility match.
+not OSS. Entra Domain Services OSS is eligible in the forms and backend but is untested in a live deployment.
+Cloud Cache with `ShardPerms` is rejected; use `None` or supported OSS configuration instead.
+Portal and parameter-file eligibility match.
 
 The standard host-pool implementation automatically uses per-share Azure RBAC for Entra Kerberos
 group restrictions. For `EntraKerberos-Hybrid`, the temporary deployment VM does not resolve AD
@@ -860,7 +862,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `fslogixOUPath` | Optional. The OU Path where the FSLogix Storage Accounts or NetApp Accounts will be joined in the ADDS. |
 | `fslogixProfileProvisionedThroughputMiBps` | Optional. Profile provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Profile quota. |
 | `fslogixProfileShareSizeInGB` | Optional. Profile share or NetApp volume quota in GiB. Office inherits this quota unless overridden for Azure Files. |
-| `fslogixShardOptions` | Optional. None creates one account; ShardOSS uses fslogixShardGroups for object-specific settings; ShardPerms uses configured group/principal share permissions. |
+| `fslogixShardOptions` | Optional. `None` creates one account; `ShardOSS` requires an eligible domain-backed host and live-validated Entra Domain Services behavior; `ShardPerms` uses configured group/principal share permissions and is rejected with Cloud Cache. |
 | `fslogixSizeInMBs` | Optional. The size of the FSLogix containers in MB. This value is used to set the SizeInMBs registry key on the session hosts. |
 | `fslogixSoftDeleteRetentionDays` | Optional. Number of days to retain deleted FSLogix file shares (1–365). Applies to share-level soft delete — protects against accidental share deletion. |
 | `fslogixStorageIndex` | Optional. The starting number for the storage accounts to support the required use case for the AVD stamp. https://docs.microsoft.com/en-us/azure/architecture/patterns/sharding |

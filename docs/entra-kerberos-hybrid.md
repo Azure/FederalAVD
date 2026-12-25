@@ -39,7 +39,7 @@ hosts; the external VDI team owns host-side OSS configuration. Follow the
 | --- | --- | --- | --- |
 | No restriction, `None` | Standard share permission | Authenticated Users + Creator Owner | Standard `VHDLocations` |
 | Restrict groups, `None` | Selected groups at `fileshares` Azure RBAC scope | Authenticated Users + Creator Owner | Standard `VHDLocations` |
-| `ShardPerms` | Group N at shard N only | Authenticated Users + Creator Owner | Ordered paths; denied shares are skipped |
+| `ShardPerms` | Group N at shard N only | Authenticated Users + Creator Owner | Ordered paths; denied shares are skipped. Not compatible with Cloud Cache. |
 | `ShardOSS` | Storage is provisioned, but does not replace OSS host mappings | Identity-specific | Not supported for FederalAVD Entra-only hosts |
 
 ## Prerequisites
