@@ -939,7 +939,14 @@ var deployFslogixStorageCmk = deployFSLogixStorage && fslogixStorageSolution == 
 var fslogixShardingConfigurationIsValid = validateObjectSpecificSettings(identitySolution, (deployFSLogixStorage || fslogixConfigureSessionHosts) && fslogixShardOptions == 'ShardOSS') && ((!deployFSLogixStorage && !fslogixConfigureSessionHosts) || fslogixShardOptions == 'None' || !empty(fslogixUserGroups))
   ? true
   : fail('fslogixUserGroups must contain at least one group when sharding is enabled.')
-var fslogixCloudCacheShardingIsValid = validateCloudCacheSharding(fslogixConfigureSessionHosts, fslogixStorageSolution, fslogixShardOptions, fslogixContainerType)
+var fslogixCloudCacheShardingIsValid = validateCloudCacheSharding(
+  fslogixConfigureSessionHosts,
+  fslogixStorageSolution,
+  fslogixShardOptions,
+  fslogixContainerType,
+  fslogixShardOptions == 'ShardOSS' ? map(fslogixUserGroups, group => group.name) : [],
+  deployFSLogixStorage ? fslogixStorageCount : length(fslogixExistingLocalProfileStorageAccountResourceIds)
+)
 var fslogixExistingLocalStorageConfigurationIsValid = !fslogixConfigureSessionHosts || deployFSLogixStorage || fslogixStorageSolution != 'AzureFiles' || length(fslogixExistingLocalProfileStorageAccountResourceIds) == fslogixStorageCount
 var fslogixExistingRemoteStorageConfigurationIsValid = !fslogixConfigureSessionHosts || fslogixStorageSolution != 'AzureFiles' || empty(fslogixExistingRemoteProfileStorageAccountResourceIds) || length(fslogixExistingRemoteProfileStorageAccountResourceIds) == fslogixStorageCount
 var existingProfileAccountIds = map(concat(fslogixExistingLocalProfileStorageAccountResourceIds, fslogixExistingRemoteProfileStorageAccountResourceIds), id => toLower(id))

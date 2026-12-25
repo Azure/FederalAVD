@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "8261507181160552704"
+      "templateHash": "12487730682787529757"
     }
   },
   "definitions": {
@@ -826,11 +826,22 @@
             {
               "type": "string",
               "name": "containerType"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "name": "ossGroups"
+            },
+            {
+              "type": "int",
+              "name": "localProfileStorageAccountCount"
             }
           ],
           "output": {
             "type": "bool",
-            "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
+            "value": "[if(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), if(equals(parameters('shardingOption'), 'ShardPerms'), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'), if(and(greater(parameters('localProfileStorageAccountCount'), 1), empty(parameters('ossGroups'))), fail('FSLogix Cloud Cache with more than one local Profile storage account requires one Object Specific Settings group per account. Permission-based sharding cannot be used with Cloud Cache.'), true())))]"
           },
           "metadata": {
             "__bicep_imported_from!": {
@@ -3399,7 +3410,7 @@
     "fslogixStorageCount": "[if(equals(parameters('fslogixShardOptions'), 'None'), 1, length(parameters('fslogixUserGroups')))]",
     "deployFslogixStorageCmk": "[and(and(parameters('deployFSLogixStorage'), equals(variables('fslogixStorageSolution'), 'AzureFiles')), contains(parameters('fslogixKeyManagementStorage'), 'CustomerManaged'))]",
     "fslogixShardingConfigurationIsValid": "[if(and(__bicep.validateObjectSpecificSettings(parameters('identitySolution'), and(or(parameters('deployFSLogixStorage'), parameters('fslogixConfigureSessionHosts')), equals(parameters('fslogixShardOptions'), 'ShardOSS'))), or(or(and(not(parameters('deployFSLogixStorage')), not(parameters('fslogixConfigureSessionHosts'))), equals(parameters('fslogixShardOptions'), 'None')), not(empty(parameters('fslogixUserGroups'))))), true(), fail('fslogixUserGroups must contain at least one group when sharding is enabled.'))]",
-    "fslogixCloudCacheShardingIsValid": "[__bicep.validateCloudCacheSharding(parameters('fslogixConfigureSessionHosts'), variables('fslogixStorageSolution'), parameters('fslogixShardOptions'), parameters('fslogixContainerType'))]",
+    "fslogixCloudCacheShardingIsValid": "[__bicep.validateCloudCacheSharding(parameters('fslogixConfigureSessionHosts'), variables('fslogixStorageSolution'), parameters('fslogixShardOptions'), parameters('fslogixContainerType'), if(equals(parameters('fslogixShardOptions'), 'ShardOSS'), map(parameters('fslogixUserGroups'), lambda('group', lambdaVariables('group').name)), createArray()), if(parameters('deployFSLogixStorage'), variables('fslogixStorageCount'), length(parameters('fslogixExistingLocalProfileStorageAccountResourceIds'))))]",
     "fslogixExistingLocalStorageConfigurationIsValid": "[or(or(or(not(parameters('fslogixConfigureSessionHosts')), parameters('deployFSLogixStorage')), not(equals(variables('fslogixStorageSolution'), 'AzureFiles'))), equals(length(parameters('fslogixExistingLocalProfileStorageAccountResourceIds')), variables('fslogixStorageCount')))]",
     "fslogixExistingRemoteStorageConfigurationIsValid": "[or(or(or(not(parameters('fslogixConfigureSessionHosts')), not(equals(variables('fslogixStorageSolution'), 'AzureFiles'))), empty(parameters('fslogixExistingRemoteProfileStorageAccountResourceIds'))), equals(length(parameters('fslogixExistingRemoteProfileStorageAccountResourceIds')), variables('fslogixStorageCount')))]",
     "existingProfileAccountIds": "[map(concat(parameters('fslogixExistingLocalProfileStorageAccountResourceIds'), parameters('fslogixExistingRemoteProfileStorageAccountResourceIds')), lambda('id', toLower(lambdaVariables('id'))))]",
@@ -16106,7 +16117,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "1733341203811811976"
+              "templateHash": "11344020400994311781"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes FSLogix storage with optional Azure Files backup registration."
@@ -16223,11 +16234,22 @@
                     {
                       "type": "string",
                       "name": "containerType"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "name": "ossGroups"
+                    },
+                    {
+                      "type": "int",
+                      "name": "localProfileStorageAccountCount"
                     }
                   ],
                   "output": {
                     "type": "bool",
-                    "value": "[if(or(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(equals(parameters('shardingOption'), 'ShardPerms'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'))]"
+                    "value": "[if(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), if(equals(parameters('shardingOption'), 'ShardPerms'), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'), if(and(greater(parameters('localProfileStorageAccountCount'), 1), empty(parameters('ossGroups'))), fail('FSLogix Cloud Cache with more than one local Profile storage account requires one Object Specific Settings group per account. Permission-based sharding cannot be used with Cloud Cache.'), true())))]"
                   },
                   "metadata": {
                     "__bicep_export!": true

@@ -463,33 +463,36 @@ Describe 'Evaluated FSLogix Cloud Cache sharding eligibility' {
         $modulePath = Join-Path $repoRoot 'deployments\shared\modules\orchestration\fslogix\fslogix.bicep'
         $relativeModule = [IO.Path]::GetRelativePath($fixtureDirectory, $modulePath).Replace('\', '/')
         function Invoke-CloudCacheShardingEligibility {
-            param([bool]$ConfigureHosts, [string]$Storage, [string]$Sharding, [string]$Container)
+            param([bool]$ConfigureHosts, [string]$Storage, [string]$Sharding, [string]$Container, [int]$OSSGroupCount = 0, [int]$LocalProfileAccountCount = 1)
             $fixture = Join-Path $fixtureDirectory 'eligibility.bicep'
             $literal = $ConfigureHosts.ToString().ToLowerInvariant()
+            $ossLiteral = if ($OSSGroupCount -gt 0) { "['group1','group2']" } else { '[]' }
             [IO.File]::WriteAllLines($fixture, @(
                 "targetScope = 'local'"
                 "import { validateCloudCacheSharding } from '$relativeModule'"
-                "output encodedResults string = base64(string({ valid: validateCloudCacheSharding($literal, '$Storage', '$Sharding', '$Container') }))"
+                "output encodedResults string = base64(string({ valid: validateCloudCacheSharding($literal, '$Storage', '$Sharding', '$Container', $ossLiteral, $LocalProfileAccountCount) }))"
             ))
             (Invoke-TestNamingVectors -TemplateFile $fixture).valid.value
         }
     }
 
     It 'validates <Sharding> with <Container>, host configuration <ConfigureHosts>, and <Storage>' -TestCases @(
-        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardPerms'; Container = 'CloudCacheProfileContainer'; Valid = $false }
-        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardPerms'; Container = 'CloudCacheProfileOfficeContainer'; Valid = $false }
-        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardPerms'; Container = 'ProfileContainer'; Valid = $true }
-        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardOSS'; Container = 'CloudCacheProfileContainer'; Valid = $true }
-        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'None'; Container = 'CloudCacheProfileContainer'; Valid = $true }
+        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardPerms'; Container = 'CloudCacheProfileContainer'; OSSGroupCount = 0; LocalProfileAccountCount = 1; Valid = $false }
+        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardPerms'; Container = 'CloudCacheProfileOfficeContainer'; OSSGroupCount = 0; LocalProfileAccountCount = 1; Valid = $false }
+        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardPerms'; Container = 'ProfileContainer'; OSSGroupCount = 0; LocalProfileAccountCount = 1; Valid = $true }
+        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'ShardOSS'; Container = 'CloudCacheProfileContainer'; OSSGroupCount = 2; LocalProfileAccountCount = 2; Valid = $true }
+        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'None'; Container = 'CloudCacheProfileContainer'; OSSGroupCount = 0; LocalProfileAccountCount = 1; Valid = $true }
+        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'None'; Container = 'CloudCacheProfileContainer'; OSSGroupCount = 0; LocalProfileAccountCount = 2; Valid = $false }
+        @{ ConfigureHosts = $true; Storage = 'AzureFiles'; Sharding = 'None'; Container = 'CloudCacheProfileContainer'; OSSGroupCount = 2; LocalProfileAccountCount = 2; Valid = $true }
         @{ ConfigureHosts = $false; Storage = 'AzureFiles'; Sharding = 'ShardPerms'; Container = 'CloudCacheProfileContainer'; Valid = $true }
         @{ ConfigureHosts = $true; Storage = 'AzureNetAppFiles'; Sharding = 'ShardPerms'; Container = 'CloudCacheProfileContainer'; Valid = $true }
     ) {
-        param($ConfigureHosts, $Storage, $Sharding, $Container, $Valid)
+        param($ConfigureHosts, $Storage, $Sharding, $Container, $OSSGroupCount, $LocalProfileAccountCount, $Valid)
         if ($Valid) {
-            Invoke-CloudCacheShardingEligibility -ConfigureHosts $ConfigureHosts -Storage $Storage -Sharding $Sharding -Container $Container | Should -BeTrue
+            Invoke-CloudCacheShardingEligibility -ConfigureHosts $ConfigureHosts -Storage $Storage -Sharding $Sharding -Container $Container -OSSGroupCount $OSSGroupCount -LocalProfileAccountCount $LocalProfileAccountCount | Should -BeTrue
         }
         else {
-            { Invoke-CloudCacheShardingEligibility -ConfigureHosts $ConfigureHosts -Storage $Storage -Sharding $Sharding -Container $Container } |
+            { Invoke-CloudCacheShardingEligibility -ConfigureHosts $ConfigureHosts -Storage $Storage -Sharding $Sharding -Container $Container -OSSGroupCount $OSSGroupCount -LocalProfileAccountCount $LocalProfileAccountCount } |
                 Should -Throw '*Local naming vectors failed*'
         }
     }
@@ -560,7 +563,7 @@ Describe 'Cloud Cache sharding Portal compatibility' {
     ) {
         param($Entry, $Variable)
         $source = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Entry.bicep") -Raw
-        $source | Should -Match 'validateCloudCacheSharding\(fslogixConfigureSessionHosts'
+        $source | Should -Match 'validateCloudCacheSharding\('
         $arm = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Entry.json") -Raw
         $arm | Should -Match ([regex]::Escape("variables('$Variable')"))
         $arm | Should -Match 'FSLogix Cloud Cache cannot use permission-based sharding'
@@ -641,11 +644,36 @@ Describe 'Initializer OSS validation ownership in <RelativePath>' -ForEach @(
 
     It 'preserves the fatal error path and ASCII-only source' {
         $source | Should -Match '(?s)catch \{[^}]*Write-Log.*?-Category Error.*?exit 1'
+        $source | Should -Match 'FSLogix Cloud Cache with more than one local Profile storage account requires one Object Specific Settings group per account\. Permission-based sharding cannot be used with Cloud Cache\.'
+        $source | Should -Match '\$CloudCacheBool -and \$LocalProfileStorageAccountNamesArray\.Count -gt 1 -and \$OSSGroupsArray\.Count -eq 0'
         $source | Should -Not -Match '[^\x00-\x7F]'
     }
 }
 
 Describe 'OSS deployment and Portal boundaries' {
+    It 'derives the Cloud Cache guard for <Entry> with two local accounts and no OSS groups' -TestCases @(
+        @{ Entry = 'add-ons\sessionHosts\main' }
+        @{ Entry = 'add-ons\sessionHostReplacer\main' }
+    ) {
+        param($Entry)
+        $source = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Entry.bicep") -Raw
+        $source | Should -Match 'validateCloudCacheSharding\('
+        $source | Should -Match 'fslogixOSSGroups'
+        $source | Should -Match 'length\(fslogixLocalProfileStorageAccountResourceIds\)'
+    }
+
+    It 'does not rely on fslogixShardOptions for add-on Cloud Cache derivation' -TestCases @(
+        @{ Entry = 'add-ons\sessionHosts\main' }
+        @{ Entry = 'add-ons\sessionHostReplacer\main' }
+    ) {
+        param($Entry)
+        $source = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Entry.bicep") -Raw
+        $source | Should -Match 'cloudCacheShardingIsValid'
+        $source | Should -Match 'fslogixLocalProfileStorageAccountResourceIds'
+        $source | Should -Match 'fslogixOSSGroups'
+        $source | Should -Not -Match 'validateCloudCacheSharding\([^\n]*fslogixShardOptions[^\n]*\)'
+    }
+
     It 'consumes the shared sharding guard in <Entry>' -TestCases @(
         @{ Entry = 'hostpools\hostpool' }
         @{ Entry = 'automatedHostPools\automatedHostPool' }

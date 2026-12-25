@@ -796,6 +796,10 @@ try {
                 Write-Log -message "Gathering Azure Files Storage Account Parameters"
                 [array]$OSSGroupsArray = @(ConvertFrom-JsonString -JsonString $OSSGroups -Name 'OSSGroups')
                 [array]$LocalProfileStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $LocalProfileStorageAccountNames -Name 'LocalProfileStorageAccountNames')
+
+                if ($CloudCacheBool -and $LocalProfileStorageAccountNamesArray.Count -gt 1 -and $OSSGroupsArray.Count -eq 0) {
+                    throw 'FSLogix Cloud Cache with more than one local Profile storage account requires one Object Specific Settings group per account. Permission-based sharding cannot be used with Cloud Cache.'
+                }
                 [array]$LocalProfileStorageAccountKeysArray = @(ConvertFrom-JsonString -JsonString $LocalProfileStorageAccountKeys -Name 'LocalProfileStorageAccountKeys' -SensitiveValues)
                 [array]$RemoteProfileStorageAccountNamesArray = @(ConvertFrom-JsonString -JsonString $RemoteProfileStorageAccountNames -Name 'RemoteProfileStorageAccountNames')
                 [array]$RemoteProfileStorageAccountKeysArray = @(ConvertFrom-JsonString -JsonString $RemoteProfileStorageAccountKeys -Name 'RemoteProfileStorageAccountKeys' -SensitiveValues)

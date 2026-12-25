@@ -2,7 +2,7 @@
 
 FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
 `EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
-not OSS. Entra Domain Services OSS is eligible in the forms and backend but is live-untested.
+not OSS. Entra Domain Services OSS is eligible in the forms and backend but is untested in a live deployment.
 Cloud Cache with `ShardPerms` is rejected; use `None` or supported OSS configuration instead.
 Portal and parameter-file eligibility match.
 

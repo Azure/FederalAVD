@@ -739,7 +739,14 @@ var paramSessionHostCustomizations = !empty(sessionHostCustomizations)
 
 // FSLogix conditional parameters
 var objectSpecificSettingsAreValid = validateObjectSpecificSettings(identitySolution, fslogixConfigureSessionHosts && !empty(fslogixOSSGroups))
-var cloudCacheShardingIsValid = validateCloudCacheSharding(fslogixConfigureSessionHosts, fslogixStorageService, fslogixShardOptions, fslogixContainerType)
+var cloudCacheShardingIsValid = validateCloudCacheSharding(
+  fslogixConfigureSessionHosts,
+  fslogixStorageService,
+  fslogixShardOptions,
+  fslogixContainerType,
+  fslogixOSSGroups,
+  length(fslogixLocalProfileStorageAccountResourceIds)
+)
 var validatedOfficeStorageAccounts = fslogixConfigureSessionHosts && fslogixStorageService == 'AzureFiles'
   ? validateOfficeStorageAccounts(
       fslogixLocalProfileStorageAccountResourceIds,

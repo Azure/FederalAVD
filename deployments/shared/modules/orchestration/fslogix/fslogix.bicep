@@ -28,9 +28,13 @@ func validateObjectSpecificSettings(identitySolution string, requested bool) boo
   : fail('FSLogix Object Specific Settings require AD-domain-joined session hosts. FederalAVD EntraKerberos-Hybrid, EntraKerberos-CloudOnly, and EntraId modes use Entra-only joined hosts. Use ShardPerms with Entra Kerberos instead.')
 
 @export()
-func validateCloudCacheSharding(configureHosts bool, storageService string, shardingOption string, containerType string) bool => !configureHosts || !startsWith(storageService, 'AzureFiles') || shardingOption != 'ShardPerms' || !contains(containerType, 'CloudCache')
+func validateCloudCacheSharding(configureHosts bool, storageService string, shardingOption string, containerType string, ossGroups string[], localProfileStorageAccountCount int) bool => !configureHosts || !startsWith(storageService, 'AzureFiles') || !contains(containerType, 'CloudCache')
   ? true
-  : fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.')
+  : shardingOption == 'ShardPerms'
+    ? fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.')
+    : localProfileStorageAccountCount > 1 && empty(ossGroups)
+      ? fail('FSLogix Cloud Cache with more than one local Profile storage account requires one Object Specific Settings group per account. Permission-based sharding cannot be used with Cloud Cache.')
+      : true
 
 // Validate caller-supplied account arrays without sorting or deduplicating their shard positions.
 // Office counts must match Profile counts in each region; a remote set and selected groups must

@@ -273,7 +273,14 @@ var calculatedAvailabilitySetsIndex = beginAvSetRange
 
 var effectiveVmBackupPolicyName = !empty(vmBackupPolicyName) ? vmBackupPolicyName : 'AvdPolicyVm'
 var objectSpecificSettingsAreValid = validateObjectSpecificSettings(identitySolution, fslogixConfigureSessionHosts && !empty(fslogixOSSGroups))
-var cloudCacheShardingIsValid = validateCloudCacheSharding(fslogixConfigureSessionHosts, fslogixStorageService, fslogixShardOptions, fslogixContainerType)
+var cloudCacheShardingIsValid = validateCloudCacheSharding(
+  fslogixConfigureSessionHosts,
+  fslogixStorageService,
+  fslogixShardOptions,
+  fslogixContainerType,
+  fslogixOSSGroups,
+  length(fslogixLocalProfileStorageAccountResourceIds)
+)
 
 // ── Credentials from Key Vault ────────────────────────────────────────────────
 resource kvCredentials 'Microsoft.KeyVault/vaults@2023-07-01' existing = {

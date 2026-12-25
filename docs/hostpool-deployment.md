@@ -60,7 +60,7 @@ receive desktop access, and prepare the appropriate credentials or existing cred
 See [identity parameters](../deployments/hostpools/README.md#identity--authentication) and the
 [identity solutions overview](features.md#identity-solutions).
 
-![Identity and profile storage picker: AD DS and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only (Azure Commercial only) and Entra ID storage keys use Entra joined hosts. Azure Files supports the displayed sharding choices, Azure NetApp Files uses no sharding, and Entra Domain Services OSS is live-untested. FSLogix Profile Container is the recommended default, and OneDrive is available in every cloud with cloud-specific endpoints.](images/identity-profile-storage.png)
+![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](images/identity-profile-storage.png)
 
 In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
 

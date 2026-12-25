@@ -82,7 +82,7 @@ See [Profile High Availability — FSLogix Cloud Cache](#profile-high-availabili
 
 > **Performance trade-off:** Cloud Cache commits every profile write simultaneously to all configured locations before acknowledging it to the OS. Across a cross-region WAN path, this adds latency to every write I/O for the duration of every user session — not only during failover. Measure round-trip latency between session hosts and the secondary storage endpoint before enabling cross-region Cloud Cache in production. Note that GRS-based storage is not a viable alternative: Azure Files GRS requires Standard accounts, which do not provide sufficient IOPS for production AVD. Cloud Cache with two Premium LRS/ZRS accounts in separate regions is the only performant cross-region replication path, with the WAN write penalty as the accepted trade-off. Intra-region Cloud Cache (two Premium accounts in the same region, different zones) does not carry this cross-region penalty and is appropriate for zone-HA scenarios.
 
-FSLogix Cloud Cache is an **active/active** replication mechanism built into the FSLogix agent. Every VHD/X container write is committed to all configured storage locations simultaneously before being acknowledged. On storage failure, the agent continues writing to surviving locations. When the failed location recovers, the agent automatically reconciles the container from the surviving copy.
+FSLogix Cloud Cache is a multi-location replication mechanism built into the FSLogix agent. Every VHD/X container write is committed to all configured storage locations simultaneously before being acknowledged. On storage failure, the agent continues writing to surviving locations. When the failed location recovers, the agent automatically reconciles the container from the surviving copy.
 
 ### How It Works in This Solution
 
@@ -537,7 +537,7 @@ process. Incremental ARM deployments do not stop existing protection or delete r
 
 ### No Automated Failover Routing
 
-FederalAVD does not include automated DNS failover, Azure Traffic Manager configuration, or user re-routing logic. When a failover event occurs, users must be directed to the secondary workspace (if using separate workspaces) or they must select the secondary region's application group manually (if using a shared workspace with both regions' app groups registered). Automate user routing decisions through your identity provider's conditional access policies or workspace assignment tooling.
+FederalAVD does not include automated DNS failover or user re-routing logic. When a failover event occurs, users must be directed to the secondary workspace (if using separate workspaces) or they must select the secondary region's application group manually (if using a shared workspace with both regions' app groups registered). Automate user routing decisions through your identity provider's conditional access policies or workspace assignment tooling.
 
 ### Azure Site Recovery (ASR) Is Not Implemented
 

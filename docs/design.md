@@ -261,6 +261,10 @@ FederalAVD rejects `ShardPerms` with Cloud Cache when it configures session host
 hosts cannot use OSS, so choose unsharded Cloud Cache or permission sharding without Cloud Cache.
 Storage-only deployments can still provision shards for independently managed hosts.
 
+Put each user in exactly one shard group. Microsoft states that with multiple locations a user should have access to only one, and does not document which Object Specific Settings group applies when a user is in several.
+
+In each region, the initializer builds local Profile paths before appending remote Profile paths: [shared initializer](../deployments/shared/scripts/Initialize-SessionHost.ps1#L848-L865) and [automated-host-pool initializer](../deployments/automatedHostPools/scripts/Initialize-SessionHost.ps1#L607-L633). This produces the local-first `CCDLocations` order used for Cloud Cache failover.
+
 Cloud Cache supports at most four providers per user's container, not four groups across the
 deployment. With OSS, each group is mapped to its own local and optional remote replica; two
 regions therefore use two providers per group. These rules follow Microsoft's descriptions of
@@ -268,10 +272,13 @@ regions therefore use two providers per group. These rules follow Microsoft's de
 and [Cloud Cache locations](https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings?tabs=ccd#ccdlocations).
 Expected logging or sign-out effects when access to a provider is denied need a lab test.
 
-Additional-host and Session Host Replacer parameter files must specify the existing
-`fslogixShardOptions` for this check. Older files default to `None` for compatibility; that default
-does not identify existing permission-sharded storage. The replacer validates the value itself and
-does not forward the new parameter to older additional-host Template Specs.
+The Cloud Cache guard is derived, not based on `fslogixShardOptions` alone. Shared orchestration verifies that FSLogix host configuration is enabled, Azure Files is selected, the container contains Cloud Cache, OSS groups are present, and the local Profile account count is no more than one. For existing additional-host and Replacer deployments, the caller supplies `fslogixOSSGroups` and the actual count of local Profile storage account IDs. The existing `fslogixShardOptions` check still rejects explicit `ShardPerms` with Cloud Cache. Older parameter files default `fslogixShardOptions` to `None`; that compatibility value does not identify existing permission-sharded storage, so operators must supply the actual mode and account arrays.
+
+#### Object Specific Settings and session-host identity
+
+Object Specific Settings require traditional AD group SIDs on a domain-joined or hybrid-Entra joined host. SID lookup and successful Kerberos authentication do not make an Entra-only host a hybrid-joined host. FederalAVD's `EntraKerberos-Hybrid` mode describes hybrid users on Entra-only joined session hosts, so it does not enable OSS. Host-pool, additional-host, Replacer, and automated-host-pool policy deployments reject OSS for Entra Kerberos and Entra ID instead of silently switching to permission sharding. AD DS and Entra Domain Services remain the domain-backed caller paths. Entra Domain Services has not been validated in a live deployment for SID resolution and OSS routing.
+
+Standalone storage provisioning does not configure consumer hosts and therefore does not impose the OSS host-identity guard. It can provision OSS storage for separately managed hybrid-Entra joined Citrix or VDI hosts; the external operator must translate ordered group names to traditional AD SIDs and configure matching host-side paths.
 
 SHR, additional-host templates, and initialization scripts use the same four canonical container
 values: `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, and
