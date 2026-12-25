@@ -29,8 +29,11 @@ If the primary region fails:
 
 **What it protects against:** Single datacenter (zone) failure within a region.
 
-**RTO:** Zero — transparent to users. No failover action required.  
-**RPO:** Zero.
+**RTO:** Minutes for pooled host pools. Users on hosts in the failed zone are disconnected and reconnect to hosts in the other zones. Personal desktops in the failed zone stay unavailable until the zone recovers or the VM is restored.
+
+**RPO:** Unsaved work in the disconnected sessions is lost. Profiles on zone-redundant storage are not affected.
+
+Size the pool so the remaining zones can carry the full load if one zone is lost.
 
 The host pool template defaults to `availability = 'AvailabilityZones'`, spreading session host VMs across all availability zones in the selected region. This is the primary resiliency mechanism for single-region deployments and provides a 99.99% SLA for compute.
 
@@ -378,7 +381,9 @@ When the primary region recovers, resume normal imageBuild runs with `remoteComp
 **What it protects against:** Accidental deletion, data corruption, or OS-level failure on personal (dedicated) session host VMs. With geo-redundant vaults, also enables cross-region restore for personal VMs.
 
 **RTO:** Hours — manual restore process.  
-**RPO:** Determined by backup schedule and `backupRetentionDays` (daily backup, default 30-day retention). For cross-region restore (GRS), recovery points in the secondary region lag the primary by approximately 12–24 hours — this is the effective RPO for a regional outage scenario.
+**RPO:** Up to one day (daily backup). `backupRetentionDays` (default 30) sets how far back you can restore, not the RPO. With cross-region restore, secondary-region recovery points can be up to 12 hours behind the primary, so plan for up to about 36 hours of lost changes in a regional outage.
+
+These planning estimates assume backups and replication are operating successfully.
 
 Personal host pool VMs are backed up to an Azure Recovery Services Vault when `recoveryServices = true`. A newly created vault is deployed to the **host pool's own hosts resource group** (`rg-avd-{identifier}-hosts-{loc}` by default). Alternatively, supply `existingVmBackupVaultResourceId` to reuse an existing vault.
 
@@ -404,35 +409,25 @@ When a regional outage requires recovering personal VMs into the paired region, 
 
 1. **Navigate to the vault** in the Azure Portal — a newly created vault is in the primary region's hosts resource group (`rg-avd-{identifier}-hosts-{loc}` by default); a reused vault is at the supplied resource ID. Even if the primary region is unavailable, the vault's geo-redundant data is accessible from the portal.
 2. **Switch to Secondary Region view** — in the vault's **Backup Items** blade, use the **Secondary Region** toggle. This shows backup items replicated to the paired region. The toggle is not visible by default; you must explicitly select it.
-3. **Select the VM and trigger restore** — choose the VM, select **Restore VM**, then choose **Cross Region Restore**. Select a recovery point (the most recent available in the secondary region is typically 12–24 hours behind the primary).
+3. **Select the VM and trigger restore** — choose the VM, select **Restore VM**, then choose **Cross Region Restore**. Select a recovery point (it can be up to 12 hours behind the primary).
 4. **Specify target resources in the secondary region** — provide a target resource group, target virtual network, and subnet. These must already exist in the secondary region (pre-provisioned as part of your DR runbook; this solution's networking template can be pre-deployed there).
 5. **Wait for restore to complete** — the restored VM is created in the secondary region as a standalone VM, not automatically enrolled in a host pool. After the restore completes, re-add it to the secondary region's AVD host pool.
-
-> **Note:** CRR recovery points in the secondary region lag the primary by approximately 12–24 hours. This is the practical RPO for CRR — not the backup schedule interval alone.
 
 For the full procedure including CLI and PowerShell options, see [Restore Azure VM data in Azure portal — Cross Region Restore](https://learn.microsoft.com/en-us/azure/backup/backup-azure-arm-restore-vms#cross-region-restore).
 
 Customer-managed key (CMK) encryption is supported for the vault via `keyManagementRecoveryServicesVault`. The vault always uses its system-assigned identity for CMK access — this avoids an extra user-assigned identity resource and is also required by Azure when the vault has a private endpoint. CMK and private endpoints can be enabled simultaneously — Azure Backup accesses the encryption Key Vault via the `AzureServices` trusted service bypass even when public network access on the Key Vault is disabled.
 
-For pooled host pool backups, see [FSLogix Share Backup](#fslogix-share-backup-pooled-host-pools).
+---
 
 ## FSLogix Share Backup (Pooled Host Pools)
 
-This applies to Azure Files storage deployed by the host pool (`deployFSLogixStorage = true`).
+This applies to Azure Files storage deployed by the host pool (`deployFSLogixStorage = true`). To turn on backup:
 
-- Standard pools: `recoveryServices = true`.
-- Automated pools: `enableFSLogixBackup = true` or `existingFilesBackupVaultResourceId`.
-- Shared Services can create the vault with `deployFSLogixBackupVault = true`; pass `existingFilesBackupVaultResourceId` and `existingFilesBackupPolicyName` to the host pool.
+- **Standard pools:** `recoveryServices = true`.
+- **Automated pools:** `enableFSLogixBackup = true`, or supply `existingFilesBackupVaultResourceId`.
+- **To use a shared vault:** deploy AVD Shared Services with `deployFSLogixBackupVault = true`, then pass its `fslogixBackupVaultResourceId` output to `existingFilesBackupVaultResourceId` and its `fslogixBackupPolicyName` output to `existingFilesBackupPolicyName` on each pooled host pool. Standard pools still need `recoveryServices = true`.
 
-**Pooled host pools — FSLogix Azure Files snapshot backup:** Deploy AVD Shared Services with
-`deployFSLogixBackupVault = true` to create the regional vault and policy in the shared operations
-resource group. Pass `fslogixBackupVaultResourceId` to `existingFilesBackupVaultResourceId` and
-`fslogixBackupPolicyName` to `existingFilesBackupPolicyName` on every standard or automated pooled
-host pool. The host pool then registers its newly deployed Azure Files shares without modifying
-shared policy settings. Standard and automated host pools can create a shared vault when none
-is supplied. The vault must be in the storage/session-host region, even when the AVD control
-plane is elsewhere; deploy Shared Services in that region when creating the vault separately.
-Host-pool-created Files vaults use that region's shared operations resource group and naming.
+The host pool registers its new shares with the vault and does not change the shared policy. If no vault is supplied, the host pool creates one in that region's operations resource group. The vault must be in the same region as the storage and session hosts, even when the AVD control plane is elsewhere.
 
 **Why CMK is not applied to this vault (SC-28 rationale):** Azure Files snapshots are stored in the storage account itself — no user data, CUI, or profile content is transmitted to or stored in the vault. This vault holds only backup scheduling metadata (policy assignments, protection container registrations, job history). For actual FSLogix profile data, use the storage account's own encryption, controlled by `keyManagementStorage`, as evidence for SC-28 (Protection of Information at Rest). Applying CMK to this metadata-only vault would provide no incremental SC-28 protection for user data and is therefore not implemented. **SSP language:** *"The shared Azure Recovery Services vault used for FSLogix Azure Files snapshot scheduling contains no user data or CUI. Snapshot data at rest is protected by the storage account encryption key (`keyManagementStorage`), satisfying SC-28 at the data-bearing resource. CMK on the scheduling vault is not required and provides no additional protection."*
 
@@ -476,7 +471,7 @@ See [Session Host Replacer documentation](session-host-replacer.md) for configur
 
 | Pattern | RTO | RPO | Action on Failure | Prerequisites |
 | --- | --- | --- | --- | --- |
-| **Availability Zones** | 0 | 0 | None | Default — enabled by default |
+| **Availability Zones** | Minutes (pooled) | Unsaved session work | Users reconnect to hosts in other zones | Default (`availability = 'AvailabilityZones'`) |
 | **FSLogix Cloud Cache** | ~0 for a storage failure | Unsynced changes only | None | Remote storage pre-provisioned; network path to secondary storage |
 | **Image Gallery replication** | 0 | 0 | None (pre-replicated) | Secondary imageManagement deployed; `remoteComputeGalleryResourceId` set in imageBuild |
 | **Warm standby host pool** | Minutes | Depends on profile strategy | Power on VMs or wait for Start VM on Connect | Secondary host pool pre-deployed with deallocated VMs |
@@ -536,7 +531,7 @@ For most AVD personal desktop deployments, Azure Backup with GRS + CRR provides 
 | RTO | Hours (restore + reconfigure) | Minutes to hours (failover) |
 | VM state on recovery | Point-in-time snapshot | Near-current replica |
 | CP-7 planning | Use when the contingency plan accepts an RPO of hours | Consider for tighter RPO/RTO requirements |
-| Azure policy compliant | ❌ (exemption required) | ✅ |
+| Azure Policy DR audit | Flagged (exemption required) | Passes |
 | Incremental ongoing cost | None beyond GRS storage (restore charges on DR event only) | Higher (replication compute + storage) |
 
 If your organization's Contingency Plan requires sub-hour RPO/RTO for personal desktop VMs, or if your ISSO/AO will not accept a policy exemption, ASR support would need to be added to this solution. For the majority of government AVD deployments where user data is cloud-synced (OneDrive KFM, SharePoint), Azure Backup + GRS + CRR with a documented policy exemption is the appropriate and cost-effective choice.
