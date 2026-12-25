@@ -1223,7 +1223,7 @@ The deployment utilizes the Cloud Adoption Framework naming conventions and orga
 
 - Persona Identifier (***identifier***): This parameter is used to uniquely identify the persona of the host pool(s). Each persona, or each group of users with distinct business functions and technical requirements, would require a specific host-pool configuration and thus we use the persona term to identify the host pool. For more information about personas see [User Personas | AVD Cloud Adoption Framework](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/scenarios/azure-virtual-desktop/migrate-assess#user-personas).
 
-- Host Pool Index (***index***): This *optional* parameter is used when we must shard the unique persona across multiple host pools. For more information, see [Sharding Pattern](https://docs.microsoft.com/en-us/azure/architecture/patterns/sharding).
+- Host Pool Index (***index***): Deprecated and ignored. To run several host pools for one persona, include the number in the identifier, for example `hr01` and `hr02`.
 
 - Naming Convention (`namingConvention`): An optional object parameter that controls how every resource in the deployment is named. The default value produces CAF-aligned names (`resourceType-avd-purpose-location`). The `purpose` component is a FederalAVD addition with no direct CAF equivalent — it disambiguates resources of the same type within a deployment. When customized, the engine assembles names from an ordered array of components (resourceType, purpose, location, workload, environment, freeform1, freeform2). See the **[Naming Convention guide](naming-convention.md)** for the full parameter schema, examples, and cross-solution alignment.
 
@@ -1289,106 +1289,28 @@ add-ons. The generic API covers all 36 convention-named abbreviation types and
 uses six-character hashes for globally named types and no hash for scope-local
 types. VM resource names are distinct from Windows computer names.
 
-The diagram below highlights how the resource groups are created based on the parameters.
+![What gets created where: default resource-group names for identifier hr in USGov Virginia](images/resource-groups-where.png)
 
-```mermaid
-graph TB
-    subgraph Tenant["Azure Tenant"]
-        
-        subgraph Region1["USGovVirginia<br/>"]
-            direction TB
-            MON1[Monitoring<br/>rg-avd-monitoring-va<br/>Log Analytics, DCR, DCE]
-            OPS1[Operations<br/>rg-avd-operations-va<br/>Secrets KV, Encryption KV, Recovery Services Vault]
-            CP1[Control Plane<br/>rg-avd-control-plane-va<br/>Workspace, App Groups, Host Pools]
-            
-            subgraph HP1["Host Pool 1 (Identifier: hr, Index: 01)"]
-                direction LR
-                HOSTS1[Hosts<br/>rg-hr-01-hosts-va<br/>VMs, Disk Encryption Set]
-                STORAGE1[Storage<br/>rg-hr-01-storage-va<br/>Storage Accounts, NetApp, Encryption UAI]
-            end
-            
-            subgraph HP2["Host Pool 2 (Identifier: hr, Index: 02)"]
-                direction LR
-                HOSTS2[Hosts<br/>rg-hr-02-hosts-va<br/>VMs, Disk Encryption Set]
-                STORAGE2[Storage<br/>rg-hr-02-storage-va<br/>Storage Accounts, NetApp, Encryption UAI]
-            end
-            
-            HP1 -.located in.-> CP1
-            HP2 -.located in.-> CP1
-            CP1 -.diagnostics.-> MON1
-            HOSTS1 -.logs and performance data.-> MON1
-            HOSTS2 -.logs and performance data.-> MON1
-            OPS1 -.encryption keys.-> HOSTS1
-            OPS1 -.encryption keys.-> HOSTS2
-            OPS1 -.encryption keys.-> STORAGE1
-            OPS1 -.encryption keys.-> STORAGE2
-            STORAGE1 -.diagnostics.-> MON1
-            STORAGE2 -.diagnostics.-> MON1
-        end
-        
-        subgraph Region2["USGovTexas<br/>"]
-            direction TB
-            MON2[Monitoring<br/>rg-avd-monitoring-tx<br/>Log Analytics, DCR, DCE]
-            OPS2[Operations<br/>rg-avd-operations-tx<br/>Secrets KV, Encryption KV, Recovery Services Vault]
-            CP2[Control Plane<br/>rg-avd-control-plane-tx<br/>Workspace, App Groups, Host Pools]
-            
-            subgraph HP3["Host Pool 3 (Identifier: finance, Index: 01)"]
-                direction LR
-                HOSTS3[Hosts<br/>rg-finance-01-hosts-tx<br/>VMs, Disk Encryption Set]
-                STORAGE3[Storage<br/>rg-finance-01-storage-tx<br/>Storage Accounts, NetApp, Encryption UAI]
-            end
-            
-            HP3 -.located in.-> CP2
-            CP2 -.diagnostics.-> MON2
-            HOSTS3 -.logs and performance data.-> MON2
-            OPS2 -.encryption keys.-> HOSTS3
-            OPS2 -.encryption keys.-> STORAGE3
-            STORAGE3 -.diagnostics.-> MON2
-        end
-    end
-    
-    %% Define styles for different resource group types
-    classDef globalFeed fill:#4fc3f7,stroke:#0288d1,stroke-width:3px,color:#000
-    classDef monitoring fill:#ffb74d,stroke:#f57c00,stroke-width:3px,color:#000
-    classDef operations fill:#ba68c8,stroke:#7b1fa2,stroke-width:3px,color:#fff
-    classDef controlPlane fill:#81c784,stroke:#388e3c,stroke-width:3px,color:#000
-    classDef hosts fill:#e57373,stroke:#c62828,stroke-width:3px,color:#000
-    classDef storage fill:#aed581,stroke:#689f38,stroke-width:3px,color:#000
-    classDef hostPool fill:#64b5f6,stroke:#1976d2,stroke-width:3px,color:#000
-    classDef region fill:#e0e0e0,stroke:#616161,stroke-width:3px,color:#000
-    classDef tenant fill:#f5f5f5,stroke:#424242,stroke-width:4px,color:#000
-    
-    %% Apply styles to nodes
-    class GF globalFeed
-    class MON1,MON2 monitoring
-    class OPS1,OPS2 operations
-    class CP1,CP2 controlPlane
-    class HOSTS1,HOSTS2,HOSTS3 hosts
-    class STORAGE1,STORAGE2,STORAGE3 storage
-    class HP1,HP2,HP3 hostPool
-    class Region1,Region2 region
-    class Tenant tenant
-    
-    %% Style connectors - make them darker and more visible
-    linkStyle default stroke:#333,stroke-width:2px,color:#000
-```
-
-The diagram illustrates the following resource group distribution. In the table below, the example names are utilizing the following parameter values:
+The table below lists what each group holds and when it is created. Example names assume these values:
 
 - **identifier**: 'hr'
-- **index**: '01', '02'
-- locationVirtualMachines (determined by **virtualMachineSubnetResourceId** location): 'USGovVirginia'
-- **locationControlPlane**: 'USGovVirginia'
+- **virtualMachinesLocation**: 'USGovVirginia' (must match the region of the session-host subnet)
+- **controlPlaneLocation**: 'USGovVirginia'
 - **namingConvention**: *(default — CAF convention)*
 
 | Purpose | Resources | Example Name | Notes |
 | ------- | :-------: | ------------ | ----- |
-| Global Feed | global feed workspace | rg-avd-global-feed | One per Tenant |
-| Monitoring | Log Analytics Workspace<br>AVD Insights Data Collection Rule<br>Data Collection Endpoint | rg-avd-monitoring-va | One per region |
-| Operations | Combined Premium Key Vault for credentials and encryption<br>Recovery Services Vault (Azure Files backup, pooled host pools) | rg-avd-operations-va | One per region. AVD Shared Services and standard or automated host pools create or reuse the shared vault through common orchestration. The FSLogix Storage add-on can adopt it for CMK. Consuming deployments register profile shares with the shared backup policy; Office shares are excluded. VM Recovery Services vaults for personal host pools remain per-host-pool resources in the Hosts resource group. |
-| Control Plane | feed workspace<br>application groups<br>hostpools<br>scaling plans | rg-avd-control-plane-va | One per region |
-| Hosts | virtual machines<br>disk encryption set<br>Recovery Services Vault (VM backup, personal host pools only) | rg-hr-01-hosts-va<br>rg-hr-02-hosts-va | One per identifier or per index (if specified). Disk Encryption Set is created here when CMK is used for VM disks. Recovery Services Vault for VM backup is deployed here when `recoveryServices = true` on a personal host pool — one vault per host pool, not shared. |
-| Storage | NetApp Storage Accounts<br>Storage Account(s)<br>function app<br>storage encryption UAI | rg-hr-01-storage-va<br>rg-hr-02-storage-va | One per identifier or per index (if specified). Storage encryption User-Assigned Identity is created here when CMK is used for FSLogix storage. |
+| Global Feed | global feed workspace | rg-avd-global-feed | Created only when a deployment creates the global-feed workspace: Shared Services with `manageGlobalAvdWorkspace` on and `globalAvdWorkspaceMode` set to `Create`, or a host pool with `avdPrivateLinkPrivateRoutes` set to `All` and no `existingGlobalFeedResourceId`. Update mode reuses the existing workspace's resource group. |
+| Monitoring | Log Analytics Workspace<br>AVD Insights Data Collection Rule<br>Data Collection Endpoint | rg-avd-monitoring-va | One per session-host region. Created when monitoring is enabled and no existing workspace is supplied. |
+| Operations | Combined Premium Key Vault for credentials and encryption<br>Recovery Services Vault (Azure Files backup, pooled host pools) | rg-avd-operations-va | One per session-host region; created only when a new Key Vault or Azure Files backup vault is needed. AVD Shared Services and standard or automated host pools create or reuse the shared vault through common orchestration. The FSLogix Storage add-on can adopt it for CMK. Consuming deployments register profile shares with the shared backup policy; Office shares are excluded. VM Recovery Services vaults for personal host pools remain per-host-pool resources in the Hosts resource group. |
+| Control Plane | feed workspace<br>application groups<br>hostpools<br>scaling plans | rg-avd-control-plane-va | One per control-plane region. |
+| Hosts | virtual machines<br>disk encryption set<br>Recovery Services Vault (VM backup, personal host pools only) | rg-avd-hr-hosts-va | One per identifier. Disk Encryption Set is created here when CMK is used for VM disks. Recovery Services Vault for VM backup is deployed here when `recoveryServices = true` on a personal host pool — one vault per host pool, not shared. |
+| Storage | NetApp Storage Accounts<br>Storage Account(s)<br>storage encryption UAI | rg-avd-hr-storage-va | One per identifier; created only when FSLogix storage is deployed. Storage encryption User-Assigned Identity is created here when CMK is used for FSLogix storage. |
+| Deployment | temporary deployment VM | rg-avd-hr-deployment-va | One per identifier; created only when the deployment needs a helper VM. The deployment deletes this group at the end of its run. |
+| Image Management | Compute Gallery<br>artifact and build-log storage<br>managed identities | rg-avd-image-management-va | Created by Image Management. |
+| Image Builds | image build VMs | rg-avd-image-builds-va | Created by Image Management by default. Image Build uses it when you pass its ID; otherwise each build creates a timestamped group. |
+
+Shared Services can instead put Operations, Monitoring and a new AVD workspace into one existing resource group you name (`consolidatedResourceGroupName`); the global feed stays in its own group.
 
 Standard and automated production host pools use the same regional Control Plane resource group
 for all personas that share the control-plane subscription and naming convention. The persona
