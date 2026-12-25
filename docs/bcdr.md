@@ -14,7 +14,7 @@ FederalAVD includes purpose-built support for multi-region disaster recovery and
 
 This picture covers pooled host pools. For personal host pools, see [Personal Host Pool VM Backup](#personal-host-pool-vm-backup).
 
-The example assumes OneDrive Known Folder Move is configured and synced, and every image build targets the standby gallery with replication completed before an outage.
+The picture assumes OneDrive Known Folder Move is configured and synced, and every image build targets the standby gallery with replication completed before an outage.
 
 If the primary region fails:
 
@@ -285,10 +285,10 @@ When deploying the secondary host pool, pass the primary workspace resource ID a
 }
 ```
 
-> **Important:** Without `existingFeedWorkspaceResourceId`, the deployment uses create mode for its computed workspace name. If that name and scope match an existing workspace, its application-group references can be replaced with an empty list before the new app group is added. Supply the existing workspace ID to preserve and append its references.
+> **Important:** When adding a host pool to an existing workspace, always set `existingFeedWorkspaceResourceId`. Without it, the deployment creates the workspace by name. If a workspace with that name already exists in the same subscription and resource group, its existing app groups can be removed from the feed.
 
 **Option B — Independent workspaces per region:**  
-Deploy the secondary region with its own workspace (`existingFeedWorkspaceResourceId = ''`) and a distinct computed workspace name or scope. Users are routed to the correct workspace via conditional access, identity provider, or manual workspace assignment. This provides full workspace-level isolation between regions.
+Deploy the secondary region with its own workspace: leave `existingFeedWorkspaceResourceId` empty and make sure the workspace name differs from the primary's (see the note above). Users are routed to the correct workspace via conditional access, identity provider, or manual workspace assignment. This provides full workspace-level isolation between regions.
 
 ### Standby Mode Options
 
@@ -357,7 +357,7 @@ New-AzResourceGroupDeployment `
   -TemplateParameterFile '.\customer\parameters\<session-host-parameters>.json'
 ```
 
-Alternatively, trigger a **Session Host Replacer** run in the secondary region if it was pre-configured there with a positive `targetSessionHostCount` and the secondary gallery image. The default target of `0` detects the existing host count, so it does not establish a positive target for an empty pool.
+Alternatively, if Session Host Replacer was set up in the secondary region with the secondary gallery image and a `targetSessionHostCount` above `0`, trigger a run. The default `0` keeps the current host count, which is zero in an empty pool.
 
 #### Step 4 — Verify user routing
 
@@ -394,8 +394,8 @@ param existingVmBackupVaultResourceId string = '' // omit to create a new vault
 
 For personal host pools:
 
-- For a newly created vault, `recoveryServicesVaultStorageRedundancy = 'GeoRedundant'` enables Cross-Region Restore (CRR) automatically; no separate CRR parameter is needed. This allows VM recovery in the paired region if the primary region is unavailable. If reusing an existing vault, verify its redundancy and CRR configuration with its owner; this deployment does not configure them. GRS storage costs roughly 2× LRS regardless of whether CRR is on or off; without CRR the geo-redundant copy is passive data durability with no recovery capability, so enabling CRR with GRS is always the right choice. The only additional cost for CRR is the restore operation itself, which occurs only during an actual DR event. In environments aligned to [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) CP-6 (Alternate Storage Site) and CP-7 (Alternate Processing Site), GRS is the recommended configuration — backup data physically resides at an alternate facility and can be restored there within an acceptable RTO.
-- `ZoneRedundant` protects backup data against a zone-level failure within the region. Satisfies NIST CP-9 zone-resilience expectations when cross-region restore is not required.
+- For a newly created vault, `recoveryServicesVaultStorageRedundancy = 'GeoRedundant'` enables Cross-Region Restore (CRR) automatically; no separate CRR parameter is needed. This allows VM recovery in the paired region if the primary region is unavailable. If reusing an existing vault, verify its redundancy and CRR configuration with its owner; this deployment does not configure them. In environments aligned to [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) CP-6 (Alternate Storage Site) and CP-7 (Alternate Processing Site), GRS is the recommended configuration — backup data physically resides at an alternate facility and can be restored there within an acceptable RTO.
+- `ZoneRedundant` protects backup data against a zone-level failure within the region. Use it when cross-region restore is not required.
 - `LocallyRedundant` is the default and is appropriate when cross-region recovery of backup data is not a requirement and the host pool is already zone-redundant.
 
 ### Performing a Cross-Region Restore
@@ -414,19 +414,29 @@ For the full procedure including CLI and PowerShell options, see [Restore Azure 
 
 Customer-managed key (CMK) encryption is supported for the vault via `keyManagementRecoveryServicesVault`. The vault always uses its system-assigned identity for CMK access — this avoids an extra user-assigned identity resource and is also required by Azure when the vault has a private endpoint. CMK and private endpoints can be enabled simultaneously — Azure Backup accesses the encryption Key Vault via the `AzureServices` trusted service bypass even when public network access on the Key Vault is disabled.
 
-> **Pooled host pools — FSLogix Azure Files snapshot backup:** Deploy AVD Shared Services with
-> `deployFSLogixBackupVault = true` to create the regional vault and policy in the shared operations
-> resource group. Pass `fslogixBackupVaultResourceId` to `existingFilesBackupVaultResourceId` and
-> `fslogixBackupPolicyName` to `existingFilesBackupPolicyName` on every standard or automated pooled
-> host pool. The host pool then registers its newly deployed Azure Files shares without modifying
-> shared policy settings. Standard and automated host pools can create a shared vault when none
-> is supplied. The vault must be in the storage/session-host region, even when the AVD control
-> plane is elsewhere; deploy Shared Services in that region when creating the vault separately.
-> Host-pool-created Files vaults use that region's shared operations resource group and naming.
->
-> **Why CMK is not applied to this vault (SC-28 rationale):** Azure Files snapshots are stored in the storage account itself — no user data, CUI, or profile content is transmitted to or stored in the vault. This vault holds only backup scheduling metadata (policy assignments, protection container registrations, job history). SC-28 (Protection of Information at Rest) is satisfied for actual FSLogix profile data by the storage account's own encryption, controlled by `keyManagementStorage`. Applying CMK to this metadata-only vault would provide no incremental SC-28 protection for user data and is therefore not implemented. **SSP language:** *"The shared Azure Recovery Services vault used for FSLogix Azure Files snapshot scheduling contains no user data or CUI. Snapshot data at rest is protected by the storage account encryption key (`keyManagementStorage`), satisfying SC-28 at the data-bearing resource. CMK on the scheduling vault is not required and provides no additional protection."*
->
-> Vault storage redundancy is hardcoded to `LocallyRedundant` (snapshot data stays in the storage account regardless). The `backupRetentionDays` parameter controls snapshot retention, with a maximum of 200 days for the current snapshot-tier Azure Files policy. Soft-delete retention for FSLogix file shares is controlled separately by `fslogixSoftDeleteRetentionDays` (default: 14 days). Snapshot retention does not extend the soft-delete window for recovering an accidentally deleted share. For cross-region profile resilience on pooled host pools, see [Profile Strategy for Cross-Region Deployments](#profile-strategy-for-cross-region-deployments).
+For pooled host pool backups, see [FSLogix Share Backup](#fslogix-share-backup-pooled-host-pools).
+
+## FSLogix Share Backup (Pooled Host Pools)
+
+This applies to Azure Files storage deployed by the host pool (`deployFSLogixStorage = true`).
+
+- Standard pools: `recoveryServices = true`.
+- Automated pools: `enableFSLogixBackup = true` or `existingFilesBackupVaultResourceId`.
+- Shared Services can create the vault with `deployFSLogixBackupVault = true`; pass `existingFilesBackupVaultResourceId` and `existingFilesBackupPolicyName` to the host pool.
+
+**Pooled host pools — FSLogix Azure Files snapshot backup:** Deploy AVD Shared Services with
+`deployFSLogixBackupVault = true` to create the regional vault and policy in the shared operations
+resource group. Pass `fslogixBackupVaultResourceId` to `existingFilesBackupVaultResourceId` and
+`fslogixBackupPolicyName` to `existingFilesBackupPolicyName` on every standard or automated pooled
+host pool. The host pool then registers its newly deployed Azure Files shares without modifying
+shared policy settings. Standard and automated host pools can create a shared vault when none
+is supplied. The vault must be in the storage/session-host region, even when the AVD control
+plane is elsewhere; deploy Shared Services in that region when creating the vault separately.
+Host-pool-created Files vaults use that region's shared operations resource group and naming.
+
+**Why CMK is not applied to this vault (SC-28 rationale):** Azure Files snapshots are stored in the storage account itself — no user data, CUI, or profile content is transmitted to or stored in the vault. This vault holds only backup scheduling metadata (policy assignments, protection container registrations, job history). For actual FSLogix profile data, use the storage account's own encryption, controlled by `keyManagementStorage`, as evidence for SC-28 (Protection of Information at Rest). Applying CMK to this metadata-only vault would provide no incremental SC-28 protection for user data and is therefore not implemented. **SSP language:** *"The shared Azure Recovery Services vault used for FSLogix Azure Files snapshot scheduling contains no user data or CUI. Snapshot data at rest is protected by the storage account encryption key (`keyManagementStorage`), satisfying SC-28 at the data-bearing resource. CMK on the scheduling vault is not required and provides no additional protection."*
+
+Vault storage redundancy is hardcoded to `LocallyRedundant` (snapshot data stays in the storage account regardless). The `backupRetentionDays` parameter controls snapshot retention, with a maximum of 200 days for the current snapshot-tier Azure Files policy. Soft-delete retention for FSLogix file shares is controlled separately by `fslogixSoftDeleteRetentionDays` (default: 14 days). Snapshot retention does not extend the soft-delete window for recovering an accidentally deleted share. For cross-region profile resilience on pooled host pools, see [Profile Strategy for Cross-Region Deployments](#profile-strategy-for-cross-region-deployments).
 
 ---
 
@@ -473,7 +483,7 @@ See [Session Host Replacer documentation](session-host-replacer.md) for configur
 | **Cold standby host pool** | Hours | Depends on profile strategy | Deploy session hosts from pre-replicated image | Secondary host pool infra deployed; no VMs |
 | **Azure Backup — personal VMs (LRS/ZRS)** | Hours | Last backup point | Manual restore in Azure portal | `recoveryServices = true` |
 | **Azure Backup — personal VMs (GRS + CRR)** | Hours | Last backup point | Manual cross-region restore in Azure portal | `recoveryServices = true`; a new vault uses `recoveryServicesVaultStorageRedundancy = 'GeoRedundant'` and enables CRR automatically; verify CRR on a reused vault |
-| **FSLogix share backup (pooled)** | Hours | Last backup point | Manual restore | `deployFSLogixStorage = true` with Azure Files; standard pool `recoveryServices = true`, or automated pool `enableFSLogixBackup = true` or `existingFilesBackupVaultResourceId`; Shared Services can create the vault with `deployFSLogixBackupVault = true`, then pass `existingFilesBackupVaultResourceId` and `existingFilesBackupPolicyName` to the pool |
+| **FSLogix share backup (pooled)** | Hours | Last backup point | Manual restore | Azure Files deployed by the host pool, plus a backup vault. See [FSLogix Share Backup](#fslogix-share-backup-pooled-host-pools). |
 | **Session Host Replacer rollback** | Minutes | N/A | Power on retained hosts | `replacementMode = 'SideBySide'`, `enableShutdownRetention = true`; within `shutdownRetentionDays` |
 
 ---
@@ -525,7 +535,7 @@ For most AVD personal desktop deployments, Azure Backup with GRS + CRR provides 
 | RPO | Hours (last backup point) | Minutes (continuous replication) |
 | RTO | Hours (restore + reconfigure) | Minutes to hours (failover) |
 | VM state on recovery | Point-in-time snapshot | Near-current replica |
-| CP-7 satisfaction | ✅ if CP documents hours-RPO acceptable | ✅ for tight RPO/RTO requirements |
+| CP-7 planning | Use when the contingency plan accepts an RPO of hours | Consider for tighter RPO/RTO requirements |
 | Azure policy compliant | ❌ (exemption required) | ✅ |
 | Incremental ongoing cost | None beyond GRS storage (restore charges on DR event only) | Higher (replication compute + storage) |
 
