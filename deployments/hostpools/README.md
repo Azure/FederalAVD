@@ -826,7 +826,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `controlPlaneLocation` | Optional. Azure location for AVD control-plane resources. Defaults to the subscription deployment location. |
 | `controlPlaneSubscriptionId` | Optional. The subscription Id where the AVD Control Plane resources are deployed. If not provided, the deployment subscription will be used. |
 | `customImageLicenseType` | Conditional. License type applied to session hosts when using a custom/gallery image (customImageResourceId). Ignored for marketplace images, where license type is determined automatically from the image publisher. |
-| `customImageResourceId` | Required. The resource ID for the Compute Gallery Image Version. Do not set this value if using a marketplace image. |
+| `customImageResourceId` | Conditional. Compute Gallery image definition ID (uses its latest version) or image version ID (pins that version). Do not set this value if using a marketplace image. |
 | `dedicatedHostGroupResourceId` | Optional. The resource Id of the Dedicated Host Group on to which the Virtual Machines are to be deployed. The Dedicated Host Group must support Automatic Host Assignment for this value to be used. |
 | `deployPrivateEndpoints` | Optional. Deploy private endpoints for newly created PaaS resources. Independent of AVD Private Link. The Portal Private scenario enables this and disables public access. |
 | `deployKeyVault` | Optional. Request one Premium vault for credentials and new CMKs. Existing role IDs remain independent and take precedence. |

@@ -313,8 +313,7 @@ These values are typically pre-populated in the image build parameter files afte
 ### Notes
 
 - `Invoke-ImageBuilds.ps1` runs all prefixes **in parallel** as Azure deployment jobs and waits for all to complete.
-- The `imageDefinitionId` output points at the gallery image definition. For the host pool, pass the **latest version** resource ID or use the `/versions/latest` alias:  
-  `<imageDefinitionId>/versions/latest`
+- The `imageDefinitionId` output points at the gallery image definition. Pass it directly to host-pool `customImageResourceId` to follow its latest version. To pin a version, append `/versions/<version>`, for example `<imageDefinitionId>/versions/1.0.0`.
 - Build time is typically 45–90 minutes. Factor this into pipeline timeouts.
 - **Temporary RG path:** If `imageBuildResourceGroupId` is empty in your parameter file, each build creates a new uniquely-named temporary resource group and **deletes the entire resource group on completion**. Do not query or reference the build resource group after the deployment finishes — it will not exist. This path requires no pre-staging with imageManagement and no UAI unless storage features are enabled.
 - **Existing RG path:** If `imageBuildResourceGroupId` is set, imageBuild deploys VMs into that resource group and deletes only the VMs on completion. The resource group persists and can be inspected after the build.
@@ -335,7 +334,7 @@ entry template only for a disposable evaluation that ends in teardown.
 
 ```text
 Inputs from Step 4:
-  imageDefinitionId + /versions/latest  →  hostpool parameter: customImageResourceId
+  imageDefinitionId  →  hostpool parameter: customImageResourceId
 
 Inputs from Step 1:
   keyVaultResourceId  ->  standard hostpool: existingCredentialsKeyVaultResourceId (when pre-provisioned)
@@ -381,7 +380,7 @@ accepted. Republish the session-host Template Spec and update SHR together; see 
 - Use `existingFeedWorkspaceResourceId`, `existingLogAnalyticsWorkspaceResourceId`, `existingAVDInsightsDataCollectionRuleResourceId`, and `existingDataCollectionEndpointResourceId` to adopt enterprise Shared Services resources. Use `existingVmBackupVaultResourceId` (personal host pools) or `existingFilesBackupVaultResourceId` (pooled host pools) to reuse existing Recovery Services vaults, and `existingEncryptionKeyVaultResourceId` to reference a pre-deployed encryption Key Vault.
 - Existing workspace public access and feed/global Private Link are managed only when explicitly selected through the orchestrator's Shared Services inputs. Otherwise those properties are preserved.
 - Serialize host-pool deployments that register application groups to the same workspace. Each orchestrator appends to the current reference list with a read-modify-write update, so parallel deployments can overwrite one another.
-- For repeatable redeployments (e.g., after a new image build), keep your parameter file stable and just update `customImageResourceId` to the new image version.
+- For repeatable redeployments, a definition ID can remain stable and use the latest version automatically. Update `customImageResourceId` only to switch definitions or pin a different version.
 
 ---
 
@@ -431,7 +430,7 @@ $galleryId = $imgMgmt.Outputs.computeGalleryResourceId.Value
 
 ## Suggested Parameter File Strategy
 
-Keep one parameter file per component per environment. Update only the fields that change between runs (typically `customImageResourceId` after a new build):
+Keep one parameter file per component per environment. Update only the fields that change between runs; a definition ID can remain unchanged as new versions are published:
 
 ```text
 customer/
@@ -447,7 +446,7 @@ customer/
       win11-m365.imageBuild.parameters.json ← per image definition variant
 
     hostpools/
-      prod-finance.hostpool.parameters.json ← update customImageResourceId after each build
+      prod-finance.hostpool.parameters.json ← definition ID follows latest; pin a version when needed
       prod-general.hostpool.parameters.json
 ```
 

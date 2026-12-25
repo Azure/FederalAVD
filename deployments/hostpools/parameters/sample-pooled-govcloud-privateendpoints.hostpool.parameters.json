@@ -86,7 +86,7 @@
 
         // ── Source Image (Custom Gallery — built by imageBuild template) ────────
         "customImageResourceId": {
-            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-usgva/providers/Microsoft.Compute/galleries/gal_avd_image_management_usgva/images/win11-24h2-avd-gcch/versions/latest"
+            "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-avd-image-management-usgva/providers/Microsoft.Compute/galleries/gal_avd_image_management_usgva/images/win11-24h2-avd-gcch"
         },
 
         // ── FSLogix Profile Storage ────────────────────────────────────────────

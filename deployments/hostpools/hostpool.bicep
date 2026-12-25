@@ -399,7 +399,7 @@ param imagePublisher string = 'MicrosoftWindowsDesktop'
 @description('SKU for the virtual machine image')
 param imageSku string = 'win11-25h2-avd-m365'
 
-@description('Compute Gallery image-version ID; use instead of marketplace image inputs.')
+@description('Compute Gallery image definition ID (deploys its latest version) or image version ID (pins that version). Use instead of the marketplace image inputs.')
 param customImageResourceId string = ''
 
 @description('License type for custom/gallery images; ignored for marketplace images.')

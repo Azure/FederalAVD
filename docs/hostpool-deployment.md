@@ -66,7 +66,7 @@ In the Portal form, choose **Session Host Join Type** under **Session Hosts > Vi
 
 ### Image
 
-Choose a region-available marketplace image or an existing Azure Compute Gallery image version.
+Choose a region-available marketplace image or an existing Azure Compute Gallery image definition or version.
 A nonempty `customImageResourceId` selects a gallery image instead of marketplace inputs. To build
 your own image, deploy Image Management, upload the required artifacts, and run Image Build first;
 Image Management can also host runtime customization artifacts without an image build.
@@ -81,7 +81,7 @@ If you build a custom image, select the [VDI optimization profile](image-build.m
 | Parameter | Use |
 | --- | --- |
 | `imagePublisher`, `imageOffer`, `imageSku` | Marketplace image, for example `MicrosoftWindowsDesktop`, `office-365`, `win11-25h2-avd-m365` |
-| `customImageResourceId` | Compute Gallery image-version resource ID |
+| `customImageResourceId` | Compute Gallery image definition ID (uses its latest version) or image-version ID (pins that version) |
 | `customImageLicenseType` | `Windows_Client` or `Windows_Server` for a gallery image |
 
 ### FSLogix storage

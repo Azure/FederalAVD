@@ -229,7 +229,7 @@ The template automatically derives the secondary region name from the gallery re
 ```json
 {
   "customImageResourceId": {
-    "value": "<secondaryGalleryId>/images/<imageDefinitionName>/versions/latest"
+    "value": "<secondaryGalleryId>/images/<imageDefinitionName>"
   }
 }
 ```
