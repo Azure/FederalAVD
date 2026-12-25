@@ -171,7 +171,7 @@ including disconnected hosts.
 
 ### Use the image in a host pool
 
-Set host-pool `customImageResourceId` to a Compute Gallery image-version ID. Repository parameter examples use `/versions/latest` or an explicit version such as `/versions/1.0.0`:
+Set host-pool `customImageResourceId` to a Compute Gallery image definition ID to use its latest version, or to an image-version ID to select a specific version. Repository parameter examples use `/versions/latest` or an explicit version such as `/versions/1.0.0`:
 
 ```json
 {
@@ -185,7 +185,7 @@ Set host-pool `customImageResourceId` to a Compute Gallery image-version ID. Rep
 }
 ```
 
-Supported values are `/versions/latest` or a specific image-version ID such as `/versions/1.0.0`.
+Use a Compute Gallery image definition ID to follow latest, or an image-version ID such as `/versions/latest` or `/versions/1.0.0`.
 
 ### Monitoring image builds
 

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "4985239676240572929"
+      "templateHash": "11511382568398397964"
     }
   },
   "definitions": {
@@ -2690,7 +2690,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Compute Gallery image-version ID; use instead of marketplace image inputs."
+        "description": "Compute Gallery image definition ID (deploys its latest version) or image version ID (pins that version). Use instead of the marketplace image inputs."
       }
     },
     "customImageLicenseType": {
