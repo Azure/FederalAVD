@@ -385,11 +385,15 @@ Pass the appropriate `existingCredentialsKeyVaultResourceId` and
 `existingEncryptionKeyVaultResourceId` to later consumers.
 
 Control-plane Owner or Contributor roles do not grant Blob or Key Vault data access. Artifact upload
-requires **Storage Blob Data Contributor** on the artifacts account. For standard disk or storage
-CMK, the deploying identity needs **Key Vault Crypto Officer** on the encryption vault, including
-when the deployment creates it. For confidential VM disk CMK with `CustomerManagedHSM`, the
+requires **Storage Blob Data Contributor** on the artifacts account. For disk or FSLogix storage CMK,
+the deployment creates the key through Azure Resource Manager and assigns **Key Vault Crypto Service Encryption User** on that key to the disk encryption set or storage encryption identity. The deployer needs no Key Vault data-plane role to deploy, but must be able to create role assignments (Owner, or Contributor + User Access Administrator).
+For confidential VM disk CMK with `CustomerManagedHSM`, the
 deployment VM's user-assigned identity receives Crypto Officer; the deployer needs permission to
-assign that role. See [CMK troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
+assign that role.
+
+After deployment, administrators need Key Vault data-plane roles to view or manage vault contents; Owner or Contributor shows the vault but not its keys or secrets. Assign the least role each task needs, preferably to an administrator group at vault scope: **Key Vault Reader** to list keys and secrets without reading their values, **Key Vault Crypto Officer** to manage keys or change the rotation policy, **Key Vault Secrets Officer** to update stored credentials, or **Key Vault Administrator** for all vault data. Keys rotate automatically `keyExpirationInDays - 7` days after creation (default 173). Each rotated version expires `keyExpirationInDays` after it is created (default 180); the first version has no expiration date. With the form's default private connectivity, public network access to the vault is disabled, so administrators reach it only through its private endpoint: from a network connected to the VNet that resolves the vault's private DNS name. IP allowlists apply only when public access is enabled with restrictions.
+
+See [CMK troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
 and [custom roles](custom-roles.md).
 
 ### Backup verification

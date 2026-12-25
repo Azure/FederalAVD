@@ -744,6 +744,8 @@ Key Vault operates a **data-plane permission model separate from Azure RBAC cont
 
 ### Solution
 
+For the standard host pool's disk and FSLogix storage CMK, the deployer does not need this role: the deployment creates those keys through Azure Resource Manager and assigns **Key Vault Crypto Service Encryption User** on each key to the identity that encrypts. For `wrapKey` or `unwrapKey` errors, first confirm that the disk encryption set or storage encryption identity has that role on the key, or on the vault or a higher scope it inherits from. Confidential VM disk CMK creates its key through Run Command, and the deployment VM's identity receives **Key Vault Crypto Officer**. Assign **Key Vault Crypto Officer** to the deploying identity only when it creates or manages keys through the Key Vault data plane.
+
 Add the **`Key Vault Crypto Officer`** role to the deploying identity (or the managed identity performing encryption) scoped to the encryption Key Vault:
 
 ```powershell
