@@ -883,9 +883,9 @@ Configure FSLogix to use storage accounts in multiple Azure regions, providing g
 
 **Implementation Approach:**
 
-1. **Deploy Region 2 storage first**: Deploy the Region 2 host pool with `fslogixContainerType = 'CloudCacheProfileContainer'` or `'CloudCacheProfileOfficeContainer'`, `deployFSLogixStorage = true`, and no remote account parameter. Use the deployment output `fslogixLocalProfileStorageAccountResourceIds` as the Region 1 remote account.
-2. **Deploy Region 1 with both locations**: Set `deployFSLogixStorage = true` and pass Region 2's local Profile account resource ID through `fslogixExistingRemoteProfileStorageAccountResourceIds`. Region 1 creates its local account and configures local-first `CCDLocations` followed by Region 2.
-3. **Update Region 2 with the Region 1 account**: Redeploy Region 2 against its existing storage by setting `deployFSLogixStorage = false`, passing Region 2's account through `fslogixExistingLocalProfileStorageAccountResourceIds`, and passing Region 1's account through `fslogixExistingRemoteProfileStorageAccountResourceIds`.
+1. **Create both regions' storage**: Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) in each region with the host pools' identity solution and container type. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` in both regions and host pools. Both deployments create the same Profile share name, and the same Office share name when enabled. Record each `profileStorageAccountResourceIds` output.
+2. **Deploy each host pool**: Set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`. Pass that region's Profile account output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. No host pool redeployment is needed.
+3. **Pair Office accounts when enabled**: For `CloudCacheProfileOfficeContainer`, also pass each add-on's `officeStorageAccountResourceIds` output to the matching `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, in the same shard order as the Profile accounts.
 4. **Verify network and failover**: Ensure both regions have SMB reachability and test the full profile failover from the surviving host pool.
 
 **Example Multi-Region Deployment:**
@@ -898,11 +898,14 @@ availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
 fslogixStorageService = 'AzureFiles'
-fslogixProfileStorageTier = 'Premium'
-fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference secondary region storage
-  '<remote-profile-storage-account-resource-id>'
+deployFSLogixStorage = false
+fslogixConfigureSessionHosts = true
+fslogixExistingLocalProfileStorageAccountResourceIds = [ // Region 1 add-on Profile output
+  '<region-1-profile-storage-account-resource-id>'
 ]
-deployFSLogixStorage = true                                   // Deploy storage in primary region
+fslogixExistingRemoteProfileStorageAccountResourceIds = [ // Region 2 add-on Profile output
+  '<region-2-profile-storage-account-resource-id>'
+]
 controlPlaneLocation = 'usgovvirginia'
 ```
 
@@ -914,10 +917,13 @@ availability = 'availabilityZones'
 availabilityZones = ['1', '2', '3']
 fslogixContainerType = 'CloudCacheProfileContainer'
 fslogixStorageService = 'AzureFiles'
-fslogixProfileStorageTier = 'Premium'
-deployFSLogixStorage = true                                   // Deploy storage in secondary region
-fslogixExistingRemoteProfileStorageAccountResourceIds = [           // Reference primary region storage
-  '<remote-profile-storage-account-resource-id>'
+deployFSLogixStorage = false
+fslogixConfigureSessionHosts = true
+fslogixExistingLocalProfileStorageAccountResourceIds = [ // Region 2 add-on Profile output
+  '<region-2-profile-storage-account-resource-id>'
+]
+fslogixExistingRemoteProfileStorageAccountResourceIds = [ // Region 1 add-on Profile output
+  '<region-1-profile-storage-account-resource-id>'
 ]
 controlPlaneLocation = 'usgovvirginia'
 ```

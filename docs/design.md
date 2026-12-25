@@ -272,8 +272,6 @@ regions therefore use two providers per group. These rules follow Microsoft's de
 and [Cloud Cache locations](https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings?tabs=ccd#ccdlocations).
 Expected logging or sign-out effects when access to a provider is denied need a lab test.
 
-The Cloud Cache guard is derived, not based on `fslogixShardOptions` alone. Shared orchestration verifies that FSLogix host configuration is enabled, Azure Files is selected, the container contains Cloud Cache, OSS groups are present, and the local Profile account count is no more than one. For existing additional-host and Replacer deployments, the caller supplies `fslogixOSSGroups` and the actual count of local Profile storage account IDs. The existing `fslogixShardOptions` check still rejects explicit `ShardPerms` with Cloud Cache. Older parameter files default `fslogixShardOptions` to `None`; that compatibility value does not identify existing permission-sharded storage, so operators must supply the actual mode and account arrays.
-
 Additional-host and Session Host Replacer deployments don't rely on `fslogixShardOptions` alone. With Cloud Cache on Azure Files, more than one local Profile account and no Object Specific Settings groups is rejected, so older parameter files that omit the parameter still fail safely. Set `fslogixShardOptions` to the existing mode anyway.
 
 #### Object Specific Settings and session-host identity

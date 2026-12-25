@@ -91,19 +91,20 @@ The host pool template supports Cloud Cache across both Azure Files and Azure Ne
 | Parameter | Purpose |
 | --- | --- |
 | `fslogixContainerType` | Must be `CloudCacheProfileContainer` or `CloudCacheProfileOfficeContainer` |
-| `fslogixStorageService` or `deployFSLogixStorage` | Creates the **primary-region** storage during deployment |
+| `deployFSLogixStorage` and `fslogixConfigureSessionHosts` | Set to `false` and `true`, respectively, to configure hosts with pre-provisioned storage |
+| `fslogixExistingLocalProfileStorageAccountResourceIds` | **Pre-provisioned** local-region Azure Files accounts |
 | `fslogixExistingRemoteProfileStorageAccountResourceIds` | **Pre-provisioned** secondary-region Azure Files accounts |
 | `fslogixExistingRemoteNetAppVolumeResourceIds` | **Pre-provisioned** secondary-region Azure NetApp Files volumes |
 
-The template configures FSLogix `CCDLocations` registry keys on every session host to include the primary-region storage first (preferred read path), followed by all remote locations. The local deployment-created storage is automatically included; pre-existing remote storage is appended.
+The template configures FSLogix `CCDLocations` registry keys on every session host to include local-region storage first (preferred read path), followed by remote locations. Supply existing local and remote storage when using the storage-first approach below.
 
 ### Prerequisites for Cross-Region Cloud Cache
 
-1. **Deploy Region 2 storage first** — Deploy the Region 2 host pool with `deployFSLogixStorage = true`, `fslogixContainerType = 'CloudCacheProfileContainer'` or `'CloudCacheProfileOfficeContainer'`, and no `fslogixExistingRemoteProfileStorageAccountResourceIds`. Use the output `fslogixLocalProfileStorageAccountResourceIds` in Region 1's `fslogixExistingRemoteProfileStorageAccountResourceIds`. Redeploy Region 2 against existing storage with `deployFSLogixStorage = false`, `fslogixExistingLocalProfileStorageAccountResourceIds` set to its account, and `fslogixExistingRemoteProfileStorageAccountResourceIds` set to Region 1's account.
+1. **Create storage in both regions first** — Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) in each region with the same identity solution and container type as the host pools. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` throughout. For each host pool, set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`; pass its region's `profileStorageAccountResourceIds` output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. For Office containers, also pass the corresponding `officeStorageAccountResourceIds` outputs through `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, paired in shard order. Deploy each host pool once.
 
 2. **Network reachability** — session hosts must be able to reach the remote storage account's SMB endpoint (port 445) over your WAN fabric (ExpressRoute, VPN, or VNet peering). Azure Private Endpoints on the secondary storage account must be resolvable from the primary region.
 
-3. **Identity solution** — Cloud Cache with multiple accounts requires a directory-backed identity solution: `EntraDomainServices`, `ActiveDirectoryDomainServices`, `EntraKerberos-Hybrid`, or `EntraKerberos-CloudOnly`. Storage-key `EntraId` supports one local plus at most one remote Azure Files account, with no Object Specific Settings groups.
+3. **Identity solution** — More than one local Profile account (sharding) requires a directory-backed identity solution: `EntraDomainServices`, `ActiveDirectoryDomainServices`, `EntraKerberos-Hybrid`, or `EntraKerberos-CloudOnly`. Storage-key `EntraId` supports one local plus at most one remote Azure Files account, with no Object Specific Settings groups.
 
 4. **FSLogix sizing** — ensure `fslogixSizeInMBs` is sized appropriately; Cloud Cache synchronizes the full container to all locations.
 
@@ -113,7 +114,13 @@ The template configures FSLogix `CCDLocations` registry keys on every session ho
 {
   "fslogixContainerType": { "value": "CloudCacheProfileContainer" },
   "fslogixStorageService": { "value": "AzureFiles" },
-  "fslogixProfileStorageTier": { "value": "Premium" },
+  "deployFSLogixStorage": { "value": false },
+  "fslogixConfigureSessionHosts": { "value": true },
+  "fslogixExistingLocalProfileStorageAccountResourceIds": {
+    "value": [
+      "<local-profile-storage-account-resource-id>"
+    ]
+  },
   "fslogixExistingRemoteProfileStorageAccountResourceIds": {
     "value": [
       "<remote-profile-storage-account-resource-id>"
