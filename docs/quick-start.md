@@ -118,7 +118,7 @@ Use this path when you need to build your own image or add advanced options such
 | A new approved network | [Networking](../deployments/networking/README.md) |
 | Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../deployments/sharedServices/README.md) |
 | Custom Windows images | [Image Management](../deployments/imageManagement/README.md), then [Image Build](image-build.md) |
-| CMK-protected image-management resources | An approved encryption Key Vault (often via Shared Services) **before** Image Management |
+| Customer-managed keys for Image Management or the FSLogix Storage add-on | An approved encryption Key Vault (often via Shared Services) **before** either one |
 | Shared or standalone FSLogix storage | [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) |
 | Recurring host replacement for standard pooled hosts | [Session Host Replacer](session-host-replacer.md), after the host pool and image lifecycle are ready |
 
