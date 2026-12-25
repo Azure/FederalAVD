@@ -482,7 +482,10 @@ Ref: [Optimizing Windows configuration for VDI desktops](https://learn.microsoft
 
 - **Type:** Boolean
 - **Default:** `false`
-- **Description:** Upload all Run Command output and error logs to an existing blob storage container. Requires `logStorageAccountResourceId` and a UAI with **Storage Blob Data Contributor** on that account.
+- **Description:** Upload configured build steps' Run Command output to an existing blob storage
+  container; the error stream is not uploaded. Requires
+  `logStorageAccountResourceId` and a UAI with **Storage Blob Data Contributor**
+  on that account.
 
 #### `logStorageAccountResourceId`
 

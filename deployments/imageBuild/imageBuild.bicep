@@ -141,7 +141,7 @@ param vdiOptimizationProfile string = 'None'
 @description('Apply the image\'s air-gapped/restricted-network optimization settings independently of vdiOptimizationProfile, including when the profile is None.')
 param vdiOptimizationAirGapped bool = false
 
-// An array of image customization objects that are executed first before any restarts or updates.
+// Image customizations run after the built-in Microsoft apps and before Windows Update.
 // Each object contains the following properties:
 // -name: Required. The name of the script or application that is running minus extension
 // -blobNameOrUri: Required. The blob name when used with the artifactsContainerUri or the full URI of
@@ -165,14 +165,11 @@ param vdiOptimizationAirGapped bool = false
 //     "restart": true
 //   }
 // ]
-@description('Image customizations executed before restarts and updates: name and blobNameOrUri are required; arguments and restart are optional.')
+@description('Image customizations run after built-in Microsoft apps and before Windows Update; name and blobNameOrUri are required, and arguments and restart are optional.')
 param customizations restartableArtifactCustomizationType[] = []
 
-// An array of image customization objects that are executed just before sysprep. These customizations
-// are applications that
-// generate unique identifiers that should be removed before the image is generalized. Therefore, these
-// customizations are executed without
-// restart switches to prevent the generation of these unique identifiers.
+// VDI customizations run after Windows Update and before the optimization profile and cleanup.
+// They do not support restarts, so applications can defer generating unique identifiers.
 // Each object contains the following properties:
 // -name: Required. The name of the script or application that is running minus extension
 // -blobNameOrUri: Required. The blob name when used with the artifactsContainerUri or the full URI of
@@ -191,7 +188,7 @@ param customizations restartableArtifactCustomizationType[] = []
 //     "arguments": "MODE=VDI /norestart"
 //   }
 // ]
-@description('Final pre-sysprep customizations with name, blobNameOrUri, and optional arguments. Do not request restarts that regenerate application-specific identifiers.')
+@description('VDI customizations run after Windows Update and before the optimization profile and cleanup; name and blobNameOrUri are required, arguments are optional, and restarts are not supported.')
 param vdiCustomizations artifactCustomizationType[] = []
 
 @description('Optional. Remove all links from the public desktop.')
