@@ -1359,8 +1359,8 @@ Describe 'Standard host-pool session-host sign-in role' {
         $bicep | Should -Match "module sessionHostLoginRoleDefinition .* = if \(!contains\(identitySolution, 'DomainServices'\) && sessionHostLoginRole == 'CreateCustomRole'\)"
         $loginRoleDefinitionModule | Should -Match "targetScope = 'subscription'"
         $loginRoleDefinitionModule | Should -Match "name: guid\(subscription\(\)\.id, 'SessionHostLogin'\)"
-        $loginRoleDefinitionModule | Should -Match "roleName: 'Session Host Login \(\$\{subscription\(\)\.displayName\}\)'"
-        $loginRoleDefinitionModule | Should -Match "description: 'Sign in to Microsoft Entra joined session hosts as a regular user\. Created by FederalAVD\.'"
+        $loginRoleDefinitionModule | Should -Match "roleName: 'Session Host User Login \(\$\{subscription\(\)\.subscriptionId\}\)'"
+        $loginRoleDefinitionModule | Should -Match 'Least-privilege role for regular-user sign-in to Microsoft Entra joined session hosts\.'
         $loginRoleDefinitionModule | Should -Match "assignableScopes: \[subscription\(\)\.id\]"
         $loginRoleDefinitionModule | Should -Match "'Microsoft.Compute/virtualMachines/login/action'"
         $loginRoleDefinitionModule | Should -Match 'output roleDefinitionId string = sessionHostLoginRoleDefinition\.id'

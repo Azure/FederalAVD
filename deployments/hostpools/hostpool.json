@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "5220752936306286348"
+      "templateHash": "7827794997652307587"
     }
   },
   "definitions": {
@@ -9546,7 +9546,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "2980045095664509515"
+              "templateHash": "4761003937453592839"
             }
           },
           "resources": [
@@ -9555,8 +9555,8 @@
               "apiVersion": "2022-04-01",
               "name": "[guid(subscription().id, 'SessionHostLogin')]",
               "properties": {
-                "roleName": "[format('Session Host Login ({0})', subscription().displayName)]",
-                "description": "Sign in to Microsoft Entra joined session hosts as a regular user. Created by FederalAVD.",
+                "roleName": "[format('Session Host User Login ({0})', subscription().subscriptionId)]",
+                "description": "Least-privilege role for regular-user sign-in to Microsoft Entra joined session hosts. Replaces Virtual Machine User Login without its additional read permissions.",
                 "type": "CustomRole",
                 "assignableScopes": [
                   "[subscription().id]"
