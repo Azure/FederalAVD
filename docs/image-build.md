@@ -171,7 +171,7 @@ including disconnected hosts.
 
 ### Use the image in a host pool
 
-Set host-pool `customImageResourceId` to a Compute Gallery image definition ID to use its latest version, or to an image-version ID to select a specific version. Repository parameter examples use `/versions/latest` or an explicit version such as `/versions/1.0.0`:
+Set host-pool `customImageResourceId` to a Compute Gallery image definition ID to use its latest version, or to an image-version ID such as `.../versions/1.0.0` to pin that version:
 
 ```json
 {
@@ -179,13 +179,13 @@ Set host-pool `customImageResourceId` to a Compute Gallery image definition ID t
   "contentVersion": "1.0.0.0",
   "parameters": {
     "customImageResourceId": {
-      "value": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/win11-25h2-avd/versions/latest"
+      "value": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/win11-25h2-avd"
     }
   }
 }
 ```
 
-Use a Compute Gallery image definition ID to follow latest, or an image-version ID such as `/versions/latest` or `/versions/1.0.0`.
+A definition ID uses the newest version that is not marked **Exclude from latest**. Do not use `/versions/latest`: Session Host Replacer treats it as a fixed version and skips its exclusion, replication, and rollout checks.
 
 ### Monitoring image builds
 

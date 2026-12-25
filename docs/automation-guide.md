@@ -313,8 +313,7 @@ These values are typically pre-populated in the image build parameter files afte
 ### Notes
 
 - `Invoke-ImageBuilds.ps1` runs all prefixes **in parallel** as Azure deployment jobs and waits for all to complete.
-- The `imageDefinitionId` output points at the gallery image definition. Pass it directly to host-pool `customImageResourceId` to follow its latest version, or append `/versions/<version>` to select a specific version:
-  `<imageDefinitionId>/versions/latest`
+- The `imageDefinitionId` output points at the gallery image definition. Pass it directly to host-pool `customImageResourceId` to follow its latest version. To pin a version, append `/versions/<version>`, for example `<imageDefinitionId>/versions/1.0.0`.
 - Build time is typically 45–90 minutes. Factor this into pipeline timeouts.
 - **Temporary RG path:** If `imageBuildResourceGroupId` is empty in your parameter file, each build creates a new uniquely-named temporary resource group and **deletes the entire resource group on completion**. Do not query or reference the build resource group after the deployment finishes — it will not exist. This path requires no pre-staging with imageManagement and no UAI unless storage features are enabled.
 - **Existing RG path:** If `imageBuildResourceGroupId` is set, imageBuild deploys VMs into that resource group and deletes only the VMs on completion. The resource group persists and can be inspected after the build.
@@ -335,7 +334,7 @@ entry template only for a disposable evaluation that ends in teardown.
 
 ```text
 Inputs from Step 4:
-  imageDefinitionId + /versions/latest  →  hostpool parameter: customImageResourceId
+  imageDefinitionId  →  hostpool parameter: customImageResourceId
 
 Inputs from Step 1:
   keyVaultResourceId  ->  standard hostpool: existingCredentialsKeyVaultResourceId (when pre-provisioned)
