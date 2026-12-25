@@ -12,6 +12,7 @@
             "matchCommandLine": true
         },
         "ConvertFrom-Json": true,
-        "Out-Null": true
+        "Out-Null": true,
+        "npx --yes markdownlint-cli2": true
     }
 }
