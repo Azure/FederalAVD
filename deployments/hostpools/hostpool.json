@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "11511382568398397964"
+      "templateHash": "7827794997652307587"
     }
   },
   "definitions": {
@@ -2239,6 +2239,25 @@
         "description": "Identity and domain-join solution for session hosts and FSLogix."
       }
     },
+    "sessionHostLoginRole": {
+      "type": "string",
+      "defaultValue": "VirtualMachineUserLogin",
+      "allowedValues": [
+        "VirtualMachineUserLogin",
+        "CreateCustomRole",
+        "ExistingCustomRole"
+      ],
+      "metadata": {
+        "description": "Entra joined hosts only. Role assigned to the desktop groups on the hosts resource group so users can sign in."
+      }
+    },
+    "existingSessionHostLoginRoleId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "ExistingCustomRole only. Custom role definition GUID or resource ID."
+      }
+    },
     "enableCloudKerberosTicketRetrieval": {
       "type": "bool",
       "defaultValue": false,
@@ -3621,6 +3640,7 @@
     "rbacSubs": "[union(createArray(variables('effectiveControlPlaneSubscription')), createArray(subscription().subscriptionId))]",
     "createDeploymentVm": "[or(or(and(parameters('deployFSLogixStorage'), not(equals(parameters('identitySolution'), 'EntraId'))), parameters('confidentialVMOSDiskEncryption')), not(empty(parameters('desktopFriendlyName'))))]",
     "deploymentVmDomainJoinIsValid": "[if(or(not(parameters('domainJoinDeploymentVirtualMachine')), and(and(and(variables('createDeploymentVm'), contains(parameters('identitySolution'), 'DomainServices')), not(empty(parameters('domainName')))), or(not(empty(parameters('existingCredentialsKeyVaultResourceId'))), and(not(empty(parameters('domainJoinUserPrincipalName'))), not(empty(parameters('domainJoinUserPassword'))))))), true(), fail('domainJoinDeploymentVirtualMachine requires an otherwise-required deployment VM, ActiveDirectoryDomainServices or EntraDomainServices, domainName, and domain-join credentials or existingCredentialsKeyVaultResourceId.'))]",
+    "sessionHostLoginRoleConfigurationIsValid": "[if(or(or(contains(parameters('identitySolution'), 'DomainServices'), not(equals(parameters('sessionHostLoginRole'), 'ExistingCustomRole'))), not(empty(parameters('existingSessionHostLoginRoleId')))), true(), fail('existingSessionHostLoginRoleId is required when Entra-joined hosts use ExistingCustomRole.'))]",
     "deployDiskCmk": "[and(contains(parameters('keyManagementDisks'), 'CustomerManaged'), not(parameters('confidentialVMOSDiskEncryption')))]",
     "deployStorageCmk": "[and(and(parameters('deployFSLogixStorage'), equals(parameters('fslogixStorageService'), 'AzureFiles')), not(equals(parameters('keyManagementStorage'), 'PlatformManaged')))]",
     "deployRecoveryServicesAzureFiles": "[and(and(and(parameters('recoveryServices'), not(contains(parameters('hostPoolType'), 'Personal'))), parameters('deployFSLogixStorage')), startsWith(parameters('fslogixStorageService'), 'AzureFiles'))]",
@@ -9248,7 +9268,7 @@
         },
         "mode": "Incremental",
         "parameters": {
-          "location": "[if(variables('deploymentVmDomainJoinIsValid'), createObject('value', parameters('virtualMachinesLocation')), createObject('value', parameters('virtualMachinesLocation')))]",
+          "location": "[if(and(variables('sessionHostLoginRoleConfigurationIsValid'), variables('deploymentVmDomainJoinIsValid')), createObject('value', parameters('virtualMachinesLocation')), createObject('value', parameters('virtualMachinesLocation')))]",
           "name": {
             "value": "[variables('effectiveHostsResourceGroup')]"
           },
@@ -9507,6 +9527,62 @@
         }
       }
     },
+    "sessionHostLoginRoleDefinition": {
+      "condition": "[and(not(contains(parameters('identitySolution'), 'DomainServices')), equals(parameters('sessionHostLoginRole'), 'CreateCustomRole'))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('sessionHostLoginRoleDefinition-{0}', uniqueString('sessionHostLoginRoleDefinition', deployment().name))]",
+      "location": "[deployment().location]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {},
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.50.24.23643",
+              "templateHash": "4761003937453592839"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleDefinitions",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(subscription().id, 'SessionHostLogin')]",
+              "properties": {
+                "roleName": "[format('Session Host User Login ({0})', subscription().subscriptionId)]",
+                "description": "Least-privilege role for regular-user sign-in to Microsoft Entra joined session hosts. Replaces Virtual Machine User Login without its additional read permissions.",
+                "type": "CustomRole",
+                "assignableScopes": [
+                  "[subscription().id]"
+                ],
+                "permissions": [
+                  {
+                    "actions": [],
+                    "notActions": [],
+                    "dataActions": [
+                      "Microsoft.Compute/virtualMachines/login/action"
+                    ],
+                    "notDataActions": []
+                  }
+                ]
+              }
+            }
+          ],
+          "outputs": {
+            "roleDefinitionId": {
+              "type": "string",
+              "value": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', guid(subscription().id, 'SessionHostLogin'))]"
+            }
+          }
+        }
+      }
+    },
     "roleAssignment_VirtualMachineUserLogin": {
       "condition": "[not(contains(parameters('identitySolution'), 'DomainServices'))]",
       "type": "Microsoft.Resources/deployments",
@@ -9524,7 +9600,8 @@
           },
           "appGroupSecurityGroups": {
             "value": "[map(parameters('appGroupSecurityGroups'), lambda('group', lambdaVariables('group').id))]"
-          }
+          },
+          "roleDefinitionId": "[if(equals(parameters('sessionHostLoginRole'), 'VirtualMachineUserLogin'), createObject('value', 'fb879df8-f326-4884-b1cf-06f3ad86be52'), if(equals(parameters('sessionHostLoginRole'), 'CreateCustomRole'), createObject('value', reference('sessionHostLoginRoleDefinition').outputs.roleDefinitionId.value), if(contains(toLower(parameters('existingSessionHostLoginRoleId')), '/providers/microsoft.authorization/roledefinitions/'), createObject('value', parameters('existingSessionHostLoginRoleId')), createObject('value', subscriptionResourceId('Microsoft.Authorization/roleDefinitions', last(split(parameters('existingSessionHostLoginRoleId'), '/')))))))]"
         },
         "template": {
           "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
@@ -9534,7 +9611,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "11502636307345691037"
+              "templateHash": "7743028332006476335"
             }
           },
           "parameters": {
@@ -9546,6 +9623,10 @@
               "items": {
                 "type": "string"
               }
+            },
+            "roleDefinitionId": {
+              "type": "string",
+              "defaultValue": "fb879df8-f326-4884-b1cf-06f3ad86be52"
             }
           },
           "resources": {
@@ -9571,7 +9652,7 @@
                     "value": "Group"
                   },
                   "roleDefinitionId": {
-                    "value": "fb879df8-f326-4884-b1cf-06f3ad86be52"
+                    "value": "[parameters('roleDefinitionId')]"
                   }
                 },
                 "template": {
@@ -9654,7 +9735,8 @@
         }
       },
       "dependsOn": [
-        "hostsResourceGroup"
+        "hostsResourceGroup",
+        "sessionHostLoginRoleDefinition"
       ]
     },
     "deploymentHelper": {

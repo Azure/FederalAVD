@@ -1466,6 +1466,66 @@
                   }
                 },
                 {
+                  "name": "sessionHostLoginRole",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Session Host Sign-in Role",
+                  "defaultValue": "Virtual Machine User Login (built-in)",
+                  "visible": "[equals(steps('hosts').identity.machineIdentity, 'EntraID')]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Virtual Machine User Login (built-in)",
+                        "description": "Default. Built-in role. Includes sign-in plus read access to the VMs and their network resources.",
+                        "value": "VirtualMachineUserLogin"
+                      },
+                      {
+                        "label": "Create Session Host Login role",
+                        "description": "Creates a custom role in this subscription with only the VM sign-in permission. Requires Owner or User Access Administrator on the subscription.",
+                        "value": "CreateCustomRole"
+                      },
+                      {
+                        "label": "Use an existing custom role",
+                        "description": "Select a custom role in this subscription that includes the VM sign-in permission.",
+                        "value": "ExistingCustomRole"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "sessionHostLoginRolesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.sessionHostLoginRole, 'ExistingCustomRole'))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('hosts').scope.subscription.id, '/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01')]",
+                    "transforms": {
+                      "customRoles": "value[?properties.type=='CustomRole']"
+                    }
+                  }
+                },
+                {
+                  "name": "existingSessionHostLoginRole",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Custom Sign-in Role",
+                  "defaultValue": "",
+                  "filter": true,
+                  "visible": "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.sessionHostLoginRole, 'ExistingCustomRole'))]",
+                  "constraints": {
+                    "required": "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.sessionHostLoginRole, 'ExistingCustomRole'))]",
+                    "allowedValues": "[map(filter(steps('hosts').identity.sessionHostLoginRolesApi.transformed.customRoles, (role) => contains(toLower(string(role.properties.permissions)), 'microsoft.compute/virtualmachines/login/action')), (role) => parse(concat('{\"label\":\"', role.properties.roleName, '\",\"value\":\"', role.id, '\"}')))]"
+                  }
+                },
+                {
+                  "name": "sessionHostLoginRoleUnavailable",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.sessionHostLoginRole, 'ExistingCustomRole'), empty(filter(steps('hosts').identity.sessionHostLoginRolesApi.transformed.customRoles, (role) => contains(toLower(string(role.properties.permissions)), 'microsoft.compute/virtualmachines/login/action'))))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "No custom role in this subscription includes Microsoft.Compute/virtualMachines/login/action. Create a role or choose another sign-in option."
+                  }
+                },
+                {
                   "name": "enableCloudKerberosTicketRetrieval",
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enable Microsoft Entra Kerberos ticket retrieval",
@@ -5976,6 +6036,8 @@
       "parameters": {
         "identifier": "[steps('basics').identifier]",
         "identitySolution": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.machineIdentity, if(or(equals(steps('controlPlane').hostPool.type, 'Personal'), not(or(steps('userProfiles').configureSessionHosts, equals(steps('userProfiles').deployStorage, true)))), 'EntraId', steps('userProfiles').userIdentity))]",
+        "sessionHostLoginRole": "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('hosts').identity.sessionHostLoginRole, 'VirtualMachineUserLogin')]",
+        "existingSessionHostLoginRoleId": "[if(and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.sessionHostLoginRole, 'ExistingCustomRole')), steps('hosts').identity.existingSessionHostLoginRole, '')]",
         "enableCloudKerberosTicketRetrieval": "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('hosts').identity.enableCloudKerberosTicketRetrieval, false)]",
         "domainName": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.domainName, '')]",
         "vmOUPath": "[if(contains(steps('hosts').identity.machineIdentity, 'DomainServices'), steps('hosts').identity.ouPath, '')]",
