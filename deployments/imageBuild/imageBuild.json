@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10693417068289546402"
+      "templateHash": "5264428777967714266"
     }
   },
   "definitions": {
@@ -443,7 +443,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Image customizations executed before restarts and updates: name and blobNameOrUri are required; arguments and restart are optional."
+        "description": "Image customizations run after built-in Microsoft apps and before Windows Update; name and blobNameOrUri are required, and arguments and restart are optional."
       }
     },
     "vdiCustomizations": {
@@ -453,7 +453,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Final pre-sysprep customizations with name, blobNameOrUri, and optional arguments. Do not request restarts that regenerate application-specific identifiers."
+        "description": "VDI customizations run after Windows Update and before the optimization profile and cleanup; name and blobNameOrUri are required, arguments are optional, and restarts are not supported."
       }
     },
     "cleanupDesktop": {

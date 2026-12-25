@@ -290,13 +290,13 @@ The existing-resource-group path avoids subscription-level role-assignment right
 
 ![Inside one image build, six steps on the build VM: 1 Prepare, marketplace image and remove unwanted apps; 2 Microsoft apps (FSLogix, Microsoft 365 Apps, OneDrive, Teams), then restart; 3 your customizations artifacts, then restart; 4 Windows Update from Microsoft Update or WSUS, then restart; 5 Finalize with vdiCustomizations, then optimization profile and cleanup, no restarts; 6 Publish: Sysprep, capture to Compute Gallery, replicate to regions. Typical build: 45-90 minutes.](images/image-build-steps.png)
 
-The source can also be an existing image. Microsoft app installation, customizations, Windows Update, and their associated restarts run only when selected.
+The source can also be an existing image selected with `customSourceImageResourceId`. Microsoft app installation, customizations, Windows Update, and their associated restarts run only when selected.
 
 What the picture does not show:
 
 - **Two VMs.** The deployment uses the build resource group you selected, or creates a temporary one, and provisions the build VM (the one captured) and an orchestration VM. Customizations run as Run Commands on the build VM; the orchestration VM restarts it and removes finished Run Commands.
 - **Servicing checks.** The build checks for pending Windows servicing before any customization, after Windows Update when enabled, and, when there are no `vdiCustomizations`, before Sysprep. These checks restart the build VM only when servicing is pending.
-- **Windows Update script failures do not fail the build.** If the script fails, the build continues. Check the `Install-Updates` log. A Run Command deployment or subsequent restart failure can still fail the build.
+- **Windows Update script failures do not fail the build.** If the script fails, the build continues. Check the `Install-Updates` log. A failed restart after Windows Update still fails the build.
 - **Image manifest.** After cleanup, the build records installed apps and Windows patches in the `Image-Manifest` log. Turn on `collectCustomizationLogs` to keep it with the build record.
 - **Cleanup after capture is asynchronous.** On the temporary path the resource group is deleted; on the existing-resource-group path the build resources are removed from the persistent group.
 

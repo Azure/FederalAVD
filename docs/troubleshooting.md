@@ -865,7 +865,7 @@ Confirm `imageVersionTargetRegions` includes the intended region, then inspect t
 
 ### Image Build logs
 
-If `collectCustomizationLogs` is enabled, output and error logs are written to the configured existing blob container. The selected user-assigned identity requires Storage Blob Data Contributor on log storage. Image Management can provision the storage and grant the role when `deployBuildLogsStorageAccount = true`.
+For steps configured with output logging, if `collectCustomizationLogs` is enabled, each build step's Run Command output is written to the configured existing blob container; the error stream is not uploaded. The selected user-assigned identity requires Storage Blob Data Contributor on log storage. Image Management can provision the storage and grant the role when `deployBuildLogsStorageAccount = true`.
 
 ```powershell
 # Set this to the log storage account resource ID.
@@ -880,7 +880,7 @@ Get-AzStorageBlob -Container 'image-customization-logs' -Context $ctx |
 
 # Download a specific log after replacing the VM, artifact, and timestamp values.
 Get-AzStorageBlob -Container 'image-customization-logs' `
-    -Blob '<build-vm-name>-<artifact-name>-output-<timestamp>.log' -Context $ctx |
+    -Blob '<build-vm-name>-<artifact-name>-<timestamp>.log' -Context $ctx |
     Get-AzStorageBlobContent -Destination '.'
 
 # View one blob's content directly.
