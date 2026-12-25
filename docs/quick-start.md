@@ -34,6 +34,8 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 
 - [ ] An approved VNet and session-host subnet, or the [Networking deployment](../deployments/networking/README.md).
 - [ ] DNS and identity design that permits AVD, management, and profile-storage traffic.
+- [ ] For the form's default AD DS join: a domain-join account with OU permissions, and VNet DNS that resolves your domain controllers. See [Domain and feature prerequisites](hostpool-deployment.md#domain-and-feature-prerequisites). To avoid a domain, choose Microsoft Entra ID join in the form.
+- [ ] The `EncryptionAtHost` feature is registered on the subscription. The forms turn encryption at host on by default; registration is a one-time step per subscription. See [Encryption at Host Not Enabled](troubleshooting.md#encryption-at-host-not-enabled).
 
 **Also check:** Required resource providers, including `Microsoft.DesktopVirtualization`, are registered; the VM image, quota, and AVD dependencies are available in the target region.
 

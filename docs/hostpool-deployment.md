@@ -13,6 +13,7 @@ For detailed template inputs and examples, see the [Host Pool Template Reference
 - [ ] Identify the subscription, regions, VNet, subnet, DNS, and required outbound connectivity.
 - [ ] Decide whether to use a marketplace image, an existing gallery image, or a new custom image.
 - [ ] Decide how identity, user access, FSLogix, encryption, monitoring, and backup will be managed.
+- [ ] Keeping the form's default AD DS join? Prepare the domain-join account, OU permissions and DNS in [Domain and feature prerequisites](#domain-and-feature-prerequisites).
 - [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](quick-start.md#path-c--build-and-customize).
 
 For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](air-gapped-clouds.md#deploy-step-by-step).
@@ -69,7 +70,7 @@ For Entra-joined session hosts, choose the sign-in role assigned to the desktop 
 | Session Host Sign-in Role | Behavior |
 | --- | --- |
 | Virtual Machine User Login (built-in) | Default. Includes VM sign-in plus read access to the VMs and their network resources. |
-| Create Session Host Login role | Creates a subscription-scoped custom role with only `Microsoft.Compute/virtualMachines/login/action`. |
+| Create Session Host Login role | Creates a subscription-scoped custom role named `Session Host User Login (<subscription ID>)` with only `Microsoft.Compute/virtualMachines/login/action`. |
 | Use an existing custom role | Selects a custom role available at the hosts subscription that includes the VM sign-in permission. |
 
 Session host configuration pools don't need this role; the standard host pool does.
