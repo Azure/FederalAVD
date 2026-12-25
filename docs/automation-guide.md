@@ -24,6 +24,8 @@ Organizational validation and release approval remain explicit lifecycle steps.
 
 ## The Pipeline at a Glance
 
+![The deployment pipeline at a glance: 1 AVD Shared Services, if needed: Key Vault, monitoring, workspace. 2 Image Management: gallery, artifact storage, identity. 3 Upload Artifacts: installers and scripts in storage. 4 Image Build: custom image in the gallery. 5 Host Pool: session hosts from your image. Step 1 outputs also go to the host pool. Deploy Step 1 only when a Key Vault or shared resource must exist before the host pool or has its own owner.](images/deployment-pipeline-steps.png)
+
 Each subgraph shows a deployment step and its outputs (rounded nodes). Arrows between steps are labelled with the **target parameter name** in the receiving step.
 
 ```mermaid
