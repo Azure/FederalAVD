@@ -8,6 +8,21 @@ FederalAVD includes purpose-built support for multi-region disaster recovery and
 
 > **Well-Architected Reference:** See the [Azure Well-Architected Framework — Reliability](https://learn.microsoft.com/en-us/azure/well-architected/reliability/) and [Azure Virtual Desktop business continuity and disaster recovery](https://learn.microsoft.com/en-us/azure/virtual-desktop/disaster-recovery).
 
+## At a glance
+
+![Two regions, active and standby. Users connect to the primary region; you move them to the standby region because failover is not automatic. Each region has a host pool, profile storage, and a Compute Gallery. Primary: host pool across zones, Premium zone-redundant profile storage, image built here. Standby: warm host pool with VMs off or cold host pool with no VMs yet, its own profile storage, and a copy of every image. Each build copies the image to the standby gallery. Optional Cloud Cache copies profiles both ways. OneDrive Known Folder Move keeps Desktop, Documents, and Pictures in every region.](images/bcdr-two-regions.png)
+
+This picture covers pooled host pools. For personal host pools, see [Personal Host Pool VM Backup](#personal-host-pool-vm-backup).
+
+The example assumes OneDrive Known Folder Move is configured and synced, and every image build targets the standby gallery with replication completed before an outage.
+
+If the primary region fails:
+
+1. **Hosts.** Warm standby: hosts start when users connect, or you power them on. Cold standby: deploy session hosts from the image already in the standby gallery. See [Executing Pooled Host Pool Failover](#executing-pooled-host-pool-failover).
+2. **Users.** Route users to the standby region's app group. FederalAVD does not do this for you. See [Workspace Strategy](#workspace-strategy).
+3. **Profiles.** With Cloud Cache, users keep their profile, except changes that had not finished copying. Without it, users get the standby region's own profile, and OneDrive Known Folder Move restores Desktop, Documents, and Pictures.
+4. **Images.** Already in the standby gallery. No build or replication is needed during the outage.
+
 ---
 
 ## Intra-Region High Availability — Availability Zones
@@ -231,27 +246,29 @@ If `keyManagementGalleryImageVersions` is not `PlatformManaged`, the `diskEncryp
 **RTO:**
 
 - **Warm standby** (VMs pre-deployed, powered off): Minutes — power on VMs and ensure users can reach the secondary workspace.
-- **Cold standby** (no VMs pre-deployed): Hours to days — must deploy session hosts before users can connect.
+- **Cold standby** (no VMs pre-deployed): Hours — must deploy session hosts before users can connect.
 
-**RPO:** Zero for profiles if Cloud Cache is configured with cross-region storage (see above). Zero for images (pre-replicated).
+**RPO:** Near zero for profiles with cross-region Cloud Cache: only changes that had not finished copying. Without Cloud Cache, users get the standby region's own profiles. Zero for images (pre-replicated).
+
+Actual profile RPO depends on provider health and replication lag; validate it in your environment.
 
 ### Naming Consistency — The Key to Cross-Region Deployments
 
-The `identifier` + `index` combination drives all resource group and AVD resource naming. Using the same identifier and index in both regions creates parallel, independently named resource groups that align logically but do not conflict:
+The `identifier` drives host-pool resource naming; include the index in it because the separate `index` parameter is deprecated. With default naming, the same identifier and different regional locations produce names that align logically but do not conflict. The example assumes each control plane and its session hosts use the region shown:
 
 ```text
-Primary:   identifier=finance, index=1, location=usgovvirginia
-  → rg-finance-01-hosts-va
-  → rg-finance-01-storage-va
-  → rg-avd-control-plane-va / vdpool-finance-01
+Primary:   identifier=finance-01, location=usgovvirginia
+  → rg-avd-finance-01-hosts-va
+  → rg-avd-finance-01-storage-va
+  → rg-avd-control-plane-va / vdpool-avd-finance-01-va
 
-Secondary: identifier=finance, index=1, location=usgovtexas
-  → rg-finance-01-hosts-tx
-  → rg-finance-01-storage-tx
-  → rg-avd-control-plane-tx / vdpool-finance-01
+Secondary: identifier=finance-01, location=usgovtexas
+  → rg-avd-finance-01-hosts-tx
+  → rg-avd-finance-01-storage-tx
+  → rg-avd-control-plane-tx / vdpool-avd-finance-01-tx
 ```
 
-Each region has its own fully independent operations infrastructure (Key Vault, Recovery Services Vault) in `rg-avd-operations-{loc}`.
+New shared Key Vault and FSLogix Azure Files backup resources use each region's operations resource group, `rg-avd-operations-{loc}` by default. Reused resources can be elsewhere. A newly created personal VM backup vault instead belongs to that host pool's hosts resource group.
 
 ### Workspace Strategy
 
@@ -268,18 +285,19 @@ When deploying the secondary host pool, pass the primary workspace resource ID a
 }
 ```
 
-> **Important:** Without `existingFeedWorkspaceResourceId`, a `Complete` deployment overwrites the workspace's app group references, dropping the primary region's application group registration. Always set this parameter when adding a secondary pool to an existing workspace.
+> **Important:** Without `existingFeedWorkspaceResourceId`, the deployment uses create mode for its computed workspace name. If that name and scope match an existing workspace, its application-group references can be replaced with an empty list before the new app group is added. Supply the existing workspace ID to preserve and append its references.
 
 **Option B — Independent workspaces per region:**  
-Deploy the secondary region with its own workspace (`existingFeedWorkspaceResourceId = ''`). Users are routed to the correct workspace via conditional access, identity provider, or manual workspace assignment. This provides full workspace-level isolation between regions.
+Deploy the secondary region with its own workspace (`existingFeedWorkspaceResourceId = ''`) and a distinct computed workspace name or scope. Users are routed to the correct workspace via conditional access, identity provider, or manual workspace assignment. This provides full workspace-level isolation between regions.
 
 ### Standby Mode Options
 
 **Warm standby — Start VM on Connect:**  
 Set `startVMOnConnect = true` in the secondary host pool. Deallocated VMs start on demand when a user connects after a failover event. Ongoing cost is storage only (no compute for deallocated VMs).
 
-**Cold standby — Session Host Replacer on demand:**  
-Do not pre-deploy session hosts. In a failover event, trigger a Session Host Replacer run in the secondary region to deploy VMs from the pre-replicated image. RTO is bounded by VM deployment time (typically 10-20 minutes at scale).
+**Cold standby — deploy session hosts on demand:**
+
+Do not pre-deploy session hosts. In a failover event, deploy session hosts in the secondary region from the pre-replicated image. Plan for an RTO of hours.
 
 ### Deployment Checklist for Secondary Region
 
@@ -288,7 +306,7 @@ Do not pre-deploy session hosts. In a failover event, trigger a Session Host Rep
 - [ ] Secondary-region networking deployed (VNet, subnets, DNS, ExpressRoute/VPN to primary)
 - [ ] Domain connectivity available in secondary region (if ActiveDirectoryDomainServices/EntraDomainServices)
 - [ ] FSLogix secondary storage pre-provisioned (if Cloud Cache)
-- [ ] Host pool deployed with same `identifier` + `index`, secondary subnet, `existingFeedWorkspaceResourceId` set
+- [ ] Host pool deployed with the intended `identifier`, secondary subnet, and `existingFeedWorkspaceResourceId` set when sharing a workspace
 - [ ] `customImageResourceId` pointing to secondary gallery
 
 ### Executing Pooled Host Pool Failover
@@ -318,7 +336,7 @@ Note the `id` of the version you will use. If `keyManagementGalleryImageVersions
 If session hosts were pre-deployed in the secondary region (warm standby with `startVMOnConnect = true`), they start automatically on user connection. No deployment action is required. Verify that:
 
 - The secondary host pool is registered in the workspace users are being directed to (see [Workspace Strategy](#workspace-strategy))
-- Scaling plan limits are appropriate for the expected failover load — adjust `minSessionHostCount` in Session Host Replacer or increase the scaling plan's capacity thresholds if needed
+- The secondary host pool has enough session hosts for the expected failover load, and any scaling-plan capacity thresholds are appropriate
 
 #### Step 3 — Cold standby: deploy session hosts from pre-replicated image
 
@@ -339,7 +357,7 @@ New-AzResourceGroupDeployment `
   -TemplateParameterFile '.\customer\parameters\<session-host-parameters>.json'
 ```
 
-Alternatively, trigger a **Session Host Replacer** run in the secondary region if it was pre-configured there. Session Host Replacer will deploy the configured number of hosts from the `latest` version in the secondary gallery automatically.
+Alternatively, trigger a **Session Host Replacer** run in the secondary region if it was pre-configured there with a positive `targetSessionHostCount` and the secondary gallery image. The default target of `0` detects the existing host count, so it does not establish a positive target for an empty pool.
 
 #### Step 4 — Verify user routing
 
@@ -347,7 +365,7 @@ Ensure users are being directed to the secondary workspace or host pool. This so
 
 - **Conditional access policies** that assign users to the secondary workspace's application group
 - **Manual workspace assignment** (update users' feed URL or re-subscribe to the secondary workspace)
-- **AVD Global Reach / workspace aggregation** if the secondary app group was registered to the shared primary workspace (Option A above)
+- **Shared workspace** if the secondary app group was registered to the shared primary workspace (Option A above)
 
 #### Post-failover: image replication catchup
 
@@ -362,7 +380,7 @@ When the primary region recovers, resume normal imageBuild runs with `remoteComp
 **RTO:** Hours — manual restore process.  
 **RPO:** Determined by backup schedule and `backupRetentionDays` (daily backup, default 30-day retention). For cross-region restore (GRS), recovery points in the secondary region lag the primary by approximately 12–24 hours — this is the effective RPO for a regional outage scenario.
 
-Personal host pool VMs are backed up to an Azure Recovery Services Vault when `recoveryServices = true`. The vault is deployed to the **host pool’s own hosts resource group** (`rg-avd-hosts-{identifier}-{index}-{loc}`) — one vault per host pool, not shared. This keeps backup scope and lifecycle tightly bound to each host pool.
+Personal host pool VMs are backed up to an Azure Recovery Services Vault when `recoveryServices = true`. A newly created vault is deployed to the **host pool's own hosts resource group** (`rg-avd-{identifier}-hosts-{loc}` by default). Alternatively, supply `existingVmBackupVaultResourceId` to reuse an existing vault.
 
 ```bicep
 param recoveryServices bool = false
@@ -376,7 +394,7 @@ param existingVmBackupVaultResourceId string = '' // omit to create a new vault
 
 For personal host pools:
 
-- `GeoRedundant` replicates backup recovery points to a paired Azure region and automatically enables Cross-Region Restore (CRR), allowing VM recovery in that secondary region even if the primary region is completely unavailable. CRR is enabled automatically when GRS is selected — no separate parameter is needed. GRS storage costs roughly 2× LRS regardless of whether CRR is on or off; without CRR the geo-redundant copy is passive data durability with no recovery capability, so enabling CRR with GRS is always the right choice. The only additional cost for CRR is the restore operation itself, which occurs only during an actual DR event. In environments aligned to [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) CP-6 (Alternate Storage Site) and CP-7 (Alternate Processing Site), GRS is the recommended configuration — backup data physically resides at an alternate facility and can be restored there within an acceptable RTO.
+- For a newly created vault, `recoveryServicesVaultStorageRedundancy = 'GeoRedundant'` enables Cross-Region Restore (CRR) automatically; no separate CRR parameter is needed. This allows VM recovery in the paired region if the primary region is unavailable. If reusing an existing vault, verify its redundancy and CRR configuration with its owner; this deployment does not configure them. GRS storage costs roughly 2× LRS regardless of whether CRR is on or off; without CRR the geo-redundant copy is passive data durability with no recovery capability, so enabling CRR with GRS is always the right choice. The only additional cost for CRR is the restore operation itself, which occurs only during an actual DR event. In environments aligned to [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) CP-6 (Alternate Storage Site) and CP-7 (Alternate Processing Site), GRS is the recommended configuration — backup data physically resides at an alternate facility and can be restored there within an acceptable RTO.
 - `ZoneRedundant` protects backup data against a zone-level failure within the region. Satisfies NIST CP-9 zone-resilience expectations when cross-region restore is not required.
 - `LocallyRedundant` is the default and is appropriate when cross-region recovery of backup data is not a requirement and the host pool is already zone-redundant.
 
@@ -384,7 +402,7 @@ For personal host pools:
 
 When a regional outage requires recovering personal VMs into the paired region, the process is entirely manual through the Azure Portal or Azure CLI. There is no automated failover. At a high level:
 
-1. **Navigate to the vault** in the Azure Portal — the vault is in the hosts resource group (`rg-avd-hosts-{identifier}-{index}-{loc}`) in the *primary* region. Even if the primary region is unavailable, the vault's geo-redundant data is accessible from the portal.
+1. **Navigate to the vault** in the Azure Portal — a newly created vault is in the primary region's hosts resource group (`rg-avd-{identifier}-hosts-{loc}` by default); a reused vault is at the supplied resource ID. Even if the primary region is unavailable, the vault's geo-redundant data is accessible from the portal.
 2. **Switch to Secondary Region view** — in the vault's **Backup Items** blade, use the **Secondary Region** toggle. This shows backup items replicated to the paired region. The toggle is not visible by default; you must explicitly select it.
 3. **Select the VM and trigger restore** — choose the VM, select **Restore VM**, then choose **Cross Region Restore**. Select a recovery point (the most recent available in the secondary region is typically 12–24 hours behind the primary).
 4. **Specify target resources in the secondary region** — provide a target resource group, target virtual network, and subnet. These must already exist in the secondary region (pre-provisioned as part of your DR runbook; this solution's networking template can be pre-deployed there).
@@ -419,7 +437,7 @@ Customer-managed key (CMK) encryption is supported for the vault via `keyManagem
 **RTO:** Minutes — power on retained old session hosts.  
 **RPO:** Not applicable — user profile data is unaffected by session host replacement.
 
-When Session Host Replacer uses `SideBySide` mode with shutdown retention enabled, replaced
+When Session Host Replacer uses `replacementMode = 'SideBySide'` with `enableShutdownRetention = true`, replaced
 (old-image) session hosts are powered off but retained for a configurable period (1-7 days) rather
 than deleted. If a new image is discovered to have issues, initiate rollback with the guarded
 [`Invoke-SessionHostRollback.ps1`](../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1)
@@ -444,58 +462,6 @@ See [Session Host Replacer documentation](session-host-replacer.md) for configur
 
 ---
 
-## End-to-End Multi-Region Architecture
-
-The following illustrates a complete active/passive multi-region AVD deployment using all available DR capabilities:
-
-```mermaid
-graph TB
-    subgraph Primary["Primary Region (USGovVirginia)"]
-        imgMgmt1["imageManagement\n(Gallery + Storage)"]
-        imageBuild["imageBuild\n(primary + copies to secondary)"]
-        hp1["Host Pool\nfinance-01-va\n(Active)"]
-        fslogix1["FSLogix Storage\nAzure Files Premium ZRS"]
-        rsv1["Recovery Services Vault\n(GeoRedundant for personal)"]
-    end
-
-    subgraph Secondary["Secondary Region (USGovTexas)"]
-        imgMgmt2["imageManagement\n(Gallery only)"]
-        hp2["Host Pool\nfinance-01-tx\n(Warm Standby)"]
-        fslogix2["FSLogix Storage\n(pre-provisioned,\nCloud Cache target)"]
-        rsv2["Recovery Services Vault"]
-    end
-
-    subgraph SharedInfra["Tenant-Wide"]
-        workspace["AVD Workspace\n(Global Feed)"]
-        entraId["Entra ID / ActiveDirectoryDomainServices\n(identity)"]
-    end
-
-    imgMgmt1 --> imageBuild
-    imageBuild -->|"copies image version"| imgMgmt2
-    imageBuild -->|"computeGalleryResourceId"| hp1
-    imgMgmt2 -->|"customImageResourceId (secondary gallery)"| hp2
-
-    hp1 -->|"CCDLocations[0] (primary)"| fslogix1
-    hp1 -->|"CCDLocations[1] (remote)"| fslogix2
-    hp2 -->|"CCDLocations[0] (primary)"| fslogix2
-    hp2 -->|"CCDLocations[1] (remote)"| fslogix1
-
-    hp1 -->|"existingFeedWorkspaceResourceId"| workspace
-    hp2 -->|"existingFeedWorkspaceResourceId"| workspace
-
-    hp1 --> rsv1
-    hp2 --> rsv2
-```
-
-**On primary region failure:**
-
-1. Profiles are already in `fslogix2`, except changes that hadn't finished copying when the outage hit. No restore step is needed.
-2. Users connect to `workspace` — the feed shows both app groups; the secondary app group routes to `hp2`
-3. Session hosts in `hp2` start via Start VM on Connect (if warm standby) or are deployed by Session Host Replacer (if cold)
-4. Images are already present in the secondary gallery — no image build or replication is needed
-
----
-
 ## RTO/RPO Reference
 
 | Pattern | RTO | RPO | Action on Failure | Prerequisites |
@@ -506,9 +472,9 @@ graph TB
 | **Warm standby host pool** | Minutes | Depends on profile strategy | Power on VMs or wait for Start VM on Connect | Secondary host pool pre-deployed with deallocated VMs |
 | **Cold standby host pool** | Hours | Depends on profile strategy | Deploy session hosts from pre-replicated image | Secondary host pool infra deployed; no VMs |
 | **Azure Backup — personal VMs (LRS/ZRS)** | Hours | Last backup point | Manual restore in Azure portal | `recoveryServices = true` |
-| **Azure Backup — personal VMs (GRS + CRR)** | Hours | Last backup point | Manual cross-region restore in Azure portal | `recoveryServices = true`, `GeoRedundant` vault, `recoveryServicesVaultCrossRegionRestore = true` |
-| **FSLogix share backup (pooled)** | Hours | Last backup point | Manual restore | `recoveryServices = true` |
-| **Session Host Replacer rollback** | Minutes | N/A | Power on retained hosts | `ShutdownRetention` mode; within retention window |
+| **Azure Backup — personal VMs (GRS + CRR)** | Hours | Last backup point | Manual cross-region restore in Azure portal | `recoveryServices = true`; a new vault uses `recoveryServicesVaultStorageRedundancy = 'GeoRedundant'` and enables CRR automatically; verify CRR on a reused vault |
+| **FSLogix share backup (pooled)** | Hours | Last backup point | Manual restore | `deployFSLogixStorage = true` with Azure Files; standard pool `recoveryServices = true`, or automated pool `enableFSLogixBackup = true` or `existingFilesBackupVaultResourceId`; Shared Services can create the vault with `deployFSLogixBackupVault = true`, then pass `existingFilesBackupVaultResourceId` and `existingFilesBackupPolicyName` to the pool |
+| **Session Host Replacer rollback** | Minutes | N/A | Power on retained hosts | `replacementMode = 'SideBySide'`, `enableShutdownRetention = true`; within `shutdownRetentionDays` |
 
 ---
 
