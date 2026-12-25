@@ -2,6 +2,7 @@ targetScope = 'subscription'
 
 param resourceGroupHosts string
 param appGroupSecurityGroups string[]
+param roleDefinitionId string = 'fb879df8-f326-4884-b1cf-06f3ad86be52'
 
 module roleAssignment '../../../shared/modules/resourceModules/authorization/roleAssignments/resourceGroup/deploy.bicep' = [
   for i in range(0, length(appGroupSecurityGroups)): {
@@ -9,7 +10,7 @@ module roleAssignment '../../../shared/modules/resourceModules/authorization/rol
     params: {
       principalId: appGroupSecurityGroups[i]
       principalType: 'Group'
-      roleDefinitionId: 'fb879df8-f326-4884-b1cf-06f3ad86be52' // Virtual Machine User Login
+      roleDefinitionId: roleDefinitionId
     }
   }
 ]

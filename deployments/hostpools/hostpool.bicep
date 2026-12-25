@@ -135,6 +135,13 @@ param namingResourceTypeCodes object = {}
 @description('Identity and domain-join solution for session hosts and FSLogix.')
 param identitySolution string
 
+@description('Entra joined hosts only. Role assigned to the desktop groups on the hosts resource group so users can sign in.')
+@allowed(['VirtualMachineUserLogin', 'CreateCustomRole', 'ExistingCustomRole'])
+param sessionHostLoginRole string = 'VirtualMachineUserLogin'
+
+@description('ExistingCustomRole only. Custom role definition GUID or resource ID.')
+param existingSessionHostLoginRoleId string = ''
+
 @description('Allow Entra-joined session hosts to retrieve Microsoft Entra Kerberos TGTs at logon, independently of FSLogix storage authentication.')
 param enableCloudKerberosTicketRetrieval bool = false
 
@@ -1004,6 +1011,9 @@ var createDeploymentVm = (deployFSLogixStorage && identitySolution != 'EntraId')
 var deploymentVmDomainJoinIsValid = !domainJoinDeploymentVirtualMachine || (createDeploymentVm && contains(identitySolution, 'DomainServices') && !empty(domainName) && (!empty(existingCredentialsKeyVaultResourceId) || (!empty(domainJoinUserPrincipalName) && !empty(domainJoinUserPassword))))
   ? true
   : fail('domainJoinDeploymentVirtualMachine requires an otherwise-required deployment VM, ActiveDirectoryDomainServices or EntraDomainServices, domainName, and domain-join credentials or existingCredentialsKeyVaultResourceId.')
+var sessionHostLoginRoleConfigurationIsValid = contains(identitySolution, 'DomainServices') || sessionHostLoginRole != 'ExistingCustomRole' || !empty(existingSessionHostLoginRoleId)
+  ? true
+  : fail('existingSessionHostLoginRoleId is required when Entra-joined hosts use ExistingCustomRole.')
 // Top-level CMK: run keys + DES/UAI + role assignments early so RBAC propagation
 // completes during the monitoring/controlPlane phases — well before VMs or storage deploy.
 var deployDiskCmk = contains(keyManagementDisks, 'CustomerManaged') && !confidentialVMOSDiskEncryption
@@ -1477,7 +1487,7 @@ module controlPlaneResourceGroup '../shared/modules/resourceModules/resources/re
 
 module hostsResourceGroup '../shared/modules/resourceModules/resources/resourceGroups/deploy.bicep' = {
   params: {
-    location: deploymentVmDomainJoinIsValid ? virtualMachinesLocation : virtualMachinesLocation
+    location: sessionHostLoginRoleConfigurationIsValid && deploymentVmDomainJoinIsValid ? virtualMachinesLocation : virtualMachinesLocation
     name: effectiveHostsResourceGroup
     tags: union(tags[?'Microsoft.Resources/resourceGroups'] ?? {}, vmConfigurationTags, fslogixConfigurationTags, {
       'cm-resource-parent': '${subscription().id}/resourceGroups/${effectiveControlPlaneResourceGroup}/providers/Microsoft.DesktopVirtualization/hostpools/${naming.hostPoolName}'
@@ -1507,11 +1517,22 @@ module avdServicePrincipalRbac '../shared/modules/orchestration/avdServicePrinci
   }
 ]
 
-// VM User Login — required for Entra ID-joined session hosts so users can sign in
+module sessionHostLoginRoleDefinition 'modules/rbac/sessionHostLoginRoleDefinition.bicep' = if (!contains(identitySolution, 'DomainServices') && sessionHostLoginRole == 'CreateCustomRole') {
+  params: {}
+}
+
+// Session-host sign-in role for Entra ID-joined session hosts
 module roleAssignment_VirtualMachineUserLogin 'modules/rbac/vmUserLoginAssignments.bicep' = if (!contains(identitySolution, 'DomainServices')) {
   params: {
     resourceGroupHosts: effectiveHostsResourceGroup
     appGroupSecurityGroups: map(appGroupSecurityGroups, group => group.id)
+    roleDefinitionId: sessionHostLoginRole == 'VirtualMachineUserLogin'
+      ? 'fb879df8-f326-4884-b1cf-06f3ad86be52'
+      : sessionHostLoginRole == 'CreateCustomRole'
+          ? sessionHostLoginRoleDefinition!.outputs.roleDefinitionId
+          : contains(toLower(existingSessionHostLoginRoleId), '/providers/microsoft.authorization/roledefinitions/')
+            ? existingSessionHostLoginRoleId
+            : subscriptionResourceId('Microsoft.Authorization/roleDefinitions', last(split(existingSessionHostLoginRoleId, '/')))
   }
   dependsOn: [
     hostsResourceGroup

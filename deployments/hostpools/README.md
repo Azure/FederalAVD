@@ -847,6 +847,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `existingGlobalFeedResourceId` | Optional. The resource Id of the existing global feed workspace. If provided, then the global feed will not be deployed regardless of other AVD Private Link settings. |
 | `existingLogAnalyticsWorkspaceResourceId` | Optional. The resource Id of an existing Log Analytics Workspace. When provided and enableMonitoring is true, monitoring resources are not created inline — this workspace is used instead. |
 | `existingSharedActiveDirectoryConnection` | Optional. Indicates whether or not there is an existing Active Directory Connection with Azure NetApp Volume. |
+| `existingSessionHostLoginRoleId` | Conditional. Existing custom role definition GUID or resource ID; required when `sessionHostLoginRole` is `ExistingCustomRole` for Entra-joined hosts. |
 | `existingVmBackupVaultResourceId` | Optional. Resource ID of an existing VM backup Recovery Services Vault. When provided with recoveryServices = true, uses this vault instead of creating a new one. |
 | `fslogixAdminGroups` | Optional. FSLogix share administrator groups as objects with id and name; these groups receive full control. |
 | `fslogixAppUpdateUserAssignedIdentityResourceId` | Optional.<br>The identity updates Entra Kerberos storage application manifests and grants delegated consent. It is not the identity that grants file-share RBAC; cloud-only group SID support is relevant only to the storage application manifest. |
@@ -895,6 +896,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `sessionHostCount` | Optional. The number of session hosts to deploy in the host pool. Ensure you have the approved quota to deploy the desired count. |
 | `sessionHostCustomizations` | Optional. Session-host customization objects with name, blobNameOrUri, and installer/script arguments. See source examples. |
 | `sessionHostIndex` | Optional. The starting number for the session hosts. This is important when adding virtual machines to ensure an update deployment is not performed on an exiting, active session host. |
+| `sessionHostLoginRole` | Optional. Entra-joined hosts only. Select the built-in Virtual Machine User Login role, create a subscription-scoped Session Host Login role, or use an existing custom role. Defaults to `VirtualMachineUserLogin`. |
 | `storageServiceEndpointSubnetResourceIds` | Optional. Allowed subnet IDs with existing Storage service endpoints for new Azure Files accounts. Does not modify subnets or adopted storage. |
 | `virtualMachinesLocation` | Optional. Azure location for session hosts, storage, monitoring, Key Vaults and backup. Defaults to controlPlaneLocation and must match the session-host subnet virtual network location. |
 | `vmOUPath` | Optional. The distinguished name for the target Organization Unit in Active Directory Domain Services. |

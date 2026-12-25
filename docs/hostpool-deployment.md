@@ -64,6 +64,22 @@ See [identity parameters](../deployments/hostpools/README.md#identity--authentic
 
 In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
 
+For Entra-joined session hosts, choose the sign-in role assigned to the desktop groups on the hosts resource group:
+
+| Session Host Sign-in Role | Behavior |
+| --- | --- |
+| Virtual Machine User Login (built-in) | Default. Includes VM sign-in plus read access to the VMs and their network resources. |
+| Create Session Host Login role | Creates a subscription-scoped custom role with only `Microsoft.Compute/virtualMachines/login/action`. |
+| Use an existing custom role | Selects a custom role available at the hosts subscription that includes the VM sign-in permission. |
+
+Session host configuration pools don't need this role; the standard host pool does.
+
+Switching an existing pool to a custom role leaves its Virtual Machine User Login assignment in place; remove it manually.
+
+To share one role across subscriptions, create it once with the subscriptions or one management group in its assignable scopes, then choose Use an existing custom role.
+
+Create Session Host Login role requires `Microsoft.Authorization/roleDefinitions/write` (Owner or User Access Administrator). See [Microsoft Learn](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles#who-can-create-delete-update-or-view-a-custom-role).
+
 ### Image
 
 Choose a region-available marketplace image or an existing Azure Compute Gallery image definition or version.

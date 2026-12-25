@@ -1261,3 +1261,118 @@ Describe 'Standard host-pool PoC form' {
             Should -Not -Match "indexOf\(variables\('privateEndpointVirtualNetworkResourceIds'\)"
     }
 }
+
+Describe 'Standard host-pool session-host sign-in role' {
+    BeforeAll {
+        $form = Get-Content -LiteralPath $standardFormPath -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+        $identity = (($form.view.properties.steps | Where-Object name -eq hosts).elements | Where-Object name -eq identity)
+        $identityElements = @($identity.elements)
+        $machineIdentityIndex = [array]::IndexOf(@($identityElements.name), 'machineIdentity')
+        $roleControl = $identityElements | Where-Object name -eq sessionHostLoginRole
+        $customRoleApi = $identityElements | Where-Object name -eq sessionHostLoginRolesApi
+        $customRoleControl = $identityElements | Where-Object name -eq existingSessionHostLoginRole
+        $emptyRolesInfo = $identityElements | Where-Object name -eq sessionHostLoginRoleUnavailable
+        $outputs = $form.view.outputs.parameters
+        $bicep = Get-Content -LiteralPath $standardBicepPath -Raw
+        $assignmentModule = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\modules\rbac\vmUserLoginAssignments.bicep') -Raw
+        $loginRoleDefinitionModule = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\modules\rbac\sessionHostLoginRoleDefinition.bicep') -Raw
+        $roleAssignmentResourceModule = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\shared\modules\resourceModules\authorization\roleAssignments\resourceGroup\deploy.bicep') -Raw
+    }
+
+    It 'places an Entra-only role choice after join type and defaults to the built-in role label' {
+        $roleControl.label | Should -Be 'Session Host Sign-in Role'
+        $roleControl.defaultValue | Should -Be 'Virtual Machine User Login (built-in)'
+        $roleControl.visible | Should -Be "[equals(steps('hosts').identity.machineIdentity, 'EntraID')]"
+        $machineIdentityIndex | Should -BeLessThan ([array]::IndexOf(@($identityElements.name), 'sessionHostLoginRole'))
+        $roleControl.constraints.allowedValues.value | Should -Be @('VirtualMachineUserLogin', 'CreateCustomRole', 'ExistingCustomRole')
+        $roleControl.constraints.allowedValues.label[0] | Should -Be $roleControl.defaultValue
+    }
+
+    It 'queries subscription custom roles only for Existing and maps the Bicep outputs' {
+        $customRoleApi.condition | Should -Be "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.sessionHostLoginRole, 'ExistingCustomRole'))]"
+        $customRoleApi.request.path | Should -Match "steps\('hosts'\)\.scope\.subscription\.id.*Microsoft\.Authorization/roleDefinitions\?api-version=2022-04-01"
+        $customRoleControl.constraints.required | Should -Be "[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.sessionHostLoginRole, 'ExistingCustomRole'))]"
+        $outputs.sessionHostLoginRole | Should -Match "'VirtualMachineUserLogin'"
+        $outputs.existingSessionHostLoginRoleId | Should -Match "steps\('hosts'\)\.identity\.existingSessionHostLoginRole"
+        $outputs.existingSessionHostLoginRoleId | Should -Match "'ExistingCustomRole'"
+    }
+
+    It 'filters custom roles by the VM login data action and reports an empty eligible list' {
+        $allowedExpression = $customRoleControl.constraints.allowedValues
+        $customRoleApi.request.transforms.customRoles | Should -Be "value[?properties.type=='CustomRole']"
+        $allowedExpression | Should -Match 'sessionHostLoginRolesApi\.transformed\.customRoles'
+        $allowedExpression | Should -Match "toLower\(string\(role\.properties\.permissions\)\)"
+        $allowedExpression | Should -Match 'microsoft\.compute/virtualmachines/login/action'
+        $emptyRolesInfo.visible | Should -Match 'sessionHostLoginRolesApi\.transformed\.customRoles'
+        $emptyRolesInfo.visible | Should -Match 'empty\(filter\('
+        $emptyRolesInfo.options.style | Should -Be 'Warning'
+        $emptyRolesInfo.options.text | Should -Match 'No custom role in this subscription'
+
+        $steps = @{
+            hosts = @{
+                identity = @{
+                    machineIdentity = 'EntraID'
+                    sessionHostLoginRole = 'ExistingCustomRole'
+                    sessionHostLoginRolesApi = @{
+                        transformed = @{
+                            customRoles = @(
+                                @{
+                                    id = '/subscriptions/sub/roleDefinitions/eligible'
+                                    properties = @{
+                                        type = 'CustomRole'
+                                        roleName = 'Eligible Login Role'
+                                        permissions = @(@{ dataActions = @('Microsoft.Compute/virtualMachines/login/action') })
+                                    }
+                                }
+                                @{
+                                    id = '/subscriptions/sub/roleDefinitions/read-only'
+                                    properties = @{
+                                        type = 'CustomRole'
+                                        roleName = 'Read-only Role'
+                                        permissions = @(@{ dataActions = @('Microsoft.Compute/virtualMachines/read') })
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        $eligibleRoles = @(Invoke-CuiExpression $allowedExpression $steps)
+        $eligibleRoles | Should -HaveCount 1
+        $eligibleRoles[0].label | Should -Be 'Eligible Login Role'
+        $eligibleRoles[0].value | Should -Be '/subscriptions/sub/roleDefinitions/eligible'
+        Invoke-CuiExpression $emptyRolesInfo.visible $steps | Should -BeFalse
+
+        $steps.hosts.identity.sessionHostLoginRolesApi.transformed.customRoles = @($steps.hosts.identity.sessionHostLoginRolesApi.transformed.customRoles[1])
+        Invoke-CuiExpression $emptyRolesInfo.visible $steps | Should -BeTrue
+    }
+
+    It 'requires an existing role ID only for the ExistingCustomRole Entra choice' {
+        $bicep | Should -Match "param existingSessionHostLoginRoleId string = ''"
+        $bicep | Should -Match 'sessionHostLoginRole != ''ExistingCustomRole'' \|\| !empty\(existingSessionHostLoginRoleId\)'
+        $bicep | Should -Match "fail\('existingSessionHostLoginRoleId is required when Entra-joined hosts use ExistingCustomRole\.'\)"
+        $bicep | Should -Match 'sessionHostLoginRoleConfigurationIsValid && deploymentVmDomainJoinIsValid \? virtualMachinesLocation'
+    }
+
+    It 'creates the minimal subscription role only for the selected Entra custom-role option' {
+        $bicep | Should -Match "module sessionHostLoginRoleDefinition .* = if \(!contains\(identitySolution, 'DomainServices'\) && sessionHostLoginRole == 'CreateCustomRole'\)"
+        $loginRoleDefinitionModule | Should -Match "targetScope = 'subscription'"
+        $loginRoleDefinitionModule | Should -Match "name: guid\(subscription\(\)\.id, 'SessionHostLogin'\)"
+        $loginRoleDefinitionModule | Should -Match "roleName: 'Session Host Login \(\$\{subscription\(\)\.displayName\}\)'"
+        $loginRoleDefinitionModule | Should -Match "description: 'Sign in to Microsoft Entra joined session hosts as a regular user\. Created by FederalAVD\.'"
+        $loginRoleDefinitionModule | Should -Match "assignableScopes: \[subscription\(\)\.id\]"
+        $loginRoleDefinitionModule | Should -Match "'Microsoft.Compute/virtualMachines/login/action'"
+        $loginRoleDefinitionModule | Should -Match 'output roleDefinitionId string = sessionHostLoginRoleDefinition\.id'
+    }
+
+    It 'preserves the built-in role ID and deterministic assignment name input' {
+        $assignmentModule.Contains("param roleDefinitionId string = 'fb879df8-f326-4884-b1cf-06f3ad86be52'") | Should -BeTrue
+        $bicep.Contains("sessionHostLoginRole == 'VirtualMachineUserLogin'") | Should -BeTrue
+        $bicep.Contains("'fb879df8-f326-4884-b1cf-06f3ad86be52'") | Should -BeTrue
+        $assignmentModule.Contains('roleDefinitionId: roleDefinitionId') | Should -BeTrue
+        $roleAssignmentResourceModule.Contains('name: guid(resourceGroup().id, principalId, roleDefinitionIdVar)') | Should -BeTrue
+        $bicep.Contains("contains(toLower(existingSessionHostLoginRoleId), '/providers/microsoft.authorization/roledefinitions/')") | Should -BeTrue
+        $bicep.Contains('subscriptionResourceId(''Microsoft.Authorization/roleDefinitions'', last(split(existingSessionHostLoginRoleId, ''/'')))') | Should -BeTrue
+    }
+}
