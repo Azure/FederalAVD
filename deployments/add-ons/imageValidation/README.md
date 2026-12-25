@@ -1,6 +1,6 @@
 # Image Validation Add-On
 
-![Graphic highlighting image validation process](../../../docs/images/imageValidation.png)
+![Image validation release gate: build excluded from latest, automated test VM, your validation, approve and clear Exclude from latest, then roll out](../../../docs/images/image-validation-flow.png)
 
 [main.bicep](./main.bicep) deploys infrastructure for a scheduled validation VM:
 a resource group, Windows PowerShell Function App, runtime storage, encryption
@@ -8,9 +8,31 @@ Key Vault and keys, storage encryption identity, VM NIC, and VM Template Spec.
 It creates a Windows Dedicated App Service plan unless an existing plan is
 selected. Disk encryption and disk-access infrastructure are optional.
 
-The timer deploys a VM from the latest image version in the selected Compute
-Gallery image definition. Security teams can scan this VM before approving an
-image. The add-on does not perform security approval or promote an image itself.
+On a schedule, the timer deploys a VM from the numerically highest version in the selected
+Compute Gallery image definition, including versions marked **Exclude from latest**. Security
+and test teams validate this VM before an image is approved. The add-on does not scan, test,
+approve, or promote an image itself.
+
+## Use it as a release gate
+
+1. Build the candidate with Image Build's `imageVersionExcludeFromLatest=true`, set before
+  publication, so consumers that follow latest don't adopt it.
+2. At its next scheduled run (default daily at 21:00 UTC), the add-on replaces the test VM with
+  one built from the newest version, including excluded versions. The VM keeps running, and
+  incurring cost, until a newer version appears.
+3. Validate the test VM with your own tools, for example vulnerability scanning (such as Nessus),
+  logon and performance testing (such as Login VSI), and application checks. The add-on does
+  not include, run, or report on these tests.
+4. If validation fails, leave the version excluded, fix the image, and build a higher version.
+5. After approval, clear **Exclude from latest** on that same gallery version and any applicable
+  regional exclusions. Do not rebuild a different "production" image.
+6. Roll out with [Session Host Replacer](../sessionHostReplacer/README.md) for standard host
+  pools, or Session Host Update for automated host pools with Session Host Configuration. See
+  [Choose a Host Pool Management Approach](../../../docs/host-pool-management.md).
+
+Clearing **Exclude from latest** releases the version to every consumer that follows latest,
+not one pool at a time. For a pilot pool that adopts excluded versions, or for per-pool holds, see
+[Pilot Image Selection and Promotion](../sessionHostReplacer/README.md#pilot-image-selection-and-promotion).
 
 ## Parameters
 
@@ -66,19 +88,18 @@ The entry template builds the runtime settings and packages the repository timer
 and then:
 
 1. Lists image versions under the definition derived from `imageVersionResourceId`
-   and selects the numerically highest version returned.
+  and selects the numerically highest version returned. It applies no **Exclude from latest** filter.
 2. Requests replication status and waits for aggregate replication `Completed`
    and provisioning `Succeeded`. Polls are 30 seconds apart, with a 60-attempt limit.
 3. Looks up the named validation VM. HTTP 404 means no existing VM; other lookup
    errors terminate the run.
 4. If the VM's image version name differs, requests force deletion and polls until
    the VM lookup returns 404, with the same polling interval and attempt limit.
-5. Submits an incremental deployment using the VM Template Spec and the latest
-   image version, forwarding typed Boolean settings, VM tags, and customizations.
+5. When no VM exists or the outdated VM was deleted, submits an incremental deployment using the VM Template Spec and the selected image version, forwarding typed Boolean settings, VM tags, and customizations.
 
-The timer still submits a deployment when the VM already uses the latest version;
-it skips deletion in that case. It logs **deployment submitted**, not deployment
-succeeded. Check ARM deployment status and artifact results separately.
+When the VM already uses the selected version, the timer logs that no redeployment is necessary
+and stops without submitting a deployment. When it does submit one, it logs **deployment submitted**,
+not deployment succeeded. Check ARM deployment status and artifact results separately.
 
 The [VM wrapper](./modules/validationVirtualMachine.bicep) reads credentials from
 the existing credentials vault, reuses the named NIC, and composes the shared VM,
