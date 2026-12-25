@@ -848,6 +848,7 @@ fslogixProfileStorageTier = 'Premium'          // Production-grade storage
 
 - Local disk: each signed-in user's cache can grow to the full profile size (`fslogixSizeInMBs`, 30,000 MB by default).
 - Slower sign-out: FSLogix waits until every location has the user's latest changes.
+- Sign-in needs storage: if no storage location is reachable when a user signs in, FederalAVD blocks the sign-in with the FSLogix error instead of running the profile only from the local disk (`HealthyProvidersRequiredForRegister = 1`, as Microsoft's Cloud Cache examples recommend).
 - One region at a time per user. It's a copy, not load balancing.
 - No permission sharding; shard with Object Specific Settings.
 

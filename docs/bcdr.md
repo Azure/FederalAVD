@@ -98,6 +98,8 @@ The host pool template supports Cloud Cache across both Azure Files and Azure Ne
 
 The template configures FSLogix `CCDLocations` registry keys on every session host to include local-region storage first (preferred read path), followed by remote locations. Supply existing local and remote storage when using the storage-first approach below.
 
+Session hosts set `HealthyProvidersRequiredForRegister = 1` for Profile and Office containers, so a user can sign in only when at least one storage location is reachable.
+
 ### Prerequisites for Cross-Region Cloud Cache
 
 1. **Create storage in both regions first** — Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) in each region with the same identity solution and container type as the host pools. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` throughout. For each host pool, set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`; pass its region's `profileStorageAccountResourceIds` output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. For Office containers, also pass the corresponding `officeStorageAccountResourceIds` outputs through `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, paired in shard order. Deploy each host pool once.

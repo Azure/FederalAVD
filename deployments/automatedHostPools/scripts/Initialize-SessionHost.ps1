@@ -687,6 +687,8 @@ try {
         $RegSettings.Add([PSCustomObject]@{ Name = 'VolumeType'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'String'; Value = 'VHDX' })
         
         if ($CloudCacheBool -eq $True) {
+            # Microsoft's Cloud Cache examples recommend 1 to block sign-in without a healthy provider; PreventLoginWithFailure and PreventLoginWithTempProfile provide the user experience.
+            $RegSettings.Add([PSCustomObject]@{ Name = 'HealthyProvidersRequiredForRegister'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'DWord'; Value = 1 })
             $RegSettings.Add([PSCustomObject]@{ Name = 'ClearCacheOnLogoff'; Path = 'HKLM:\SOFTWARE\FSLogix\Profiles'; PropertyType = 'DWord'; Value = 1 })
         }
         
@@ -704,6 +706,7 @@ try {
             $RegSettings.Add([PSCustomObject]@{ Name = 'VolumeType'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'String'; Value = 'VHDX' })
             
             If ($CloudCacheBool -eq $True) {
+                $RegSettings.Add([PSCustomObject]@{ Name = 'HealthyProvidersRequiredForRegister'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'DWord'; Value = 1 })
                 $RegSettings.Add([PSCustomObject]@{ Name = 'ClearCacheOnLogoff'; Path = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'; PropertyType = 'DWord'; Value = 1 })
             }   
         }

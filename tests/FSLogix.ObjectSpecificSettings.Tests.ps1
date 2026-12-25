@@ -634,12 +634,47 @@ Describe 'Initializer OSS validation ownership in <RelativePath>' -ForEach @(
         $scriptPath = Join-Path $repoRoot $RelativePath
         $source = Get-Content -LiteralPath $scriptPath -Raw
         $parseErrors = $null
-        $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$parseErrors)
+        $initializerAst = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$parseErrors)
         if ($parseErrors) { throw ($parseErrors | Out-String) }
     }
 
     It 'leaves OSS eligibility and domain-join enforcement to deployment orchestration' {
         $source | Should -Not -Match 'Assert-FSLogixObjectSpecificSettings|PartOfDomain'
+    }
+
+    It 'sets the Cloud Cache provider registration threshold for <Container>' -TestCases @(
+        @{ Container = 'ProfileContainer'; ExpectedPaths = @() }
+        @{ Container = 'ProfileOfficeContainer'; ExpectedPaths = @() }
+        @{ Container = 'CloudCacheProfileContainer'; ExpectedPaths = @('HKLM:\SOFTWARE\FSLogix\Profiles') }
+        @{ Container = 'CloudCacheProfileOfficeContainer'; ExpectedPaths = @('HKLM:\SOFTWARE\FSLogix\Profiles', 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC') }
+    ) {
+        param($Container, $ExpectedPaths)
+        $branches = @($initializerAst.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.IfStatementAst] -and
+            $node.Extent.Text -match 'HealthyProvidersRequiredForRegister' -and
+            ($node.Clauses[0].Item1.Extent.Text -match '^\$LocalOfficeContainerPaths.Count -gt 0$' -or
+                ($node.Clauses[0].Item1.Extent.Text -match '^\$CloudCacheBool -eq \$True$' -and
+                    $node.Extent.Text -match "Path = 'HKLM:\\SOFTWARE\\FSLogix\\Profiles'"))
+        }, $true))
+        $branches.Count | Should -Be 2
+        [System.Collections.ArrayList]$RegSettings = @()
+        $CloudCacheBool = $Container -like '*CloudCache*'
+        $LocalOfficeContainerPaths = if ($Container -like '*Office*') { @('office') } else { @() }
+        $LocalOfficeStorageAccountKeysArray = @()
+        $SizeInMBsInt = 30000
+        foreach ($branch in $branches) {
+            & ([scriptblock]::Create($branch.Extent.Text))
+        }
+        $settings = @($RegSettings | Where-Object Name -eq 'HealthyProvidersRequiredForRegister')
+        $settings.Count | Should -Be @($ExpectedPaths).Count
+        foreach ($path in $ExpectedPaths) {
+            $setting = @($settings | Where-Object Path -eq $path)
+            $setting.Count | Should -Be 1
+            $setting[0].PropertyType | Should -Be 'DWord'
+            $setting[0].Value | Should -Be 1
+        }
+        ([regex]::Matches($source, "Name = 'HealthyProvidersRequiredForRegister'")).Count | Should -Be 2
     }
 
     It 'preserves the fatal error path and ASCII-only source' {

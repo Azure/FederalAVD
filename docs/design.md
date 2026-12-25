@@ -274,6 +274,8 @@ Expected logging or sign-out effects when access to a provider is denied need a 
 
 Additional-host and Session Host Replacer deployments don't rely on `fslogixShardOptions` alone. With Cloud Cache on Azure Files, more than one local Profile account and no Object Specific Settings groups is rejected, so older parameter files that omit the parameter still fail safely. Set `fslogixShardOptions` to the existing mode anyway.
 
+Initialization sets `HealthyProvidersRequiredForRegister = 1` for Profile and Office containers when Cloud Cache is selected. Hosts receive it when the initializer runs (new or replacement hosts, or a configuration rerun); existing hosts keep their current behavior until then.
+
 #### Object Specific Settings and session-host identity
 
 Object Specific Settings require traditional AD group SIDs on a domain-joined or hybrid-Entra joined host. SID lookup and successful Kerberos authentication do not make an Entra-only host a hybrid-joined host. FederalAVD's `EntraKerberos-Hybrid` mode describes hybrid users on Entra-only joined session hosts, so it does not enable OSS. Host-pool, additional-host, Replacer, and automated-host-pool policy deployments reject OSS for Entra Kerberos and Entra ID instead of silently switching to permission sharding. AD DS and Entra Domain Services remain the domain-backed caller paths. Entra Domain Services has not been validated in a live deployment for SID resolution and OSS routing.
