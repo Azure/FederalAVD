@@ -1291,11 +1291,11 @@ types. VM resource names are distinct from Windows computer names.
 
 ![What gets created where: default resource-group names for identifier hr in USGov Virginia](images/resource-groups-where.png)
 
-Example names use the default naming convention. The table below lists what each group holds and when it is created.
+The table below lists what each group holds and when it is created. Example names assume these values:
 
 - **identifier**: 'hr'
-- locationVirtualMachines (determined by **virtualMachineSubnetResourceId** location): 'USGovVirginia'
-- **locationControlPlane**: 'USGovVirginia'
+- **virtualMachinesLocation**: 'USGovVirginia' (must match the region of the session-host subnet)
+- **controlPlaneLocation**: 'USGovVirginia'
 - **namingConvention**: *(default — CAF convention)*
 
 | Purpose | Resources | Example Name | Notes |
@@ -1306,7 +1306,7 @@ Example names use the default naming convention. The table below lists what each
 | Control Plane | feed workspace<br>application groups<br>hostpools<br>scaling plans | rg-avd-control-plane-va | One per control-plane region. |
 | Hosts | virtual machines<br>disk encryption set<br>Recovery Services Vault (VM backup, personal host pools only) | rg-avd-hr-hosts-va | One per identifier. Disk Encryption Set is created here when CMK is used for VM disks. Recovery Services Vault for VM backup is deployed here when `recoveryServices = true` on a personal host pool — one vault per host pool, not shared. |
 | Storage | NetApp Storage Accounts<br>Storage Account(s)<br>storage encryption UAI | rg-avd-hr-storage-va | One per identifier; created only when FSLogix storage is deployed. Storage encryption User-Assigned Identity is created here when CMK is used for FSLogix storage. |
-| Deployment | temporary deployment VM | rg-avd-hr-deployment-va | One per identifier; created only when the deployment needs a helper VM. |
+| Deployment | temporary deployment VM | rg-avd-hr-deployment-va | One per identifier; created only when the deployment needs a helper VM. The deployment deletes this group at the end of its run. |
 | Image Management | Compute Gallery<br>artifact and build-log storage<br>managed identities | rg-avd-image-management-va | Created by Image Management. |
 | Image Builds | image build VMs | rg-avd-image-builds-va | Created by Image Management by default. Image Build uses it when you pass its ID; otherwise each build creates a timestamped group. |
 
