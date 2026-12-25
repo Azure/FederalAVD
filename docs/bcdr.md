@@ -347,9 +347,9 @@ If no session hosts are pre-deployed, use **`deployments/add-ons/sessionHosts/`*
 
 # Edit or create a parameter file targeting the secondary region:
 #   - hostPoolResourceId: resource ID of the secondary host pool
-#   - customImageResourceId: image version ID from the secondary gallery (Step 1)
-#   - virtualMachineNamePrefix / index: consistent with your naming convention
-#   - subnet: secondary region subnet resource ID
+#   - imageReference: object with id set to the secondary gallery image version (Step 1)
+#   - sessionHostNamePrefix, sessionHostIndex, and sessionHostCount: host naming and count
+#   - subnetResourceId: secondary region subnet resource ID
 
 New-AzResourceGroupDeployment `
   -ResourceGroupName '<secondary-hosts-resource-group>' `
