@@ -896,7 +896,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `sessionHostCount` | Optional. The number of session hosts to deploy in the host pool. Ensure you have the approved quota to deploy the desired count. |
 | `sessionHostCustomizations` | Optional. Session-host customization objects with name, blobNameOrUri, and installer/script arguments. See source examples. |
 | `sessionHostIndex` | Optional. The starting number for the session hosts. This is important when adding virtual machines to ensure an update deployment is not performed on an exiting, active session host. |
-| `sessionHostLoginRole` | Optional. Entra-joined hosts only. Select the built-in Virtual Machine User Login role, create a subscription-scoped Session Host Login role, or use an existing custom role. Defaults to `VirtualMachineUserLogin`. |
+| `sessionHostLoginRole` | Optional. Entra-joined hosts only. Select the built-in Virtual Machine User Login role, create a subscription-scoped custom role named `Session Host User Login (<subscription ID>)`, or use an existing custom role. Defaults to `VirtualMachineUserLogin`. |
 | `storageServiceEndpointSubnetResourceIds` | Optional. Allowed subnet IDs with existing Storage service endpoints for new Azure Files accounts. Does not modify subnets or adopted storage. |
 | `virtualMachinesLocation` | Optional. Azure location for session hosts, storage, monitoring, Key Vaults and backup. Defaults to controlPlaneLocation and must match the session-host subnet virtual network location. |
 | `vmOUPath` | Optional. The distinguished name for the target Organization Unit in Active Directory Domain Services. |

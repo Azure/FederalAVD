@@ -18,6 +18,28 @@ It deploys AVD with secure defaults and maps its settings to common federal and 
 
 [Explore features](docs/features.md)
 
+## Get Started
+
+**New to FederalAVD? Choose the path that matches your goal.**
+
+### 1. Try FederalAVD
+
+Deploy a disposable evaluation environment with its own networking and a marketplace Windows image.
+
+**[Deploy Your First PoC](docs/quick-start.md#path-a--try-federalavd)**
+
+### 2. Deploy a Host Pool
+
+Deploy a production-ready host pool on your existing network with a marketplace or existing Compute Gallery image. Create or reuse Key Vault, FSLogix storage, monitoring, and backup inline as needed.
+
+**[Deploy a Host Pool](docs/quick-start.md#path-b--deploy-a-host-pool)**
+
+### 3. Build and Customize
+
+Build a custom image or deploy advanced prerequisites first, then deploy the same production-ready host pool as Path B.
+
+**[Build and Customize](docs/quick-start.md#path-c--build-and-customize)** | **[Architecture & Design](docs/design.md)** | **[Security & Compliance](docs/compliance.md)**
+
 ## Built for compliance
 
 ![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](docs/images/compliance-built-in.png)
@@ -42,28 +64,6 @@ The **AVD Host Pool** Portal form starts from the most secure baseline. These pr
 The workspace feed stays publicly reachable by default (`workspaceFeedPublicNetworkAccess: Enabled`); set it to `Disabled` when your boundary requires it.
 
 Pick your standard in [Compliance: start here](docs/compliance.md#start-here). Deploying FederalAVD does not by itself make a system compliant; your configuration, evidence and authorizing official decide that.
-
-## Get Started
-
-**New to FederalAVD? Choose the path that matches your goal.**
-
-### 1. Try FederalAVD
-
-Deploy a disposable evaluation environment with its own networking and a marketplace Windows image.
-
-**[Deploy Your First PoC](docs/quick-start.md#path-a--try-federalavd)**
-
-### 2. Deploy a Host Pool
-
-Deploy a production-ready host pool on your existing network with a marketplace or existing Compute Gallery image. Create or reuse Key Vault, FSLogix storage, monitoring, and backup inline as needed.
-
-**[Deploy a Host Pool](docs/quick-start.md#path-b--deploy-a-host-pool)**
-
-### 3. Build and Customize
-
-Build a custom image or deploy advanced prerequisites first, then deploy the same production-ready host pool as Path B.
-
-**[Build and Customize](docs/quick-start.md#path-c--build-and-customize)** | **[Architecture & Design](docs/design.md)** | **[Security & Compliance](docs/compliance.md)**
 
 ## How FederalAVD Works
 

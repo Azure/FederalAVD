@@ -28,12 +28,14 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 - [ ] **Owner**, or **Contributor + User Access Administrator**, or equivalent permissions at the scopes where resources and role assignments will be created.
 - [ ] An Entra security group containing test users with the [licenses required for AVD](https://learn.microsoft.com/en-us/azure/virtual-desktop/licensing).
 - [ ] PowerShell with **Az.Accounts** and **Az.Resources**. See [Install Azure PowerShell](https://learn.microsoft.com/en-us/powershell/azure/install-azure-powershell).
-- [ ] Path A: a tenant administrator to configure [Entra single sign-on](https://learn.microsoft.com/en-us/azure/virtual-desktop/configure-single-sign-on).
+- [ ] Path A, or Microsoft Entra joined hosts in Paths B and C: a tenant administrator to configure [Entra single sign-on](https://learn.microsoft.com/en-us/azure/virtual-desktop/configure-single-sign-on).
 
 ### Host pool (Paths B and C)
 
 - [ ] An approved VNet and session-host subnet, or the [Networking deployment](../deployments/networking/README.md).
 - [ ] DNS and identity design that permits AVD, management, and profile-storage traffic.
+- [ ] For the form's default AD DS join: a domain-join account with OU permissions, and VNet DNS that resolves your domain controllers. See [Domain and feature prerequisites](hostpool-deployment.md#domain-and-feature-prerequisites). To avoid a domain, choose Microsoft Entra ID join and add `enablerdsaadauth:i:1` to the form's **Custom RDP properties**; without single sign-on and with the default RDP properties, only Windows clients on devices joined, hybrid joined or registered to the same tenant can connect.
+- [ ] The `EncryptionAtHost` feature is registered on the subscription. The forms turn encryption at host on by default; registration is a one-time step per subscription. See [Encryption at Host Not Enabled](troubleshooting.md#encryption-at-host-not-enabled).
 
 **Also check:** Required resource providers, including `Microsoft.DesktopVirtualization`, are registered; the VM image, quota, and AVD dependencies are available in the target region.
 
