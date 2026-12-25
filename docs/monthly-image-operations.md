@@ -290,14 +290,7 @@ in the change record. Freeze further publication to those definitions until this
 
 *Existing example screenshot, not evidence from your release. Layout and values vary by version.*
 
-```mermaid
-flowchart TD
-    A["Pilot SHR selects candidate"] --> B{"Configured mode"}
-    B -- SideBySide --> C["Deploy and health-check new hosts<br/>before old-host removal"]
-    B -- DeleteFirst --> D["Remove only a safe batch;<br/>deploy and validate replacements"]
-    C --> E["Exact-version pilot ready for workload testing"]
-    D --> E
-```
+SideBySide deploys and health-checks new hosts before it removes old ones; DeleteFirst removes only a safe batch, then deploys and validates replacements. See [replacement modes](../deployments/add-ons/sessionHostReplacer/README.md#replacement-modes).
 
 **Image-selection guardrail:** Upgraded SHR ranks gallery candidates by numeric `major.minor.patch`,
 then requires completed replication in the pool's region. Only the opted-in pilot ignores exclusion
@@ -325,6 +318,8 @@ standby hosts deallocated; verify them against the configured scaling plan, not 
 
 ## 5. Validate the Image on the Pilot and Approve
 
+Start only after Step 4 shows a healthy pilot running the exact candidate version.
+
 SHR infrastructure health checks and `AutoReplaceValidatedImage` evidence do **not** certify
 application behavior or business readiness. Have representative users test the actual new hosts,
 not a session still connected to an old host.
@@ -342,17 +337,6 @@ not a session still connected to an old host.
 
 Use approved test accounts/data; do not mount the same production FSLogix profile concurrently in
 pilot and production. Mark unsupported/not-used features explicitly N/A rather than claiming success.
-
-```mermaid
-flowchart TD
-    A["Pilot infrastructure healthy"] --> B["Representative workload tests<br/>and observation"]
-    B --> C{"All required checks pass?"}
-    C -- No --> D["Candidate stays excluded;<br/>preserve evidence; correct and repeat"]
-    C -- Yes --> E["Approver records exact version IDs<br/>and permitted pools"]
-    E --> F{"Same candidate still<br/>selected and replicated?"}
-    F -- No --> D
-    F -- Yes --> G["Authorized production release"]
-```
 
 **Gate:** Explicit approval tied to the exact tested version(s), target production pools, test
 evidence, and release window. Keep the candidate excluded and any production holds in place if
