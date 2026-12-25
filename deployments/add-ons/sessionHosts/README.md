@@ -8,7 +8,7 @@ pool without modifying any host pool infrastructure.
 > **Standard host pools only.** This add-on creates VMs and registers them with a host-pool token.
 > Don't use it with an automated host pool that has Session Host Configuration, where Azure Virtual
 > Desktop exclusively owns session-host creation and lifecycle. See
-> [Choose a Host Pool Management Approach](../../../docs/host-pool-management.md).
+> [Choose a Host Pool Management Approach](../../../docs/hostpool-management.md).
 >
 > **Registration token required.** The host pool must have a registration token valid for the
 > entire deployment. The add-on reads the existing token; it does not create one. Without a valid

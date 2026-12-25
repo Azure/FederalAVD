@@ -113,7 +113,7 @@ FederalAVD supports two ways to operate the endpoint lifecycle:
 
 Both approaches can implement the secure endpoint lifecycle. Their lifecycle owner, supported
 clouds, and available VM controls differ. Choose the management approach before deployment by using
-[Choose a Host Pool Management Approach](host-pool-management.md).
+[Choose a Host Pool Management Approach](hostpool-management.md).
 
 ## Secure Endpoints as an AI Access Layer
 

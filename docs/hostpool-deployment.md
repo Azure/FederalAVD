@@ -9,7 +9,7 @@ For detailed template inputs and examples, see the [Host Pool Template Reference
 ## Before you start
 
 - [ ] Complete the [quick-start prerequisites](quick-start.md#2-check-prerequisites), including permissions and licensing.
-- [ ] Choose pooled or personal hosts and review [host-pool management approaches](host-pool-management.md). The management approach cannot be changed after creation.
+- [ ] Choose pooled or personal hosts and review [host-pool management approaches](hostpool-management.md). The management approach cannot be changed after creation.
 - [ ] Identify the subscription, regions, VNet, subnet, DNS, and required outbound connectivity.
 - [ ] Decide whether to use a marketplace image, an existing gallery image, or a new custom image.
 - [ ] Decide how identity, user access, FSLogix, encryption, monitoring, and backup will be managed.
@@ -255,7 +255,7 @@ For scripted deployments, supply a complete `scalingPlanPooledSchedules` or
 Session time limits are separate Windows policies; choose a policy owner such as GPO, Intune, or the
 [session-host policy artifact](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md).
 The host pool's maximum session limit and load-balancing algorithm are capacity settings, not timeouts.
-See [host-pool management](host-pool-management.md) and [autoscale documentation](https://learn.microsoft.com/azure/virtual-desktop/autoscale-scenarios).
+See [host-pool management](hostpool-management.md) and [autoscale documentation](https://learn.microsoft.com/azure/virtual-desktop/autoscale-scenarios).
 
 ### Add and remove hosts
 

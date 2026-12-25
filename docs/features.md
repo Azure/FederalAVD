@@ -104,7 +104,7 @@ configuration has completed. Validate policy compliance before admitting users.
 Do not attach Session Host Replacer or external VM lifecycle automation to an automated host pool;
 Azure Virtual Desktop must remain the sole owner of its managed VMs.
 
-See [Choose a Host Pool Management Approach](host-pool-management.md) and the
+See [Choose a Host Pool Management Approach](hostpool-management.md) and the
 [Automated Host Pool deployment guide](../deployments/automatedHostPools/README.md) for the complete
 decision matrix, prerequisites, parity boundaries, and operating model.
 

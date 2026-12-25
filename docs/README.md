@@ -11,7 +11,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | Step | Read | Why |
 | :-: | :-- | :-- |
 | **1** | [Quick Start](quick-start.md) | Choose a path, publish the guided forms, deploy, and validate. |
-| **2** | [Choose a Host Pool Management Approach](host-pool-management.md) | Decide between standard and automated host pools before your first full deployment. |
+| **2** | [Choose a Host Pool Management Approach](hostpool-management.md) | Decide between standard and automated host pools before your first full deployment. |
 | **3** | [Solution Limitations](limitations.md) | Check known constraints and cloud differences before you design. |
 | **4** | [Compliance: start here](compliance.md#start-here) | Pick the settings that match your standard. |
 
@@ -44,7 +44,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | :-- | :-- |
 | [Features](features.md) | See capabilities, encryption options, multi-subscription support, and Zero Trust alignment. |
 | [Design](design.md) | Understand resource organization, resource group layout, and CAF alignment. |
-| [Choose a Host Pool Management Approach](host-pool-management.md) | Compare standard and automated host pools: lifecycle ownership, cloud support, scaling, and image updates. |
+| [Choose a Host Pool Management Approach](hostpool-management.md) | Compare standard and automated host pools: lifecycle ownership, cloud support, scaling, and image updates. |
 | [Secure Endpoint Architecture](secure-endpoint-architecture.md) | Understand the security and lifecycle operating model behind the solution. |
 | [Solution Limitations](limitations.md) | Review unsupported scenarios, feature gaps, and workarounds. |
 | [Naming Convention](naming-convention.md) | Customize how deployed resources are named. |

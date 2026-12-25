@@ -16,7 +16,7 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 | **Deploy a host pool** | **AVD Host Pool** | Production-ready on your existing network with a marketplace or existing image; optionally create or reuse Key Vault, FSLogix storage, monitoring, and backup inline. |
 | **Build and customize** | **AVD Host Pool** plus selected prerequisites | Custom images, customer-managed keys, shared or standalone FSLogix storage, new networking, Session Host Replacer, and other advanced prerequisites. |
 
-**Using AVD-managed pooled session hosts in Azure Commercial?** Consider the separate **AVD Automated Host Pool** option. It uses preview AVD capabilities and a different VM lifecycle model. Read [Choose a Host Pool Management Approach](host-pool-management.md) before deciding. For Government, Secret, and Top Secret, use the standard-management path where supported.
+**Using AVD-managed pooled session hosts in Azure Commercial?** Consider the separate **AVD Automated Host Pool** option. It uses preview AVD capabilities and a different VM lifecycle model. Read [Choose a Host Pool Management Approach](hostpool-management.md) before deciding. For Government, Secret, and Top Secret, use the standard-management path where supported.
 
 > **Evaluation is not production.** The Standard PoC uses simplified settings and is intended to be removed after testing. It may be blocked by policy in regulated subscriptions. Do not weaken production policies just to run it.
 
@@ -131,7 +131,7 @@ Use this path when you need to build your own image or add advanced options such
 
 For a custom image, use the **AVD Image Management** form, then [upload artifacts](update-image-artifacts.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](image-build.md) for the required networking and identity inputs.
 
-Use the [Design Guide](design.md), [Compliance: start here](compliance.md#start-here), and [Host Pool Management Decision Guide](host-pool-management.md) to confirm production choices.
+Use the [Design Guide](design.md), [Compliance: start here](compliance.md#start-here), and [Host Pool Management Decision Guide](hostpool-management.md) to confirm production choices.
 
 ## 5. Validate your deployment
 

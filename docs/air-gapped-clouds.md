@@ -9,7 +9,7 @@ target enclave's approved services, licenses, and network dependencies before de
 ## What is different in air-gapped clouds
 
 - Use a **standard host pool**. The automated host pool is an Azure Commercial-only preview.
-  See [host pool management](host-pool-management.md).
+  See [host pool management](hostpool-management.md).
 - Blue Button is unavailable. Publish Template Specs in the target cloud for the first
   deployment; retain exported parameters for PowerShell or CI/CD.
 - Transfer only approved, complete packages. The workstation, build VM, and session hosts can

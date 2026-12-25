@@ -62,7 +62,7 @@ externally managed session hosts. It applies the same deterministic VM Applicati
 Automated Host Pools to every VM in one dedicated target resource group and can optionally create
 a separate update for existing hosts.
 
-See [Choose a Host Pool Management Approach](host-pool-management.md#choose-application-delivery-separately),
+See [Choose a Host Pool Management Approach](hostpool-management.md#choose-application-delivery-separately),
 the [end-to-end automation guide](automation-guide.md#optional-step-3a-publish-vm-applications), and
 the [automated host-pool deployment guide](../deployments/automatedHostPools/README.md#publish-and-assign-federalavd-artifacts-as-vm-applications).
 

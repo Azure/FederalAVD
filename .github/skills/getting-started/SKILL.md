@@ -32,7 +32,7 @@ After I answer, give me **exactly one next step**, not a menu. Route me as follo
    | Shared or standalone FSLogix profile storage | FSLogix Storage add-on; prepare any selected CMK, monitoring, or backup prerequisites first |
    | Recurring replacement for standard pooled hosts | Session Host Replacer after the host pool and image lifecycle are ready |
 
-- **Automated Host Pool:** If I ask for AVD-managed pooled session hosts in Azure Commercial, explain that this is a separate preview management model, not one of Paths A-C. Point me to [Choose a Host Pool Management Approach](../../../docs/host-pool-management.md).
+- **Automated Host Pool:** If I ask for AVD-managed pooled session hosts in Azure Commercial, explain that this is a separate preview management model, not one of Paths A-C. Point me to [Choose a Host Pool Management Approach](../../../docs/hostpool-management.md).
 - **Azure Government Secret or Top Secret:** Recommend Template Specs for the guided form; Blue Button is unavailable. Use PowerShell only when requested or for repeat deployment. For `Connect-AzAccount`, use `AzureUSGovernment` or the appropriate environment name.
 
 For the selected path, explain only the form decisions that affect it. Tell me to select **Create** on **Review + create**, then download the generated template and parameters after submission. Save exports under the appropriate `customer/parameters/` component folder. For Image Build files, remove `timeStamp` before reuse. Identify only the outputs needed by the next selected component.

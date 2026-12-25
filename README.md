@@ -81,7 +81,7 @@ Standard host pools support pooled and personal desktops; automated host pools u
 
 ![Which host pool do I deploy? Government, Secret, Top Secret, or personal desktops: Standard. Otherwise choose Automated only if you want AVD to manage VMs and accept a preview API; if unsure, choose Standard.](docs/images/host-pool-decision.png)
 
-[Compare Host Pool Management Options](docs/host-pool-management.md)
+[Compare Host Pool Management Options](docs/hostpool-management.md)
 
 ---
 

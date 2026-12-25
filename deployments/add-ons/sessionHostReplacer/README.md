@@ -13,7 +13,7 @@ checked recovery and image-change commands.
 > host pools. It creates, registers, drains, and deletes VMs directly. Don't use it with an
 > automated host pool that has Session Host Configuration; Azure Virtual Desktop exclusively owns
 > that pool's VM lifecycle and provides native Session Host Update. See
-> [Choose a Host Pool Management Approach](../../../docs/host-pool-management.md).
+> [Choose a Host Pool Management Approach](../../../docs/hostpool-management.md).
 
 ## Table of Contents
 

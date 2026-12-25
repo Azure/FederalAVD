@@ -26,7 +26,7 @@ See [the OSS identity boundary](../../docs/features.md#object-specific-settings-
 This template uses Azure Virtual Desktop **standard management**. You own session-host creation,
 registration, update, and replacement. Compare it with the Commercial-only
 [automated host pool](../automatedHostPools/README.md) before deployment; the management approach
-can't be changed later. See the [management decision guide](../../docs/host-pool-management.md).
+can't be changed later. See the [management decision guide](../../docs/hostpool-management.md).
 
 ## Overview
 

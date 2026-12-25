@@ -22,7 +22,7 @@ FederalAVD automated host pools use Azure Virtual Desktop Session Host Configura
     outbound access to the service's current session-host agent download endpoint.
 - Preview APIs can change and might not meet an organization's production support requirements.
 
-See [Choose a Host Pool Management Approach](host-pool-management.md) for the full comparison and
+See [Choose a Host Pool Management Approach](hostpool-management.md) for the full comparison and
 [Automated Host Pool Deployment](../deployments/automatedHostPools/README.md) for prerequisites.
 
 ## Identity Solution Limitations

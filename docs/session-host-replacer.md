@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons.md) | [**Host Pool Management**](host-pool-management.md) | [**Automation**](automation-guide.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons.md) | [**Host Pool Management**](hostpool-management.md) | [**Automation**](automation-guide.md)
 
 # Session Host Replacer Add-On
 
@@ -13,7 +13,7 @@ notifications, checks replacement readiness, and tracks deployment and cleanup t
 
 **Use it only with standard-management host pools.** Automated host pools use native Session
 Host Update instead. Deploy one replacer per host pool; never run two against the same pool.
-See [Choose a Host Pool Management Approach](host-pool-management.md).
+See [Choose a Host Pool Management Approach](hostpool-management.md).
 
 **Troubleshooting a rollout?** Use the
 [SHR Operator Quick Guide](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md)

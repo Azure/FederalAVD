@@ -28,7 +28,7 @@ approve, or promote an image itself.
   regional exclusions. Do not rebuild a different "production" image.
 6. Roll out with [Session Host Replacer](../sessionHostReplacer/README.md) for standard host
   pools, or Session Host Update for automated host pools with Session Host Configuration. See
-  [Choose a Host Pool Management Approach](../../../docs/host-pool-management.md).
+  [Choose a Host Pool Management Approach](../../../docs/hostpool-management.md).
 
 Clearing **Exclude from latest** releases the version to every consumer that follows latest,
 not one pool at a time. For a pilot pool that adopts excluded versions, or for per-pool holds, see
