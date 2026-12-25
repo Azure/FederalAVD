@@ -387,15 +387,15 @@ Get-AzRecoveryServicesBackupItem -WorkloadType AzureStorage -VaultId $vaultId
 
 ![What to deploy before your host pool: 1. Disposable demo? Use the Standard PoC instead. 2. Need a new VNet and subnets? Deploy Networking. 3. Using CMK for images or FSLogix, or need separate owners? Deploy AVD Shared Services or select an approved existing Key Vault. 4. FSLogix storage owned separately? Deploy FSLogix Storage. 5. Need image infrastructure or a custom image? Deploy Image Management; for a custom image, upload artifacts, then build. Then deploy your host pool.](images/deploy-before-host-pool.png)
 
-### **Why some deployments come first**
+The host-pool orchestrator composes shared workspace, Key Vault, monitoring, and backup capabilities
+with the pool-specific resources; standalone components are not mandatory unless their resources
+must preexist or have separate ownership. See [deployment dependencies](quick-start.md#path-c--build-and-customize).
+
+#### Why some deployments come first
 
 - **Customer-managed keys (CMK) before the host pool:** With CMK, Image Management and the FSLogix Storage add-on need a Key Vault but never create one. The host pool can create its own vault, but it deploys last. Deploy AVD Shared Services first or select an approved existing vault.
 - **Separate ownership:** A central team owns the workspace, vaults, or monitoring that many host pools share.
 - **Policy-required monitoring:** Some subscriptions require the Log Analytics workspace before other resources are deployed.
-
-The host-pool orchestrator composes shared workspace, Key Vault, monitoring, and backup capabilities
-with the pool-specific resources; standalone components are not mandatory unless their resources
-must preexist or have separate ownership. See [deployment dependencies](quick-start.md#path-c--build-and-customize).
 
 ### Shared workspace serialization
 
