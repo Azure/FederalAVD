@@ -224,7 +224,7 @@
                                     "visible": true,
                                     "options": {
                                         "style": "Info",
-                                        "text": "To collect customization logs, select a storage account deployed by the imageManagement solution (with 'deployBuildLogsStorageAccount = true') and choose the container to write logs to. All standard and error output is written to individual blobs."
+                                        "text": "To collect customization logs, select a storage account deployed by the imageManagement solution (with 'deployBuildLogsStorageAccount = true') and choose the container to write logs to. Output from configured build Run Commands is written to individual blobs; the error stream is not uploaded."
                                     }
                                 },
                                 {

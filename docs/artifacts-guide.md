@@ -207,7 +207,7 @@ The updater stages `deployments/shared/artifacts/` and overlays `customer/artifa
 
 ## Use artifacts
 
-Reference uploaded packages by blob name or full URI. The image-build arrays are distinct: `customizations` runs during customization and can request restart, while `vdiCustomizations` runs last before Sysprep and cannot request restart.
+Reference uploaded packages by blob name or full URI. The image-build arrays are distinct: `customizations` runs before Windows Update and can request restart, while `vdiCustomizations` runs after Windows Update and before optimization and cleanup, and cannot request restart.
 
 ### Image build customizations
 
