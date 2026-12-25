@@ -383,25 +383,7 @@ Portal offers with AD DS and does not shard.
 **`defaultSharePermission` means `StorageFileDataSmbShareContributor`.** When selected groups use
 `fileshares` RBAC, FederalAVD changes it to `None`; otherwise the standard permission remains.
 
-**Azure Files selection behavior:**
-
-| Selection | Storage layout | Authorization | FSLogix configuration |
-| --- | --- | --- | --- |
-| `None`, no groups | One Profile/Office account pair | Standard share permission | `VHDLocations` or Cloud Cache `CCDLocations` |
-| `None`, groups | One Profile/Office account pair | Every selected group receives access to that pair | `VHDLocations` or Cloud Cache `CCDLocations` |
-| `ShardPerms` | One account pair per ordered group | Group N receives access only to shard N | Ordered `VHDLocations`; denied shares are skipped. Cloud Cache is rejected with `ShardPerms`. |
-| `ShardOSS` | One account pair per ordered group | Identity-specific share/NTFS boundary above | Host-side group SID mappings to `VHDLocations` or Cloud Cache `CCDLocations` |
-
-Cloud Cache support by identity:
-
-| Identity | Standard `VHDLocations` | Cloud Cache `CCDLocations` |
-| --- | --- | --- |
-| AD DS | `None`, `ShardPerms`, `ShardOSS` | `None`, `ShardOSS` |
-| Entra Domain Services | `None`, `ShardPerms`, `ShardOSS` eligible; OSS is untested in a live deployment | `None`, `ShardOSS` eligible; OSS is untested in a live deployment |
-| Entra Kerberos Hybrid | `None`, `ShardPerms` | `None`; `ShardPerms` is rejected |
-| Entra Kerberos Cloud Only | `None`, `ShardPerms` | `None`; `ShardPerms` is rejected |
-| Entra ID storage keys | `None` | `None` |
-| Azure NetApp Files | `None` only | `None` only |
+With `None`, selecting groups restricts the single account pair to those groups; it does not shard.
 
 **Domain Integration Requirements:**
 
@@ -863,6 +845,7 @@ fslogixProfileStorageTier = 'Premium'          // Production-grade storage
 **You don't need it for one region.** Zone-redundant Azure Files already survives a datacenter failure, and Microsoft says standard containers on highly available storage can be enough ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq)). Use Cloud Cache when profiles must survive a regional outage.
 
 **What it costs**
+
 - Local disk: each signed-in user's cache can grow to the full profile size (`fslogixSizeInMBs`, 30,000 MB by default).
 - Slower sign-out: FSLogix waits until every location has the user's latest changes.
 - One region at a time per user. It's a copy, not load balancing.
@@ -885,6 +868,8 @@ fslogixContainerType = 'CloudCacheProfileOfficeContainer'       // Profile + Off
 - `CloudCacheProfileContainer` - FSLogix Cloud Cache Profile Container
 - `CloudCacheProfileOfficeContainer` - FSLogix Cloud Cache Profile & Office Container
 
+**Remote storage (Cloud Cache only):**
+
 - `fslogixExistingRemoteProfileStorageAccountResourceIds` - Existing remote Azure Files Profile storage account resource IDs in Cloud Cache provider order.
 - `fslogixExistingRemoteNetAppVolumeResourceIds` - Existing remote Azure NetApp Files volume resource IDs in Cloud Cache provider order.
 
@@ -892,18 +877,16 @@ fslogixContainerType = 'CloudCacheProfileOfficeContainer'       // Profile + Off
 
 Configure FSLogix to use storage accounts in multiple Azure regions, providing geographic redundancy and disaster recovery capabilities. This is achieved through the FSLogix Cloud Cache feature combined with multi-region storage account deployments.
 
-**Multi-Region Patterns:**
-
 **Two regions.** Deploy a host pool and storage in each region. Each region's hosts list their own storage first and the other region's second, so every profile has a copy in both. Assign each user to one region's host pool at a time; Cloud Cache copies profiles, it doesn't balance users between regions. To fail over, assign users to the surviving region's host pool. See Microsoft's [primary/failover and multi-region examples](https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples).
 
 **Reference:** [Multi-region FSLogix configuration](https://learn.microsoft.com/en-us/fslogix/concepts-container-storage-options)
 
 **Implementation Approach:**
 
-1. **Deploy Host Pools in Multiple Regions**: Use separate host pool deployments for each region with the same `identifier` parameter
-2. **Enable Cloud Cache**: Set `fslogixContainerType = 'CloudCacheProfileContainer'` or `'CloudCacheProfileOfficeContainer'`
-3. **Configure Multiple Storage Locations**: Session hosts are configured to point to storage accounts in both regions through FSLogix registry settings
-4. **Network Connectivity**: Ensure virtual network connectivity between regions (peering or virtual WAN)
+1. **Deploy Region 2 storage first**: Deploy the Region 2 host pool with `fslogixContainerType = 'CloudCacheProfileContainer'` or `'CloudCacheProfileOfficeContainer'`, `deployFSLogixStorage = true`, and no remote account parameter. Use the deployment output `fslogixLocalProfileStorageAccountResourceIds` as the Region 1 remote account.
+2. **Deploy Region 1 with both locations**: Set `deployFSLogixStorage = true` and pass Region 2's local Profile account resource ID through `fslogixExistingRemoteProfileStorageAccountResourceIds`. Region 1 creates its local account and configures local-first `CCDLocations` followed by Region 2.
+3. **Update Region 2 with the Region 1 account**: Redeploy Region 2 against its existing storage by setting `deployFSLogixStorage = false`, passing Region 2's account through `fslogixExistingLocalProfileStorageAccountResourceIds`, and passing Region 1's account through `fslogixExistingRemoteProfileStorageAccountResourceIds`.
+4. **Verify network and failover**: Ensure both regions have SMB reachability and test the full profile failover from the surviving host pool.
 
 **Example Multi-Region Deployment:**
 

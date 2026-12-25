@@ -263,7 +263,7 @@ Storage-only deployments can still provision shards for independently managed ho
 
 Put each user in exactly one shard group. Microsoft states that with multiple locations a user should have access to only one, and does not document which Object Specific Settings group applies when a user is in several.
 
-In each region, the initializer builds local Profile paths before appending remote Profile paths: [shared initializer](../deployments/shared/scripts/Initialize-SessionHost.ps1#L848-L865) and [automated-host-pool initializer](../deployments/automatedHostPools/scripts/Initialize-SessionHost.ps1#L607-L633). This produces the local-first `CCDLocations` order used for Cloud Cache failover.
+In each region, the initializer builds local Profile paths before appending remote Profile paths: [shared initializer](../deployments/shared/scripts/Initialize-SessionHost.ps1) and [automated-host-pool initializer](../deployments/automatedHostPools/scripts/Initialize-SessionHost.ps1). This produces the local-first `CCDLocations` order used for Cloud Cache failover.
 
 Cloud Cache supports at most four providers per user's container, not four groups across the
 deployment. With OSS, each group is mapped to its own local and optional remote replica; two
@@ -273,6 +273,8 @@ and [Cloud Cache locations](https://learn.microsoft.com/en-us/fslogix/reference-
 Expected logging or sign-out effects when access to a provider is denied need a lab test.
 
 The Cloud Cache guard is derived, not based on `fslogixShardOptions` alone. Shared orchestration verifies that FSLogix host configuration is enabled, Azure Files is selected, the container contains Cloud Cache, OSS groups are present, and the local Profile account count is no more than one. For existing additional-host and Replacer deployments, the caller supplies `fslogixOSSGroups` and the actual count of local Profile storage account IDs. The existing `fslogixShardOptions` check still rejects explicit `ShardPerms` with Cloud Cache. Older parameter files default `fslogixShardOptions` to `None`; that compatibility value does not identify existing permission-sharded storage, so operators must supply the actual mode and account arrays.
+
+Additional-host and Session Host Replacer deployments don't rely on `fslogixShardOptions` alone. With Cloud Cache on Azure Files, more than one local Profile account and no Object Specific Settings groups is rejected, so older parameter files that omit the parameter still fail safely. Set `fslogixShardOptions` to the existing mode anyway.
 
 #### Object Specific Settings and session-host identity
 
