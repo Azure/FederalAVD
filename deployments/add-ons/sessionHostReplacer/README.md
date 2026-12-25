@@ -1056,10 +1056,6 @@ Integrity monitoring defaults on; explicit selections remain configurable.
 `diskSizeGB` accepts `0`, `32`, `64`, `128`, `256`, `512`, `1024`, or `2048`, matching the
 session-host template. Zero inherits the image default; explicit sizes must accommodate the image.
 
-Here is a screen shot of the form:
-
-![Deploy Template Spec](../../../docs/images/sessionHostReplacerUI.png)
-
 The form automatically validates inputs and provides helpful descriptions for each parameter.
 
 For an isolated per-pool rebuild boundary, select an existing **Session Host Replacer Resource
@@ -2617,7 +2613,9 @@ logs are not backfilled. See [logging and correlation](docs/logging-guide.md#cyc
   - Deployment success rate
   - Image version adoption timeline
 
-![Workbook](../../../docs/images/SessionHostReplacerWorkbook.png)
+![Example Session Host Replacer workbook showing configuration, replacement counts, and execution schedule](../../../docs/images/SessionHostReplacerWorkbook.png)
+
+Example screenshot; layout and values vary by version.
 
 **Customization:**
 
