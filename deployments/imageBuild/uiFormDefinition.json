@@ -1124,12 +1124,14 @@
                                                 "element": {
                                                     "type": "Microsoft.Common.TextBox",
                                                     "placeholder": "Example: vscode",
-                                                    "validations": [
-                                                        {
-                                                            "regex": "^[A-Za-z0-9-]{1,24}$",
-                                                            "message": "Only alphanumerics and dashes (-) are allowed up to 24 characters"
-                                                        }
-                                                    ]
+                                                    "constraints": {
+                                                        "validations": [
+                                                            {
+                                                                "regex": "^[A-Za-z0-9-]{1,24}$",
+                                                                "message": "Only alphanumerics and dashes (-) are allowed up to 24 characters"
+                                                            }
+                                                        ]
+                                                    }
                                                 }
                                             },
                                             {
@@ -1191,7 +1193,6 @@
                                                                 "value": true
                                                             }
                                                         ],
-                                                        "defaultValue": "No",
                                                         "required": false
                                                     }
                                                 }
@@ -1245,12 +1246,14 @@
                                                 "element": {
                                                     "type": "Microsoft.Common.TextBox",
                                                     "placeholder": "Example: vscode",
-                                                    "validations": [
-                                                        {
-                                                            "regex": "^[A-Za-z0-9-]{1,24}$",
-                                                            "message": "Only alphanumerics and dashes (-) are allowed up to 24 characters"
-                                                        }
-                                                    ]
+                                                    "constraints": {
+                                                        "validations": [
+                                                            {
+                                                                "regex": "^[A-Za-z0-9-]{1,24}$",
+                                                                "message": "Only alphanumerics and dashes (-) are allowed up to 24 characters"
+                                                            }
+                                                        ]
+                                                    }
                                                 }
                                             },
                                             {

@@ -48,6 +48,24 @@ Describe 'FSLogix Storage Portal progressive disclosure' {
         }
     }
 
+    It 'preserves NetApp deployment choices and output values in the dropdown' {
+        $control = $storageStep.elements | Where-Object name -eq 'netAppDeploymentMode'
+        $control.type | Should -Be 'Microsoft.Common.DropDown'
+        $control.defaultValue | Should -Be 'Create new account, pool, and volumes'
+        $steps.storage.storageService = 'AzureNetAppFiles'
+        foreach ($createResourceGroup in @($true, $false)) {
+            $steps.scope = @{ createStorageResourceGroup = $createResourceGroup }
+            $choices = @(Invoke-CuiExpression $control.constraints.allowedValues $steps)
+            $expected = if ($createResourceGroup) { @('CreateAll') } else { @('CreateAll', 'ExistingAccountNewPool', 'ExistingAccountAndPool') }
+            @($choices.value) | Should -Be $expected
+            @($choices | Where-Object { $_.label -ceq $control.defaultValue }).Count | Should -Be 1
+            foreach ($choice in $choices) {
+                $steps.storage.netAppDeploymentMode = $choice.value
+                (Invoke-CuiExpression $parameters.netAppDeploymentMode $steps) | Should -Be $choice.value
+            }
+        }
+    }
+
     It 'ignores hidden Office and performance values, including uninitialized advanced checkboxes' {
         foreach ($selected in @($null, $false, $true, $false)) {
             $steps.storage.customizePerformance = $selected

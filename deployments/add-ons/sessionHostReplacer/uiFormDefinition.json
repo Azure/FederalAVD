@@ -3334,7 +3334,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "visible": "[and(steps('monitoring').functionAppMonitoringSection.enableFunctionAppMonitoring, steps('monitoring').functionAppMonitoringSection.deployWorkbook)]",
                   "options": {
-                    "icon": "Info",
+                    "style": "Info",
                     "text": "The workbook is deployed into the selected Log Analytics workspace subscription and resource group and can query across all regions. It provides filtering by Application Insights instance and Host Pool. Deployments that select the same workspace reuse and update the same workbook automatically."
                   }
                 },

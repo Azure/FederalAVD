@@ -35,6 +35,7 @@ Describe 'Networking form existing VNet outputs' {
         @{ Create = $true; Hub = $true; Missing = $false; Expected = 'hub'; Choices = @('hub', 'newVnet', 'other', 'NoLinks') }
     ) {
         param($Create, $Hub, $Missing, $Expected, $Choices)
+        $linkControl.type | Should -Be 'Microsoft.Common.DropDown'
         $state.virtualNetwork.deployVnet = $Create
         if ($Create) { $state.virtualNetwork.deploy = @{ peerVnetToHub = $Hub } }
         $state.privateDNSZones.zones.deployMissingZones = $Missing

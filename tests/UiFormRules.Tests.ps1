@@ -12,61 +12,7 @@ BeforeDiscovery {
 Describe 'Targeted Form View rules' {
     BeforeAll {
         $root = Split-Path -Parent $PSScriptRoot
-        $baseline = @{
-            'deployments/add-ons/fslogixStorage/uiFormDefinition.json|i' = @(
-                '/view/properties/steps/3/elements/5/elements/9/visible' # remove when PR 2 merges (#140)
-            )
-            'deployments/add-ons/fslogixStorage/uiFormDefinition.json|j' = @(
-                '/view/properties/steps/2/elements/29/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-            )
-            'deployments/add-ons/fslogixStorage/uiFormDefinition.json|k' = @(
-                '/view/properties/steps/2/elements/33/constraints/allowedValues' # remove when PR 2 merges (#140)
-            )
-            'deployments/add-ons/runCommandsOnVms/uiFormDefinition.json|d' = @(
-                '/view/properties/steps/1/elements/6/constraints/columns/0/element/validations' # remove when PR 2 merges (#140)
-                '/view/properties/steps/1/elements/8/constraints/columns/0/element/validations' # remove when PR 2 merges (#140)
-                '/view/properties/steps/1/elements/15/constraints/columns/0/element/validations' # remove when PR 2 merges (#140)
-            )
-            'deployments/add-ons/runCommandsOnVms/uiFormDefinition.json|l' = @(
-                '/view/properties/steps/1/elements/16/defaultValue' # remove when PR 2 merges (#140)
-            )
-            'deployments/add-ons/sessionHostReplacer/uiFormDefinition.json|h' = @(
-                '/view/properties/steps/6/elements/1/elements/6/options/style' # remove when PR 2 merges (#140)
-            )
-            'deployments/automatedHostPools/uiFormDefinition.json|j' = @(
-                '/view/properties/steps/1/elements/7/elements/0/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-                '/view/properties/steps/2/elements/4/elements/13/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-                '/view/properties/steps/2/elements/4/elements/15/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-                '/view/properties/steps/2/elements/4/elements/17/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-                '/view/properties/steps/2/elements/4/elements/19/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-            )
-            'deployments/hostpools/uiFormDefinition.json|h' = @(
-                '/view/properties/steps/2/elements/7/elements/1/options/style' # remove when PR 2 merges (#140)
-                '/view/properties/steps/2/elements/10/elements/3/options/style' # remove when PR 2 merges (#140)
-                '/view/properties/steps/2/elements/10/elements/6/options/style' # remove when PR 2 merges (#140)
-            )
-            'deployments/hostpools/uiFormDefinition.json|j' = @(
-                '/view/properties/steps/1/elements/6/elements/0/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-                '/view/properties/steps/3/elements/17/elements/2/bladeReference/inFullScreen' # remove when PR 2 merges (#140)
-            )
-            'deployments/imageBuild/uiFormDefinition.json|d' = @(
-                '/view/properties/steps/3/elements/7/elements/3/constraints/columns/0/element/validations' # remove when PR 2 merges (#140)
-                '/view/properties/steps/3/elements/7/elements/7/constraints/columns/0/element/validations' # remove when PR 2 merges (#140)
-            )
-            'deployments/networking/uiFormDefinition.json|d' = @(
-                '/view/properties/steps/1/elements/1/elements/10/constraints/width' # remove when PR 2 merges (#140)
-            )
-            'deployments/networking/uiFormDefinition.json|h' = @(
-                '/view/properties/steps/1/elements/1/elements/0/options/style' # remove when PR 2 merges (#140)
-                '/view/properties/steps/2/elements/0/options/style' # remove when PR 2 merges (#140)
-            )
-            'deployments/networking/uiFormDefinition.json|k' = @(
-                '/view/properties/steps/2/elements/1/elements/20/constraints/allowedValues' # remove when PR 2 merges (#140)
-            )
-            'deployments/sharedServices/uiFormDefinition.json|b' = @(
-                '/view/properties/steps/0/elements/3/scope/subscriptionId' # remove when PR 2 merges (#140)
-            )
-        }
+        $baseline = @{}
         $formPaths = @(Get-ChildItem (Join-Path $root 'deployments') -Filter 'uiFormDefinition.json' -Recurse -File |
             Sort-Object FullName | ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/') })
 
