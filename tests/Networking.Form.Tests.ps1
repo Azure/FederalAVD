@@ -14,10 +14,10 @@ BeforeAll {
 }
 
 Describe 'Networking form existing VNet outputs' {
-    It 'uses an optional creation checkbox and hides creation settings when unchecked' {
+    It 'uses a creation checkbox that is checked by default and hides creation settings when unchecked' {
         $deployControl.type | Should -Be 'Microsoft.Common.CheckBox'
         $deployControl.label | Should -Be 'Deploy a new virtual network'
-        $deployControl.ContainsKey('defaultValue') | Should -BeFalse
+        $deployControl.defaultValue | Should -BeTrue
         $deployControl.constraints.required | Should -Not -BeTrue
         foreach ($create in @($false, $true)) {
             $state.virtualNetwork.deployVnet = $create
