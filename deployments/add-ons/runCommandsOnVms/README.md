@@ -157,6 +157,7 @@ New-AzResourceGroupDeployment `
 ```
 
 **Script content limits:**
+
 - Maximum size: **256KB** of inline script content
 - Supports multi-line scripts with special characters
 - Line endings are automatically normalized

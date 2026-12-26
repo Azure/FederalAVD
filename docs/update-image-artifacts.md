@@ -59,15 +59,16 @@ Three sequential phases:
 
 Base downloads parameter files are in `deployments/shared/data/` and are selected automatically based on the connected Azure environment — no action needed:
 
-  - `deployments/shared/data/public.downloads.parameters.json` (commercial / government)
-  - `deployments/shared/data/secret.downloads.parameters.json` (Azure Secret)
-  - `deployments/shared/data/topsecret.downloads.parameters.json` (Azure Top Secret)
+- `deployments/shared/data/public.downloads.parameters.json` (commercial / government)
+- `deployments/shared/data/secret.downloads.parameters.json` (Azure Secret)
+- `deployments/shared/data/topsecret.downloads.parameters.json` (Azure Top Secret)
 
 On a **connected preparation system**, to download optional software (e.g., PowerShell 7, VS Code,
 LGPO, Git), place a customer-owned downloads file at
 `customer/parameters/imageManagement/downloads.json`. A ready-to-use example that covers a broad
 set of common packages is provided at:
-  - `customer-examples/parameters/imageManagement/downloads.json`
+
+- `customer-examples/parameters/imageManagement/downloads.json`
 
 Copy it to the auto-discovered location:
 
@@ -83,7 +84,8 @@ A separately maintained high-side overlay is optional only for deliberate approv
 overrides; it is not required for pre-staged customer packages.
 
 A minimal reference file with only the repo-required entries is also available at:
-  - `deployments/imageManagement/parameters/sample-optional.downloads.parameters.json`
+
+- `deployments/imageManagement/parameters/sample-optional.downloads.parameters.json`
 
 ## Parameters
 
@@ -637,6 +639,7 @@ the complete DoD-STIGs package before transfer.
 The script stages a merged view — `deployments/shared/artifacts/` first, then `customer/artifacts/` on top — then packages the result. Currently `deployments/shared/artifacts/` is empty, so all content comes from `customer/artifacts/`.
 
 > **Where to place pre-staged files:**
+>
 > - **Teams runtime installers:** VC++ and WebRTC snapshots are staged from repository artifacts. Put missing WebView2 or approved replacement installers directly in `customer/artifacts/` using the exact base-manifest filenames. Required installed runtimes can be reused without their blobs; see the [Teams runtime contract](../deployments/imageBuild/README.md#requireteamswebrtc).
 > - **Custom application packages**: place the installer and any scripts in a named subdirectory, e.g., `customer/artifacts/Google-Chrome-Enterprise/`. The subdirectory name becomes the zip/package name.
 > - **Prebuilt artifact ZIPs transferred from low**: place only selected approved ZIPs at the root of `customer/artifacts/`; they are uploaded unchanged. Do not copy the full local-package output, and do not also stage the same artifact's source folder.
@@ -674,15 +677,18 @@ Pass this URL as `artifactsContainerUri` in image build deployments.
 ## Troubleshooting
 
 **Storage access denied (403)**
+
 - Verify **Storage Blob Data Contributor** is assigned to your Entra identity on the storage account (not just at subscription/RG level)
 - Confirm the storage account has not disabled public network access without a private endpoint or service endpoint configured for your client
 
 **Download failures**
+
 - Check internet connectivity from the machine running the script
 - Verify URLs in the downloads parameter file are still valid
 - On high, use `-CustomerDownloadsMode None` to keep public customer entries out of the download phase. If base endpoints are unreachable, obtain the required target-cloud files through approved internal distribution before using `-SkipDownloadingNewSources`. Do not replace them with public low-side outputs. See the [Air-Gapped Cloud Guide](air-gapped-clouds.md).
 
 **Parameter file not found**
+
 - The base downloads files are in `deployments/shared/data/` and are included with the repository — they should always be present
 - If you expect optional downloads to be merged, verify `customer/parameters/imageManagement/downloads.json` exists and contains valid JSON
 

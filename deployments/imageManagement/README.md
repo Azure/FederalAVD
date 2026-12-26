@@ -574,16 +574,19 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 ### Storage Account Access Issues
 
 **"403 Forbidden" when accessing storage**
+
 - Verify managed identity has **Storage Blob Data Contributor** on artifact storage
 - Check firewall rules allow source IP or subnet
 - Confirm private endpoint DNS resolution (if using private endpoint)
 
 **Private endpoint not resolving**
+
 - Verify private DNS zone is linked to VNet
 - Check DNS resolution: `nslookup {storage-account}.blob.core.usgovcloudapi.net`
 - Should resolve to private IP (10.x.x.x)
 
 **Service endpoint not working**
+
 - Verify subnet has service endpoint enabled: `Microsoft.Storage`
 - Check storage firewall includes subnet resource ID
 - NSG must allow outbound to Storage service tag
@@ -591,11 +594,13 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 ### Compute Gallery Issues
 
 **Image definition creation fails**
+
 - Gallery must be created first (by this template)
 - Image definitions created by image build deployments
 - Verify gallery resource ID is correct
 
 **Remote gallery replication fails**
+
 - Check `remoteLocation` is valid Azure region
 - Verify subscription has quota in remote region
 - Remote gallery created automatically by this template

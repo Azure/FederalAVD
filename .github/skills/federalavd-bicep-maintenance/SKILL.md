@@ -35,7 +35,7 @@ also use the `federalavd-ui-form-maintenance` skill.
 
    - `shared/modules/orchestration/sessionHostPolicy/modules/templates/RunCommand/PrivateCustomization.bicep` before
        `automatedHostPools/automatedHostPool.bicep`.
-    - `add-ons/sessionHosts/main.bicep` before `add-ons/sessionHostReplacer/main.bicep`.
+   - `add-ons/sessionHosts/main.bicep` before `add-ons/sessionHostReplacer/main.bicep`.
 
    ```powershell
     az bicep build `

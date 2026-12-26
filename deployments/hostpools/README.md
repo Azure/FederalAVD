@@ -866,11 +866,11 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `fslogixShardOptions` | Optional. `None` creates one account; `ShardOSS` requires an eligible domain-backed host and live-validated Entra Domain Services behavior; `ShardPerms` uses configured group/principal share permissions and is rejected with Cloud Cache. |
 | `fslogixSizeInMBs` | Optional. The size of the FSLogix containers in MB. This value is used to set the SizeInMBs registry key on the session hosts. |
 | `fslogixSoftDeleteRetentionDays` | Optional. Number of days to retain deleted FSLogix file shares (1–365). Applies to share-level soft delete — protects against accidental share deletion. |
-| `fslogixStorageIndex` | Optional. The starting number for the storage accounts to support the required use case for the AVD stamp. https://docs.microsoft.com/en-us/azure/architecture/patterns/sharding |
+| `fslogixStorageIndex` | Optional. The starting number for the storage accounts to support the required use case for the AVD stamp. <https://docs.microsoft.com/en-us/azure/architecture/patterns/sharding> |
 | `fslogixStorageService` | Optional. FSLogix storage backend. Azure Files media and NetApp service level are selected separately. |
 | `fslogixUserGroups` | Optional.<br>An array of objects, defining the user groups that are assigned permissions to each share.<br>Each object must contain the following properties from the Entra Id group:<br>  id: Id<br>  name: DisplayName |
 | `hostPoolPublicNetworkAccess` | Optional. Host-pool public access mode, applied when AVD Private Link routes are selected. Values distinguish full public, private-only, and client-only public access. |
-| `hostPoolRDPProperties` | Optional. Input RDP properties to add or remove RDP functionality on the AVD host pool.<br>Settings reference: https://learn.microsoft.com/windows-server/remote/remote-desktop-services/clients/rdp-files |
+| `hostPoolRDPProperties` | Optional. Input RDP properties to add or remove RDP functionality on the AVD host pool.<br>Settings reference: <https://learn.microsoft.com/windows-server/remote/remote-desktop-services/clients/rdp-files> |
 | `hostPoolResourcesPrivateEndpointSubnetResourceId` | Conditional. Subnet for newly created Storage and Disk Access private endpoints. The Portal uses the common PaaS subnet. |
 | `hostPoolType` | Optional. These options specify the host pool type and depending on the type provides the load balancing options and assignment types. |
 | `identifier` | Required. Short name identifying the host pool persona (e.g. "finance", "developers"). Max 16 characters. Used as the primary component of all resource names in this deployment. |
@@ -1115,28 +1115,33 @@ New-AzSubscriptionDeployment `
 ### Common Issues
 
 **Session hosts fail to join domain**
+
 - Verify domain join credentials are correct
 - Check OU path format: `OU=AVD,OU=Computers,DC=contoso,DC=com`
 - Ensure subnet has connectivity to domain controllers
 - Review DSC extension logs on session hosts
 
 **FSLogix profiles not loading**
+
 - Verify storage account RBAC assignments (Entra ID scenarios)
 - Check Kerberos configuration (Kerberos scenarios)
 - Review FSLogix logs: `C:\ProgramData\FSLogix\Logs`
 - Confirm storage private endpoint DNS resolution
 
 **Session hosts not registering to host pool**
+
 - Verify host pool registration token is valid
 - Check session host can reach AVD service endpoints
 - Review AVD agent logs: `C:\Program Files\Microsoft RDInfra\AgentInstall.txt`
 
 **Zero Trust private endpoints not working**
+
 - Confirm private DNS zones are linked to VNet
 - Verify NSGs allow traffic from session hosts to private endpoints
 - Test DNS resolution from session host
 
 **VM deployment fails with quota error**
+
 - Check subscription VM quota for the region
 - Request quota increase through Azure Portal
 - Consider using different VM size or region

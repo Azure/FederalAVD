@@ -10,6 +10,7 @@
 The AVD Alerts Add-On deploys 42 Azure Monitor alert rules for Azure Virtual Desktop. A single subscription-scoped deployment covers any number of host pools, storage accounts, and ANF volumes.
 
 **Key Features:**
+
 - **Comprehensive coverage**: Host pool capacity, session host health, user connections, FSLogix profiles, VM performance, Azure Files, ANF, and Service Health — all in one deployment
 - **Host pool type gating**: Capacity alerts automatically deploy only for Pooled host pools; personal host alerts deploy only for Personal pools
 - **Cloud-agnostic**: All FSLogix queries use cloud-agnostic patterns; works in Commercial, Government, and air-gapped clouds
@@ -103,4 +104,3 @@ Standard redeployments are fully idempotent — leave `createJobSchedules = true
 | SC — System and Communications Protection | No public endpoints on Automation Account; all runbook traffic to ARM over TLS 1.2+ with managed identity (SC-7, SC-12, SC-13) |
 
 See [compliance.md](compliance.md) for the full control mapping.
-

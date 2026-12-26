@@ -1767,6 +1767,7 @@ not by a Session Host Replacer redeployment or a separate maintenance Template S
 **DeleteFirst mode only**: The scaling plan remains enabled and continues to own ordinary host power management. The replacer protects draining and newly deployed hosts with its scaling-exclusion value, then releases validated replacements back to autoscale.
 
 **How it works**:
+
 - Function queries the scaling plan on each run
 - Determines current phase (RampUp, Peak, RampDown, OffPeak)
 - Applies a phase-aware replacement strategy:
