@@ -454,6 +454,7 @@
 							"name": "timeout",
 							"type": "Microsoft.Common.Slider",
 							"label": "Script timeout in seconds",
+							"subLabel": "seconds",
 							"toolTip": "Optionally, enter the amount of seconds that the script will be allowed to run on the virtual machine before timing out.",
 							"min": 300,
 							"max": 5400,
