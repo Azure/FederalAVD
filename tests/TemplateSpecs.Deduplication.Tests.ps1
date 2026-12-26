@@ -121,6 +121,7 @@ Describe 'Deduplicated publication packages' {
         (Get-FileHash -LiteralPath $FormFile).Hash | Should -Be $formHash
         if ($Name -eq 'deployments\hostpools\hostpool.json') {
             ($package.OriginalPayloadBytes - $package.PayloadBytes) | Should -BeGreaterThan 240000
+            # Over budget on main; tracked in #147 (Template Spec size). Do not raise the budget without a decision there.
             ($package.PayloadBytes + 16384) | Should -BeLessThan 1650000
             $package.Artifacts.Count | Should -Be 28
         }
@@ -686,7 +687,7 @@ Describe 'Publisher process lifecycle without Azure requests' {
     BeforeAll {
         $harnessPath = Join-Path $TestDrive 'publisher-harness.ps1'
         $harness = @'
-param([string]$PublisherPath, [string]$Mode)
+param([string]$PublisherPath, [string]$Mode, [string]$ResultPath)
 $ErrorActionPreference = 'Stop'
 Import-Module Az.Resources -ErrorAction Stop
 $global:FixtureMode = $Mode
@@ -793,8 +794,13 @@ try {
         ResourceGroupName = 'rg-test'
         Location = 'usgovvirginia'
         TemplateSpecNameSuffix = 'dedup-test'
+        createSharedServices = $false
+        createNetwork = $false
         createHostPool = $true
         createCustomImage = $false
+        createImageManagement = $false
+        createHostPoolPoc = $false
+        createAutomatedHostPool = $false
         CreateAddOns = $false
     }
     if ($Mode -like '*Convention*') { $arguments.Remove('ResourceGroupName') }
@@ -851,7 +857,7 @@ $result = @{
     SpecReads = $global:SpecReads
     Output = @($output | ForEach-Object { [string]$_ })
 }
-Write-Output ('RESULT:' + (ConvertTo-Json -InputObject $result -Depth 100 -Compress))
+[IO.File]::WriteAllText($ResultPath, (ConvertTo-Json -InputObject $result -Depth 100 -Compress), [Text.UTF8Encoding]::new($false))
 '@
         [IO.File]::WriteAllText($harnessPath, $harness)
     }
@@ -868,11 +874,11 @@ Write-Output ('RESULT:' + (ConvertTo-Json -InputObject $result -Depth 100 -Compr
         @{ Mode = 'SelectNull'; ExpectedPurposes = @(); ExpectedFailure = 'null' }
     ) {
         param($Mode, $ExpectedPurposes, $ExpectedFailure)
-        $lines = @(& (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File $harnessPath -PublisherPath $publisherPath -Mode $Mode)
+        $resultPath = Join-Path $TestDrive "publisher-result-$Mode.json"
+        & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File $harnessPath -PublisherPath $publisherPath -Mode $Mode -ResultPath $resultPath | Out-Null
         $LASTEXITCODE | Should -Be 0
-        $record = @($lines | Where-Object { $_ -like 'RESULT:*' })
-        $record.Count | Should -Be 1
-        $result = $record[0].Substring(7) | ConvertFrom-Json
+        Test-Path -LiteralPath $resultPath | Should -BeTrue
+        $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json
         if ($ExpectedFailure) {
             $result.Failure | Should -Match ([regex]::Escape($ExpectedFailure))
         }
@@ -925,11 +931,11 @@ Write-Output ('RESULT:' + (ConvertTo-Json -InputObject $result -Depth 100 -Compr
     ) {
         param($Mode, $ExpectedPuts, $ExpectedCreates)
 
-        $lines = @(& (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File $harnessPath -PublisherPath $publisherPath -Mode $Mode)
+        $resultPath = Join-Path $TestDrive "publisher-result-$Mode.json"
+        & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File $harnessPath -PublisherPath $publisherPath -Mode $Mode -ResultPath $resultPath | Out-Null
         $LASTEXITCODE | Should -Be 0
-        $record = @($lines | Where-Object { $_ -like 'RESULT:*' })
-        $record.Count | Should -Be 1
-        $result = $record[0].Substring(7) | ConvertFrom-Json
+        Test-Path -LiteralPath $resultPath | Should -BeTrue
+        $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json
         @($result.RestCalls).Count | Should -Be $ExpectedPuts
         $result.ResourceGroupCreates | Should -Be $ExpectedCreates
         if ($ExpectedCreates -eq 1) {
