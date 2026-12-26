@@ -134,7 +134,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 ### Notes
 
-- The deploying identity needs **Key Vault Crypto Officer** on the encryption key vault before running any downstream step that creates CMK keys.
+- For Key Vault deployment and administrator access, see [Key Vault roles](custom-roles.md#key-vault-roles).
 - Key Vaults, the AVD workspace and feed/global networking, monitoring resources, and the FSLogix
   Recovery Services vault and policy are owned by Shared Services so they can be shared across multiple host
   pools and storage deployments.

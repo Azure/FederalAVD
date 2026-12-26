@@ -757,7 +757,7 @@ New-AzRoleAssignment -ObjectId $principalId `
     -Scope $keyVaultId
 ```
 
-For service principals or managed identities used in automation pipelines, assign the same role to the identity performing the deployment.
+For Key Vault roles used by deployment and automation identities, see [Key Vault roles](custom-roles.md#key-vault-roles).
 
 ---
 

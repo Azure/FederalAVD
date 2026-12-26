@@ -391,7 +391,7 @@ For confidential VM disk CMK with `CustomerManagedHSM`, the
 deployment VM's user-assigned identity receives Crypto Officer; the deployer needs permission to
 assign that role.
 
-After deployment, administrators need Key Vault data-plane roles to view or manage vault contents; Owner or Contributor shows the vault but not its keys or secrets. Assign the least role each task needs, preferably to an administrator group at vault scope: **Key Vault Reader** to list keys and secrets without reading their values, **Key Vault Crypto Officer** to manage keys or change the rotation policy, **Key Vault Secrets Officer** to update stored credentials, or **Key Vault Administrator** for all vault data. Keys rotate automatically `keyExpirationInDays - 7` days after creation (default 173). Each rotated version expires `keyExpirationInDays` after it is created (default 180); the first version has no expiration date. With the form's default private connectivity, public network access to the vault is disabled, so administrators reach it only through its private endpoint: from a network connected to the VNet that resolves the vault's private DNS name. IP allowlists apply only when public access is enabled with restrictions.
+For administrator roles, vault connectivity, and key rotation, see [Key Vault roles](custom-roles.md#key-vault-roles).
 
 See [CMK troubleshooting](troubleshooting.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
 and [custom roles](custom-roles.md).

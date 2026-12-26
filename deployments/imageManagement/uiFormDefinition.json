@@ -452,7 +452,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
-                    "text": "Customer-managed keys require an existing Premium SKU Key Vault with soft delete and purge protection enabled. Deploy the Key Vault using the keyVaults template before running this deployment. The deploying identity requires the Key Vault Crypto Officer role on the vault. The same vault and key rotation policy apply to both storage accounts and gallery image versions."
+                    "text": "Customer-managed keys require an existing Azure RBAC-enabled Key Vault with soft delete and purge protection; use Premium for HSM-protected keys. The deployment creates keys through Azure Resource Manager and assigns key-use roles to the encryption identities."
                   }
                 },
                 {
