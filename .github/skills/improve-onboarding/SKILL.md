@@ -16,7 +16,7 @@ The docs are extensive and accurate. The problem is **not** missing content — 
 1. **Choice overload before the first win** — tiers (1–4), a decision tree, three deployment methods, and Steps 0–4 all appear before the user has deployed anything once.
 2. **Predictable footguns that fail silently at deploy time**, with the fix buried in `docs/troubleshooting.md` (unopened until after failure). The top five, all already hinted at in the docs:
    - **Storage data-plane RBAC** — `Owner`/`Contributor` assumed sufficient; shared-key access is disabled, so **Storage Blob Data Contributor** is required.
-   - **Key Vault data-plane RBAC** — CMK needs **Key Vault Crypto Officer** (control plane ≠ data plane).
+   - **Key Vault access** — Review [Key Vault roles](../../../docs/custom-roles.md#key-vault-roles) for deployment and data-plane permissions.
    - **`timeStamp`** left in saved Image Build parameter files, breaking auto-versioning.
    - **`customer/` workflow** — editing `customer-examples/` in place, or expecting git to track the git-ignored `customer/`.
    - **Out-of-order sequencing** — Image Management before Key Vaults when using CMK.

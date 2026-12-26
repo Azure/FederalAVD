@@ -19,6 +19,45 @@ conditions in code. See the [scaling plan exclusion contract](../deployments/add
 
 ---
 
+## Key Vault roles
+
+Key Vault has separate control-plane and data-plane permissions; Owner and Contributor do not grant direct data-plane access to keys or secrets.
+
+| Who | Does what | Role | Assigned by |
+| --- | --- | --- | --- |
+| Deployer | Creates vaults, keys, and secrets through templates and lets ARM read stored secrets during deployment | Owner, or Contributor + User Access Administrator where role assignments are created; no Key Vault data-plane role for these operations | You |
+| Disk encryption set or storage encryption identity | Wraps and unwraps with the key for standard host-pool disk or FSLogix storage CMK, or Image Management CMK | Key Vault Crypto Service Encryption User on the key | The deployment |
+| Confidential VM deployment VM identity (`CustomerManagedHSM`) | Creates the confidential-VM disk key through Run Command | Key Vault Crypto Officer | The deployment |
+| Automated host-pool identity; Azure Virtual Desktop service principal when dynamic scaling is enabled | Reads automated-host-pool credentials directly | Key Vault Secrets User on the credentials vault | The deployment |
+| User selecting automated-host-pool secret overrides | Lists secret metadata in the optional Portal picker | Key Vault Reader on the credentials vault | You |
+| Session-host customization identity | Reads a secret directly for a customization | Key Vault Secrets User on the vault or secret | You |
+| Administrators after deployment | List metadata, manage keys and rotation, update stored credentials, or manage all vault data | Key Vault Reader, Key Vault Crypto Officer, Key Vault Secrets Officer, or Key Vault Administrator, respectively | You, preferably to a group at vault scope |
+
+### Existing credentials vault
+
+For secrets read during an ARM deployment, the existing vault must have `enabledForTemplateDeployment` set to true, including a vault created by an add-on for encryption, whose default is false. The deploying identity needs `Microsoft.KeyVault/vaults/deploy/action` on the vault, included in Owner and Contributor. Either the Azure RBAC or legacy access-policy permission model works for ARM secret retrieval. Automated host pools additionally need an RBAC-enabled credentials vault for their service identities to read secrets directly. See [deployment access to Key Vault secrets](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/key-vault-parameter#grant-deployment-access-to-the-secrets).
+
+### Existing encryption (CMK) vault
+
+Use the Azure RBAC permission model because the deployment assigns key-scoped roles. Enable soft delete and purge protection; both are required for Storage CMK and managed disk CMK. Use a Premium vault for HSM-protected keys. Image Management CMK and existing vaults have not been tested in a live deployment.
+
+### Network and rotation
+
+With the standard host-pool form's default private connectivity, public network access to the vault is disabled, so reach it only through its private endpoint from a network that resolves its private DNS name. IP allowlists apply only when public access is enabled with restrictions.
+
+For keys newly created by the standard disk and FSLogix storage CMK modules: Keys rotate automatically `keyExpirationInDays - 7` days after creation (default 173). Each rotated version expires `keyExpirationInDays` after it is created (default 180); the first version has no expiration date.
+
+### Microsoft references
+
+- [Azure Key Vault RBAC guide](https://learn.microsoft.com/en-us/azure/key-vault/general/rbac-guide)
+- [ARM key creation and the data plane](https://learn.microsoft.com/en-us/azure/key-vault/keys/quick-create-template#creating-key-using-arm-template-is-different-from-creating-key-via-data-plane)
+- [Key Vault secrets in ARM deployments](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/key-vault-parameter)
+- [Azure Storage CMK vault requirements](https://learn.microsoft.com/en-us/azure/storage/common/customer-managed-keys-overview#key-vault-requirements)
+- [Managed disk CMK restrictions (HSM keys require Premium)](https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption#customer-managed-key-restrictions)
+- [Managed disk CMK vault settings (soft delete and purge protection)](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-enable-customer-managed-keys-portal#set-up-your-azure-key-vault)
+
+---
+
 ## 1. imageManagement Operator
 
 **Minimum scope:** Subscription (must create resource groups and assign roles on them)
@@ -243,7 +282,7 @@ Because the subscription-scoped role assignments use AVD built-in roles (not Con
 ```json
 {
   "Name": "FederalAVD - Hostpool Operator",
-  "Description": "Deploys the FederalAVD hostpool template at full scope. Includes subscription-level RG creation and the ability to assign a constrained set of AVD and RBAC roles. Does not grant Key Vault data plane access (Key Vault Crypto Officer must be assigned separately if using CMK).",
+  "Description": "Deploys the FederalAVD hostpool template at full scope. Includes subscription-level RG creation and the ability to assign a constrained set of AVD and RBAC roles. Does not grant Key Vault data plane access.",
   "AssignableScopes": ["/"],
   "Actions": [
     "Microsoft.Resources/subscriptions/resourceGroups/read",
@@ -287,7 +326,7 @@ Because the subscription-scoped role assignments use AVD built-in roles (not Con
 }
 ```
 
-> **CMK deployments additionally require `Key Vault Crypto Officer`** on the encryption key vault. This is a data plane role and cannot be merged into a custom role that is assigned at subscription scope without granting it across all key vaults in the subscription. Assign it separately, scoped to the specific key vault resource.
+> **Key Vault access:** Grant the required vault control-plane actions at the relevant scopes, including key creation and role assignments for CMK and `Microsoft.KeyVault/vaults/deploy/action` for ARM secret references. See [Key Vault roles](#key-vault-roles).
 
 #### Recommended condition for `roleAssignments/write`
 
@@ -303,6 +342,7 @@ To prevent the operator identity from granting itself or others arbitrary roles,
 | Contributor | `b24988ac-6180-42a0-ab88-20f7382dd24c` |
 | Virtual Machine Contributor | `9980e02c-c2be-4d73-94e8-173b1dc7cf3c` |
 | Key Vault Crypto Officer *(CVM path only)* | `14b46e9e-c2b7-41b4-b07b-48a6ebf60603` |
+| Key Vault Crypto Service Encryption User *(CMK)* | `e147488a-f6f5-4113-8e2d-b22465e65bf6` |
 | Storage Account Contributor | `17d1049b-9a84-46fb-8f53-869881c3d3ab` |
 | Storage File Data Privileged Contributor | `69566ab7-960f-475b-8e7c-b3118f30c6bd` |
 | Virtual Machine User Login *(Entra-joined hosts only)* | `fb879df8-f326-4884-b1cf-06f3ad86be52` |
@@ -335,7 +375,7 @@ This role covers deployments using `deployments/add-ons/sessionHosts/main.bicep`
 | --- | --- |
 | `FederalAVD - Session Hosts Add-On Operator` (below) | Hosts **resource group** |
 | Built-in: `Desktop Virtualization Host Pool Contributor` | Host pool **resource group** |
-| Built-in: `Key Vault Secrets User` | Credentials **Key Vault** |
+| Role granting `Microsoft.KeyVault/vaults/deploy/action` | Credentials **Key Vault** |
 | Built-in: `Storage Blob Data Reader` *(optional)* | Artifacts **storage account** |
 | Built-in: `Backup Contributor` *(optional)* | Recovery Services **Vault** |
 
@@ -368,7 +408,7 @@ This role covers deployments using `deployments/add-ons/sessionHosts/main.bicep`
 }
 ```
 
-> **Key Vault access:** The `getSecret()` Bicep function resolves secrets using the deployment principal at ARM evaluation time. Grant the deploying identity the built-in `Key Vault Secrets User` role (`4633458b-17de-408a-b874-0445c86b69e6`) on the credentials Key Vault — this is a data plane role and cannot be expressed in the custom role above.
+> **Key Vault access:** ARM resolves `getSecret()` references when template deployment is enabled on the vault and the deploying identity has `Microsoft.KeyVault/vaults/deploy/action`. See [Key Vault roles](#key-vault-roles).
 
 > **Subnet join:** `Microsoft.Network/virtualNetworks/subnets/join/action` is required to attach NICs to the subnet. If the virtual network is in a separate hub/networking resource group, this action must be granted there rather than on the hosts RG.
 

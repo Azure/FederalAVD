@@ -216,7 +216,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "style": "Info",
-                "text": "New credential and encryption roles share one Premium AVD vault. ARM secret references require Key Vault Secrets User; key creation requires Key Vault Crypto Officer."
+                "text": "New credential and encryption roles share one Premium AVD vault. ARM secret references require template deployment enabled and Microsoft.KeyVault/vaults/deploy/action; downstream CMK deployments assign key-use roles to encryption identities."
               }
             },
             {
