@@ -575,7 +575,8 @@ Describe 'Session Host Replacer Portal networking walkthrough' {
         $placement = Get-ReplacerSchema $template.parameters.privateEndpointSubnetResourceIds
         $placement.additionalProperties | Should -BeFalse
         @($placement.properties.PSObject.Properties.Name | Sort-Object) | Should -Be @('functionApp', 'storage')
-        @($template.parameters.PSObject.Properties).Count | Should -Be 108
+        # Added enableCloudKerberosTicketRetrieval (d4169e25) and fslogixShardOptions (f2e09be7).
+        @($template.parameters.PSObject.Properties).Count | Should -Be 110
         $policy = Get-ReplacerSchema $template.parameters.infrastructureNetworkingConfig
         $policy.additionalProperties | Should -BeFalse
         foreach ($case in @(
