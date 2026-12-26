@@ -39,11 +39,11 @@ For secrets read during an ARM deployment, the existing vault must have `enabled
 
 ### Existing encryption (CMK) vault
 
-Use the Azure RBAC permission model because the deployment assigns key-scoped roles. For Storage CMK, enable soft delete and purge protection; managed disk CMK requires purge protection. Use a Premium vault for HSM-protected keys. Image Management CMK and existing vaults have not been tested in a live deployment.
+Use the Azure RBAC permission model because the deployment assigns key-scoped roles. Enable soft delete and purge protection; both are required for Storage CMK and managed disk CMK. Use a Premium vault for HSM-protected keys. Image Management CMK and existing vaults have not been tested in a live deployment.
 
 ### Network and rotation
 
-With the standard host-pool form's default private connectivity, reach the vault through its private endpoint from a network that resolves its private DNS name. IP allowlists apply only when public access is enabled with restrictions.
+With the standard host-pool form's default private connectivity, public network access to the vault is disabled, so reach it only through its private endpoint from a network that resolves its private DNS name. IP allowlists apply only when public access is enabled with restrictions.
 
 For keys newly created by the standard disk and FSLogix storage CMK modules: Keys rotate automatically `keyExpirationInDays - 7` days after creation (default 173). Each rotated version expires `keyExpirationInDays` after it is created (default 180); the first version has no expiration date.
 
@@ -53,7 +53,8 @@ For keys newly created by the standard disk and FSLogix storage CMK modules: Key
 - [ARM key creation and the data plane](https://learn.microsoft.com/en-us/azure/key-vault/keys/quick-create-template#creating-key-using-arm-template-is-different-from-creating-key-via-data-plane)
 - [Key Vault secrets in ARM deployments](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/key-vault-parameter)
 - [Azure Storage CMK vault requirements](https://learn.microsoft.com/en-us/azure/storage/common/customer-managed-keys-overview#key-vault-requirements)
-- [Managed disk CMK and HSM requirements](https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption#customer-managed-key-restrictions)
+- [Managed disk CMK restrictions (HSM keys require Premium)](https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption#customer-managed-key-restrictions)
+- [Managed disk CMK vault settings (soft delete and purge protection)](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-enable-customer-managed-keys-portal#set-up-your-azure-key-vault)
 
 ---
 

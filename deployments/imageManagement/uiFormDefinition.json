@@ -452,7 +452,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
-                    "text": "Customer-managed keys require an existing Azure RBAC-enabled Key Vault with soft delete and purge protection; use Premium for HSM-protected keys. The deployment creates keys through Azure Resource Manager and assigns key-use roles to the encryption identities."
+                    "text": "Customer-managed keys require an existing Azure RBAC-enabled Key Vault with soft delete and purge protection; use Premium for HSM-protected keys. Deploy AVD Shared Services first, wait for it to succeed, then proceed to Image Management, or select an approved existing vault. The deployment creates keys through Azure Resource Manager and assigns key-use roles to the encryption identities. The same vault and key rotation policy apply to both storage accounts and gallery image versions."
                   }
                 },
                 {
