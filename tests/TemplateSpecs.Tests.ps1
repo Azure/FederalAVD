@@ -644,6 +644,7 @@ Describe 'Template Spec naming conventions' {
         @{ Case = 'disabled'; Enabled = $false; Supplied = $false; Selection = @(); Expected = @() }
         @{ Case = 'SHR only'; Enabled = $true; Supplied = $true; Selection = @('session-host-replacer'); Expected = @('session-host-replacer') }
         @{ Case = 'FSLogix Profile Management only'; Enabled = $true; Supplied = $true; Selection = @('fslogix-profile-management'); Expected = @('fslogix-profile-management') }
+        @{ Case = 'M365 Route Table Updater only'; Enabled = $true; Supplied = $true; Selection = @('m365-route-table-updater'); Expected = @('m365-route-table-updater') }
         @{ Case = 'multiple in catalog order'; Enabled = $true; Supplied = $true; Selection = @('alerts', 'session-host-replacer'); Expected = @('session-host-replacer', 'alerts') }
         @{ Case = 'case-insensitive'; Enabled = $true; Supplied = $true; Selection = @('SESSION-HOST-REPLACER'); Expected = @('session-host-replacer') }
         @{ Case = 'duplicate names'; Enabled = $true; Supplied = $true; Selection = @('alerts', 'ALERTS'); Expected = @('alerts') }

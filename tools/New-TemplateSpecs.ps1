@@ -829,6 +829,7 @@ if ($CreateAddOns) {
         @{ Purpose = 'session-hosts'; DisplayName = 'AVD Session Hosts'; Description = 'Deploys AVD session hosts into an existing host pool resource group. Can be used standalone via the portal or as the Session Host Replacer deployment template'; FolderName = 'sessionHosts' }
         @{ Purpose = 'session-host-policy'; DisplayName = 'AVD Session Host Policy'; Description = 'Assigns reusable Azure Policy capabilities, including VM Applications, to a dedicated session-host resource group'; FolderName = 'sessionHostPolicy' }
         @{ Purpose = 'alerts'; DisplayName = 'AVD Alerts'; Description = 'Deploys Azure Monitor alerts for Azure Virtual Desktop'; FolderName = 'avdAlerts' }
+        @{ Purpose = 'm365-route-table-updater'; DisplayName = 'M365 Route Table Updater'; Description = 'Keeps an Azure route table current with Microsoft 365 IP ranges using an Azure Automation runbook'; FolderName = 'updateRouteTableWithM365Routes' }
     )
 
     if ($addOnsSupplied) {

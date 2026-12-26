@@ -40,8 +40,8 @@ param keyVaultEnablePurgeProtection bool = true
 param keyVaultRetentionInDays int = 90
 
 // Optional credential secrets are written only to a newly created vault, never an adopted vault.
-// NOTE: If using ARM getSecret() references in downstream deployments, the deploying identity
-// requires the 'Key Vault Secrets User' role on the Secrets Key Vault.
+// ARM getSecret() references need template deployment enabled on the vault and
+// Microsoft.KeyVault/vaults/deploy/action for the deploying identity. See docs/custom-roles.md#key-vault-roles.
 
 @secure()
 @description('Optional. Stored as VirtualMachineAdminPassword only in the new AVD vault.')
@@ -60,16 +60,16 @@ param domainJoinUserPassword string = ''
 param domainJoinUserPrincipalName string = ''
 
 // ── Encryption Key Vault ───────────────────────────────────────────────────────
-// Required for all AVD solutions using Customer-Managed Keys:
+// Used by AVD solutions using Customer-Managed Keys:
 //   - Host Pool (disk encryption sets, FSLogix storage)
-//   - Image Management (artifacts storage)
-//   - Image Build (logs storage)
+//   - Image Management (artifacts and build-log storage, gallery image-version disk encryption sets)
 //   - Session Host Replacer / Storage Quota Manager (function app storage)
 //
-// REQUIRED RBAC for deploying identities on this Key Vault:
-//   - 'Key Vault Crypto Officer' role — required to create encryption keys via the CMK module.
-//     This role is needed at deployment time only; it can be removed after initial key creation
-//     if key rotation is handled separately.
+// Standard disk and storage CMK deployments create keys through Azure Resource Manager and assign
+// Key Vault Crypto Service Encryption User at key scope to the encryption identity; the deploying
+// identity needs no Key Vault data-plane role but must be able to create role assignments.
+// Confidential VM disk CMK uses the deployment VM identity to create its key through the data plane.
+// See docs/custom-roles.md#key-vault-roles.
 
 @description('Optional. Existing encryption vault ID for legacy creation gating; not modified or returned. Select existing vaults in consuming deployments.')
 param existingEncryptionKeyVaultResourceId string = ''
@@ -87,13 +87,13 @@ param azureKeyVaultPrivateDnsZoneResourceId string = ''
 
 // ── Permitted IPs ─────────────────────────────────────────────────────────────
 
-@description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of all Key Vaults deployed by this module. Use when managing from a trusted workstation outside the Azure network boundary.')
+@description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of the new AVD vault. Use when managing from a trusted workstation outside the Azure network boundary.')
 param permittedIPs array = []
 
 @description('Optional. New Key Vault public access; Disabled by default. Restricted disables access without subnet/IP allowances. Auto retains legacy inference; trusted-service bypass remains.')
 param keyVaultPublicNetworkAccess publicNetworkAccessMode = 'Disabled'
 
-@description('Optional. Allowed subnet IDs for both new Key Vaults. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults.')
+@description('Optional. Allowed subnet IDs for the new AVD vault. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults.')
 param keyVaultServiceEndpointSubnetResourceIds string[] = []
 
 // ── Monitoring ─────────────────────────────────────────────────────────────────
@@ -248,8 +248,8 @@ param tags object = {}
 // Note: 'purpose' is a FederalAVD addition with no direct CAF equivalent — it provides per-resource
 // uniqueness within a deployment.
 // Component requirements:
-//   purpose      — REQUIRED. Two Key Vaults are deployed (secrets and encryption). Without 'purpose' they
-//                  produce identical names and the deployment fails.
+//   purpose      — REQUIRED. It carries the owning-scope uniqueness hash for the combined AVD vault;
+//                  the naming engine rejects conventions without it for resources with a purpose.
 //   resourceType — Strongly recommended. Without it resource names carry no type identifier.
 //   location     - Optional. The full region always participates in the common scope hash;
 //                  omitting this component only removes the readable location segment.

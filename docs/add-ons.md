@@ -94,6 +94,8 @@ are selected. Do not combine `-AddOns` with `-CreateAddOns $false`.
 | Additional Session Hosts | `session-hosts` |
 | Session Host Policy | `session-host-policy` |
 | AVD Alerts | `alerts` |
+| M365 Route Table Updater | `m365-route-table-updater` |
+
 FSLogix Profile Management is included in the default all-add-on selection when
 `-CreateAddOns $true`. Use `-AddOns 'fslogix-profile-management'` to select it alone.
 Its publishing purpose is `fslogix-profile-management`; with default naming in `eastus`,

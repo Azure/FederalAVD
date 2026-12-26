@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "12254016086920057153"
+      "templateHash": "12985244510403379385"
     }
   },
   "definitions": {
@@ -1422,7 +1422,7 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of all Key Vaults deployed by this module. Use when managing from a trusted workstation outside the Azure network boundary."
+        "description": "Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of the new AVD vault. Use when managing from a trusted workstation outside the Azure network boundary."
       }
     },
     "keyVaultPublicNetworkAccess": {
@@ -1439,7 +1439,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Allowed subnet IDs for both new Key Vaults. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults."
+        "description": "Optional. Allowed subnet IDs for the new AVD vault. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults."
       }
     },
     "deployMonitoring": {
