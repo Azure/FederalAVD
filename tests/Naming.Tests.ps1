@@ -518,8 +518,10 @@ Describe 'Shared naming and module metadata contracts' {
         $actual.workload | Should -Be $policy.defaults.workload
         $purposes = @([regex]::Matches($source, "(?m)^\s*(?:@\{\s*)?Purpose = '([^']+)'") |
             ForEach-Object { $_.Groups[1].Value })
+        $publisherOnlyPurposes = @('m365-route-table-updater')
         $expected = @($policy.templateSpecs.PSObject.Properties.Value) +
-            @($policy.identifiers.imageManagement, ($policy.resources.alertsAutomation.purpose -join '-'), 'image-validation')
+            @($policy.identifiers.imageManagement, ($policy.resources.alertsAutomation.purpose -join '-'), 'image-validation') +
+            $publisherOnlyPurposes
         $policy.templateSpecs.PSObject.Properties.Name | Should -Not -Contain 'sessionHostMaintenance'
         $purposes | Should -Not -Contain 'session-host-maintenance'
         ($purposes | Sort-Object) -join ',' | Should -Be (($expected | Sort-Object) -join ',')
@@ -729,16 +731,27 @@ Describe 'Shared naming and module metadata contracts' {
             $templates.Count | Should -Be 1
             $template = Get-Content -LiteralPath $templates[0].FullName -Raw | ConvertFrom-Json
             $default = $template.parameters.namingConvention.defaultValue
-            ($default -is [string]) | Should -Be $false
-            $default.workload | Should -Be $policy.defaults.workload
-            $default.delimiter | Should -Be $policy.defaults.delimiter
-            ($default.components -join ',') | Should -Be ($policy.defaults.components -join ',')
+            ($default -is [PSCustomObject]) | Should -Be $true
+            # Session Host Policy explicitly defaults namingConvention to {}.
+            if (@($default.PSObject.Properties).Count -gt 0) {
+                $default.workload | Should -Be $policy.defaults.workload
+                $default.delimiter | Should -Be $policy.defaults.delimiter
+                ($default.components -join ',') | Should -Be ($policy.defaults.components -join ',')
+            }
         }
         $sessionHosts = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHosts\main.json') -Raw | ConvertFrom-Json
         $sessionHosts.parameters.virtualMachineNameConv.defaultValue | Should -Be $policy.patterns.virtualMachine
         $sessionHosts.parameters.virtualMachineDiskNameConv.defaultValue | Should -Be $policy.patterns.osDisk
         $sessionHosts.parameters.virtualMachineNicNameConv.defaultValue | Should -Be $policy.patterns.nic
         $sessionHosts.parameters.availabilitySetNameConv.defaultValue | Should -Be $policy.patterns.standaloneAvailabilitySet
+    }
+
+    It 'resolves an empty naming convention to the shared defaults' {
+        $resolved = $policyVectors.defaultConvention.value
+        $resolved.workload | Should -Be 'avd'
+        $resolved.delimiter | Should -Be '-'
+        ($resolved.components -join ',') | Should -Be 'resourceType,workload,purpose,location'
+        ($resolved.components -join ',') | Should -Be ($policy.defaults.components -join ',')
     }
 
     It 'keeps preservation details in shared guidance rather than emitted library metadata' {
