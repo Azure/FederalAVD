@@ -78,7 +78,7 @@ On **Review + create**, select **Create**. After the deployment is submitted, se
 template and parameters** and retain the working parameter file for subsequent PowerShell or CI/CD
 deployments.
 
-> For air-gapped clouds (Secret/Top Secret), Blue Button is not available. Use Template Specs or PowerShell.
+> Supported in Azure Commercial and Azure Government (GCC High and DoD endpoint instances).
 
 ### Azure PowerShell (Subsequent Deployments)
 
@@ -164,7 +164,7 @@ Invoke-AzRestMethod -Method DELETE -Path ($base + '/jobSchedules/' + $jsId + '?a
 | `routeTableResourceId` | **Yes** | — | Resource ID of the Azure Route Table to manage. The Automation Account managed identity receives Network Contributor on the route table's resource group. |
 | `m365EndpointInstance` | No | `worldwide` | M365 endpoint instance: `worldwide`, `usgovgcchigh`, `usgovdod`, or `china`. |
 | `scheduleFrequencyHours` | No | `8` | How often the runbook checks for updated M365 IP ranges (1–24 hours). |
-| `runbookContentUri` | No | GitHub raw URL | URI of the runbook `.ps1` file. Override for air-gapped or private deployments. |
+| `runbookContentUri` | No | GitHub raw URL | URI of the runbook `.ps1` file. Override for private deployments. |
 | `createJobSchedule` | No | `true` | Set `true` on first deployment, `false` on every redeployment. See [Redeployment](#redeployment). |
 
 ---

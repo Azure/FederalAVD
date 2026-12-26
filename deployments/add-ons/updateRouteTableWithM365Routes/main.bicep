@@ -60,7 +60,7 @@ param m365EndpointInstance string = 'worldwide'
 @maxValue(24)
 param scheduleFrequencyHours int = 8
 
-@description('Optional. URI of the runbook PS1 file. Override for air-gapped or private deployments.')
+@description('Optional. URI of the runbook PS1 file. Override for private deployments.')
 param runbookContentUri string = 'https://raw.githubusercontent.com/Azure/FederalAVD/main/deployments/add-ons/updateRouteTableWithM365Routes/runbook/run.ps1'
 
 @description('Optional. UTC timestamp used to compute the first schedule start time. Defaults to deployment time.')

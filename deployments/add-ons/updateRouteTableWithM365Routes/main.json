@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10586564091642541370"
+      "templateHash": "14123752581070975298"
     }
   },
   "functions": [
@@ -664,7 +664,7 @@
       "type": "string",
       "defaultValue": "https://raw.githubusercontent.com/Azure/FederalAVD/main/deployments/add-ons/updateRouteTableWithM365Routes/runbook/run.ps1",
       "metadata": {
-        "description": "Optional. URI of the runbook PS1 file. Override for air-gapped or private deployments."
+        "description": "Optional. URI of the runbook PS1 file. Override for private deployments."
       }
     },
     "deploymentTime": {

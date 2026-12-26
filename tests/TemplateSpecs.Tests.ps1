@@ -644,6 +644,7 @@ Describe 'Template Spec naming conventions' {
         @{ Case = 'disabled'; Enabled = $false; Supplied = $false; Selection = @(); Expected = @() }
         @{ Case = 'SHR only'; Enabled = $true; Supplied = $true; Selection = @('session-host-replacer'); Expected = @('session-host-replacer') }
         @{ Case = 'FSLogix Profile Management only'; Enabled = $true; Supplied = $true; Selection = @('fslogix-profile-management'); Expected = @('fslogix-profile-management') }
+        @{ Case = 'M365 Route Table Updater only'; Enabled = $true; Supplied = $true; Selection = @('m365-route-table-updater'); Expected = @('m365-route-table-updater') }
         @{ Case = 'multiple in catalog order'; Enabled = $true; Supplied = $true; Selection = @('alerts', 'session-host-replacer'); Expected = @('session-host-replacer', 'alerts') }
         @{ Case = 'case-insensitive'; Enabled = $true; Supplied = $true; Selection = @('SESSION-HOST-REPLACER'); Expected = @('session-host-replacer') }
         @{ Case = 'duplicate names'; Enabled = $true; Supplied = $true; Selection = @('alerts', 'ALERTS'); Expected = @('alerts') }
@@ -688,6 +689,37 @@ Describe 'Template Spec naming conventions' {
         $publisherRoot = Split-Path -Parent $scriptPath
         { Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot')) } |
             Should -Throw '*Unsupported -AddOns names:*'
+        $templateSpecs.Count | Should -Be 0
+    }
+
+    It 'excludes the updater from default selection in an isolated cloud' {
+        $catalogBlock = $scriptAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and $node.Extent.Text.StartsWith('if ($CreateAddOns)')
+        }, $true)
+        $CreateAddOns = $true
+        $addOnsSupplied = $false
+        $isAirGappedCloud = $true
+        $templateSpecs = @()
+        $publisherRoot = Split-Path -Parent $scriptPath
+        Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot'))
+        $templateSpecs.Count | Should -BeGreaterThan 0
+        @($templateSpecs.Purpose) | Should -Not -Contain 'm365-route-table-updater'
+    }
+
+    It 'rejects explicit updater selection in an isolated cloud' {
+        $catalogBlock = $scriptAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and $node.Extent.Text.StartsWith('if ($CreateAddOns)')
+        }, $true)
+        $CreateAddOns = $true
+        $addOnsSupplied = $true
+        $isAirGappedCloud = $true
+        $AddOns = @('alerts', 'M365-ROUTE-TABLE-UPDATER', 'unknown')
+        $templateSpecs = @()
+        $publisherRoot = Split-Path -Parent $scriptPath
+        { Invoke-Expression ($catalogBlock.Extent.Text.Replace('$PSScriptRoot', '$publisherRoot')) } |
+            Should -Throw 'm365-route-table-updater is not supported in this cloud. Nothing has been published.'
         $templateSpecs.Count | Should -Be 0
     }
 

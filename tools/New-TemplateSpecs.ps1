@@ -829,15 +829,25 @@ if ($CreateAddOns) {
         @{ Purpose = 'session-hosts'; DisplayName = 'AVD Session Hosts'; Description = 'Deploys AVD session hosts into an existing host pool resource group. Can be used standalone via the portal or as the Session Host Replacer deployment template'; FolderName = 'sessionHosts' }
         @{ Purpose = 'session-host-policy'; DisplayName = 'AVD Session Host Policy'; Description = 'Assigns reusable Azure Policy capabilities, including VM Applications, to a dedicated session-host resource group'; FolderName = 'sessionHostPolicy' }
         @{ Purpose = 'alerts'; DisplayName = 'AVD Alerts'; Description = 'Deploys Azure Monitor alerts for Azure Virtual Desktop'; FolderName = 'avdAlerts' }
+        @{ Purpose = 'm365-route-table-updater'; DisplayName = 'M365 Route Table Updater'; Description = 'Keeps an Azure route table current with Microsoft 365 IP ranges using an Azure Automation runbook'; FolderName = 'updateRouteTableWithM365Routes'; NotSupportedInAirGapped = $true }
     )
 
     if ($addOnsSupplied) {
+        if ($isAirGappedCloud -and @($addOnCatalog | Where-Object { $_.NotSupportedInAirGapped -and $_.Purpose -in $AddOns }).Count -gt 0) {
+            throw 'm365-route-table-updater is not supported in this cloud. Nothing has been published.'
+        }
         $unsupported = @($AddOns | Where-Object { [string]::IsNullOrWhiteSpace($_) -or $_ -notin $addOnCatalog.Purpose })
         if ($unsupported.Count -gt 0) {
             $invalidNames = ($unsupported | ForEach-Object { if ([string]::IsNullOrWhiteSpace($_)) { '<empty>' } else { $_ } }) -join ', '
             throw "Unsupported -AddOns names: $invalidNames. Supported names: $($addOnCatalog.Purpose -join ', '). Nothing has been published."
         }
         $addOnCatalog = @($addOnCatalog | Where-Object { $_.Purpose -in $AddOns })
+    }
+    elseif ($isAirGappedCloud) {
+        if (@($addOnCatalog | Where-Object { $_.NotSupportedInAirGapped }).Count -gt 0) {
+            Write-Host 'Skipping M365 Route Table Updater: not supported in this cloud.'
+        }
+        $addOnCatalog = @($addOnCatalog | Where-Object { -not $_.NotSupportedInAirGapped })
     }
 
     foreach ($addOn in $addOnCatalog) {

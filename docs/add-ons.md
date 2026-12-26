@@ -27,13 +27,13 @@ For the overall routine, start with [Run FederalAVD after day 1](operations.md);
 
 ## Deployment Methods
 
-All add-ons support three deployment methods:
+Deployment availability depends on the add-on and cloud:
 
 | Method | Availability | Best For |
 | --- | --- | --- |
-| **Template Spec** | All clouds including air-gapped | Every first deployment; guided configuration and parameter generation |
+| **Template Spec** | Varies by add-on and cloud | Every first deployment; guided configuration and parameter generation |
 | **Blue Button (Azure Portal)** | Commercial and Government | Portal fallback when publishing a Template Spec is not practical |
-| **PowerShell / Azure CLI** | All clouds | Subsequent scripted or CI/CD deployments using exported parameters |
+| **PowerShell / Azure CLI** | Varies by add-on and cloud | Subsequent scripted or CI/CD deployments using exported parameters |
 
 Use the Template Spec portal form for the first deployment of an add-on. On **Review + create**,
 select **Create**. After the deployment is submitted, select **Download template and parameters**
@@ -55,7 +55,7 @@ parameters only when the Template Spec UI is unavailable.
   -CreateAddOns $true
 ```
 
-This publishes all add-on templates as Template Specs in the specified resource group. Publishing
+This publishes all add-on templates supported in the active cloud as Template Specs in the specified resource group. Publishing
 does not deploy the add-ons. In the Azure portal, open **Template Specs**, select the required
 add-on, and choose **Deploy**.
 
@@ -77,7 +77,7 @@ unless an existing one is supplied; standalone Session Hosts publication is unne
 
 Use `-AddOns 'session-host-replacer','alerts'` for multiple selections. Names are the
 catalog purposes shown below, are case-insensitive, and are published once in catalog
-order. Omit `-AddOns` to preserve the default selection of all registered add-ons;
+order. Omit `-AddOns` to select all registered add-ons supported in the active cloud;
 `-AddOns @()` excludes all add-ons while retaining any enabled core templates.
 Unknown or blank names fail before publication. The script also fails if no templates
 are selected. Do not combine `-AddOns` with `-CreateAddOns $false`.
@@ -94,6 +94,8 @@ are selected. Do not combine `-AddOns` with `-CreateAddOns $false`.
 | Additional Session Hosts | `session-hosts` |
 | Session Host Policy | `session-host-policy` |
 | AVD Alerts | `alerts` |
+| M365 Route Table Updater | `m365-route-table-updater` |
+
 FSLogix Profile Management is included in the default all-add-on selection when
 `-CreateAddOns $true`. Use `-AddOns 'fslogix-profile-management'` to select it alone.
 Its publishing purpose is `fslogix-profile-management`; with default naming in `eastus`,
