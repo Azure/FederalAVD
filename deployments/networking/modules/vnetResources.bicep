@@ -217,7 +217,7 @@ var snetFunctionApp = !empty(faSubnetsList)
             {
               name: 'Microsoft.Web/serverFarms'
               properties: {
-                ServiceName: 'Microsoft.Web/serverFarms'
+                serviceName: 'Microsoft.Web/serverFarms'
               }
             }
           ]
