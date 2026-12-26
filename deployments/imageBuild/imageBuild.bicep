@@ -541,7 +541,8 @@ var localImageVersionTargetRegionsWithEncryption = map(validatedLocalImageVersio
             !empty(galleryImageVersionConfidentialVMEncryptionType)
               ? {
                   securityProfile: union(
-                    { confidentialVMEncryptionType: galleryImageVersionConfidentialVMEncryptionType },
+                    // any(): the '' default never reaches securityProfile (guarded by !empty above); Bicep 0.50+ cannot narrow the union.
+                    { confidentialVMEncryptionType: any(galleryImageVersionConfidentialVMEncryptionType) },
                     !empty(region.confidentialVMDiskEncryptionSetResourceId)
                       ? {
                           secureVMDiskEncryptionSetId: region.confidentialVMDiskEncryptionSetResourceId
@@ -572,7 +573,7 @@ var remoteImageVersionTargetRegions = map(defaultRemoteImageVersionTargetRegions
               !empty(galleryImageVersionConfidentialVMEncryptionType)
                 ? {
                     securityProfile: union(
-                      { confidentialVMEncryptionType: galleryImageVersionConfidentialVMEncryptionType },
+                      { confidentialVMEncryptionType: any(galleryImageVersionConfidentialVMEncryptionType) },
                       !empty(region.confidentialVMDiskEncryptionSetResourceId)
                         ? { secureVMDiskEncryptionSetId: region.confidentialVMDiskEncryptionSetResourceId }
                         : {}
