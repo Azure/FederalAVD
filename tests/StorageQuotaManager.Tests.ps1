@@ -638,7 +638,7 @@ Describe 'Function App deployment and form parity' {
         }
     }
 
-    It 'keeps shared infrastructure controls and exact Networking parity except Table Storage' {
+    It 'keeps shared infrastructure controls and Networking parity with approved text exceptions' {
         foreach ($stepName in @('infrastructure', 'networking')) {
             $quotaInfrastructure = $quotaForm.view.properties.steps | Where-Object name -eq $stepName
             $replacerInfrastructure = $replacerForm.view.properties.steps | Where-Object name -eq $stepName
@@ -650,6 +650,16 @@ Describe 'Function App deployment and form parity' {
                 $scenario.toolTip = $scenario.toolTip.Replace('creates Blob/Table private endpoints', 'creates a Blob private endpoint')
                 $subscription = $storage.elements | Where-Object name -eq privateDnsSubscription
                 $subscription.toolTip = $subscription.toolTip.Replace('Blob and Table private DNS zones', 'Blob private DNS zone')
+                $publicAccess = $expectedStep.elements | Where-Object name -eq enablePublicAccess
+                $publicAccess.toolTip = $publicAccess.toolTip.Replace('Session Host Replacer runs on timers', 'Storage Quota Manager runs on timers')
+                $integration = $expectedStep.elements | Where-Object name -eq enableVnetIntegration
+                $integration.toolTip = $integration.toolTip.Replace(', Microsoft Graph when device cleanup is enabled', '')
+                $inbound = $expectedStep.elements | Where-Object name -eq inboundAccess
+                $privateEndpoint = $inbound.elements | Where-Object name -eq enablePrivateEndpoint
+                $privateEndpoint.toolTip = $privateEndpoint.toolTip.Replace('Timer-driven replacement', 'Timer-driven quota management')
+                $outbound = $expectedStep.elements | Where-Object name -eq outboundAccess
+                $outboundInfo = $outbound.elements | Where-Object name -eq outboundConnectivityInfo
+                $outboundInfo.options.text = $outboundInfo.options.text.Replace(', Microsoft Graph when device cleanup is enabled', '')
                 ($quotaInfrastructure | ConvertTo-Json -Depth 60 -Compress) | Should -Be ($expectedStep | ConvertTo-Json -Depth 60 -Compress)
                 continue
             }
