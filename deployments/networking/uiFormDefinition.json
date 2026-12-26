@@ -153,6 +153,7 @@
 									"name": "vnetInfoBlock1",
 									"type": "Microsoft.Common.InfoBox",
 									"options": {
+										"style": "Info",
 										"text": "IMPORTANT\n\nFirst, select an existing or create a new resource group to contain the virtual network resources.\n\nThen, enter the virtual network name and address prefix, and add the required subnets in the table below. Set each subnet's Purpose to control how it will be configured."
 									}
 								},
@@ -312,7 +313,7 @@
 									"ariaLabel": "DNS Servers",
 									"label": "DNS Servers",
 									"constraints": {
-										"width": "small",
+										"width": "Small",
 										"rows": {
 											"count": {
 												"min": 0,
@@ -438,7 +439,7 @@
 							"type": "Microsoft.Common.InfoBox",
 							"visible": "[equals(steps('basics').features.privateEndpoints, false)]",
 							"options": {
-								"icon": "Info",
+								"style": "Info",
 								"text": "This page is intentionally blank because you chose not to enable the 'Private Endpoints' feature on the 'basics' page."
 							}
 						},

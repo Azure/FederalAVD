@@ -46,7 +46,10 @@
                 "Microsoft.KeyVault/vaults",
                 "Microsoft.OperationalInsights/workspaces",
                 "Microsoft.RecoveryServices/vaults"
-              ]
+              ],
+              "scope": {
+                "subscriptionId": "[steps('basics').subscription.subscriptionId]"
+              }
             }
           ]
         },

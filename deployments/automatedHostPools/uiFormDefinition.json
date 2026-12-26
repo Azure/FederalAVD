@@ -730,8 +730,7 @@
                       "selectButtonText": "Select Groups",
                       "selectedGridLabel": "Selected Groups",
                       "selectedGridNoRowsMessage": "No groups selected"
-                    },
-                    "inFullScreen": false
+                    }
                   },
                   "transforms": {
                     "groups": "selectedObjects|[*].{id:id, name:displayName}",
@@ -1035,8 +1034,7 @@
                       "showCreateNew": false,
                       "showVersionPicker": false,
                       "defaultVaultId": "[steps('hosts').credentials.keyVault.id]"
-                    },
-                    "inFullScreen": false
+                    }
                   }
                 },
                 {
@@ -1065,8 +1063,7 @@
                       "showCreateNew": false,
                       "showVersionPicker": false,
                       "defaultVaultId": "[steps('hosts').credentials.keyVault.id]"
-                    },
-                    "inFullScreen": false
+                    }
                   }
                 },
                 {
@@ -1095,8 +1092,7 @@
                       "showCreateNew": false,
                       "showVersionPicker": false,
                       "defaultVaultId": "[steps('hosts').credentials.keyVault.id]"
-                    },
-                    "inFullScreen": false
+                    }
                   }
                 },
                 {
@@ -1125,8 +1121,7 @@
                       "showCreateNew": false,
                       "showVersionPicker": false,
                       "defaultVaultId": "[steps('hosts').credentials.keyVault.id]"
-                    },
-                    "inFullScreen": false
+                    }
                   }
                 },
                 {

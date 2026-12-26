@@ -363,8 +363,7 @@
                       "selectButtonText": "Select Groups",
                       "selectedGridLabel": "Selected Groups",
                       "selectedGridNoRowsMessage": "You must select at least one group"
-                    },
-                    "inFullScreen": false
+                    }
                   },
                   "transforms": {
                     "groups": "selectedObjects|[*].{id:id, name:displayName}"
@@ -2016,7 +2015,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "visible": "[equals(steps('hosts').security.securityType, 'ConfidentialVM')]",
                   "options": {
-                    "icon": "Info",
+                    "style": "Info",
                     "text": "Only confidential-computing VM sizes are available. Confidential VMs do not support Accelerated Networking, Hibernation, or NVMe storage.",
                     "uri": "https://learn.microsoft.com/en-us/azure/confidential-computing/confidential-vm-overview"
                   }
@@ -2287,7 +2286,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "visible": "[and(equals(steps('controlPlane').hostPool.type, 'Personal'), or(equals(steps('hosts').image.source, 'marketplace'), and(equals(steps('hosts').image.source, 'gallery'), not(empty(steps('hosts').image.imageDefinitionApi.transformed.IsHibernateSupported)), bool(steps('hosts').image.imageDefinitionApi.transformed.IsHibernateSupported))))]",
                   "options": {
-                    "icon": "Info",
+                    "style": "Info",
                     "text": "This image supports Hibernation. Personal scaling schedules may use Hibernate only when hibernation is enabled and the selected VM size supports it. FSLogix and App Attach do not support Personal autoscale hibernation.",
                     "uri": "https://learn.microsoft.com/en-us/azure/virtual-machines/hibernate-resume"
                   }
@@ -2318,7 +2317,7 @@
                   "name": "hibernationSizeWarning",
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
-                    "icon": "Error",
+                    "style": "Error",
                     "text": "The selected VM size does not support hibernation. Please choose a different VM size or disable hibernation.",
                     "uri": "https://learn.microsoft.com/en-us/azure/virtual-machines/hibernate-resume"
                   },
@@ -3826,8 +3825,7 @@
                       "selectButtonText": "Select Groups",
                       "selectedGridLabel": "Selected Admin Groups",
                       "selectedGridNoRowsMessage": "You must select at least one group"
-                    },
-                    "inFullScreen": false
+                    }
                   },
                   "transforms": {
                     "groups": "selectedObjects|[*].{id:id, name:displayName}"

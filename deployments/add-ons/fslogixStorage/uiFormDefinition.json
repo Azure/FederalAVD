@@ -892,8 +892,7 @@
                   "selectButtonText": "Select Groups",
                   "selectedGridLabel": "Selected Admin Groups",
                   "selectedGridNoRowsMessage": "You must select at least one group"
-                },
-                "inFullScreen": false
+                }
               },
               "transforms": {
                 "groups": "selectedObjects|[*].{id:id, name:displayName}"
@@ -1871,8 +1870,7 @@
                   "request": {
                     "method": "GET",
                     "path": "[concat('/subscriptions/', steps('zeroTrust').backupNetworking.dnsSubscription.subscriptionId, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-                  },
-                  "visible": "[equals(steps('zeroTrust').backupNetworking.enablePrivateDNSIntegration, true)]"
+                  }
                 },
                 {
                   "name": "backupPrivateDnsZone",
