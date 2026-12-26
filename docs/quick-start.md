@@ -39,7 +39,7 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 
 **Also check:** Required resource providers, including `Microsoft.DesktopVirtualization`, are registered; the VM image, quota, and AVD dependencies are available in the target region.
 
-**Also check:** Optional artifact uploads and customer-managed keys can require Storage Blob Data Contributor and Key Vault Crypto Officer data-plane roles; see [Troubleshooting](troubleshooting.md).
+**Also check:** Optional artifact uploads require **Storage Blob Data Contributor** on the artifacts storage account; see [Troubleshooting](troubleshooting.md#storage-blob-data-access-fails-with-403). Disk and FSLogix storage customer-managed keys need no Key Vault data-plane role to deploy; administrators need one afterward to view or manage keys and secrets; see [Data-plane roles and CMK](hostpool-deployment.md#data-plane-roles-and-cmk).
 
 For Azure Secret or Top Secret, start with [Air-Gapped Cloud Considerations](air-gapped-clouds.md) to prepare approved files, endpoints, and deployment tooling.
 
