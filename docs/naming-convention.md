@@ -229,7 +229,7 @@ names and endpoint patterns; it does not rebuild the convention.
 </details>
 
 To check either example without deploying, save it in the entry-template location
-above and run:
+above and run with the pinned [Bicep version](../CONTRIBUTING.md#bicep-version):
 
 ```powershell
 az bicep build --file deployments\add-ons\<name>\main.bicep --outfile "$env:TEMP\addon-naming-example.json"
@@ -982,7 +982,7 @@ validated against the compiled policy by Pester. It does not import the policy o
 run a synchronization gate. Review publisher name changes deliberately: a changed
 name can target a different Template Spec rather than update an existing one.
 
-Rebuild affected ARM JSON and run the naming regression and synchronization
+Rebuild affected ARM JSON using the pinned [Bicep version](../CONTRIBUTING.md#bicep-version) and run the naming regression and synchronization
 checks. Test the affected steps in a live Azure Portal session after changing
 form bindings; static validation cannot prove Portal rendering behavior.
 The Template Spec publisher still reads the shared abbreviation and location catalogs.

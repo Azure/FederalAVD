@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "2430422693224008468"
+      "version": "0.50.24.23643",
+      "templateHash": "11395275022085983874"
     }
   },
   "definitions": {
@@ -2396,8 +2396,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8609529858917770162"
+              "version": "0.50.24.23643",
+              "templateHash": "7116517293870166047"
             },
             "name": "Azure Compute Gallery",
             "description": "Deploys an Azure Compute Gallery with optional user-assigned identities; image definitions, versions and role assignments are managed separately."
@@ -2509,8 +2509,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13787519660151574456"
+              "version": "0.50.24.23643",
+              "templateHash": "415957707729398022"
             },
             "name": "Resource group",
             "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -2592,8 +2592,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7146159004182339620"
+              "version": "0.50.24.23643",
+              "templateHash": "2836105647107064905"
             },
             "name": "Resource group role assignment",
             "description": "Assigns an existing role at resource-group scope."
@@ -2694,8 +2694,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8718230567899004767"
+              "version": "0.50.24.23643",
+              "templateHash": "8061308683716917642"
             },
             "name": "User-assigned managed identity",
             "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -2806,8 +2806,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "5941392300524597447"
+              "version": "0.50.24.23643",
+              "templateHash": "5861326862792561574"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -3020,8 +3020,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -3173,8 +3173,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "8718230567899004767"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8061308683716917642"
                     },
                     "name": "User-assigned managed identity",
                     "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -3282,8 +3282,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -3464,8 +3464,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -3631,8 +3631,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "17107680213269495285"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8639585548444767089"
                     },
                     "name": "Disk encryption set",
                     "description": "Deploys a DES referencing an existing Key Vault key."
@@ -3797,8 +3797,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -3970,8 +3970,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -4180,8 +4180,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "5941392300524597447"
+              "version": "0.50.24.23643",
+              "templateHash": "5861326862792561574"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -4394,8 +4394,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -4547,8 +4547,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "8718230567899004767"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8061308683716917642"
                     },
                     "name": "User-assigned managed identity",
                     "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -4656,8 +4656,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -4838,8 +4838,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -5005,8 +5005,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "17107680213269495285"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8639585548444767089"
                     },
                     "name": "Disk encryption set",
                     "description": "Deploys a DES referencing an existing Key Vault key."
@@ -5171,8 +5171,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -5344,8 +5344,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -5554,8 +5554,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "5941392300524597447"
+              "version": "0.50.24.23643",
+              "templateHash": "5861326862792561574"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -5768,8 +5768,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -5921,8 +5921,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "8718230567899004767"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8061308683716917642"
                     },
                     "name": "User-assigned managed identity",
                     "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -6030,8 +6030,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -6212,8 +6212,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -6379,8 +6379,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "17107680213269495285"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8639585548444767089"
                     },
                     "name": "Disk encryption set",
                     "description": "Deploys a DES referencing an existing Key Vault key."
@@ -6545,8 +6545,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -6718,8 +6718,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -6942,8 +6942,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "15320992199999520338"
+              "version": "0.50.24.23643",
+              "templateHash": "130991781522106838"
             },
             "name": "Storage account",
             "description": "Deploys a storage account with network, identity, and encryption settings."
@@ -7515,8 +7515,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8593949396308875417"
+              "version": "0.50.24.23643",
+              "templateHash": "10656230792441858543"
             },
             "name": "Blob service settings",
             "description": "Configures the default Blob service on an existing storage account, including soft delete, versioning, change feed and optional diagnostics. Containers are managed separately."
@@ -7780,8 +7780,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "548595818639133627"
+              "version": "0.50.24.23643",
+              "templateHash": "17170238512336933187"
             },
             "name": "Blob container",
             "description": "Deploys a container in the default Blob service of an existing storage account; account-level settings must permit any requested anonymous access."
@@ -7885,8 +7885,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3489950890918245725"
+              "version": "0.50.24.23643",
+              "templateHash": "12714727287635322569"
             },
             "name": "Private endpoint",
             "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -8051,8 +8051,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "12766773315616680612"
+              "version": "0.50.24.23643",
+              "templateHash": "15138987878815198127"
             },
             "name": "Storage account role assignments",
             "description": "Assigns roles on an existing storage account."
@@ -8229,8 +8229,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "15320992199999520338"
+              "version": "0.50.24.23643",
+              "templateHash": "130991781522106838"
             },
             "name": "Storage account",
             "description": "Deploys a storage account with network, identity, and encryption settings."
@@ -8790,8 +8790,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8593949396308875417"
+              "version": "0.50.24.23643",
+              "templateHash": "10656230792441858543"
             },
             "name": "Blob service settings",
             "description": "Configures the default Blob service on an existing storage account, including soft delete, versioning, change feed and optional diagnostics. Containers are managed separately."
@@ -9055,8 +9055,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "548595818639133627"
+              "version": "0.50.24.23643",
+              "templateHash": "17170238512336933187"
             },
             "name": "Blob container",
             "description": "Deploys a container in the default Blob service of an existing storage account; account-level settings must permit any requested anonymous access."
@@ -9165,8 +9165,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "16185042676730181992"
+              "version": "0.50.24.23643",
+              "templateHash": "17602086983158379080"
             },
             "name": "Blob lifecycle management policy",
             "description": "Creates or updates the default lifecycle management policy on an existing storage account using the complete caller-supplied rule array."
@@ -9254,8 +9254,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3489950890918245725"
+              "version": "0.50.24.23643",
+              "templateHash": "12714727287635322569"
             },
             "name": "Private endpoint",
             "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -9420,8 +9420,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "12766773315616680612"
+              "version": "0.50.24.23643",
+              "templateHash": "15138987878815198127"
             },
             "name": "Storage account role assignments",
             "description": "Assigns roles on an existing storage account."

@@ -33,5 +33,5 @@ Use this workflow for log-based alerts under `deployments/add-ons/avdAlerts/`.
    without confirming support in every target cloud.
 9. Document every intentional deviation in the add-on README. The reason must describe alert
    semantics, noise suppression, cloud compatibility, or source-data behavior.
-10. Build the affected Bicep entry template and update `docs/ALERT-RESPONSE.md` under the add-on when operator action,
+10. Build the affected Bicep entry template using the pinned [Bicep version](../../../CONTRIBUTING.md#bicep-version) and update `docs/ALERT-RESPONSE.md` under the add-on when operator action,
     thresholds, or dimensions change.

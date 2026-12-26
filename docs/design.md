@@ -617,6 +617,8 @@ Management Advanced defaults. Bicep compilation and ARM synchronization passed f
 affected entries. Inline Template Spec headroom, including the 16 KiB envelope allowance, was
 1,341 bytes for Standard Host Pools and 7,881 bytes for Automated Host Pools: both are tight.
 
+For current compiler requirements, see [Bicep version](../CONTRIBUTING.md#bicep-version).
+
 ```powershell
 $suites = @(
   'HostPool.ScenarioForms', 'Monitoring', 'FSLogix.Backup', 'SharedServices.Networking',

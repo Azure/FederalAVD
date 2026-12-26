@@ -269,7 +269,7 @@ additional role remains caller-owned and is not filtered out by the capability s
 
 ### Offline validation
 
-From the repository root, use a compatible Pester version (validated with 4.10.1):
+From the repository root, use a compatible Pester version (validated with 4.10.1) and the pinned [Bicep version](../../../../CONTRIBUTING.md#bicep-version):
 
 ```powershell
 az bicep build --file deployments\add-ons\sessionHosts\main.bicep `

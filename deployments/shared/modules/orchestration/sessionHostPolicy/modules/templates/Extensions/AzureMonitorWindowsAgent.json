@@ -4,8 +4,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "6351563511740336260"
+      "version": "0.50.24.23643",
+      "templateHash": "14842454817891500270"
     },
     "name": "Azure Monitor Agent remediation template",
     "description": "Deploys Azure Monitor Windows Agent for VM policy remediation."

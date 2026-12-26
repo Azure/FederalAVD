@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "1031122322538259924"
+      "templateHash": "3231116804682654699"
     }
   },
   "definitions": {
@@ -5789,7 +5789,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "11502636307345691037"
+              "templateHash": "7743028332006476335"
             }
           },
           "parameters": {
@@ -5801,6 +5801,10 @@
               "items": {
                 "type": "string"
               }
+            },
+            "roleDefinitionId": {
+              "type": "string",
+              "defaultValue": "fb879df8-f326-4884-b1cf-06f3ad86be52"
             }
           },
           "resources": {
@@ -5826,7 +5830,7 @@
                     "value": "Group"
                   },
                   "roleDefinitionId": {
-                    "value": "fb879df8-f326-4884-b1cf-06f3ad86be52"
+                    "value": "[parameters('roleDefinitionId')]"
                   }
                 },
                 "template": {

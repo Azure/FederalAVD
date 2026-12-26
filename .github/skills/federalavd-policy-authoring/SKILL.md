@@ -48,7 +48,7 @@ adapt and sequence these canonical modules but do not own policy implementations
 
    - Prefer Bicep for new remediation templates.
    - When a sibling `.bicep` exists, edit it and regenerate its adjacent `.json`; never hand-edit
-     that generated JSON.
+     that generated JSON. See [Bicep version](../../../CONTRIBUTING.md#bicep-version).
    - The policy-definition Bicep module loads the generated JSON with `loadJsonContent()` and embeds
      it under `details.deployment.properties.template`.
    - Keep any PowerShell loaded with `loadTextContent()` ASCII-only and run parser and ASCII checks.
@@ -80,7 +80,7 @@ adapt and sequence these canonical modules but do not own policy implementations
 9. Preserve the dedicated session-host resource group as the policy enforcement boundary. Do not
    broaden assignments for policies whose resource-type predicates rely on that isolation.
 
-10. Build generated dependencies before their consumers. For each changed remediation Bicep file:
+10. Build generated dependencies before their consumers using the pinned [Bicep version](../../../CONTRIBUTING.md#bicep-version). For each changed remediation Bicep file:
 
     ```powershell
     az bicep build `
