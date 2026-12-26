@@ -201,7 +201,7 @@
                                     "type": "Microsoft.Common.InfoBox",
                                     "options": {
                                         "style": "Info",
-                                        "text": "By default the runbook is downloaded from the public FederalAVD GitHub repository at deployment time. For air-gapped or private deployments, host the runbook file internally and provide the URI here."
+                                        "text": "By default the runbook is downloaded from the public FederalAVD GitHub repository at deployment time. For private deployments, host the runbook file internally and provide the URI here."
                                     }
                                 },
                                 {
