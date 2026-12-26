@@ -176,7 +176,7 @@ are:
 | `modules/templates/Associations/DataCollectionAssociation.bicep` | Adjacent `DataCollectionAssociation.json` |
 
 After building nested templates, compile each affected adapter. Regenerate a tracked entry-point ARM
-JSON whenever its Bicep source or a transitive module changes.
+JSON whenever its Bicep source or a transitive module changes. See [Bicep version](../../../../../../CONTRIBUTING.md#bicep-version).
 
 For Automated Host Pools:
 

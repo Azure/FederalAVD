@@ -24,7 +24,7 @@ also use the `federalavd-ui-form-maintenance` skill.
    deployment scripts. Preserve existing public parameter names unless a breaking change is
    explicitly required.
 4. Make the smallest source change in `.bicep`. Do not hand-edit generated ARM JSON.
-5. Build the changed Bicep immediately and resolve new errors. Known repository warnings must be
+5. Build the changed Bicep immediately using the pinned [Bicep version](../../../CONTRIBUTING.md#bicep-version) and resolve new errors. Known repository warnings must be
    distinguished from warnings introduced by the change.
 6. When a same-name `.json` exists beside the entry Bicep, always regenerate the tracked ARM JSON
     with Azure CLI before running the sync test. The sync test only builds a temporary comparison

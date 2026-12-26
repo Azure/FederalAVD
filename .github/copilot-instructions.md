@@ -243,7 +243,7 @@ StateRAMP, IRS 1075, ISO 27001, OMB M-22-09 (federal Zero Trust), CISA ZTMM.
 - **Example files in `customer-examples/`** are reference implementations — suggest copying them
   to `customer/` rather than editing them in place.
 - **Bicep templates** are in `deployments/*/` alongside `.json` (ARM) equivalents. Both are kept
-  in sync. Prefer editing `.bicep` source; the `.json` is generated.
+  in sync. Prefer editing `.bicep` source; the `.json` is generated. See [Bicep version](../CONTRIBUTING.md#bicep-version).
 - **Always check generated-template and Template Spec size budgets after template changes.**
   ARM's documented template limit is 4 MB; Template Specs have a separate approximately 2 MB
   content limit. Measure UTF-8 serialized content, including the main template, Portal form,

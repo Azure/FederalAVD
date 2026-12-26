@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "5478609307993363589"
+      "version": "0.50.24.23643",
+      "templateHash": "1029100596231597868"
     }
   },
   "parameters": {
@@ -245,8 +245,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "1494457524879250558"
+              "version": "0.50.24.23643",
+              "templateHash": "17451413588271900225"
             }
           },
           "parameters": {
@@ -350,8 +350,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7113760219682385748"
+              "version": "0.50.24.23643",
+              "templateHash": "8021671139525364235"
             }
           },
           "parameters": {
@@ -468,8 +468,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "972403510915859246"
+              "version": "0.50.24.23643",
+              "templateHash": "4964352178456198240"
             },
             "name": "Virtual machine Run Command",
             "description": "Deploys a managed Run Command on an existing VM."

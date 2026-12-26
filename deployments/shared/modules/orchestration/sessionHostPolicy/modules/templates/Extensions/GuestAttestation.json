@@ -4,8 +4,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "11378803302831950162"
+      "version": "0.50.24.23643",
+      "templateHash": "17050051484394228653"
     },
     "name": "Guest Attestation remediation template",
     "description": "Deploys Guest Attestation on an existing VM for policy remediation."

@@ -11,7 +11,7 @@ configuration, should provide enough context to reproduce and review a change.
 2. Clone the repository and open its root folder in your editor. Create a focused
    branch and check `git status` before editing; preserve unrelated local changes.
 3. Have Git and PowerShell available. Bicep changes and compilation checks require
-   Azure CLI with Bicep available through `az bicep`. PowerShell tests use Pester;
+   Azure CLI with Bicep available through `az bicep`; see [Bicep version](#bicep-version). PowerShell tests use Pester;
    Template Spec packaging checks also require Az.Resources. Use a Pester version
    compatible with the selected tests and their documented invocation.
 4. Azure sign-in is not needed for offline compilation and packaging checks.
@@ -25,6 +25,16 @@ git-ignored [customer folder](customer/README.md). Copy reference packages and
 parameters from [customer-examples](customer-examples/) for deployment use; change
 tracked examples only when the contribution intentionally updates those examples.
 Report vulnerabilities through the [security policy](SECURITY.md), not a public issue.
+
+## Bicep version
+
+The supported version is pinned in [tools/bicep-version.txt](tools/bicep-version.txt).
+Install it with `az bicep install --version v0.50.24` or the
+[standalone Bicep CLI](https://learn.microsoft.com/azure/azure-resource-manager/bicep/install#install-manually).
+After changing Bicep, regenerate affected ARM JSON with `bicep build <file>.bicep --outfile <file>.json`,
+building generated dependencies first. Run `./tools/Test-BicepBuild.ps1` before opening a PR;
+its default exclusions are the Image Validation and FSLogix Profile Management add-ons.
+CI is tracked in [#65](https://github.com/Azure/FederalAVD/issues/65).
 
 ## Working with Copilot
 
@@ -82,7 +92,7 @@ parameter, target context, optional name overrides and complete resource-module 
    editing. Prefer shared-module reuse for capabilities used by multiple solutions.
 2. Edit Bicep sources, not generated ARM JSON. Rebuild affected tracked ARM files,
    including generated-template dependencies in the order specified by the
-   [Bicep skill](.github/skills/federalavd-bicep-maintenance/SKILL.md).
+   [Bicep skill](.github/skills/federalavd-bicep-maintenance/SKILL.md); see [Bicep version](#bicep-version).
    Keep existing file-level `metadata` declarations together at the top, before
    `targetScope`, imports, and other declarations. This is a repository convention,
    not a language requirement; [Bicep declaration order](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/file#bicep-format)

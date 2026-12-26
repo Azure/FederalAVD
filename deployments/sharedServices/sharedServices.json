@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "12985244510403379385"
+      "version": "0.50.24.23643",
+      "templateHash": "12628748177986543518"
     }
   },
   "definitions": {
@@ -2656,8 +2656,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13787519660151574456"
+              "version": "0.50.24.23643",
+              "templateHash": "415957707729398022"
             },
             "name": "Resource group",
             "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -2740,8 +2740,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13787519660151574456"
+              "version": "0.50.24.23643",
+              "templateHash": "415957707729398022"
             },
             "name": "Resource group",
             "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -2840,8 +2840,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "10673229040814428997"
+              "version": "0.50.24.23643",
+              "templateHash": "1706872484500018583"
             },
             "name": "AVD monitoring orchestration",
             "description": "Composes AVD Insights monitoring with optional Private Link integration."
@@ -2941,8 +2941,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13701431213719459635"
+                      "version": "0.50.24.23643",
+                      "templateHash": "14911189457676651481"
                     },
                     "name": "Log Analytics workspace",
                     "description": "Deploys a Log Analytics workspace with pricing and retention settings."
@@ -3238,8 +3238,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "12326997894597928099"
+                      "version": "0.50.24.23643",
+                      "templateHash": "3855065186083276537"
                     },
                     "name": "Data collection endpoint",
                     "description": "Deploys a regional Azure Monitor data collection endpoint."
@@ -3340,8 +3340,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7284467766575712040"
+                      "version": "0.50.24.23643",
+                      "templateHash": "1895705632790524442"
                     },
                     "name": "AVD Insights data collection rule",
                     "description": "Deploys an AVD Insights performance and event collection rule."
@@ -3512,8 +3512,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "4524988288011141272"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12899573738583457650"
                     },
                     "name": "Cross-scope Azure Monitor resource links",
                     "description": "Routes Azure Monitor Private Link resource links to the scope owner."
@@ -3558,8 +3558,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "17390397010822463352"
+                              "version": "0.50.24.23643",
+                              "templateHash": "773532453903235904"
                             },
                             "name": "Azure Monitor scoped resources",
                             "description": "Links resources to an existing Azure Monitor Private Link Scope."
@@ -3724,8 +3724,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7457764365542253761"
+              "version": "0.50.24.23643",
+              "templateHash": "4184450954144490468"
             },
             "name": "AVD workspace orchestration",
             "description": "Composes AVD workspaces, private endpoints, and diagnostics."
@@ -4043,8 +4043,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13787519660151574456"
+                      "version": "0.50.24.23643",
+                      "templateHash": "415957707729398022"
                     },
                     "name": "Resource group",
                     "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -4131,8 +4131,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7189287675743697623"
+                      "version": "0.50.24.23643",
+                      "templateHash": "7863509898298238441"
                     },
                     "name": "AVD workspace",
                     "description": "Deploys an AVD workspace with application group links and diagnostics."
@@ -4397,8 +4397,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3489950890918245725"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12714727287635322569"
                     },
                     "name": "Private endpoint",
                     "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -4558,8 +4558,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13787519660151574456"
+                      "version": "0.50.24.23643",
+                      "templateHash": "415957707729398022"
                     },
                     "name": "Resource group",
                     "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -4652,8 +4652,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7189287675743697623"
+                      "version": "0.50.24.23643",
+                      "templateHash": "7863509898298238441"
                     },
                     "name": "AVD workspace",
                     "description": "Deploys an AVD workspace with application group links and diagnostics."
@@ -4919,8 +4919,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3489950890918245725"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12714727287635322569"
                     },
                     "name": "Private endpoint",
                     "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -5189,8 +5189,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8093528234054524604"
+              "version": "0.50.24.23643",
+              "templateHash": "3350370679696885125"
             },
             "name": "Shared Key Vault orchestration",
             "description": "Composes a Premium Key Vault for credentials and encryption."
@@ -5652,8 +5652,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "11624583943266771437"
+                      "version": "0.50.24.23643",
+                      "templateHash": "16449363618282104116"
                     },
                     "name": "Key Vault",
                     "description": "Deploys a Key Vault with protection, access, and diagnostic settings."
@@ -5986,8 +5986,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3489950890918245725"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12714727287635322569"
                     },
                     "name": "Private endpoint",
                     "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -6153,8 +6153,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "5906321697363940862"
+                      "version": "0.50.24.23643",
+                      "templateHash": "9092038841168453942"
                     },
                     "name": "Key Vault secret",
                     "description": "Writes a Key Vault secret and returns its ID and name, never its value."
@@ -6326,8 +6326,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "4219102706097984440"
+              "version": "0.50.24.23643",
+              "templateHash": "3964028968003291757"
             },
             "name": "FSLogix Azure Files Recovery Services vault",
             "description": "Creates or adopts an FSLogix backup vault and daily snapshot policy."
@@ -6531,8 +6531,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10089908485940178046"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2276170557042138179"
                     },
                     "name": "Recovery Services vault",
                     "description": "Deploys a Recovery Services vault with optional diagnostics or CMK."
@@ -6863,8 +6863,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13492551300784421265"
+                      "version": "0.50.24.23643",
+                      "templateHash": "6216344095485934445"
                     },
                     "name": "Recovery Services backup policy",
                     "description": "Deploys a workload-specific policy in an existing backup vault."
@@ -6960,8 +6960,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3489950890918245725"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12714727287635322569"
                     },
                     "name": "Private endpoint",
                     "description": "Deploys a private endpoint with optional NIC name and DNS zone group."

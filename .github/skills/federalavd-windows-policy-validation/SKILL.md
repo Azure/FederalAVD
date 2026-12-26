@@ -55,7 +55,7 @@ require explicit official Microsoft or vendor registry documentation and label i
    guard. Static tests establish that the intended configuration is emitted; they do not prove the
    Windows client honors it as expected.
 10. For scripts embedded with `loadTextContent`, regenerate the tracked ARM JSON from Bicep and run
-    the repository Bicep/ARM synchronization check. Never hand-edit the embedded script in JSON.
+   the repository Bicep/ARM synchronization check. See [Bicep version](../../../CONTRIBUTING.md#bicep-version). Never hand-edit the embedded script in JSON.
 11. Run PowerShell parser tests and the repository's ASCII-only check after every `.ps1` edit.
 12. Validate user-visible outcomes on a representative supported Windows build after required
     restart, sign-in, or new-profile creation. Verify effective policy with `gpresult`, `rsop.msc`,

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "14137413955755537741"
+      "templateHash": "1957664140644613137"
     }
   },
   "definitions": {
@@ -6403,7 +6403,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "1865302238621210813"
+              "templateHash": "11344020400994311781"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes FSLogix storage with optional Azure Files backup registration."
@@ -6498,6 +6498,44 @@
                   "output": {
                     "type": "bool",
                     "value": "[if(or(not(parameters('requested')), contains(createArray('ActiveDirectoryDomainServices', 'EntraDomainServices'), parameters('identitySolution'))), true(), fail('FSLogix Object Specific Settings require AD-domain-joined session hosts. FederalAVD EntraKerberos-Hybrid, EntraKerberos-CloudOnly, and EntraId modes use Entra-only joined hosts. Use ShardPerms with Entra Kerberos instead.'))]"
+                  },
+                  "metadata": {
+                    "__bicep_export!": true
+                  }
+                },
+                "validateCloudCacheSharding": {
+                  "parameters": [
+                    {
+                      "type": "bool",
+                      "name": "configureHosts"
+                    },
+                    {
+                      "type": "string",
+                      "name": "storageService"
+                    },
+                    {
+                      "type": "string",
+                      "name": "shardingOption"
+                    },
+                    {
+                      "type": "string",
+                      "name": "containerType"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "name": "ossGroups"
+                    },
+                    {
+                      "type": "int",
+                      "name": "localProfileStorageAccountCount"
+                    }
+                  ],
+                  "output": {
+                    "type": "bool",
+                    "value": "[if(or(or(not(parameters('configureHosts')), not(startsWith(parameters('storageService'), 'AzureFiles'))), not(contains(parameters('containerType'), 'CloudCache'))), true(), if(equals(parameters('shardingOption'), 'ShardPerms'), fail('FSLogix Cloud Cache cannot use permission-based sharding. Use ShardOSS with supported domain-joined hosts or select None.'), if(and(greater(parameters('localProfileStorageAccountCount'), 1), empty(parameters('ossGroups'))), fail('FSLogix Cloud Cache with more than one local Profile storage account requires one Object Specific Settings group per account. Permission-based sharding cannot be used with Cloud Cache.'), true())))]"
                   },
                   "metadata": {
                     "__bicep_export!": true

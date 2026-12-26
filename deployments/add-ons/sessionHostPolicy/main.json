@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "5854096306877963949"
+      "version": "0.50.24.23643",
+      "templateHash": "12837162628036210887"
     }
   },
   "definitions": {
@@ -1850,8 +1850,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13787519660151574456"
+              "version": "0.50.24.23643",
+              "templateHash": "415957707729398022"
             },
             "name": "Resource group",
             "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -1932,8 +1932,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8718230567899004767"
+              "version": "0.50.24.23643",
+              "templateHash": "8061308683716917642"
             },
             "name": "User-assigned managed identity",
             "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -2020,8 +2020,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "5810978174243908871"
+              "version": "0.50.24.23643",
+              "templateHash": "16350188103143965835"
             },
             "name": "VM system identity policy definition",
             "description": "Defines policy adding VM system identity while preserving user identities."
@@ -2146,8 +2146,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "1415200722681434365"
+              "version": "0.50.24.23643",
+              "templateHash": "14809818746753856202"
             },
             "name": "VM Applications policy orchestration",
             "description": "Composes authoritative VM Application policy and scoped permissions."
@@ -2278,8 +2278,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13787519660151574456"
+                      "version": "0.50.24.23643",
+                      "templateHash": "415957707729398022"
                     },
                     "name": "Resource group",
                     "description": "Deploys a resource group with a supplied name, region, and tags."
@@ -2353,8 +2353,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10770577132250880803"
+                      "version": "0.50.24.23643",
+                      "templateHash": "11229764380505952901"
                     },
                     "name": "VM Applications policy definition",
                     "description": "Defines authoritative ordered VM Application policy with latest matching."
@@ -2541,8 +2541,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7146159004182339620"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2836105647107064905"
                     },
                     "name": "Resource group role assignment",
                     "description": "Assigns an existing role at resource-group scope."
@@ -2648,8 +2648,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "6759085091542965919"
+                      "version": "0.50.24.23643",
+                      "templateHash": "16522163571214247935"
                     },
                     "name": "Compute gallery role assignments",
                     "description": "Assigns roles on an existing Compute Gallery."
@@ -2798,8 +2798,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "16072782002823695943"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12086243923268346179"
                     },
                     "name": "VM Applications policy assignment",
                     "description": "Assigns VM Application policy."
@@ -3011,8 +3011,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "5685949270475441340"
+              "version": "0.50.24.23643",
+              "templateHash": "16730919413269169210"
             },
             "name": "Session host monitoring policy orchestration",
             "description": "Composes session-host monitoring policy and identity."
@@ -3097,8 +3097,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "1467421425815147103"
+                      "version": "0.50.24.23643",
+                      "templateHash": "5459581063675192111"
                     },
                     "name": "Azure Monitor Agent policy definition",
                     "description": "Defines Azure Monitor Agent deployment policy for system-identity VMs."
@@ -3119,8 +3119,8 @@
                       "metadata": {
                         "_generator": {
                           "name": "bicep",
-                          "version": "0.49.2.45890",
-                          "templateHash": "6351563511740336260"
+                          "version": "0.50.24.23643",
+                          "templateHash": "14842454817891500270"
                         },
                         "name": "Azure Monitor Agent remediation template",
                         "description": "Deploys Azure Monitor Windows Agent for VM policy remediation."
@@ -3269,8 +3269,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "539433302931001192"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12389823580666841063"
                     },
                     "name": "Monitoring association policy definition",
                     "description": "Defines VM data collection rule or endpoint association policy."
@@ -3291,8 +3291,8 @@
                       "metadata": {
                         "_generator": {
                           "name": "bicep",
-                          "version": "0.49.2.45890",
-                          "templateHash": "9436157323904826572"
+                          "version": "0.50.24.23643",
+                          "templateHash": "7787688460139200201"
                         },
                         "name": "Monitoring association remediation template",
                         "description": "Associates an existing VM with a data collection rule or endpoint."
@@ -3465,8 +3465,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "13115639686964789553"
+                      "version": "0.50.24.23643",
+                      "templateHash": "119813942909189031"
                     },
                     "name": "Session host monitoring initiative",
                     "description": "Groups Azure Monitor Agent and collection-association policies."
@@ -3621,8 +3621,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7146159004182339620"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2836105647107064905"
                     },
                     "name": "Resource group role assignment",
                     "description": "Assigns an existing role at resource-group scope."
@@ -3721,8 +3721,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7146159004182339620"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2836105647107064905"
                     },
                     "name": "Resource group role assignment",
                     "description": "Assigns an existing role at resource-group scope."
@@ -3816,8 +3816,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "2822484145192248761"
+                      "version": "0.50.24.23643",
+                      "templateHash": "17710680667029713157"
                     },
                     "name": "Data collection rule policy permissions",
                     "description": "Grants the policy identity Reader on an existing data collection rule."
@@ -3879,8 +3879,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "2497481116371761436"
+                      "version": "0.50.24.23643",
+                      "templateHash": "5912566806488545034"
                     },
                     "name": "Data collection endpoint policy permissions",
                     "description": "Grants the policy identity Monitoring Contributor on an existing DCE."
@@ -3966,8 +3966,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3000250119075583343"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4428492363822902802"
                     },
                     "name": "Session host policy assignment",
                     "description": "Assigns session-host policy with a supplied identity and ownership label."
@@ -4130,8 +4130,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3000250119075583343"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4428492363822902802"
                     },
                     "name": "Session host policy assignment",
                     "description": "Assigns session-host policy with a supplied identity and ownership label."
@@ -4301,8 +4301,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3468481186662449949"
+              "version": "0.50.24.23643",
+              "templateHash": "10462454039580391727"
             },
             "name": "Guest Attestation policy orchestration",
             "description": "Composes Guest Attestation policy, permissions, and remediation."
@@ -4357,8 +4357,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "4312623897831132292"
+                      "version": "0.50.24.23643",
+                      "templateHash": "11291438721723430549"
                     },
                     "name": "Guest Attestation policy definition",
                     "description": "Defines Guest Attestation deployment policy for eligible VMs."
@@ -4379,8 +4379,8 @@
                       "metadata": {
                         "_generator": {
                           "name": "bicep",
-                          "version": "0.49.2.45890",
-                          "templateHash": "11378803302831950162"
+                          "version": "0.50.24.23643",
+                          "templateHash": "17050051484394228653"
                         },
                         "name": "Guest Attestation remediation template",
                         "description": "Deploys Guest Attestation on an existing VM for policy remediation."
@@ -4559,8 +4559,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7146159004182339620"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2836105647107064905"
                     },
                     "name": "Resource group role assignment",
                     "description": "Assigns an existing role at resource-group scope."
@@ -4678,8 +4678,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3000250119075583343"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4428492363822902802"
                     },
                     "name": "Session host policy assignment",
                     "description": "Assigns session-host policy with a supplied identity and ownership label."
@@ -4840,8 +4840,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "17325414608414020180"
+              "version": "0.50.24.23643",
+              "templateHash": "7454552239559006592"
             },
             "name": "Managed disk network policy orchestration",
             "description": "Composes managed-disk network isolation policy and remediation."
@@ -4903,8 +4903,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "1376990840020560146"
+                      "version": "0.50.24.23643",
+                      "templateHash": "10457455856339887076"
                     },
                     "name": "Managed disk network policy definition",
                     "description": "Defines policy disabling managed-disk public and export access."
@@ -5032,8 +5032,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7146159004182339620"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2836105647107064905"
                     },
                     "name": "Resource group role assignment",
                     "description": "Assigns an existing role at resource-group scope."
@@ -5152,8 +5152,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3000250119075583343"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4428492363822902802"
                     },
                     "name": "Session host policy assignment",
                     "description": "Assigns session-host policy with a supplied identity and ownership label."
@@ -5314,8 +5314,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7146159004182339620"
+              "version": "0.50.24.23643",
+              "templateHash": "2836105647107064905"
             },
             "name": "Resource group role assignment",
             "description": "Assigns an existing role at resource-group scope."
@@ -5441,8 +5441,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "1100797938607654639"
+              "version": "0.50.24.23643",
+              "templateHash": "12578898130429867959"
             },
             "name": "Session host creation settings policy orchestration",
             "description": "Composes session-host compute, placement, network, and disk policies."
@@ -5567,8 +5567,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "7146159004182339620"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2836105647107064905"
                     },
                     "name": "Resource group role assignment",
                     "description": "Assigns an existing role at resource-group scope."
@@ -5659,8 +5659,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "9569463408509514865"
+                      "version": "0.50.24.23643",
+                      "templateHash": "385894222212009207"
                     },
                     "name": "Session host compute policy definition",
                     "description": "Defines VM Encryption at Host and grow-only OS disk sizing policy."
@@ -5834,8 +5834,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "12563323865019918489"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12724018243805296573"
                     },
                     "name": "OS disk encryption set policy definition",
                     "description": "Defines policy assigning the selected DES to VM OS disks."
@@ -5968,8 +5968,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "4059365389985667690"
+                      "version": "0.50.24.23643",
+                      "templateHash": "1214492194677325599"
                     },
                     "name": "Availability set policy definition",
                     "description": "Defines creation-time VM Availability Set placement policy."
@@ -6097,8 +6097,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "9345901009153137133"
+                      "version": "0.50.24.23643",
+                      "templateHash": "1743501809063415678"
                     },
                     "name": "Accelerated networking policy definition",
                     "description": "Defines policy enforcing the selected NIC accelerated networking setting."
@@ -6222,8 +6222,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14414709003815589573"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2718207383086045081"
                     },
                     "name": "Windows OS partition expansion policy definition",
                     "description": "Defines Windows partition expansion policy with an optional capacity target."
@@ -6235,8 +6235,8 @@
                       "metadata": {
                         "_generator": {
                           "name": "bicep",
-                          "version": "0.49.2.45890",
-                          "templateHash": "10172238527691227011"
+                          "version": "0.50.24.23643",
+                          "templateHash": "6777798361188104968"
                         },
                         "name": "Windows OS partition expansion remediation",
                         "description": "Deploys Windows system-partition expansion as a managed Run Command."
@@ -6424,8 +6424,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "859185710549007593"
+                      "version": "0.50.24.23643",
+                      "templateHash": "3708986931737592153"
                     },
                     "name": "Session host OS disk sizing initiative",
                     "description": "Groups VM OS disk sizing and Windows partition expansion policies."
@@ -6579,8 +6579,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "3000250119075583343"
+                      "version": "0.50.24.23643",
+                      "templateHash": "4428492363822902802"
                     },
                     "name": "Session host policy assignment",
                     "description": "Assigns session-host policy with a supplied identity and ownership label."

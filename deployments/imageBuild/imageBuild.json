@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "5264428777967714266"
+      "version": "0.50.24.23643",
+      "templateHash": "13284081927522992715"
     }
   },
   "definitions": {
@@ -1872,8 +1872,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "1963606439689452566"
+              "version": "0.50.24.23643",
+              "templateHash": "16128366813526788485"
             },
             "name": "Gallery image definition",
             "description": "Deploys an image definition under an existing compute gallery in the deployment resource group; image versions are published separately."
@@ -2065,8 +2065,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "1963606439689452566"
+              "version": "0.50.24.23643",
+              "templateHash": "16128366813526788485"
             },
             "name": "Gallery image definition",
             "description": "Deploys an image definition under an existing compute gallery in the deployment resource group; image versions are published separately."
@@ -2248,8 +2248,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7146159004182339620"
+              "version": "0.50.24.23643",
+              "templateHash": "2836105647107064905"
             },
             "name": "Resource group role assignment",
             "description": "Assigns an existing role at resource-group scope."
@@ -2400,8 +2400,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13534597006655877579"
+              "version": "0.50.24.23643",
+              "templateHash": "10920373180602878667"
             },
             "name": "Windows virtual machine",
             "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
@@ -2984,8 +2984,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13534597006655877579"
+              "version": "0.50.24.23643",
+              "templateHash": "10920373180602878667"
             },
             "name": "Windows virtual machine",
             "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
@@ -3528,8 +3528,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "972403510915859246"
+              "version": "0.50.24.23643",
+              "templateHash": "4964352178456198240"
             },
             "name": "Virtual machine Run Command",
             "description": "Deploys a managed Run Command on an existing VM."
@@ -3814,8 +3814,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "15835896106633534693"
+              "version": "0.50.24.23643",
+              "templateHash": "5783042033911241754"
             }
           },
           "definitions": {
@@ -4501,8 +4501,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10461256661632806047"
+                      "version": "0.50.24.23643",
+                      "templateHash": "5134353802373825053"
                     }
                   },
                   "parameters": {
@@ -4657,8 +4657,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "11048076095934497539"
+                      "version": "0.50.24.23643",
+                      "templateHash": "6743802675760958243"
                     }
                   },
                   "definitions": {
@@ -4869,8 +4869,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "8996907981927968988"
+                              "version": "0.50.24.23643",
+                              "templateHash": "18083347237820515703"
                             }
                           },
                           "definitions": {
@@ -5058,8 +5058,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10461256661632806047"
+                      "version": "0.50.24.23643",
+                      "templateHash": "5134353802373825053"
                     }
                   },
                   "parameters": {
@@ -5217,8 +5217,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "11048076095934497539"
+                      "version": "0.50.24.23643",
+                      "templateHash": "6743802675760958243"
                     }
                   },
                   "definitions": {
@@ -5429,8 +5429,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "8996907981927968988"
+                              "version": "0.50.24.23643",
+                              "templateHash": "18083347237820515703"
                             }
                           },
                           "definitions": {
@@ -5620,8 +5620,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10461256661632806047"
+                      "version": "0.50.24.23643",
+                      "templateHash": "5134353802373825053"
                     }
                   },
                   "parameters": {
@@ -5762,8 +5762,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "1855266923116959985"
+              "version": "0.50.24.23643",
+              "templateHash": "5915007764460366943"
             }
           },
           "parameters": {
@@ -5924,8 +5924,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3682833793523474876"
+              "version": "0.50.24.23643",
+              "templateHash": "1553018600241685635"
             }
           },
           "definitions": {
@@ -6092,8 +6092,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "12268368910774862511"
+                      "version": "0.50.24.23643",
+                      "templateHash": "10055151151111005429"
                     },
                     "name": "Managed image",
                     "description": "Captures a managed image from an existing virtual machine supplied by the caller; source VM preparation is managed outside this module."
@@ -6238,8 +6238,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "15760192854934806774"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8073546294799775183"
                     },
                     "name": "Gallery image version",
                     "description": "Publishes an image version under an existing gallery image definition using a caller-provided image source and regional replication settings."
@@ -6651,8 +6651,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "972403510915859246"
+              "version": "0.50.24.23643",
+              "templateHash": "4964352178456198240"
             },
             "name": "Virtual machine Run Command",
             "description": "Deploys a managed Run Command on an existing VM."
@@ -6903,8 +6903,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "15760192854934806774"
+              "version": "0.50.24.23643",
+              "templateHash": "8073546294799775183"
             },
             "name": "Gallery image version",
             "description": "Publishes an image version under an existing gallery image definition using a caller-provided image source and regional replication settings."
