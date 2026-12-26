@@ -45,6 +45,24 @@ BeforeAll {
 }
 
 Describe 'Run Commands on VMs shared customization wrapper' {
+    It 'binds the timeout slider to the integer timeout parameter' {
+        . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+        $form = Get-Content -LiteralPath (Join-Path $addonPath 'uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $scriptsStep = $form.view.properties.steps | Where-Object name -eq 'scripts'
+        $control = $scriptsStep.elements | Where-Object name -eq 'timeout'
+        $control.type | Should -Be 'Microsoft.Common.Slider'
+        $control.min | Should -Be 300
+        $control.max | Should -Be 5400
+        $control.defaultValue | Should -Be 5400
+        $control.showStepMarkers | Should -BeFalse
+        $control.ContainsKey('step') | Should -BeFalse
+        foreach ($seconds in @(300, 5400)) {
+            $value = Invoke-CuiExpression $form.view.outputs.parameters.timeoutInSeconds @{ scripts = @{ source = 'paste'; timeout = $seconds } }
+            $value | Should -BeOfType ([int])
+            $value | Should -Be $seconds
+        }
+    }
+
     It 'embeds the exact shared script in generated ARM' {
         $embeddedScripts[0].Replace("`r`n", "`n") | Should -BeExactly $sharedScript.Replace("`r`n", "`n")
         $module = Get-Content -LiteralPath (Join-Path $addonPath 'modules\runCommands.bicep') -Raw

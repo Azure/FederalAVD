@@ -452,14 +452,13 @@
 						},
 						{
 							"name": "timeout",
-							"type": "Microsoft.Common.TextBox",
+							"type": "Microsoft.Common.Slider",
 							"label": "Script timeout in seconds",
 							"toolTip": "Optionally, enter the amount of seconds that the script will be allowed to run on the virtual machine before timing out.",
+							"min": 300,
+							"max": 5400,
 							"defaultValue": 5400,
-							"constraints": {
-								"regex": "^[0-9]{1,5}$",
-								"required": false
-							},
+							"showStepMarkers": false,
 							"visible": "[or(equals(steps('scripts').source, 'paste'), equals(steps('scripts').source, 'uri'))]"
 						},
 						{

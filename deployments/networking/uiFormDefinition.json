@@ -664,7 +664,7 @@
 								},
 								{
 									"name": "linkOptions",
-									"type": "Microsoft.Common.OptionsGroup",
+									"type": "Microsoft.Common.DropDown",
 									"label": "Private DNS Zone Link Option",
 									"defaultValue": "[if(steps('virtualNetwork').deployVnet, if(steps('virtualNetwork').deploy.peerVnetToHub, 'Link to the hub VNet', 'Link to the new VNet'), if(steps('privateDNSZones').zones.deployMissingZones, 'Link to an existing VNet', 'Do not create or update VNet links'))]",
 									"toolTip": "Choose whether and where to link the selected or newly created private DNS zones. Linking to an existing VNet does not change its network configuration.",

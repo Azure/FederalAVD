@@ -12,17 +12,7 @@ BeforeDiscovery {
 Describe 'Targeted Form View rules' {
     BeforeAll {
         $root = Split-Path -Parent $PSScriptRoot
-        $baseline = @{
-            'deployments/add-ons/fslogixStorage/uiFormDefinition.json|k' = @(
-                '/view/properties/steps/2/elements/33/constraints/allowedValues' # remove when PR 2 merges (#140)
-            )
-            'deployments/add-ons/runCommandsOnVms/uiFormDefinition.json|l' = @(
-                '/view/properties/steps/1/elements/16/defaultValue' # remove when PR 2 merges (#140)
-            )
-            'deployments/networking/uiFormDefinition.json|k' = @(
-                '/view/properties/steps/2/elements/1/elements/20/constraints/allowedValues' # remove when PR 2 merges (#140)
-            )
-        }
+        $baseline = @{}
         $formPaths = @(Get-ChildItem (Join-Path $root 'deployments') -Filter 'uiFormDefinition.json' -Recurse -File |
             Sort-Object FullName | ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/') })
 

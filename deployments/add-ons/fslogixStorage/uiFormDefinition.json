@@ -935,7 +935,7 @@
             },
             {
               "name": "netAppDeploymentMode",
-              "type": "Microsoft.Common.OptionsGroup",
+              "type": "Microsoft.Common.DropDown",
               "label": "Azure NetApp Files Deployment Mode",
               "defaultValue": "Create new account, pool, and volumes",
               "toolTip": "Choose which Azure NetApp Files parent resources to create. New FSLogix volumes are created in every mode.",
