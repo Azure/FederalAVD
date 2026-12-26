@@ -10,8 +10,8 @@ After changing the form or template, republish the Template Spec and deploy the 
 sandbox preview alone does not verify the published template-to-form parameter contract.
 
 On **Virtual Network**, the **Deploy a new virtual network** checkbox controls only VNet
-creation and starts unchecked. Check it to create a VNet; leave it unchecked for DNS-only
-deployments. On **Private DNS Zones**, independently choose to link to the new VNet, the configured hub, an existing
+creation and starts checked, so the form creates a VNet by default. Clear it for DNS-only
+deployments; the template parameter `deployVnet` defaults to `false`. On **Private DNS Zones**, independently choose to link to the new VNet, the configured hub, an existing
 VNet, or not create or update links. The new-VNet and hub choices are available only
 when creating a VNet and, for the hub choice, configuring hub peering. The existing-VNet
 selector appears only when **Link to an existing VNet** is selected.
