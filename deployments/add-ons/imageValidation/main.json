@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "5573846014107990011"
+      "version": "0.50.24.23643",
+      "templateHash": "3888974279548797643"
     },
     "name": "Image Validation Add-On",
     "description": "The Image Validation add-on deploys an Azure Function App and supporting infrastructure to deploy and ensure the validation virtual machine is always using the latest image. This enables the security team to scan and validate your image before its release."
@@ -411,8 +411,8 @@
       "metadata": {
         "_generator": {
           "name": "bicep",
-          "version": "0.49.2.45890",
-          "templateHash": "7947615969563961755"
+          "version": "0.50.24.23643",
+          "templateHash": "31438119958836259"
         }
       },
       "definitions": {
@@ -677,8 +677,8 @@
               "metadata": {
                 "_generator": {
                   "name": "bicep",
-                  "version": "0.49.2.45890",
-                  "templateHash": "13534597006655877579"
+                  "version": "0.50.24.23643",
+                  "templateHash": "10920373180602878667"
                 },
                 "name": "Windows virtual machine",
                 "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
@@ -1208,8 +1208,8 @@
               "metadata": {
                 "_generator": {
                   "name": "bicep",
-                  "version": "0.49.2.45890",
-                  "templateHash": "9250201168598392427"
+                  "version": "0.50.24.23643",
+                  "templateHash": "5390607695118715938"
                 },
                 "name": "Windows guest attestation extension",
                 "description": "Installs the Windows guest attestation extension on an existing compatible VM using the built-in attestation settings."
@@ -1319,8 +1319,8 @@
               "metadata": {
                 "_generator": {
                   "name": "bicep",
-                  "version": "0.49.2.45890",
-                  "templateHash": "17120914650174693512"
+                  "version": "0.50.24.23643",
+                  "templateHash": "1472624079463440545"
                 },
                 "name": "Session host customization orchestration",
                 "description": "Serializes artifact customization Run Commands on an existing VM, resolving relative blob names against the supplied container URI and forwarding an attached identity client ID."
@@ -1442,7 +1442,8 @@
           },
           "dependsOn": [
             "extension_GuestAttestation",
-            "userAssignedIdentity"
+            "userAssignedIdentity",
+            "virtualMachine"
           ]
         }
       }
@@ -1539,8 +1540,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "12142420493609789881"
+              "version": "0.50.24.23643",
+              "templateHash": "10012121733250512600"
             },
             "name": "Network interface",
             "description": "Deploys a private NIC in an existing subnet with optional static addressing, accelerated networking and an existing network security group."
@@ -1688,8 +1689,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "16412949497694810986"
+              "version": "0.50.24.23643",
+              "templateHash": "12552912551525777873"
             },
             "name": "Template Spec and version",
             "description": "Creates or updates a Template Spec and one version in the deployment resource group, optionally attaching a Portal form. The caller supplies the compiled ARM template and any form definition."
@@ -1836,8 +1837,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "11624583943266771437"
+              "version": "0.50.24.23643",
+              "templateHash": "16449363618282104116"
             },
             "name": "Key Vault",
             "description": "Deploys a Key Vault with protection, access, and diagnostic settings."
@@ -2174,8 +2175,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3489950890918245725"
+              "version": "0.50.24.23643",
+              "templateHash": "12714727287635322569"
             },
             "name": "Private endpoint",
             "description": "Deploys a private endpoint with optional NIC name and DNS zone group."
@@ -2346,8 +2347,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "5941392300524597447"
+              "version": "0.50.24.23643",
+              "templateHash": "5861326862792561574"
             },
             "name": "Customer-managed encryption orchestration",
             "description": "Creates keys in an existing Key Vault and composes shared PaaS encryption identities or disk encryption sets with key-scoped RBAC, including optional confidential VM key release permissions."
@@ -2560,8 +2561,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -2713,8 +2714,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "8718230567899004767"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8061308683716917642"
                     },
                     "name": "User-assigned managed identity",
                     "description": "Deploys a user-assigned identity and returns its resource and principal IDs."
@@ -2822,8 +2823,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -3004,8 +3005,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "10814021483788668965"
+                      "version": "0.50.24.23643",
+                      "templateHash": "13735814876347731670"
                     },
                     "name": "Key Vault key",
                     "description": "Deploys a Key Vault key with optional rotation and release policies."
@@ -3171,8 +3172,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "17107680213269495285"
+                      "version": "0.50.24.23643",
+                      "templateHash": "8639585548444767089"
                     },
                     "name": "Disk encryption set",
                     "description": "Deploys a DES referencing an existing Key Vault key."
@@ -3337,8 +3338,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -3510,8 +3511,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "14487663415159270722"
+                      "version": "0.50.24.23643",
+                      "templateHash": "2876430342664340151"
                     },
                     "name": "Key Vault key role assignments",
                     "description": "Assigns roles on an existing Key Vault key."
@@ -3716,8 +3717,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "17107680213269495285"
+              "version": "0.50.24.23643",
+              "templateHash": "8639585548444767089"
             },
             "name": "Disk encryption set",
             "description": "Deploys a DES referencing an existing Key Vault key."
@@ -3877,8 +3878,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3211416320959472726"
+              "version": "0.50.24.23643",
+              "templateHash": "17426050721693261448"
             },
             "name": "Key Vault role assignments",
             "description": "Assigns roles on an existing Key Vault."
@@ -4040,8 +4041,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "14612686055882653497"
+              "version": "0.50.24.23643",
+              "templateHash": "13685625732298785325"
             },
             "name": "Function App hosting plan",
             "description": "Creates or updates an App Service plan in the deployment resource group. The caller decides whether to invoke this module or use an existing plan; it does not deploy Function Apps or code."
@@ -4235,8 +4236,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "62090234258995820"
+              "version": "0.50.24.23643",
+              "templateHash": "9091328792378732490"
             },
             "name": "Function App infrastructure",
             "description": "Deploys Windows PowerShell Function App infrastructure, runtime storage, storage RBAC, and optional monitoring/private endpoints. Plan, code, and storage CMK provisioning remain caller-owned."
@@ -5023,8 +5024,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "4524988288011141272"
+                      "version": "0.50.24.23643",
+                      "templateHash": "12899573738583457650"
                     },
                     "name": "Cross-scope Azure Monitor resource links",
                     "description": "Routes Azure Monitor Private Link resource links to the scope owner."
@@ -5069,8 +5070,8 @@
                           "metadata": {
                             "_generator": {
                               "name": "bicep",
-                              "version": "0.49.2.45890",
-                              "templateHash": "17390397010822463352"
+                              "version": "0.50.24.23643",
+                              "templateHash": "773532453903235904"
                             },
                             "name": "Azure Monitor scoped resources",
                             "description": "Links resources to an existing Azure Monitor Private Link Scope."
@@ -5143,8 +5144,8 @@
                   "metadata": {
                     "_generator": {
                       "name": "bicep",
-                      "version": "0.49.2.45890",
-                      "templateHash": "12766773315616680612"
+                      "version": "0.50.24.23643",
+                      "templateHash": "15138987878815198127"
                     },
                     "name": "Storage account role assignments",
                     "description": "Assigns roles on an existing storage account."
@@ -5328,8 +5329,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7146159004182339620"
+              "version": "0.50.24.23643",
+              "templateHash": "2836105647107064905"
             },
             "name": "Resource group role assignment",
             "description": "Assigns an existing role at resource-group scope."
@@ -5434,8 +5435,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3220804538498612033"
+              "version": "0.50.24.23643",
+              "templateHash": "5153193832724851211"
             },
             "name": "Virtual Network role assignments",
             "description": "Applies deterministic role assignments at an existing Virtual Network in the deployment resource group."
@@ -5588,8 +5589,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "3211416320959472726"
+              "version": "0.50.24.23643",
+              "templateHash": "17426050721693261448"
             },
             "name": "Key Vault role assignments",
             "description": "Assigns roles on an existing Key Vault."
@@ -5742,8 +5743,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7083493638246293950"
+              "version": "0.50.24.23643",
+              "templateHash": "6950933389227837326"
             },
             "name": "Disk encryption set role assignments",
             "description": "Assigns roles on an existing Disk Encryption Set, not its key."
@@ -5897,8 +5898,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "6759085091542965919"
+              "version": "0.50.24.23643",
+              "templateHash": "16522163571214247935"
             },
             "name": "Compute gallery role assignments",
             "description": "Assigns roles on an existing Compute Gallery."
@@ -6049,8 +6050,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "8597657742364918281"
+              "version": "0.50.24.23643",
+              "templateHash": "16285425287104824680"
             },
             "name": "Template Spec role assignments",
             "description": "Applies deterministic role assignments at an existing Template Spec in the deployment resource group."
@@ -6205,8 +6206,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "716897765559800035"
+              "version": "0.50.24.23643",
+              "templateHash": "13056674337821632436"
             },
             "name": "Managed identity resource role assignments",
             "description": "Assigns roles over an existing user-assigned identity resource."
@@ -6360,8 +6361,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "7350563085639854759"
+              "version": "0.50.24.23643",
+              "templateHash": "9920221328342854489"
             },
             "name": "Timer Function definition",
             "description": "Deploys a native timer-triggered function and code into an existing Function App. App, hosting plan, identity and host storage remain caller-owned."
