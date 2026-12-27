@@ -1044,7 +1044,7 @@ are references and a fallback when the Template Spec UI is unavailable.
             "value": "<hosts-subnet-resource-id>"
         },
         "customImageResourceId": {
-          "value": "<gallery-image-definition-resource-id>"
+            "value": "<gallery-image-definition-resource-id>"
         },
         "keyManagementDisks": { "value": "CustomerManaged" },
         "keyManagementStorage": { "value": "CustomerManaged" },
