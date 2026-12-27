@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "14966037472928515735"
+      "templateHash": "10457915947333411383"
     }
   },
   "definitions": {
@@ -6412,24 +6412,24 @@
                       "multiLine": true,
                       "label": "Session Host Join Type",
                       "defaultValue": "[[if(contains(steps('basics').hostsRGProps.tags.vmIdentityType, 'DomainServices'), if(contains(steps('basics').hostsRGProps.tags.vmIdentityType, 'Active'), 'Active Directory Domain Services (ADDS)', 'Entra Domain Services'), 'Microsoft Entra joined')]",
-                      "toolTip": "How session host VMs are joined to a directory. Pre-populated from the existing deployment tags. Determines group policy application, Kerberos realm, and whether VMs need line-of-sight to a domain controller.",
+                      "toolTip": "How the session hosts join a directory. Pre-filled from the existing deployment.",
                       "constraints": {
                         "required": true,
                         "allowedValues": [
                           {
                             "label": "Active Directory Domain Services (ADDS)",
                             "value": "ActiveDirectoryDomainServices",
-                            "description": "Session hosts are domain-joined to on-premises Active Directory Domain Services. Requires line-of-sight to a domain controller. VMs become Microsoft Entra hybrid joined when synced via Entra Connect. FSLogix uses AD Kerberos for Azure Files."
+                            "description": "Session hosts join an Active Directory Domain Services domain."
                           },
                           {
                             "label": "Entra Domain Services",
                             "value": "EntraDomainServices",
-                            "description": "Session hosts are domain-joined to a Microsoft Entra Domain Services managed domain. No on-premises domain controller required. Users authenticate with Entra ID credentials. FSLogix uses Entra Domain Services Kerberos for Azure Files."
+                            "description": "Session hosts join a Microsoft Entra Domain Services managed domain."
                           },
                           {
                             "label": "Microsoft Entra joined",
                             "value": "EntraID",
-                            "description": "Session hosts are Microsoft Entra joined with no domain controller. Fully cloud-native; no line-of-sight requirements. The FSLogix Azure Files authentication method is configured on the User Profiles step."
+                            "description": "Session hosts join Microsoft Entra ID."
                           }
                         ]
                       }
@@ -6440,7 +6440,7 @@
                       "label": "Enable Microsoft Entra Kerberos ticket retrieval",
                       "defaultValue": "[[if(empty(steps('basics').hostsRGProps.tags.vmEnableCloudKerberosTicketRetrieval), false, bool(steps('basics').hostsRGProps.tags.vmEnableCloudKerberosTicketRetrieval))]",
                       "visible": "[[equals(steps('hosts').identity.machineIdentity, 'EntraID')]",
-                      "toolTip": "Enable SSO to traditional on-premises Kerberos resources from Entra-joined session hosts. Requires a Microsoft Entra Kerberos server object, synchronized hybrid users, supported domain controllers, and network access to them. FSLogix Entra Kerberos authentication enables the client policy automatically."
+                      "toolTip": "Lets Microsoft Entra joined session hosts get Kerberos tickets for on-premises Active Directory resources, for single sign-on."
                     },
                     {
                       "name": "domainName",
@@ -7463,7 +7463,7 @@
                   "multiLine": true,
                   "label": "FSLogix Authentication Method",
                   "defaultValue": "[[if(equals(steps('basics').hostsRGProps.tags.vmIdentityType, 'EntraKerberos-CloudOnly'), 'Microsoft Entra Kerberos (cloud-only identities)', if(equals(steps('basics').hostsRGProps.tags.vmIdentityType, 'EntraKerberos-Hybrid'), 'Microsoft Entra Kerberos (hybrid identities)', 'Storage Account Keys'))]",
-                  "toolTip": "The Azure Files identity source used by FSLogix profile containers. Pre-populated from the existing deployment tags. Only relevant when session hosts are Microsoft Entra joined. Microsoft Entra Kerberos enables identity-based access with share-level RBAC and NTFS permissions; Storage Account Keys is the simpler alternative with no identity configuration required.",
+                  "toolTip": "How the session hosts authenticate to the FSLogix Azure Files shares. Pre-filled from the existing deployment.",
                   "visible": "[[and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), not(equals(steps('basics').hostPoolProps.properties.hostPoolType, 'Personal')), equals(steps('userProfiles').profileSolution, 'FSLogix'), steps('userProfiles').configureSessionHosts)]",
                   "constraints": {
                     "required": true,
@@ -7471,17 +7471,17 @@
                       {
                         "label": "Storage Account Keys",
                         "value": "EntraId",
-                        "description": "Azure Files access uses the storage account key rather than identity-based authentication. Simplest setup; no Kerberos configuration required. Does not support NTFS ACL-based directory permissions or FSLogix profile sharding."
+                        "description": "The session hosts use the storage account key."
                       },
                       {
                         "label": "Microsoft Entra Kerberos (cloud-only identities)",
                         "value": "EntraKerberos-CloudOnly",
-                        "description": "Azure Files uses Microsoft Entra Kerberos to authenticate cloud-only Entra ID identities. No on-premises AD required. Requires admin consent for the storage account app registration and enabling cloud-only group support. Supports NTFS ACL permissions and FSLogix profile sharding."
+                        "description": "Microsoft Entra Kerberos for cloud-only user identities."
                       },
                       {
                         "label": "Microsoft Entra Kerberos (hybrid identities)",
                         "value": "EntraKerberos-Hybrid",
-                        "description": "Azure Files uses Microsoft Entra Kerberos to authenticate hybrid identities synced from on-premises AD via Entra Connect Sync or Cloud Sync. Requires AD DS and Entra Connect. Supports NTFS ACL permissions and FSLogix profile sharding."
+                        "description": "Microsoft Entra Kerberos for hybrid user identities synced from Active Directory."
                       }
                     ]
                   }
