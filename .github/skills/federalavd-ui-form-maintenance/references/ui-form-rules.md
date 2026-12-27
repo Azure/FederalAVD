@@ -4,7 +4,11 @@
 - The schema is `https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json`.
 - The top-level key is `view`; deployment parameters are under `view.outputs.parameters`.
 - A dropdown `defaultValue` matches its label, not its submitted value.
-- Form View InfoBoxes require `options.style` (`Info`, `Warning`, `Error`, or `None`).
+- Form View InfoBoxes require `options.style`: `Info`, `Warning`, `Error`,
+  `None`, or `Success`. `Success` is maintainer-confirmed in the Portal and
+  displays a green background with a check icon. Use it for best-practice and
+  tip guidance, `Info` for neutral explanations, `Warning` for risks, and `Error`
+  for blocking problems. The published Form View schema omits `Success`.
   The Managed Applications `options.icon` example is not valid for this form schema.
 - Keep dependent publisher, offer, SKU API, transform, and default expressions gated together.
 - Check `empty(<API control>)` before using `contains(<API control>, 'value')`.
