@@ -422,6 +422,7 @@ var normalizedImageDefinitionSecurityType = imageDefinitionSecurityType == 'Trus
   ? 'TrustedLaunchAndConfidentialVmSupported'
   : imageDefinitionSecurityType
 
+var existingImageDefinitionFeatures = empty(imageDefinitionResourceId) ? [] : (existingImageDefinition!.properties.?features ?? [])
 var imageDefinitionFeatures = empty(imageDefinitionResourceId)
   ? filter(
       [
@@ -432,7 +433,7 @@ var imageDefinitionFeatures = empty(imageDefinitionResourceId)
       ],
       item => item != null
     )
-  : existingImageDefinition!.properties.features
+  : existingImageDefinitionFeatures
 
 var galleryImageDefinitionHyperVGeneration = endsWith(mpSku, 'g2') || startsWith(mpSku, 'win11') ? 'V2' : 'V1'
 var galleryImageDefinitionName = empty(imageDefinitionResourceId)
@@ -458,13 +459,13 @@ var effectiveGalleryImageDefinitionPublisher = !empty(imageDefinitionPublisher)
 
 var effectiveGalleryImageDefinitionSecurityType = empty(imageDefinitionResourceId)
   ? normalizedImageDefinitionSecurityType
-  : !empty(filter(existingImageDefinition!.properties.features, feature => feature.name == 'SecurityType'))
-      ? filter(existingImageDefinition!.properties.features, feature => feature.name == 'SecurityType')[0].value
+    : !empty(filter(existingImageDefinitionFeatures, feature => feature.name == 'SecurityType'))
+      ? filter(existingImageDefinitionFeatures, feature => feature.name == 'SecurityType')[0].value
       : 'Standard'
 var effectiveGalleryImageDefinitionSku = !empty(imageDefinitionSku) ? replace(imageDefinitionSku, ' ', '') : mpSku
 // build an image version from the ISO 8601 timestamp
 var autoImageVersionName = '${substring(buildTimestamp, 0, 4)}.${substring(buildTimestamp, 4, 4)}.${substring(buildTimestamp, 8, 4)}'
-var imageVersionName = imageMajorVersion != -1 && imageMajorVersion != -1 && imagePatch != -1
+var imageVersionName = imageMajorVersion != -1 && imageMinorVersion != -1 && imagePatch != -1
   ? '${imageMajorVersion}.${imageMinorVersion}.${imagePatch}'
   : autoImageVersionName
 
@@ -601,12 +602,12 @@ var remoteLocation = !empty(remoteComputeGalleryResourceId) ? remoteComputeGalle
 
 var vmAcceleratedNetworking = !empty(filter(
     imageDefinitionFeatures,
-    feature => feature.name == 'IsAcceleratedNetworkSupported'
+    feature => feature!.name == 'IsAcceleratedNetworkSupported'
   ))
-  ? bool(filter(imageDefinitionFeatures, feature => feature.name == 'IsAcceleratedNetworkSupported')[0]!.value)
+  ? bool(filter(imageDefinitionFeatures, feature => feature!.name == 'IsAcceleratedNetworkSupported')[0]!.value)
   : false
-var vmDiskControllerType = !empty(filter(imageDefinitionFeatures, feature => feature.name == 'DiskControllerTypes'))
-  ? contains(filter(imageDefinitionFeatures, feature => feature.name == 'DiskControllerTypes')[0]!.value, 'NVMe')
+var vmDiskControllerType = !empty(filter(imageDefinitionFeatures, feature => feature!.name == 'DiskControllerTypes'))
+  ? contains(filter(imageDefinitionFeatures, feature => feature!.name == 'DiskControllerTypes')[0]!.value, 'NVMe')
       ? 'NVMe'
       : 'SCSI'
   : 'SCSI'
@@ -763,8 +764,8 @@ module orchestrationVm '../shared/modules/resourceModules/compute/virtualMachine
 module imageVm '../shared/modules/resourceModules/compute/virtualMachines/deploy.bicep' = {
   scope: resourceGroup(imageBuildResourceGroupName)
   params: {
-    hibernationEnabled: !empty(filter(imageDefinitionFeatures, feature => feature.name == 'IsHibernateSupported'))
-      ? bool(filter(imageDefinitionFeatures, feature => feature.name == 'IsHibernateSupported')[0]!.value)
+    hibernationEnabled: !empty(filter(imageDefinitionFeatures, feature => feature!.name == 'IsHibernateSupported'))
+      ? bool(filter(imageDefinitionFeatures, feature => feature!.name == 'IsHibernateSupported')[0]!.value)
       : false
     location: computeLocation
     name: imageVmName

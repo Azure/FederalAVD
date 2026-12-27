@@ -42,6 +42,58 @@ BeforeAll {
     $customizeModulePath = Join-Path $repoRoot 'deployments\imageBuild\modules\customizeImage.bicep'
 }
 
+Describe 'Image Build existing definition feature handling' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
+        $source = Get-Content -LiteralPath $bicepPath -Raw
+        $featureDeclarations = [regex]::Match($source, '(?ms)^var existingImageDefinitionFeatures = .*?(?=\r?\n\r?\nvar galleryImageDefinitionHyperVGeneration)').Value
+        $securityDeclaration = [regex]::Match($source, '(?ms)^var effectiveGalleryImageDefinitionSecurityType = .*?(?=\r?\nvar effectiveGalleryImageDefinitionSku)').Value
+        $vmFeatureDeclarations = [regex]::Match($source, '(?ms)^var vmAcceleratedNetworking = .*?(?=\r?\n\r?\n// \* Prerequisite)').Value
+        $hibernationExpression = [regex]::Match($source, '(?ms)hibernationEnabled: (?<expression>.*?)\r?\n\s+location:').Groups['expression'].Value
+        $versionDeclaration = [regex]::Match($source, '(?ms)^var imageVersionName = .*?(?=\r?\n\r?\nvar defaultLocalImageVersionTargetRegions)').Value
+        foreach ($expression in @($featureDeclarations, $securityDeclaration, $vmFeatureDeclarations, $hibernationExpression, $versionDeclaration)) {
+            if ([string]::IsNullOrWhiteSpace($expression)) { throw 'Image Build feature or version expression not found.' }
+        }
+    }
+
+    It 'evaluates existing features and custom version with a <Definition> definition' -TestCases @(
+        @{ Definition = 'populated'; Features = "features: [{ name: 'SecurityType', value: 'TrustedLaunch' }, { name: 'IsAcceleratedNetworkSupported', value: 'True' }, { name: 'DiskControllerTypes', value: 'SCSI, NVMe' }, { name: 'IsHibernateSupported', value: 'True' }]"; Minor = 2; Count = 4; Security = 'TrustedLaunch'; Accelerated = $true; Controller = 'NVMe'; Hibernation = $true; Version = '1.2.3' }
+        @{ Definition = 'without features'; Features = ''; Minor = -1; Count = 0; Security = 'Standard'; Accelerated = $false; Controller = 'SCSI'; Hibernation = $false; Version = '2026.1226.0001' }
+    ) {
+        param($Features, $Minor, $Count, $Security, $Accelerated, $Controller, $Hibernation, $Version)
+        $fixture = Join-Path $TestDrive 'image-build-features.bicep'
+        [IO.File]::WriteAllLines($fixture, @(
+            "targetScope = 'local'"
+            "var imageDefinitionResourceId = 'existing'"
+            "var existingImageDefinition = { properties: { $Features } }"
+            "var normalizedImageDefinitionSecurityType = 'Standard'"
+            'var imageDefinitionIsHibernateSupported = false'
+            'var imageDefinitionIsAcceleratedNetworkSupported = false'
+            'var imageDefinitionIsHigherStoragePerformanceSupported = false'
+            $featureDeclarations
+            $securityDeclaration
+            $vmFeatureDeclarations
+            "var autoImageVersionName = '2026.1226.0001'"
+            'var imageMajorVersion = 1'
+            "var imageMinorVersion = $Minor"
+            'var imagePatch = 3'
+            $versionDeclaration
+            "output encodedResults string = base64(string({ features: imageDefinitionFeatures, security: effectiveGalleryImageDefinitionSecurityType, accelerated: vmAcceleratedNetworking, controller: vmDiskControllerType, hibernation: $hibernationExpression, version: imageVersionName }))"
+        ))
+        $result = Invoke-TestNamingVectors -TemplateFile $fixture
+        @($result.features.value).Count | Should -Be $Count
+        if ($Count -gt 0) {
+            @($result.features.value.name) | Should -Be @('SecurityType', 'IsAcceleratedNetworkSupported', 'DiskControllerTypes', 'IsHibernateSupported')
+            @($result.features.value.value) | Should -Be @('TrustedLaunch', 'True', 'SCSI, NVMe', 'True')
+        }
+        $result.security.value | Should -Be $Security
+        $result.accelerated.value | Should -Be $Accelerated
+        $result.controller.value | Should -Be $Controller
+        $result.hibernation.value | Should -Be $Hibernation
+        $result.version.value | Should -Be $Version
+    }
+}
+
 Describe 'ImageBuild script regression checks' {
     It 'validates AVD image optimization' {
         $ErrorActionPreference = 'Stop'

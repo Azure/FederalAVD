@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "8353131273980328611"
+      "templateHash": "7950666744695253157"
     }
   },
   "definitions": {
@@ -2503,7 +2503,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Compute Gallery image-version ID; use instead of marketplace image inputs."
+        "description": "Optional. Compute Gallery image definition ID to deploy the latest version at deployment time, or an image version ID to pin a specific version."
       }
     },
     "diskSku": {
@@ -21621,7 +21621,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "8676551503554988014"
+              "templateHash": "6927096469318624621"
             }
           },
           "definitions": {
@@ -22805,7 +22805,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.50.24.23643",
-                      "templateHash": "16459195637420320677"
+                      "templateHash": "17732945985192076826"
                     },
                     "name": "Private customization policy definition",
                     "description": "Defines policy for artifact identity and ordered private customizations."
@@ -22841,8 +22841,8 @@
                       "metadata": {
                         "_generator": {
                           "name": "bicep",
-                          "version": "0.49.2.45890",
-                          "templateHash": "678165469241208730"
+                          "version": "0.50.24.23643",
+                          "templateHash": "17791261309941265969"
                         },
                         "name": "Private customization remediation orchestration",
                         "description": "Attaches artifact identity and runs ordered private customizations."
@@ -22924,8 +22924,8 @@
                               "metadata": {
                                 "_generator": {
                                   "name": "bicep",
-                                  "version": "0.49.2.45890",
-                                  "templateHash": "3069615247257573149"
+                                  "version": "0.50.24.23643",
+                                  "templateHash": "3155076146107682062"
                                 },
                                 "name": "Artifact identity attachment orchestration",
                                 "description": "Attaches the artifact identity while preserving existing VM identities."
@@ -22974,8 +22974,8 @@
                                       "metadata": {
                                         "_generator": {
                                           "name": "bicep",
-                                          "version": "0.49.2.45890",
-                                          "templateHash": "11598880410145760989"
+                                          "version": "0.50.24.23643",
+                                          "templateHash": "12145926304560989091"
                                         },
                                         "name": "VM identity lookup",
                                         "description": "Reads existing VM identities for identity-preserving remediation."
@@ -23037,8 +23037,8 @@
                                       "metadata": {
                                         "_generator": {
                                           "name": "bicep",
-                                          "version": "0.49.2.45890",
-                                          "templateHash": "9087222532617864092"
+                                          "version": "0.50.24.23643",
+                                          "templateHash": "15318671640514186045"
                                         },
                                         "name": "VM identity remediation update",
                                         "description": "Updates VM identity type and the complete user-assigned identity map."
@@ -23135,8 +23135,8 @@
                               "metadata": {
                                 "_generator": {
                                   "name": "bicep",
-                                  "version": "0.49.2.45890",
-                                  "templateHash": "16997536196058485150"
+                                  "version": "0.50.24.23643",
+                                  "templateHash": "7936984762238139172"
                                 },
                                 "name": "Private customization remediation command",
                                 "description": "Runs one private customization using the attached artifact identity."
@@ -24005,7 +24005,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.50.24.23643",
-                      "templateHash": "7851786340308385709"
+                      "templateHash": "12578898130429867959"
                     },
                     "name": "Session host creation settings policy orchestration",
                     "description": "Composes session-host compute, placement, network, and disk policies."
@@ -24786,7 +24786,7 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.50.24.23643",
-                              "templateHash": "4476076193266518274"
+                              "templateHash": "2718207383086045081"
                             },
                             "name": "Windows OS partition expansion policy definition",
                             "description": "Defines Windows partition expansion policy with an optional capacity target."
@@ -24798,8 +24798,8 @@
                               "metadata": {
                                 "_generator": {
                                   "name": "bicep",
-                                  "version": "0.49.2.45890",
-                                  "templateHash": "10172238527691227011"
+                                  "version": "0.50.24.23643",
+                                  "templateHash": "6777798361188104968"
                                 },
                                 "name": "Windows OS partition expansion remediation",
                                 "description": "Deploys Windows system-partition expansion as a managed Run Command."
@@ -25982,7 +25982,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.50.24.23643",
-                      "templateHash": "14431550024248673113"
+                      "templateHash": "16730919413269169210"
                     },
                     "name": "Session host monitoring policy orchestration",
                     "description": "Composes session-host monitoring policy and identity."
@@ -26068,7 +26068,7 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.50.24.23643",
-                              "templateHash": "1493572148474357333"
+                              "templateHash": "5459581063675192111"
                             },
                             "name": "Azure Monitor Agent policy definition",
                             "description": "Defines Azure Monitor Agent deployment policy for system-identity VMs."
@@ -26089,8 +26089,8 @@
                               "metadata": {
                                 "_generator": {
                                   "name": "bicep",
-                                  "version": "0.49.2.45890",
-                                  "templateHash": "6351563511740336260"
+                                  "version": "0.50.24.23643",
+                                  "templateHash": "14842454817891500270"
                                 },
                                 "name": "Azure Monitor Agent remediation template",
                                 "description": "Deploys Azure Monitor Windows Agent for VM policy remediation."
@@ -26240,7 +26240,7 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.50.24.23643",
-                              "templateHash": "11881130561897372573"
+                              "templateHash": "12389823580666841063"
                             },
                             "name": "Monitoring association policy definition",
                             "description": "Defines VM data collection rule or endpoint association policy."
@@ -26261,8 +26261,8 @@
                               "metadata": {
                                 "_generator": {
                                   "name": "bicep",
-                                  "version": "0.49.2.45890",
-                                  "templateHash": "9436157323904826572"
+                                  "version": "0.50.24.23643",
+                                  "templateHash": "7787688460139200201"
                                 },
                                 "name": "Monitoring association remediation template",
                                 "description": "Associates an existing VM with a data collection rule or endpoint."
@@ -27272,7 +27272,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.50.24.23643",
-                      "templateHash": "17056856936085566134"
+                      "templateHash": "10462454039580391727"
                     },
                     "name": "Guest Attestation policy orchestration",
                     "description": "Composes Guest Attestation policy, permissions, and remediation."
@@ -27328,7 +27328,7 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.50.24.23643",
-                              "templateHash": "4943788356318084134"
+                              "templateHash": "11291438721723430549"
                             },
                             "name": "Guest Attestation policy definition",
                             "description": "Defines Guest Attestation deployment policy for eligible VMs."
@@ -27349,8 +27349,8 @@
                               "metadata": {
                                 "_generator": {
                                   "name": "bicep",
-                                  "version": "0.49.2.45890",
-                                  "templateHash": "11378803302831950162"
+                                  "version": "0.50.24.23643",
+                                  "templateHash": "17050051484394228653"
                                 },
                                 "name": "Guest Attestation remediation template",
                                 "description": "Deploys Guest Attestation on an existing VM for policy remediation."
