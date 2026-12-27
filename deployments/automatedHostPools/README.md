@@ -538,7 +538,7 @@ details and migration examples are in the [parameter guide](../../docs/parameter
 | `credentialsKeyVaultResourceId` | Optional. Existing credentials vault ID. When empty, create one Premium AVD vault for credentials and any new CMKs. Existing encryption IDs remain independent. |
 | `keyVaultEnablePurgeProtection` | Optional. Protect the new combined vault from purge during retention; defaults to true and is enforced for new CMK vaults. |
 | `keyVaultRetentionInDays` | Optional. One retention interval for the new combined vault, from 7 to 90 days; defaults to 90. Existing vault settings are unchanged. |
-| `customImageResourceId` | Optional. Resource ID of a Compute Gallery image version. When supplied, the marketplace image parameters are ignored. |
+| `customImageResourceId` | Optional. Compute Gallery image definition ID for the latest version at deployment time, or image version ID to pin a specific version. When supplied, the marketplace image parameters are ignored. |
 | `deployDiskEncryptionSet` | Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts. |
 | `deploymentVirtualMachineSize` | Optional. VM size used by the temporary FSLogix deployment virtual machine. Select an available 2-vCPU SKU in the deployment region. |
 | `deployPrivateEndpoints` | Optional. Deploy private endpoints for newly created Key Vault and Backup resources. Independent of AVD Private Link. |

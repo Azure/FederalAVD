@@ -1044,7 +1044,7 @@ are references and a fallback when the Template Spec UI is unavailable.
             "value": "<hosts-subnet-resource-id>"
         },
         "customImageResourceId": {
-            "value": "<gallery-image-version-resource-id>"
+          "value": "<gallery-image-definition-resource-id>"
         },
         "keyManagementDisks": { "value": "CustomerManaged" },
         "keyManagementStorage": { "value": "CustomerManaged" },
@@ -1057,6 +1057,8 @@ are references and a fallback when the Template Spec UI is unavailable.
     }
 }
 ```
+
+A definition ID deploys the latest version at deployment time; an image version ID pins a specific version.
 
 ### Example 4: Custom Image with GPU
 

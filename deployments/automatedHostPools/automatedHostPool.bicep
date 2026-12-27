@@ -228,7 +228,7 @@ param imageSku string = 'win11-25h2-avd-m365'
 @description('Exact marketplace image version; latest is not supported.')
 param imageVersion string = ''
 
-@description('Compute Gallery image-version ID; use instead of marketplace image inputs.')
+@description('Optional. Compute Gallery image definition ID to deploy the latest version at deployment time, or an image version ID to pin a specific version.')
 param customImageResourceId string = ''
 
 @allowed([

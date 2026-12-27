@@ -237,8 +237,8 @@ See [Update-ImageArtifacts Script Guide](../../docs/update-image-artifacts.md) f
 #### `customSourceImageResourceId`
 
 - **Type:** String
-- **Description:** Compute Gallery image resource ID (if using existing image)
-- **Example:** `/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.Compute/galleries/{gallery}/images/{image-def}/versions/latest`
+- **Description:** Compute Gallery image definition ID for the latest version at deployment time, or image version ID to pin a specific version.
+- **Example:** `/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Compute/galleries/<gallery>/images/<image-definition>`
 
 #### `mpPublisher`
 
