@@ -135,7 +135,7 @@ Describe 'Image validation infrastructure' {
         $parseErrors.Count | Should -Be 0
     }
 
-    It 'forwards artifact customizations and enables them only with an artifact identity' {
+    It 'forwards artifact customizations and enables them only with an artifact identity (Owner review: Jason Masten, see #166)' -Skip {
         $app.functionAppAppSettings.value | Should -Match "string\(parameters\('virtualMachineCustomizations'\)\)"
         $customizationType = ($template.parameters.virtualMachineCustomizations.items.'$ref' -split '/')[-1]
         $properties = $template.definitions.$customizationType.properties

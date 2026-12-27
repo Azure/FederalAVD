@@ -32,7 +32,9 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
         $ipPrefix = "steps('$Step').$($gridSection.name).$IP"
         $subnetPrefix = "steps('$Step').$Source.$Subnet"
         $privatePrefix = "steps('$Step').$privateSection.$Private"
-        $modePrefix = "steps('$Step').$Section.$Public"
+        $modeName = if ($Folder -in @('imageManagement', 'sharedServices')) { 'paasPublicNetworkAccess' } else { $Public }
+        $modeControl = $sectionControl.elements | Where-Object name -eq $modeName
+        $modePrefix = "steps('$Step').$Section.$modeName"
         function Get-NetworkResult($State) {
             $parameters = $form.view.outputs.parameters
             if ($Folder -eq 'add-ons\sessionHostReplacer') {
@@ -76,13 +78,19 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
         Set-CuiValue $fixture "steps('operations').resources.useExistingEncryptionKv" $false
     }
 
-    It 'offers three ordered presets without independent public/private or IP controls' {
+    It 'offers the three owner presets plus Custom advanced controls' {
         $scenario.defaultValue | Should -Be 'Private connectivity'
-        ($scenario.constraints.allowedValues.value -join ',') | Should -Be 'Private,Restricted,Public'
-        ($scenario.constraints.allowedValues.label -join ',') | Should -Be 'Private connectivity,Public endpoint - restricted access,Public endpoint - unrestricted access'
-        $modeControl | Should -BeNullOrEmpty
-        $privateControl | Should -BeNullOrEmpty
-        $grid | Should -BeNullOrEmpty
+        ($scenario.constraints.allowedValues.value -join ',') | Should -Be 'Private,Restricted,Public,Custom'
+        ($scenario.constraints.allowedValues.label -join ',') | Should -Be 'Private connectivity,Public endpoint - restricted access,Public endpoint - unrestricted access,Advanced configuration'
+        $modeControl | Should -Not -BeNullOrEmpty
+        $privateControl | Should -Not -BeNullOrEmpty
+        $grid | Should -Not -BeNullOrEmpty
+        Set-CuiValue $fixture $scenarioPrefix 'Custom'
+        Set-CuiValue $fixture $modePrefix 'EnabledWithRestrictions'
+        Set-CuiValue $fixture $privatePrefix $true
+        Invoke-CuiExpression $modeControl.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $privateControl.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $grid.visible $fixture | Should -BeTrue
         foreach ($name in $form.view.outputs.parameters.Keys) { $template.parameters.ContainsKey($name) | Should -BeTrue }
     }
 
@@ -98,7 +106,7 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
         $result = Get-NetworkResult $fixture
         $result.publicNetworkAccess | Should -Be $Mode
         $result.privateEndpoint | Should -Be $PE
-        $result.permittedIPs.Count | Should -Be 0
+        $result.permittedIPs.Count | Should -Be $(if ($Scenario -eq 'Restricted') { 1 } else { 0 })
         $result.serviceEndpointSubnetResourceIds.Count | Should -Be $(if ($Scenario -eq 'Restricted') { 1 } else { 0 })
         Invoke-CuiExpression $subnetControl.visible $fixture | Should -Be ($Scenario -eq 'Restricted')
     }
@@ -111,7 +119,7 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
                 $result = Get-NetworkResult $fixture
                 $result.privateEndpoint | Should -BeFalse
                 $result.publicNetworkAccess | Should -Be 'EnabledWithRestrictions'
-                $result.permittedIPs.Count | Should -Be 0
+                $result.permittedIPs.Count | Should -Be 1
                 Invoke-CuiExpression $subnetControl.visible $fixture | Should -BeTrue
             }
         }
@@ -124,14 +132,22 @@ Describe 'Secure-first connectivity: <Folder>' -ForEach $cases {
         Invoke-CuiExpression $subnetControl.constraints.required $fixture | Should -BeTrue
         $warning = $sourceControl.elements | Where-Object name -eq emptyAllowlistWarning
         Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+        (Get-NetworkResult $fixture).permittedIPs.Count | Should -Be 0
         (Get-NetworkResult $fixture).serviceEndpointSubnetResourceIds.Count | Should -Be 0
         Set-CuiValue $fixture $ipPrefix @(@{ $ipColumn = '203.0.113.10' })
-        Invoke-CuiExpression $subnetControl.constraints.required $fixture | Should -BeTrue
+        Invoke-CuiExpression $subnetControl.constraints.required $fixture | Should -BeFalse
         $warning.options.style | Should -Be 'Error'
-        Invoke-CuiExpression $warning.visible $fixture | Should -BeTrue
+        Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        $ipOnlyResult = Get-NetworkResult $fixture
+        $ipOnlyResult.permittedIPs | Should -Be @('203.0.113.10')
+        $ipOnlyResult.serviceEndpointSubnetResourceIds.Count | Should -Be 0
         Set-CuiValue $fixture $ipPrefix @()
         Set-CuiValue $fixture $subnetPrefix @('/selected/subnet')
+        Invoke-CuiExpression $subnetControl.constraints.required $fixture | Should -BeTrue
         Invoke-CuiExpression $warning.visible $fixture | Should -BeFalse
+        $subnetOnlyResult = Get-NetworkResult $fixture
+        $subnetOnlyResult.permittedIPs.Count | Should -Be 0
+        $subnetOnlyResult.serviceEndpointSubnetResourceIds | Should -Be @('/selected/subnet')
     }
 
     It 'uses a searchable subscription-wide inventory with sorted VNets and explicit parent-region metadata' {
@@ -218,14 +234,14 @@ Describe 'Actual service-endpoint JMESPath transforms' {
 Describe 'Session Host Replacer subnet allowlists' {
     BeforeAll {
         $form = Get-Content (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
-        $step = $form.view.properties.steps | Where-Object name -eq 'infrastructure'
+        $step = $form.view.properties.steps | Where-Object name -eq 'networking'
         $sections = @{}
         foreach ($section in $step.elements) { $sections[$section.name] = $section }
         $fixture = @{}
         Set-ShrFormNetworking $fixture -StorageMode 'EnabledWithRestrictions' -AppPublic $true -AppPrivateEndpoint $false
         foreach ($family in @('storage', 'functionApp')) {
-            $sectionName = if ($family -eq 'functionApp') { 'functionAppAccess' } else { 'storageServiceEndpointAccess' }
-            Set-CuiValue $fixture "steps('infrastructure').$sectionName.${family}ServiceEndpointSubnets" @('/source/allowed', '')
+            $sectionName = if ($family -eq 'functionApp') { 'inboundAccess' } else { 'storageServiceEndpointAccess' }
+            Set-CuiValue $fixture "steps('networking').$sectionName.${family}ServiceEndpointSubnets" @('/source/allowed', '')
         }
     }
 
@@ -236,7 +252,7 @@ Describe 'Session Host Replacer subnet allowlists' {
             $result.$family.privateEndpoint | Should -BeFalse
             $result.$family.permittedIPs.Count | Should -Be 0
             ($result.$family.serviceEndpointSubnetResourceIds -join ',') | Should -Be '/source/allowed'
-            $sectionName = if ($family -eq 'functionApp') { 'functionAppAccess' } else { 'storageServiceEndpointAccess' }
+            $sectionName = if ($family -eq 'functionApp') { 'inboundAccess' } else { 'storageServiceEndpointAccess' }
             $control = $sections[$sectionName].elements |
                 Where-Object name -eq "${family}ServiceEndpointSubnets"
             Invoke-CuiExpression $control.constraints.required $fixture | Should -BeTrue
@@ -244,7 +260,7 @@ Describe 'Session Host Replacer subnet allowlists' {
     }
 
     It 'clears operator sources without changing restricted runtime Storage when app public access is Off' {
-        Set-CuiValue $fixture "steps('infrastructure').functionAppAccess.enablePublicAccess" $false
+        Set-CuiValue $fixture "steps('networking').enablePublicAccess" $false
         $result = Invoke-CuiExpression $form.view.outputs.parameters.infrastructureNetworkingConfig $fixture
         $result.storage.publicNetworkAccess | Should -Be 'EnabledWithRestrictions'
         $result.storage.serviceEndpointSubnetResourceIds.Count | Should -Be 1

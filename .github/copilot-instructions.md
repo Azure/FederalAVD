@@ -38,7 +38,7 @@ Steps 0-3 are optional depending on your scenario:
 - **Path A — Try FederalAVD (AVD Standard PoC)**: Use the separate disposable PoC deployment for evaluation; it creates its own network and is not the standard Step 4 host-pool deployment.
 - **Path B — Deploy a host pool (AVD Host Pool)**: Use the standard host-pool deployment with a marketplace image or existing Compute Gallery image and an approved network. This path is production-ready; the first standard host pool can create shared Key Vault, monitoring, and FSLogix backup resources inline for later pools to reuse.
 - **Multiple standard host pools**: The first Step 4 deployment can create shared Key Vaults,
-  monitoring, and the FSLogix backup vault/policy; later Step 4 deployments can select those
+  monitoring, and the FSLogix Recovery Services vault/policy; later Step 4 deployments can select those
   existing resources. Step 1 is optional unless another component needs them first.
 - **Automated host pool**: Use the full Step 4 deployment; there is no automated PoC path. Its entry orchestrator can create or adopt the required Shared Services credentials Key Vault. Deploy standalone Step 1 first only when the vault must preexist or have a separately owned lifecycle.
 - **Custom software, no CMK**: Steps 2 → (3 optional) → 4
@@ -46,7 +46,7 @@ Steps 0-3 are optional depending on your scenario:
 - **Custom image + CMK**: Steps 1 → 2 → 3 → 4
 - **Shared FSLogix profile storage**: Deploy the FSLogix Storage add-on before consuming host pools.
   If CMK, diagnostics, or Azure Files backup are selected, supply existing Key Vault, Log Analytics,
-  and backup vault/policy resources; deploy Step 1 first only when those resources do not yet exist.
+  and Recovery Services vault/policy resources; deploy Step 1 first only when those resources do not yet exist.
 - **Centralized diagnostics/monitoring**: Deploy Step 1 with `deployMonitoring: true`
   first, then pass its output resource ID as `logAnalyticsWorkspaceResourceId` (Image Management)
   and `existingLogAnalyticsWorkspaceResourceId` (Host Pool) so every step shares one workspace.

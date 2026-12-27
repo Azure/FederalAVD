@@ -271,7 +271,7 @@ Secondary: identifier=finance-01, location=usgovtexas
   → rg-avd-control-plane-tx / vdpool-avd-finance-01-tx
 ```
 
-New shared Key Vault and FSLogix Azure Files backup resources use each region's operations resource group, `rg-avd-operations-{loc}` by default. Reused resources can be elsewhere. A newly created personal VM backup vault instead belongs to that host pool's hosts resource group.
+New shared Key Vault and FSLogix Azure Files Recovery Services vault resources use each region's operations resource group, `rg-avd-operations-{loc}` by default. Reused resources can be elsewhere. A newly created personal VM Recovery Services vault instead belongs to that host pool's hosts resource group.
 
 ### Workspace Strategy
 
@@ -478,7 +478,7 @@ See [Session Host Replacer documentation](session-host-replacer.md) for configur
 | **Cold standby host pool** | Hours | Depends on profile strategy | Deploy session hosts from pre-replicated image | Secondary host pool infra deployed; no VMs |
 | **Azure Backup — personal VMs (LRS/ZRS)** | Hours | Last backup point | Manual restore in Azure portal | `recoveryServices = true` |
 | **Azure Backup — personal VMs (GRS + CRR)** | Hours | Last backup point | Manual cross-region restore in Azure portal | `recoveryServices = true`; a new vault uses `recoveryServicesVaultStorageRedundancy = 'GeoRedundant'` and enables CRR automatically; verify CRR on a reused vault |
-| **FSLogix share backup (pooled)** | Hours | Last backup point | Manual restore | Azure Files deployed by the host pool, plus a backup vault. See [FSLogix Share Backup](#fslogix-share-backup-pooled-host-pools). |
+| **FSLogix share backup (pooled)** | Hours | Last backup point | Manual restore | Azure Files deployed by the host pool, plus a Recovery Services vault. See [FSLogix Share Backup](#fslogix-share-backup-pooled-host-pools). |
 | **Session Host Replacer rollback** | Minutes | N/A | Power on retained hosts | `replacementMode = 'SideBySide'`, `enableShutdownRetention = true`; within `shutdownRetentionDays` |
 
 ---

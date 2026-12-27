@@ -150,7 +150,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
   selected and add other eligible clients as needed. Its omission warning is not blocking when
   another subnet is selected. For confidential VM disk encryption, the Standard form includes the
   host subnet for a new encryption vault. Enable required service endpoints first. Restricted enables
-  unrestricted public network access for new Backup vaults, which do not support subnet or IP
+  unrestricted public network access for new Recovery Services vaults, which do not support subnet or IP
   allowlists. See [presets and Backup guidance](parameters.md#standard-host-pool-networking).
 - For Standard or Automated Host Pools that need PaaS IP/CIDR rules or independent service policies,
   export the form's parameters and edit the entry's service-specific public-access, IP/subnet,

@@ -98,7 +98,7 @@ Describe 'Optional Key Vault client access: <Folder>' -ForEach $entries {
         }
     }
 
-    It 'requires client subnets conditionally without auto-authorizing sources' {
+    It 'describes optional client subnets without auto-authorizing sources' {
         $selector.selectAll | Should -BeFalse
         $state = @{
             operations = @{ resources = @{ deployKeyVault = $true; useExistingCredentialsKv = $false; useExistingEncryptionKv = $false } }
@@ -120,8 +120,13 @@ Describe 'Optional Key Vault client access: <Folder>' -ForEach $entries {
         }
         Set-CuiValue $state "steps('$Step').$Section.scenario" 'Restricted'
         Set-CuiValue $state "steps('$Step').$Section.keyVaultServiceEndpointSubnets" @()
-        Invoke-CuiExpression $selector.constraints.required $state | Should -BeTrue
-        $selector.toolTip | Should -Match 'Required.*restricted'
+        if ($Shared) {
+            Invoke-CuiExpression $selector.constraints.required $state | Should -BeTrue
+            $selector.toolTip | Should -Match 'Required.*restricted'
+        } else {
+            $selector.constraints.required | Should -BeFalse
+            $selector.toolTip | Should -Match '\bOptionally\b'
+        }
         (Invoke-CuiExpression $selector.defaultValue $state).Count | Should -Be 0
         Invoke-CuiExpression $form.view.outputs.parameters[$modeParameter] $state |
             Should -Be 'EnabledWithRestrictions'
@@ -130,7 +135,7 @@ Describe 'Optional Key Vault client access: <Folder>' -ForEach $entries {
 
         foreach ($scenario in @('Private', 'Public')) {
             Set-CuiValue $state "steps('$Step').$Section.scenario" $scenario
-            Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse
+            if ($Shared) { Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse }
             Invoke-CuiExpression $form.view.outputs.parameters[$modeParameter] $state |
                 Should -Be $(if ($scenario -eq 'Private') { 'Disabled' } else { 'Enabled' })
         }
@@ -141,13 +146,13 @@ Describe 'Optional Key Vault client access: <Folder>' -ForEach $entries {
         Set-CuiValue $state "steps('operations').resources.deployKeyVault" $false
         Set-CuiValue $state "steps('operations').resources.useExistingCredentialsKv" $true
         Set-CuiValue $state "steps('operations').resources.useExistingEncryptionKv" $true
-        Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse
+        if ($Shared) { Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse }
 
         Set-CuiValue $state "steps('zeroTrust').keyManagement.useExistingEncryptionKv" $false
         Set-CuiValue $state "steps('zeroTrust').keyManagement.keyManagementDisks" 'CustomerManaged'
         Set-CuiValue $state "steps('operations').resources.deployKeyVault" $true
         Set-CuiValue $state "steps('operations').resources.useExistingEncryptionKv" $false
-        Invoke-CuiExpression $selector.constraints.required $state | Should -BeTrue
+        if ($Shared) { Invoke-CuiExpression $selector.constraints.required $state | Should -BeTrue }
 
         $publicAccessControl = if ($Shared) { 'paasPublicNetworkAccess' } else { 'keyVaultPublicNetworkAccess' }
         $ipControl = if ($Shared) { 'permittedIPs' } else { 'keyVaultPermittedIPs' }
@@ -155,12 +160,12 @@ Describe 'Optional Key Vault client access: <Folder>' -ForEach $entries {
         Set-CuiValue $state "steps('$Step').$Section.scenario" 'Custom'
         Set-CuiValue $state "steps('$Step').$Section.$publicAccessControl" 'EnabledWithRestrictions'
         Set-CuiValue $state "steps('$Step').$Section.$ipControl" @(@{ $ipColumn = '203.0.113.10' })
-        Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse
+        if ($Shared) { Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse }
         Set-CuiValue $state "steps('$Step').$Section.$ipControl" @(@{ $ipColumn = '' })
-        Invoke-CuiExpression $selector.constraints.required $state | Should -BeTrue
+        if ($Shared) { Invoke-CuiExpression $selector.constraints.required $state | Should -BeTrue }
         foreach ($publicAccess in @('Disabled', 'Enabled')) {
             Set-CuiValue $state "steps('$Step').$Section.$publicAccessControl" $publicAccess
-            Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse
+            if ($Shared) { Invoke-CuiExpression $selector.constraints.required $state | Should -BeFalse }
         }
     }
 
