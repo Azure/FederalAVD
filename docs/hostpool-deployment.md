@@ -109,7 +109,13 @@ For pooled hosts, choose Azure Files or Azure NetApp Files, or use approved exis
 supported. For a separately owned or shared profile-storage lifecycle, deploy the
 [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) first and supply its
 Profile and applicable Office Azure Files account outputs in role/shard order, or its NetApp
-volume outputs in Profile-then-Office order. NetApp group restrictions do not shard volumes.
+volume outputs in Profile-then-Office order. For new NetApp volumes, the Portal
+defaults to restricting NTFS access to selected AD DS security groups
+synchronized to Microsoft Entra ID. Desktop assignment groups are separate.
+Verify that selected user and optional administrator group names resolve to the
+intended AD DS groups; the helper does not compare the selected Entra object IDs
+with AD SIDs. You can explicitly select standard access to use Authenticated
+Users and Creator Owner instead. NetApp group restrictions do not shard volumes.
 Existing storage keeps its own networking and access configuration; validate DNS, permissions,
 and session-host access.
 See [storage parameters](../deployments/hostpools/README.md#storage) and the

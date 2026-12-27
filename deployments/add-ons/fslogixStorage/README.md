@@ -565,6 +565,13 @@ when required.
 | Entra Domain Services + selected groups | Default share permission | Selected group NTFS ACL + Creator Owner |
 | Azure NetApp Files + selected groups | SMB share access | Selected group NTFS ACL + Creator Owner |
 
+For new NetApp volumes, the Portal defaults to selected-group NTFS restrictions.
+Select AD DS security groups synchronized to Microsoft Entra ID for user and
+optional administrator access, and confirm their names resolve to the intended
+domain groups. The helper uses names rather than verifying Entra object IDs
+against AD SIDs. To use Authenticated Users and Creator Owner instead, explicitly
+select standard access. Existing volumes retain their own ACLs.
+
 For sharding, group order equals shard order. `ShardPerms` uses denied-share fallback in ordered
 `VHDLocations`; `ShardOSS` additionally requires host-side group SID/path mappings. The application-
 update identity is used for Entra Kerberos app/consent automation only, not group authorization.

@@ -2973,7 +2973,7 @@
                   "type": "Microsoft.Common.TextBlock",
                   "visible": "[equals(steps('userProfiles').deployStorage, true)]",
                   "options": {
-                    "text": "By default, Authenticated Users can create profile folders; Creator Owner isolates each user's contents. Optionally restrict folder creation to selected Active Directory groups.",
+                    "text": "Restrict folder creation to selected AD DS security groups synchronized to Microsoft Entra ID. Standard access allows Authenticated Users to create profile folders. Creator Owner isolates each user's contents. Confirm user and administrator group names resolve to the intended AD DS groups.",
                     "link": {
                       "label": "Learn more",
                       "uri": "https://learn.microsoft.com/en-us/fslogix/how-to-configure-storage-permissions"
@@ -2982,8 +2982,16 @@
                 },
                 {
                   "name": "restrictUserAccess",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Restrict FSLogix profile access to selected groups",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "NetApp profile access",
+                  "defaultValue": "Restrict to selected groups",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      { "label": "Restrict to selected groups", "value": true },
+                      { "label": "Standard access (Authenticated Users)", "value": false }
+                    ]
+                  },
                   "visible": "[equals(steps('userProfiles').deployStorage, true)]"
                 },
                 {
@@ -3803,7 +3811,7 @@
                     "name": "ObjectPickerBlade",
                     "extension": "Microsoft_AAD_IAM",
                     "parameters": {
-                      "queries": 32,
+                      "queries": "[if(equals(steps('userProfiles').storageService, 'AzureNetAppFiles'), 4194304, 32)]",
                       "disablers": 4,
                       "bladeSubtitle": "Pick the groups to assign",
                       "additionalQueriesOnSearch": 0,

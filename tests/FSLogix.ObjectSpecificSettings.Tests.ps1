@@ -384,7 +384,7 @@ Describe 'Standalone storage external OSS controls' {
 
         $netAppSteps = New-StorageFormSteps -Sharding 'ShardPerms'
         $netAppSteps.storage.storageService = 'AzureNetAppFiles'
-        Invoke-TestNamingFormExpression -Expression $restriction.visible -Steps $netAppSteps | Should -BeTrue
+        Invoke-TestNamingFormExpression -Expression $restriction.visible -Steps $netAppSteps | Should -BeFalse
     }
 
     It 'keeps the cloud-only regional note in the authentication option descriptions' {

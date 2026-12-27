@@ -250,6 +250,11 @@ arrays remain separate inputs and must be normalized even when empty.
 
 Azure Files NTFS commands receive one scalar `ShareName` for their Profile or Office batch.
 The NetApp permission command derives its two possible share targets from the container type.
+For newly deployed NetApp volumes, Portal forms default to selected-group NTFS
+restrictions, with a standard Authenticated Users/Creator Owner opt-out.
+Existing volumes are not changed. The helper resolves selected group names in
+AD DS, not their Entra object IDs; verify that synchronized user and
+administrator groups resolve to the intended domain security principals.
 Generic storage-resource modules still accept explicit resource names.
 
 #### Cloud Cache and sharding
