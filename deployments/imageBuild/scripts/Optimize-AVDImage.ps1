@@ -29,6 +29,24 @@
       NonPersistent            - Full optimization for pooled AVD host pools.
       Persistent               - Full optimization minus update-channel lockdown.
 
+.PARAMETER EdgePolicyUri
+    URI of the Edge policy template CAB. Image Build selects artifact storage or the public source.
+
+.PARAMETER OfficePolicyUri
+    URI of the Office policy template extractor. Image Build selects artifact storage or the public source.
+
+.PARAMETER BlobStorageSuffix
+    Blob endpoint suffix for managed identity authentication.
+
+.PARAMETER BuildDir
+    Optional temporary build directory for the downloaded template packages.
+
+.PARAMETER APIVersion
+    Managed identity endpoint API version.
+
+.PARAMETER UserAssignedIdentityClientId
+    Client ID of the managed identity attached to the image VM.
+
 .PARAMETER AirGapped
     When true, applies settings for air-gapped or internet-restricted environments:
     suppresses Windows web and cloud content, telemetry, synchronization, metadata,
@@ -59,7 +77,13 @@ param(
     # Accepts bool or string ('true'/'false'/'1'/'0') - Azure RunCommand passes all
     # parameters as strings, so [bool] would reject 'false' with a type error.
     [Parameter(Mandatory = $false)]
-    [string]$AirGapped = 'false'
+    [string]$AirGapped = 'false',
+    [string]$EdgePolicyUri = '',
+    [string]$OfficePolicyUri = '',
+    [string]$BlobStorageSuffix = '',
+    [string]$BuildDir = '',
+    [string]$APIVersion = '2018-02-01',
+    [string]$UserAssignedIdentityClientId = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -85,6 +109,94 @@ function Write-Log {
     $Entry = "[$(Get-Date -Format 'MM/dd/yyyy HH:mm:ss')] $Message"
     Add-Content -Path $LogFile -Value $Entry -ErrorAction SilentlyContinue
     Write-Output $Entry
+}
+
+function Install-ProductPolicyTemplates {
+    param(
+        [ValidateSet('Edge', 'Office')][string]$Product,
+        [string]$Uri,
+        [string]$BlobSuffix,
+        [string]$IdentityClientId,
+        [string]$IdentityApiVersion,
+        [string]$PolicyDefinitionsPath
+    )
+
+    $parentDir = if ([string]::IsNullOrWhiteSpace($BuildDir)) { $env:TEMP } else { $BuildDir }
+    $workDir = Join-Path $parentDir ("FederalAVD-$Product-ADMX-" + [guid]::NewGuid().ToString('N'))
+    $source = $null
+    $token = $null
+    try {
+        if ([string]::IsNullOrWhiteSpace($Uri)) { throw "No $Product template source was provided." }
+        $source = [uri]$Uri
+        if ($source.Scheme -ne 'https') { throw 'Policy template source must use HTTPS.' }
+        New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $headers = @{}
+        if ($BlobSuffix -and $source.Host.EndsWith(".$BlobSuffix", [StringComparison]::OrdinalIgnoreCase)) {
+            if ([string]::IsNullOrWhiteSpace($IdentityClientId)) { throw 'Artifact storage requires an attached user-assigned managed identity.' }
+            $resource = [uri]::EscapeDataString($source.GetLeftPart([System.UriPartial]::Authority) + '/')
+            $identity = [uri]::EscapeDataString($IdentityClientId)
+            $tokenUri = "http://169.254.169.254/metadata/identity/oauth2/token?api-version=$IdentityApiVersion&resource=$resource&client_id=$identity"
+            $token = Invoke-RestMethod -Uri $tokenUri -Headers @{ Metadata = 'true' } -TimeoutSec 30
+            if ([string]::IsNullOrWhiteSpace($token.access_token)) { throw 'Managed identity returned an empty access token.' }
+            $headers['x-ms-version'] = '2017-11-09'
+            $headers['Authorization'] = "Bearer $($token.access_token)"
+        }
+        $payload = Join-Path $workDir $(if ($Product -eq 'Edge') { 'templates.cab' } else { 'templates.exe' })
+        Write-Log "  [ADMX] Downloading $Product templates from $($source.GetLeftPart([System.UriPartial]::Path))."
+        Invoke-WebRequest -Uri $Uri -Headers $headers -OutFile $payload -UseBasicParsing -TimeoutSec 120
+        $signature = Get-AuthenticodeSignature -LiteralPath $payload
+        if ($signature.Status -ne 'Valid' -or
+            $signature.SignerCertificate.Subject -notmatch '(?:^|,\s*)O=Microsoft Corporation(?:,|$)') {
+            throw "$Product policy package is not validly signed by Microsoft."
+        }
+
+        $extractDir = Join-Path $workDir 'extracted'
+        New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+        if ($Product -eq 'Edge') {
+            $zipPath = Join-Path $workDir 'edge.zip'
+            $process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\expand.exe') `
+                -ArgumentList "`"$payload`" `"$zipPath`"" -Wait -PassThru -NoNewWindow
+            if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
+                throw "Edge CAB extraction failed with exit code $($process.ExitCode)."
+            }
+            Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+            $templateDir = Join-Path $extractDir 'windows\admx'
+            $required = @('msedge.admx')
+        }
+        else {
+            $process = Start-Process -FilePath $payload -ArgumentList "/extract:`"$extractDir`" /quiet" -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "Office template extraction failed with exit code $($process.ExitCode)." }
+            $templateDir = Join-Path $extractDir 'admx'
+            $required = @('office16.admx', 'outlk16.admx')
+        }
+        $templates = @(Get-ChildItem -LiteralPath $templateDir -Filter '*.admx' -File)
+        foreach ($name in $required) {
+            if ($name -notin $templates.Name) { throw "$Product package is missing $name." }
+        }
+        foreach ($template in $templates) {
+            $adml = Join-Path $templateDir "en-us\$($template.BaseName).adml"
+            if (-not (Test-Path -LiteralPath $adml -PathType Leaf)) { throw "$Product package is missing matching ADML for $($template.Name)." }
+        }
+        New-Item -ItemType Directory -Path $PolicyDefinitionsPath, (Join-Path $PolicyDefinitionsPath 'en-us') -Force | Out-Null
+        foreach ($template in $templates) {
+            Copy-Item -LiteralPath $template.FullName -Destination $PolicyDefinitionsPath -Force
+            Copy-Item -LiteralPath (Join-Path $templateDir "en-us\$($template.BaseName).adml") `
+                -Destination (Join-Path $PolicyDefinitionsPath 'en-us') -Force
+        }
+        Write-Log "  [ADMX] [OK] Installed $Product templates and matching English ADML."
+    }
+    catch {
+        $reason = $_.Exception.Message
+        if ($source -and $source.Query) { $reason = $reason.Replace($source.Query, '?[redacted]') }
+        if ($token -and $token.access_token) { $reason = $reason.Replace($token.access_token, '[redacted]') }
+        Write-Log "  [ADMX] [WARN] $Product template download or installation failed: $reason (non-fatal)."
+    }
+    finally {
+        if (Test-Path -LiteralPath $workDir) {
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction Continue
+        }
+    }
 }
 
 function Disable-VdiService {
@@ -431,6 +543,17 @@ try {
     Write-Log "  Timestamp       : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
     Write-Log "============================================================"
     Write-Log ""
+
+    if ($RunFullOptimization) {
+        foreach ($template in @(
+            @{ Product = 'Edge'; Uri = $EdgePolicyUri }
+            @{ Product = 'Office'; Uri = $OfficePolicyUri }
+        )) {
+            Install-ProductPolicyTemplates -Product $template.Product -Uri $template.Uri `
+                -BlobSuffix $BlobStorageSuffix -IdentityClientId $UserAssignedIdentityClientId `
+                -IdentityApiVersion $APIVersion -PolicyDefinitionsPath (Join-Path $env:SystemRoot 'PolicyDefinitions')
+        }
+    }
 
     # Registry.pol availability check
     Write-Log "--- Registry.pol Direct-Write Check ---"
@@ -1030,100 +1153,6 @@ try {
     # -----------------------------------------------------------------------
     if ($RunNonPersistentSections) {
         Write-Log "--- Section 6: Registry / Policy Settings (NonPersistent Only) ---"
-
-        # -- ADMX Templates: install from internet or version folder (non-fatal) --
-        # Classifies Registry.pol entries as Administrative Templates (not Extra Registry Settings)
-        # in gpresult on deployed VMs. Each sub-step is try/catch-wrapped; failures are non-fatal.
-        Write-Log "  [ADMX] Installing ADMX templates for Edge, Office 365, and OneDrive..."
-
-        # Edge ADMX - download policy CAB from the Edge updates API
-        if (-not (Test-Path "$env:SystemRoot\PolicyDefinitions\msedge.admx")) {
-            try {
-                Write-Log "  [ADMX] msedge.admx not found - attempting download from Edge updates API..."
-                $admxTmp = Join-Path $env:TEMP 'EdgeADMX'
-                New-Item -Path $admxTmp -ItemType Directory -Force | Out-Null
-                $apiContent = (Invoke-WebRequest -Uri 'https://edgeupdates.microsoft.com/api/products?view=enterprise' -UseBasicParsing).Content |
-                ConvertFrom-Json
-                $stableRel = ($apiContent | Where-Object { $_.Product -eq 'Stable' }).releases |
-                Where-Object { $_.Platform -eq 'Windows' -and $_.Architecture -eq 'x64' } |
-                Sort-Object ProductVersion | Select-Object -Last 1
-                $policyRel = ($apiContent | Where-Object { $_.Product -eq 'Policy' }).releases |
-                Where-Object { $_.ProductVersion -eq $stableRel.ProductVersion }
-                if (-not $policyRel) {
-                    $policyRel = ($apiContent | Where-Object { $_.Product -eq 'Policy' }).releases |
-                    Sort-Object ProductVersion | Select-Object -Last 1
-                }
-                $cabUrl = $policyRel.artifacts.Location
-                $cabPath = Join-Path $admxTmp 'MicrosoftEdgePolicyTemplates.cab'
-                (New-Object System.Net.WebClient).DownloadFile($cabUrl, $cabPath)
-                $templatesDir = Join-Path $admxTmp 'Templates'
-                New-Item -Path $templatesDir -ItemType Directory -Force | Out-Null
-                & cmd /c extrac32 /Y /E "$cabPath" /L "$templatesDir" | Out-Null
-                $edgeZip = Get-ChildItem -Path $templatesDir -Filter '*.zip' -Recurse |
-                Sort-Object LastWriteTime -Descending | Select-Object -First 1
-                if ($edgeZip) {
-                    Expand-Archive -Path $edgeZip.FullName -DestinationPath $templatesDir -Force
-                    Get-ChildItem -Path $templatesDir -File -Recurse -Filter '*.admx' |
-                    ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:SystemRoot\PolicyDefinitions\" -Force }
-                    Get-ChildItem -Path $templatesDir -Directory -Recurse |
-                    Where-Object { $_.Name -eq 'en-us' } |
-                    Get-ChildItem -File -Recurse -Filter '*.adml' |
-                    ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:SystemRoot\PolicyDefinitions\en-us\" -Force }
-                    Write-Log "  [ADMX] [OK] Edge policy templates installed (msedge.admx)."
-                }
-                else {
-                    Write-Log "  [ADMX] [WARN] No ZIP found in expanded Edge policy CAB - templates not installed."
-                }
-                Remove-Item -Path $admxTmp -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            catch {
-                Write-Log "  [ADMX] [WARN] Edge ADMX download/install failed: $_ (non-fatal)"
-            }
-        }
-        else {
-            Write-Log "  [ADMX] msedge.admx already present - skipping Edge download."
-        }
-
-        # Office 365 ADMX - download administrative templates EXE from Microsoft
-        $officeAdmxPaths = @(
-            "$env:SystemRoot\PolicyDefinitions\office16.admx",
-            "$env:SystemRoot\PolicyDefinitions\outlk16.admx"
-        )
-        $officeAdmxMissing = $officeAdmxPaths | Where-Object { -not (Test-Path $_) }
-        if ($officeAdmxMissing) {
-            try {
-                Write-Log "  [ADMX] Office ADMX missing ($($officeAdmxMissing | Split-Path -Leaf)) - attempting download..."
-                $admxTmp = Join-Path $env:TEMP 'OfficeADMX'
-                New-Item -Path $admxTmp -ItemType Directory -Force | Out-Null
-                $dlPage = (Invoke-WebRequest -Uri 'https://www.microsoft.com/en-us/download/details.aspx?id=49030' -UseBasicParsing).Content
-                $exeUrl = ([regex]::Matches($dlPage, 'https://[^"''>\s]+admintemplates_x64[^"''>\s]+\.exe')).Value |
-                Select-Object -First 1
-                if ($exeUrl) {
-                    $exePath = Join-Path $admxTmp 'admintemplates_x64.exe'
-                    (New-Object System.Net.WebClient).DownloadFile($exeUrl, $exePath)
-                    $templatesDir = Join-Path $admxTmp 'Templates'
-                    New-Item -Path $templatesDir -ItemType Directory -Force | Out-Null
-                    Start-Process -FilePath $exePath -ArgumentList "/extract:$templatesDir /quiet" -Wait
-                    Get-ChildItem -Path $templatesDir -File -Recurse -Filter '*.admx' |
-                    ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:SystemRoot\PolicyDefinitions\" -Force }
-                    Get-ChildItem -Path $templatesDir -Directory -Recurse |
-                    Where-Object { $_.Name -eq 'en-us' } |
-                    Get-ChildItem -File -Recurse -Filter '*.adml' |
-                    ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:SystemRoot\PolicyDefinitions\en-us\" -Force }
-                    Write-Log "  [ADMX] [OK] Office 365 policy templates installed."
-                }
-                else {
-                    Write-Log "  [ADMX] [WARN] Could not resolve Office 365 ADMX download URL (non-fatal)."
-                }
-                Remove-Item -Path $admxTmp -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            catch {
-                Write-Log "  [ADMX] [WARN] Office ADMX download/install failed: $_ (non-fatal)"
-            }
-        }
-        else {
-            Write-Log "  [ADMX] Office ADMX already present - skipping Office download."
-        }
 
         # OneDrive ADMX - copy from the installed OneDrive version folder (no download needed)
         # Check specifically for GPOSetUpdateRing in the ADMX rather than just file presence:

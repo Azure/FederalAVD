@@ -5,7 +5,8 @@ param customizations resolvedCustomizationType[]
 param location string
 param imageVmName string
 param orchestrationVmName string
-param userAssignedIdentityClientId string
+param imageVmIdentityClientId string
+param orchestrationVmIdentityClientId string
 param logBlobContainerUri string
 param buildTimestamp string
 param commonScriptParams runCommandParameterType[]
@@ -31,7 +32,7 @@ module applyCustomizations 'applyCustomization.bicep' = [
       location: location
       imageVmName: imageVmName
       orchestrationVmName: orchestrationVmName
-      userAssignedIdentityClientId: userAssignedIdentityClientId
+      imageVmIdentityClientId: imageVmIdentityClientId
       logBlobContainerUri: logBlobContainerUri
       buildTimestamp: buildTimestamp
       commonScriptParams: commonScriptParams
@@ -57,7 +58,7 @@ resource removeRunCommands 'Microsoft.Compute/virtualMachines/runCommands@2023-0
       }
       {
         name: 'UserAssignedIdentityClientId'
-        value: userAssignedIdentityClientId
+        value: orchestrationVmIdentityClientId
       }
       {
         name: 'ImageVmName'

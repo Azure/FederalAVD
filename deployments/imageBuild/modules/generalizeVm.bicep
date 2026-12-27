@@ -5,7 +5,8 @@ param logBlobContainerUri string
 param orchestrationVmName string
 param imageVmName string
 param buildTimestamp string = utcNow('yyyyMMddHHmmss')
-param userAssignedIdentityClientId string
+param imageVmIdentityClientId string
+param orchestrationVmIdentityClientId string
 
 resource imageVm 'Microsoft.Compute/virtualMachines@2022-11-01' existing = {
   name: imageVmName
@@ -24,7 +25,7 @@ resource sysprep 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' = {
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -56,7 +57,7 @@ resource generalizeVm 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01'
       }
       {
         name: 'UserAssignedIdentityClientId'
-        value: userAssignedIdentityClientId
+        value: orchestrationVmIdentityClientId
       }
       {
         name: 'VmResourceId'

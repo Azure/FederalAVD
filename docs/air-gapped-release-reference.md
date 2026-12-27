@@ -5,6 +5,8 @@
 This maintainer reference describes building and publishing prerequisite release assets.
 Operators should follow the [air-gapped deployment guide](air-gapped-clouds.md) for transfer
 selection, high-side integrity checks, staging, and deployment.
+Vendor ownership and licensing are described in [Third-party notices](../THIRD-PARTY-NOTICES.md).
+An approval checkbox or valid signature does not itself establish redistribution rights.
 
 ## Air-gapped prerequisite release publisher
 
@@ -28,6 +30,8 @@ x86 runtime separately when needed.
 
 Store/UWP apps and codecs, Teams MSIX, Office, OneDrive, AVD agents, Boot Loader, and FSLogix
 are excluded. Obtain target-cloud packages from approved high-side sources.
+The native Edge and Office optimizer policy packages are also excluded from this ZIP; they are
+carried by the corresponding repository revision instead.
 
 ## Publish for transfer
 

@@ -17,9 +17,25 @@ In the Image Build Portal form, open **Image Customizations > VDI Optimizations*
 
 Image Build embeds the repository copy of the script in its Run Command; it does not download the script. The Run Command runs after image customizations and their required restarts, before image cleanup and capture. It runs when the profile is not `None` or the Air-gapped checkbox is enabled.
 
-The script writes policy-path values to the machine or default-user `Registry.pol` files itself; it does not require LGPO.exe or ADMX files to create those entries. If writing a `Registry.pol` file fails, it logs a warning and falls back to direct registry writes. Non-policy tuning values are written directly to registry keys. In `NonPersistent`, the script may install Edge and Office ADMX templates or copy the installed OneDrive template so policy tools can identify and describe the settings.
+The script writes policy-path values to the machine or default-user `Registry.pol` files itself; it does not require LGPO.exe or ADMX files to create those entries. If writing a `Registry.pol` file fails, it logs a warning and falls back to direct registry writes. Non-policy tuning values are written directly to registry keys.
 
-The `NonPersistent` profile may separately try to retrieve Edge and Office policy templates from Microsoft when the corresponding ADMX files are missing. Those download/install failures are nonfatal and logged. The `AirGapped` setting does not suppress these optional template-download attempts when `NonPersistent` is selected. OneDrive policy templates are copied from the installed OneDrive files when available.
+Both `NonPersistent` and `Persistent` attempt to download the native Microsoft Edge CAB and Office EXE,
+validate their Microsoft signatures, and copy their ADMX and matching English ADML to the local
+policy definitions folder. This helps policy tools describe settings; it does not install either
+application or prove policy behavior. `None` skips these downloads. The `NonPersistent` profile
+also copies the installed OneDrive template when available.
+
+When `artifactsContainerUri` is configured, Image Build uses the staged
+`MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` blobs and the attached
+user-assigned identity, which needs Storage Blob Data Reader access. Run
+[`Update-ImageArtifacts.ps1`](update-image-artifacts.md) before the build. When no container is
+configured, Image Build supplies the pinned public Microsoft URLs in its downloads manifest, regardless
+of `vdiOptimizationAirGapped` or `downloadLatestMicrosoftContent`. They change after a refreshed
+repository update is reviewed and adopted, not automatically on each build. A storage download
+failure does not retry the public source.
+Download, signature, extraction, and copy failures are logged as warnings and do not fail
+optimization; check `C:\Windows\Logs\Optimize-AVDImage.log` and validate the captured image.
+For disconnected builds, stage the files and configure reachable artifact storage before building.
 
 ## Profiles and switch
 

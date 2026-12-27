@@ -5,7 +5,7 @@ param customization resolvedCustomizationType
 param location string
 param imageVmName string
 param orchestrationVmName string
-param userAssignedIdentityClientId string
+param imageVmIdentityClientId string
 param logBlobContainerUri string
 param buildTimestamp string
 param commonScriptParams runCommandParameterType[]
@@ -30,7 +30,7 @@ resource applyCustomization 'Microsoft.Compute/virtualMachines/runCommands@2023-
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null

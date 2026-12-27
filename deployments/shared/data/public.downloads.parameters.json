@@ -1,4 +1,14 @@
 {
+    "EdgePolicyTemplates": {
+        "Description": "Microsoft Edge administrative policy templates (native CAB)",
+        "DownloadUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/1578dca9-9b6b-4d4f-bb64-c17f812424bd/MicrosoftEdgePolicyTemplates.cab",
+        "DestinationFileName": "MicrosoftEdgePolicyTemplates.cab"
+    },
+    "OfficePolicyTemplates": {
+        "Description": "Microsoft Office administrative policy templates (native extractor)",
+        "DownloadUrl": "https://download.microsoft.com/download/cd208613-5ca8-445f-9855-5081666d124e/admintemplates_x64_5568_1000_en-us.exe",
+        "DestinationFileName": "AdminTemplates_x64.exe"
+    },
     "AVDAgent": {
         "Description": "Required: Azure Virtual Desktop Agent Installer",
         "DownloadUrl": "https://go.microsoft.com/fwlink/?linkid=2310011",

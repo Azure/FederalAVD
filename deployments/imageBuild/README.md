@@ -55,6 +55,11 @@ The resulting image is stored in an Azure Compute Gallery for distribution to AV
 
 Image Build offers `NonPersistent`, `Persistent`, and `None` through `vdiOptimizationProfile`; the independent `vdiOptimizationAirGapped` option can add restricted-network settings even with `None`. The optimizer is embedded from `scripts/Optimize-AVDImage.ps1` and runs after image customizations when either option requests work. See the [VDI optimization guide](../../docs/vdi-optimization.md) for the settings, trade-offs, commands, and verification.
 
+Full profiles obtain Edge and Office policy templates from artifact storage
+when configured, otherwise from public Microsoft URLs, including when the
+air-gapped option is enabled. Stage the native packages for disconnected builds
+as described in the guide.
+
 ### Advanced Image Features
 
 - **Security Types:** Standard, Trusted Launch, Confidential VM
@@ -210,6 +215,12 @@ See [Update-ImageArtifacts Script Guide](../../docs/update-image-artifacts.md) f
 - **Default:** `''` (empty)
 - **Description:** Resource ID of a managed identity to attach to the build VMs. **Required when using an existing resource group** (`imageBuildResourceGroupId`), zero-trust artifacts storage (`artifactsContainerUri`), or log collection (`collectCustomizationLogs`). All required roles must be pre-granted — this deployment grants no roles on the existing RG path: **Contributor** on the image build resource group (existing RG only), **Storage Blob Data Reader** on the artifacts storage account (if zero-trust storage is enabled), **Storage Blob Data Contributor** on the log storage account (if log collection is enabled). Use the imageManagement deployment to pre-stage the identity with all required permissions. Optional when creating a new resource group with no storage features — the orchestration VM uses its system-assigned identity.
 - **Example:** `/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/{identity}`
+
+The image VM uses this identity for artifact downloads and its Run Command logs.
+With a temporary build resource group, the orchestration VM uses its
+system-assigned identity for ARM operations; when log collection is enabled,
+the supplied user-assigned identity is also attached for its blob log uploads.
+With an existing resource group, both VMs use the supplied identity.
 
 #### `subnetResourceId`
 

@@ -20,6 +20,7 @@ $workRoot = Join-Path ([IO.Path]::GetTempPath()) "FederalAVD-SnapshotRefresh-$([
 $null = New-Item -Path $workRoot -ItemType Directory
 $updates = [Collections.Generic.List[object]]::new()
 $changedPackages = 0
+$sourcesChanged = $false
 try {
     foreach ($record in $inventory.packages | Where-Object name -In $PackageNames) {
         $expectedName = switch ($record.name) {
@@ -179,8 +180,30 @@ try {
             if ([version]$upstreamVersion -lt [version]$record.upstreamRevision) { throw 'Refusing policy version downgrade: Chrome' }
             $snapshot = & (Join-Path $PSScriptRoot 'New-PolicyTemplateSnapshot.ps1') -SourceArchivePath $payload -OutputPath $snapshotPath -RequiredTemplates chrome.admx,google.admx -MaximumBytes $policyInventory.maximumArchiveBytes
         }
+        $nativeChanged = $false
+        if ($packageName -in @('Edge', 'Office')) {
+            $sourceName = "${packageName}PolicyTemplates"
+            $nativeDestination = Join-Path $RepositoryRoot "deployments/shared/artifacts/$payloadName"
+            if (-not (Test-Path -LiteralPath $nativeDestination -PathType Leaf) -or
+                (Get-FileHash -LiteralPath $nativeDestination -Algorithm SHA256).Hash -ne $hash) {
+                $updates.Add([pscustomobject]@{ Source = $payload; Destination = $nativeDestination })
+                $nativeChanged = $true
+            }
+            if ($sources.$sourceName.DestinationFileName -cne $payloadName) {
+                throw "Unexpected native policy package filename: $sourceName"
+            }
+            if ($sources.$sourceName.DownloadUrl -cne $sourceUrl) {
+                $sources.$sourceName.DownloadUrl = $sourceUrl
+                $sourcesChanged = $true
+                $nativeChanged = $true
+            }
+        }
         if ($hash -eq $record.sourceSha256 -and $record.layout -eq 'EnglishAdmxV1' -and
-            ($packageName -ne 'Chrome' -or $snapshot.Sha256 -eq $record.sha256)) { continue }
+            ($packageName -notin @('Edge', 'Office') -or $sourceUrl -ceq $record.sourceUrl) -and
+            ($packageName -ne 'Chrome' -or $snapshot.Sha256 -eq $record.sha256)) {
+            if ($nativeChanged) { $changedPackages++ }
+            continue
+        }
         if ($packageName -eq 'Office') {
             $extractRoot = Join-Path $workRoot 'Office-source'
             $extraction = Start-Process -FilePath $payload -ArgumentList "/extract:`"$extractRoot`" /quiet" -Wait -PassThru
@@ -259,6 +282,7 @@ try {
     }
     if ($prerequisitesChanged) { $inventory | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $inventoryPath -Encoding utf8 }
     if ($policyChanged) { $policyInventory | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $policyInventoryPath -Encoding utf8 }
+    if ($sourcesChanged) { $sources | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $RepositoryRoot 'deployments/shared/data/public.downloads.parameters.json') -Encoding utf8 }
     [pscustomobject]@{ ChangedPackages = $changedPackages; CheckedUtc = [DateTimeOffset]::UtcNow.ToString('o') }
 }
 finally { Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue }

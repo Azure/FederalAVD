@@ -189,6 +189,9 @@ Obtain target-cloud equivalents on high.
 
 The optional low-transfer installers in the table are skipped by `-AirGapped`. Run without it
 or download them separately only when deliberately selecting a newer low-side version.
+The Edge and Office optimizer policy entries have blank target-cloud URLs, so `-AirGapped` alone
+does not skip their public downloads. Use `-SkipDownloadingNewSources` to preserve staged files,
+after verifying that all required inputs are present.
 
 ### Build on low
 
@@ -230,6 +233,11 @@ Copy-Item -LiteralPath @(
 Use standalone WinGet/UWP builders when needed and preserve complete dependency layouts. Installing
 WinGet does not enable public sources on high. Include credentials in neither the inventory nor
 the transfer.
+
+For a full optimization profile, also inventory and transfer the approved
+`MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` from the matching repository
+revision or selected package output. Verify their hashes and source before transfer; the
+prerequisite release ZIP does not include them.
 
 ### Release mirror staging
 
@@ -284,7 +292,8 @@ An external customer root is optional via `-CustomerRootPath`.
 | Content | Destination | Upload behavior |
 | --- | --- | --- |
 | Complete prebuilt artifact ZIP, including `Microsoft-WinGet.zip` or `BuiltIn-UWP-Apps.zip` | `customer/artifacts/` | Upload unchanged; do not extract the inner ZIP or wrap it in another folder |
-| WebView2 or approved VC++/WebRTC replacements | `customer/artifacts/` | Loose files; customer VC++/WebRTC overrides bundled snapshots |
+| WebView2 or approved VC++/WebRTC replacements | `customer/artifacts/` | Loose files; customer files override snapshots during the initial overlay |
+| Edge and Office optimizer policy packages | Repository `deployments/shared/artifacts/`, or approved replacements in `customer/artifacts/` | Loose `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe`; upload to artifact storage |
 | Optional transferred Agent MSI, Boot Loader MSI, `FSLogix.zip`, or `teamsbootstrapper.exe` | `customer/artifacts/` | Loose files with exact names |
 | Complete unpackaged customer artifact | `customer/artifacts/<artifact-name>/` | Compressed to `<artifact-name>.zip` |
 
@@ -330,8 +339,9 @@ staging; reachable nonempty target-cloud URLs can download on high.
 | Dependency | File and staging guidance |
 | --- | --- |
 | WebView2 | `WebView2.exe` in `customer/artifacts/` when missing or servicing is needed; use the [standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701), not the online bootstrapper |
-| Visual C++ | `vc_redist.x64.exe` is bundled; installed 14.x runtimes are reused. An approved customer file overrides the snapshot. Applications needing x86 require it separately. |
-| WebRTC | `MsRdcWebRTCSvc.msi` is bundled; an approved customer file overrides it. Required for selected supported Linux thin clients or other approved WebRTC endpoints, not because of the cloud. |
+| Visual C++ | `vc_redist.x64.exe` is bundled; installed 14.x runtimes are reused. An approved customer file overrides the snapshot during staging. Applications needing x86 require it separately. |
+| WebRTC | `MsRdcWebRTCSvc.msi` is bundled; an approved customer file overrides the snapshot during staging. Required for selected supported Linux thin clients or other approved WebRTC endpoints, not because of the cloud. |
+| Optimizer policy templates | `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` are bundled for full optimization profiles; stage them in artifact storage. |
 | AVD Agent and Boot Loader | Stage exact filenames listed in the [transfer inventory](#decide-what-to-transfer) if required; they are used for session hosts, not image build |
 | Office, OneDrive, Teams, FSLogix | Use target-cloud sources and the filenames in [network requirements](#network-requirements); Office content is a separate build-VM dependency |
 
@@ -343,8 +353,8 @@ Validate the endpoint, host components, and connectivity separately; omitting th
 validate Windows App/SlimCore. See [runtime checks](../deployments/imageBuild/README.md#requireteamswebrtc).
 
 Copy selected complete AVD, Office, Edge, or Chrome policy example folders, including bundled
-ADMX, English ADML, and notices. No template download or archive extraction runs on the image VM;
-AVD copies its bundled templates before policy configuration. Windows inbox and installed OneDrive
+ADMX, English ADML, and notices. These example artifacts copy staged templates without downloading
+or extracting their source packages on the image VM. Windows inbox and installed OneDrive
 templates are not bundled. The OneDrive policy artifact uses the installed client's templates;
 Windows Update policy uses inbox definitions. See
 [bundled template layout](artifact-authoring-reference.md#bundled-template-layout) and
@@ -364,6 +374,12 @@ when configured; leave it false on high. `vdiOptimizationProfile` defaults to `N
 skips profile optimization. `vdiOptimizationAirGapped` defaults to `false`; set it true for
 restricted-network settings independently of the profile. See
 [Choose a VDI optimization profile](image-build.md#choose-a-vdi-optimization-profile).
+
+For `NonPersistent` or `Persistent`, stage the bundled native Edge and Office policy packages
+and configure reachable `artifactsContainerUri` with an identity authorized to read blobs. The
+optimizer downloads and extracts them on the build VM. Without a configured container it attempts
+public Microsoft URLs even when the air-gapped switch is enabled. Failures are logged and nonfatal;
+they do not trigger a public retry when storage was selected.
 
 ### Windows updates
 

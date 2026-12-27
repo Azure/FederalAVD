@@ -4,6 +4,7 @@
   "packages": [
     {
       "path": "Configure-AVDSessionHostPolicy/AdminTemplates",
+      "publisher": "Microsoft Corporation",
       "sourceUrl": "https://raw.githubusercontent.com/Azure/RDS-Templates/7b32abff4132451f040b2c55d70c9c150f2989fb/wvd-templates/wvd-grouppolicy-template/AVDGPTemplate.cab",
       "upstreamRevision": "7b32abff4132451f040b2c55d70c9c150f2989fb",
       "acquiredOn": "2026-12-16",
@@ -43,6 +44,7 @@
     },
     {
       "path": "Configure-Office365Policy/AdminTemplates",
+      "publisher": "Microsoft Corporation",
       "sourceUrl": "https://download.microsoft.com/download/cd208613-5ca8-445f-9855-5081666d124e/admintemplates_x64_5568_1000_en-us.exe",
       "upstreamRevision": "5568.1000",
       "acquiredOn": "2026-12-16",
@@ -182,6 +184,7 @@
     },
     {
       "path": "Configure-EdgePolicy/AdminTemplates",
+      "publisher": "Microsoft Corporation",
       "sourceUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/1578dca9-9b6b-4d4f-bb64-c17f812424bd/MicrosoftEdgePolicyTemplates.cab",
       "upstreamRevision": "159.0.4402.78",
       "acquiredOn": "2026-12-21",
@@ -227,10 +230,11 @@
       "sourceSha256": "A233A284DA4591678CAA239356CAADB1E13FBE1B278B14936C3813C95A2C56F5",
       "vendorNoticePaths": [],
       "sourceLength": 19383834,
-      "redistributionApproval": "Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages."
+      "redistributionApproval": "Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages. This historical approval does not itself establish publisher redistribution authorization; applicable rights require review."
     },
     {
       "path": "Configure-ChromePolicy/AdminTemplates",
+      "publisher": "Google LLC",
       "sourceUrl": "https://dl.google.com/dl/edgedl/chrome/policy/policy_templates.zip",
       "upstreamRevision": "159.0.8154.113",
       "acquiredOn": "2026-12-21",
@@ -266,7 +270,7 @@
       "sourceSha256": "B2CBD8B5E057663FE11207549B35233B9A0A60F4020068CC4D9100A35D11ACE5",
       "vendorNoticePaths": [],
       "sourceLength": 123568182,
-      "redistributionApproval": "Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages."
+      "redistributionApproval": "Approved for bundled AVD, Edge, Office, Chrome, VC++ and WebRTC packages. This historical approval does not itself establish publisher redistribution authorization; applicable rights require review."
     }
   ]
 }

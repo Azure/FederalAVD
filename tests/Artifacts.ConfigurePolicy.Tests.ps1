@@ -11,6 +11,7 @@ Describe 'Bundled policy template packages' {
         @($inventory.packages).Count | Should -BeGreaterThan 0
         @($inventory.packages.path | Sort-Object -Unique).Count | Should -Be @($inventory.packages).Count
         foreach ($package in $inventory.packages) {
+            $package.publisher | Should -BeIn @('Microsoft Corporation', 'Google LLC')
             if ($package.path -like '*/AdminTemplates') {
                 $package.repackaged | Should -BeTrue
                 $package.sourceSha256 | Should -Match '^[A-Fa-f0-9]{64}$'

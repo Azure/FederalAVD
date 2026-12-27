@@ -34,11 +34,13 @@ param office365AppsToInstall string[]
 param teamsCloudType string
 param buildTimestamp string
 param updateService string
-param userAssignedIdentityClientId string
+param imageVmIdentityClientId string
+param orchestrationVmIdentityClientId string
 param vdiCustomizations artifactCustomizationType[]
 param wsusServer string
 
 var apiVersion = startsWith(cloud, 'usn') ? '2017-08-01' : '2018-02-01'
+var publicPolicyDownloads = loadJsonContent('../../shared/data/public.downloads.parameters.json')
 
 #disable-next-line BCP329
 var envSuffix = substring(environment().suffixes.storage, 5, length(environment().suffixes.storage) - 5)
@@ -97,7 +99,7 @@ var commonScriptParams = [
   }
   {
     name: 'UserAssignedIdentityClientId'
-    value: userAssignedIdentityClientId
+    value: imageVmIdentityClientId
   }
 ]
 
@@ -108,7 +110,7 @@ var restartVMParameters = [
   }
   {
     name: 'UserAssignedIdentityClientId'
-    value: userAssignedIdentityClientId
+    value: orchestrationVmIdentityClientId
   }
   {
     name: 'VmResourceId'
@@ -185,7 +187,8 @@ module conditionalRestartPreBuild 'conditionalRestart.bicep' = {
     location: location
     logBlobContainerUri: logBlobContainerUri
     orchestrationVmName: orchestrationVmName
-    userAssignedIdentityClientId: userAssignedIdentityClientId
+    imageVmIdentityClientId: imageVmIdentityClientId
+    orchestrationVmIdentityClientId: orchestrationVmIdentityClientId
     buildTimestamp: buildTimestamp
     context: 'PreBuild'
   }
@@ -225,7 +228,7 @@ resource removeAppxPackages 'Microsoft.Compute/virtualMachines/runCommands@2024-
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -255,7 +258,7 @@ resource fslogix 'Microsoft.Compute/virtualMachines/runCommands@2023-07-01' = if
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -293,7 +296,7 @@ resource office 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' = if 
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -339,7 +342,7 @@ resource onedrive 'Microsoft.Compute/virtualMachines/runCommands@2023-07-01' = i
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -378,7 +381,7 @@ resource teams 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' = if (
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -436,7 +439,7 @@ resource removeRunCommandsMicrosoftSoftware 'Microsoft.Compute/virtualMachines/r
       }
       {
         name: 'UserAssignedIdentityClientId'
-        value: userAssignedIdentityClientId
+        value: orchestrationVmIdentityClientId
       }
       {
         name: 'ImageVmName'
@@ -518,7 +521,8 @@ module customizationBatch 'applyCustomizationsBatch.bicep' = [
       resourceGroupName: resourceGroup().name
       resourceManagerUri: environment().resourceManager
       subscriptionId: subscription().subscriptionId
-      userAssignedIdentityClientId: userAssignedIdentityClientId
+      imageVmIdentityClientId: imageVmIdentityClientId
+      orchestrationVmIdentityClientId: orchestrationVmIdentityClientId
       restartVMParameters: restartVMParameters
     }
     dependsOn: [
@@ -555,7 +559,7 @@ resource microsoftUpdates 'Microsoft.Compute/virtualMachines/runCommands@2023-03
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -628,7 +632,8 @@ module conditionalRestartPostUpdates 'conditionalRestart.bicep' = if (installUpd
     location: location
     logBlobContainerUri: logBlobContainerUri
     orchestrationVmName: orchestrationVmName
-    userAssignedIdentityClientId: userAssignedIdentityClientId
+    imageVmIdentityClientId: imageVmIdentityClientId
+    orchestrationVmIdentityClientId: orchestrationVmIdentityClientId
     buildTimestamp: buildTimestamp
     context: 'PostUpdates'
   }
@@ -662,7 +667,8 @@ module vdiCustomizationBatches 'applyCustomizationsBatch.bicep' = [
       resourceGroupName: resourceGroup().name
       resourceManagerUri: environment().resourceManager
       subscriptionId: subscription().subscriptionId
-      userAssignedIdentityClientId: userAssignedIdentityClientId
+      imageVmIdentityClientId: imageVmIdentityClientId
+      orchestrationVmIdentityClientId: orchestrationVmIdentityClientId
       restartVMParameters: restartVMParameters
     }
     dependsOn: [
@@ -706,12 +712,12 @@ resource optimizeImage 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
       : '${logBlobContainerUri}${imageVmName}-Optimize-AVDImage-${buildTimestamp}.log'
-    parameters: [
+    parameters: union(commonScriptParams, [
       {
         name: 'OptimizationProfile'
         value: vdiOptimizationProfile == 'NonPersistent-Full' ? 'NonPersistent' : vdiOptimizationProfile
@@ -720,7 +726,19 @@ resource optimizeImage 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01
         name: 'AirGapped'
         value: string(vdiOptimizationAirGapped)
       }
-    ]
+      {
+        name: 'EdgePolicyUri'
+        value: empty(artifactsContainerUri)
+          ? publicPolicyDownloads.EdgePolicyTemplates.DownloadUrl
+          : '${artifactsContainerUri}/${publicPolicyDownloads.EdgePolicyTemplates.DestinationFileName}'
+      }
+      {
+        name: 'OfficePolicyUri'
+        value: empty(artifactsContainerUri)
+          ? publicPolicyDownloads.OfficePolicyTemplates.DownloadUrl
+          : '${artifactsContainerUri}/${publicPolicyDownloads.OfficePolicyTemplates.DestinationFileName}'
+      }
+    ])
     source: {
       script: loadTextContent('../scripts/Optimize-AVDImage.ps1')
     }
@@ -745,7 +763,7 @@ resource cleanupImage 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01'
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -783,7 +801,7 @@ resource imageManifest 'Microsoft.Compute/virtualMachines/runCommands@2023-07-01
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -810,7 +828,8 @@ module conditionalRestartPostCleanup 'conditionalRestart.bicep' = if (empty(vdiC
     location: location
     logBlobContainerUri: logBlobContainerUri
     orchestrationVmName: orchestrationVmName
-    userAssignedIdentityClientId: userAssignedIdentityClientId
+    imageVmIdentityClientId: imageVmIdentityClientId
+    orchestrationVmIdentityClientId: orchestrationVmIdentityClientId
     buildTimestamp: buildTimestamp
     context: 'PostCleanup'
   }
