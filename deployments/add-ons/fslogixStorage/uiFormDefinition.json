@@ -783,7 +783,29 @@
               "label": "Restrict access to selected groups",
               "defaultValue": false,
               "toolTip": "Standard access lets Authenticated Users create profile folders while Creator Owner isolates each user's contents. Restricting access grants selected groups permission through Azure RBAC for AD DS and Entra Kerberos, or NTFS permissions for Entra Domain Services.",
-              "visible": "[and(or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId'))), or(not(startsWith(steps('storage').storageService, 'AzureFiles')), equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None')))]"
+              "visible": "[and(or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId'))), startsWith(steps('storage').storageService, 'AzureFiles'), equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None'))]"
+            },
+            {
+              "name": "netAppGroupInfo",
+              "type": "Microsoft.Common.TextBlock",
+              "visible": "[equals(steps('storage').storageService, 'AzureNetAppFiles')]",
+              "options": {
+                "text": "Select AD DS security groups synchronized to Microsoft Entra ID for NetApp NTFS permissions. Confirm user and administrator group names resolve to the intended AD DS groups. Standard access allows Authenticated Users to create profile folders; Creator Owner isolates each user's contents."
+              }
+            },
+            {
+              "name": "netAppRestrictUserAccess",
+              "type": "Microsoft.Common.DropDown",
+              "label": "NetApp profile access",
+              "defaultValue": "Restrict to selected groups",
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  { "label": "Restrict to selected groups", "value": true },
+                  { "label": "Standard access (Authenticated Users)", "value": false }
+                ]
+              },
+              "visible": "[equals(steps('storage').storageService, 'AzureNetAppFiles')]"
             },
             {
               "name": "entraKerberosRbacInfo",
@@ -810,10 +832,10 @@
               "name": "userGroupSelector",
               "type": "Microsoft.Common.Selector",
               "label": "Select User Groups",
-              "keyPath": "displayName",
+              "keyPath": "name",
               "descriptionKeyPath": "id",
               "value": "[steps('storage').userGroupPickerBlade.transformed.groups]",
-              "visible": "[and(or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId'))), or(steps('storage').restrictUserAccess, not(equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None'))))]",
+              "visible": "[and(or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId'))), if(equals(steps('storage').storageService, 'AzureNetAppFiles'), equals(steps('storage').netAppRestrictUserAccess, true), or(steps('storage').restrictUserAccess, not(equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None')))))]",
               "barColor": "[if(empty(steps('storage').userGroupPickerBlade), '#FF0000', '#7fba00')]",
               "constraints": {
                 "required": true
@@ -870,7 +892,7 @@
                 "name": "ObjectPickerBlade",
                 "extension": "Microsoft_AAD_IAM",
                 "parameters": {
-                  "queries": 32,
+                  "queries": "[if(equals(steps('storage').storageService, 'AzureNetAppFiles'), 4194304, 32)]",
                   "disablers": 4,
                   "bladeSubtitle": "Pick the groups to assign",
                   "additionalQueriesOnSearch": 0,
@@ -902,7 +924,7 @@
               "name": "adminGroupSelector",
               "type": "Microsoft.Common.Selector",
               "label": "Select Admin Groups",
-              "keyPath": "displayName",
+              "keyPath": "name",
               "descriptionKeyPath": "id",
               "value": "[steps('storage').adminGroupPickerBlade.transformed.groups]",
               "visible": "[steps('storage').configureAdminAccess]",
@@ -2403,7 +2425,7 @@
                       "fslogixProfileShareSizeInGB": "[int(steps('storage').shareSizeInGB)]",
                       "fslogixShardOptions": "[if(and(startsWith(steps('storage').storageService, 'AzureFiles'), or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId')))), if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None')]",
                       "fslogixAdminGroups": "[if(steps('storage').configureAdminAccess, steps('storage').adminGroupPickerBlade.transformed.groups, parse('[]'))]",
-                      "fslogixUserGroups": "[if(and(or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId'))), or(steps('storage').restrictUserAccess, not(equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None')))), steps('storage').userGroupPickerBlade.transformed.groups, parse('[]'))]",
+                      "fslogixUserGroups": "[if(and(or(contains(steps('identity').machineIdentity, 'DomainServices'), not(equals(steps('identity').identitySolution, 'EntraId'))), if(equals(steps('storage').storageService, 'AzureNetAppFiles'), equals(steps('storage').netAppRestrictUserAccess, true), or(steps('storage').restrictUserAccess, not(equals(if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly')), steps('storage').shardOptionsCloudOnly, steps('storage').shardOptions), 'None'))))), steps('storage').userGroupPickerBlade.transformed.groups, parse('[]'))]",
                       "fslogixProfileStorageAccountNamePrefix": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles')), coalesce(steps('tagsAndNaming').naming.storageAccountNamePrefixOverride, ''), '')]",
                       "officeStorageAccountNamePrefix": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, startsWith(steps('storage').storageService, 'AzureFiles'), contains(steps('storage').containerType, 'OfficeContainer')), coalesce(steps('tagsAndNaming').naming.officeStorageAccountNamePrefixOverride, ''), '')]",
                       "storageIndex": "[if(startsWith(steps('storage').storageService, 'AzureFiles'), int(steps('storage').storageIndex), 1)]",

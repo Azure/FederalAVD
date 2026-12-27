@@ -32,6 +32,7 @@ Function Update-ACL {
         [Parameter(Mandatory = $true)]
         [String]$FileShare,
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [Array]$UserGroups
     )
     New-PSDrive -Name 'Z' -PSProvider 'FileSystem' -Root $FileShare -Credential $Credential | Out-Null
@@ -62,7 +63,7 @@ Function Update-ACL {
     }
     $ACE = ([System.Security.AccessControl.FileSystemAccessRule]::new("$CreatorOwner", "Modify", "ContainerInherit,ObjectInherit", "InheritOnly", "Allow"))
     $ACL.SetAccessRule($ACE)
-    $ACL | Set-Acl -Path 'Z:' | Out-Null
+    Set-Acl -Path 'Z:' -AclObject $ACL | Out-Null
     Start-Sleep -Seconds 5 | Out-Null
     $ACL = Get-Acl -Path 'Z:'
     Remove-PSDrive -Name 'Z' -PSProvider 'FileSystem' -Force | Out-Null
