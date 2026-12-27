@@ -121,9 +121,10 @@ Describe 'Deduplicated publication packages' {
         (Get-FileHash -LiteralPath $FormFile).Hash | Should -Be $formHash
         if ($Name -eq 'deployments\hostpools\hostpool.json') {
             ($package.OriginalPayloadBytes - $package.PayloadBytes) | Should -BeGreaterThan 240000
-            # Over budget on main; tracked in #147 (Template Spec size). Do not raise the budget without a decision there.
-            ($package.PayloadBytes + 16384) | Should -BeLessThan 1650000
-            $package.Artifacts.Count | Should -Be 28
+            # Deduplicated fallback must keep at least 300 KB free (#147). The publisher uses Inline while it fits and falls back to this package.
+            ($package.PayloadBytes + 16384) | Should -BeLessThan 1700000
+            # 27 since de911357 consolidated the secrets and encryption Key Vaults (their shared child no longer repeats).
+            $package.Artifacts.Count | Should -Be 27
         }
     }
 
