@@ -247,14 +247,14 @@ param deployFSLogixBackupVault bool = false
 ])
 param backupVaultScope string = 'Shared'
 
-@description('Optional. New Backup vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged.')
+@description('Optional. New Recovery Services vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged.')
 @allowed(['Public', 'Private', 'Custom'])
 param backupConnectivity string = 'Private'
 
-@description('Optional. Deploy a new Backup vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access.')
+@description('Optional. Deploy a new Recovery Services vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access.')
 param backupPrivateEndpoint bool = backupConnectivity != 'Public'
 
-@description('Optional. New Backup vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported.')
+@description('Optional. New Recovery Services vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported.')
 param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupConnectivity == 'Public' ? 'Enabled' : 'Disabled'
 
 @description('Optional. Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created.')

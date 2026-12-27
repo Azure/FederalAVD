@@ -242,16 +242,16 @@ Describe 'ImageBuild script regression checks' {
             }
         }
 
-        $optimizerReadme = Get-Content -LiteralPath $optimizerReadmePath -Raw
-        foreach ($expectedText in @('Cadence', 'Daily (`1`)', 'Monthly (`30`)', 'defragsvc', 'physical size of the VHDX')) {
-            if (-not $optimizerReadme.Contains($expectedText)) {
-                throw "The optimizer README is missing required guidance: $expectedText"
+        $vdiOptimizationGuide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\vdi-optimization.md') -Raw
+        foreach ($expectedText in @('Storage cleanup', 'daily cadence', 'monthly cadence', 'defragsvc', 'Recycle Bin threshold')) {
+            if (-not $vdiOptimizationGuide.Contains($expectedText)) {
+                throw "The VDI optimization guide is missing required guidance: $expectedText"
             }
         }
 
         $imageBuildReadme = Get-Content -LiteralPath $imageBuildReadmePath -Raw
-        if (-not $imageBuildReadme.Contains('Sets Optimize Drives (`defragsvc`) to Manual')) {
-            throw 'The imageBuild README does not document the Optimize Drives Manual startup type.'
+        if (-not $vdiOptimizationGuide.Contains('`defragsvc` to Manual')) {
+            throw 'The VDI optimization guide does not document the Optimize Drives Manual startup type.'
         }
         if ($imageBuildReadme.Contains('Disables Superfetch/SysMain, Optimize Drives')) {
             throw 'The imageBuild README still claims that Optimize Drives is disabled.'

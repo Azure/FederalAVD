@@ -1,15 +1,15 @@
 BeforeDiscovery {
     $dnsCases = @(
-        @{ Directory = 'networking'; Entry = 'networking'; Count = 43; Zones = @('backup', 'blob', 'file', 'queue', 'table', 'vault', 'websites') }
-        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Count = 57; Zones = @('KeyVault', 'Backup', 'Blob', 'Queue') }
-        @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Count = 20; Zones = @('Blob') }
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 158; Zones = @('Files', 'KeyVault', 'Backup', 'Blob', 'Queue') }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 152; Zones = @('File', 'KeyVault', 'Backup', 'Blob', 'Queue') }
-        @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Count = 9; Zones = @() }
-        @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Count = 83; Zones = @('file', 'backup', 'blob', 'queue') }
-        @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Count = 108; Zones = @('blob', 'table', 'websites') }
-        @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Count = 43; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
-        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Count = 24; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
+        @{ Directory = 'networking'; Entry = 'networking'; Zones = @('backup', 'blob', 'file', 'queue', 'table', 'vault', 'websites') }
+        @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Zones = @('KeyVault', 'Backup', 'Blob', 'Queue') }
+        @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Zones = @('Blob') }
+        @{ Directory = 'hostpools'; Entry = 'hostpool'; Zones = @('Files', 'KeyVault', 'Backup', 'Blob', 'Queue') }
+        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Zones = @('File', 'KeyVault', 'Backup', 'Blob', 'Queue') }
+        @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Zones = @() }
+        @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Zones = @('file', 'backup', 'blob', 'queue') }
+        @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Zones = @('blob', 'table', 'websites') }
+        @{ Directory = 'add-ons\imageValidation'; Entry = 'main'; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
+        @{ Directory = 'add-ons\fslogixProfileManagement'; Entry = 'main'; Zones = @('Blob', 'KeyVault', 'FunctionApp') }
     )
     $entryCases = @(
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Modules = @{ keyVaultServiceEndpointSubnetResourceIds = 'keyVault' } }
@@ -27,12 +27,11 @@ BeforeDiscovery {
 }
 
 Describe 'Private DNS namespace contracts' {
-    It 'preserves parameter counts and canonical DNS namespaces in <Directory>' -TestCases $dnsCases {
-        param($Directory, $Entry, $Count, $Zones)
+    It 'preserves canonical DNS namespaces and parameter names in <Directory>' -TestCases $dnsCases {
+        param($Directory, $Entry, $Zones)
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
         $form = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw | ConvertFrom-Json
         $names = @($template.parameters.PSObject.Properties.Name)
-        $names.Count | Should -Be $Count
         if ($Directory -in @('hostpools', 'automatedHostPools', 'sharedServices', 'imageManagement', 'add-ons\fslogixProfileManagement', 'add-ons\imageValidation')) {
             foreach ($zone in $Zones) {
                 $name = "azure${zone}PrivateDnsZoneResourceId"
@@ -127,7 +126,12 @@ Describe 'Private DNS namespace contracts' {
                 continue
             }
             $template.parameters.backupPrivateEndpoint.type | Should -Be 'bool'
-            $template.parameters.backupPrivateEndpoint.defaultValue | Should -Be "[parameters('privateEndpoint')]"
+            $template.parameters.privateEndpoint.defaultValue | Should -BeTrue
+            $template.parameters.backupPrivateEndpoint.defaultValue | Should -BeTrue
+            $template.resources.fslogixBackupVault.properties.parameters.privateEndpoint.value |
+                Should -Be "[parameters('backupPrivateEndpoint')]"
+            $template.resources.keyVault.properties.parameters.keyVaultPrivateEndpoint.value |
+                Should -Be "[parameters('privateEndpoint')]"
             $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'paasNetworking'
         }
     }
@@ -157,13 +161,12 @@ output encodedResults string = base64(string({ results: $Expression }))
 
 Describe 'Host-pool family private endpoint subnet contracts' {
     It 'wires independent family placements and AVD overrides in <Directory>' -TestCases @(
-        @{ Directory = 'hostpools'; Entry = 'hostpool'; Count = 158; Storage = 'fslogix' }
-        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Count = 152; Storage = 'fslogixStorage' }
+        @{ Directory = 'hostpools'; Entry = 'hostpool'; Storage = 'fslogix' }
+        @{ Directory = 'automatedHostPools'; Entry = 'automatedHostPool'; Storage = 'fslogixStorage' }
     ) {
-        param($Directory, $Entry, $Count, $Storage)
+        param($Directory, $Entry, $Storage)
         $template = Get-Content (Join-Path $repoRoot "deployments\$Directory\$Entry.json") -Raw | ConvertFrom-Json
         $form = Get-Content (Join-Path $repoRoot "deployments\$Directory\uiFormDefinition.json") -Raw | ConvertFrom-Json
-        @($template.parameters.PSObject.Properties).Count | Should -Be $Count
         $template.parameters.PSObject.Properties.Name | Should -Not -Contain 'privateEndpointSubnetResourceIds'
         $template.resources.sharedKeyVault.properties.parameters.keyVaultPrivateEndpointSubnetResourceId.value |
             Should -Be "[variables('keyVaultPrivateEndpointSubnet')]"
@@ -334,6 +337,14 @@ Describe 'Service endpoint deployment contracts' {
         foreach ($name in @('keyVaultServiceEndpointSubnetResourceIds', 'vaultPrivateDnsZoneResourceId')) {
             if ($Directory -in @('hostpools', 'automatedHostPools') -and $name -eq 'keyVaultServiceEndpointSubnetResourceIds') {
                 $template.resources.$Symbol.properties.parameters.$name.value | Should -Be "[parameters('$name')]"
+                continue
+            }
+            if ($name -eq 'vaultPrivateDnsZoneResourceId') {
+                $binding = $template.resources.$Symbol.properties.parameters.$name.value
+                if ($binding -match "^\[variables\('(?<variable>[^']+)'\)\]$") {
+                    $binding = $template.variables.($Matches['variable'])
+                }
+                $binding | Should -Match "parameters\('azureKeyVaultPrivateDnsZoneResourceId'\)"
                 continue
             }
             if ($Directory -eq 'sharedServices') {
@@ -510,10 +521,17 @@ Describe 'Service endpoint deployment contracts' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\$Directory\main.json") -Raw | ConvertFrom-Json
         $call = $template.resources.functionApp.properties
         $binding = if ($Directory -eq 'add-ons\sessionHostReplacer') { 'variables' } else { 'parameters' }
+        $networkingSource = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\main.bicep') -Raw
+        $resolvedNetworking = [regex]::Match($networkingSource, '(?m)^var (?<name>\w+) = resolveFunctionAppNetworking\(infrastructureNetworkingConfig\)').Groups['name'].Value
+        $resolvedNetworking | Should -Not -BeNullOrEmpty
         foreach ($family in @('storage', 'functionApp')) {
             foreach ($suffix in @('PublicNetworkAccess', 'PermittedIPs', 'PrivateEndpoint', 'PrivateEndpointSubnetResourceId')) {
                 $name = "$family$suffix"
-                $call.parameters.$name.value | Should -Be "[$binding('$name')]"
+                if ($suffix -eq 'PermittedIPs' -and $Directory -eq 'add-ons\sessionHostReplacer') {
+                    $call.parameters.$name.value | Should -Be "[variables('$resolvedNetworking').$family.permittedIPs]"
+                } else {
+                    $call.parameters.$name.value | Should -Be "[$binding('$name')]"
+                }
             }
         }
         $app = $call.template

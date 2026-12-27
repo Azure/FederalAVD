@@ -3,7 +3,7 @@ BeforeDiscovery {
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Step = 'operations'; Services = @('keyVault') }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Step = 'storageAccounts'; Services = @('storage') }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Step = 'zeroTrust'; Services = @('storage') }
-        @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'infrastructure'; Services = @('storage', 'functionApp') }
+        @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'networking'; Services = @('storage', 'functionApp') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
     $matrixCases = @(0..31 | ForEach-Object {
@@ -25,7 +25,7 @@ BeforeAll {
         @{ Directory = 'sharedServices'; Entry = 'sharedServices'; Step = 'operations'; Services = @('keyVault') }
         @{ Directory = 'imageManagement'; Entry = 'imageManagement'; Step = 'storageAccounts'; Services = @('storage') }
         @{ Directory = 'add-ons\fslogixStorage'; Entry = 'main'; Step = 'zeroTrust'; Services = @('storage') }
-        @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'infrastructure'; Services = @('storage', 'functionApp') }
+        @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'networking'; Services = @('storage', 'functionApp') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
     $matrixCases = @(0..31 | ForEach-Object {
@@ -53,23 +53,29 @@ Describe 'Service-family public-access Portal contracts' {
             $stepControl.elements.name | Should -Not -Contain 'serviceEndpointVirtualNetworksApi'
         } elseif ($Directory -eq 'add-ons\sessionHostReplacer') {
             $stepControl.elements.name | Should -Not -Contain 'paasConnectivity'
-            $app = $stepControl.elements | Where-Object name -eq functionAppAccess
+            $publicAccess = $stepControl.elements | Where-Object name -eq enablePublicAccess
+            $vnetIntegration = $stepControl.elements | Where-Object name -eq enableVnetIntegration
             $inbound = $stepControl.elements | Where-Object name -eq inboundAccess
-            $outbound = $stepControl.elements | Where-Object name -eq outboundAccess
-            ($app.elements | Where-Object name -eq enablePublicAccess).defaultValue | Should -Be 'Off'
-            ($inbound.elements | Where-Object name -eq enablePrivateEndpoint).defaultValue | Should -Be 'On'
-            ($outbound.elements | Where-Object name -eq enableVnetIntegration).defaultValue | Should -Be 'On'
+            $publicAccess.defaultValue | Should -BeFalse
+            $vnetIntegration.defaultValue | Should -BeTrue
+            ($inbound.elements | Where-Object name -eq enablePrivateEndpoint).defaultValue | Should -BeTrue
             $storage = $stepControl.elements | Where-Object name -eq storageServiceEndpointAccess
             $scenario = $storage.elements | Where-Object name -eq scenario
             $scenario.type | Should -Be 'Microsoft.Common.DropDown'
             foreach ($enabled in @($true, $false)) {
                 $fixture = @{}
-                Set-CuiValue $fixture "steps('$Step').outboundAccess.enableVnetIntegration" $enabled
+                Set-CuiValue $fixture "steps('$Step').enableVnetIntegration" $enabled
                 Invoke-CuiExpression $scenario.defaultValue $fixture |
                     Should -Be $(if ($enabled) { 'Private - private endpoints' } else { 'Public - all networks' })
                 $choices = Invoke-CuiExpression $scenario.constraints.allowedValues $fixture
                 ($choices.value -join ',') | Should -Be $(if ($enabled) { 'Public,Restricted,Private' } else { 'Public' })
             }
+            $fixture = @{}
+            Set-CuiValue $fixture "steps('$Step').enableVnetIntegration" $true
+            Set-CuiValue $fixture "steps('$Step').enablePublicAccess" $false
+            Set-CuiValue $fixture "steps('$Step').inboundAccess.enablePrivateEndpoint" $true
+            $networking = Invoke-CuiExpression $form.view.outputs.parameters.infrastructureNetworkingConfig $fixture
+            $networking.functionApp.publicNetworkAccess | Should -Be 'Disabled'
         } else {
             $sectionName = switch ($Directory) {
                 sharedServices { 'permittedIPsSection' }
@@ -79,13 +85,9 @@ Describe 'Service-family public-access Portal contracts' {
             $section = $stepControl.elements | Where-Object name -eq $sectionName
             $scenario = $section.elements | Where-Object name -eq scenario
             $scenario.defaultValue | Should -Be 'Private connectivity'
-            $scenario.constraints.allowedValues.value | Should -Be @('Private', 'Restricted', 'Public')
-            foreach ($service in $Services) {
-                $controls = @($section.elements) + @($stepControl.elements.elements)
-                $controls.name | Should -Not -Contain "${service}PublicNetworkAccess"
-                $controls.name | Should -Not -Contain "${service}PrivateEndpoint"
-                $controls.name | Should -Not -Contain "${service}PermittedIPs"
-            }
+            $scenario.constraints.allowedValues.value | Should -Be @('Private', 'Restricted', 'Public', 'Custom')
+            $advancedModeName = if ($Directory -eq 'add-ons\fslogixStorage') { 'storagePublicNetworkAccess' } else { 'paasPublicNetworkAccess' }
+            ($section.elements | Where-Object name -eq $advancedModeName) | Should -Not -BeNullOrEmpty
             if ($Directory -eq 'sharedServices') {
                 $template.parameters.privateEndpoint.defaultValue | Should -BeTrue
                 $template.parameters.keyVaultPublicNetworkAccess.defaultValue | Should -Be 'Disabled'

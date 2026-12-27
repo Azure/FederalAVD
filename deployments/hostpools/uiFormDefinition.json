@@ -4413,7 +4413,7 @@
                       },
                       {
                         "label": "Public endpoint with service endpoints",
-                        "description": "Restrict new Storage and Key Vault resources to selected networks. Backup vault public access remains unrestricted.",
+                        "description": "Restrict new Storage and Key Vault resources to selected networks. Recovery Services vault public access remains unrestricted.",
                         "value": "Restricted"
                       },
                       {
@@ -4507,7 +4507,7 @@
                   "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), steps('operationsAndMonitoring').backup.recoveryServices, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault), or(equals(steps('controlPlane').hostPool.type, 'Personal'), and(equals(steps('userProfiles').profileSolution, 'FSLogix'), equals(steps('userProfiles').deployStorage, true), equals(steps('userProfiles').storageService, 'AzureFiles'))))]",
                   "options": {
                     "style": "Warning",
-                    "text": "The new Recovery Services vault permits unrestricted public network access. Backup vaults do not support subnet or IP allowlists; authentication and authorization still apply."
+                    "text": "The new Recovery Services vault permits unrestricted public network access. Recovery Services vaults do not support subnet or IP allowlists; authentication and authorization still apply."
                   }
                 },
                 {

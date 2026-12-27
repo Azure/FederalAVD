@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "1957664140644613137"
+      "templateHash": "9472085286963367115"
     }
   },
   "definitions": {
@@ -2215,14 +2215,14 @@
         "Custom"
       ],
       "metadata": {
-        "description": "Optional. New Backup vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged."
+        "description": "Optional. New Recovery Services vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged."
       }
     },
     "backupPrivateEndpoint": {
       "type": "bool",
       "defaultValue": "[not(equals(parameters('backupConnectivity'), 'Public'))]",
       "metadata": {
-        "description": "Optional. Deploy a new Backup vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access."
+        "description": "Optional. Deploy a new Recovery Services vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access."
       }
     },
     "backupPublicNetworkAccess": {
@@ -2233,7 +2233,7 @@
       ],
       "defaultValue": "[if(equals(parameters('backupConnectivity'), 'Public'), 'Enabled', 'Disabled')]",
       "metadata": {
-        "description": "Optional. New Backup vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported."
+        "description": "Optional. New Recovery Services vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported."
       }
     },
     "backupPrivateDnsZoneIntegration": {

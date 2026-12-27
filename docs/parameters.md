@@ -426,7 +426,7 @@ feeds. Supply the applicable AVD endpoint subnet/DNS inputs, or explicitly set
 `avdPrivateLinkPrivateRoutes: None` to retain public routes. Selected private routes default to
 Disabled public access; explicit public-access overrides remain supported. Adopted feeds retain
 their owner-controlled networking unless feed management is selected.
-New FSLogix add-on Backup vaults now default to private connectivity; supply subnet/DNS inputs
+New FSLogix add-on Recovery Services vaults now default to private connectivity; supply subnet/DNS inputs
 or explicitly select `backupConnectivity: Public` for the previous public behavior.
 
 The established flat subnet and DNS names are retained. Remove experimental `paasNetworking`,

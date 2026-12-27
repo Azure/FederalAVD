@@ -28,27 +28,28 @@ Describe 'Lifecycle canonical FSLogix inputs' {
         New-Item -ItemType Directory -Path $directory -ErrorAction Stop | Out-Null
         $source = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\main.bicep') -Raw
         $validation = [regex]::Match($source, '(?ms)^var validatedOfficeStorageAccounts = .*?(?=^// Use the same consumer contract)')
+        $cloudCacheValidation = [regex]::Match($source, '(?ms)^var cloudCacheShardingIsValid = .*?(?=^var validatedOfficeStorageAccounts)')
         $configuration = [regex]::Match($source, '(?ms)^var fslogixParameters = .*?(?=^// Session Host Parameters)')
         $eligibility = [regex]::Match($source, '(?m)^var objectSpecificSettingsAreValid = [^\r\n]+')
-        if (-not $validation.Success -or -not $configuration.Success -or -not $eligibility.Success) { throw 'Production FSLogix forwarding not found' }
+        if (-not $validation.Success -or -not $cloudCacheValidation.Success -or -not $configuration.Success -or -not $eligibility.Success) { throw 'Production FSLogix forwarding not found' }
         $module = Join-Path $repoRoot 'deployments\shared\modules\orchestration\fslogix\fslogix.bicep'
         $relativeModule = [Uri]::UnescapeDataString(([Uri]("$directory\")).MakeRelativeUri([Uri]$module).ToString())
         $fixture = Join-Path $directory 'forwarding.bicep'
         $lines = @(
             "targetScope = 'local'"
-            "import { validateOfficeStorageAccounts, validateObjectSpecificSettings } from '$relativeModule'"
+            "import { validateCloudCacheSharding, validateOfficeStorageAccounts, validateObjectSpecificSettings } from '$relativeModule'"
         )
         $lines += [regex]::Matches($source, '(?m)^param fslogix\w+ [^\r\n]+') | ForEach-Object Value
         $lines += [regex]::Match($source, '(?m)^param identitySolution [^\r\n]+').Value
-        $lines += $eligibility.Value, $validation.Value, $configuration.Value
+        $lines += $eligibility.Value, $cloudCacheValidation.Value, $validation.Value, $configuration.Value
         $lines += 'output encodedResults string = base64(string({ resolved: fslogixParameters }))'
         $cases = @(
             @{ enabled = $false; type = 'ProfileContainer'; local = @(); office = @(); remote = @(); remoteOffice = @(); service = 'AzureFiles' }
             @{ enabled = $true; type = 'ProfileContainer'; local = @(); office = @(); remote = @(); remoteOffice = @(); service = 'AzureFiles' }
             @{ enabled = $true; type = 'ProfileContainer'; local = @('pc02', 'pc01'); office = @(); remote = @(); remoteOffice = @(); service = 'AzureFiles' }
             @{ enabled = $true; type = 'ProfileOfficeContainer'; local = @('pc02', 'pc01'); office = @('oc02', 'oc01'); remote = @(); remoteOffice = @(); service = 'AzureFiles' }
-            @{ enabled = $true; type = 'CloudCacheProfileContainer'; local = @('pc02', 'pc01'); office = @(); remote = @('remote-pc02', 'remote-pc01'); remoteOffice = @(); service = 'AzureFiles' }
-            @{ enabled = $true; type = 'CloudCacheProfileOfficeContainer'; local = @('pc02', 'pc01'); office = @('oc02', 'oc01'); remote = @('remote-pc02', 'remote-pc01'); remoteOffice = @('remote-oc02', 'remote-oc01'); service = 'AzureFiles' }
+            @{ enabled = $true; type = 'CloudCacheProfileContainer'; local = @('pc01'); office = @(); remote = @('remote-pc01'); remoteOffice = @(); service = 'AzureFiles' }
+            @{ enabled = $true; type = 'CloudCacheProfileOfficeContainer'; local = @('pc01'); office = @('oc01'); remote = @('remote-pc01'); remoteOffice = @('remote-oc01'); service = 'AzureFiles' }
             @{ enabled = $true; type = 'CloudCacheProfileOfficeContainer'; local = @(); office = @(); remote = @(); remoteOffice = @(); service = 'AzureNetAppFiles' }
         )
         foreach ($case in $cases) {
