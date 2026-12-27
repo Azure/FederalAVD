@@ -122,7 +122,7 @@ Describe 'Targeted Form View rules' {
                         }
                     }
 
-                    # Form skill: InfoBox style; Success is maintainer-confirmed.
+                    # Form skill: Success is Portal-confirmed for best practices and tips.
                     if ($type -eq 'Microsoft.Common.InfoBox' -and (-not $control.options -or $control.options.style -cnotin @('Info', 'Warning', 'Error', 'None', 'Success'))) {
                         Add-Finding 'h' "$path/options/style" 'InfoBox needs a supported style'
                     }

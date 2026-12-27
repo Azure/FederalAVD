@@ -203,7 +203,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "text": "Best Practices\n\nSchedule replacements during off-peak hours (typically overnight or early morning, e.g., 12 AM - 6 AM) when Azure Virtual Desktop Scaling Plans have already powered off most VMs for cost savings. The Session Host Replacer prioritizes powered-off VMs for replacement, resulting in zero user impact and optimal cost efficiency.",
-                "style": "Info"
+                "style": "Success"
               }
             },
             {
@@ -396,7 +396,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "text": "Best Practices\n\nIf managing multiple host pools, stagger the execution time by setting different start minutes for each deployment to prevent simultaneous runs and avoid API throttling. The function executes twice per hour: at the start minute and 30 minutes later (e.g., :15 and :45 if start minute is 15).",
-                "style": "Info"
+                "style": "Success"
               }
             },
             {
@@ -570,7 +570,7 @@
               "visible": "[equals(steps('replacerConfig').replacementMode, 'SideBySide')]",
               "options": {
                 "text": "Automatic Capacity Buffer\n\nSide-by-Side mode automatically allows your pool to grow up to 2x the target count during replacements.\n\nExample: 100 target VMs -> up to 200 total VMs temporarily (100 old + 100 new).\n\nEnsure you have sufficient vCPU quota and subnet IP address space for double your target capacity. The pool returns to target size after old hosts are deleted.",
-                "style": "Info"
+                "style": "Success"
               }
             },
             {

@@ -52,6 +52,16 @@ Describe 'SHR mandatory two-timer deployment contract' {
         ($step.elements | Where-Object name -eq 'enableQueueContinuation') | Should -BeNullOrEmpty
     }
 
+    It 'uses Success for best-practice and capacity-buffer guidance' {
+        $step = $form.view.properties.steps | Where-Object name -eq 'replacerConfig'
+        foreach ($name in @('bestPracticesInfoBox1', 'bestPracticesInfoBox2', 'sideBySideBufferInfoBox')) {
+            $control = @($step.elements | Where-Object name -eq $name)
+            $control.Count | Should -Be 1
+            $control[0].type | Should -Be 'Microsoft.Common.InfoBox'
+            $control[0].options.style | Should -BeExactly 'Success'
+        }
+    }
+
     It 'keeps the affected schedule and network explanations literal and removes queue DNS selection' {
         $step = $form.view.properties.steps | Where-Object name -eq 'replacerConfig'
         $schedule = $step.elements | Where-Object name -eq 'scheduleInfoBox'
