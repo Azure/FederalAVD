@@ -42,7 +42,7 @@ Describe 'Explicit standard host-pool locations' {
             $template.resources.$module.properties.parameters.location.value | Should -Be "[parameters('virtualMachinesLocation')]"
         }
         $template.resources.hostsResourceGroup.properties.parameters.location |
-            Should -Be "[if(variables('deploymentVmDomainJoinIsValid'), createObject('value', parameters('virtualMachinesLocation')), createObject('value', parameters('virtualMachinesLocation')))]"
+            Should -Be "[if(and(variables('sessionHostLoginRoleConfigurationIsValid'), variables('deploymentVmDomainJoinIsValid')), createObject('value', parameters('virtualMachinesLocation')), createObject('value', parameters('virtualMachinesLocation')))]"
         $template.resources.controlPlane.properties.parameters.virtualMachinesRegion.value | Should -Be "[parameters('virtualMachinesLocation')]"
     }
 

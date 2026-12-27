@@ -145,7 +145,11 @@ param backupPrivateDnsZoneIntegration = false
 "@)
             $result = @(& az bicep build-params --file $fixture --stdout 2>&1)
             if ($LASTEXITCODE) { throw "Advanced parameters failed: $Folder/$($case.Name)`n$($result -join "`n")" }
-            $parameters = (($result -join "`n" | ConvertFrom-Json).parametersJson | ConvertFrom-Json -AsHashtable).parameters
+            foreach ($diagnostic in @($result | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] -and -not [string]::IsNullOrWhiteSpace("$_") })) {
+                Write-Warning $diagnostic.ToString()
+            }
+            $json = @($result | Where-Object { $_ -is [string] }) -join "`n"
+            $parameters = (($json | ConvertFrom-Json).parametersJson | ConvertFrom-Json -AsHashtable).parameters
             $parameters.ContainsKey('paasPublicNetworkAccess') | Should -BeFalse
             $parameters.storagePublicNetworkAccess.value | Should -Be 'EnabledWithRestrictions'
             $parameters.keyVaultPublicNetworkAccess.value | Should -Be $case.VaultMode
