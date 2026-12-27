@@ -70,9 +70,11 @@ Installs Windows or Microsoft updates before image capture.
 
 ### [Optimize-AVDImage.ps1](Optimize-AVDImage.ps1)
 
-Applies profile-aware VDI optimizations without an LGPO.exe or internet dependency. The script
-writes ADMX-backed settings directly to Registry.pol, configures the default user profile, and
-optimizes services, tasks, autologgers, network settings, and optional Windows features.
+Applies profile-aware VDI settings without LGPO.exe or a third-party optimizer. ADMX-backed policy
+values are committed to Registry.pol; other tuning values are written directly to the registry.
+The NonPersistent profile may retrieve Edge and Office ADMX templates from Microsoft when missing;
+failures are nonfatal. See the [VDI optimization guide](../../../docs/vdi-optimization.md) for the
+profile matrix, settings, run/skip steps, and verification.
 
 - **Parameters:** `OptimizationProfile`, `AirGapped`
 - **Output:** `C:\Windows\Logs\Optimize-AVDImage.log`
@@ -99,71 +101,21 @@ That choice is deliberate, not an oversight:
   self-contained in this repo — no download of a third-party tool is required, which matters for
   air-gapped/Secret/Top Secret builds where GitHub isn't reachable, and for supply-chain review of
   what actually runs against the image.
-- **Settings are written as local Group Policy (Registry.pol), not ad-hoc registry edits.** This
-  ensures `HKEY_CURRENT_USER` policy settings apply to every user profile that logs on (not just
-  whichever account happened to be active at build time), and it makes every applied setting
-  reviewable the same way a domain GPO is — via `gpresult /h` or `rsop.msc` on the resulting
-  session host — instead of only being discoverable by manually diffing registry keys.
+- **Policy-path values are written to `Registry.pol`; other tuning values use direct registry
+  writes.** Machine and default-user policy are committed to separate files, with a direct-registry
+  fallback if a policy-file write fails. Inspect policy results with `gpresult /h` or `rsop.msc` on
+  a resulting session host; these tools do not verify non-policy tuning values.
 
-Simplicity, validation against the PG's own documented settings, and elimination of an external
-runtime dependency were the priorities here, ahead of feature parity with everything VDOT exposes.
+Simplicity, validation against the PG's own documented settings, and elimination of a third-party
+optimizer dependency were the priorities here, ahead of feature parity with everything VDOT exposes.
 Deliberate deviations from the referenced article itself (where this script's settings differ from
 the article's literal recommendations) are documented separately below.
 
-#### Optimization Profiles
+#### Profiles, Air-Gapped Mode, and Storage Sense
 
-| Value | Behavior |
-| --- | --- |
-| `None` | Skips profile optimization. `vdiOptimizationAirGapped` settings apply separately when enabled. |
-| `NonPersistent` | Applies full-profile and nonpersistent settings. |
-| `Persistent` | Full VDI tuning; leaves software update channels and Windows Update tasks intact for in-place servicing. |
-
-See [Choose a VDI optimization profile](../../../docs/image-build.md#choose-a-vdi-optimization-profile)
-for lifecycle and update-channel guidance.
-
-#### Air-Gapped Mode
-
-`AirGapped` disables components that otherwise make unsuccessful calls to Microsoft cloud services,
-including SmartScreen cloud lookups, online font providers, Teredo, WER uploads, Defender cloud
-protection, OneSettings, settings sync, activity-history uploads, widgets, cross-device features,
-web Search results, Search highlights, cloud-optimized content, consumer-account content, telemetry, feedback,
-online tips, device metadata, maps, messaging, speech-model updates, storage-health model updates,
-cloud notifications, and Delivery Optimization cloud coordination. User-scope Spotlight and
-tailored-content restrictions are written to local User Group Policy. It applies independently of
-the selected optimization profile and does not set the power plan. These settings are a
-targeted subset of Microsoft's
-[Manage connections from Windows operating system components to Microsoft services](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services)
-guidance, not the complete Windows Restricted Traffic Limited Functionality Baseline.
-
-Network Connection Status Indicator (NCSI) configuration is intentionally left unchanged. In
-particular, the script does not disable passive polling because doing so can break Windows network
-awareness APIs. Use network-layer egress controls when the environment must block all outbound
-access; `AirGapped` reduces unnecessary operating-system calls but is not an outbound firewall.
-
-#### Storage Sense, Files On-Demand, and FSLogix
-
-Full optimization profiles intentionally enable Storage Sense even though the Microsoft VDI article
-generally recommends disabling it on Windows Enterprise multi-session.
-
-| Policy | `NonPersistent` | `Persistent` | Effect |
-| --- | --- | --- | --- |
-| Allow Storage Sense | Enabled | Enabled | Enables automatic user-content cleanup. |
-| Cadence | Daily (`1`) | Monthly (`30`) | Runs cleanup more often on pooled hosts. |
-| Temporary files | Enabled | Enabled | Removes eligible temporary files that aren't in use. |
-| Recycle Bin | 30 days | 30 days | Permanently removes older Recycle Bin content. |
-| Downloads | Never (`0`) | Never (`0`) | Doesn't delete content from Downloads. |
-| Cloud dehydration | 30 days | 30 days | Returns eligible unopened cloud-backed files to online-only state. |
-
-When the OneDrive sync root is under `%UserProfile%`, placeholders, metadata, cache, and hydrated
-content occupy FSLogix container space. Files On-Demand limits hydration and Storage Sense creates
-reclaimable free space by dehydrating eligible content. Neither action shrinks the physical VHDX.
-FSLogix can reclaim that space and reduce the physical size of the VHDX during sign-out compaction
-when its thresholds are met.
-
-The script therefore sets Optimize Drives (`defragsvc`) to Manual on nonpersistent profiles rather
-than disabling it. Scheduled OS-disk defragmentation remains disabled, while FSLogix can use the
-service to determine the minimum supported VHDX size. Compaction also requires a dynamically
-expanding container.
+Profile and air-gapped behavior, Storage Sense values, CDP and cross-device settings, and the limits
+of restricted-network mode are documented in the [VDI optimization guide](../../../docs/vdi-optimization.md).
+Air-gapped mode reduces selected operating-system calls; it does not block outbound traffic.
 
 #### Deliberate Deviations from Microsoft VDI Guidance
 
