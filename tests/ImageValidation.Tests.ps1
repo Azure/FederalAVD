@@ -135,7 +135,7 @@ Describe 'Image validation infrastructure' {
         $parseErrors.Count | Should -Be 0
     }
 
-    It 'forwards artifact customizations and enables them only with an artifact identity (Owner review: Jason Masten, see #166)' -Skip {
+    It 'forwards artifact customizations and enables them only with an artifact identity' {
         $app.functionAppAppSettings.value | Should -Match "string\(parameters\('virtualMachineCustomizations'\)\)"
         $customizationType = ($template.parameters.virtualMachineCustomizations.items.'$ref' -split '/')[-1]
         $properties = $template.definitions.$customizationType.properties
@@ -145,6 +145,7 @@ Describe 'Image validation infrastructure' {
         $vmTemplate.resources.customizations.properties.parameters.customizations.value |
             Should -Be "[parameters('vmCustomizations')]"
         ($vmTemplate.resources.customizations.dependsOn -contains 'virtualMachine') | Should -Be $true
+        ($vmTemplate.resources.customizations.dependsOn -contains 'extension_GuestAttestation') | Should -Be $true
         $vmTemplate.resources.extension_GuestAttestation.condition |
             Should -Be "[and(not(equals(parameters('securityType'), 'Standard')), variables('integrityMonitoringValidation'))]"
     }

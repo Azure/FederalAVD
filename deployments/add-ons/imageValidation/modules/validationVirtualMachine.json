@@ -5,8 +5,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.49.2.45890",
-      "templateHash": "7947615969563961755"
+      "version": "0.50.24.23643",
+      "templateHash": "31438119958836259"
     }
   },
   "definitions": {
@@ -271,8 +271,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "13534597006655877579"
+              "version": "0.50.24.23643",
+              "templateHash": "10920373180602878667"
             },
             "name": "Windows virtual machine",
             "description": "Deploys a Windows VM, private NIC, OS disk, and optional extensions."
@@ -802,8 +802,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "9250201168598392427"
+              "version": "0.50.24.23643",
+              "templateHash": "5390607695118715938"
             },
             "name": "Windows guest attestation extension",
             "description": "Installs the Windows guest attestation extension on an existing compatible VM using the built-in attestation settings."
@@ -913,8 +913,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.49.2.45890",
-              "templateHash": "17120914650174693512"
+              "version": "0.50.24.23643",
+              "templateHash": "1472624079463440545"
             },
             "name": "Session host customization orchestration",
             "description": "Serializes artifact customization Run Commands on an existing VM, resolving relative blob names against the supplied container URI and forwarding an attached identity client ID."
@@ -1036,7 +1036,8 @@
       },
       "dependsOn": [
         "extension_GuestAttestation",
-        "userAssignedIdentity"
+        "userAssignedIdentity",
+        "virtualMachine"
       ]
     }
   }
