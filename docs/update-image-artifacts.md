@@ -263,7 +263,9 @@ The base entries also stage `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplat
 full VDI optimization profiles. The repository snapshots and corresponding policy inventory
 are refreshed together. In disconnected clouds, transfer the approved native files with the
 repository and upload them to artifact storage; blank download URLs do not fetch them from the
-internet. See [VDI optimization](vdi-optimization.md#how-image-build-runs-it).
+internet. The optimizer uses configured storage even in air-gapped mode; without storage it
+skips the packages in air-gapped mode rather than reaching public URLs. See
+[VDI optimization](vdi-optimization.md#how-image-build-runs-it).
 
 ## Software Download Configuration
 

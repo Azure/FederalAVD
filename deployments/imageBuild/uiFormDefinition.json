@@ -519,7 +519,7 @@
                             "visible": "[and(steps('prereqs').storage.enableZeroTrustStorage, equals(steps('imageCustomizations').downloadLatestMicrosoftContent, false))]",
                             "options": {
                                 "style": "Warning",
-                                "text": "This page of the wizard allows you to add image customizations by downloading blobs from the storage account selected on the 'Prerequisites' page and performing the defined actions. The blobs for the predefined installers listed below (i.e., FSLogix, Office, OneDrive, Teams) must be present in the storage account. After deploying Image Management, upload them with deployments/Update-ImageArtifacts.ps1. VDI optimization is applied by an in-box script and does not require any blob."
+                                "text": "This page of the wizard allows you to add image customizations by downloading blobs from the storage account selected on the 'Prerequisites' page and performing the defined actions. The blobs for the predefined installers listed below (i.e., FSLogix, Office, OneDrive, Teams) must be present in the storage account. After deploying Image Management, upload them with deployments/Update-ImageArtifacts.ps1. VDI optimization uses an in-box script; full profiles also use staged Edge and Office policy packages when templates are missing."
                             }
                         },
                         {
@@ -528,7 +528,7 @@
                             "visible": "[and(not(contains(steps('basics').meApi.transformed.context, 'microsoft.us')), not(contains(steps('basics').meApi.transformed.context, 'microsoft.com')), steps('imageCustomizations').downloadLatestMicrosoftContent)]",
                             "options": {
                                 "style": "Warning",
-                                "text": "This page of the wizard allows you to add predefined and custom defined image customizations. The built-in customizations (i.e., FSLogix, Office, OneDrive, Teams) require Internet access in order to be able to download the installers from Microsoft. If this is not available, then you must enable the Zero Trust option after completing the prerequisite deployment of Image Management Resources. VDI optimization is applied by an in-box script and does not require Internet access."
+                                "text": "This page of the wizard allows you to add predefined and custom defined image customizations. The built-in customizations (i.e., FSLogix, Office, OneDrive, Teams) require Internet access in order to be able to download the installers from Microsoft. If this is not available, then you must enable the Zero Trust option after completing the prerequisite deployment of Image Management Resources. VDI optimization uses an in-box script; full profiles can download missing Edge and Office policy templates."
                             }
                         },
                         {
@@ -1408,7 +1408,7 @@
                                     "visible": true,
                                     "options": {
                                         "style": "Info",
-                                        "text": "Air-Gapped Mode applies independently of the profile above, including when profile is None. Recommended for air-gapped or proxy-only government environments with no outbound internet access."
+                                        "text": "Air-Gapped Mode applies independently of the profile above, including when profile is None. Recommended for air-gapped or proxy-only government environments with no outbound internet access. Full profiles add Edge and Office policy templates from artifact storage; with no storage configured, the air-gapped option skips them."
                                     }
                                 },
                                 {

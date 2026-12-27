@@ -68,7 +68,7 @@ function Get-OptimizerProfileOperations {
     function powercfg.exe { $operations.Add('power|HighPerformance') }
     function reg.exe { $global:LASTEXITCODE = 0 }
     function Invoke-ApplyPolicyQueue {}
-    function Install-ProductPolicyTemplates { param($Product, $Uri, $BlobSuffix, $IdentityClientId, $IdentityApiVersion, $PolicyDefinitionsPath) }
+    function Install-ProductPolicyTemplates { param($Product, $Uri, $BlobSuffix, $IdentityClientId, $IdentityApiVersion, $PolicyDefinitionsPath, $RestrictedNetwork) }
     function Test-Path { param($Path) $true }
     function Get-Content { param($Path, [switch] $Raw) 'GPOSetUpdateRing' }
     function Start-Sleep { param($Seconds) }

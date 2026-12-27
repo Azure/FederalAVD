@@ -8,6 +8,8 @@ An artifact is either a ZIP containing exactly one root-level PowerShell entry s
 
 ![Update-ImageArtifacts.ps1 packages and uploads artifacts, the customization parameters declare them, and Bicep runs Invoke-Customization.ps1 for each one in order on the image build VM or session host.](images/artifact-flow.png)
 
+The optimizer's Edge and Office policy packages are uploaded in step 1 but used directly by the optimizer, not declared as customizations.
+
 `Invoke-Customization.ps1` downloads with a managed identity token only when the artifact URL is in Azure Blob Storage and a user-assigned identity client ID is supplied; other URLs are downloaded without a token.
 
 ## Choose a delivery model
@@ -202,6 +204,8 @@ From the repository root, upload packages to Image Management storage:
 ```
 
 The updater stages `deployments/shared/artifacts/` and overlays `customer/artifacts/`; customer files override repository files initially, but subsequent downloads can replace files at the same path. For a local package without Azure access, use `-PackageOnly` with `-OutputPath`. Use `-SkipDownloadingNewSources` only when every required source file is already staged; it skips all downloads and does not verify package completeness. The updater zips source folders, copies root-level ZIPs unchanged, and uploads files into the `artifacts` container. Avoid a same-name root ZIP and source folder because the root ZIP overwrites the generated ZIP. Use `-DeleteExistingBlobs` only when intentionally replacing every blob in the container; omit it for incremental uploads.
+
+The repository's `deployments/shared/artifacts` folder includes the VC++ and WebRTC installers and the native Edge (`MicrosoftEdgePolicyTemplates.cab`) and Office (`AdminTemplates_x64.exe`) policy packages. The updater uploads them as loose blobs. The VDI optimizer downloads the two policy packages directly; they need no customizations entry.
 
 `downloads.json` is an object of named entries. The updater chooses the base manifest for the connected cloud (or the public manifest for `-PackageOnly`) and, by default, overlays customer entries by name. Entries select a source and destination; full method fields, merge behavior, and updater parameters are in the [Update-ImageArtifacts guide](update-image-artifacts.md).
 

@@ -19,20 +19,19 @@ Image Build embeds the repository copy of the script in its Run Command; it does
 
 The script writes policy-path values to the machine or default-user `Registry.pol` files itself; it does not require LGPO.exe or ADMX files to create those entries. If writing a `Registry.pol` file fails, it logs a warning and falls back to direct registry writes. Non-policy tuning values are written directly to registry keys.
 
-Both `NonPersistent` and `Persistent` attempt to download the native Microsoft Edge CAB and Office EXE,
+Both `NonPersistent` and `Persistent` can download the native Microsoft Edge CAB and Office EXE,
 validate their Microsoft signatures, and copy their ADMX and matching English ADML to the local
 policy definitions folder. This helps policy tools describe settings; it does not install either
 application or prove policy behavior. `None` skips these downloads. The `NonPersistent` profile
 also copies the installed OneDrive template when available.
 
-When `artifactsContainerUri` is configured, Image Build uses the staged
-`MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` blobs and the attached
-user-assigned identity, which needs Storage Blob Data Reader access. Run
-[`Update-ImageArtifacts.ps1`](update-image-artifacts.md) before the build. When no container is
-configured, Image Build supplies the pinned public Microsoft URLs in its downloads manifest, regardless
-of `vdiOptimizationAirGapped` or `downloadLatestMicrosoftContent`. They change after a refreshed
-repository update is reviewed and adopted, not automatically on each build. A storage download
-failure does not retry the public source.
+With `artifactsContainerUri` configured, the optimizer downloads the staged
+`MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` using the attached user-assigned
+identity (Storage Blob Data Reader). Without artifact storage it uses the pinned public Microsoft
+URLs, unless the air-gapped option is on; then it skips the download. It also skips a product whose
+templates are already present on the image. A storage failure does not retry the public source.
+Run [`Update-ImageArtifacts.ps1`](update-image-artifacts.md) before the build. The pinned URLs change
+after a refreshed repository update is reviewed and adopted, not automatically on each build.
 Download, signature, extraction, and copy failures are logged as warnings and do not fail
 optimization; check `C:\Windows\Logs\Optimize-AVDImage.log` and validate the captured image.
 For disconnected builds, stage the files and configure reachable artifact storage before building.
@@ -50,6 +49,7 @@ For disconnected builds, stage the files and configure reachable artifact storag
 
 | Setting family | `NonPersistent` | `Persistent` | Air-gapped add-on when enabled |
 | --- | --- | --- | --- |
+| Policy templates | Edge and Office ADMX/ADML from artifact storage or the pinned public URL, when missing (signature checked); OneDrive template copied from the installed client. | Edge and Office, same as NonPersistent. | Never uses public URLs; uses artifact storage when configured, otherwise skips. |
 | Services | Common VDI service changes plus Windows Update, VSS, diagnostic, SysMain, telemetry, and Edge update services; sets Optimize Drives to Manual. | Common VDI service changes. | Disables DiagTrack; disables CDP by policy when no full profile is selected. |
 | Scheduled tasks | Common telemetry, experience, diagnostics, and maintenance tasks plus OS, defrag, cleanup, and application update tasks. | Common tasks; leaves nonpersistent update and maintenance tasks alone. | No separate scheduled-task group. |
 | Machine registry and policy | Common privacy, app-access, Search, shell, diagnostics, Storage Sense, and system settings plus Windows and application update-channel settings. | Common settings; skips the nonpersistent update-channel policies. | Restricts selected cloud content, web Search, SmartScreen and Defender cloud lookups, synchronization, diagnostic uploads, metadata, maps, messaging, model updates, and online tips. Required diagnostic-data level remains `1`. |
@@ -65,7 +65,7 @@ The optimizer does not remove AppX packages. AppX removal is a separate Image Bu
 
 The full profiles disable the `CDPSvc` and `CDPUserSvc` services and set the machine `EnableCdp` policy to `0`. Air-gapped mode also sets `EnableCdp` to `0` when used with `None`.
 
-Air-gapped mode sets `AllowCrossDeviceClipboard` to `0` and `UploadUserActivities` to `0`. The script comment says this stops activity-feed uploads while keeping the local feed. The script contains no Resume-specific setting; it does not configure a distinct cross-device Resume policy.
+Air-gapped mode sets `AllowCrossDeviceClipboard` to `0` and `UploadUserActivities` to `0`. The script comment says this stops activity-feed uploads while keeping the local feed. The script does not set the Connectivity/DisableCrossDeviceResume policy, which turns off cross-device Resume notifications on Windows 11, version 24H2 and later. That policy is user-scoped and set through MDM (for example, the Intune settings catalog); check its availability for your Windows build. It also does not set Connectivity/AllowPhonePCLinking. Whether disabling CDP alone suppresses Resume has not been validated.
 
 ## Run or skip the optimizer
 
@@ -98,7 +98,7 @@ On a built test VM:
 - `NonPersistent` disables Windows Update, VSS, and selected Office, Teams, OneDrive, Edge/WebView2, and Store update mechanisms. Use an image-refresh and security-update process for these hosts; do not use this profile for hosts that rely on in-place servicing. Disabling VSS also changes application-consistent Azure VM Backup behavior.
 - Both full profiles enable Storage Sense, although Microsoft's VDI article recommends disabling it for Windows Enterprise multi-session. The configured policy can delete unused temporary files, Recycle Bin items older than 30 days, and cloud-backed files unopened for 30 days; the `Downloads` threshold is `0`, which does not delete Downloads files. Validate the retention impact for your users and profile-storage design.
 - Air-gapped mode reduces selected operating-system calls but does not block network traffic. It disables SmartScreen and Defender cloud lookups and retains Required diagnostic data. Use network controls for actual egress enforcement.
-- NonPersistent can attempt the optional Edge and Office ADMX downloads described above. Pre-stage the needed templates or validate the build path when outbound access is unavailable.
+- Both full profiles add Edge and Office policy templates when they're missing. For disconnected builds, stage both files and configure artifact storage; with the air-gapped option and no storage, the templates are skipped, not downloaded.
 - Full-profile settings include Search policies that block web results and search highlights; local app and file Search are intended to remain available. The script leaves Windows Search itself enabled.
 - The script leaves NCSI passive polling, the `OneSyncSvc` service, the `InstallService` service, and the Registry backup and SilentCleanup tasks unchanged. It does not set the OneDrive `PreventNetworkTrafficPreUserSignIn` policy.
 - Static Image Build tests check profile selection and expected script operations. The optimization has not been confirmed by running a live Image Build or validating user experience on a resulting Windows image as part of this documentation change.
@@ -108,6 +108,7 @@ On a built test VM:
 - [Optimizing Windows configuration for VDI desktops](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration)
 - [Manage connections from Windows operating system components to Microsoft services](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services)
 - [Storage Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-storage)
+- [Connectivity Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-connectivity)
 - [gpresult](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/gpresult)
 
 These are upstream context for the implemented settings, restricted-network scope, and policy verification. The settings and profile behavior described above are based on the script code; the references do not establish that every Windows behavior has been validated.

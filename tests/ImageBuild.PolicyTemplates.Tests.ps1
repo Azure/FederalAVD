@@ -10,6 +10,7 @@ BeforeAll {
             $node.Name -eq 'Install-ProductPolicyTemplates'
     }, $true)
     . ([scriptblock]::Create($definition.Extent.Text))
+    . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
     function Write-Log { param([string]$Message) }
 }
 
@@ -64,10 +65,57 @@ Describe 'Image Build policy template installation' {
     }
 
     It 'authenticates storage downloads using the supplied identity' {
-        Install-ProductPolicyTemplates -Product Edge -Uri 'https://example.blob.core.windows.net/artifacts/file' -BlobSuffix 'blob.core.windows.net' -IdentityClientId 'client-id' -IdentityApiVersion '2018-02-01' -PolicyDefinitionsPath $destination
+        Install-ProductPolicyTemplates -Product Edge -Uri 'https://example.blob.core.windows.net/artifacts/file' -BlobSuffix 'blob.core.windows.net' -IdentityClientId 'client-id' -IdentityApiVersion '2018-02-01' -PolicyDefinitionsPath $destination -RestrictedNetwork $true
         Should -Invoke Invoke-RestMethod -Times 1 -ParameterFilter { $Uri -match 'client_id=client-id' -and $TimeoutSec -eq 30 }
         Should -Invoke Invoke-WebRequest -Times 1 -ParameterFilter { $Headers.Authorization -eq 'Bearer test-token' }
         Test-Path (Join-Path $destination 'msedge.admx') | Should -BeTrue
+    }
+
+    It 'skips <Product> when all matching templates are present' -TestCases @(
+        @{ Product = 'Edge'; Names = @('msedge') }
+        @{ Product = 'Office'; Names = @('office16', 'outlk16') }
+    ) {
+        param($Product, $Names)
+        New-Item -ItemType Directory -Path (Join-Path $destination 'en-us') -Force | Out-Null
+        foreach ($name in $Names) {
+            Set-Content (Join-Path $destination "$name.admx") 'fixture'
+            Set-Content (Join-Path $destination "en-us\$name.adml") 'fixture'
+        }
+        Install-ProductPolicyTemplates -Product $Product -Uri 'https://download.microsoft.com/file' -PolicyDefinitionsPath $destination
+        ($script:messages -join "`n") | Should -Match "\[SKIP\] $Product policy templates already present"
+        Should -Invoke Invoke-WebRequest -Times 0
+        Should -Invoke Invoke-RestMethod -Times 0
+    }
+
+    It 'downloads Office when one required matching ADML is missing' {
+        New-Item -ItemType Directory -Path (Join-Path $destination 'en-us') -Force | Out-Null
+        foreach ($name in @('office16', 'outlk16')) {
+            Set-Content (Join-Path $destination "$name.admx") 'fixture'
+        }
+        Set-Content (Join-Path $destination 'en-us\office16.adml') 'fixture'
+        Install-ProductPolicyTemplates -Product Office -Uri 'https://download.microsoft.com/file' -PolicyDefinitionsPath $destination
+        Should -Invoke Invoke-WebRequest -Times 1
+        Test-Path (Join-Path $destination 'en-us\outlk16.adml') | Should -BeTrue
+    }
+
+    It 'skips an empty URI without a warning or network call' {
+        Install-ProductPolicyTemplates -Product Edge -Uri '' -PolicyDefinitionsPath $destination -RestrictedNetwork $true
+        ($script:messages -join "`n") | Should -Match '\[SKIP\] Edge policy templates: no source \(air-gapped without artifact storage\)'
+        ($script:messages -join "`n") | Should -Not -Match '\[WARN\]'
+        Should -Invoke Invoke-WebRequest -Times 0
+        Should -Invoke Invoke-RestMethod -Times 0
+    }
+
+    It 'rejects non-storage hosts in restricted mode: <Uri>' -TestCases @(
+        @{ Uri = 'https://download.microsoft.com/file'; Suffix = 'blob.core.windows.net' }
+        @{ Uri = 'https://notblob.core.windows.net/file'; Suffix = 'blob.core.windows.net' }
+        @{ Uri = 'https://example.blob.core.windows.net/file'; Suffix = '' }
+    ) {
+        param($Uri, $Suffix)
+        Install-ProductPolicyTemplates -Product Edge -Uri $Uri -BlobSuffix $Suffix -PolicyDefinitionsPath $destination -RestrictedNetwork $true
+        ($script:messages -join "`n") | Should -Match '\[SKIP\].*air-gapped mode requires artifact storage'
+        Should -Invoke Invoke-WebRequest -Times 0
+        Should -Invoke Invoke-RestMethod -Times 0
     }
 
     It 'redacts query credentials and tokens from failure messages' {
@@ -109,11 +157,47 @@ Describe 'Image Build policy template source contracts' {
         $optimizer | Should -Match 'parameters: union\(commonScriptParams,'
         $optimizer | Should -Not -Match "name: 'UserAssignedIdentityClientId'"
         $module | Should -Match "(?s)var commonScriptParams = \[.*?name: 'UserAssignedIdentityClientId'\s+value: imageVmIdentityClientId"
-        foreach ($product in @('Edge', 'Office')) {
-            $module | Should -Match "(?s)name: '${product}PolicyUri'.*?empty\(artifactsContainerUri\).*?publicPolicyDownloads\.${product}PolicyTemplates\.DownloadUrl.*?artifactsContainerUri.*?publicPolicyDownloads\.${product}PolicyTemplates\.DestinationFileName"
-        }
         $source = Get-Content $scriptPath -Raw
         $source | Should -Match '(?s)if \(\$RunFullOptimization\).*?Install-ProductPolicyTemplates'
+    }
+
+    It 'evaluates the actual Bicep source expressions for storage, air-gapped, and public scenarios' {
+        $module = Get-Content (Join-Path $repoRoot 'deployments\imageBuild\modules\customizeImage.bicep') -Raw
+        $expressions = @{}
+        foreach ($product in @('Edge', 'Office')) {
+            $match = [regex]::Match($module, "(?ms)name: '${product}PolicyUri'\s+value:\s*(.*?)\r?\n\s{6}\}")
+            $match.Success | Should -BeTrue
+            $expressions[$product] = $match.Groups[1].Value
+        }
+        $manifestPath = Join-Path $repoRoot 'deployments\shared\data\public.downloads.parameters.json'
+        $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+        Copy-Item $manifestPath (Join-Path $TestDrive 'policy-downloads.json')
+        $fixture = @"
+targetScope = 'local'
+var publicPolicyDownloads = loadJsonContent('policy-downloads.json')
+func edge(artifactsContainerUri string, vdiOptimizationAirGapped bool, publicPolicyDownloads object) string => $($expressions.Edge)
+func office(artifactsContainerUri string, vdiOptimizationAirGapped bool, publicPolicyDownloads object) string => $($expressions.Office)
+output encodedResults string = base64(string({
+  EdgeStorage: edge('https://example.blob.core.windows.net/artifacts', true, publicPolicyDownloads)
+  EdgeStorageConnected: edge('https://example.blob.core.windows.net/artifacts', false, publicPolicyDownloads)
+  EdgeAirGapped: edge('', true, publicPolicyDownloads)
+  EdgePublic: edge('', false, publicPolicyDownloads)
+  OfficeStorage: office('https://example.blob.core.windows.net/artifacts', true, publicPolicyDownloads)
+  OfficeStorageConnected: office('https://example.blob.core.windows.net/artifacts', false, publicPolicyDownloads)
+  OfficeAirGapped: office('', true, publicPolicyDownloads)
+  OfficePublic: office('', false, publicPolicyDownloads)
+}))
+"@
+        $fixturePath = Join-Path $TestDrive 'policy-uris.bicep'
+        [IO.File]::WriteAllText($fixturePath, $fixture)
+        $result = Invoke-TestNamingVectors -TemplateFile $fixturePath
+        foreach ($product in @('Edge', 'Office')) {
+            $expected = "https://example.blob.core.windows.net/artifacts/$($manifest."${product}PolicyTemplates".DestinationFileName)"
+            $result."${product}Storage".value | Should -BeExactly $expected
+            $result."${product}StorageConnected".value | Should -BeExactly $expected
+            $result."${product}AirGapped".value | Should -BeExactly ''
+            $result."${product}Public".value | Should -BeExactly $manifest."${product}PolicyTemplates".DownloadUrl
+        }
     }
 
     It 'stages signed native packages matching policy inventory in every cloud manifest' {

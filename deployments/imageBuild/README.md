@@ -56,9 +56,9 @@ The resulting image is stored in an Azure Compute Gallery for distribution to AV
 Image Build offers `NonPersistent`, `Persistent`, and `None` through `vdiOptimizationProfile`; the independent `vdiOptimizationAirGapped` option can add restricted-network settings even with `None`. The optimizer is embedded from `scripts/Optimize-AVDImage.ps1` and runs after image customizations when either option requests work. See the [VDI optimization guide](../../docs/vdi-optimization.md) for the settings, trade-offs, commands, and verification.
 
 Full profiles obtain Edge and Office policy templates from artifact storage
-when configured, otherwise from public Microsoft URLs, including when the
-air-gapped option is enabled. Stage the native packages for disconnected builds
-as described in the guide.
+when configured, otherwise from public Microsoft URLs unless the air-gapped
+option is enabled, in which case they are skipped. Existing templates are also
+skipped. Stage the native packages for disconnected builds as described in the guide.
 
 ### Advanced Image Features
 

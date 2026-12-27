@@ -189,9 +189,10 @@ Obtain target-cloud equivalents on high.
 
 The optional low-transfer installers in the table are skipped by `-AirGapped`. Run without it
 or download them separately only when deliberately selecting a newer low-side version.
-The Edge and Office optimizer policy entries have blank target-cloud URLs, so `-AirGapped` alone
-does not skip their public downloads. Use `-SkipDownloadingNewSources` to preserve staged files,
-after verifying that all required inputs are present.
+Low-side packaging uses the public downloads list, so it re-downloads the Edge and Office policy
+packages from their pinned URLs, the same versions as the repository snapshots. Use
+`-SkipDownloadingNewSources` to keep the reviewed snapshots unchanged. On high, these entries have
+no URL and the staged files are used. Verify that all required inputs are present.
 
 ### Build on low
 
@@ -377,9 +378,9 @@ restricted-network settings independently of the profile. See
 
 For `NonPersistent` or `Persistent`, stage the bundled native Edge and Office policy packages
 and configure reachable `artifactsContainerUri` with an identity authorized to read blobs. The
-optimizer downloads and extracts them on the build VM. Without a configured container it attempts
-public Microsoft URLs even when the air-gapped switch is enabled. Failures are logged and nonfatal;
-they do not trigger a public retry when storage was selected.
+optimizer downloads and extracts them on the build VM when the templates are missing. Without a
+configured container, the air-gapped switch skips the downloads rather than using public URLs.
+Failures are logged and nonfatal; they do not trigger a public retry when storage was selected.
 
 ### Windows updates
 

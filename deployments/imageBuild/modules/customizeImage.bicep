@@ -728,15 +728,15 @@ resource optimizeImage 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01
       }
       {
         name: 'EdgePolicyUri'
-        value: empty(artifactsContainerUri)
-          ? publicPolicyDownloads.EdgePolicyTemplates.DownloadUrl
-          : '${artifactsContainerUri}/${publicPolicyDownloads.EdgePolicyTemplates.DestinationFileName}'
+        value: !empty(artifactsContainerUri)
+          ? '${artifactsContainerUri}/${publicPolicyDownloads.EdgePolicyTemplates.DestinationFileName}'
+          : vdiOptimizationAirGapped ? '' : publicPolicyDownloads.EdgePolicyTemplates.DownloadUrl
       }
       {
         name: 'OfficePolicyUri'
-        value: empty(artifactsContainerUri)
-          ? publicPolicyDownloads.OfficePolicyTemplates.DownloadUrl
-          : '${artifactsContainerUri}/${publicPolicyDownloads.OfficePolicyTemplates.DestinationFileName}'
+        value: !empty(artifactsContainerUri)
+          ? '${artifactsContainerUri}/${publicPolicyDownloads.OfficePolicyTemplates.DestinationFileName}'
+          : vdiOptimizationAirGapped ? '' : publicPolicyDownloads.OfficePolicyTemplates.DownloadUrl
       }
     ])
     source: {
