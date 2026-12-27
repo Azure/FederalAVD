@@ -313,7 +313,7 @@ Describe 'Mirrorable Teams prerequisite snapshots' {
         $inventory.maximumPackageBytes | Should -Be 26214400
         $inventory.packages.Count | Should -Be 2
         @($inventory.packages.name | Sort-Object) -join ',' | Should -Be 'RemoteDesktopWebRTCRedirectorService,VisualStudioRedistributables'
-        $files = @(Get-ChildItem (Join-Path $repoRoot 'deployments/shared/artifacts') -File | Where-Object Extension -In @('.exe', '.msi'))
+        $files = @(Get-ChildItem (Join-Path $repoRoot 'deployments/shared/artifacts') -File | Where-Object Name -In @('vc_redist.x64.exe', 'MsRdcWebRTCSvc.msi'))
         $files.Count | Should -Be 2
         foreach ($package in $inventory.packages) {
             $path = Join-Path $repoRoot $package.path

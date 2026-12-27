@@ -6,6 +6,7 @@ BeforeAll {
         param($Record, $Root, $Revision, $Approval, $SourceHash, $SourceLength)
 
         $Record.upstreamRevision | Should -Be $Revision
+        $Record.publisher | Should -BeIn @('Microsoft Corporation', 'Google LLC')
         $Record.sourceSha256 | Should -Be $SourceHash
         $Record.sourceLength | Should -Be $SourceLength
         $Record.sourceUrl | Should -Match '^https://'
@@ -162,6 +163,7 @@ Describe 'Repository artifact snapshot refresh' {
         $data = Get-Content (Join-Path $fixture 'deployments/shared/data/prerequisite-packages.json') -Raw | ConvertFrom-Json
         $record = $data.packages | Where-Object name -EQ $PackageName
         $record.version | Should -Be $Version
+        $record.publisher | Should -Be 'Microsoft Corporation'
         $record.redistributionReview | Should -Be 'review record 123'
         $record.acquiredDate | Should -Be ([DateTime]::UtcNow.ToString('yyyy-MM-dd'))
         $record.sourceUrl | Should -Match '^https://'
@@ -195,12 +197,13 @@ Describe 'Repository artifact snapshot refresh' {
     }
 
     It 'refreshes the stable Edge policy package using the vendor payload hash' {
+        $global:Issue169EdgeSourceUrl = 'https://example.invalid/MicrosoftEdgePolicyTemplates.cab'
         Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'Valid'; SignerCertificate = [pscustomobject]@{ Subject = 'O=Microsoft Corporation' } } }
         Mock Invoke-RestMethod {
             $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes("test payload$([Environment]::NewLine)")))
             @(
                 @{ Product = 'Stable'; Releases = @(@{ Platform = 'Windows'; Architecture = 'x64'; ProductVersion = '159.0.4402.56' }) },
-                @{ Product = 'Policy'; Releases = @(@{ Platform = 'Any'; Architecture = 'any'; ProductVersion = '159.0.4402.56'; Artifacts = @(@{ ArtifactName = 'cab'; HashAlgorithm = 'SHA256'; Hash = $hash; Location = 'https://example.invalid/MicrosoftEdgePolicyTemplates.cab' }) }) }
+                @{ Product = 'Policy'; Releases = @(@{ Platform = 'Any'; Architecture = 'any'; ProductVersion = '159.0.4402.56'; Artifacts = @(@{ ArtifactName = 'cab'; HashAlgorithm = 'SHA256'; Hash = $hash; Location = $global:Issue169EdgeSourceUrl }) }) }
             )
         }
         $result = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge
@@ -208,6 +211,26 @@ Describe 'Repository artifact snapshot refresh' {
         $data = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
         $record = $data.packages | Where-Object path -Like 'Configure-EdgePolicy/*'
         Assert-RefreshedPolicyInventory -Record $record -Root $fixture -Revision '159.0.4402.56' -Approval 'test approval' -SourceHash $sourceHash -SourceLength $sourceBytes.Length
+        $native = Join-Path $fixture 'deployments/shared/artifacts/MicrosoftEdgePolicyTemplates.cab'
+        (Get-FileHash $native).Hash | Should -Be $sourceHash
+        $manifestPath = Join-Path $fixture 'deployments/shared/data/public.downloads.parameters.json'
+        (Get-Content $manifestPath -Raw | ConvertFrom-Json).EdgePolicyTemplates.DownloadUrl | Should -Be 'https://example.invalid/MicrosoftEdgePolicyTemplates.cab'
+        Set-Content $native 'stale'
+        $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+        $manifest.EdgePolicyTemplates.DownloadUrl = 'https://example.invalid/stale.cab'
+        $manifest | ConvertTo-Json -Depth 20 | Set-Content $manifestPath
+        $repair = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge
+        $repair.ChangedPackages | Should -Be 1
+        (Get-FileHash $native).Hash | Should -Be $sourceHash
+        (Get-Content $manifestPath -Raw | ConvertFrom-Json).EdgePolicyTemplates.DownloadUrl | Should -Be 'https://example.invalid/MicrosoftEdgePolicyTemplates.cab'
+        $global:Issue169EdgeSourceUrl = 'https://example.invalid/new/MicrosoftEdgePolicyTemplates.cab'
+        $relocated = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Edge
+        $relocated.ChangedPackages | Should -Be 1
+        $record = (Get-Content $policyInventoryPath -Raw | ConvertFrom-Json).packages | Where-Object path -Like 'Configure-EdgePolicy/*'
+        $record.sourceUrl | Should -Be $global:Issue169EdgeSourceUrl
+        (Get-Content $manifestPath -Raw | ConvertFrom-Json).EdgePolicyTemplates.DownloadUrl | Should -Be $global:Issue169EdgeSourceUrl
+        (Get-Content (Join-Path $fixture "customer-examples/artifacts/$($record.noticePath)") -Raw) | Should -Match ([regex]::Escape($global:Issue169EdgeSourceUrl))
+        Remove-Variable -Name Issue169EdgeSourceUrl -Scope Global
     }
 
     It 'rejects Edge policy metadata with <Problem> before downloading' -TestCases @(
@@ -390,6 +413,9 @@ Describe 'Repository artifact snapshot refresh' {
         $inventory = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
         $office = $inventory.packages | Where-Object path -EQ 'Configure-Office365Policy/AdminTemplates'
         Assert-RefreshedPolicyInventory -Record $office -Root $fixture -Revision '5487.1000' -Approval 'test approval' -SourceHash $sourceHash -SourceLength $sourceBytes.Length
+        (Get-FileHash (Join-Path $fixture 'deployments/shared/artifacts/AdminTemplates_x64.exe')).Hash | Should -Be $sourceHash
+        $manifest = Get-Content (Join-Path $fixture 'deployments/shared/data/public.downloads.parameters.json') -Raw | ConvertFrom-Json
+        $manifest.OfficePolicyTemplates.DownloadUrl | Should -Be "https://download.microsoft.com/test/admintemplates_x64_5487${Separator}1000_en-us.exe"
         $office.files.Count | Should -Be 5
         (Get-Content (Join-Path $fixture 'customer-examples/artifacts/Configure-Office365Policy/AdminTemplates.NOTICE.txt') -Raw) | Should -Match 'does not grant additional license rights'
         $unchanged = & $refreshScript -RepositoryRoot $fixture -ApprovalReference 'test approval' -PackageNames Office
@@ -459,6 +485,14 @@ Describe 'Repository artifact snapshot refresh' {
 }
 
 Describe 'Scheduled artifact release workflow contracts' {
+    It 'rebuilds and includes the Image Build ARM template when public policy URLs refresh' {
+        $workflow = Get-Content (Join-Path $repoRoot '.github/workflows/refresh-bundled-artifacts.yml') -Raw
+        $workflow | Should -Match 'tools/bicep-version.txt'
+        $workflow | Should -Match 'az bicep build --file deployments/imageBuild/imageBuild.bicep --outfile deployments/imageBuild/imageBuild.json'
+        $workflow | Should -Match '(?m)^\s+git add -- .*deployments/imageBuild/imageBuild.json'
+        $workflow | Should -Match 'Image Build, Image Validation and Session Host Replacer Template Spec size budgets'
+    }
+
     It 'skips publication only for unchanged payloads in the same month without a forced candidate' -TestCases @(
         @{ SameMonth = $true; Fingerprint = 'same'; Force = 'false'; ExpectedSkip = $true },
         @{ SameMonth = $false; Fingerprint = 'same'; Force = 'false'; ExpectedSkip = $false },

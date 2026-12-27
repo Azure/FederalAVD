@@ -6,7 +6,7 @@
 
 ## Overview
 
-`Update-ImageArtifacts.ps1` is a PowerShell script that downloads the latest software sources, stages artifacts from `customer/artifacts/` (overlaid on any repo-provided artifacts in `deployments/shared/artifacts/`), packages them as zip files, and either uploads them to the image management artifacts storage account or writes them to a local folder. Run it whenever you want to refresh what is available to image build deployments — for example, after adding a new software package or after a new version is released.
+`Update-ImageArtifacts.ps1` stages repository artifacts and customer artifacts, processes the selected download sources, packages folders as ZIP files, and uploads or writes the results locally. Some sources resolve current versions; pinned URLs retain their specified versions until updated. Run the script when changing the artifacts available to image builds or session hosts.
 
 > **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start — Build and customize](quick-start.md#path-c--build-and-customize)), then run this script to populate the storage account. Use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir` as needed. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
 
@@ -22,7 +22,8 @@ applications.
 
 - A code-only GitLab mirror carries committed files, not GitHub release assets. The
     [bundled VC++ and WebRTC snapshots](artifact-authoring-reference.md#bundled-teams-prerequisites) are staged
-    automatically from repository artifacts. Obtain other prerequisites through approved sources.
+    automatically from repository artifacts. The native Edge CAB and Office EXE used by full
+    optimization profiles are also staged from repository artifacts.
     The optional [prerequisite release publisher](air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
     supplies complete offline WebView2, VC++, WebRTC, and WinGet packages for a separate approved
     low-to-high transfer. Extract its outer ZIP before staging; this uploader does not unpack it.
@@ -39,9 +40,9 @@ applications.
 
 Three sequential phases:
 
-1. **Download** — Fetches the latest versions of software from the internet using the downloads parameter file (skipped with `-SkipDownloadingNewSources` or when no downloads file exists)
-2. **Package** — Compresses each subdirectory in the staged artifacts view (repo base in `deployments/shared/artifacts/` overlaid by `customer/artifacts/`)
-3. **Upload** — Uploads all packaged artifacts to the `artifacts` blob container in the storage account
+1. **Stage** — Copies repository artifacts, then overlays customer files with matching paths.
+2. **Download** — Processes configured sources, which can overwrite staged files (skipped with `-SkipDownloadingNewSources`).
+3. **Package and upload** — Compresses staged subdirectories and uploads or writes the resulting files locally.
 
 ## Prerequisites
 
@@ -153,7 +154,7 @@ does not execute the artifact installers; those run later on Windows image or se
 
 ### Create Packages Locally Without Azure
 
-Download the latest sources and write generated artifact files to a low-side working folder.
+Download configured sources and write generated artifact files to a low-side working folder.
 No Azure PowerShell login, subscription, or storage account is required:
 
 ```powershell
@@ -257,6 +258,14 @@ The script automatically selects the base downloads file from `deployments/share
 | Azure Top Secret (ICD 503) | `deployments/shared/data/topsecret.downloads.parameters.json` |
 
 The base files contain the software entries that are required by the image build template (FSLogix, M365, OneDrive, Teams, WebView2, etc.). To include optional or customer-specific software on top, create `customer/parameters/imageManagement/downloads.json`.
+
+The base entries also stage `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` for
+full VDI optimization profiles. The repository snapshots and corresponding policy inventory
+are refreshed together. In disconnected clouds, transfer the approved native files with the
+repository and upload them to artifact storage; blank download URLs do not fetch them from the
+internet. The optimizer uses configured storage even in air-gapped mode; without storage it
+skips the packages in air-gapped mode rather than reaching public URLs. See
+[VDI optimization](vdi-optimization.md#how-image-build-runs-it).
 
 ## Software Download Configuration
 
@@ -636,11 +645,13 @@ the complete DoD-STIGs package before transfer.
 
 > **Getting started quickly:** `customer-examples/artifacts/` contains ready-to-use packages for common software (Chrome, FSLogix, VS Code, STIGs, and more). Copy any folder directly into `customer/artifacts/` and run the script. See [`customer/README.md`](../customer/README.md) for the full list and copy commands.
 
-The script stages a merged view — `deployments/shared/artifacts/` first, then `customer/artifacts/` on top — then packages the result. Currently `deployments/shared/artifacts/` is empty, so all content comes from `customer/artifacts/`.
+The script stages `deployments/shared/artifacts/` first, then overlays `customer/artifacts/`.
+The repository includes VC++, WebRTC, Edge policy CAB, and Office policy EXE snapshots.
 
 > **Where to place pre-staged files:**
 >
 > - **Teams runtime installers:** VC++ and WebRTC snapshots are staged from repository artifacts. Put missing WebView2 or approved replacement installers directly in `customer/artifacts/` using the exact base-manifest filenames. Required installed runtimes can be reused without their blobs; see the [Teams runtime contract](../deployments/imageBuild/README.md#requireteamswebrtc).
+> - **Optimizer policy packages:** The Edge CAB and Office EXE are staged from repository artifacts. Full optimization profiles use these loose files when artifact storage is configured.
 > - **Custom application packages**: place the installer and any scripts in a named subdirectory, e.g., `customer/artifacts/Google-Chrome-Enterprise/`. The subdirectory name becomes the zip/package name.
 > - **Prebuilt artifact ZIPs transferred from low**: place only selected approved ZIPs at the root of `customer/artifacts/`; they are uploaded unchanged. Do not copy the full local-package output, and do not also stage the same artifact's source folder.
 > - If you use `-CustomerRootPath`, substitute `<CustomerRootPath>\artifacts\` for `customer/artifacts/` in both cases above.
@@ -658,7 +669,9 @@ stagedArtifacts/
 └── teamsbootstrapper.exe              → uploaded as-is (root file)
 ```
 
-If `deployments/shared/artifacts/` contains packages in the future, `customer/artifacts/` overlays on top — customer files always win when names match.
+Customer files win the initial overlay, but a subsequent successful download to the same path can
+replace the staged file. Use `-SkipDownloadingNewSources` to preserve pre-staged files after
+verifying that all required sources are present.
 
 Each subdirectory is compressed into a zip file and uploaded to the `artifacts` blob container.
 

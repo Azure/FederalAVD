@@ -4,6 +4,10 @@
 
 This reference preserves detailed repository-maintenance, policy-template, reusable-helper, and advanced authoring guidance. Start with the task-oriented [Artifacts guide](artifacts-guide.md); use this page for the deeper reference material.
 
+See [Third-party notices](../THIRD-PARTY-NOTICES.md) for vendor ownership and licensing.
+Inventory approval references record maintainer decisions, not independent proof of
+redistribution rights; review the applicable terms for each package and distribution method.
+
 ## Repository-managed templates and snapshots
 
 ### Bundled Teams prerequisites
@@ -11,8 +15,8 @@ This reference preserves detailed repository-maintenance, policy-template, reusa
 Two unchanged Microsoft installers are approved repository snapshot exceptions for code-only
 Git mirroring. They live at the root of `deployments/shared/artifacts/`, so the existing uploader
 automatically stages them as loose base files; no new upload command or customer copy is needed.
-Customer files with the same names override these snapshots. Connected base downloads can refresh
-them during staging without changing the checked-in snapshots. In Secret/Top Secret, the existing
+Customer files with the same names override these snapshots during the initial overlay. Subsequent
+connected downloads can replace them without changing the checked-in snapshots. In Secret/Top Secret, the existing
 base manifest entries have no public download URL and retain the staged files.
 
 | File | Purpose |
@@ -26,7 +30,7 @@ and redistribution review notes. Both signatures were valid at acquisition. Keep
 installers unchanged, including embedded terms. Microsoft licensing applies; maintainer inclusion
 approval and a public download do not establish redistribution rights. VC++ redistribution is subject
 to the licensed-user restrictions in Microsoft's linked guidance. Establish applicable rights before
-public publication. This exception does not authorize other installer binaries.
+public publication. This exception does not itself authorize other installer binaries.
 
 Each snapshot is limited to 25 MiB. Use the [shared refresh script or workflow](#refresh-administrative-templates)
 to refresh the installers and their inventory together. The script verifies Microsoft signatures,
@@ -111,9 +115,9 @@ Small administrative-template packages may be tracked with their owning example 
 support reproducible, offline policy configuration. This policy exception does not cover application
 installers, security-tool executables, generated artifact ZIPs, or customer content; the two
 [Teams prerequisite snapshots](#bundled-teams-prerequisites) have a separate explicit exception.
-AVD, Edge, Chrome, and Office are staged as ready-to-copy `AdminTemplates` folders, not CAB,
-ZIP, or self-extracting EXE files. Only ADMX, matching English (`en-us`) ADML, and supplied
-vendor notices are retained. The source archives are used only during connected refreshes.
+The AVD, Edge, Chrome, and Office example artifacts contain ready-to-copy `AdminTemplates`
+folders. Only ADMX, matching English (`en-us`) ADML, and supplied vendor notices are retained.
+The native Edge and Office packages separately used by Image Build are described below.
 
 - Limit each approved policy package to 25 MiB. Keep larger vendor packages outside Git.
 - Record the authoritative source, upstream version or revision, acquisition date, byte length,
@@ -202,6 +206,17 @@ for changed template packages and
 installers. These inventories, rather than this guide, identify the bundled versions, source
 revisions, sizes, and hashes. Unchanged packages leave their inventory records untouched. The
 workflow includes changed inventories and notices in the same review PR as the refreshed files.
+Both inventories identify the publisher. Historical approval entries and refresh references do
+not independently establish publisher authorization; unresolved rights remain for maintainer review.
+
+For Image Build optimization, the refresh also retains the native signed Edge CAB and Office
+EXE under `deployments/shared/artifacts/` and updates their public download URLs in the base
+manifest. Their source hashes and lengths are recorded in the same policy inventory. These
+native packages are separate from the extracted customer-example folders described above. The
+workflow regenerates the Image Build ARM template with the pinned Bicep version because it embeds
+the public URLs, and checks its Template Spec size budget.
+Maintainer approval and public availability do not establish redistribution rights; review
+the current publisher terms for the native packages as well.
 
 The schedule becomes active after the workflow is merged into the default branch and Actions
 is enabled. Manual runs are available from GitHub Actions as well.
@@ -311,8 +326,9 @@ $work = Join-Path $env:TEMP "FederalAVD-Refresh-$([guid]::NewGuid().ToString('N'
     -OutputPath (Join-Path $work 'output') -TempDir (Join-Path $work 'temp')
 ```
 
-This output is a working directory, **not an approved transfer bundle**. Select and verify approved
-customer packages only; do not transfer public base Microsoft packages as classified-cloud packages.
+This output is a working directory, **not an approved transfer bundle**. Select and verify only
+approved packages. Native Edge and Office policy packages are distinct from the Office, OneDrive,
+and Teams application installers that must be obtained from appropriate target-cloud sources.
 Use the [monthly operations runbook](monthly-image-operations.md) for controlled transfer, upload,
 image build, pilot and promotion. Git-only mirrors carry merged snapshot files, not release assets.
 
@@ -341,8 +357,9 @@ Windows system after establishing redistribution/repackaging rights:
 Use a single `-PackageNames` value to refresh only that family, or omit `-PackageNames` to refresh
 all bundled templates and installers. The script updates the repository's template folders,
 installers, associated notices, and inventories together; it does not create a branch or publish
-anything. Review the diff before committing. The image-build scripts only consume staged templates
-and do not invoke the refresh tools.
+anything. Review the diff before committing. The image-build scripts do not invoke the refresh
+tools; the optimizer retrieves native policy packages from the configured artifact container or,
+when no container is configured, from the pinned public URLs.
 
 After reviewing a local refresh or merging a refresh PR, replace the customer artifact's entire
 `AdminTemplates` folder and associated notice, then run `Update-ImageArtifacts.ps1` to package/upload

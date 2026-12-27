@@ -125,6 +125,12 @@ The form and template default to `None`; select a profile that matches how sessi
 
 `vdiOptimizationAirGapped` is independent of the profile, including when it is `None`; it is not an outbound firewall. The optimizer does not install or configure OneDrive or FSLogix. See the [VDI optimization guide](vdi-optimization.md) for the settings, profile differences, download caveats, commands, and verification steps, and [OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) for related configuration guidance.
 
+Full profiles obtain missing Edge and Office policy templates from configured artifact storage, or
+public Microsoft URLs when no container is configured and the air-gapped switch is off. With the
+switch on and no storage, the templates are skipped. Stage the native files and configure reachable
+storage for disconnected builds; see
+[VDI optimization](vdi-optimization.md#how-image-build-runs-it).
+
 Maintain a tested image-refresh and security-signature update process for image-managed hosts,
 including disconnected hosts.
 
@@ -250,6 +256,12 @@ az deployment sub create \
 | **Recommended: existing resource group (pre-staged by Image Management)** | Set `imageBuildResourceGroupId`. Image Management can create a persistent build resource group, managed identity, gallery, artifact storage, and build-log storage. | Production builds, least privilege, and repeated refreshes. |
 | **Quick: temporary resource group** | Leave `imageBuildResourceGroupId` empty. Each deployment creates a unique build resource group and initiates deletion after capture. The compute gallery remains an existing prerequisite. Supply artifact storage and an authorized user-assigned identity if selected features need them. | A short-lived build without a pre-staged build resource group. |
 
+For a temporary resource group, the orchestration VM uses its system-assigned
+identity for ARM operations. The image VM uses the supplied user-assigned
+identity for artifact access and log uploads. If log collection is enabled,
+that user-assigned identity is also attached to the orchestration VM for its
+log uploads; grant it Storage Blob Data Contributor on the log storage account.
+
 Image Management commonly provides these image-build resources:
 
 | Resource | Purpose |
@@ -257,7 +269,7 @@ Image Management commonly provides these image-build resources:
 | Azure Compute Gallery | Stores captured image versions for distribution; required for either path. |
 | Artifacts storage account and container | Holds scripts, installers, and other build artifacts. |
 | Build-logs storage account and container | Persists customization logs when collection is enabled. |
-| Managed identity | Accesses storage and is attached to VMs on the existing-resource-group path. |
+| Managed identity | Accesses storage and is attached to the VMs that need it. |
 | Image-build resource group | Persistent workspace reused between builds on the recommended path. |
 
 The Azure identity running the subscription deployment needs:

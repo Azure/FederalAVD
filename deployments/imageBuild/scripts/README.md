@@ -70,13 +70,16 @@ Installs Windows or Microsoft updates before image capture.
 
 ### [Optimize-AVDImage.ps1](Optimize-AVDImage.ps1)
 
-Applies profile-aware VDI settings without LGPO.exe or a third-party optimizer. ADMX-backed policy
-values are committed to Registry.pol; other tuning values are written directly to the registry.
-The NonPersistent profile may retrieve Edge and Office ADMX templates from Microsoft when missing;
-failures are nonfatal. See the [VDI optimization guide](../../../docs/vdi-optimization.md) for the
-profile matrix, settings, run/skip steps, and verification.
+Applies profile-aware VDI settings without LGPO.exe or a third-party optimizer.
+ADMX-backed policy values are committed to Registry.pol; other tuning values are
+written directly to the registry. The full profiles obtain missing Edge and Office
+templates from configured storage or, when not air-gapped, public Microsoft sources.
+Air-gapped builds without storage skip them; failures are nonfatal. See the
+[VDI optimization guide](../../../docs/vdi-optimization.md)
+for the profile matrix, settings, run/skip steps, and verification.
 
-- **Parameters:** `OptimizationProfile`, `AirGapped`
+- **Parameters:** `OptimizationProfile`, `AirGapped`, `EdgePolicyUri`, `OfficePolicyUri`,
+  `BlobStorageSuffix`, `BuildDir`, `APIVersion`, `UserAssignedIdentityClientId`
 - **Output:** `C:\Windows\Logs\Optimize-AVDImage.log`
 
 #### Why Not the Virtual Desktop Optimization Tool (VDOT)?

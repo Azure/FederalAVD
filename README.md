@@ -144,6 +144,6 @@ See [Support](SUPPORT.md) for help. For bugs and feature requests, search existi
 
 ## Project Information
 
-FederalAVD is a Microsoft CSA-developed, open-source project distributed under the [MIT License](LICENSE).
+FederalAVD is a Microsoft CSA-developed, open-source project distributed under the [MIT License](LICENSE). See also [Third-Party Notices](THIRD-PARTY-NOTICES.md).
 
 The solution uses supported Azure services, but its custom automation is maintained through this GitHub project and is not a separately supported Microsoft product.

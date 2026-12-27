@@ -3,7 +3,8 @@ param logBlobContainerUri string
 param orchestrationVmName string
 param imageVmName string
 param buildTimestamp string = utcNow('yyyyMMddHHmmss')
-param userAssignedIdentityClientId string
+param imageVmIdentityClientId string
+param orchestrationVmIdentityClientId string
 param context string  // e.g. 'PreBuild', 'PostUpdates', 'PostCleanup' — disambiguates resource names and blob URIs when called multiple times
 
 resource imageVm 'Microsoft.Compute/virtualMachines@2022-11-01' existing = {
@@ -30,7 +31,7 @@ resource cbsCheck 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' = {
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -58,7 +59,7 @@ resource conditionalRestart 'Microsoft.Compute/virtualMachines/runCommands@2023-
     outputBlobManagedIdentity: empty(logBlobContainerUri)
       ? null
       : {
-          clientId: userAssignedIdentityClientId
+          clientId: imageVmIdentityClientId
         }
     outputBlobUri: empty(logBlobContainerUri)
       ? null
@@ -70,7 +71,7 @@ resource conditionalRestart 'Microsoft.Compute/virtualMachines/runCommands@2023-
       }
       {
         name: 'UserAssignedIdentityClientId'
-        value: userAssignedIdentityClientId
+        value: orchestrationVmIdentityClientId
       }
       {
         name: 'ImageVmResourceId'

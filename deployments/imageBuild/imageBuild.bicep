@@ -749,9 +749,11 @@ module orchestrationVm '../shared/modules/resourceModules/compute/virtualMachine
     subnetResourceId: subnetResourceId
     tags: tags[?'Microsoft.Compute/virtualMachines'] ?? {}
     systemAssignedIdentity: empty(imageBuildResourceGroupId)
-    userAssignedIdentityResourceIds: empty(imageBuildResourceGroupId)
-      ? []
-      : [userAssignedIdentityResourceId]
+    // The temporary-RG orchestration VM uses its system identity for ARM; it also
+    // needs the supplied identity when it writes Run Command logs to blob storage.
+    userAssignedIdentityResourceIds: !empty(userAssignedIdentityResourceId) && (!empty(imageBuildResourceGroupId) || !empty(logContainerUri))
+      ? [userAssignedIdentityResourceId]
+      : []
     vmSize: vmSize
   }
   dependsOn: [
@@ -835,7 +837,10 @@ module customizeImage 'modules/customizeImage.bicep' = {
     requireTeamsWebRtc: requireTeamsWebRtc
     vdiOptimizationProfile: vdiOptimizationProfile
     vdiOptimizationAirGapped: vdiOptimizationAirGapped
-    userAssignedIdentityClientId: empty(imageBuildResourceGroupId)
+    imageVmIdentityClientId: empty(userAssignedIdentityResourceId)
+      ? ''
+      : existingUserAssignedIdentity!.properties.clientId
+    orchestrationVmIdentityClientId: empty(imageBuildResourceGroupId) || empty(userAssignedIdentityResourceId)
       ? ''
       : existingUserAssignedIdentity!.properties.clientId
     orchestrationVmName: orchestrationVm.outputs.name
@@ -868,7 +873,10 @@ module generalizeImageVM 'modules/generalizeVm.bicep' = {
     location: location
     logBlobContainerUri: logContainerUri
     orchestrationVmName: orchestrationVm.outputs.name
-    userAssignedIdentityClientId: empty(imageBuildResourceGroupId)
+    imageVmIdentityClientId: empty(userAssignedIdentityResourceId)
+      ? ''
+      : existingUserAssignedIdentity!.properties.clientId
+    orchestrationVmIdentityClientId: empty(imageBuildResourceGroupId) || empty(userAssignedIdentityResourceId)
       ? ''
       : existingUserAssignedIdentity!.properties.clientId
   }

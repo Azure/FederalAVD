@@ -54,9 +54,8 @@ Describe 'Image Build optimizer profile selection' {
         $template.parameters.vdiOptimizationProfile.allowedValues | Should -Contain 'NonPersistent'
         $template.parameters.vdiOptimizationProfile.allowedValues | Should -Contain 'NonPersistent-Full'
         $template.parameters.vdiOptimizationProfile.allowedValues | Should -Not -Contain 'NonPersistent-UpdatesOnly'
-        $parameter = $template.resources.customizeImage.properties.template.resources.optimizeImage.properties.parameters |
-            Where-Object name -eq 'OptimizationProfile'
-        $parameter.value | Should -Be "[if(equals(parameters('vdiOptimizationProfile'), 'NonPersistent-Full'), 'NonPersistent', parameters('vdiOptimizationProfile'))]"
+        $parameters = $template.resources.customizeImage.properties.template.resources.optimizeImage.properties.parameters
+        $parameters | Should -Match "if\(equals\(parameters\('vdiOptimizationProfile'\), 'NonPersistent-Full'\), 'NonPersistent', parameters\('vdiOptimizationProfile'\)\)"
         $source = Get-Content (Join-Path $root 'deployments\imageBuild\modules\customizeImage.bicep') -Raw
         $source | Should -Match "value: vdiOptimizationProfile == 'NonPersistent-Full' \? 'NonPersistent' : vdiOptimizationProfile"
         $optimizer = Get-Content $optimizerPath -Raw

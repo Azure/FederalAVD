@@ -82,6 +82,16 @@ Describe 'Artifact updater portable path initialization' {
         Test-Path -LiteralPath (Join-Path $fixtureTemp 'Artifacts\sources') | Should -BeFalse
     }
 
+    It 'packages the native policy files unchanged for disconnected transfer' {
+        foreach ($name in @('MicrosoftEdgePolicyTemplates.cab', 'AdminTemplates_x64.exe')) {
+            Copy-Item (Join-Path $repoRoot "deployments\shared\artifacts\$name") (Join-Path $deployments "shared\artifacts\$name")
+        }
+        & $fixtureScript -PackageOnly -OutputPath $output -SkipDownloadingNewSources | Out-Null
+        foreach ($name in @('MicrosoftEdgePolicyTemplates.cab', 'AdminTemplates_x64.exe')) {
+            (Get-FileHash (Join-Path $output $name)).Hash | Should -Be (Get-FileHash (Join-Path $repoRoot "deployments\shared\artifacts\$name")).Hash
+        }
+    }
+
     It 'rejects an empty or whitespace TempDir: [<Value>]' -TestCases @(
         @{ Value = '' }, @{ Value = '   ' }
     ) {

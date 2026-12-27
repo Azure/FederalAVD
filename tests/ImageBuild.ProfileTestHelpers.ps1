@@ -18,7 +18,7 @@ function Get-OptimizerProfileOperations {
         'cmd', 'ConvertFrom-Json', 'Copy-Item', 'Disable-ScheduledTask', 'Disable-VdiAutologger',
         'Disable-VdiService', 'Disable-VdiTask', 'Disable-WindowsOptionalFeature', 'Expand-Archive',
         'ForEach-Object', 'Get-ChildItem', 'Get-Content', 'Get-Date', 'Get-ItemProperty',
-        'Get-ScheduledTask', 'Get-WindowsOptionalFeature', 'Invoke-ApplyPolicyQueue',
+        'Get-ScheduledTask', 'Get-WindowsOptionalFeature', 'Install-ProductPolicyTemplates', 'Invoke-ApplyPolicyQueue',
         'Invoke-WebRequest', 'Join-Path', 'New-Item', 'New-Object', 'Out-Null', 'powercfg.exe',
         'reg.exe', 'Remove-Item', 'Select-Object', 'Set-ItemProperty', 'Set-PolicyValue',
         'Set-Service', 'Sort-Object', 'Split-Path', 'Start-Process', 'Start-Sleep', 'Test-Path',
@@ -68,6 +68,7 @@ function Get-OptimizerProfileOperations {
     function powercfg.exe { $operations.Add('power|HighPerformance') }
     function reg.exe { $global:LASTEXITCODE = 0 }
     function Invoke-ApplyPolicyQueue {}
+    function Install-ProductPolicyTemplates { param($Product, $Uri, $BlobSuffix, $IdentityClientId, $IdentityApiVersion, $PolicyDefinitionsPath, $RestrictedNetwork) }
     function Test-Path { param($Path) $true }
     function Get-Content { param($Path, [switch] $Raw) 'GPOSetUpdateRing' }
     function Start-Sleep { param($Seconds) }
