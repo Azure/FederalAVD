@@ -3047,7 +3047,7 @@
                 {
                   "name": "configureSessionHostsHeader",
                   "type": "Microsoft.Common.TextBlock",
-                  "visible": "[steps('userProfiles').configureSessionHosts]",
+                  "visible": "[and(steps('userProfiles').configureSessionHosts, or(not(equals(steps('userProfiles').deployStorage, true)), contains(steps('userProfiles').fslogixContainerType, 'CloudCache')))]",
                   "options": {
                     "text": "Session Host Configuration"
                   }

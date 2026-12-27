@@ -41,6 +41,30 @@ BeforeAll {
 }
 
 Describe 'NetApp group restriction form contract' {
+    It 'shows the NetApp session host heading only with local or remote volume controls' -TestCases @(
+        @{ Configure = $false; Deploy = $false; CloudCache = $false; Expected = $false }
+        @{ Configure = $false; Deploy = $false; CloudCache = $true; Expected = $false }
+        @{ Configure = $false; Deploy = $true; CloudCache = $false; Expected = $false }
+        @{ Configure = $false; Deploy = $true; CloudCache = $true; Expected = $false }
+        @{ Configure = $true; Deploy = $false; CloudCache = $false; Expected = $true }
+        @{ Configure = $true; Deploy = $false; CloudCache = $true; Expected = $true }
+        @{ Configure = $true; Deploy = $true; CloudCache = $false; Expected = $false }
+        @{ Configure = $true; Deploy = $true; CloudCache = $true; Expected = $true }
+    ) {
+        param($Configure, $Deploy, $CloudCache, $Expected)
+        $controls = Get-Section $forms.hostpools 'userProfiles' 'azureNetAppFiles'
+        $heading = $controls | Where-Object name -eq 'configureSessionHostsHeader'
+        $local = $controls | Where-Object name -eq 'localVolumesHeader'
+        $remote = $controls | Where-Object name -eq 'remoteVolumeHeader'
+        $state = New-NetAppFormState
+        $state.userProfiles.configureSessionHosts = $Configure
+        $state.userProfiles.deployStorage = $Deploy
+        $state.userProfiles.fslogixContainerType = if ($CloudCache) { 'ProfileContainer-CloudCache' } else { 'ProfileContainer' }
+        $visible = Invoke-CuiExpression $heading.visible $state
+        $visible | Should -Be $Expected
+        $visible | Should -Be ((Invoke-CuiExpression $local.visible $state) -or (Invoke-CuiExpression $remote.visible $state))
+    }
+
     It 'defaults to restricted access and exports groups only for the active choice in <Entry>' -TestCases @(
         @{ Entry = 'hostpools'; Step = 'userProfiles'; Section = 'azureNetAppFiles'; Check = 'restrictUserAccess' }
         @{ Entry = 'automatedHostPools'; Step = 'profiles'; Section = 'access'; Check = 'netAppRestrictUserAccess' }
