@@ -49,7 +49,11 @@ The resulting image is stored in an Azure Compute Gallery for distribution to AV
 - **Custom Software:** Deploy your own installers and scripts
 - **VDI Customizations:** Install software that generates unique identifiers after restart
 - **Windows Updates:** Install updates from Microsoft Update, Windows Update, WSUS, or other sources
-- **Built-in VDI Optimization:** `Optimize-AVDImage.ps1` runs when a profile or air-gapped mode is selected, with separate full, nonpersistent, and restricted-network settings.
+- **VDI Optimization:** Select a lifecycle-aware profile and optionally apply restricted-network settings.
+
+### VDI optimization
+
+Image Build offers `NonPersistent`, `Persistent`, and `None` through `vdiOptimizationProfile`; the independent `vdiOptimizationAirGapped` option can add restricted-network settings even with `None`. The optimizer is embedded from `scripts/Optimize-AVDImage.ps1` and runs after image customizations when either option requests work. See the [VDI optimization guide](../../docs/vdi-optimization.md) for the settings, trade-offs, commands, and verification.
 
 ### Advanced Image Features
 
@@ -81,7 +85,6 @@ The resulting image is stored in an Azure Compute Gallery for distribution to AV
    - Run custom scripts and installers
    - Install Windows Updates
    - Execute VDI customizations (no restart)
-   - Apply VDI optimization via `Optimize-AVDImage.ps1` (profile: `vdiOptimizationProfile`; air-gapped mode: `vdiOptimizationAirGapped`)
    - Clean up desktop shortcuts
 
 3. **Image Capture**
@@ -337,55 +340,14 @@ define the upstream requirements and detection sources.
 - **Default:** `Commercial`
 - **Allowed Values:** `Commercial`, `GCC`, `GCCH`, `DoD`, `GovSecret`, `GovTopSecret`, `Gallatin`
 
-#### `vdiOptimizationProfile`
+#### `vdiOptimizationProfile` and `vdiOptimizationAirGapped`
 
-- **Type:** String
-- **Default:** `None` (Bicep and Portal form)
-- **Allowed Values:** `None`, `NonPersistent`, `Persistent`, and legacy alias `NonPersistent-Full`
-- **Description:** VDI optimization profile applied to the image by `Optimize-AVDImage.ps1`. Controls which optimization sections run and whether software update channels are locked down.
-
-| Value | Behavior |
-| --- | --- |
-| `None` | Skips profile optimization. `vdiOptimizationAirGapped` settings apply separately when enabled. |
-| `NonPersistent` | Applies full-profile and nonpersistent settings for image-managed hosts. |
-| `Persistent` | Full VDI tuning; leaves software update channels and Windows Update tasks intact for in-place servicing. |
-
-See [Choose a VDI optimization profile](../../docs/image-build.md#choose-a-vdi-optimization-profile)
-for lifecycle and update-channel guidance.
-
-#### What Gets Optimized
-
-The script applies up to 11 sections depending on the selected profile. No LGPO.exe required — group policy values are written directly to `Registry.pol` (MS-GPREG format).
-
-| Section | Applies to | What it does |
+| Parameter | Type and default | Purpose |
 | --- | --- | --- |
-| **1 — System Services (All VDI)** | Full profiles | Disables ~15 services with no VDI value: Xbox services, cellular/hotspot, geolocation, maps, messaging, payments/NFC, Connected Devices Platform (CDP), Device Setup Manager, etc. |
-| **2 — System Services (NonPersistent)** | `NonPersistent` | Disables Superfetch/SysMain, Windows Update, Windows Update Medic, VSS, WER, diagnostic services (DPS/DiagSvc/WdiSystemHost), DiagTrack telemetry, and Edge auto-update services. Sets Optimize Drives (`defragsvc`) to Manual so FSLogix VHD disk compaction can run while scheduled OS-disk defragmentation remains disabled. |
-| **3 — Scheduled Tasks (All VDI)** | Full profiles | Disables ~20 tasks: CEIP, Application Experience, power efficiency diagnostics, MUI, Retail Demo, disk activity logging, Windows Error Reporting queue processing, disk footprint optimizer, and more. |
-| **4 — Scheduled Tasks (NonPersistent)** | `NonPersistent` | Disables defrag, WinSAT, memory diagnostics, StartComponentCleanup, Windows Update scan tasks, and update-channel tasks for M365, OneDrive, Edge/WebView2, and Microsoft Store. |
-| **5 — Registry / Policy Settings (All VDI)** | Full profiles | Applies ~80 policy values covering: telemetry (Basic minimum), feedback notifications, AutoPlay, Windows Ink, advertising ID, location, Cortana, cloud content/Spotlight, search, privacy, Start/taskbar, Windows Error Reporting (queued only), System Restore, hibernation, power plan (High Performance), and more. |
-| **6 — Registry / Policy Settings (NonPersistent)** | `NonPersistent` | Configures update-related policy and registry settings for Windows, Microsoft 365, Teams, OneDrive, Edge, WebView2, and Store, as well as prefetch settings. |
-| **7 — Air-Gapped / Restricted Network** | `vdiOptimizationAirGapped = true` | See `vdiOptimizationAirGapped` below. |
-| **8 — Default User Profile** | Full profiles | Loads `C:\Users\Default\NTUSER.DAT` and applies performance-oriented visual effects, disables animations (DWM Aero Peek, thumbnail caching, taskbar/window animations, icon shadows), suppresses Content Delivery Manager (suggested/pre-installed apps, Spotlight tips, subscribed content), and applies User Configuration policy equivalents (cloud content, Start/taskbar, notifications, search, Explorer thumbnails). Every new user session inherits these settings. |
-| **9 — SMB / Network Tuning** | Full profiles | Tunes `LanmanWorkstation` parameters for VDI network share performance: disables bandwidth throttling, increases file/directory/not-found cache entry limits, sets dormant file limit. |
-| **10 — Autologgers** | Full profiles | Disables Windows startup Event Trace Sessions (ETW autologgers) that generate continuous I/O with no VDI diagnostic value: WiFiSession, WifiDriverIHVSession, AppModel, ReadyBoot, and several others. |
-| **11 — Optional Windows Features** | Full profiles | Removes Windows features unused in VDI: Work Folders, Internet Explorer (legacy), SMB 1.0/CIFS client, Windows Fax and Scan, and XPS Viewer/Services. |
+| `vdiOptimizationProfile` | String, `None` | Selects the optimization profile for the host lifecycle. |
+| `vdiOptimizationAirGapped` | Boolean, `false` | Adds restricted-network settings independently of the selected profile. |
 
-All changes are logged to `C:\Windows\Logs\Optimize-AVDImage.log` with per-item `[OK]`, `[SKIP]`, or `[WARN]` entries. The log is captured in the image build output blob when `deployBuildLogsStorageAccount` is enabled.
-
-For pooled and personal host guidance covering per-machine OneDrive, Known Folder Move (KFM),
-Files On-Demand, Storage Sense, and FSLogix profile containers, see
- [OneDrive, FSLogix, and Storage Sense](../../docs/onedrive-fslogix.md).
-The selected optimization profile describes the session-host lifecycle; it does not by itself
-install or configure OneDrive or FSLogix.
-
-Ref: [Optimizing Windows configuration for VDI desktops](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration)
-
-#### `vdiOptimizationAirGapped`
-
-- **Type:** Boolean
-- **Default:** `false`
-- **Description:** When `true`, applies settings for air-gapped or internet-restricted environments: disables SmartScreen (Explorer + Edge), Defender cloud protection (MAPS/BAFS), online font providers, Teredo IPv6, WER uploads, DiagTrack telemetry, OneSettings downloads, cross-device clipboard, News and Interests widgets, settings sync, activity history uploads, and the Connected Devices Platform (CDP). Applies independently of `vdiOptimizationProfile`, including when profile is `None`, and does not set the power plan. Recommended for air-gapped or proxy-only government deployments. See [Optimize-AVDImage.ps1 - Air-Gapped Mode](scripts/README.md#air-gapped-mode) for full details.
+See the [VDI optimization guide](../../docs/vdi-optimization.md) for the setting groups, profile effects, runtime download caveat, run/skip steps, logging, and verification.
 
 ### Image Customizations - AppX Removal
 

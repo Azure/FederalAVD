@@ -63,6 +63,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | Guide | Use it to... |
 | :-- | :-- |
 | [Custom Image Build](image-build.md) | Build session host images with FederalAVD's Run Command–based builder (no Azure Image Builder required). |
+| [VDI Optimization](vdi-optimization.md) | Review image optimization profiles, settings, trade-offs, and verification steps. |
 | [Artifacts and Image Management](artifacts-guide.md) | Package, upload, and run software and configuration artifacts. |
 | [Update-ImageArtifacts.ps1](update-image-artifacts.md) | Download, package, and upload artifacts to the artifacts storage account. |
 | [OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) | Configure OneDrive Known Folder Move, Files On-Demand, FSLogix profile containers, and Storage Sense. |

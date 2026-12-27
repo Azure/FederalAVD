@@ -121,27 +121,10 @@ Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `I
 
 > **Warning:** Do not deploy a `NonPersistent` image to personal or in-place-serviced hosts. It turns off Windows Update and application self-updates, so those hosts stop patching, and it disables Volume Shadow Copy (`VSS`), so [Azure VM Backup](https://learn.microsoft.com/en-us/azure/backup/backup-azure-vms-introduction#backup-process) cannot take application-consistent recovery points. Hosts built from this image are updated only by replacing them from a new image.
 
-| Profile | Use for | What it changes | Windows Update and Store update channels | Notes |
-| --- | --- | --- | --- | --- |
-| `NonPersistent` | Image-managed pooled hosts. | Configures services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Applies the nonpersistent update-related service, task, and policy settings for Windows Update and Store, as well as Microsoft 365, Teams, OneDrive, Edge, and WebView2. | Also applies the non-update settings in the nonpersistent sections. |
-| `Persistent` | Hosts serviced and managed in place. | Configures services, scheduled tasks, policies, default-user settings, networking, autologgers, and optional Windows features. | Leaves software update channels and Windows Update tasks intact for in-place servicing. Like `NonPersistent`, sets Delivery Optimization mode `99` and suppresses Store OS-upgrade offers; these settings are shared by both full profiles. | Restricted-network settings apply separately when enabled. |
-| `None` (default) | Images optimized separately. | Skips profile optimization. `vdiOptimizationAirGapped` settings apply separately when enabled. | Does not apply profile-specific update-channel settings. | Manage optimization and servicing separately. |
+The form and template default to `None`; select a profile that matches how session hosts receive updates. `NonPersistent` is for image-managed pooled hosts, while `Persistent` leaves the profile-specific update-channel lockdown out for hosts serviced in place. Do not use `NonPersistent` for personal or in-place-serviced hosts: it disables Windows Update and selected application updates, and disables VSS, changing application-consistent Azure VM Backup behavior.
 
-The template and the Portal form both default to `None`; select a profile explicitly for production images.
+`vdiOptimizationAirGapped` is independent of the profile, including when it is `None`; it is not an outbound firewall. The optimizer does not install or configure OneDrive or FSLogix. See the [VDI optimization guide](vdi-optimization.md) for the settings, profile differences, download caveats, commands, and verification steps, and [OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) for related configuration guidance.
 
-The profile does not install or configure OneDrive or FSLogix. See
-[OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) for related guidance.
-
-**NonPersistent-only changes:** Disables the Windows Update (`wuauserv`), Update Orchestrator (`UsoSvc`), Windows Update Medic (`WaaSMedicSvc`), and `VSS` services; sets the Windows Update `NoAutoUpdate` policy; disables Microsoft 365 Apps automatic updates and Teams self-update; selects OneDrive's Deferred ring and disables its update tasks; disables Edge/WebView2 updates; sets Store `AutoDownload` to `2` and disables its update scan tasks. Also disables Windows Error Reporting, DiagTrack and diagnostic services, SysMain/prefetch, scheduled defrag, and the StartComponentCleanup task; sets `defragsvc` to Manual for FSLogix VHD compaction. Storage Sense runs daily for NonPersistent and monthly for Persistent. AirGapped mode applies its WER and DiagTrack settings independently of profile.
-
-`vdiOptimizationAirGapped` is independent of the profile and adds restricted-network policy
-and service settings without setting the power plan; see the [optimizer reference](../deployments/imageBuild/scripts/README.md#optimize-avdimageps1).
-The full profiles attempt to set the High Performance power plan. Individual settings can be
-skipped or fail; validate the resulting image before production.
-
-The `NonPersistent-UpdatesOnly` profile has been removed. Change existing parameter files that
-select it to `NonPersistent` or `None`, and manage any desired update policies separately.
-The legacy value `NonPersistent-Full` remains accepted and behaves identically to `NonPersistent`.
 Maintain a tested image-refresh and security-signature update process for image-managed hosts,
 including disconnected hosts.
 
