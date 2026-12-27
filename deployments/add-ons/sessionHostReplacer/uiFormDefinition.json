@@ -1041,7 +1041,7 @@
                   "label": "Enable Microsoft Entra Kerberos ticket retrieval",
                   "defaultValue": "[if(empty(steps('basics').hostsRGProps.tags.vmEnableCloudKerberosTicketRetrieval), false, bool(steps('basics').hostsRGProps.tags.vmEnableCloudKerberosTicketRetrieval))]",
                   "visible": "[equals(steps('hosts').identity.machineIdentity, 'EntraID')]",
-                  "toolTip": "Preserve SSO to traditional on-premises Kerberos resources on replacement hosts. Requires a Microsoft Entra Kerberos server object, synchronized hybrid users, supported domain controllers, and network access to them. FSLogix Entra Kerberos authentication enables the client policy automatically."
+                  "toolTip": "Lets Microsoft Entra joined session hosts get Kerberos tickets for on-premises Active Directory resources, for single sign-on."
                 },
                 {
                   "name": "domainName",
