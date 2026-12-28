@@ -29,7 +29,7 @@ Set host-pool `customImageResourceId` to a Compute Gallery image definition ID t
 }
 ```
 
-A definition ID uses the newest version that is not marked **Exclude from latest**. Do not use `/versions/latest`: Session Host Replacer treats it as a fixed version and skips its exclusion, replication, and rollout checks.
+A definition ID uses the newest version that is not marked **Exclude from latest**. Prefer the definition ID over `/versions/latest`: Session Host Replacer normalizes `/versions/latest` to the image definition and applies the same exclusion, replication, and rollout checks.
 
 ## Rebuild with PowerShell or Azure CLI
 

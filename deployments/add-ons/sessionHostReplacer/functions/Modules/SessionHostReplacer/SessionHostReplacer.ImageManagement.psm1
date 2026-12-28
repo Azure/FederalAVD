@@ -150,9 +150,15 @@ function Get-LatestImageVersion {
         }
     }
     elseif ($ImageReference.id) {
-        $imageDefinitionResourceIdPattern = '^\/subscriptions\/(?<subscription>[a-z0-9\-]+)\/resourceGroups\/(?<resourceGroup>[^\/]+)\/providers\/Microsoft\.Compute\/galleries\/(?<gallery>[^\/]+)\/images\/(?<image>[^\/]+)$'
-        $imageVersionResourceIdPattern = '^\/subscriptions\/(?<subscription>[a-z0-9\-]+)\/resourceGroups\/(?<resourceGroup>[^\/]+)\/providers\/Microsoft\.Compute\/galleries\/(?<gallery>[^\/]+)\/images\/(?<image>[^\/]+)\/versions\/(?<version>[^\/]+)$'
-        if ($ImageReference.id -match $imageDefinitionResourceIdPattern) {
+        $resolvedImageReferenceId = [string]$ImageReference.id
+        $imageDefinitionResourceIdPattern = '^\/subscriptions\/(?<subscription>[a-z0-9\-]+)\/resourceGroups\/(?<resourceGroup>[^\/\r\n]+)\/providers\/Microsoft\.Compute\/galleries\/(?<gallery>[^\/\r\n]+)\/images\/(?<image>[^\/\r\n]+)\z'
+        $imageVersionResourceIdPattern = '^\/subscriptions\/(?<subscription>[a-z0-9\-]+)\/resourceGroups\/(?<resourceGroup>[^\/\r\n]+)\/providers\/Microsoft\.Compute\/galleries\/(?<gallery>[^\/\r\n]+)\/images\/(?<image>[^\/\r\n]+)\/versions\/(?<version>[^\/\r\n]+)\z'
+        if ($resolvedImageReferenceId -match $imageVersionResourceIdPattern -and $Matches.version -eq 'latest') {
+            $normalizedDefinitionId = $resolvedImageReferenceId.Substring(0, $resolvedImageReferenceId.LastIndexOf('/versions/', [System.StringComparison]::OrdinalIgnoreCase))
+            Write-LogEntry -Message "Image reference uses '/versions/latest' alias; normalizing to image definition '$normalizedDefinitionId' for eligible version selection." -Level Trace
+            $resolvedImageReferenceId = $normalizedDefinitionId
+        }
+        if ($resolvedImageReferenceId -match $imageDefinitionResourceIdPattern) {
             Write-LogEntry 'Image reference is an Image Definition resource.' -Level Trace
             $imageSubscriptionId = $Matches.subscription
             $imageResourceGroup = $Matches.resourceGroup
@@ -161,7 +167,7 @@ function Get-LatestImageVersion {
             Write-LogEntry -Message "Fetching image versions for gallery '$imageGalleryName', image definition '$imageDefinitionName' in resource group '$imageResourceGroup' and subscription '$imageSubscriptionId'." -Level Trace
             
             # Store the image definition resource ID for tracking
-            $azImageDefinition = $ImageReference.id
+            $azImageDefinition = $resolvedImageReferenceId
 
             # First, list all image versions (without replication status)
             $Uri = "$ResourceManagerUri/subscriptions/$imageSubscriptionId/resourceGroups/$imageResourceGroup/providers/Microsoft.Compute/galleries/$imageGalleryName/images/$imageDefinitionName/versions?api-version=2024-03-03"
@@ -263,13 +269,13 @@ function Get-LatestImageVersion {
             $azImageDate = [DateTime]$latestImageVersion.properties.publishingProfile.publishedDate
             Write-LogEntry -Message "Select image version is {0} and date is {1}" -StringValues $azImageVersion, $azImageDate.ToString('o') -Level Trace
         }
-        elseif ($ImageReference.id -match $imageVersionResourceIdPattern ) {
+        elseif ($resolvedImageReferenceId -match $imageVersionResourceIdPattern ) {
             Write-LogEntry 'Image reference is an Image Version resource.' -Level Trace
             # Extract image definition path (without version)
-            if ($ImageReference.id -match '^(?<definition>.+)/versions/[^/]+$') {
+            if ($resolvedImageReferenceId -match '^(?<definition>.+)/versions/[^/]+$') {
                 $azImageDefinition = $Matches['definition']
             }
-            $Uri = "$ResourceManagerUri$($ImageReference.id)?api-version=2023-07-03"
+            $Uri = "$ResourceManagerUri$($resolvedImageReferenceId)?api-version=2023-07-03"
             $imageVersion = Invoke-AzureRestMethod -ARMToken $ARMToken -Method Get -Uri $Uri
             $azImageVersion = $imageVersion.name
             
