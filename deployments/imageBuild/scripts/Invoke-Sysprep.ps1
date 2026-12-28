@@ -1,5 +1,6 @@
 param (
-    [string]$AdminPassword
+    [string]$AdminPassword,
+    [string]$AdminUserName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -313,9 +314,9 @@ try {
         }
     }
 
-    $AdminAccount = Get-LocalUser | Where-Object { $_.SID -like '*-500' }
+    $AdminAccount = Get-LocalUser -Name $AdminUserName -ErrorAction Stop
     If (-Not $AdminAccount.Enabled) {
-        Write-Log "Enabling local administrator account '$($AdminAccount.Name)'."
+        Write-Log 'Enabling the build VM administrator account.'
         Enable-LocalUser -Name $AdminAccount.Name
     }
 
@@ -468,7 +469,7 @@ public static class SysprepLauncher {
         Set-ItemProperty -Path $uacPolicyPath -Name 'FilterAdministratorToken' -Value 0 -Type DWord -Force
     }
 
-    Write-Log "Obtaining user token for '$($AdminAccount.Name)' via LogonUser."
+    Write-Log 'Obtaining the build VM administrator token via LogonUser.'
     $UserToken = [IntPtr]::Zero
     # LOGON32_LOGON_BATCH=4, LOGON32_PROVIDER_DEFAULT=0
     $LogonOk = [SysprepLauncher]::LogonUser($AdminAccount.Name, '.', $AdminPassword, 4, 0, [ref]$UserToken)
@@ -482,7 +483,7 @@ public static class SysprepLauncher {
     # (MicrosoftWindows.Client.CBS, Microsoft.UI.Xaml.CBS, MicrosoftWindows.Client.Core)
     # resulting in black screen / explorer.exe crashes on first sign-in after deployment.
     # See: https://learn.microsoft.com/troubleshoot/windows-client/setup-upgrade-and-drivers/sysprep-as-system-windows-11
-    Write-Log "Loading user profile for '$($AdminAccount.Name)' via LoadUserProfile."
+    Write-Log 'Loading the build VM administrator profile via LoadUserProfile.'
     $ProfInfo = New-Object SysprepLauncher+PROFILEINFO
     $ProfInfo.dwSize = [Runtime.InteropServices.Marshal]::SizeOf($ProfInfo)
     $ProfInfo.dwFlags = 1  # PI_NOUI: suppress error dialogs in non-interactive session 0
@@ -494,7 +495,7 @@ public static class SysprepLauncher {
         throw "LoadUserProfile failed with Win32 error $le."
     }
 
-    Write-Log "Launching sysprep as '$($AdminAccount.Name)' via CreateProcessAsUser."
+    Write-Log 'Launching sysprep as the build VM administrator via CreateProcessAsUser.'
     $SysprepExe = "$env:SystemRoot\System32\Sysprep\sysprep.exe"
     $Si = New-Object SysprepLauncher+STARTUPINFO
     $Si.cb = [Runtime.InteropServices.Marshal]::SizeOf($Si)

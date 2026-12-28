@@ -42,6 +42,17 @@ param subnetResourceId string
 @description('The resource Id of an existing resource group in which to create the vms to build the image. Leave blank to create a new resource group.')
 param imageBuildResourceGroupId string = ''
 
+@secure()
+@description('Local administrator password for the build VMs. A new value is generated when omitted.')
+param virtualMachineAdminPassword string = 'Aa1!${newGuid()}'
+
+@secure()
+@description('Local administrator username for the build VMs. A new value is generated when omitted.')
+param virtualMachineAdminUserName string = take(replace(newGuid(), '-', ''), 20)
+
+@description('Resource ID of an existing Key Vault containing VirtualMachineAdminPassword and VirtualMachineAdminUserName secrets. Takes precedence over manual credentials.')
+param existingCredentialsKeyVaultResourceId string = ''
+
 // Optional Custom Naming
 @description('The custom name of the resource group where the image build vm and orchestration vm will be created. Leave blank to create a new resource group based on Cloud Adoption Framework naming principals.')
 @maxLength(68)
@@ -389,7 +400,9 @@ var depPrefix = !empty(deploymentPrefix) ? namePattern('deploymentPrefix', { pre
 // build gets a unique resource group name. This allows parallel builds and prevents naming conflicts.
 // The orchestration VM deletes the entire resource group at the end of the build.
 // Validate before resolving either the new or existing build resource-group scope.
-var imageBuildResourceGroupName = installUpdates && updateService == 'MU' && (startsWith(cloud, 'uss') || startsWith(cloud, 'usn'))
+var imageBuildResourceGroupName = empty(existingCredentialsKeyVaultResourceId) && (empty(virtualMachineAdminUserName) || empty(virtualMachineAdminPassword))
+  ? fail('Supply both virtualMachineAdminUserName and virtualMachineAdminPassword, or existingCredentialsKeyVaultResourceId.')
+  : installUpdates && updateService == 'MU' && (startsWith(cloud, 'uss') || startsWith(cloud, 'usn'))
   ? fail('updateService MU installs no updates in Azure Government Secret or Top Secret. Set updateService to WSUS with wsusServer, or set installUpdates to false.')
   : empty(imageBuildResourceGroupId)
   ? (empty(customBuildResourceGroupName)
@@ -407,9 +420,6 @@ var imageBuildResourceGroupName = installUpdates && updateService == 'MU' && (st
           unique: take(buildRunId, namingPolicy.limits.uniqueSuffix)
         }))
   : last(split(imageBuildResourceGroupId, '/'))
-
-var adminPw = '1qaz@WSX${uniqueString(subscription().id, imageBuildResourceGroupName)}'
-var adminUserName = 'vmadmin'
 
 var existingLogStorageAccountName = empty(logStorageAccountResourceId)
   ? ''
@@ -637,6 +647,11 @@ resource imageBuildRg 'Microsoft.Resources/resourceGroups@2023-07-01' = if (empt
 
 // * Managed Identity * //
 
+resource existingCredentialsKeyVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = if (!empty(existingCredentialsKeyVaultResourceId)) {
+  scope: resourceGroup(split(existingCredentialsKeyVaultResourceId, '/')[2], split(existingCredentialsKeyVaultResourceId, '/')[4])
+  name: last(split(existingCredentialsKeyVaultResourceId, '/'))
+}
+
 resource existingUserAssignedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = if (!empty(userAssignedIdentityResourceId)) {
   scope: resourceGroup(split(userAssignedIdentityResourceId, '/')[2], split(userAssignedIdentityResourceId, '/')[4])
   name: last(split(userAssignedIdentityResourceId, '/'))
@@ -733,8 +748,14 @@ module orchestrationVm '../shared/modules/resourceModules/compute/virtualMachine
     name: orchestrationVmName
     nicName: replace(namingPolicy.patterns.nic, 'SHNAME', orchestrationVmName)
     osDiskName: replace(namingPolicy.patterns.osDisk, 'SHNAME', orchestrationVmName)
-    adminPassword: adminPw
-    adminUsername: adminUserName
+    #disable-next-line BCP422
+    adminPassword: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminPassword')
+      : virtualMachineAdminPassword
+    #disable-next-line BCP422
+    adminUsername: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminUserName')
+      : virtualMachineAdminUserName
     enableAcceleratedNetworking: vmAcceleratedNetworking
     encryptionAtHost: encryptionAtHost
     imagePublisher: 'MicrosoftWindowsServer'
@@ -773,8 +794,14 @@ module imageVm '../shared/modules/resourceModules/compute/virtualMachines/deploy
     name: imageVmName
     nicName: replace(namingPolicy.patterns.nic, 'SHNAME', imageVmName)
     osDiskName: replace(namingPolicy.patterns.osDisk, 'SHNAME', imageVmName)
-    adminPassword: adminPw
-    adminUsername: adminUserName
+    #disable-next-line BCP422
+    adminPassword: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminPassword')
+      : virtualMachineAdminPassword
+    #disable-next-line BCP422
+    adminUsername: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminUserName')
+      : virtualMachineAdminUserName
     customImageResourceId: customSourceImageResourceId
     imagePublisher: mpPublisher
     imageOffer: mpOffer
@@ -867,7 +894,14 @@ module customizeImage 'modules/customizeImage.bicep' = {
 module generalizeImageVM 'modules/generalizeVm.bicep' = {
   scope: resourceGroup(imageBuildResourceGroupName)
   params: {
-    adminPw: adminPw
+    #disable-next-line BCP422
+    adminPassword: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminPassword')
+      : virtualMachineAdminPassword
+    #disable-next-line BCP422
+    adminUsername: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminUserName')
+      : virtualMachineAdminUserName
     buildTimestamp: buildTimestamp
     imageVmName: imageVm.outputs.name
     location: location

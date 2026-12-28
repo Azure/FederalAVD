@@ -1,5 +1,6 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
+    . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
     function Invoke-ImageBuildFormExpression {
         param([string]$Expression, [hashtable]$Steps)
 
@@ -78,7 +79,8 @@ Describe 'Image-build VM-size compatibility' {
         $basics = $form.view.properties.steps | Where-Object name -eq 'basics'
         $transforms = ($basics.elements | Where-Object name -eq 'resourceSkusApi').request.transforms
         $vmStep = $form.view.properties.steps | Where-Object name -eq 'vmProps'
-        $vmSize = $vmStep.elements | Where-Object name -eq 'vmSize'
+        $compute = $vmStep.elements | Where-Object name -eq 'compute'
+        $vmSize = $compute.elements | Where-Object name -eq 'vmSize'
         $destination = $form.view.properties.steps | Where-Object name -eq 'imageDest'
         $definition = $destination.elements | Where-Object name -eq 'imageDefinition'
         $nvme = $definition.elements | Where-Object name -eq 'isNVMeSupported'
@@ -369,10 +371,22 @@ Describe 'Image-build VM-size compatibility' {
         $vmSize.constraints.allowedValues | Should -Match 'transformed\.acceleratedNetworkingVMSizes'
         $vmSize.constraints.allowedValues | Should -Match 'transformed\.defaultVMSizes'
         $vmSize.constraints.allowedValues.StartsWith("[map(if(steps('imageDest').imageDefinition.useExImageDef,") | Should -Be $true
-        $form.view.outputs.parameters.vmSize | Should -Be "[steps('vmProps').vmSize]"
+        $form.view.outputs.parameters.vmSize | Should -Be "[steps('vmProps').compute.vmSize]"
         foreach ($binding in $featureOutputs.GetEnumerator()) {
             $form.view.outputs.parameters.($binding.Key) |
                 Should -Be "[if(and(equals(steps('imageDest').imageDefinition.useExImageDef, false), not(equals(steps('imageDest').imageDefinition.securityType, 'ConfidentialVM'))), steps('imageDest').imageDefinition.$($binding.Value), false)]"
         }
+    }
+
+    It 'groups the VM controls and preserves the values sent to the template' {
+        @($vmStep.elements.name) | Should -Be @('compute', 'credentials', 'network')
+        $compute.type | Should -Be 'Microsoft.Common.Section'
+        @($compute.elements.name) | Should -Be @('featureLimitationsInfoBox', 'vmSize', 'diskSizeGB', 'encryptionAtHost')
+        $steps = @{ vmProps = @{ compute = @{ vmSize = 'Standard_D4as_v6'; diskSizeGB = 256; encryptionAtHost = $true } } }
+        Invoke-CuiExpression $form.view.outputs.parameters.vmSize $steps | Should -Be 'Standard_D4as_v6'
+        Invoke-CuiExpression $form.view.outputs.parameters.diskSizeGB $steps | Should -Be 256
+        Invoke-CuiExpression $form.view.outputs.parameters.encryptionAtHost $steps | Should -BeTrue
+        ($compute.elements | Where-Object name -eq 'diskSizeGB').defaultValue | Should -Be '128'
+        ($compute.elements | Where-Object name -eq 'encryptionAtHost').defaultValue | Should -BeTrue
     }
 }

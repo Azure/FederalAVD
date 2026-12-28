@@ -2147,66 +2147,148 @@
                     "label": "Virtual Machine Properties",
                     "elements": [
                         {
-                            "name": "featureLimitationsInfoBox",
-                            "type": "Microsoft.Common.InfoBox",
-                            "visible": true,
-                            "options": {
-                                "style": "Info",
-                                "text": "Only four-vCPU VM sizes are listed, filtered by the image definition features selected on the 'Image Distribution Options' page and the SKU capabilities advertised for this subscription and region. Only the exact ConfidentialVM security type requires a Confidential build VM. Supported security types use Standard-security Gen2 build VMs and ordinary feature filtering; source OS compatibility is still required. This form requires SCSI for hibernation and Confidential VM builds. Standard_D4as_v6 is preferred when compatible and available; otherwise the first compatible size is selected. If no sizes are listed, change the features or region, or use a parameter-file deployment for a larger compatible size. A listed size does not guarantee quota or deployment capacity."
-                            }
-                        },
-                        {
-                            "name": "vmSize",
-                            "type": "Microsoft.Common.DropDown",
-                            "label": "Virtual Machine Size",
-                            "filter": true,
-                            "toolTip": "Select a four-vCPU size for the image build and orchestration VMs. Available sizes are dynamically filtered to only show SKUs compatible with your selected image definition features (NVMe, Accelerated Networking, Hibernation, Confidential VM). Incompatible sizes are automatically excluded.",
-                            "constraints": {
-                                "required": true,
-                                "allowedValues": "[map(if(steps('imageDest').imageDefinition.useExImageDef, if(equals(steps('imageDest').imageDefinition.existingImageDefinition.SecurityType, 'ConfidentialVM'), steps('basics').resourceSkusApi.transformed.confidentialVMSizes, if(and(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes, if(and(contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe'), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.nvmeAccelNetVMSizes, if(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), steps('basics').resourceSkusApi.transformed.hibernationVMSizes, if(contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe'), steps('basics').resourceSkusApi.transformed.nvmeVMSizes, if(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true), steps('basics').resourceSkusApi.transformed.acceleratedNetworkingVMSizes, steps('basics').resourceSkusApi.transformed.defaultVMSizes)))))), if(equals(steps('imageDest').imageDefinition.securityType, 'ConfidentialVM'), steps('basics').resourceSkusApi.transformed.confidentialVMSizes, if(and(equals(steps('imageDest').imageDefinition.isHibernateSupported, true), equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes, if(and(equals(steps('imageDest').imageDefinition.isNVMeSupported, true), equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.nvmeAccelNetVMSizes, if(equals(steps('imageDest').imageDefinition.isHibernateSupported, true), steps('basics').resourceSkusApi.transformed.hibernationVMSizes, if(equals(steps('imageDest').imageDefinition.isNVMeSupported, true), steps('basics').resourceSkusApi.transformed.nvmeVMSizes, if(equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true), steps('basics').resourceSkusApi.transformed.acceleratedNetworkingVMSizes, steps('basics').resourceSkusApi.transformed.defaultVMSizes))))))), (item) => parse(concat('{\"label\":\"', item, '\",\"value\":\"', item, '\"}')))]"
-                            },
-                            "visible": "[not(or(and(equals(steps('imageDest').imageDefinition.useExImageDef, true), or(and(equals(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.SecurityType, 'Standard'), 'ConfidentialVM'), or(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true), contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe'))), and(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe')), and(equals(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.SecurityType, 'Standard'), 'ConfidentialVM'), equals(length(steps('basics').resourceSkusApi.transformed.confidentialVMSizes), 0)), and(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true), equals(length(steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes), 0)))), and(equals(steps('imageDest').imageDefinition.useExImageDef, false), not(equals(steps('imageDest').imageDefinition.securityType, 'ConfidentialVM')), equals(steps('imageDest').imageDefinition.isHibernateSupported, true), equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true), equals(length(steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes), 0))))]"
-                        },
-                        {
-                            "name": "diskSizeGB",
-                            "type": "Microsoft.Common.DropDown",
-                            "label": "OS Disk Size (GB)",
-                            "defaultValue": "128",
-                            "toolTip": "Select the OS disk size for the image build VM. Choose a larger size when building images that require more disk space. 128 GB uses the image default.",
-                            "constraints": {
-                                "allowedValues": [
-                                    {
-                                        "label": "128",
-                                        "value": 128
-                                    },
-                                    {
-                                        "label": "256",
-                                        "value": 256
-                                    },
-                                    {
-                                        "label": "512",
-                                        "value": 512
-                                    },
-                                    {
-                                        "label": "1024",
-                                        "value": 1024
-                                    },
-                                    {
-                                        "label": "2048",
-                                        "value": 2048
+                            "name": "compute",
+                            "type": "Microsoft.Common.Section",
+                            "label": "Compute and disk",
+                            "elements": [
+                                {
+                                    "name": "featureLimitationsInfoBox",
+                                    "type": "Microsoft.Common.InfoBox",
+                                    "visible": true,
+                                    "options": {
+                                        "style": "Info",
+                                        "text": "Only four-vCPU VM sizes are listed, filtered by the image definition features selected on the 'Image Distribution Options' page and the SKU capabilities advertised for this subscription and region. Only the exact ConfidentialVM security type requires a Confidential build VM. Supported security types use Standard-security Gen2 build VMs and ordinary feature filtering; source OS compatibility is still required. This form requires SCSI for hibernation and Confidential VM builds. Standard_D4as_v6 is preferred when compatible and available; otherwise the first compatible size is selected. If no sizes are listed, change the features or region, or use a parameter-file deployment for a larger compatible size. A listed size does not guarantee quota or deployment capacity."
                                     }
-                                ],
-                                "required": true
-                            },
-                            "visible": true
+                                },
+                                {
+                                    "name": "vmSize",
+                                    "type": "Microsoft.Common.DropDown",
+                                    "label": "Virtual Machine Size",
+                                    "filter": true,
+                                    "toolTip": "Select a four-vCPU size for the image build and orchestration VMs. Available sizes are dynamically filtered to only show SKUs compatible with your selected image definition features (NVMe, Accelerated Networking, Hibernation, Confidential VM). Incompatible sizes are automatically excluded.",
+                                    "constraints": {
+                                        "required": true,
+                                        "allowedValues": "[map(if(steps('imageDest').imageDefinition.useExImageDef, if(equals(steps('imageDest').imageDefinition.existingImageDefinition.SecurityType, 'ConfidentialVM'), steps('basics').resourceSkusApi.transformed.confidentialVMSizes, if(and(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes, if(and(contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe'), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.nvmeAccelNetVMSizes, if(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), steps('basics').resourceSkusApi.transformed.hibernationVMSizes, if(contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe'), steps('basics').resourceSkusApi.transformed.nvmeVMSizes, if(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true), steps('basics').resourceSkusApi.transformed.acceleratedNetworkingVMSizes, steps('basics').resourceSkusApi.transformed.defaultVMSizes)))))), if(equals(steps('imageDest').imageDefinition.securityType, 'ConfidentialVM'), steps('basics').resourceSkusApi.transformed.confidentialVMSizes, if(and(equals(steps('imageDest').imageDefinition.isHibernateSupported, true), equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes, if(and(equals(steps('imageDest').imageDefinition.isNVMeSupported, true), equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true)), steps('basics').resourceSkusApi.transformed.nvmeAccelNetVMSizes, if(equals(steps('imageDest').imageDefinition.isHibernateSupported, true), steps('basics').resourceSkusApi.transformed.hibernationVMSizes, if(equals(steps('imageDest').imageDefinition.isNVMeSupported, true), steps('basics').resourceSkusApi.transformed.nvmeVMSizes, if(equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true), steps('basics').resourceSkusApi.transformed.acceleratedNetworkingVMSizes, steps('basics').resourceSkusApi.transformed.defaultVMSizes))))))), (item) => parse(concat('{\"label\":\"', item, '\",\"value\":\"', item, '\"}')))]"
+                                    },
+                                    "visible": "[not(or(and(equals(steps('imageDest').imageDefinition.useExImageDef, true), or(and(equals(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.SecurityType, 'Standard'), 'ConfidentialVM'), or(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true), contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe'))), and(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), contains(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.DiskControllerTypes, ''), 'NVMe')), and(equals(coalesce(steps('imageDest').imageDefinition.existingImageDefinition.SecurityType, 'Standard'), 'ConfidentialVM'), equals(length(steps('basics').resourceSkusApi.transformed.confidentialVMSizes), 0)), and(equals(steps('imageDest').imageDefinition.existingImageDefinition.IsHibernateSupported, true), equals(steps('imageDest').imageDefinition.existingImageDefinition.IsAcceleratedNetworkSupported, true), equals(length(steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes), 0)))), and(equals(steps('imageDest').imageDefinition.useExImageDef, false), not(equals(steps('imageDest').imageDefinition.securityType, 'ConfidentialVM')), equals(steps('imageDest').imageDefinition.isHibernateSupported, true), equals(steps('imageDest').imageDefinition.isAcceleratedNetworkSupported, true), equals(length(steps('basics').resourceSkusApi.transformed.hibernationAccelNetVMSizes), 0))))]"
+                                },
+                                {
+                                    "name": "diskSizeGB",
+                                    "type": "Microsoft.Common.DropDown",
+                                    "label": "OS Disk Size (GB)",
+                                    "defaultValue": "128",
+                                    "toolTip": "Select the OS disk size for the image build VM. Choose a larger size when building images that require more disk space. 128 GB uses the image default.",
+                                    "constraints": {
+                                        "allowedValues": [
+                                            {
+                                                "label": "128",
+                                                "value": 128
+                                            },
+                                            {
+                                                "label": "256",
+                                                "value": 256
+                                            },
+                                            {
+                                                "label": "512",
+                                                "value": 512
+                                            },
+                                            {
+                                                "label": "1024",
+                                                "value": 1024
+                                            },
+                                            {
+                                                "label": "2048",
+                                                "value": 2048
+                                            }
+                                        ],
+                                        "required": true
+                                    },
+                                    "visible": true
+                                },
+                                {
+                                    "name": "encryptionAtHost",
+                                    "type": "Microsoft.Common.CheckBox",
+                                    "visible": true,
+                                    "label": "EncryptionAtHost",
+                                    "defaultValue": true,
+                                    "toolTip": "Check to enable 'EncryptionAtHost' for Disk Encryption."
+                                }
+                            ]
                         },
                         {
-                            "name": "encryptionAtHost",
-                            "type": "Microsoft.Common.CheckBox",
-                            "visible": true,
-                            "label": "EncryptionAtHost",
-                            "defaultValue": true,
-                            "toolTip": "Check to enable 'EncryptionAtHost' for Disk Encryption."
+                            "name": "credentials",
+                            "type": "Microsoft.Common.Section",
+                            "label": "Administrator credentials",
+                            "elements": [
+                                {
+                                    "name": "source",
+                                    "type": "Microsoft.Common.OptionsGroup",
+                                    "label": "VM administrator credentials source",
+                                    "defaultValue": "Manual Entry",
+                                    "toolTip": "Enter credentials or select a Key Vault containing the build VM credentials.",
+                                    "constraints": {
+                                        "allowedValues": [
+                                            {
+                                                "label": "Key Vault",
+                                                "value": "keyVault"
+                                            },
+                                            {
+                                                "label": "Manual Entry",
+                                                "value": "manual"
+                                            }
+                                        ],
+                                        "required": true
+                                    }
+                                },
+                                {
+                                    "name": "localAdminUsername",
+                                    "type": "Microsoft.Common.TextBox",
+                                    "label": "Local Admin Username",
+                                    "defaultValue": "",
+                                    "toolTip": "Enter the local administrator username for both build VMs.",
+                                    "constraints": {
+                                        "required": true
+                                    },
+                                    "visible": "[equals(steps('vmProps').credentials.source, 'manual')]"
+                                },
+                                {
+                                    "name": "localAdminPassword",
+                                    "type": "Microsoft.Common.PasswordBox",
+                                    "label": {
+                                        "password": "Local Admin Password",
+                                        "confirmPassword": "Confirm Password"
+                                    },
+                                    "toolTip": "Enter a password for both build VMs.",
+                                    "constraints": {
+                                        "required": true,
+                                        "regex": "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=_!*<>()])(?=\\S+$).{12,123}$",
+                                        "validationMessage": "Use 12 to 123 characters including a lowercase letter, an uppercase letter, a number, and a special character."
+                                    },
+                                    "options": {
+                                        "hideConfirmation": false
+                                    },
+                                    "visible": "[equals(steps('vmProps').credentials.source, 'manual')]"
+                                },
+                                {
+                                    "name": "secretsInfo",
+                                    "type": "Microsoft.Common.InfoBox",
+                                    "visible": "[equals(steps('vmProps').credentials.source, 'keyVault')]",
+                                    "options": {
+                                        "style": "Info",
+                                        "text": "The selected Key Vault must contain VirtualMachineAdminUserName and VirtualMachineAdminPassword. Enable access for Azure Resource Manager template deployment and authorize the deployment identity."
+                                    }
+                                },
+                                {
+                                    "name": "keyVault",
+                                    "type": "Microsoft.Solutions.ResourceSelector",
+                                    "label": "Credentials Key Vault",
+                                    "resourceType": "Microsoft.KeyVault/vaults",
+                                    "constraints": {
+                                        "required": true
+                                    },
+                                    "visible": "[equals(steps('vmProps').credentials.source, 'keyVault')]"
+                                }
+                            ]
                         },
                         {
                             "name": "network",
@@ -2293,15 +2375,18 @@
             "subscriptionId": "[steps('basics').scope.subscription.id]",
             "parameters": {
                 "location": "[steps('basics').scope.location.name]",
+                "virtualMachineAdminUserName": "[if(equals(steps('vmProps').credentials.source, 'manual'), steps('vmProps').credentials.localAdminUsername, '')]",
+                "virtualMachineAdminPassword": "[if(equals(steps('vmProps').credentials.source, 'manual'), steps('vmProps').credentials.localAdminPassword, '')]",
+                "existingCredentialsKeyVaultResourceId": "[if(equals(steps('vmProps').credentials.source, 'keyVault'), steps('vmProps').credentials.keyVault.id, '')]",
                 "imageBuildResourceGroupId": "[if(equals(steps('prereqs').resGroup.useExResGroup, true), concat(steps('basics').scope.subscription.id, '/resourceGroups/',steps('prereqs').resGroup.resourceGroup), '')]",
                 "customBuildResourceGroupName": "[if(equals(steps('prereqs').resGroup.useExResGroup, false), steps('prereqs').resGroup.customBuildResourceGroupName, '')]",
                 "computeGalleryResourceId": "[steps('prereqs').gallery.gallery.id]",
                 "artifactsContainerUri": "[if(steps('prereqs').storage.enableZeroTrustStorage, concat(steps('prereqs').storage.storageAccount.blobEndpoint, steps('prereqs').storage.container), '')]",
                 "userAssignedIdentityResourceId": "[coalesce(steps('prereqs').managedIdentity.userAssignedIdentity, '')]",
                 "subnetResourceId": "[steps('vmProps').network.subnet]",
-                "vmSize": "[steps('vmProps').vmSize]",
-                "encryptionAtHost": "[steps('vmProps').encryptionAtHost]",
-                "diskSizeGB": "[steps('vmProps').diskSizeGB]",
+                "vmSize": "[steps('vmProps').compute.vmSize]",
+                "encryptionAtHost": "[steps('vmProps').compute.encryptionAtHost]",
+                "diskSizeGB": "[steps('vmProps').compute.diskSizeGB]",
                 "customSourceImageResourceId": "[if(equals(steps('imageSource').source, 'gallery'), steps('imageSource').imageDefinition.id, '')]",
                 "mpPublisher": "[steps('imageSource').publisher]",
                 "mpOffer": "[steps('imageSource').offer]",
