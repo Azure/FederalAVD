@@ -26,14 +26,18 @@ application or prove policy behavior. `None` skips these downloads. The `NonPers
 also copies the installed OneDrive template when available.
 
 With `artifactsContainerUri` configured, the optimizer downloads the staged
-`MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` using the attached user-assigned
+`MicrosoftEdgePolicyTemplates.cab` and `MicrosoftOfficeAdminTemplates_x64.exe` using the attached user-assigned
 identity (Storage Blob Data Reader). Without artifact storage it uses the pinned public Microsoft
-URLs, unless the air-gapped option is on; then it skips the download. It also skips a product whose
-templates are already present on the image. A storage failure does not retry the public source.
+URLs, unless the air-gapped option is on; then it skips the download. The configured package
+overwrites existing templates without comparing versions. Use approved packages appropriate for
+the installed products and any other template languages. A storage failure does not retry the public source.
 Run [`Update-ImageArtifacts.ps1`](update-image-artifacts.md) before the build. The pinned URLs change
 after a refreshed repository update is reviewed and adopted, not automatically on each build.
+After updating from a version that used `AdminTemplates_x64.exe`, upload the newly named Office
+package before running an Image Build with the updated template.
 Download, signature, extraction, and copy failures are logged as warnings and do not fail
-optimization; check `C:\Windows\Logs\Optimize-AVDImage.log` and validate the captured image.
+optimization; a copy failure can leave a partial update. Check
+`C:\Windows\Logs\Optimize-AVDImage.log` and validate the captured image.
 For disconnected builds, stage the files and configure reachable artifact storage before building.
 
 ## Profiles and switch
@@ -49,7 +53,7 @@ For disconnected builds, stage the files and configure reachable artifact storag
 
 | Setting family | `NonPersistent` | `Persistent` | Air-gapped add-on when enabled |
 | --- | --- | --- | --- |
-| Policy templates | Edge and Office ADMX/ADML from artifact storage or the pinned public URL, when missing (signature checked); OneDrive template copied from the installed client. | Edge and Office, same as NonPersistent. | Never uses public URLs; uses artifact storage when configured, otherwise skips. |
+| Policy templates | Edge and Office ADMX/ADML from artifact storage or the pinned public URL (signature checked), overwriting existing templates; OneDrive template copied from the installed client. | Edge and Office, same as NonPersistent. | Never uses public URLs; uses artifact storage when configured, otherwise skips. |
 | Services | Common VDI service changes plus Windows Update, VSS, diagnostic, SysMain, telemetry, and Edge update services; sets Optimize Drives to Manual. | Common VDI service changes. | Disables DiagTrack; disables CDP by policy when no full profile is selected. |
 | Scheduled tasks | Common telemetry, experience, diagnostics, and maintenance tasks plus OS, defrag, cleanup, and application update tasks. | Common tasks; leaves nonpersistent update and maintenance tasks alone. | No separate scheduled-task group. |
 | Machine registry and policy | Common privacy, app-access, Search, shell, diagnostics, Storage Sense, and system settings plus Windows and application update-channel settings. | Common settings; skips the nonpersistent update-channel policies. | Restricts selected cloud content, web Search, SmartScreen and Defender cloud lookups, synchronization, diagnostic uploads, metadata, maps, messaging, model updates, and online tips. Required diagnostic-data level remains `1`. |
@@ -98,7 +102,7 @@ On a built test VM:
 - `NonPersistent` disables Windows Update, VSS, and selected Office, Teams, OneDrive, Edge/WebView2, and Store update mechanisms. Use an image-refresh and security-update process for these hosts; do not use this profile for hosts that rely on in-place servicing. Disabling VSS also changes application-consistent Azure VM Backup behavior.
 - Both full profiles enable Storage Sense, although Microsoft's VDI article recommends disabling it for Windows Enterprise multi-session. The configured policy can delete unused temporary files, Recycle Bin items older than 30 days, and cloud-backed files unopened for 30 days; the `Downloads` threshold is `0`, which does not delete Downloads files. Validate the retention impact for your users and profile-storage design.
 - Air-gapped mode reduces selected operating-system calls but does not block network traffic. It disables SmartScreen and Defender cloud lookups and retains Required diagnostic data. Use network controls for actual egress enforcement.
-- Both full profiles add Edge and Office policy templates when they're missing. For disconnected builds, stage both files and configure artifact storage; with the air-gapped option and no storage, the templates are skipped, not downloaded.
+- Both full profiles overwrite Edge and Office policy templates with the configured packages. For disconnected builds, stage both files and configure artifact storage; with the air-gapped option and no storage, the templates are skipped, not downloaded.
 - Full-profile settings include Search policies that block web results and search highlights; local app and file Search are intended to remain available. The script leaves Windows Search itself enabled.
 - The script leaves NCSI passive polling, the `OneSyncSvc` service, the `InstallService` service, and the Registry backup and SilentCleanup tasks unchanged. It does not set the OneDrive `PreventNetworkTrafficPreUserSignIn` policy.
 - Static Image Build tests check profile selection and expected script operations. The optimization has not been confirmed by running a live Image Build or validating user experience on a resulting Windows image as part of this documentation change.

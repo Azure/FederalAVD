@@ -413,7 +413,7 @@ Describe 'Repository artifact snapshot refresh' {
         $inventory = Get-Content (Join-Path $fixture 'customer-examples/artifacts/policy-packages.json') -Raw | ConvertFrom-Json
         $office = $inventory.packages | Where-Object path -EQ 'Configure-Office365Policy/AdminTemplates'
         Assert-RefreshedPolicyInventory -Record $office -Root $fixture -Revision '5487.1000' -Approval 'test approval' -SourceHash $sourceHash -SourceLength $sourceBytes.Length
-        (Get-FileHash (Join-Path $fixture 'deployments/shared/artifacts/AdminTemplates_x64.exe')).Hash | Should -Be $sourceHash
+        (Get-FileHash (Join-Path $fixture 'deployments/shared/artifacts/MicrosoftOfficeAdminTemplates_x64.exe')).Hash | Should -Be $sourceHash
         $manifest = Get-Content (Join-Path $fixture 'deployments/shared/data/public.downloads.parameters.json') -Raw | ConvertFrom-Json
         $manifest.OfficePolicyTemplates.DownloadUrl | Should -Be "https://download.microsoft.com/test/admintemplates_x64_5487${Separator}1000_en-us.exe"
         $office.files.Count | Should -Be 5

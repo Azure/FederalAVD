@@ -147,9 +147,10 @@ The form and template default to `None`; select a profile that matches how sessi
 
 `vdiOptimizationAirGapped` is independent of the profile, including when it is `None`; it is not an outbound firewall. The optimizer does not install or configure OneDrive or FSLogix. See the [VDI optimization guide](vdi-optimization.md) for the settings, profile differences, download caveats, commands, and verification steps, and [OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) for related configuration guidance.
 
-Full profiles obtain missing Edge and Office policy templates from configured artifact storage, or
+Full profiles obtain Edge and Office policy templates from configured artifact storage, or
 public Microsoft URLs when no container is configured and the air-gapped switch is off. With the
-switch on and no storage, the templates are skipped. Stage the native files and configure reachable
+switch on and no storage, the templates are skipped. The packages overwrite existing templates.
+Stage the native files and configure reachable
 storage for disconnected builds; see
 [VDI optimization](vdi-optimization.md#how-image-build-runs-it).
 

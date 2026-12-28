@@ -70,7 +70,7 @@ Installs Windows or Microsoft updates before image capture.
 
 Applies profile-aware VDI settings without LGPO.exe or a third-party optimizer.
 ADMX-backed policy values are committed to Registry.pol; other tuning values are
-written directly to the registry. The full profiles obtain missing Edge and Office
+written directly to the registry. The full profiles overwrite Edge and Office
 templates from configured storage or, when not air-gapped, public Microsoft sources.
 Air-gapped builds without storage skip them; failures are nonfatal. See the
 [VDI optimization guide](../../../docs/vdi-optimization.md)

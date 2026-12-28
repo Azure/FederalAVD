@@ -57,8 +57,8 @@ Image Build offers `NonPersistent`, `Persistent`, and `None` through `vdiOptimiz
 
 Full profiles obtain Edge and Office policy templates from artifact storage
 when configured, otherwise from public Microsoft URLs unless the air-gapped
-option is enabled, in which case they are skipped. Existing templates are also
-skipped. Stage the native packages for disconnected builds as described in the guide.
+option is enabled, in which case they are skipped. The configured packages overwrite existing
+Edge and Office templates. Stage the native packages for disconnected builds as described in the guide.
 
 ### Advanced Image Features
 

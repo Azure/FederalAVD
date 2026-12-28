@@ -83,11 +83,11 @@ Describe 'Artifact updater portable path initialization' {
     }
 
     It 'packages the native policy files unchanged for disconnected transfer' {
-        foreach ($name in @('MicrosoftEdgePolicyTemplates.cab', 'AdminTemplates_x64.exe')) {
+        foreach ($name in @('MicrosoftEdgePolicyTemplates.cab', 'MicrosoftOfficeAdminTemplates_x64.exe')) {
             Copy-Item (Join-Path $repoRoot "deployments\shared\artifacts\$name") (Join-Path $deployments "shared\artifacts\$name")
         }
         & $fixtureScript -PackageOnly -OutputPath $output -SkipDownloadingNewSources | Out-Null
-        foreach ($name in @('MicrosoftEdgePolicyTemplates.cab', 'AdminTemplates_x64.exe')) {
+        foreach ($name in @('MicrosoftEdgePolicyTemplates.cab', 'MicrosoftOfficeAdminTemplates_x64.exe')) {
             (Get-FileHash (Join-Path $output $name)).Hash | Should -Be (Get-FileHash (Join-Path $repoRoot "deployments\shared\artifacts\$name")).Hash
         }
     }

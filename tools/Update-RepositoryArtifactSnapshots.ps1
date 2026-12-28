@@ -183,13 +183,14 @@ try {
         $nativeChanged = $false
         if ($packageName -in @('Edge', 'Office')) {
             $sourceName = "${packageName}PolicyTemplates"
-            $nativeDestination = Join-Path $RepositoryRoot "deployments/shared/artifacts/$payloadName"
+            $nativeFileName = if ($packageName -eq 'Office') { 'MicrosoftOfficeAdminTemplates_x64.exe' } else { $payloadName }
+            $nativeDestination = Join-Path $RepositoryRoot "deployments/shared/artifacts/$nativeFileName"
             if (-not (Test-Path -LiteralPath $nativeDestination -PathType Leaf) -or
                 (Get-FileHash -LiteralPath $nativeDestination -Algorithm SHA256).Hash -ne $hash) {
                 $updates.Add([pscustomobject]@{ Source = $payload; Destination = $nativeDestination })
                 $nativeChanged = $true
             }
-            if ($sources.$sourceName.DestinationFileName -cne $payloadName) {
+            if ($sources.$sourceName.DestinationFileName -cne $nativeFileName) {
                 throw "Unexpected native policy package filename: $sourceName"
             }
             if ($sources.$sourceName.DownloadUrl -cne $sourceUrl) {

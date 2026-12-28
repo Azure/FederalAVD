@@ -71,19 +71,22 @@ Describe 'Image Build policy template installation' {
         Test-Path (Join-Path $destination 'msedge.admx') | Should -BeTrue
     }
 
-    It 'skips <Product> when all matching templates are present' -TestCases @(
+    It 'replaces existing <Product> templates with the approved package' -TestCases @(
         @{ Product = 'Edge'; Names = @('msedge') }
         @{ Product = 'Office'; Names = @('office16', 'outlk16') }
     ) {
         param($Product, $Names)
         New-Item -ItemType Directory -Path (Join-Path $destination 'en-us') -Force | Out-Null
         foreach ($name in $Names) {
-            Set-Content (Join-Path $destination "$name.admx") 'fixture'
-            Set-Content (Join-Path $destination "en-us\$name.adml") 'fixture'
+            Set-Content (Join-Path $destination "$name.admx") 'existing'
+            Set-Content (Join-Path $destination "en-us\$name.adml") 'existing'
         }
         Install-ProductPolicyTemplates -Product $Product -Uri 'https://download.microsoft.com/file' -PolicyDefinitionsPath $destination
-        ($script:messages -join "`n") | Should -Match "\[SKIP\] $Product policy templates already present"
-        Should -Invoke Invoke-WebRequest -Times 0
+        foreach ($name in $Names) {
+            (Get-Content (Join-Path $destination "$name.admx") -Raw).Trim() | Should -Be 'fixture'
+            (Get-Content (Join-Path $destination "en-us\$name.adml") -Raw).Trim() | Should -Be 'fixture'
+        }
+        Should -Invoke Invoke-WebRequest -Times 1
         Should -Invoke Invoke-RestMethod -Times 0
     }
 
@@ -104,6 +107,28 @@ Describe 'Image Build policy template installation' {
         ($script:messages -join "`n") | Should -Not -Match '\[WARN\]'
         Should -Invoke Invoke-WebRequest -Times 0
         Should -Invoke Invoke-RestMethod -Times 0
+    }
+
+    It 'preserves existing templates when <Failure>' -TestCases @(
+        @{ Failure = 'the source is unavailable' }
+        @{ Failure = 'the signature is invalid' }
+        @{ Failure = 'extraction fails' }
+    ) {
+        param($Failure)
+        New-Item -ItemType Directory -Path (Join-Path $destination 'en-us') -Force | Out-Null
+        Set-Content (Join-Path $destination 'office16.admx') 'existing admx'
+        Set-Content (Join-Path $destination 'en-us\office16.adml') 'existing adml'
+        Mock Copy-Item { throw 'Existing templates should not be copied over.' }
+        switch ($Failure) {
+            'the source is unavailable' { Mock Invoke-WebRequest { throw 'download failed' } }
+            'the signature is invalid' { Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'NotSigned' } } }
+            'extraction fails' { $script:exitCode = 5 }
+        }
+        Install-ProductPolicyTemplates -Product Office -Uri 'https://download.microsoft.com/file' -PolicyDefinitionsPath $destination
+        (Get-Content (Join-Path $destination 'office16.admx') -Raw).Trim() | Should -Be 'existing admx'
+        (Get-Content (Join-Path $destination 'en-us\office16.adml') -Raw).Trim() | Should -Be 'existing adml'
+        Should -Invoke Copy-Item -Times 0
+        ($script:messages -join "`n") | Should -Match '\[WARN\].*non-fatal'
     }
 
     It 'rejects non-storage hosts in restricted mode: <Uri>' -TestCases @(

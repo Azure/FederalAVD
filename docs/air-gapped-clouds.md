@@ -236,7 +236,7 @@ WinGet does not enable public sources on high. Include credentials in neither th
 the transfer.
 
 For a full optimization profile, also inventory and transfer the approved
-`MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` from the matching repository
+`MicrosoftEdgePolicyTemplates.cab` and `MicrosoftOfficeAdminTemplates_x64.exe` from the matching repository
 revision or selected package output. Verify their hashes and source before transfer; the
 prerequisite release ZIP does not include them.
 
@@ -294,7 +294,7 @@ An external customer root is optional via `-CustomerRootPath`.
 | --- | --- | --- |
 | Complete prebuilt artifact ZIP, including `Microsoft-WinGet.zip` or `BuiltIn-UWP-Apps.zip` | `customer/artifacts/` | Upload unchanged; do not extract the inner ZIP or wrap it in another folder |
 | WebView2 or approved VC++/WebRTC replacements | `customer/artifacts/` | Loose files; customer files override snapshots during the initial overlay |
-| Edge and Office optimizer policy packages | Repository `deployments/shared/artifacts/`, or approved replacements in `customer/artifacts/` | Loose `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe`; upload to artifact storage |
+| Edge and Office optimizer policy packages | Repository `deployments/shared/artifacts/`, or approved replacements in `customer/artifacts/` | Loose `MicrosoftEdgePolicyTemplates.cab` and `MicrosoftOfficeAdminTemplates_x64.exe`; upload to artifact storage |
 | Optional transferred Agent MSI, Boot Loader MSI, `FSLogix.zip`, or `teamsbootstrapper.exe` | `customer/artifacts/` | Loose files with exact names |
 | Complete unpackaged customer artifact | `customer/artifacts/<artifact-name>/` | Compressed to `<artifact-name>.zip` |
 
@@ -342,7 +342,7 @@ staging; reachable nonempty target-cloud URLs can download on high.
 | WebView2 | Stage `WebView2.exe` in `customer/artifacts/` to install or update the runtime; use the [standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701), not the online bootstrapper. A missing installer is tolerated only if the runtime is present. |
 | Visual C++ | `vc_redist.x64.exe` is bundled; the build installs it when newer than the installed 14.x runtime. An approved customer file overrides the snapshot during staging. Applications needing x86 require it separately. |
 | WebRTC | `MsRdcWebRTCSvc.msi` is bundled; an approved customer file overrides the snapshot during staging. A newer staged version is attempted even when installed. Required for selected supported Linux thin clients or other approved WebRTC endpoints, not because of the cloud. |
-| Optimizer policy templates | `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` are bundled for full optimization profiles; stage them in artifact storage. |
+| Optimizer policy templates | `MicrosoftEdgePolicyTemplates.cab` and `MicrosoftOfficeAdminTemplates_x64.exe` are bundled for full optimization profiles; stage them in artifact storage. |
 | AVD Agent and Boot Loader | Stage exact filenames listed in the [transfer inventory](#decide-what-to-transfer) if required; they are used for session hosts, not image build |
 | Office, OneDrive, Teams, FSLogix | Use target-cloud sources and the filenames in [network requirements](#network-requirements); Office content is a separate build-VM dependency |
 
@@ -378,7 +378,7 @@ restricted-network settings independently of the profile. See
 
 For `NonPersistent` or `Persistent`, stage the bundled native Edge and Office policy packages
 and configure reachable `artifactsContainerUri` with an identity authorized to read blobs. The
-optimizer downloads and extracts them on the build VM when the templates are missing. Without a
+optimizer downloads and extracts them on the build VM, overwriting existing Edge and Office templates. Without a
 configured container, the air-gapped switch skips the downloads rather than using public URLs.
 Failures are logged and nonfatal; they do not trigger a public retry when storage was selected.
 

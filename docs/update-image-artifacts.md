@@ -259,7 +259,7 @@ The script automatically selects the base downloads file from `deployments/share
 
 The base files contain the software entries that are required by the image build template (FSLogix, M365, OneDrive, Teams, WebView2, etc.). To include optional or customer-specific software on top, create `customer/parameters/imageManagement/downloads.json`.
 
-The base entries also stage `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` for
+The base entries also stage `MicrosoftEdgePolicyTemplates.cab` and `MicrosoftOfficeAdminTemplates_x64.exe` for
 full VDI optimization profiles. The repository snapshots and corresponding policy inventory
 are refreshed together. In disconnected clouds, transfer the approved native files with the
 repository and upload them to artifact storage; blank download URLs do not fetch them from the

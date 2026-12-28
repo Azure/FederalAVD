@@ -30,11 +30,11 @@
       Persistent               - Full optimization minus update-channel lockdown.
 
 .PARAMETER EdgePolicyUri
-    URI of the Edge policy template CAB. Existing templates are skipped. Image Build selects
+    URI of the Edge policy template CAB. Existing templates are overwritten. Image Build selects
     artifact storage, a public source, or no source in air-gapped mode without storage.
 
 .PARAMETER OfficePolicyUri
-    URI of the Office policy template extractor. Existing templates are skipped. Image Build
+    URI of the Office policy template extractor. Existing templates are overwritten. Image Build
     selects artifact storage, a public source, or no source in air-gapped mode without storage.
 
 .PARAMETER BlobStorageSuffix
@@ -125,15 +125,6 @@ function Install-ProductPolicyTemplates {
         [bool]$RestrictedNetwork = $false
     )
 
-    $requiredTemplates = if ($Product -eq 'Edge') { @('msedge') } else { @('office16', 'outlk16') }
-    $missingTemplates = @($requiredTemplates | Where-Object {
-        -not (Test-Path -LiteralPath (Join-Path $PolicyDefinitionsPath "$_.admx") -PathType Leaf) -or
-        -not (Test-Path -LiteralPath (Join-Path $PolicyDefinitionsPath "en-us\$_.adml") -PathType Leaf)
-    })
-    if ($missingTemplates.Count -eq 0) {
-        Write-Log "  [SKIP] $Product policy templates already present"
-        return
-    }
     if ([string]::IsNullOrWhiteSpace($Uri)) {
         Write-Log "  [SKIP] $Product policy templates: no source (air-gapped without artifact storage)"
         return
