@@ -566,27 +566,27 @@ their networking policies. See the [DNS naming migration](../../docs/parameters.
 
 ### Common Issues
 
-**VNet deployment fails with "address space overlap"**
+#### VNet deployment fails with "address space overlap"
 
 - Ensure `vnetAddressPrefixes` don't overlap with hub VNet or other spokes
 - Verify subnet ranges are within VNet address space
 
-**Peering fails with "remote gateway" error**
+#### Peering fails with "remote gateway" error
 
 - Set `virtualNetworkGatewayOnHub` to `true` when hub has VPN/ExpressRoute gateway
 - Verify hub VNet resource ID is correct
 
-**Private DNS zone creation fails**
+#### Private DNS zone creation fails
 
 - Verify `privateDNSZonesResourceGroupName` is provided when creating zones
 - Check `deployPrivateDNSZonesResourceGroup` is `true` for new resource group
 
-**NSG flow logs not appearing**
+#### NSG flow logs not appearing
 
 - Verify`logAnalyticsWorkspaceResourceId` is valid
 - Check workspace is in same or paired region
 
-**NVA routing not working**
+#### NVA routing not working
 
 - Verify `nvaIPAddress` is correct and NVA is operational
 - Check route table is associated with subnet

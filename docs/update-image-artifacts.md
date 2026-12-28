@@ -689,18 +689,18 @@ Pass this URL as `artifactsContainerUri` in image build deployments.
 
 ## Troubleshooting
 
-**Storage access denied (403)**
+### Storage access denied (403)
 
 - Verify **Storage Blob Data Contributor** is assigned to your Entra identity on the storage account (not just at subscription/RG level)
 - Confirm the storage account has not disabled public network access without a private endpoint or service endpoint configured for your client
 
-**Download failures**
+### Download failures
 
 - Check internet connectivity from the machine running the script
 - Verify URLs in the downloads parameter file are still valid
 - On high, use `-CustomerDownloadsMode None` to keep public customer entries out of the download phase. If base endpoints are unreachable, obtain the required target-cloud files through approved internal distribution before using `-SkipDownloadingNewSources`. Do not replace them with public low-side outputs. See the [Air-Gapped Cloud Guide](air-gapped-clouds.md).
 
-**Parameter file not found**
+### Parameter file not found
 
 - The base downloads files are in `deployments/shared/data/` and are included with the repository — they should always be present
 - If you expect optional downloads to be merged, verify `customer/parameters/imageManagement/downloads.json` exists and contains valid JSON

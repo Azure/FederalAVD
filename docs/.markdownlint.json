@@ -2,7 +2,7 @@
     "MD013": false,
     "MD024": false,
     "MD033": {
-        "allowed_elements": ["details", "summary", "br", "img"]
+        "allowed_elements": ["details", "summary", "br", "img", "b"]
     },
     "MD041": false
 }

@@ -36,7 +36,7 @@ Run on the target VM from the artifact folder; image builds and session-host cus
 
 2. **Download FSLogix (if needed)**
    - Downloads from Microsoft servers if no local ZIP found
-   - URL: https://aka.ms/fslogix_download
+   - URL: <https://aka.ms/fslogix_download>
    - Saves to temporary directory
 
 3. **Extract Archive**
@@ -57,7 +57,7 @@ Run on the target VM from the artifact folder; image builds and session-host cus
 
 ### Download Source
 
-**URL:** https://aka.ms/fslogix_download  
+**URL:** <https://aka.ms/fslogix_download><br>
 **File Type:** ZIP archive containing MSI installers  
 **Size:** ~10-15 MB  
 
@@ -183,12 +183,12 @@ C:\ProgramData\FSLogix\Logs\
 To use this script in air-gapped environments:
 
 1. **Download FSLogix ZIP:**
-   - URL: https://aka.ms/fslogix_download
-   - File: FSLogix_Apps_<version>.zip
+   - URL: <https://aka.ms/fslogix_download>
+   - File: `FSLogix_Apps_<version>.zip`
 
 2. **Place in Script Directory:**
 
-```text
+   ```text
    Install-FSLogix.ps1
    FSLogix_Apps_2.9.8884.27471.zip
    ```

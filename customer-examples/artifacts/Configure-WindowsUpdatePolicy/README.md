@@ -58,7 +58,7 @@ This PowerShell script configures Windows Update policies for Azure Virtual Desk
 
 - **Type:** String
 - **Default:** `"EveryDay"`
-- **Options:** 
+- **Options:**
   - `"EveryDay"`
   - `"Sunday"`, `"Monday"`, `"Tuesday"`, `"Wednesday"`, `"Thursday"`, `"Friday"`, `"Saturday"`
 - **Description:** Day of the week to install updates

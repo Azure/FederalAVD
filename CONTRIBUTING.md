@@ -205,6 +205,30 @@ unless they change executable examples that require validation. If any required
 check cannot run, state the blocker and remaining validation explicitly rather
 than reporting the change as fully validated.
 
+### Markdown lint
+
+With Git, PowerShell 7, and Node.js 22 or later installed, run:
+
+```powershell
+npm ci --prefix tools/markdownlint --ignore-scripts
+.\tools\Test-Markdown.ps1
+```
+
+The installation uses the checked-in dependency lock file. The script runs
+the pinned `markdownlint-cli2` version using Node.js and
+`docs/.markdownlint.json` against tracked Markdown, excluding `customer/`.
+Installing dependencies requires access to the npm registry unless they are cached.
+If direct access to the public npm registry is restricted, use an approved
+npm-compatible registry or proxy configured for your environment. Check the
+active registry with `npm config get registry`; the lock file's public registry
+URLs allow npm to use that configured registry. Keep TLS certificate validation
+enabled. An offline install with `npm ci --prefix tools/markdownlint --ignore-scripts --offline`
+is possible only when the required packages are already cached.
+The same command runs in the Markdown GitHub Actions workflow for pull requests,
+pushes to `main`, and manual runs. The configuration allows HTML `<b>` for
+bold text in expandable HTML summaries, where Markdown emphasis may not render.
+This check does not validate links or rendered output.
+
 ## Submit a pull request
 
 Include:

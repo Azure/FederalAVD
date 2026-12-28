@@ -1,6 +1,8 @@
 ﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
-# M365 Route Table Updater Add-On For complete deployment instructions, parameter reference, redeployment guidance, and troubleshooting, see the **[M365 Route Table Updater Add-On Documentation](../deployments/add-ons/updateRouteTableWithM365Routes/README.md)**.
+# M365 Route Table Updater Add-On
+
+For complete deployment instructions, parameter reference, redeployment guidance, and troubleshooting, see the **[M365 Route Table Updater Add-On Documentation](../deployments/add-ons/updateRouteTableWithM365Routes/README.md)**.
 
 ## Overview
 
