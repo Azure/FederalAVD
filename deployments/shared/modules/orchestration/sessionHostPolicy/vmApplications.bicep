@@ -42,6 +42,11 @@ var configurationIsValid = !empty(vmApplications) && length(validVmApplications)
   ? true
   : fail('vmApplications must contain 1-25 valid Gallery application version resource IDs and cannot contain more than one version of the same application.')
 var galleryResourceIds = union(map(vmApplications, application => substring(application.packageReferenceId, 0, lastIndexOf(toLower(application.packageReferenceId), '/applications/'))), [])
+var normalizedVmApplications = map(vmApplications, app => {
+  packageReferenceId: app.packageReferenceId
+  order: app.order
+  treatFailureAsDeploymentFailure: app.?treatFailureAsDeploymentFailure ?? true
+})
 var ownershipTagName = 'FederalAVD-SessionHostPolicy-Owner'
 
 resource targetResourceGroup 'Microsoft.Resources/resourceGroups@2024-03-01' existing = {
@@ -100,7 +105,7 @@ module policyAssignment 'modules/vmApplicationsAssignment.bicep' = {
     location: location
     policyIdentityResourceId: policyIdentityResourceId
     policyDefinitionResourceId: policyDefinition.outputs.policyDefinitionResourceId
-    vmApplications: configurationIsValid ? vmApplications : []
+    vmApplications: configurationIsValid ? normalizedVmApplications : []
     ownerId: ownerId
   }
   dependsOn: [

@@ -52,11 +52,11 @@ public network behavior and does not deploy a Disk Access resource.
 ## VM Application Lifecycle
 
 Publish immutable application versions separately with `Publish-VMApplications.ps1`, then provide
-the returned Gallery application-version resource IDs in `vmApplications`. Each item requires:
+the returned Gallery application-version resource IDs in `vmApplications`. Each item includes:
 
 - `packageReferenceId`: an immutable `/versions/Major.Minor.Patch` ID or `/versions/latest`.
 - `order`: a unique operational installation order from 1 through 25.
-- `treatFailureAsDeploymentFailure`: whether lifecycle failure marks VM provisioning failed.
+- `treatFailureAsDeploymentFailure`: optional; defaults to `true` so lifecycle failure marks VM provisioning failed. Set `false` for nonblocking apps.
 
 When an assignment uses `/versions/latest`, Azure persists the resolved concrete version on the VM.
 The policy treats that concrete version as compliant only when it belongs to the same Gallery
@@ -67,7 +67,7 @@ Publishing a version does not change the policy assignment. New or updated VMs r
 through Azure Policy `Modify`. Existing noncompliant VMs change only after an intentional VM update
 or a separate Azure Policy operation. Policy evaluation, extension deployment, associations, and
 application installation are asynchronous. Verify guest state and policy compliance before admitting
-users.
+users. See [when session hosts get apps](../../../docs/vm-applications.md#when-session-hosts-get-apps).
 
 ## Monitoring And Attestation
 

@@ -640,10 +640,11 @@ This separation prevents ordinary artifact refreshes from silently changing sess
 
 For automated host pools, FederalAVD's Modify policy owns the complete ordered VM Application
 declaration and adds it to new VM create requests. Applications install during VM provisioning
-before dependent extensions and AVD-owned session-host configuration. Set
-`treatFailureAsDeploymentFailure` to `true` when an installation failure must fail VM provisioning.
-Assignment changes and newly published versions selected through `latest` require an intentional
-policy remediation or VM update for existing hosts; those operations are asynchronous. For standard
+before dependent extensions and AVD-owned session-host configuration.
+`treatFailureAsDeploymentFailure` defaults to `true` so application failures report failed provisioning.
+Assignment changes require an intentional policy remediation or VM update for noncompliant existing
+hosts; those operations are asynchronous. A newer `latest` version alone does not make an older
+resolved version noncompliant. For standard
 host pools, use direct creation-time assignment, customer-owned fleet automation, or the
 [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md), which applies an
 ordered list to every VM in a dedicated session-host resource group.

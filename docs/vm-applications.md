@@ -12,6 +12,10 @@ VM Applications are an application-delivery choice, not a host-pool management a
 keep independently versioned software outside a session-host image while the selected host-pool
 model continues to own VM creation and replacement.
 
+![One image, many host pools](images/vm-apps-one-image-many-pools.png)
+
+Image Build bakes the OS baseline and shared settings into one image. Each host pool's resource group gets its own app list from the Session Host Policy assignment.
+
 | Stage | FederalAVD control | Result |
 | --- | --- | --- |
 | Prepare | `Update-ImageArtifacts.ps1` | Downloads or uses pre-staged files, creates artifact ZIPs, and uploads them to Image Management storage. |
@@ -27,8 +31,7 @@ For an automated host pool, add the returned `packageReferenceId` values to the 
 `sessionHostVmApplications` parameter and redeploy the host-pool solution. Its resource-group Modify
 policy assignment owns the complete `applicationProfile.galleryApplications` array and adds it to
 new VM create requests. Those applications install during VM provisioning before dependent
-extensions and AVD-owned session-host configuration. Set
-`treatFailureAsDeploymentFailure` to `true` when an installation failure must fail VM provisioning.
+extensions and AVD-owned session-host configuration.
 Assign either a specific semantic version for a pinned rollout or an
 ID ending in `/versions/latest` to resolve the newest version not marked `excludeFromLatest`.
 Azure persists the concrete version resolved from a `latest` selector on the VM. The policy accepts
@@ -38,29 +41,20 @@ The deployment grants the automated host-pool managed identity `Reader` on each 
 Gallery so Azure can authorize linked application-version reads during VM creation. When a gallery
 is in another subscription, the deploying identity must be able to create role assignments at that
 gallery scope.
-Changed assignments and newly published versions selected through `latest` require an intentional
-update or policy remediation for existing VMs; publication alone does not update them. Those
+Changed assignments require an intentional update or policy remediation for noncompliant existing
+VMs. A newer `latest` version alone does not make an older resolved version noncompliant. Those
 existing-VM operations converge asynchronously, so gate pool admission on application readiness.
 
 This is the preferred automated-host-pool path for software with meaningful install and remove
 behavior. Reserve private customizations for provisioning-time configuration, bootstrap actions,
 or documented exceptions that cannot provide an independent VM Application lifecycle.
 
-For a standard host pool, use direct creation-time assignment, customer-owned fleet automation, or
-the [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md). The add-on
-applies the ordered application list to every VM in a dedicated session-host resource group; its
-Modify policy covers new VM create requests. Existing VMs need an intentional update or policy
-remediation, which converges asynchronously, so gate admission on readiness. A creation-time
-`applicationProfile` assignment can make software available before first logon; use an image when
-software is coupled to the OS baseline. Keep policy, configuration, security onboarding, OS
-servicing, and shared host dependencies in their existing image, customization, or
-endpoint-management workflows.
-
-FederalAVD also provides the standalone
-[Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md) for standard or
-externally managed session hosts. It applies the same deterministic VM Application policy used by
-Automated Host Pools to every VM in one dedicated target resource group and can optionally create
-a separate update for existing hosts.
+For standard or externally managed session hosts, use the
+[Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md), direct creation-time
+assignment, or customer-owned automation. The add-on applies the same VM Application policy as
+Automated Host Pools to every VM in a dedicated resource group. Existing VMs need an intentional
+update or policy remediation. These operations are asynchronous, so check readiness before admitting
+users. Keep OS-coupled software and shared host settings in the image or other existing workflows.
 
 See [Choose a Host Pool Management Approach](hostpool-management.md#choose-application-delivery-separately),
 the [end-to-end automation guide](automation-guide.md#optional-step-3a-publish-vm-applications), and
@@ -76,6 +70,30 @@ This workflow reuses the existing Image Management resources:
   The publisher does not create or persist SAS tokens.
 - The artifact storage firewall permits trusted Azure services so the Gallery can ingest the
   package through that identity while storage otherwise remains network-restricted.
+
+## When Session Hosts Get Apps
+
+![When do session hosts get apps?](images/vm-apps-when-hosts-get-apps.png)
+
+- **New host:** Policy adds the apps on creation, including deployment, scale-out, and Session Host Replacer hosts, once the assignment is effective.
+- **New app version:** Publish the version, then update pinned policy assignments or use `latest` for new hosts. Publishing alone does not update existing hosts. Policy treats an older resolved version as compliant with `latest`, so remediation alone does not force an upgrade.
+- **Existing hosts:** Remediate a noncompliant assignment in place, or replace hosts. Session Host Replacer does not detect app assignment changes; replacement starts from an eligible image update or an operator-authorized manual operation.
+
+### Failure handling
+
+By default Azure reports success even when an app's install script fails. FederalAVD sets
+`treatFailureAsDeploymentFailure` to `true` unless you set it to `false`, so an app failure is
+reported as a VM provisioning failure. Set it to `false` only for apps that must not block a host.
+Failed provisioning alone does not prove that AVD prevents user routing. Check application readiness
+before admitting users.
+
+### Limits to plan for
+
+Azure documents these [VM Application limits](https://learn.microsoft.com/azure/virtual-machines/vm-applications):
+
+- A VM can have up to 25 apps, with one version of each app per VM.
+- Replicate the version to the VM's region before deployment.
+- To retry a failed install, remove the app from the VM profile and add it again. Replacing the host is often simpler.
 
 ## How Much Configuration Is Required?
 

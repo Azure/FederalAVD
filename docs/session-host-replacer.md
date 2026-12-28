@@ -15,6 +15,13 @@ notifications, checks replacement readiness, and tracks deployment and cleanup t
 Host Update instead. Deploy one replacer per host pool; never run two against the same pool.
 See [Choose a Host Pool Management Approach](hostpool-management.md).
 
+## VM Applications
+
+SHR does not manage VM Application assignments or detect changes to them. Put SHR-managed hosts in
+a resource group covered by the [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md);
+new hosts receive its apps when created, once the policy is effective. SHR starts replacement for
+an eligible image update or an operator-authorized manual operation, not an app change.
+
 **Troubleshooting a rollout?** Use the
 [SHR Operator Quick Guide](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md)
 for common blockers, safe recovery commands and verification steps.

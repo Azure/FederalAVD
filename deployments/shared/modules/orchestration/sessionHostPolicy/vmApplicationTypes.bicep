@@ -11,6 +11,6 @@ type vmApplicationAssignmentType = {
   @description('Required. Application installation order.')
   order: int
 
-  @description('Required. Whether an application lifecycle failure causes VM provisioning to report failure.')
-  treatFailureAsDeploymentFailure: bool
+  @description('Optional. Defaults to true. When true, an application install, update, or remove failure fails VM provisioning.')
+  treatFailureAsDeploymentFailure: bool?
 }

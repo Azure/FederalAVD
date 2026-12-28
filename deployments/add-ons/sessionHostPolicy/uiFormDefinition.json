@@ -190,15 +190,16 @@
                       },
                       {
                         "id": "treatFailureAsDeploymentFailure",
-                        "header": "Fail VM if App Fails",
+                        "header": "Fail VM provisioning if the app fails (recommended)",
                         "width": "1fr",
                         "element": {
                           "type": "Microsoft.Common.DropDown",
+                          "placeholder": "Yes (recommended)",
                           "constraints": {
                             "required": true,
                             "allowedValues": [
                               {
-                                "label": "Yes",
+                                "label": "Yes (recommended)",
                                 "value": true
                               },
                               {

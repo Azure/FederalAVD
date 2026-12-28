@@ -6,7 +6,11 @@ metadata description = 'Assigns VM Application policy.'
 
 targetScope = 'resourceGroup'
 
-import { vmApplicationAssignmentType } from '../vmApplicationTypes.bicep'
+type normalizedVmApplicationAssignment = {
+  packageReferenceId: string
+  order: int
+  treatFailureAsDeploymentFailure: bool
+}
 
 @description('Required. Azure region for the resources deployed by this module.')
 param location string
@@ -15,7 +19,7 @@ param policyIdentityResourceId string
 @description('Required. Resource ID of the existing policy definition or initiative to assign.')
 param policyDefinitionResourceId string
 @description('Required. Authoritative ordered array of objects with packageReferenceId, order, and treatFailureAsDeploymentFailure for Gallery application versions.')
-param vmApplications vmApplicationAssignmentType[]
+param vmApplications normalizedVmApplicationAssignment[]
 @description('Required. Stable ownership label recorded in policy assignment metadata.')
 param ownerId string
 
