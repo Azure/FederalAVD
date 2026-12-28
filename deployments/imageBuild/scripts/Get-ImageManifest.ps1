@@ -16,6 +16,141 @@ function Write-Log {
     Write-Output $Entry
 }
 
+function Read-LocalRegistryPolicy {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $entries = [Collections.Generic.List[object]]::new()
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return ,$entries.ToArray() }
+
+    $raw = [IO.File]::ReadAllBytes($Path)
+    if ($raw.Length -lt 8 -or [Text.Encoding]::ASCII.GetString($raw, 0, 4) -ne 'PReg' -or
+        [BitConverter]::ToUInt32($raw, 4) -ne 1) {
+        throw "Invalid Registry.pol header: $Path"
+    }
+    $position = 8
+    while ($position -lt $raw.Length) {
+        if ($position + 1 -ge $raw.Length -or $raw[$position] -ne 0x5B -or $raw[$position + 1] -ne 0) {
+            throw "Invalid Registry.pol record: $Path"
+        }
+        $position += 2
+        $strings = @()
+        for ($field = 0; $field -lt 2; $field++) {
+            $start = $position
+            while ($position + 1 -lt $raw.Length -and ($raw[$position] -ne 0 -or $raw[$position + 1] -ne 0)) {
+                $position += 2
+            }
+            if ($position + 3 -ge $raw.Length -or $raw[$position + 2] -ne 0x3B -or $raw[$position + 3] -ne 0) {
+                throw "Invalid Registry.pol string delimiter: $Path"
+            }
+            $strings += [Text.Encoding]::Unicode.GetString($raw, $start, $position - $start)
+            $position += 4
+        }
+        if ($position + 11 -ge $raw.Length -or $raw[$position + 4] -ne 0x3B -or $raw[$position + 5] -ne 0 -or
+            $raw[$position + 10] -ne 0x3B -or $raw[$position + 11] -ne 0) {
+            throw "Invalid Registry.pol type or size: $Path"
+        }
+        $type = [BitConverter]::ToUInt32($raw, $position)
+        $size = [BitConverter]::ToUInt32($raw, $position + 6)
+        $position += 12
+        if ([long]$position + $size + 2 -gt $raw.Length -or $raw[$position + $size] -ne 0x5D -or
+            $raw[$position + $size + 1] -ne 0) {
+            throw "Invalid Registry.pol data: $Path"
+        }
+        $data = [byte[]]::new($size)
+        if ($size -gt 0) { [Array]::Copy($raw, $position, $data, 0, $size) }
+        $position += [int]$size + 2
+        $entries.Add([pscustomobject]@{ Key = $strings[0]; Name = $strings[1]; Type = $type; Data = $data })
+    }
+    return ,$entries.ToArray()
+}
+
+function ConvertTo-LocalPolicyCsv {
+    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Entries, [string]$Scope)
+
+    $types = @{ 0 = 'REG_NONE'; 1 = 'REG_SZ'; 2 = 'REG_EXPAND_SZ'; 3 = 'REG_BINARY'; 4 = 'REG_DWORD'; 5 = 'REG_DWORD_BIG_ENDIAN'; 7 = 'REG_MULTI_SZ'; 11 = 'REG_QWORD' }
+    $rows = [Collections.Generic.List[object]]::new()
+    foreach ($entry in $Entries) {
+        if ($entry.Name -in @('**DeleteValues', '**DeleteKeys', '**DelVals.') -or
+            $entry.Name.StartsWith('**Del.', [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $typeName = if ($types.ContainsKey([int]$entry.Type)) { $types[[int]$entry.Type] } else { "TYPE_$($entry.Type)" }
+        $value = if ($entry.Type -eq 4 -and $entry.Data.Length -eq 4) {
+            [string][BitConverter]::ToUInt32($entry.Data, 0)
+        } elseif ($entry.Type -eq 11 -and $entry.Data.Length -eq 8) {
+            [string][BitConverter]::ToUInt64($entry.Data, 0)
+        } elseif ($entry.Type -in @(1, 2) -and $entry.Data.Length % 2 -eq 0) {
+            [Text.Encoding]::Unicode.GetString([byte[]]$entry.Data).TrimEnd([char]0)
+        } elseif ($entry.Type -eq 7 -and $entry.Data.Length % 2 -eq 0) {
+            $strings = [Text.Encoding]::Unicode.GetString([byte[]]$entry.Data).TrimEnd([char]0).Split([char]0)
+            ConvertTo-Json -InputObject @($strings) -Compress
+        }
+        else { '0x' + [BitConverter]::ToString([byte[]]$entry.Data).Replace('-', '') }
+        $name = if ($entry.Name) { [string]$entry.Name } else { '(Default)' }
+        $rows.Add([pscustomobject]@{ Path = [string]$entry.Key; ValueName = $name; Value = $value; Type = $typeName })
+    }
+    if ($rows.Count -eq 0) { return '"Path","ValueName","Value","Type"' + "`r`n" }
+    return (($rows | ConvertTo-Csv) -join "`r`n") + "`r`n"
+}
+
+function Export-LocalPolicyEvidence {
+    param(
+        [Parameter(Mandatory = $true)][string]$DestinationDirectory,
+        [string]$GroupPolicyRoot = "$env:SystemRoot\System32\GroupPolicy"
+    )
+
+    $exports = @(
+        @{ Name = 'Machine'; File = 'Machine-RegistryPolicy.csv' },
+        @{ Name = 'User'; File = 'User-RegistryPolicy.csv' },
+        @{ Name = 'Security'; File = 'SecurityPolicy.inf' },
+        @{ Name = 'Audit'; File = 'AuditPolicy.csv' }
+    )
+    $status = [Collections.Generic.List[string]]::new()
+    $status.Add('Machine and user files contain configured local Registry.pol instructions, not effective policy.')
+    $status.Add('SecurityPolicy.inf is a secedit merged security database export; AuditPolicy.csv is an auditpol backup.')
+    foreach ($export in $exports) {
+        $exportPath = Join-Path $DestinationDirectory $export.File
+        $logPath = Join-Path $DestinationDirectory 'secedit.log'
+        try {
+            $result = 'collected.'
+            if ($export.Name -in @('Machine', 'User')) {
+                $policyPath = Join-Path $GroupPolicyRoot "$($export.Name)\Registry.pol"
+                if (Test-Path -LiteralPath $policyPath -PathType Leaf) {
+                    $entries = Read-LocalRegistryPolicy -Path $policyPath
+                    $content = ConvertTo-LocalPolicyCsv -Entries $entries -Scope $export.Name
+                    $result = 'collected.'
+                }
+                else {
+                    $content = "Path,ValueName,Value,Type`r`n"
+                    $result = 'Registry.pol not present.'
+                }
+                [IO.File]::WriteAllText($exportPath, $content, [Text.UTF8Encoding]::new($true))
+            }
+            elseif ($export.Name -eq 'Security') {
+                & secedit.exe /export /mergedpolicy /cfg $exportPath /log $logPath /quiet 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "secedit exited with code $LASTEXITCODE." }
+            }
+            else {
+                & auditpol.exe /backup "/file:$exportPath" 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "auditpol exited with code $LASTEXITCODE." }
+            }
+            if (-not (Test-Path -LiteralPath $exportPath -PathType Leaf) -or
+                (Get-Item -LiteralPath $exportPath).Length -eq 0) {
+                throw 'The export was not created or was empty.'
+            }
+            $status.Add("$($export.Name): $result")
+        }
+        catch {
+            $reason = $_.Exception.Message
+            Remove-Item -LiteralPath $exportPath -Force -ErrorAction SilentlyContinue
+            $status.Add("$($export.Name): FAILED - $reason")
+            Write-Log "WARNING: Group Policy $($export.Name) evidence failed: $reason"
+        }
+        finally {
+            Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+    [IO.File]::WriteAllLines((Join-Path $DestinationDirectory 'CollectionStatus.txt'), $status, [Text.UTF8Encoding]::new($true))
+}
+
 function Invoke-PolicyDiagnostics {
     param(
         [string]$ReportBlobUri,
@@ -24,32 +159,21 @@ function Invoke-PolicyDiagnostics {
         [string]$BlobSuffix
     )
 
-    $refreshSucceeded = $false
-    try {
-        Write-Log 'Refreshing Group Policy before image capture.'
-        & gpupdate.exe /force /wait:-1 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "gpupdate exited with code $LASTEXITCODE." }
-        $refreshSucceeded = $true
-        Write-Log 'Group Policy refresh completed.'
-    }
-    catch {
-        Write-Log "WARNING: Group Policy refresh failed: $($_.Exception.Message)"
-    }
-
-    $reportPath = Join-Path ([IO.Path]::GetTempPath()) ("FederalAVD-GPResult-" + [guid]::NewGuid().ToString('N') + '.html')
+    $collectionPath = Join-Path ([IO.Path]::GetTempPath()) ("FederalAVD-PolicyEvidence-" + [guid]::NewGuid().ToString('N'))
+    $reportPath = "$collectionPath.zip"
     $token = $null
     try {
         $source = [uri]$ReportBlobUri
         if ($source.Scheme -ne 'https' -or -not $source.IsDefaultPort -or $source.UserInfo -or $source.Query -or $source.Fragment -or
-            -not $source.Host.EndsWith(".$BlobSuffix", [StringComparison]::OrdinalIgnoreCase) -or $source.Segments.Count -lt 3) {
-            throw 'Group Policy report destination must be an HTTPS blob storage URI in the configured cloud.'
+            -not $source.Host.EndsWith(".$BlobSuffix", [StringComparison]::OrdinalIgnoreCase) -or $source.Segments.Count -lt 3 -or
+            -not $source.AbsolutePath.EndsWith('.zip', [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Group Policy report destination must be an HTTPS blob storage ZIP URI in the configured cloud.'
         }
-        if (-not $refreshSucceeded) { Write-Log 'WARNING: The Group Policy report may be stale because refresh failed.' }
-        & gpresult.exe /scope computer /h $reportPath /f 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
-            throw "gpresult failed with exit code $LASTEXITCODE."
-        }
-        if ((Get-Item -LiteralPath $reportPath).Length -eq 0) { throw 'gpresult produced an empty report.' }
+
+        [void][IO.Directory]::CreateDirectory($collectionPath)
+        Export-LocalPolicyEvidence -DestinationDirectory $collectionPath
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::CreateFromDirectory($collectionPath, $reportPath)
 
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $resource = [uri]::EscapeDataString($source.GetLeftPart([System.UriPartial]::Authority) + '/')
@@ -64,8 +188,8 @@ function Invoke-PolicyDiagnostics {
             'x-ms-blob-type' = 'BlockBlob'
         }
         Invoke-WebRequest -Uri $ReportBlobUri -Method Put -Headers $headers -InFile $reportPath `
-            -ContentType 'text/html' -UseBasicParsing -TimeoutSec 120 -MaximumRedirection 0 | Out-Null
-        Write-Log "Group Policy report uploaded: $($source.GetLeftPart([System.UriPartial]::Path))."
+            -ContentType 'application/zip' -UseBasicParsing -TimeoutSec 120 -MaximumRedirection 0 | Out-Null
+        Write-Log "Group Policy evidence uploaded: $($source.GetLeftPart([System.UriPartial]::Path))."
     }
     catch {
         $reason = $_.Exception.Message
@@ -74,6 +198,9 @@ function Invoke-PolicyDiagnostics {
     }
     finally {
         Remove-Item -LiteralPath $reportPath -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $collectionPath) {
+            Remove-Item -LiteralPath $collectionPath -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
