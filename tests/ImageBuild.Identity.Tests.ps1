@@ -61,7 +61,7 @@ Describe 'Image Build VM identity separation' {
     It 'passes report parameters only when log storage is configured' {
         $parameters = $customize.resources.imageManifest.properties.parameters
         $parameters | Should -Match "if\(empty\(parameters\('logBlobContainerUri'\)\), createArray\(\)"
-        $parameters | Should -Match "'ReportBlobUri'.*GroupPolicy-.*\.html"
+        $parameters | Should -Match "'ReportBlobUri'.*GroupPolicy-.*\.zip"
         $parameters | Should -Match "'UserAssignedIdentityClientId'.*parameters\('imageVmIdentityClientId'\)"
         $parameters | Should -Match "'APIVersion'.*variables\('apiVersion'\)"
         $parameters | Should -Match "'BlobStorageSuffix'.*environment\(\).suffixes.storage"
@@ -93,15 +93,66 @@ Describe 'Image Build policy diagnostics' {
         $parseErrors = $null
         $syntax = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$parseErrors)
         if ($parseErrors) { throw ($parseErrors | Out-String) }
+        foreach ($functionName in @('Read-LocalRegistryPolicy', 'ConvertTo-LocalPolicyCsv', 'Export-LocalPolicyEvidence')) {
+            $definition = $syntax.Find({
+                param($node)
+                $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName
+            }, $true)
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
         function Write-Log { param([string]$Message) }
         function Invoke-PolicyDiagnostics { param($ReportBlobUri, $IdentityClientId, $IdentityApiVersion, $BlobSuffix) }
     }
 
+    It 'reads policy instructions in order and rejects malformed files' {
+        $reader = $syntax.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Read-LocalRegistryPolicy'
+        }, $true)
+        . ([scriptblock]::Create($reader.Extent.Text))
+        $artifact = Join-Path $root 'customer-examples\artifacts\Configure-OneDrivePolicy\Configure-OneDrivePolicy.ps1'
+        $artifactSyntax = [Management.Automation.Language.Parser]::ParseFile($artifact, [ref]$null, [ref]$null)
+        $writer = $artifactSyntax.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Write-PRegFile'
+        }, $true)
+        . ([scriptblock]::Create($writer.Extent.Text))
+        $script:_PRegEnc = [Text.Encoding]::Unicode
+        $entries = [Collections.Generic.List[hashtable]]::new()
+        $entries.Add(@{ Key = 'Software\Policies\Example'; Name = '**DelVals.'; Type = 1; Size = 4; Data = [byte[]](32, 0, 0, 0) })
+        $entries.Add(@{ Key = 'Software\Policies\Example'; Name = 'Value'; Type = 4; Size = 4; Data = [BitConverter]::GetBytes([uint32]42) })
+        $path = Join-Path $TestDrive 'Registry.pol'
+        Write-PRegFile -Path $path -Entries $entries
+        $parsed = Read-LocalRegistryPolicy -Path $path
+        $parsed.Count | Should -Be 2
+        $parsed[0].Name | Should -Be '**DelVals.'
+        $parsed[1].Name | Should -Be 'Value'
+        [BitConverter]::ToUInt32($parsed[1].Data, 0) | Should -Be 42
+        $formatter = $syntax.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'ConvertTo-LocalPolicyCsv'
+        }, $true)
+        . ([scriptblock]::Create($formatter.Extent.Text))
+        $report = ConvertTo-LocalPolicyCsv -Entries $parsed
+        $report | Should -Match '"Path","ValueName","Value","Type"'
+        $report | Should -Not -Match '\*\*DelVals\.'
+        $report | Should -Not -Match 'raw-base64'
+        $rows = @($report | ConvertFrom-Csv)
+        $rows.Count | Should -Be 1
+        $rows[0].Path | Should -Be 'Software\Policies\Example'
+        $rows[0].ValueName | Should -Be 'Value'
+        $rows[0].Value | Should -Be '42'
+        $rows[0].Type | Should -Be 'REG_DWORD'
+        (ConvertTo-LocalPolicyCsv -Entries @() | ConvertFrom-Csv).Count | Should -Be 0
+        [IO.File]::WriteAllBytes($path, [byte[]](0x50, 0x52, 0x65, 0x67, 1))
+        { Read-LocalRegistryPolicy -Path $path } | Should -Throw
+    }
+
     It 'invokes diagnostics <Expected> times when <Missing>' -TestCases @(
         @{ Missing = 'report URI is missing'; ReportUri = ''; ClientId = 'image-client'; Suffix = 'blob.core.windows.net'; Expected = 0 }
-        @{ Missing = 'identity is missing'; ReportUri = 'https://example.blob.core.windows.net/logs/report.html'; ClientId = ''; Suffix = 'blob.core.windows.net'; Expected = 0 }
-        @{ Missing = 'blob suffix is missing'; ReportUri = 'https://example.blob.core.windows.net/logs/report.html'; ClientId = 'image-client'; Suffix = ''; Expected = 0 }
-        @{ Missing = 'all properties are present'; ReportUri = 'https://example.blob.core.windows.net/logs/report.html'; ClientId = 'image-client'; Suffix = 'blob.core.windows.net'; Expected = 1 }
+        @{ Missing = 'identity is missing'; ReportUri = 'https://example.blob.core.windows.net/logs/report.zip'; ClientId = ''; Suffix = 'blob.core.windows.net'; Expected = 0 }
+        @{ Missing = 'blob suffix is missing'; ReportUri = 'https://example.blob.core.windows.net/logs/report.zip'; ClientId = 'image-client'; Suffix = ''; Expected = 0 }
+        @{ Missing = 'all properties are present'; ReportUri = 'https://example.blob.core.windows.net/logs/report.zip'; ClientId = 'image-client'; Suffix = 'blob.core.windows.net'; Expected = 1 }
     ) {
         param($ReportUri, $ClientId, $Suffix, $Expected)
         $condition = $syntax.Find({
@@ -119,39 +170,88 @@ Describe 'Image Build policy diagnostics' {
         Should -Invoke Invoke-PolicyDiagnostics -Times $Expected -Exactly
     }
 
-    It 'uploads the computer policy report using the image identity' {
+    It 'collects policy files and native security and audit exports' {
+        $policyRoot = Join-Path $TestDrive 'GroupPolicy'
+        $machineDirectory = Join-Path $policyRoot 'Machine'
+        $outputDirectory = Join-Path $TestDrive 'Evidence'
+        [void][IO.Directory]::CreateDirectory($machineDirectory)
+        [void][IO.Directory]::CreateDirectory($outputDirectory)
+        [IO.File]::WriteAllBytes((Join-Path $machineDirectory 'Registry.pol'), [byte[]](0x50, 0x52, 0x65, 0x67, 1, 0, 0, 0))
+        Mock secedit.exe {
+            $index = [Array]::IndexOf($args, '/cfg')
+            [IO.File]::WriteAllText($args[$index + 1], '[System Access]')
+            $global:LASTEXITCODE = 0
+        }
+        Mock auditpol.exe {
+            $fileArgument = @($args | Where-Object { $_ -like '/file:*' })[0]
+            [IO.File]::WriteAllText($fileArgument.Substring(6), 'audit policy')
+            $global:LASTEXITCODE = 0
+        }
+        Export-LocalPolicyEvidence -DestinationDirectory $outputDirectory -GroupPolicyRoot $policyRoot
+        foreach ($name in @('Machine-RegistryPolicy.csv', 'User-RegistryPolicy.csv', 'SecurityPolicy.inf', 'AuditPolicy.csv', 'CollectionStatus.txt')) {
+            Test-Path -LiteralPath (Join-Path $outputDirectory $name) | Should -BeTrue
+        }
+        (Get-Content (Join-Path $outputDirectory 'CollectionStatus.txt') -Raw) | Should -Match 'User: Registry.pol not present'
+        Should -Invoke secedit.exe -Times 1 -Exactly
+        Should -Invoke auditpol.exe -Times 1 -Exactly
+    }
+
+    It 'records an export failure without including a partial security file' {
+        $outputDirectory = Join-Path $TestDrive 'PartialEvidence'
+        [void][IO.Directory]::CreateDirectory($outputDirectory)
+        [void][IO.Directory]::CreateDirectory((Join-Path $outputDirectory 'Machine-RegistryPolicy.csv'))
+        Mock secedit.exe {
+            $index = [Array]::IndexOf($args, '/cfg')
+            [IO.File]::WriteAllText($args[$index + 1], 'partial')
+            $global:LASTEXITCODE = 1
+        }
+        Mock auditpol.exe {
+            $fileArgument = @($args | Where-Object { $_ -like '/file:*' })[0]
+            [IO.File]::WriteAllText($fileArgument.Substring(6), 'audit policy')
+            $global:LASTEXITCODE = 0
+        }
+        Export-LocalPolicyEvidence -DestinationDirectory $outputDirectory -GroupPolicyRoot (Join-Path $TestDrive 'MissingGroupPolicy')
+        Test-Path -LiteralPath (Join-Path $outputDirectory 'SecurityPolicy.inf') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $outputDirectory 'AuditPolicy.csv') | Should -BeTrue
+        $status = Get-Content (Join-Path $outputDirectory 'CollectionStatus.txt') -Raw
+        $status | Should -Match 'Machine: FAILED'
+        $status | Should -Not -Match 'Machine: Registry.pol not present'
+        $status | Should -Match 'Security: FAILED'
+    }
+
+    It 'uploads the policy ZIP using the image identity without refreshing policy' {
         $definition = $syntax.Find({
             param($node)
             $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
         $script:reportFile = $null
-        Mock gpupdate.exe { $script:refreshArguments = @($args); $global:LASTEXITCODE = 0 }
-        Mock gpresult.exe {
-            $script:reportArguments = @($args)
-            $script:reportFile = $args[3]
-            [IO.File]::WriteAllText($script:reportFile, '<html>policy report</html>')
-            $global:LASTEXITCODE = 0
+        $script:collectionDirectory = $null
+        Mock gpupdate.exe { throw 'Policy refresh must not run.' }
+        Mock gpresult.exe { throw 'gpresult must not run.' }
+        Mock Export-LocalPolicyEvidence {
+            $script:collectionDirectory = $DestinationDirectory
+            [IO.File]::WriteAllText((Join-Path $DestinationDirectory 'CollectionStatus.txt'), 'fixture')
         }
         Mock Invoke-RestMethod { [pscustomobject]@{ access_token = 'test-token' } }
         Mock Invoke-WebRequest {
+            $script:reportFile = $InFile
             Test-Path -LiteralPath $InFile -PathType Leaf | Should -BeTrue
-            (Get-Content -LiteralPath $InFile -Raw) | Should -Be '<html>policy report</html>'
+            $archive = [IO.Compression.ZipFile]::OpenRead($InFile)
+            try { @($archive.Entries.FullName) | Should -Contain 'CollectionStatus.txt' }
+            finally { $archive.Dispose() }
         }
-        $uri = 'https://example.blob.core.windows.net/logs/build-policy.html'
+        $uri = 'https://example.blob.core.windows.net/logs/build-policy.zip'
         Invoke-PolicyDiagnostics -ReportBlobUri $uri -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net'
-        Should -Invoke gpupdate.exe -Times 1 -Exactly
-        Should -Invoke gpresult.exe -Times 1 -Exactly
-        $script:refreshArguments | Should -Contain '/force'
-        $script:refreshArguments | Should -Contain '/wait:-1'
-        $script:reportArguments[0] | Should -Be '/scope'
-        $script:reportArguments[1] | Should -Be 'computer'
+        Should -Invoke gpupdate.exe -Times 0
+        Should -Invoke gpresult.exe -Times 0
         Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri -match 'client_id=image-client' -and $Headers.Metadata -eq 'true' }
         Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
             $Uri -eq $uri -and $Method -eq 'Put' -and $Headers.Authorization -eq 'Bearer test-token' -and
-                $Headers['x-ms-blob-type'] -eq 'BlockBlob' -and $ContentType -eq 'text/html'
+                $Headers['x-ms-blob-type'] -eq 'BlockBlob' -and $ContentType -eq 'application/zip'
         }
         Test-Path -LiteralPath $script:reportFile | Should -BeFalse
+        Test-Path -LiteralPath $script:collectionDirectory | Should -BeFalse
     }
 
     It 'rejects a report URI outside the configured blob endpoint' {
@@ -160,56 +260,27 @@ Describe 'Image Build policy diagnostics' {
             $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
-        Mock gpupdate.exe { $global:LASTEXITCODE = 0 }
-        Mock gpresult.exe { throw 'Report collection must be skipped.' }
+        Mock Export-LocalPolicyEvidence { throw 'Report collection must be skipped.' }
         Mock Invoke-RestMethod { throw 'Identity must not be queried.' }
         Mock Invoke-WebRequest { throw 'Upload must be skipped.' }
-        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.invalid/logs/report.html' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
-        Should -Invoke gpresult.exe -Times 0
+        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.invalid/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
+        Should -Invoke Export-LocalPolicyEvidence -Times 0
         Should -Invoke Invoke-RestMethod -Times 0
         Should -Invoke Invoke-WebRequest -Times 0
     }
 
-    It 'uploads a report with a stale warning when policy refresh fails' {
+    It 'does not upload when policy collection fails' {
         $definition = $syntax.Find({
             param($node)
             $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
-        $script:messages = [Collections.Generic.List[string]]::new()
-        Mock Write-Log { $script:messages.Add($Message) }
-        Mock gpupdate.exe { $global:LASTEXITCODE = 1 }
-        Mock gpresult.exe {
-            [IO.File]::WriteAllText($args[3], '<html>policy report</html>')
-            $global:LASTEXITCODE = 0
-        }
-        Mock Invoke-RestMethod { [pscustomobject]@{ access_token = 'test-token' } }
-        Mock Invoke-WebRequest {}
-        Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.html' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net'
-        Should -Invoke Invoke-WebRequest -Times 1 -Exactly
-        ($script:messages -join "`n") | Should -Match 'WARNING: Group Policy refresh failed'
-        ($script:messages -join "`n") | Should -Match 'WARNING: The Group Policy report may be stale'
-    }
-
-    It 'does not upload a failed policy report' {
-        $definition = $syntax.Find({
-            param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
-        }, $true)
-        . ([scriptblock]::Create($definition.Extent.Text))
-        $script:reportFile = $null
-        Mock gpupdate.exe { $global:LASTEXITCODE = 0 }
-        Mock gpresult.exe {
-            $script:reportFile = $args[3]
-            [IO.File]::WriteAllText($script:reportFile, 'incomplete')
-            $global:LASTEXITCODE = 1
-        }
+        Mock Export-LocalPolicyEvidence { throw 'Collection failed.' }
         Mock Invoke-RestMethod { throw 'Identity must not be queried.' }
         Mock Invoke-WebRequest { throw 'Upload must be skipped.' }
-        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.html' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
+        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
         Should -Invoke Invoke-RestMethod -Times 0
         Should -Invoke Invoke-WebRequest -Times 0
-        Test-Path -LiteralPath $script:reportFile | Should -BeFalse
     }
 
     It 'cleans up the report and redacts the token when upload fails' {
@@ -221,15 +292,12 @@ Describe 'Image Build policy diagnostics' {
         $script:messages = [Collections.Generic.List[string]]::new()
         $script:reportFile = $null
         Mock Write-Log { $script:messages.Add($Message) }
-        Mock gpupdate.exe { $global:LASTEXITCODE = 0 }
-        Mock gpresult.exe {
-            $script:reportFile = $args[3]
-            [IO.File]::WriteAllText($script:reportFile, '<html>policy report</html>')
-            $global:LASTEXITCODE = 0
+        Mock Export-LocalPolicyEvidence {
+            [IO.File]::WriteAllText((Join-Path $DestinationDirectory 'CollectionStatus.txt'), 'fixture')
         }
         Mock Invoke-RestMethod { [pscustomobject]@{ access_token = 'test-token' } }
-        Mock Invoke-WebRequest { throw 'Upload failed with test-token.' }
-        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.html' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
+        Mock Invoke-WebRequest { $script:reportFile = $InFile; throw 'Upload failed with test-token.' }
+        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
         Test-Path -LiteralPath $script:reportFile | Should -BeFalse
         ($script:messages -join "`n") | Should -Match 'WARNING: Group Policy report collection or upload failed'
         ($script:messages -join "`n") | Should -Not -Match 'test-token'

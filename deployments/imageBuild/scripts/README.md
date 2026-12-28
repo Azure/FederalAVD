@@ -151,15 +151,15 @@ Removes image-build staging content and transient operating-system data before c
 ### [Get-ImageManifest.ps1](Get-ImageManifest.ps1)
 
 Records the operating-system version, installed applications, and Windows hotfixes for the completed
-image. When the report URI, identity client ID, and blob suffix are supplied, it runs `gpupdate /force`
-and uploads a computer-scoped Group Policy HTML report. The refresh reapplies computer and user
-Group Policy in the Run Command context and can change the build VM.
+image. When the report URI, identity client ID, and blob suffix are supplied, it collects local policy
+evidence and uploads a ZIP using the image VM identity. It does not refresh Group Policy.
 
 - **Parameters:** `ReportBlobUri`, `UserAssignedIdentityClientId`, `APIVersion`, `BlobStorageSuffix`
 - **Output:** `C:\Windows\Logs\Image-Manifest.log`, also captured with customization logs when
-  configured. The Group Policy report is a separate blob. Refresh, report, and upload failures are
-  warnings; a failed refresh can make the report stale. A Run Command timeout can fail the build.
-  The report can contain internal policy and machine details.
+  configured. The policy evidence is a separate blob; individual export failures appear in
+  `CollectionStatus.txt` inside the ZIP. Collection and upload failures are warnings, but a Run
+  Command timeout can fail the build. See [customization logs](../../../docs/image-build.md#customization-logs)
+  for evidence scope and handling of sensitive content.
 
 ## Restart and Servicing Control
 
