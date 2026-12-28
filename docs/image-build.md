@@ -86,7 +86,11 @@ The selected publisher, offer, and SKU are stamped as `sourceImagePublisher`, `s
 | **teamsCloudType** | Teams cloud variant. | `GCCH` (default: `Commercial`) |
 | **downloadLatestMicrosoftContent** | Download supported Microsoft content rather than use staged storage. | `false` |
 
-Teams reuses installed machine-wide WebView2 and x64 VC++ runtimes. Required runtimes or installers must be available; missing required runtimes fail the build, while optional WebRTC absence warns and continues. See the [runtime baseline](../deployments/imageBuild/README.md#requireteamswebrtc). The form selects Outlook Classic by default, excludes new Outlook unless `OutlookForWindows` is selected, and removes `Microsoft.OutlookForWindows` by default.
+Teams attempts to install or update its prerequisites during image builds. Missing required
+components fail the build; WebRTC is optional unless selected above. See the
+[runtime checks and staging guidance](../deployments/imageBuild/README.md#requireteamswebrtc).
+The form selects Outlook Classic by default, excludes new Outlook unless `OutlookForWindows` is
+selected, and removes `Microsoft.OutlookForWindows` by default.
 
 ### Customizations array
 

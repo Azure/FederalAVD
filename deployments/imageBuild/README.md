@@ -347,27 +347,42 @@ portal selects Outlook (Classic) and leaves new Outlook unchecked by default. Wh
   Spec form, then export its parameter file for subsequent PowerShell or CI/CD deployments.
   This requirement depends on client endpoints, not the Azure cloud or whether it is air-gapped.
 
-Teams requires machine-wide WebView2 and an installed x64 VC++ 14.x runtime. Existing registrations
-are reused without downloading their installers. WebView2 must report a valid version greater than
-`0.0.0.0`; VC++ must report `Installed = 1` with a valid 14.x version. WebRTC must report version
-`1.54.2408.19001` or later. These are presence/family checks, not proof that the image meets the
-latest Microsoft servicing or organizational security baseline. Validate and service the actual
-Marketplace or custom source image; do not infer runtime state from its SKU.
+Teams requires machine-wide WebView2 and the x64 VC++ 14.x runtime. WebRTC is required only
+when `requireTeamsWebRtc` is `true`. For disconnected builds, stage an approved
+`WebView2.exe` standalone installer. VC++ and WebRTC installers are bundled; you can stage
+approved replacements. See [bundled Teams prerequisites](../../docs/artifact-authoring-reference.md#bundled-teams-prerequisites).
 
-Missing prerequisite blobs are tolerated when the required runtimes are already installed.
-Otherwise available payloads are installed and registration is checked again. Required runtime
-absence, required installer failure, or Teams bootstrapper/MSIX download or installation failure
-stops the build. Missing or failed optional WebRTC logs a warning and continues; this does not
-validate SlimCore support for the selected endpoint or cloud. Successful installer code `3010`
-is accepted, and the existing post-Microsoft-software restart handles the pending restart.
+| Component | What the image build does |
+| --- | --- |
+| WebView2 | Attempts installation even when present. Its EXE file version is not used as the runtime version. |
+| VC++ | Installs a newer package; skips an equal or older version. |
+| WebRTC | Installs a newer MSI; skips an equal or older version. No fixed minimum version is imposed. |
 
-See [bundled Teams prerequisites](../../docs/artifact-authoring-reference.md#bundled-teams-prerequisites)
-for the mirrorable VC++ and WebRTC snapshots and replacement/staging rules. Microsoft's
+If a required component is missing and cannot be installed or detected, the build fails.
+If an update fails but the component remains detected, the build logs a warning and continues.
+Missing or failed optional WebRTC also warns and continues. Teams bootstrapper and MSIX download
+or installation failures stop the build.
+
+Check `C:\Windows\Logs\Install-Teams.log` for detected versions and warnings. If the VC++ or
+WebRTC installer version cannot be read, the build skips its update when the component is already
+present to avoid a downgrade. If the component is missing, installation is still attempted.
+Windows Installer ignores the fourth WebRTC version field for upgrades, so a change only in that
+field may not take effect. Check the logged version after installation.
+
+Detection checks registration, not whether the image is current or the endpoint is compatible.
+WebView2 must report a valid version above `0.0.0.0`; VC++ must report `Installed = 1` and a valid
+14.x version. Successful installer code `3010` is accepted; the existing post-Microsoft-software
+restart handles the pending restart. Validate endpoint support and service approved updates
+separately.
+
+Microsoft's
 [AVD prerequisites](https://learn.microsoft.com/en-us/azure/virtual-desktop/teams-on-avd#prerequisites),
 [VDI endpoint requirements](https://learn.microsoft.com/en-us/microsoftteams/teams-client-vdi-requirements-deploy),
 [WebView2 detection](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#detect-if-a-webview2-runtime-is-already-installed),
-and [VC++ detection guidance](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files#install-the-redistributable-packages)
-define the upstream requirements and detection sources.
+[VC++ version guidance](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist),
+[WebRTC release notes](https://learn.microsoft.com/en-us/azure/virtual-desktop/whats-new-webrtc),
+and [Windows Installer version guidance](https://learn.microsoft.com/en-us/windows/win32/msi/productversion)
+provide upstream requirements and version details.
 
 #### `teamsCloudType`
 

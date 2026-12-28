@@ -181,8 +181,11 @@ On high:
 2. Place prebuilt artifact ZIPs directly in `$customerRoot\artifacts\`, or complete unpackaged
    artifact folders in `$customerRoot\artifacts\<ArtifactName>\`. Use one representation per
    artifact, not both. ZIPs are uploaded unchanged; folders are packaged.
-3. Stage all required standalone files with their exact expected names. Teams prerequisites
-   include `WebView2.exe`, `vc_redist.x64.exe`, and `MsRdcWebRTCSvc.msi` when Teams is selected.
+3. Stage required standalone files with their exact expected names. For Teams, stage an approved
+   `WebView2.exe` to install or update the runtime, and an approved `vc_redist.x64.exe` to
+   refresh VC++ when newer than the installed version. A missing required runtime fails the build
+   if it cannot be installed. See the [Teams runtime checks](../deployments/imageBuild/README.md#requireteamswebrtc)
+   for details and optional WebRTC requirements.
 4. Assemble a **complete build input set**, including unchanged approved files already on high.
    Record what is reused, newly transferred, target-cloud downloaded, or unresolved.
 

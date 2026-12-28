@@ -61,15 +61,31 @@ Describe 'Teams prerequisite detection' {
         Get-TeamsPrerequisiteVersion -Name 'VC++' | Should -BeNullOrEmpty
     }
 
-    It 'detects only a supported machine-wide WebRTC registration' -TestCases @(
+    It 'detects a valid machine-wide WebRTC registration without a minimum version' -TestCases @(
         @{ ProductName = 'Remote Desktop WebRTC Redirector Service'; ProductVersion = '1.56.2603.20001'; Accepted = $true },
         @{ ProductName = 'Remote Desktop WebRTC Redirector Service'; ProductVersion = '1.54.2408.19001'; Accepted = $true },
-        @{ ProductName = 'Remote Desktop WebRTC Redirector Service'; ProductVersion = '1.31.2211.15001'; Accepted = $false },
+        @{ ProductName = 'Remote Desktop WebRTC Redirector Service'; ProductVersion = '1.31.2211.15001'; Accepted = $true },
+        @{ ProductName = 'Remote Desktop WebRTC Redirector Service'; ProductVersion = 'invalid'; Accepted = $false },
         @{ ProductName = 'Unrelated application'; ProductVersion = '1.56.2603.20001'; Accepted = $false }
     ) {
         param($ProductName, $ProductVersion, $Accepted)
         Mock Get-ItemProperty { [pscustomobject]@{ DisplayName = $ProductName; DisplayVersion = $ProductVersion } }
         [bool](Get-TeamsPrerequisiteVersion -Name WebRTC) | Should -Be $Accepted
+    }
+}
+
+Describe 'WebRTC MSI metadata' {
+    It 'reads the product version from the bundled MSI' {
+        $path = Join-Path $repoRoot 'deployments/shared/artifacts/MsRdcWebRTCSvc.msi'
+        $inventory = Get-Content (Join-Path $repoRoot 'deployments/shared/data/prerequisite-packages.json') -Raw | ConvertFrom-Json
+        $expected = ($inventory.packages | Where-Object name -EQ 'RemoteDesktopWebRTCRedirectorService').version
+        Get-WebRtcInstallerVersion -Path $path | Should -Be ([version]$expected)
+    }
+
+    It 'reports an invalid MSI rather than returning a version' {
+        $invalid = Join-Path $TestDrive 'invalid.msi'
+        Set-Content -LiteralPath $invalid -Value 'not an MSI'
+        { Get-WebRtcInstallerVersion -Path $invalid } | Should -Throw
     }
 }
 
@@ -110,7 +126,12 @@ Describe 'Teams prerequisite installation' {
         $script:registerAfterInstall = $true
         Mock Write-Log { $script:teamsMessages.Add($Message) }
         Mock Get-TeamsPrerequisiteVersion { $script:prerequisiteVersions[$Name] }
+        Mock Get-WebRtcInstallerVersion { [version]'1.56.2603.20001' }
         Mock Test-Path { $true }
+        Mock Get-Item {
+            $version = if ($LiteralPath -like '*vc_redist.x64.exe') { '14.44.35211.0' } else { '1.3.329.19' }
+            [pscustomobject]@{ VersionInfo = [pscustomobject]@{ FileVersion = $version } }
+        }
         Mock Start-Process {
             if ($script:registerAfterInstall) {
                 if ($FilePath -eq 'msiexec.exe') { $script:prerequisiteVersions.WebRTC = [version]'1.56.2603.20001' }
@@ -163,6 +184,142 @@ Describe 'Teams prerequisite installation' {
         Should -Invoke Start-Process -Times 1 -ParameterFilter { $FilePath -eq 'msiexec.exe' -and $ArgumentList -eq '/i "C:\staged files\MsRdcWebRTCSvc.msi" /quiet /norestart' }
     }
 
+    It 'attempts to update an installed WebView2 runtime and logs both versions' {
+        $script:prerequisiteVersions.WebView2 = [version]'158.0.1.1'
+        $prerequisites[0].Path = 'C:\WebView2.exe'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\WebView2.exe' }
+        ($script:teamsMessages -join "`n") | Should -Match 'before update: 158\.0\.1\.1'
+        ($script:teamsMessages -join "`n") | Should -Match 'installer file version: 1\.3\.329\.19'
+        ($script:teamsMessages -join "`n") | Should -Match 'Installed WebView2 version 159\.0\.4402\.55'
+    }
+
+    It 'reports an unchanged runtime without claiming it is current' {
+        $prerequisites[0].Path = 'C:\WebView2.exe'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        ($script:teamsMessages -join "`n") | Should -Match 'version is unchanged.*currency is not verified'
+    }
+
+    It 'warns if the detected runtime version decreases' {
+        $script:prerequisiteVersions.WebView2 = [version]'160.0.1.1'
+        $prerequisites[0].Path = 'C:\WebView2.exe'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Detected WebView2 version decreased from 160\.0\.1\.1 to 159\.0\.4402\.55'
+    }
+
+    It 'continues with the detected runtime when its update fails' {
+        $prerequisites[0].Path = 'C:\WebView2.exe'
+        $script:installerExitCode = 1603
+        $script:registerAfterInstall = $false
+        { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Not -Throw
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: WebView2 update failed.*1603.*Continuing with detected version'
+    }
+
+    It 'fails if an update failure leaves no detected runtime' {
+        $prerequisites[0].Path = 'C:\WebView2.exe'
+        Mock Start-Process {
+            $null = $script:prerequisiteVersions.Remove('WebView2')
+            [pscustomobject]@{ ExitCode = 1603 }
+        }
+        { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Throw '*no machine-wide runtime is detected*'
+    }
+
+    It 'fails if a successful update leaves no detected runtime' {
+        $prerequisites[0].Path = 'C:\WebView2.exe'
+        Mock Start-Process {
+            $null = $script:prerequisiteVersions.Remove('WebView2')
+            [pscustomobject]@{ ExitCode = 0 }
+        }
+        { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Throw '*not detected*after installation*'
+    }
+
+    It 'attempts installation even if installer metadata cannot be read' {
+        $prerequisites[0].Path = 'C:\WebView2.exe'
+        Mock Get-Item { throw 'Metadata unavailable' }
+        { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Not -Throw
+        Should -Invoke Start-Process -Times 1 -Exactly
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Could not read WebView2 installer file version'
+    }
+
+    It 'updates VC++ when the staged installer is newer' {
+        $script:prerequisiteVersions['VC++'] = [version]'14.40.33810.0'
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\vc_redist.x64.exe' }
+        ($script:teamsMessages -join "`n") | Should -Match 'VC\+\+ installer file version: 14\.44\.35211\.0'
+        ($script:teamsMessages -join "`n") | Should -Match 'Installed VC\+\+ version 14\.44\.35211\.0'
+    }
+
+    It 'skips VC++ when installed version <Installed> is equal to or newer than the payload' -TestCases @(
+        @{ Installed = '14.44.35211.0' }, @{ Installed = '14.50.1.0' }
+    ) {
+        param($Installed)
+        $script:prerequisiteVersions['VC++'] = [version]$Installed
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'Skipping VC\+\+ installation: installed version'
+    }
+
+    It 'skips an uncomparable VC++ installer when a runtime is present: <FileVersion>' -TestCases @(
+        @{ FileVersion = '' }, @{ FileVersion = 'invalid' }, @{ FileVersion = '12.0.1.0' }
+    ) {
+        param($FileVersion)
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        Mock Get-Item { [pscustomobject]@{ VersionInfo = [pscustomobject]@{ FileVersion = $FileVersion } } }
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Cannot compare VC\+\+ installer version.*avoid a downgrade'
+    }
+
+    It 'installs missing VC++ even when installer metadata is unreadable' {
+        $null = $script:prerequisiteVersions.Remove('VC++')
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        Mock Get-Item { throw 'Metadata unavailable' }
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\vc_redist.x64.exe' }
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Cannot determine VC\+\+ installer version'
+    }
+
+    It 'warns and continues if a VC++ update fails but the runtime remains' {
+        $script:prerequisiteVersions['VC++'] = [version]'14.40.33810.0'
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        $script:installerExitCode = 1603
+        $script:registerAfterInstall = $false
+        { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Not -Throw
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: VC\+\+ update failed.*1603.*Continuing with detected version'
+    }
+
+    It 'fails if a VC++ update removes the existing runtime' {
+        $script:prerequisiteVersions['VC++'] = [version]'14.40.33810.0'
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        Mock Start-Process {
+            $null = $script:prerequisiteVersions.Remove('VC++')
+            [pscustomobject]@{ ExitCode = 1603 }
+        }
+        { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Throw '*VC++ update failed and no machine-wide runtime is detected*'
+    }
+
+    It 'fails if missing VC++ cannot be installed or registered' -TestCases @(
+        @{ ExitCode = 1603; Expected = '*exit code 1603*' },
+        @{ ExitCode = 0; Expected = '*not detected*after installation*' }
+    ) {
+        param($ExitCode, $Expected)
+        $null = $script:prerequisiteVersions.Remove('VC++')
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        $script:installerExitCode = $ExitCode
+        $script:registerAfterInstall = $false
+        { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Throw $Expected
+    }
+
+    It 'warns if VC++ remains older than the installer after a successful exit' {
+        $script:prerequisiteVersions['VC++'] = [version]'14.40.33810.0'
+        $prerequisites[1].Path = 'C:\vc_redist.x64.exe'
+        $script:registerAfterInstall = $false
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Detected VC\+\+ version .* is older than installer version'
+    }
+
     It 'fails a required installer error' {
         $script:prerequisiteVersions.Remove('WebView2')
         $script:installerExitCode = 1603
@@ -190,6 +347,115 @@ Describe 'Teams prerequisite installation' {
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'msiexec.exe' }
         $script:prerequisiteVersions.WebRTC | Should -Not -BeNullOrEmpty
     }
+
+    It 'updates installed WebRTC when the MSI is newer' {
+        $script:prerequisiteVersions.WebRTC = [version]'1.54.2408.19001'
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'msiexec.exe' }
+        ($script:teamsMessages -join "`n") | Should -Match 'Installed WebRTC version 1\.56\.2603\.20001'
+    }
+
+    It 'skips WebRTC when installed version <Installed> is equal or newer' -TestCases @(
+        @{ Installed = '1.56.2603.20001' }, @{ Installed = '1.57.1.1' }
+    ) {
+        param($Installed)
+        $script:prerequisiteVersions.WebRTC = [version]$Installed
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'Skipping WebRTC installation'
+    }
+
+    It 'warns when a WebRTC update differs only in the fourth field' {
+        $script:prerequisiteVersions.WebRTC = [version]'1.56.2603.10000'
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        $script:registerAfterInstall = $false
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 1 -Exactly
+        ($script:teamsMessages -join "`n") | Should -Match 'fourth field.*Windows Installer ignores'
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Detected WebRTC version .* older than MSI version'
+    }
+
+    It 'does not guess when an installed WebRTC revision is unavailable' {
+        $script:prerequisiteVersions.WebRTC = [version]'1.56.2603'
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Cannot compare WebRTC revisions'
+    }
+
+    It 'skips unreadable MSI metadata when WebRTC exists' {
+        $script:prerequisiteVersions.WebRTC = [version]'1.54.2408.19001'
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        Mock Get-WebRtcInstallerVersion { throw 'unreadable MSI' }
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Cannot compare WebRTC installer version'
+    }
+
+    It 'attempts installation for missing WebRTC with unreadable metadata' {
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        $prerequisites[2].Required = $true
+        Mock Get-WebRtcInstallerVersion { throw 'unreadable MSI' }
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        Should -Invoke Start-Process -Times 1 -Exactly
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Cannot determine WebRTC installer version'
+    }
+
+    It 'handles a WebRTC install failure according to Required=<Required>' -TestCases @(
+        @{ Required = $true }, @{ Required = $false }
+    ) {
+        param($Required)
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        $prerequisites[2].Required = $Required
+        $script:installerExitCode = 1603
+        $script:registerAfterInstall = $false
+        if ($Required) { { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Throw '*exit code 1603*' }
+        else {
+            { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Not -Throw
+            ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Optional WebRTC installation failed'
+        }
+    }
+
+    It 'continues if an update fails and required WebRTC remains installed' {
+        $script:prerequisiteVersions.WebRTC = [version]'1.54.2408.19001'
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        $prerequisites[2].Required = $true
+        $script:installerExitCode = 1603
+        $script:registerAfterInstall = $false
+        Install-TeamsPrerequisites -Prerequisites $prerequisites
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: WebRTC update failed.*Continuing with detected version'
+    }
+
+    It 'handles a successful installer without WebRTC registration according to Required=<Required>' -TestCases @(
+        @{ Required = $true }, @{ Required = $false }
+    ) {
+        param($Required)
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        $prerequisites[2].Required = $Required
+        $script:registerAfterInstall = $false
+        if ($Required) { { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Throw '*WebRTC*not detected*after installation*' }
+        else {
+            { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Not -Throw
+            ($script:teamsMessages -join "`n") | Should -Match 'WARNING: Optional WebRTC installation failed'
+        }
+    }
+
+    It 'handles a lost WebRTC registration according to Required=<Required>' -TestCases @(
+        @{ Required = $true }, @{ Required = $false }
+    ) {
+        param($Required)
+        $script:prerequisiteVersions.WebRTC = [version]'1.54.2408.19001'
+        $prerequisites[2].Path = 'C:\MsRdcWebRTCSvc.msi'
+        $prerequisites[2].Required = $Required
+        Mock Start-Process {
+            $null = $script:prerequisiteVersions.Remove('WebRTC')
+            [pscustomobject]@{ ExitCode = 1603 }
+        }
+        if ($Required) { { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Throw '*no machine-wide service is detected*' }
+        else { { Install-TeamsPrerequisites -Prerequisites $prerequisites } | Should -Not -Throw }
+    }
 }
 
 Describe 'Teams prerequisite download stage' {
@@ -205,6 +471,7 @@ Describe 'Teams prerequisite download stage' {
         $script:teamsDownloadClient = [pscustomobject]@{
             FailedFiles = @('WebView2.exe', 'vc_redist.x64.exe', 'MsRdcWebRTCSvc.msi')
             Requests = [System.Collections.Generic.List[string]]::new()
+            WebRtcSource = ''
         }
         $script:teamsDownloadClient | Add-Member -MemberType ScriptMethod -Name DownloadFile -Value {
             param($SourceUri, $Destination)
@@ -213,6 +480,10 @@ Describe 'Teams prerequisite download stage' {
             if ($fileName -in $this.FailedFiles) {
                 Set-Content -LiteralPath $Destination -Value 'partial payload' -Encoding ASCII
                 throw "Simulated missing blob: $fileName"
+            }
+            if ($fileName -eq 'MsRdcWebRTCSvc.msi' -and $this.WebRtcSource) {
+                Copy-Item -LiteralPath $this.WebRtcSource -Destination $Destination
+                return
             }
             Set-Content -LiteralPath $Destination -Value 'test payload' -Encoding ASCII
         }
@@ -226,17 +497,86 @@ Describe 'Teams prerequisite download stage' {
 
     It 'succeeds with installed runtimes and an absent optional WebRTC blob' {
         { . $downloadStage } | Should -Not -Throw
-        $script:teamsDownloadClient.Requests | Should -Not -Contain 'WebView2.exe'
-        $script:teamsDownloadClient.Requests | Should -Not -Contain 'vc_redist.x64.exe'
+        $script:teamsDownloadClient.Requests | Should -Contain 'WebView2.exe'
+        $script:teamsDownloadClient.Requests | Should -Contain 'vc_redist.x64.exe'
         Test-Path (Join-Path $TestDrive 'Teams/MsRdcWebRTCSvc.msi') | Should -BeFalse
         ($script:teamsMessages -join "`n") | Should -Match 'WARNING: WebRTC'
     }
 
-    It 'does not contact prerequisite sources when all runtimes are installed' {
+    It 'attempts the WebView2 download even when all runtimes are installed' {
         $script:prerequisiteVersions.WebRTC = [version]'1.56.2603.20001'
         . $downloadStage
-        $script:teamsDownloadClient.Requests.Count | Should -Be 2
+        $script:teamsDownloadClient.Requests.Count | Should -Be 5
+        $script:teamsDownloadClient.Requests | Should -Contain 'WebView2.exe'
+        $script:teamsDownloadClient.Requests | Should -Contain 'vc_redist.x64.exe'
+        $script:teamsDownloadClient.Requests | Should -Contain 'MsRdcWebRTCSvc.msi'
+        ($script:teamsMessages -join "`n") | Should -Match 'Detected machine-wide WebView2 version 159\.0\.4402\.55 before attempting the installer download'
         Should -Invoke Invoke-WebRequest -Times 0
+    }
+
+    It 'installs a successfully downloaded WebView2 payload when already present' {
+        $script:teamsDownloadClient.FailedFiles = @('MsRdcWebRTCSvc.msi')
+        Mock Start-Process { [pscustomobject]@{ ExitCode = 0 } }
+        { . $downloadStage } | Should -Not -Throw
+        $script:teamsDownloadClient.Requests | Should -Contain 'WebView2.exe'
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -like '*WebView2.exe' }
+    }
+
+    It 'updates installed VC++ using a successfully downloaded newer payload' {
+        $script:prerequisiteVersions['VC++'] = [version]'14.40.33810.0'
+        $script:teamsDownloadClient.FailedFiles = @('WebView2.exe', 'MsRdcWebRTCSvc.msi')
+        Mock Get-Item {
+            [pscustomobject]@{ Length = 42; VersionInfo = [pscustomobject]@{ FileVersion = '14.44.35211.0' } }
+        } -ParameterFilter { $LiteralPath -like '*vc_redist.x64.exe' }
+        Mock Start-Process {
+            $script:prerequisiteVersions['VC++'] = [version]'14.44.35211.0'
+            [pscustomobject]@{ ExitCode = 0 }
+        }
+        { . $downloadStage } | Should -Not -Throw
+        $script:teamsDownloadClient.Requests | Should -Contain 'vc_redist.x64.exe'
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -like '*vc_redist.x64.exe' }
+        ($script:teamsMessages -join "`n") | Should -Match 'Installed VC\+\+ version 14\.44\.35211\.0'
+    }
+
+    It 'updates installed WebRTC using a downloaded MSI and real MSI version metadata' {
+        $script:prerequisiteVersions.WebRTC = [version]'1.54.2408.19001'
+        $script:teamsDownloadClient.FailedFiles = @('WebView2.exe', 'vc_redist.x64.exe')
+        $script:teamsDownloadClient.WebRtcSource = Join-Path $repoRoot 'deployments/shared/artifacts/MsRdcWebRTCSvc.msi'
+        Mock Start-Process {
+            $script:prerequisiteVersions.WebRTC = [version]'1.56.2603.20001'
+            [pscustomobject]@{ ExitCode = 0 }
+        }
+        { . $downloadStage } | Should -Not -Throw
+        $script:teamsDownloadClient.Requests | Should -Contain 'MsRdcWebRTCSvc.msi'
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'msiexec.exe' }
+        ($script:teamsMessages -join "`n") | Should -Match 'WebRTC MSI product version: 1\.56\.2603\.20001'
+    }
+
+    It 'does not use a stale WebView2 payload after download fails' {
+        $directory = Join-Path $TestDrive 'Teams'
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $directory 'WebView2.exe') -Value 'stale' -Encoding ASCII
+        { . $downloadStage } | Should -Not -Throw
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: WebView2 installer is unavailable'
+    }
+
+    It 'does not use a stale VC++ payload after download fails' {
+        $directory = Join-Path $TestDrive 'Teams'
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $directory 'vc_redist.x64.exe') -Value 'stale' -Encoding ASCII
+        { . $downloadStage } | Should -Not -Throw
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: VC\+\+ installer is unavailable'
+    }
+
+    It 'does not use a stale WebRTC payload after download fails' {
+        $directory = Join-Path $TestDrive 'Teams'
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $directory 'MsRdcWebRTCSvc.msi') -Value 'stale' -Encoding ASCII
+        { . $downloadStage } | Should -Not -Throw
+        Should -Invoke Start-Process -Times 0
+        ($script:teamsMessages -join "`n") | Should -Match 'WARNING: WebRTC.*no installer payload'
     }
 
     It 'accepts arrays containing only bootstrapper and MSIX when required runtimes exist' {
@@ -288,7 +628,7 @@ Describe 'Teams prerequisite download stage' {
         $BlobStorageSuffix = 'blob.core.windows.net'
         $Uris = @('https://example.invalid/bootstrapper', 'https://example.invalid/teams', 'https://storage.blob.core.windows.net/artifacts/WebView2.exe', 'https://storage.blob.core.windows.net/artifacts/vc_redist.x64.exe', 'https://storage.blob.core.windows.net/artifacts/MsRdcWebRTCSvc.msi') | ConvertTo-Json -Compress
         { . $downloadStage } | Should -Not -Throw
-        Should -Invoke Invoke-WebRequest -Times 1
+        Should -Invoke Invoke-WebRequest -Times 2
         $script:teamsDownloadClient.Requests.Count | Should -Be 2
         ($script:teamsMessages -join "`n") | Should -Match 'Simulated storage token failure'
     }

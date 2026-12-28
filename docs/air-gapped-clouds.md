@@ -339,9 +339,9 @@ staging; reachable nonempty target-cloud URLs can download on high.
 
 | Dependency | File and staging guidance |
 | --- | --- |
-| WebView2 | `WebView2.exe` in `customer/artifacts/` when missing or servicing is needed; use the [standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701), not the online bootstrapper |
-| Visual C++ | `vc_redist.x64.exe` is bundled; installed 14.x runtimes are reused. An approved customer file overrides the snapshot during staging. Applications needing x86 require it separately. |
-| WebRTC | `MsRdcWebRTCSvc.msi` is bundled; an approved customer file overrides the snapshot during staging. Required for selected supported Linux thin clients or other approved WebRTC endpoints, not because of the cloud. |
+| WebView2 | Stage `WebView2.exe` in `customer/artifacts/` to install or update the runtime; use the [standalone x64 offline installer](https://go.microsoft.com/fwlink/?linkid=2124701), not the online bootstrapper. A missing installer is tolerated only if the runtime is present. |
+| Visual C++ | `vc_redist.x64.exe` is bundled; the build installs it when newer than the installed 14.x runtime. An approved customer file overrides the snapshot during staging. Applications needing x86 require it separately. |
+| WebRTC | `MsRdcWebRTCSvc.msi` is bundled; an approved customer file overrides the snapshot during staging. A newer staged version is attempted even when installed. Required for selected supported Linux thin clients or other approved WebRTC endpoints, not because of the cloud. |
 | Optimizer policy templates | `MicrosoftEdgePolicyTemplates.cab` and `AdminTemplates_x64.exe` are bundled for full optimization profiles; stage them in artifact storage. |
 | AVD Agent and Boot Loader | Stage exact filenames listed in the [transfer inventory](#decide-what-to-transfer) if required; they are used for session hosts, not image build |
 | Office, OneDrive, Teams, FSLogix | Use target-cloud sources and the filenames in [network requirements](#network-requirements); Office content is a separate build-VM dependency |
