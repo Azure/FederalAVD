@@ -1399,6 +1399,24 @@ var diskEncryptionSetName = confidentialVMOSDiskEncryption
           ? naming.diskEncryptionSetNamePlatformAndCustomerManaged
           : null
 
+// Automatically enable Microsoft Entra single sign-on (enablerdsaadauth:i:1) for Entra-joined
+// session hosts while preserving custom properties, avoiding duplicates, and respecting any
+// explicitly supplied enablerdsaadauth entry (for example enablerdsaadauth:i:0).
+var normalizedHostPoolRDPProperties = trim(hostPoolRDPProperties)
+var hostPoolRDPPropertyEntries = filter(
+  map(split(normalizedHostPoolRDPProperties, ';'), entry => trim(entry)),
+  entry => !empty(entry)
+)
+var hasExplicitEntraSsoRdpProperty = !empty(filter(
+  hostPoolRDPPropertyEntries,
+  entry => startsWith(toLower(entry), 'enablerdsaadauth:')
+))
+var effectiveHostPoolRDPProperties = contains(identitySolution, 'DomainServices') || hasExplicitEntraSsoRdpProperty
+  ? hostPoolRDPProperties
+  : empty(hostPoolRDPPropertyEntries)
+      ? 'enablerdsaadauth:i:1;'
+      : '${join(hostPoolRDPPropertyEntries, ';')};enablerdsaadauth:i:1;'
+
 // VM configuration tags — stamped on the hosts RG for operational reference
 var vmIntuneEnrollment = contains(identitySolution, 'DomainServices') ? {} : { vmIntuneEnrollment: intuneEnrollment }
 var vmDomain = contains(identitySolution, 'DomainServices') && !empty(domainName) ? { vmDomain: domainName } : {}
@@ -1710,7 +1728,7 @@ module controlPlane 'modules/control-plane/controlPlane.bicep' = {
     hostPoolName: naming.hostPoolName
     hostPoolPrivateEndpointSubnetResourceId: avdPrivateEndpointSubnets.avdHostPool
     hostPoolPublicNetworkAccess: hostPoolPublicNetworkAccess
-    hostPoolRDPProperties: hostPoolRDPProperties
+    hostPoolRDPProperties: effectiveHostPoolRDPProperties
     hostPoolType: hostPoolType
     hostPoolValidationEnvironment: hostPoolValidationEnvironment
     hostPoolVmTemplate: hostPoolVmTemplate

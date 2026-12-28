@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "10060387705290669144"
+      "templateHash": "12031862574673056880"
     }
   },
   "definitions": {
@@ -3724,6 +3724,10 @@
     "hasAssociatedFslStorage": "[or(or(parameters('deployFSLogixStorage'), not(empty(variables('effectiveFslogixExistingLocalProfileStorageAccountResourceIds')))), not(empty(parameters('fslogixExistingLocalNetAppVolumeResourceIds'))))]",
     "fslogixConfigurationTags": "[if(variables('hasAssociatedFslStorage'), union(createObject('fslContainerType', parameters('fslogixContainerType')), createObject('fslContainerSizeInMBs', parameters('fslogixSizeInMBs')), createObject('fslStorageService', parameters('fslogixStorageService')), createObject('fslSharding', parameters('fslogixShardOptions')), variables('fslLocalProfileStorageAccountNames'), variables('fslRemoteProfileStorageAccountNames'), variables('fslLocalOfficeStorageAccountNames'), variables('fslRemoteOfficeStorageAccountNames'), variables('fslLocalNetAppVolumeResourceIds'), variables('fslRemoteNetAppVolumeResourceIds')), createObject())]",
     "diskEncryptionSetName": "[if(parameters('confidentialVMOSDiskEncryption'), variables('naming').diskEncryptionSetNameConfidentialVMs, if(startsWith(parameters('keyManagementDisks'), 'CustomerManaged'), variables('naming').diskEncryptionSetNameCustomerManaged, if(contains(parameters('keyManagementDisks'), 'PlatformManagedAndCustomerManaged'), variables('naming').diskEncryptionSetNamePlatformAndCustomerManaged, null())))]",
+    "normalizedHostPoolRDPProperties": "[trim(parameters('hostPoolRDPProperties'))]",
+    "hostPoolRDPPropertyEntries": "[filter(map(split(variables('normalizedHostPoolRDPProperties'), ';'), lambda('entry', trim(lambdaVariables('entry')))), lambda('entry', not(empty(lambdaVariables('entry')))))]",
+    "hasExplicitEntraSsoRdpProperty": "[not(empty(filter(variables('hostPoolRDPPropertyEntries'), lambda('entry', startsWith(toLower(lambdaVariables('entry')), 'enablerdsaadauth:')))))]",
+    "effectiveHostPoolRDPProperties": "[if(or(contains(parameters('identitySolution'), 'DomainServices'), variables('hasExplicitEntraSsoRdpProperty')), parameters('hostPoolRDPProperties'), if(empty(variables('hostPoolRDPPropertyEntries')), 'enablerdsaadauth:i:1;', format('{0};enablerdsaadauth:i:1;', join(variables('hostPoolRDPPropertyEntries'), ';'))))]",
     "vmIntuneEnrollment": "[if(contains(parameters('identitySolution'), 'DomainServices'), createObject(), createObject('vmIntuneEnrollment', parameters('intuneEnrollment')))]",
     "vmDomain": "[if(and(contains(parameters('identitySolution'), 'DomainServices'), not(empty(parameters('domainName')))), createObject('vmDomain', parameters('domainName')), createObject())]",
     "vmOU": "[if(and(contains(parameters('identitySolution'), 'DomainServices'), not(empty(parameters('vmOUPath')))), createObject('vmOUPath', parameters('vmOUPath')), createObject())]",
@@ -12946,7 +12950,7 @@
             "value": "[parameters('hostPoolPublicNetworkAccess')]"
           },
           "hostPoolRDPProperties": {
-            "value": "[parameters('hostPoolRDPProperties')]"
+            "value": "[variables('effectiveHostPoolRDPProperties')]"
           },
           "hostPoolType": {
             "value": "[parameters('hostPoolType')]"

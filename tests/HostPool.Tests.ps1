@@ -1376,3 +1376,167 @@ Describe 'Standard host-pool session-host sign-in role' {
         $bicep.Contains('subscriptionResourceId(''Microsoft.Authorization/roleDefinitions'', last(split(existingSessionHostLoginRoleId, ''/'')))') | Should -BeTrue
     }
 }
+
+Describe 'Standard host-pool Entra SSO RDP properties' {
+    BeforeAll {
+        $standardBicep = Get-Content -LiteralPath $standardBicepPath -Raw
+        $standardTemplate = Get-Content -LiteralPath $standardTemplatePath -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+        $hostPoolDeploymentDoc = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\host-pools\reference.md') -Raw
+        $quickStartDoc = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\get-started\README.md') -Raw
+        $hostPoolReadme = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\README.md') -Raw
+        $controlPlaneDeployment = $standardTemplate.resources.controlPlane
+
+        function Invoke-ArmTemplateAst {
+            param(
+                $Node,
+                [hashtable] $Parameters,
+                [hashtable] $Variables,
+                [hashtable] $LambdaVariables = @{}
+            )
+
+            switch ($Node.Kind) {
+                literal { return ,$Node.Value }
+                call {
+                    if ($Node.Name -eq 'if') {
+                        $condition = Invoke-ArmTemplateAst -Node $Node.Arguments[0] -Parameters $Parameters -Variables $Variables -LambdaVariables $LambdaVariables
+                        $branch = if ($condition) { 1 } else { 2 }
+                        return ,(Invoke-ArmTemplateAst -Node $Node.Arguments[$branch] -Parameters $Parameters -Variables $Variables -LambdaVariables $LambdaVariables)
+                    }
+                    if ($Node.Name -eq 'lambda') {
+                        return ,@{
+                            Kind = 'armLambda'
+                            Parameter = (Invoke-ArmTemplateAst -Node $Node.Arguments[0] -Parameters $Parameters -Variables $Variables -LambdaVariables $LambdaVariables)
+                            Body = $Node.Arguments[1]
+                        }
+                    }
+                    $arguments = [System.Collections.Generic.List[object]]::new()
+                    foreach ($argument in $Node.Arguments) {
+                        $arguments.Add((Invoke-ArmTemplateAst -Node $argument -Parameters $Parameters -Variables $Variables -LambdaVariables $LambdaVariables))
+                    }
+                    switch ($Node.Name) {
+                        parameters { return ,$Parameters[$arguments[0]] }
+                        variables { return ,(Invoke-ArmTemplateExpression -Expression $Variables[$arguments[0]] -Parameters $Parameters -Variables $Variables -LambdaVariables $LambdaVariables) }
+                        lambdaVariables {
+                            if (-not $LambdaVariables.ContainsKey($arguments[0])) {
+                                throw "Unresolved ARM lambda variable: $($arguments[0])"
+                            }
+                            return ,$LambdaVariables[$arguments[0]]
+                        }
+                        trim { return ([string] $arguments[0]).Trim() }
+                        split { return ,@(([string] $arguments[0]).Split([string] $arguments[1])) }
+                        join { return (@($arguments[0]) -join [string] $arguments[1]) }
+                        toLower { return ([string] $arguments[0]).ToLowerInvariant() }
+                        contains { return (([string] $arguments[0]).IndexOf([string] $arguments[1], [StringComparison]::Ordinal) -ge 0) }
+                        startsWith { return ([string] $arguments[0]).StartsWith([string] $arguments[1], [StringComparison]::OrdinalIgnoreCase) }
+                        empty { return (Test-CuiEmpty $arguments[0]) }
+                        not { return (-not [bool] $arguments[0]) }
+                        or { return (@($arguments | Where-Object { [bool] $_ }).Count -gt 0) }
+                        format {
+                            $formatArgs = @($arguments | Select-Object -Skip 1)
+                            return [string]::Format([string] $arguments[0], [object[]] $formatArgs)
+                        }
+                        map {
+                            $lambda = $arguments[1]
+                            $result = [System.Collections.Generic.List[object]]::new()
+                            foreach ($item in @($arguments[0])) {
+                                $scope = $LambdaVariables.Clone()
+                                $scope[$lambda.Parameter] = $item
+                                $result.Add((Invoke-ArmTemplateAst -Node $lambda.Body -Parameters $Parameters -Variables $Variables -LambdaVariables $scope))
+                            }
+                            return ,$result.ToArray()
+                        }
+                        filter {
+                            $lambda = $arguments[1]
+                            $result = [System.Collections.Generic.List[object]]::new()
+                            foreach ($item in @($arguments[0])) {
+                                $scope = $LambdaVariables.Clone()
+                                $scope[$lambda.Parameter] = $item
+                                if ([bool] (Invoke-ArmTemplateAst -Node $lambda.Body -Parameters $Parameters -Variables $Variables -LambdaVariables $scope)) {
+                                    $result.Add($item)
+                                }
+                            }
+                            return ,$result.ToArray()
+                        }
+                        default { throw "Unsupported ARM template function: $($Node.Name)" }
+                    }
+                }
+                default { throw "Unexpected ARM AST node kind: $($Node.Kind)" }
+            }
+        }
+
+        function Invoke-ArmTemplateExpression {
+            param(
+                [string] $Expression,
+                [hashtable] $Parameters,
+                [hashtable] $Variables,
+                [hashtable] $LambdaVariables = @{}
+            )
+            if (-not $Expression.StartsWith('[')) { return $Expression }
+            return ,(Invoke-ArmTemplateAst -Node (ConvertTo-CuiAst $Expression) -Parameters $Parameters -Variables $Variables -LambdaVariables $LambdaVariables)
+        }
+    }
+
+    It 'computes and forwards effectiveHostPoolRDPProperties in source and compiled ARM' {
+        $standardBicep | Should -Match 'var effectiveHostPoolRDPProperties ='
+        $standardBicep | Should -Match 'hostPoolRDPProperties:\s*effectiveHostPoolRDPProperties'
+        $standardTemplate.variables.ContainsKey('normalizedHostPoolRDPProperties') | Should -BeTrue
+        $standardTemplate.variables.ContainsKey('hostPoolRDPPropertyEntries') | Should -BeTrue
+        $standardTemplate.variables.ContainsKey('hasExplicitEntraSsoRdpProperty') | Should -BeTrue
+        $standardTemplate.variables.ContainsKey('effectiveHostPoolRDPProperties') | Should -BeTrue
+        $controlPlaneDeployment | Should -Not -BeNullOrEmpty
+        $controlPlaneDeployment.properties.parameters.hostPoolRDPProperties.value |
+            Should -Be "[variables('effectiveHostPoolRDPProperties')]"
+    }
+
+    It 'documents automatic Entra SSO RDP behavior, opt-out, and standard vs automated host-pool scope' {
+        $hostPoolDeploymentDoc | Should -Match 'automatically adds `enablerdsaadauth:i:1;`'
+        $hostPoolDeploymentDoc | Should -Match '`enablerdsaadauth:i:0;`'
+        $hostPoolDeploymentDoc | Should -Match 'refresh their client resources'
+        $hostPoolDeploymentDoc | Should -Match 'Windows Cloud Login'
+        $quickStartDoc | Should -Match 'standard host pools \(Paths B and C\) add `enablerdsaadauth:i:1;` automatically'
+        $quickStartDoc | Should -Match 'AVD Automated Host Pool\*\* option \(Commercial-only\) still requires adding `enablerdsaadauth:i:1` manually'
+        $hostPoolReadme | Should -Match 'Single-line semicolon-delimited RDP properties'
+        $hostPoolReadme | Should -Match '`enablerdsaadauth:i:1;` is appended automatically unless an entry already starts with `enablerdsaadauth:`'
+    }
+
+    It 'evaluates effectiveHostPoolRDPProperties for <Name>' -TestCases @(
+        @{ Name = 'EntraId empty'; Identity = 'EntraId'; InputRdp = ''; Expected = 'enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraKerberos-Hybrid empty'; Identity = 'EntraKerberos-Hybrid'; InputRdp = ''; Expected = 'enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraKerberos-CloudOnly empty'; Identity = 'EntraKerberos-CloudOnly'; InputRdp = ''; Expected = 'enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId whitespace only'; Identity = 'EntraId'; InputRdp = '   '; Expected = 'enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId semicolons only'; Identity = 'EntraId'; InputRdp = ' ; ; '; Expected = 'enablerdsaadauth:i:1;' }
+        @{ Name = 'ADDS empty unchanged'; Identity = 'ActiveDirectoryDomainServices'; InputRdp = ''; Expected = '' }
+        @{ Name = 'ADDS custom trailing semicolon unchanged'; Identity = 'ActiveDirectoryDomainServices'; InputRdp = 'redirectclipboard:i:0;'; Expected = 'redirectclipboard:i:0;' }
+        @{ Name = 'ADDS custom without trailing semicolon unchanged'; Identity = 'ActiveDirectoryDomainServices'; InputRdp = 'redirectclipboard:i:0'; Expected = 'redirectclipboard:i:0' }
+        @{ Name = 'EntraDS empty unchanged'; Identity = 'EntraDomainServices'; InputRdp = ''; Expected = '' }
+        @{ Name = 'EntraDS custom trailing semicolon unchanged'; Identity = 'EntraDomainServices'; InputRdp = 'redirectclipboard:i:0;'; Expected = 'redirectclipboard:i:0;' }
+        @{ Name = 'EntraDS custom without trailing semicolon unchanged'; Identity = 'EntraDomainServices'; InputRdp = 'redirectclipboard:i:0'; Expected = 'redirectclipboard:i:0' }
+        @{ Name = 'EntraId custom without trailing semicolon'; Identity = 'EntraId'; InputRdp = 'redirectclipboard:i:0'; Expected = 'redirectclipboard:i:0;enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId custom with trailing semicolon'; Identity = 'EntraId'; InputRdp = 'redirectclipboard:i:0;'; Expected = 'redirectclipboard:i:0;enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraKerberos-Hybrid multiple custom properties'; Identity = 'EntraKerberos-Hybrid'; InputRdp = 'use multimon:i:1; redirectclipboard:i:0;'; Expected = 'use multimon:i:1;redirectclipboard:i:0;enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId property value containing semicolons'; Identity = 'EntraId'; InputRdp = 'drivestoredirect:s:C:;D:;'; Expected = 'drivestoredirect:s:C:;D:;enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId duplicate trailing semicolons'; Identity = 'EntraId'; InputRdp = 'redirectclipboard:i:0;;'; Expected = 'redirectclipboard:i:0;enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraKerberos-CloudOnly targetisaadjoined preserved and SSO added'; Identity = 'EntraKerberos-CloudOnly'; InputRdp = 'targetisaadjoined:i:1;'; Expected = 'targetisaadjoined:i:1;enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId explicit enabled with semicolon preserved'; Identity = 'EntraId'; InputRdp = 'enablerdsaadauth:i:1;'; Expected = 'enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId explicit enabled without semicolon preserved'; Identity = 'EntraId'; InputRdp = 'enablerdsaadauth:i:1'; Expected = 'enablerdsaadauth:i:1' }
+        @{ Name = 'EntraId mixed-case explicit enabled preserved'; Identity = 'EntraId'; InputRdp = 'redirectclipboard:i:0; EnableRdsAadAuth:i:1;'; Expected = 'redirectclipboard:i:0; EnableRdsAadAuth:i:1;' }
+        @{ Name = 'EntraId explicit disabled with semicolon preserved'; Identity = 'EntraId'; InputRdp = 'enablerdsaadauth:i:0;'; Expected = 'enablerdsaadauth:i:0;' }
+        @{ Name = 'EntraId explicit disabled without semicolon preserved'; Identity = 'EntraId'; InputRdp = 'enablerdsaadauth:i:0'; Expected = 'enablerdsaadauth:i:0' }
+        @{ Name = 'EntraId uppercase explicit disabled preserved'; Identity = 'EntraId'; InputRdp = 'redirectclipboard:i:0; ENABLERDSAADAUTH:i:0;'; Expected = 'redirectclipboard:i:0; ENABLERDSAADAUTH:i:0;' }
+        @{ Name = 'EntraId explicit disabled with targetisaadjoined preserved'; Identity = 'EntraId'; InputRdp = 'enablerdsaadauth:i:0;targetisaadjoined:i:1;'; Expected = 'enablerdsaadauth:i:0;targetisaadjoined:i:1;' }
+        @{ Name = 'EntraId substring prefix false positive rejected'; Identity = 'EntraId'; InputRdp = 'custom_enablerdsaadauth:i:0;'; Expected = 'custom_enablerdsaadauth:i:0;enablerdsaadauth:i:1;' }
+        @{ Name = 'EntraId non-delimited substring value false positive rejected'; Identity = 'EntraId'; InputRdp = 'alternate shell:s:enablerdsaadauth:i:0;'; Expected = 'alternate shell:s:enablerdsaadauth:i:0;enablerdsaadauth:i:1;' }
+    ) {
+        param($Name, $Identity, $InputRdp, $Expected)
+
+        $actual = Invoke-ArmTemplateExpression `
+            -Expression $standardTemplate.variables.effectiveHostPoolRDPProperties `
+            -Parameters @{
+                identitySolution = $Identity
+                hostPoolRDPProperties = $InputRdp
+            } `
+            -Variables $standardTemplate.variables
+
+        $actual | Should -BeExactly $Expected
+    }
+}
