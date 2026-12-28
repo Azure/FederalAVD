@@ -155,9 +155,8 @@ For later host pools, retain the deployment outputs `workspaceResourceId`,
 `credentialsKeyVaultResourceId`, `encryptionKeyVaultResourceId`, `logAnalyticsWorkspaceResourceId`,
 `avdInsightsDataCollectionRuleResourceId`, `dataCollectionEndpointResourceId`,
 `fslogixBackupVaultResourceId`, `fslogixBackupPolicyName`, and `fslogixBackupPolicyResourceId`.
-Conditional outputs can be empty. For a pooled existing vault, use the policy name as
-`existingFilesBackupPolicyName`; it defaults to `filesharepolicy` and may need to be set in the
-exported parameter file when the existing policy has a different name.
+Conditional outputs can be empty. For a pooled existing vault, select its policy name in the form
+or set `existingFilesBackupPolicyName` in the parameter file.
 
 ### Backup
 
@@ -166,6 +165,11 @@ protect VMs; pooled Azure Files FSLogix backup protects eligible Profile shares,
 Office shares are excluded from FSLogix backup enrollment, and Azure NetApp Files uses its own
 recovery capabilities. See [backup parameters](../deployments/hostpools/README.md#backup) and
 [business continuity and recovery](bcdr.md).
+
+On **Operations and Monitoring**, the Portal defaults Profile backup on for newly deployed pooled
+FSLogix Azure Files storage. Clear the checkbox to opt out. Existing storage and Azure NetApp Files
+need separate backup. Backup enables storage account key access and can incur costs. Direct template
+deployments still default backup off.
 
 | Host pool | `recoveryServices` | Use existing vault in form? | Result |
 | --- | --- | --- | --- |

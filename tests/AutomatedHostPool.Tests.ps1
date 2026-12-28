@@ -311,18 +311,21 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
         $orchestrator = Get-Content -LiteralPath $orchestratorPath -Raw
         $profilesStep = $form.view.properties.steps | Where-Object { $_.name -eq 'profiles' }
         $storage = $profilesStep.elements | Where-Object { $_.name -eq 'storage' }
+        $operations = $form.view.properties.steps | Where-Object { $_.name -eq 'operationsAndMonitoring' }
+        $backup = $operations.elements | Where-Object { $_.name -eq 'backup' }
         $zeroTrustStep = $form.view.properties.steps | Where-Object { $_.name -eq 'zeroTrust' }
         $keyManagement = $zeroTrustStep.elements | Where-Object { $_.name -eq 'keyManagement' }
         $privateEndpoints = $zeroTrustStep.elements | Where-Object { $_.name -eq 'paasConnectivity' }
     }
 
     It 'creates or adopts the shared FSLogix backup vault and policy' {
-        $registerBackup = $storage.elements | Where-Object { $_.name -eq 'registerBackup' }
-        $useExistingVault = $storage.elements | Where-Object { $_.name -eq 'useExistingRecoveryServicesVault' }
-        $backupRetention = $storage.elements | Where-Object { $_.name -eq 'backupRetentionDays' }
-        $vaultSelector = $storage.elements | Where-Object { $_.name -eq 'recoveryServicesVault' }
+        $registerBackup = $backup.elements | Where-Object { $_.name -eq 'registerBackup' }
+        $useExistingVault = $backup.elements | Where-Object { $_.name -eq 'useExistingRecoveryServicesVault' }
+        $backupRetention = $backup.elements | Where-Object { $_.name -eq 'backupRetentionDays' }
+        $vaultSelector = $backup.elements | Where-Object { $_.name -eq 'recoveryServicesVault' }
 
         $registerBackup.label | Should -Be 'Enable FSLogix Profile Azure Files Backup'
+        $registerBackup.defaultValue | Should -BeTrue
         $useExistingVault.defaultValue | Should -Be $false
         $backupRetention.visible | Should -Match 'not\(steps'
         $vaultSelector.visible | Should -Match 'useExistingRecoveryServicesVault'

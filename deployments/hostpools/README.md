@@ -638,6 +638,12 @@ co-located Office share cannot be reused by passing its Profile account ID.
 
 ### Backup
 
+On **Operations and Monitoring**, the Portal defaults backup on for newly deployed pooled FSLogix
+Azure Files Profile shares. Clear the checkbox to opt out. Office shares are excluded; existing
+storage and Azure NetApp Files need separate backup. Backup enables storage account key access and
+can incur costs. The form can create a vault and policy or select an existing vault and policy.
+Existing vaults and policies are not changed. The direct template default remains off.
+
 #### `recoveryServices`
 
 - **Type:** Boolean
@@ -667,7 +673,7 @@ co-located Office share cannot be reused by passing its Profile account ID.
 
 - **Type:** String
 - **Default:** `filesharepolicy`
-- **Description:** Name of the Azure Files snapshot backup policy already present in `existingFilesBackupVaultResourceId`. Use the `fslogixBackupPolicyName` output from AVD Shared Services. Host-pool deployments register their shares but do not modify an existing shared policy.
+- **Description:** Name of the Azure Files snapshot backup policy to create or use in `existingFilesBackupVaultResourceId`. Use the `fslogixBackupPolicyName` output from AVD Shared Services for an existing vault. Host-pool deployments register their shares but do not modify an existing shared policy.
 
 #### `backupRetentionDays`
 
