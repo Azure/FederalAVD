@@ -43,6 +43,19 @@ use the `federalavd-bicep-maintenance` skill.
     - Verify every output maps to an ARM/Bicep parameter.
     - Verify grid column IDs match the corresponding typed input object.
     - Run `git diff --check` on the changed form.
+11. For a new form or major form edits, open each affected form in the
+    [Azure Form View sandbox](https://aka.ms/form/sandbox) and test its behavior:
+    - Load the actual updated form. Enable control editing, then use **All outputs** >
+      **Preview all outputs** to inspect evaluated parameter values and types.
+    - Exercise all applicable options and paths, including defaults, opt-outs, visibility,
+      requiredness, validation, dependencies, and transitions that can leave stale selections.
+      Test relevant identities, storage choices, and multi-select ordering where applicable.
+    - Compare outputs with the entry-template contract for empty and populated selections.
+      Use real selectable resources when available; identify any simulated data.
+    - Do not submit a deployment. Sandbox controls can still call ARM or Graph APIs, so inspect
+      their requests and use an authorized test environment.
+    - Report scenarios and outputs tested, failures, unavailable resources, and anything blocked
+      by sign-in or access. Offline checks and simulated data do not replace live coverage.
 
 See [UI form rules](./references/ui-form-rules.md) for repository-specific failure modes.
 
@@ -55,3 +68,5 @@ See [UI form rules](./references/ui-form-rules.md) for repository-specific failu
 - Editable Grid rows do not depend on unsupported defaults.
 - All outputs map to entry-template parameters with compatible types.
 - Related Bicep and generated ARM templates are synchronized when their contract changed.
+- New forms and major form edits have sandbox scenario and output coverage, or the remaining
+  checks are explicitly reported as blocked or untested.
