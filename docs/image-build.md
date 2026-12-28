@@ -169,7 +169,7 @@ including disconnected hosts.
 
 | Parameter | Description | Example |
 | --- | --- | --- |
-| **collectCustomizationLogs** | Upload configured build steps' Run Command output to existing blob storage. | `true` (default `false`) |
+| **collectCustomizationLogs** | Upload configured build steps' Run Command output and the computer Group Policy report to existing blob storage. | `true` (default `false`) |
 | **logStorageAccountResourceId** | Existing storage account receiving build logs; deploy Image Management with `deployBuildLogsStorageAccount = true` to create one. | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Storage/storageAccounts/{name}` |
 | **logContainerName** | Log container name. | `image-customization-logs` |
 
@@ -219,6 +219,7 @@ Log collection requires an existing log container and a user-assigned identity w
 | Optimization | `{vm-name}-Optimize-AVDImage-{timestamp}.log` |
 | Image cleanup | `{vm-name}-Cleanup-Image-{timestamp}.log` |
 | Image manifest | `{vm-name}-Image-Manifest-{timestamp}.log` |
+| Computer Group Policy report | `{vm-name}-GroupPolicy-{timestamp}.html` |
 | Servicing check | `{vm-name}-CbsCheck-{context}-{timestamp}.log` |
 | Conditional restart | `{vm-name}-ConditionalRestart-{context}-{timestamp}.log` |
 | Sysprep | `{vm-name}-Sysprep-{timestamp}.log` |
@@ -315,7 +316,7 @@ What the picture does not show:
 - **Two VMs.** The deployment uses the build resource group you selected, or creates a temporary one, and provisions the build VM (the one captured) and an orchestration VM. Customizations run as Run Commands on the build VM; the orchestration VM restarts it and removes finished Run Commands.
 - **Servicing checks.** The build checks for pending Windows servicing before any customization, after Windows Update when enabled, and, when there are no `vdiCustomizations`, before Sysprep. These checks restart the build VM only when servicing is pending.
 - **Windows Update script failures do not fail the build.** If the script fails, the build continues. Check the `Install-Updates` log. A failed restart after Windows Update still fails the build.
-- **Image manifest.** After cleanup, the build records installed apps and Windows patches in the `Image-Manifest` log. Turn on `collectCustomizationLogs` to keep it with the build record.
+- **Image manifest.** After cleanup and before Sysprep, the build records installed apps and Windows patches. With `collectCustomizationLogs` and a configured log identity, it runs `gpupdate /force` and uploads a computer-scoped `gpresult` HTML report. This reapplies computer and user Group Policy in the Run Command context and can change the build VM. Refresh, report, and upload failures are warnings; a report can be stale if refresh fails. A manifest Run Command timeout can fail the build. The report can contain machine, account, and policy details, and reflects Group Policy processed on the build VM, not future users, domain or Intune policy on deployed hosts, or all direct registry settings. Protect the blob appropriately. Image Management's default log lifecycle makes blobs eligible for deletion after seven days; use suitable retention for build evidence.
 - **Cleanup after capture is asynchronous.** On the temporary path the resource group is deleted; on the existing-resource-group path the build resources are removed from the persistent group.
 
 ### Customer-managed key encryption

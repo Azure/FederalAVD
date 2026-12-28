@@ -495,9 +495,10 @@ See the [VDI optimization guide](../../docs/vdi-optimization.md) for the setting
 - **Type:** Boolean
 - **Default:** `false`
 - **Description:** Upload configured build steps' Run Command output to an existing blob storage
-  container; the error stream is not uploaded. Requires
+  container and a computer-scoped Group Policy HTML report; the error stream is not uploaded. Requires
   `logStorageAccountResourceId` and a UAI with **Storage Blob Data Contributor**
-  on that account.
+  on that account. Report collection runs `gpupdate /force` on the build VM; see
+  [Image Build logging](../../docs/image-build.md#customization-logs) for scope and retention.
 
 #### `logStorageAccountResourceId`
 

@@ -57,6 +57,7 @@ For disconnected builds, stage the files and configure reachable artifact storag
 | Services | Common VDI service changes plus Windows Update, VSS, diagnostic, SysMain, telemetry, and Edge update services; sets Optimize Drives to Manual. | Common VDI service changes. | Disables DiagTrack; disables CDP by policy when no full profile is selected. |
 | Scheduled tasks | Common telemetry, experience, diagnostics, and maintenance tasks plus OS, defrag, cleanup, and application update tasks. | Common tasks; leaves nonpersistent update and maintenance tasks alone. | No separate scheduled-task group. |
 | Machine registry and policy | Common privacy, app-access, Search, shell, diagnostics, Storage Sense, and system settings plus Windows and application update-channel settings. | Common settings; skips the nonpersistent update-channel policies. | Restricts selected cloud content, web Search, SmartScreen and Defender cloud lookups, synchronization, diagnostic uploads, metadata, maps, messaging, model updates, and online tips. Required diagnostic-data level remains `1`. |
+| Windows Ink Workspace | Left unchanged to avoid disabling the feature for AVD users; security baselines manage lock-screen policy. Existing values are not cleared. | Same as `NonPersistent`. | No separate change. |
 | Default user profile | Applies performance-oriented visual settings and user policies for new profiles. | Same as `NonPersistent`. | With `None`, applies selected user Cloud Content policies. Full profiles already apply the shared user-profile settings. |
 | Network and SMB | Applies common BITS peer-cache, BranchCache, network, hotspot, offline-file, and SMB client settings. | Same common settings. | Disables Teredo and online font providers; selected cloud-dependent features are restricted. NCSI passive polling is left unchanged. |
 | Storage cleanup | Enables Storage Sense; daily cadence. Temporary-file cleanup is enabled, Recycle Bin threshold is 30 days, Downloads threshold is `0` (never), and cloud-content dehydration threshold is 30 days. Disables scheduled defrag and sets `defragsvc` to Manual for FSLogix compaction. | Enables the same Storage Sense settings with a monthly cadence; does not apply the nonpersistent defrag changes. | No Storage Sense or disk-cleanup settings. |
@@ -110,6 +111,8 @@ On a built test VM:
 ## Microsoft Learn references
 
 - [Optimizing Windows configuration for VDI desktops](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration)
+- [Windows App input redirection support](https://learn.microsoft.com/en-us/windows-app/compare-platforms-features#input-redirection)
+- [Windows Ink Workspace policy](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowsinkworkspace#allowwindowsinkworkspace)
 - [Manage connections from Windows operating system components to Microsoft services](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services)
 - [Storage Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-storage)
 - [Connectivity Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-connectivity)

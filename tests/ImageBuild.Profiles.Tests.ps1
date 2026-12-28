@@ -4,6 +4,7 @@ BeforeAll {
     $optimizerPath = Join-Path $root 'deployments\imageBuild\scripts\Optimize-AVDImage.ps1'
     $form = Get-Content (Join-Path $root 'deployments\imageBuild\uiFormDefinition.json') -Raw | ConvertFrom-Json -Depth 100
     $template = Get-Content (Join-Path $root 'deployments\imageBuild\imageBuild.json') -Raw | ConvertFrom-Json -Depth 100
+    $inkBaseline = 'policy|HKLM:\SOFTWARE\Policies\Microsoft\WindowsInkWorkspace|AllowWindowsInkWorkspace|0|'
 }
 
 Describe 'Image Build optimizer profile selection' {
@@ -11,10 +12,20 @@ Describe 'Image Build optimizer profile selection' {
         $connected = Get-OptimizerProfileOperations -Path $optimizerPath -Profile 'NonPersistent'
         $restricted = Get-OptimizerProfileOperations -Path $optimizerPath -Profile 'NonPersistent' -AirGapped $true
         # Baseline: main commit 4b34ff9a489771627c79508b307c5b9ddd7a9e8c, NonPersistent-Full.
-        $connected.Count | Should -Be 310
-        Get-OptimizerOperationsHash $connected | Should -Be 'B01B1B2E41DEF6278B67E70E83CAD0826D1A3BC48D397EFCAFCDC9602F35AEE8'
-        $restricted.Count | Should -Be 325
-        Get-OptimizerOperationsHash $restricted | Should -Be 'C8C7F4162419CBDD6ED0B52D6E411C1AD9728F650019686F1DAA238E8D378355'
+        $connected.Count | Should -Be 309
+        Get-OptimizerOperationsHash ($connected + @($inkBaseline)) | Should -Be 'B01B1B2E41DEF6278B67E70E83CAD0826D1A3BC48D397EFCAFCDC9602F35AEE8'
+        $restricted.Count | Should -Be 324
+        Get-OptimizerOperationsHash ($restricted + @($inkBaseline)) | Should -Be 'C8C7F4162419CBDD6ED0B52D6E411C1AD9728F650019686F1DAA238E8D378355'
+    }
+
+    It 'leaves Windows Ink policy unchanged for all profiles' {
+        foreach ($profile in @('NonPersistent', 'Persistent', 'None')) {
+            foreach ($air in @($true, $false)) {
+                $operations = Get-OptimizerProfileOperations -Path $optimizerPath -Profile $profile -AirGapped $air
+                $ink = @($operations | Where-Object { $_ -match '\|AllowWindowsInkWorkspace\|' })
+                $ink.Count | Should -Be 0
+            }
+        }
     }
 
     It 'leaves update-specific tasks and policies untouched for Persistent without air-gapped settings' {

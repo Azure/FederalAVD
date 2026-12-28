@@ -806,6 +806,26 @@ resource imageManifest 'Microsoft.Compute/virtualMachines/runCommands@2023-07-01
     outputBlobUri: empty(logBlobContainerUri)
       ? null
       : '${logBlobContainerUri}${imageVmName}-Image-Manifest-${buildTimestamp}.log'
+    parameters: empty(logBlobContainerUri)
+      ? []
+      : [
+          {
+            name: 'ReportBlobUri'
+            value: '${logBlobContainerUri}${imageVmName}-GroupPolicy-${buildTimestamp}.html'
+          }
+          {
+            name: 'UserAssignedIdentityClientId'
+            value: imageVmIdentityClientId
+          }
+          {
+            name: 'APIVersion'
+            value: apiVersion
+          }
+          {
+            name: 'BlobStorageSuffix'
+            value: 'blob.${environment().suffixes.storage}'
+          }
+        ]
     source: {
       script: loadTextContent('../scripts/Get-ImageManifest.ps1')
     }

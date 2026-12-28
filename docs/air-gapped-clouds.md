@@ -381,6 +381,9 @@ and configure reachable `artifactsContainerUri` with an identity authorized to r
 optimizer downloads and extracts them on the build VM, overwriting existing Edge and Office templates. Without a
 configured container, the air-gapped switch skips the downloads rather than using public URLs.
 Failures are logged and nonfatal; they do not trigger a public retry when storage was selected.
+When build logging is configured, the image manifest runs `gpupdate /force` and uploads a computer
+Group Policy HTML report to the configured reachable log storage using the image VM identity. See
+[customization logs](image-build.md#customization-logs) for scope, retention, and failure handling.
 
 ### Windows updates
 

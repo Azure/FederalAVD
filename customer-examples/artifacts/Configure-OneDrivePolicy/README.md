@@ -122,12 +122,16 @@ accounts, or override domain/MDM policy.
 
 ## Personal OneDrive Namespace
 
-Navigation-pane hiding stages the non-ADMX shell value
+Navigation-pane hiding sets the non-ADMX shell value directly in the registry:
 `HKLM\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\System.IsPinnedToNameSpaceTree`
-as DWORD `0` through Machine Registry.pol. This is experimental Explorer customization,
+as DWORD `0`. This is experimental Explorer customization,
 not a OneDrive security policy. Existing per-user registrations, Show all folders, Quick
 Access pins, and OneDrive updates can affect the result. It does not remove the physical
 folder. See [Microsoft's cloud-storage shell integration reference](https://learn.microsoft.com/en-us/windows/win32/shell/integrate-cloud-storage).
+
+When run against an existing local policy file, the artifact removes the namespace value
+and its specific deletion directive left by earlier artifact versions. Other policy entries
+are preserved. Refresh Group Policy and generate a new report to inspect the result.
 
 Hosts that previously opted into folder cleanup retain the old scheduled task until it is removed.
 Run the following once on each affected host from an elevated shell:

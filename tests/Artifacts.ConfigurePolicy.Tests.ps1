@@ -1653,8 +1653,58 @@ Describe 'Policy file lifecycle: <Name>' -ForEach @(
         [Convert]::ToBase64String([IO.File]::ReadAllBytes($policyPath)) | Should -Be ([Convert]::ToBase64String($bytes))
     }
 
+    It 'removes legacy OneDrive namespace instructions without disturbing unrelated entries' -Skip:($Name -ne 'Configure-OneDrivePolicy') {
+        $namespaceKey = 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
+        Set-PolicyRegistryValue Computer 'Software\Policies\Unrelated' Preserve DWORD 42
+        Invoke-PolicyUpdate
+        $entries = Read-PRegFile $policyPath
+        $entries.Add(@{ Key = $namespaceKey; Name = 'System.IsPinnedToNameSpaceTree'; Type = 4; Size = 4; Data = [BitConverter]::GetBytes([uint32]0) })
+        $deleteData = [Text.Encoding]::Unicode.GetBytes(" `0")
+        $entries.Add(@{ Key = $namespaceKey; Name = '**Del.System.IsPinnedToNameSpaceTree'; Type = 1; Size = $deleteData.Length; Data = $deleteData })
+        $entries.Add(@{ Key = $namespaceKey; Name = 'Unrelated'; Type = 4; Size = 4; Data = [BitConverter]::GetBytes([uint32]7) })
+        Write-PRegFile -Path $policyPath -Entries $entries
+
+        Set-PolicyRegistryValue Computer 'Software\Policies\Another' Value DWORD 1
+        Invoke-PolicyUpdate
+        $entries = Read-PRegFile $policyPath
+        @($entries | Where-Object { $_.Key -ieq $namespaceKey -and $_.Name -iin @('System.IsPinnedToNameSpaceTree', '**Del.System.IsPinnedToNameSpaceTree') }).Count | Should -Be 0
+        @($entries | Where-Object { $_.Key -ieq $namespaceKey -and $_.Name -eq 'Unrelated' }).Count | Should -Be 1
+        @($entries | Where-Object { $_.Key -eq 'Software\Policies\Unrelated' -and $_.Name -eq 'Preserve' }).Count | Should -Be 1
+    }
+
+    It 'writes the personal OneDrive namespace directly without recreating an existing key' -Skip:($Name -ne 'Configure-OneDrivePolicy') {
+        Mock Write-Log {}
+        Mock Invoke-PolicyUpdate {}
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
+        Mock New-Item { throw 'Existing namespace key must not be recreated.' }
+        Mock New-ItemProperty {}
+        $configuration = $syntax.EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('If ($TenantID -and') }
+        $TenantID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+        $AllowedTenantIds = @($TenantID)
+        $ResetPolicy = @()
+        $WarningMinDiskSpaceLimitInMB = $null
+        $MinDiskSpaceLimitInMB = $null
+        $personalNamespacePath = 'HKLM:\SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
+        & ([scriptblock]::Create($configuration.Extent.Text))
+        Should -Invoke New-ItemProperty -Times 1 -Exactly -ParameterFilter {
+            $Path -eq $personalNamespacePath -and $Name -eq 'System.IsPinnedToNameSpaceTree' -and $Value -eq 0 -and $PropertyType -eq 'DWord'
+        }
+        @($script:_PolQueue | Where-Object { $_.Key -like '*018D5C66*' }).Count | Should -Be 0
+        $ResetPolicy = @('DisablePersonalSync')
+        & ([scriptblock]::Create($configuration.Extent.Text))
+        Should -Invoke New-ItemProperty -Times 1 -Exactly
+    }
+
     It 'removes selected OneDrive values with the correct policy scopes' -Skip:($Name -ne 'Configure-OneDrivePolicy') {
         Mock Write-Log {}
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
+        Mock Get-Item {
+            $key = [pscustomobject]@{}
+            $key | Add-Member -MemberType ScriptMethod -Name GetValueNames -Value { @('System.IsPinnedToNameSpaceTree', 'Unrelated') }
+            $key
+        } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
+        Mock Remove-ItemProperty {}
+        $personalNamespacePath = 'HKLM:\SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
         $resetStatements = $syntax.EndBlock.Statements | Where-Object {
             $_.Extent.Text.StartsWith('foreach ($policyName in $ResetPolicy)') -and $_.Extent.Text -match 'Clear-PolicyRegistryKeyValues'
         }
@@ -1662,11 +1712,10 @@ Describe 'Policy file lifecycle: <Name>' -ForEach @(
         & ([scriptblock]::Create($resetStatements.Extent.Text))
         @($script:_PolQueue | Where-Object { $_.Scope -eq 'Computer' -and $_.Name -like '**Del.KFM*' }).Count | Should -Be 4
         @($script:_PolQueue | Where-Object { $_.Scope -eq 'User' -and $_.Name -eq '**Del.DisablePersonalSync' }).Count | Should -Be 1
-        @($script:_PolQueue | Where-Object {
-            $_.Scope -eq 'Computer' -and
-            $_.Key -eq 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}' -and
-            $_.Name -eq '**Del.System.IsPinnedToNameSpaceTree'
-        }).Count | Should -Be 1
+        @($script:_PolQueue | Where-Object { $_.Key -like '*018D5C66*' }).Count | Should -Be 0
+        Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter {
+            $LiteralPath -eq $personalNamespacePath -and $Name -eq 'System.IsPinnedToNameSpaceTree'
+        }
         @($script:_PolQueue | Where-Object Name -eq '**Del.WarningMinDiskSpaceLimitInMB').Count | Should -Be 1
         @($script:_PolQueue | Where-Object { $_.Key -like '*\AllowTenantList' -and $_.Name -eq '**DelVals.' }).Count | Should -Be 1
     }

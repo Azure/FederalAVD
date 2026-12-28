@@ -125,6 +125,8 @@ Air-gapped mode reduces selected operating-system calls; it does not block outbo
 | Storage Sense | Disable | Enable and configure | Dehydrates eligible cloud content and cleans temporary profile content before FSLogix compaction. |
 | Optimize Drives | Evaluate or disable | Manual on nonpersistent hosts | Disabled service startup prevents FSLogix VHD disk compaction. |
 | Windows Search | Evaluate or disable | Leave at default | Disabling it breaks Outlook and File Explorer search. |
+| Windows Ink Workspace | Disable | Leave unchanged | Avoids disabling Ink Workspace for AVD users; compatible clients support pen input, while security baselines manage lock-screen policy. |
+| NCSI passive polling | Disable | Leave unchanged | Microsoft notes that disabling passive polling may negatively affect Outlook's Exchange connectivity. |
 | Start/Search online content | Allow by default | Disable web results, dynamic content, cloud-optimized content, and cloud consumer account state content | Suppresses Microsoft Store app offers and other online suggestions while preserving installed-app, local-file, OneDrive, and SharePoint search. |
 | Microsoft Store Install Service | Disable on nonpersistent hosts | Leave at default | WinAppSDK applications can require the on-demand service at first launch. |
 | Sync Host (`OneSyncSvc`) | Candidate for disabling | Leave at default | Mail, contacts, and calendar applications depend on synchronization at sign-in. |
@@ -149,11 +151,15 @@ Removes image-build staging content and transient operating-system data before c
 ### [Get-ImageManifest.ps1](Get-ImageManifest.ps1)
 
 Records the operating-system version, installed applications, and Windows hotfixes for the completed
-image.
+image. When the report URI, identity client ID, and blob suffix are supplied, it runs `gpupdate /force`
+and uploads a computer-scoped Group Policy HTML report. The refresh reapplies computer and user
+Group Policy in the Run Command context and can change the build VM.
 
-- **Parameters:** None
+- **Parameters:** `ReportBlobUri`, `UserAssignedIdentityClientId`, `APIVersion`, `BlobStorageSuffix`
 - **Output:** `C:\Windows\Logs\Image-Manifest.log`, also captured with customization logs when
-  configured
+  configured. The Group Policy report is a separate blob. Refresh, report, and upload failures are
+  warnings; a failed refresh can make the report stale. A Run Command timeout can fail the build.
+  The report can contain internal policy and machine details.
 
 ## Restart and Servicing Control
 

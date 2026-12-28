@@ -138,7 +138,7 @@ function Install-ProductPolicyTemplates {
         $source = [uri]$Uri
         if ($source.Scheme -ne 'https') { throw 'Policy template source must use HTTPS.' }
         $isBlobStorage = -not [string]::IsNullOrWhiteSpace($BlobSuffix) -and
-            $source.Host.EndsWith(".$BlobSuffix", [StringComparison]::OrdinalIgnoreCase)
+        $source.Host.EndsWith(".$BlobSuffix", [StringComparison]::OrdinalIgnoreCase)
         if ($RestrictedNetwork -and -not $isBlobStorage) {
             Write-Log "  [SKIP] $Product policy templates: air-gapped mode requires artifact storage"
             return
@@ -560,9 +560,9 @@ try {
 
     if ($RunFullOptimization) {
         foreach ($template in @(
-            @{ Product = 'Edge'; Uri = $EdgePolicyUri }
-            @{ Product = 'Office'; Uri = $OfficePolicyUri }
-        )) {
+                @{ Product = 'Edge'; Uri = $EdgePolicyUri }
+                @{ Product = 'Office'; Uri = $OfficePolicyUri }
+            )) {
             Install-ProductPolicyTemplates -Product $template.Product -Uri $template.Uri `
                 -BlobSuffix $BlobStorageSuffix -IdentityClientId $UserAssignedIdentityClientId `
                 -IdentityApiVersion $APIVersion -PolicyDefinitionsPath (Join-Path $env:SystemRoot 'PolicyDefinitions') `
@@ -641,9 +641,6 @@ try {
         Disable-VdiService -Name 'XboxGipSvc' -DisplayName 'Xbox Accessory Management Service'
         # Xbox Live Networking Service
         Disable-VdiService -Name 'XboxNetApiSvc' -DisplayName 'Xbox Live Networking Service'
-
-        # WSearch - not disabled; see README for rationale
-        # Disable-VdiService -Name 'WSearch' -DisplayName 'Windows Search'
 
         Write-Log ""
     } # end if RunFullOptimization - Section 1
@@ -764,10 +761,6 @@ try {
         foreach ($task in $allVdiTasks) {
             Disable-VdiTask -TaskPath $task.Path -TaskName $task.Name
         }
-
-        # RegIdleBackup / SilentCleanup - not disabled; see README
-        # Disable-VdiTask -TaskPath '\Microsoft\Windows\Registry\' -TaskName 'RegIdleBackup'
-        # Disable-VdiTask -TaskPath '\Microsoft\Windows\DiskCleanup\' -TaskName 'SilentCleanup'
 
         Write-Log ""
     } # end if RunFullOptimization - Section 3
@@ -984,12 +977,6 @@ try {
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'BackgroundModeEnabled' -Value 0
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'HideFirstRunExperience' -Value 1
 
-        # -- OneDrive: PreventNetworkTrafficPreUserSignIn - SKIP (breaks KFM silent sign-in) --
-        # Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' -Name 'PreventNetworkTrafficPreUserSignIn' -Value 1
-
-        # -- Windows Ink Workspace (AT: Computer Configuration > Windows Components > Windows Ink Workspace) --
-        Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsInkWorkspace' -Name 'AllowWindowsInkWorkspace' -Value 0
-
         # -- Windows Game DVR / Recording (AT: Computer Configuration > Windows Components > Windows Game Recording and Broadcasting) --
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' -Name 'AllowGameDVR' -Value 0
 
@@ -1194,7 +1181,7 @@ try {
                     if ($odAdmxFiles) {
                         $odAdmxFiles | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:SystemRoot\PolicyDefinitions\" -Force }
                         $admlFiles = Get-ChildItem -Path $odSearchDir -File -Recurse -Filter '*.adml' -ErrorAction SilentlyContinue |
-                        Where-Object { $_.Directory.Name -eq 'en-us' -or $_.Directory.Name -eq 'en' -or (Get-ChildItem -Path $_.DirectoryName -Filter '*.admx' -ErrorAction SilentlyContinue) }
+                            Where-Object { $_.Directory.Name -eq 'en-us' -or $_.Directory.Name -eq 'en' -or (Get-ChildItem -Path $_.DirectoryName -Filter '*.admx' -ErrorAction SilentlyContinue) }
                         if ($admlFiles) {
                             $admlFiles | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$env:SystemRoot\PolicyDefinitions\en-us\" -Force }
                         }
@@ -1326,9 +1313,6 @@ try {
         # for Intune management and reporting, including on restricted networks.
         # Ref: https://learn.microsoft.com/windows/client-management/mdm/policy-csp-system#allowtelemetry
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' -Name 'AllowTelemetry' -Value 1
-
-        # NCSI passive polling disabled - SKIP (breaks network awareness APIs; see README)
-        # Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\NetworkConnectivityStatusIndicator' -Name 'DisablePassivePolling' -Value 1
 
         # Font providers (ICM.admx - System key)
         Set-PolicyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'EnableFontProviders' -Value 0

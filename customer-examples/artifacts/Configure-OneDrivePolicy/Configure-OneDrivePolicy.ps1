@@ -21,7 +21,7 @@
     AllowTenantList               - Allow business-account sync only for TenantId and any
                           AdditionalAllowedTenantIds.
     DisablePersonalSync           - Block personal OneDrive sync through User policy.
-    Personal Explorer namespace   - Stage a Computer-scoped, non-ADMX shell customization
+    Personal Explorer namespace   - Set a machine-wide, non-ADMX shell customization
                           to unpin the personal OneDrive CLSID from the navigation pane.
     WarningMinDiskSpaceLimitInMB  - Warn users before a download reduces available space
                           below the configured threshold.
@@ -36,8 +36,8 @@
     build into %WINDIR%\PolicyDefinitions so that policy keys are written under the correct
     ADMX-backed paths. Both Program Files locations are checked for a matching ADMX
     and English ADML pair. Missing templates or copy failures stop configuration.
-    All registry settings are written through Registry.pol; there are no direct-registry writes.
-    Personal-sync blocking also stages System.IsPinnedToNameSpaceTree=0 for the personal
+    Group policies are written through Registry.pol. The Explorer customization is a direct
+    registry write. Personal-sync blocking also sets System.IsPinnedToNameSpaceTree=0 for the personal
     OneDrive CLSID under HKLM\Software\Classes. This is an experimental Explorer
     customization, not a OneDrive policy or a security control. It does not remove files,
     account registrations or organizational OneDrive entries. Show all folders, existing
@@ -654,6 +654,16 @@ function Invoke-PolicyUpdate {
         Write-Verbose "RegistryPol: Loading '$polPath'."
         $existing = Read-PRegFile -Path $polPath
 
+        if (-not $scope.IsUser) {
+            $legacyNamespaceEntries = @($existing | Where-Object {
+                $_.Key -ieq 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}' -and
+                $_.Name -iin @('System.IsPinnedToNameSpaceTree', '**Del.System.IsPinnedToNameSpaceTree')
+            })
+            foreach ($entry in $legacyNamespaceEntries) {
+                $existing.Remove($entry) | Out-Null
+            }
+        }
+
         foreach ($q in $scope.Queue) {
             if ($q.Name -eq '**DelVals.') {
                 foreach ($entry in @($existing | Where-Object { $_.Key -ieq $q.Key })) {
@@ -778,6 +788,7 @@ Write-Log -Message "Starting OneDrive configuration in accordance with '$ref'."
 Copy-OneDrivePolicyTemplates
 
 Write-Log -Message "Now Configuring OneDrive Group Policy."
+$personalNamespacePath = 'HKLM:\SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
 If ($TenantID -and $TenantID -ne '') {
     Write-Log -Message "Configuring OneDrive via Group Policy (ADMX and ADML copied)."
     Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\OneDrive' -RegistryValue 'SilentAccountConfig' -RegistryType DWORD -RegistryData 1
@@ -813,9 +824,14 @@ If ($TenantID -and $TenantID -ne '') {
     # Existing personal accounts stop syncing; previously downloaded files are not removed.
     # https://learn.microsoft.com/en-us/sharepoint/use-group-policy#prevent-users-from-syncing-personal-onedrive-accounts
     Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'SOFTWARE\Policies\Microsoft\OneDrive' -RegistryValue 'DisablePersonalSync' -RegistryType DWORD -RegistryData 1
-    Write-Log -Message 'Staging personal OneDrive namespace unpinning; validate Explorer after policy processing and a fresh sign-in.'
-    Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}' -RegistryValue 'System.IsPinnedToNameSpaceTree' -RegistryType DWORD -RegistryData 0
     Invoke-PolicyUpdate
+    if ('DisablePersonalSync' -notin $ResetPolicy) {
+        if (-not (Test-Path -LiteralPath $personalNamespacePath)) {
+            New-Item -Path $personalNamespacePath -Force | Out-Null
+        }
+        New-ItemProperty -Path $personalNamespacePath -Name 'System.IsPinnedToNameSpaceTree' -Value 0 -PropertyType DWord -Force | Out-Null
+        Write-Log -Message 'Configured personal OneDrive namespace unpinning; validate Explorer after a fresh sign-in.'
+    }
 }
 If ($RemoteAppShell -ne 'Unchanged') {
     Write-Log -Message "Setting enhanced shell experience for RemoteApp to '$RemoteAppShell'."
@@ -840,7 +856,12 @@ foreach ($policyName in $ResetPolicy) {
         }
         if ($policyName -eq 'DisablePersonalSync') {
             Write-Log -Message 'Removing the personal OneDrive namespace pinning customization with the personal-sync block.'
-            Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}' -RegistryValue 'System.IsPinnedToNameSpaceTree'
+            if (Test-Path -LiteralPath $personalNamespacePath) {
+                $namespaceKey = Get-Item -LiteralPath $personalNamespacePath -ErrorAction Stop
+                if ($namespaceKey.GetValueNames() -icontains 'System.IsPinnedToNameSpaceTree') {
+                    Remove-ItemProperty -LiteralPath $personalNamespacePath -Name 'System.IsPinnedToNameSpaceTree' -ErrorAction Stop
+                }
+            }
         }
     }
 }
