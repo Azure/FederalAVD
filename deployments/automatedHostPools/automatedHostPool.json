@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "17895751753220515147"
+      "templateHash": "169029364397892641"
     }
   },
   "definitions": {
@@ -643,8 +643,9 @@
         },
         "treatFailureAsDeploymentFailure": {
           "type": "bool",
+          "nullable": true,
           "metadata": {
-            "description": "Required. Whether an application lifecycle failure causes VM provisioning to report failure."
+            "description": "Optional. Defaults to true. When true, an application install, update, or remove failure fails VM provisioning."
           }
         }
       },
@@ -11438,7 +11439,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "8509991387465450003"
+              "templateHash": "6495064480459573516"
             }
           },
           "definitions": {
@@ -11461,8 +11462,9 @@
                 },
                 "treatFailureAsDeploymentFailure": {
                   "type": "bool",
+                  "nullable": true,
                   "metadata": {
-                    "description": "Required. Whether an application lifecycle failure causes VM provisioning to report failure."
+                    "description": "Optional. Defaults to true. When true, an application install, update, or remove failure fails VM provisioning."
                   }
                 }
               },
@@ -12219,7 +12221,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.50.24.23643",
-                      "templateHash": "15118118200347554071"
+                      "templateHash": "13141475714159415876"
                     }
                   },
                   "definitions": {
@@ -12242,8 +12244,9 @@
                         },
                         "treatFailureAsDeploymentFailure": {
                           "type": "bool",
+                          "nullable": true,
                           "metadata": {
-                            "description": "Required. Whether an application lifecycle failure causes VM provisioning to report failure."
+                            "description": "Optional. Defaults to true. When true, an application install, update, or remove failure fails VM provisioning."
                           }
                         }
                       },
@@ -21647,7 +21650,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "6927096469318624621"
+              "templateHash": "9260738378550266652"
             }
           },
           "definitions": {
@@ -21783,8 +21786,9 @@
                 },
                 "treatFailureAsDeploymentFailure": {
                   "type": "bool",
+                  "nullable": true,
                   "metadata": {
-                    "description": "Required. Whether an application lifecycle failure causes VM provisioning to report failure."
+                    "description": "Optional. Defaults to true. When true, an application install, update, or remove failure fails VM provisioning."
                   }
                 }
               },
@@ -27838,7 +27842,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.50.24.23643",
-                      "templateHash": "14809818746753856202"
+                      "templateHash": "7459115374402574249"
                     },
                     "name": "VM Applications policy orchestration",
                     "description": "Composes authoritative VM Application policy and scoped permissions."
@@ -27863,8 +27867,9 @@
                         },
                         "treatFailureAsDeploymentFailure": {
                           "type": "bool",
+                          "nullable": true,
                           "metadata": {
-                            "description": "Required. Whether an application lifecycle failure causes VM provisioning to report failure."
+                            "description": "Optional. Defaults to true. When true, an application install, update, or remove failure fails VM provisioning."
                           }
                         }
                       },
@@ -27933,6 +27938,7 @@
                     "applicationDefinitionResourceIds": "[map(parameters('vmApplications'), lambda('application', substring(lambdaVariables('application').packageReferenceId, 0, lastIndexOf(toLower(lambdaVariables('application').packageReferenceId), '/versions/'))))]",
                     "configurationIsValid": "[if(and(and(not(empty(parameters('vmApplications'))), equals(length(variables('validVmApplications')), length(parameters('vmApplications')))), equals(length(union(variables('applicationDefinitionResourceIds'), createArray())), length(variables('applicationDefinitionResourceIds')))), true(), fail('vmApplications must contain 1-25 valid Gallery application version resource IDs and cannot contain more than one version of the same application.'))]",
                     "galleryResourceIds": "[union(map(parameters('vmApplications'), lambda('application', substring(lambdaVariables('application').packageReferenceId, 0, lastIndexOf(toLower(lambdaVariables('application').packageReferenceId), '/applications/')))), createArray())]",
+                    "normalizedVmApplications": "[map(parameters('vmApplications'), lambda('app', createObject('packageReferenceId', lambdaVariables('app').packageReferenceId, 'order', lambdaVariables('app').order, 'treatFailureAsDeploymentFailure', coalesce(tryGet(lambdaVariables('app'), 'treatFailureAsDeploymentFailure'), true()))))]",
                     "ownershipTagName": "FederalAVD-SessionHostPolicy-Owner"
                   },
                   "resources": {
@@ -28477,7 +28483,7 @@
                           "policyDefinitionResourceId": {
                             "value": "[reference('policyDefinition').outputs.policyDefinitionResourceId.value]"
                           },
-                          "vmApplications": "[if(variables('configurationIsValid'), createObject('value', parameters('vmApplications')), createObject('value', createArray()))]",
+                          "vmApplications": "[if(variables('configurationIsValid'), createObject('value', variables('normalizedVmApplications')), createObject('value', createArray()))]",
                           "ownerId": {
                             "value": "[parameters('ownerId')]"
                           }
@@ -28490,39 +28496,23 @@
                             "_generator": {
                               "name": "bicep",
                               "version": "0.50.24.23643",
-                              "templateHash": "12086243923268346179"
+                              "templateHash": "1843119264565886300"
                             },
                             "name": "VM Applications policy assignment",
                             "description": "Assigns VM Application policy."
                           },
                           "definitions": {
-                            "vmApplicationAssignmentType": {
+                            "normalizedVmApplicationAssignment": {
                               "type": "object",
                               "properties": {
                                 "packageReferenceId": {
-                                  "type": "string",
-                                  "metadata": {
-                                    "description": "Required. Azure Compute Gallery application version resource ID. Use an immutable semantic version or /versions/latest."
-                                  }
+                                  "type": "string"
                                 },
                                 "order": {
-                                  "type": "int",
-                                  "minValue": 1,
-                                  "maxValue": 25,
-                                  "metadata": {
-                                    "description": "Required. Application installation order."
-                                  }
+                                  "type": "int"
                                 },
                                 "treatFailureAsDeploymentFailure": {
-                                  "type": "bool",
-                                  "metadata": {
-                                    "description": "Required. Whether an application lifecycle failure causes VM provisioning to report failure."
-                                  }
-                                }
-                              },
-                              "metadata": {
-                                "__bicep_imported_from!": {
-                                  "sourceTemplate": "../vmApplicationTypes.bicep"
+                                  "type": "bool"
                                 }
                               }
                             }
@@ -28549,7 +28539,7 @@
                             "vmApplications": {
                               "type": "array",
                               "items": {
-                                "$ref": "#/definitions/vmApplicationAssignmentType"
+                                "$ref": "#/definitions/normalizedVmApplicationAssignment"
                               },
                               "metadata": {
                                 "description": "Required. Authoritative ordered array of objects with packageReferenceId, order, and treatFailureAsDeploymentFailure for Gallery application versions."
