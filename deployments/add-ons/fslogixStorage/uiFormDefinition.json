@@ -292,10 +292,10 @@
             {
               "name": "credentialSource",
               "type": "Microsoft.Common.OptionsGroup",
-              "label": "Domain Credential Source",
-              "defaultValue": "Key Vault",
-              "toolTip": "Choose whether to read DomainJoinUserPrincipalName and DomainJoinUserPassword from Key Vault or enter them for this deployment.",
-              "visible": "[contains(steps('identity').machineIdentity, 'DomainServices')]",
+              "label": "Deployment Credential Source",
+              "defaultValue": "Manual Entry",
+              "toolTip": "Choose manual entry or one Key Vault for the temporary VM administrator and any required domain-join credentials.",
+              "visible": "[not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId')))]",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -316,7 +316,16 @@
               "visible": "[and(contains(steps('identity').machineIdentity, 'DomainServices'), equals(steps('identity').credentialSource, 'keyVault'))]",
               "options": {
                 "style": "Info",
-                "text": "Select a Key Vault containing DomainJoinUserPrincipalName and DomainJoinUserPassword. The temporary VM uses an internally generated local administrator password that is never exposed as a form input or deployment output."
+                "text": "Select a Key Vault containing VirtualMachineAdminUserName, VirtualMachineAdminPassword, DomainJoinUserPrincipalName, and DomainJoinUserPassword. Enable Azure Resource Manager template deployment on the vault."
+              }
+            },
+            {
+              "name": "vmCredentialsInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(equals(steps('identity').machineIdentity, 'EntraID'), contains(steps('identity').identitySolution, 'EntraKerberos'), equals(steps('identity').credentialSource, 'keyVault'))]",
+              "options": {
+                "style": "Info",
+                "text": "Select a Key Vault containing VirtualMachineAdminUserName and VirtualMachineAdminPassword. Enable Azure Resource Manager template deployment on the vault."
               }
             },
             {
@@ -324,13 +333,41 @@
               "type": "Microsoft.Solutions.ResourceSelector",
               "label": "Deployment Credentials Key Vault",
               "resourceType": "Microsoft.KeyVault/vaults",
-              "toolTip": "Select the Key Vault containing DomainJoinUserPrincipalName and DomainJoinUserPassword.",
-              "visible": "[and(contains(steps('identity').machineIdentity, 'DomainServices'), equals(steps('identity').credentialSource, 'keyVault'))]",
+              "toolTip": "Select the Key Vault containing the temporary VM administrator credentials and any required domain-join credentials.",
+              "visible": "[and(not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId'))), equals(steps('identity').credentialSource, 'keyVault'))]",
               "constraints": {
                 "required": true
               },
               "scope": {
                 "subscriptionId": "[steps('scope').resourceScope.subscription.subscriptionId]"
+              }
+            },
+            {
+              "name": "localAdminUsername",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Local Admin Username",
+              "toolTip": "Enter the local administrator username for the temporary deployment VM.",
+              "visible": "[and(not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId'))), equals(steps('identity').credentialSource, 'manual'))]",
+              "constraints": {
+                "required": true
+              }
+            },
+            {
+              "name": "localAdminPassword",
+              "type": "Microsoft.Common.PasswordBox",
+              "label": {
+                "password": "Local Admin Password",
+                "confirmPassword": "Confirm Password"
+              },
+              "toolTip": "Enter the local administrator password for the temporary deployment VM.",
+              "visible": "[and(not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId'))), equals(steps('identity').credentialSource, 'manual'))]",
+              "constraints": {
+                "required": true,
+                "regex": "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=_!*<>()])(?=\\S+$).{12,123}$",
+                "validationMessage": "Use 12 to 123 characters including a lowercase letter, uppercase letter, number, and supported special character."
+              },
+              "options": {
+                "hideConfirmation": false
               }
             },
             {
@@ -2400,7 +2437,9 @@
                       "deploymentVirtualMachineSubnetResourceId": "[if(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId')), '', steps('deployment').deploymentVirtualMachineSubnet.id)]",
                       "deploymentUserAssignedIdentityName": "[if(and(steps('tagsAndNaming').naming.enableNameOverrides, not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId')))), coalesce(steps('tagsAndNaming').naming.deploymentUserAssignedIdentityNameOverride, ''), '')]",
                       "identitySolution": "[if(contains(steps('identity').machineIdentity, 'DomainServices'), steps('identity').machineIdentity, steps('identity').identitySolution)]",
-                      "credentialsKeyVaultResourceId": "[if(and(contains(steps('identity').machineIdentity, 'DomainServices'), equals(steps('identity').credentialSource, 'keyVault')), steps('identity').credentialsKeyVault.id, '')]",
+                      "credentialsKeyVaultResourceId": "[if(and(not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId'))), equals(steps('identity').credentialSource, 'keyVault')), steps('identity').credentialsKeyVault.id, '')]",
+                      "virtualMachineAdminUserName": "[if(and(not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId'))), equals(steps('identity').credentialSource, 'manual')), steps('identity').localAdminUsername, '')]",
+                      "virtualMachineAdminPassword": "[if(and(not(and(equals(steps('identity').machineIdentity, 'EntraID'), equals(steps('identity').identitySolution, 'EntraId'))), equals(steps('identity').credentialSource, 'manual')), steps('identity').localAdminPassword, '')]",
                       "domainJoinUserPrincipalName": "[if(and(contains(steps('identity').machineIdentity, 'DomainServices'), equals(steps('identity').credentialSource, 'manual')), steps('identity').domainJoinUserPrincipalName, '')]",
                       "domainJoinUserPassword": "[if(and(contains(steps('identity').machineIdentity, 'DomainServices'), equals(steps('identity').credentialSource, 'manual')), steps('identity').domainJoinUserPassword, '')]",
                       "domainName": "[if(contains(steps('identity').machineIdentity, 'DomainServices'), steps('identity').domainName, '')]",

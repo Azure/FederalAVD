@@ -825,6 +825,12 @@ var domainJoinRequired = contains(identitySolution, 'DomainServices')
 var credentialsKeyVaultSecretBaseUri = 'https://${last(split(effectiveCredentialsKeyVaultResourceId, '/'))}${environment().suffixes.keyvaultDns}/secrets'
 var effectiveVmAdministratorUsernameSecretUri = !empty(vmAdministratorUsernameSecretUri) ? vmAdministratorUsernameSecretUri : '${credentialsKeyVaultSecretBaseUri}/VirtualMachineAdminUserName'
 var effectiveVmAdministratorPasswordSecretUri = !empty(vmAdministratorPasswordSecretUri) ? vmAdministratorPasswordSecretUri : '${credentialsKeyVaultSecretBaseUri}/VirtualMachineAdminPassword'
+var helperVmUsernameSecretName = startsWith(toLower(effectiveVmAdministratorUsernameSecretUri), '${toLower(credentialsKeyVaultSecretBaseUri)}/') && length(split(effectiveVmAdministratorUsernameSecretUri, '/')) == 5 && !empty(last(split(effectiveVmAdministratorUsernameSecretUri, '/')))
+  ? last(split(effectiveVmAdministratorUsernameSecretUri, '/'))!
+  : fail('vmAdministratorUsernameSecretUri must be a versionless secret URI in credentialsKeyVaultResourceId for the deployment helper.')
+var helperVmPasswordSecretName = startsWith(toLower(effectiveVmAdministratorPasswordSecretUri), '${toLower(credentialsKeyVaultSecretBaseUri)}/') && length(split(effectiveVmAdministratorPasswordSecretUri, '/')) == 5 && !empty(last(split(effectiveVmAdministratorPasswordSecretUri, '/')))
+  ? last(split(effectiveVmAdministratorPasswordSecretUri, '/'))!
+  : fail('vmAdministratorPasswordSecretUri must be a versionless secret URI in credentialsKeyVaultResourceId for the deployment helper.')
 var effectiveDomainJoinUsernameSecretUri = !empty(domainJoinUsernameSecretUri) ? domainJoinUsernameSecretUri : '${credentialsKeyVaultSecretBaseUri}/DomainJoinUserPrincipalName'
 var effectiveDomainJoinPasswordSecretUri = !empty(domainJoinPasswordSecretUri) ? domainJoinPasswordSecretUri : '${credentialsKeyVaultSecretBaseUri}/DomainJoinUserPassword'
 var domainConfigurationIsValid = !domainJoinRequired || !empty(domainName)
@@ -1121,6 +1127,8 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     virtualMachineNICName: naming.depVirtualMachineNicName
     virtualMachineDiskName: naming.depVirtualMachineDiskName
     virtualMachineSubnetResourceId: virtualMachineSubnetResourceId
+    virtualMachineAdminUserName: credentialsKeyVault.getSecret(helperVmUsernameSecretName)
+    virtualMachineAdminPassword: credentialsKeyVault.getSecret(helperVmPasswordSecretName)
     manageHostResourcePermissions: false
   }
   dependsOn: [

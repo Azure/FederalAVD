@@ -68,6 +68,12 @@ param virtualMachineName string
 param virtualMachineNICName string
 @description('Required. Name of the OS disk created for the helper VM.')
 param virtualMachineDiskName string
+@secure()
+@description('Required. Local administrator username for the helper VM.')
+param virtualMachineAdminUserName string
+@secure()
+@description('Required. Local administrator password for the helper VM.')
+param virtualMachineAdminPassword string
 @description('Required. Resource ID of the existing subnet used by the helper VM.')
 param virtualMachineSubnetResourceId string
 @description('Optional. Whether to grant helper VM Contributor and RBAC Administrator roles on the hosts resource group.')
@@ -76,8 +82,6 @@ param manageHostResourcePermissions bool = true
 var deploymentUserAssignedIdentityName = !empty(userAssignedIdentityName)
   ? userAssignedIdentityName
   : replace(userAssignedIdentityNameConv, 'TOKEN', 'deployment')
-var virtualMachineAdminUserName = 'avddeploy'
-var virtualMachineAdminPassword = 'aA1!${uniqueString(subscription().id, resourceGroupDeployment, virtualMachineName)}'
 var effectiveParentResourceId = !empty(parentResourceId)
   ? parentResourceId
   : !empty(hostPoolName)
@@ -289,6 +293,8 @@ module virtualMachine '../../resourceModules/compute/virtualMachines/deploy.bice
                 forceUpdateTag: domainJoinForceUpdateTag
                 settings: {
                   Name: domainName
+                  // Bicep attributes non-secret extension fields to this secure UPN expression.
+                  #disable-next-line use-secure-value-for-secure-inputs
                   User: domainJoinUserPrincipalName
                   Restart: 'true'
                   Options: '3'

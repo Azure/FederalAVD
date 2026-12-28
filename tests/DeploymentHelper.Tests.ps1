@@ -33,6 +33,153 @@ Describe 'Deployment helper OS disk SKU' {
     }
 }
 
+Describe 'Deployment helper administrator credentials' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')
+        $helper = Get-Content -LiteralPath $helperPath -Raw
+        $standard = Get-Content (Join-Path $repoRoot 'deployments\hostpools\hostpool.json') -Raw | ConvertFrom-Json -Depth 100
+        $automated = Get-Content (Join-Path $repoRoot 'deployments\automatedHostPools\automatedHostPool.json') -Raw | ConvertFrom-Json -Depth 100
+        $storage = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\main.json') -Raw | ConvertFrom-Json -Depth 100
+        $form = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\uiFormDefinition.json') -Raw | ConvertFrom-Json -AsHashtable
+        $identity = $form.view.properties.steps | Where-Object name -eq 'identity'
+    }
+
+    It 'accepts secure helper credentials and does not derive a predictable password' {
+        foreach ($name in @('virtualMachineAdminUserName', 'virtualMachineAdminPassword')) {
+            $helper | Should -Match "(?s)@secure\(\)\s*@description\('[^']*'\)\s*param $name string"
+            foreach ($template in @($standard, $automated, $storage)) {
+                $template.resources.deploymentHelper.properties.template.parameters.$name.type | Should -Be 'secureString'
+                $vm = $template.resources.deploymentHelper.properties.template.resources.virtualMachine
+                $target = if ($name -eq 'virtualMachineAdminUserName') { 'adminUsername' } else { 'adminPassword' }
+                $vm.properties.parameters.$target.value | Should -Be "[parameters('$name')]"
+            }
+        }
+        $helper | Should -Not -Match "var virtualMachineAdminPassword\s*="
+        foreach ($name in @('domainJoinUserPrincipalName', 'domainJoinUserPassword')) {
+            $helper | Should -Match "(?s)@secure\(\)\s*@description\('[^']*'\)\s*param $name string"
+        }
+        $helper | Should -Match "Password: domainJoinUserPassword"
+        $helper | Should -Match "User: domainJoinUserPrincipalName"
+    }
+
+    It 'uses the same manual or vault credentials as standard session hosts' {
+        foreach ($name in @('virtualMachineAdminUserName', 'virtualMachineAdminPassword')) {
+            $helperCredential = $standard.resources.deploymentHelper.properties.parameters.$name | ConvertTo-Json -Depth 30 -Compress
+            $hostCredential = $standard.resources.sessionHosts.properties.parameters.$name | ConvertTo-Json -Depth 30 -Compress
+            $helperCredential | Should -BeExactly $hostCredential
+        }
+    }
+
+    It 'uses the same validated secret names as automated session hosts' {
+        $parameters = $automated.resources.deploymentHelper.properties.parameters
+        foreach ($case in @(
+            @{ Field = 'virtualMachineAdminUserName'; Override = 'vmAdministratorUsernameSecretUri'; Default = 'VirtualMachineAdminUserName' }
+            @{ Field = 'virtualMachineAdminPassword'; Override = 'vmAdministratorPasswordSecretUri'; Default = 'VirtualMachineAdminPassword' }
+        )) {
+            $reference = $parameters.($case.Field).reference
+            $reference.keyVault.id | Should -Match "credentialsKeyVaultResourceId"
+            $reference.secretName | Should -Match ([regex]::Escape("parameters('$($case.Override)')"))
+            $reference.secretName | Should -Match $case.Default
+            $reference.secretName | Should -Match "startsWith"
+            $reference.secretName | Should -Match "fail\("
+        }
+    }
+
+    It 'provides generated defaults and uses the existing vault for add-on VM credentials' {
+        foreach ($name in @('virtualMachineAdminUserName', 'virtualMachineAdminPassword')) {
+            $storage.parameters.$name.type | Should -Be 'secureString'
+            $storage.parameters.$name.defaultValue | Should -Match 'newGuid\('
+            $value = $storage.resources.deploymentHelper.properties.parameters.$name | ConvertTo-Json -Depth 30 -Compress
+            $value | Should -Match 'credentialsKeyVaultResourceId'
+            $value | Should -Match 'reference'
+            $value | Should -Match ([regex]::Escape("parameters('$name')"))
+            $value | Should -Match 'fail\('
+        }
+    }
+
+    It 'resolves matching automated secret URIs and rejects different vaults and versions' {
+        . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
+        $source = Get-Content (Join-Path $repoRoot 'deployments\automatedHostPools\automatedHostPool.bicep') -Raw
+        $definitions = foreach ($name in @(
+            'effectiveVmAdministratorUsernameSecretUri', 'effectiveVmAdministratorPasswordSecretUri',
+            'helperVmUsernameSecretName', 'helperVmPasswordSecretName'
+        )) {
+            $match = [regex]::Match($source, "(?ms)^var $name = .*?(?=^var )")
+            if (-not $match.Success) { throw "Missing $name definition." }
+            $match.Value
+        }
+        $cases = @(
+            @{ Name = 'defaults'; Username = ''; Password = ''; Expected = @('VirtualMachineAdminUserName', 'VirtualMachineAdminPassword') }
+            @{ Name = 'custom'; Username = 'https://vault.example.test/secrets/admin-user'; Password = 'https://vault.example.test/secrets/admin-pass'; Expected = @('admin-user', 'admin-pass') }
+            @{ Name = 'wrong-vault'; Username = 'https://other.example.test/secrets/admin-user'; Password = ''; Expected = $null }
+            @{ Name = 'versioned'; Username = ''; Password = 'https://vault.example.test/secrets/admin-pass/version'; Expected = $null }
+        )
+        foreach ($case in $cases) {
+            $directory = Join-Path $TestDrive $case.Name
+            New-Item -ItemType Directory -Path $directory -ErrorAction Stop | Out-Null
+            $path = Join-Path $directory 'secrets.bicep'
+            $fixture = @"
+targetScope = 'local'
+var credentialsKeyVaultSecretBaseUri = 'https://vault.example.test/secrets'
+param vmAdministratorUsernameSecretUri string = '$($case.Username)'
+param vmAdministratorPasswordSecretUri string = '$($case.Password)'
+$($definitions -join "`n")
+output encodedResults string = base64(string({ username: helperVmUsernameSecretName, password: helperVmPasswordSecretName }))
+"@
+            [IO.File]::WriteAllText($path, $fixture, [Text.Encoding]::ASCII)
+            if ($null -eq $case.Expected) {
+                { Invoke-TestNamingVectors -TemplateFile $path } | Should -Throw '*versionless secret URI*'
+            } else {
+                $result = Invoke-TestNamingVectors -TemplateFile $path
+                $result.username.value | Should -Be $case.Expected[0]
+                $result.password.value | Should -Be $case.Expected[1]
+            }
+        }
+    }
+
+    It 'selects the right inputs for <Machine> / <Method> / <Source>' -TestCases @(
+        @{ Machine = 'ActiveDirectoryDomainServices'; Method = ''; Source = 'manual'; Vm = $true; Domain = $true }
+        @{ Machine = 'ActiveDirectoryDomainServices'; Method = ''; Source = 'keyVault'; Vm = $true; Domain = $true }
+        @{ Machine = 'EntraDomainServices'; Method = ''; Source = 'manual'; Vm = $true; Domain = $true }
+        @{ Machine = 'EntraDomainServices'; Method = ''; Source = 'keyVault'; Vm = $true; Domain = $true }
+        @{ Machine = 'EntraID'; Method = 'EntraKerberos-Hybrid'; Source = 'manual'; Vm = $true; Domain = $false }
+        @{ Machine = 'EntraID'; Method = 'EntraKerberos-Hybrid'; Source = 'keyVault'; Vm = $true; Domain = $false }
+        @{ Machine = 'EntraID'; Method = 'EntraKerberos-CloudOnly'; Source = 'manual'; Vm = $true; Domain = $false }
+        @{ Machine = 'EntraID'; Method = 'EntraKerberos-CloudOnly'; Source = 'keyVault'; Vm = $true; Domain = $false }
+        @{ Machine = 'EntraID'; Method = 'EntraId'; Source = 'manual'; Vm = $false; Domain = $false }
+        @{ Machine = 'EntraID'; Method = 'EntraId'; Source = 'keyVault'; Vm = $false; Domain = $false }
+    ) {
+        param($Machine, $Method, $Source, $Vm, $Domain)
+        $state = @{
+            identity = @{
+                machineIdentity = $Machine
+                identitySolution = $Method
+                credentialSource = $Source
+                credentialsKeyVault = @{ id = '/vault/example' }
+                localAdminUsername = 'localuser'
+                localAdminPassword = 'local-password'
+                domainJoinUserPrincipalName = 'user@example.test'
+                domainJoinUserPassword = 'domain-password'
+            }
+        }
+        $manual = $Vm -and $Source -eq 'manual'
+        $vault = $Vm -and $Source -eq 'keyVault'
+        foreach ($controlName in @('localAdminUsername', 'localAdminPassword')) {
+            $control = $identity.elements | Where-Object name -eq $controlName
+            Invoke-CuiExpression $control.visible $state | Should -Be $manual
+        }
+        $control = $identity.elements | Where-Object name -eq 'credentialsKeyVault'
+        Invoke-CuiExpression $control.visible $state | Should -Be $vault
+        $control = $identity.elements | Where-Object name -eq 'domainJoinUserPassword'
+        Invoke-CuiExpression $control.visible $state | Should -Be ($Domain -and $manual)
+        $outputs = $form.view.outputs.parameters
+        Invoke-CuiExpression $outputs.credentialsKeyVaultResourceId $state | Should -Be $(if ($vault) { '/vault/example' } else { '' })
+        Invoke-CuiExpression $outputs.virtualMachineAdminUserName $state | Should -Be $(if ($manual) { 'localuser' } else { '' })
+        Invoke-CuiExpression $outputs.virtualMachineAdminPassword $state | Should -Be $(if ($manual) { 'local-password' } else { '' })
+        Invoke-CuiExpression $outputs.domainJoinUserPassword $state | Should -Be $(if ($Domain -and $manual) { 'domain-password' } else { '' })
+    }
+}
+
 Describe 'Deployment helper optional domain join across solutions' {
     BeforeDiscovery {
         $cases = @(

@@ -315,6 +315,23 @@ retain the deployment VM controls and requirements. Direct template deployments 
 `deploymentVirtualMachineSubnetResourceId` for storage-account-key authentication or when reusing an
 externally managed deployment VM; the subnet is required when this add-on creates the VM.
 
+For a temporary VM, select **Manual Entry** or **Key Vault** under
+**Deployment Credential Source** on the Identity step. Manual entry requires a
+local administrator username and password, plus domain credentials when
+applicable. Key Vault mode uses the same existing vault for both sets of
+credentials. The vault must contain `VirtualMachineAdminUserName` and
+`VirtualMachineAdminPassword`, as well as `DomainJoinUserPrincipalName` and
+`DomainJoinUserPassword` for domain-backed selections.
+
+Direct deployments can supply secure `virtualMachineAdminUserName` and
+`virtualMachineAdminPassword` parameters. When omitted, new values are
+generated; they are not stored for later retrieval and may change on
+redeployment. A nonempty `credentialsKeyVaultResourceId` takes precedence over
+manual VM administrator values. Existing parameter files that provide a
+domain-credentials vault must add the two VM administrator secrets to that
+vault before deploying an add-on-managed helper. Explicit empty VM credentials
+without a vault are rejected when the helper is required.
+
 For AD DS and Microsoft Entra Domain Services, **Domain join deployment VM** appears immediately
 after the temporary VM size when domain join is optional. For Azure NetApp Files, the form hides
 the checkbox and submits `true` because domain join is required. Otherwise, it is unchecked by
@@ -500,8 +517,11 @@ deployment. Multifactor authentication exclusions remain manual in either mode.
    domain and reach domain controllers. Azure Files AD operations require Active Directory Web
    Services on TCP 9389. The supplied account must be able to create or join the required computer
    objects in the selected OU. Azure NetApp Files also domain-joins the temporary VM.
-- **Credentials from Key Vault:** The vault must contain `DomainJoinUserPrincipalName` and
-   `DomainJoinUserPassword`, allow Azure Resource Manager template deployment, and the deployment
+- **Credentials from Key Vault:** For a temporary VM, the vault must contain
+   `VirtualMachineAdminUserName` and `VirtualMachineAdminPassword`.
+   Domain-backed selections additionally require `DomainJoinUserPrincipalName`
+   and `DomainJoinUserPassword`. The vault must allow Azure Resource Manager
+   template deployment, and the deployment
    principal must have `Microsoft.KeyVault/vaults/deploy/action` on the vault. Nested Run Command,
    helper extension, and NetApp AD contracts preserve credentials as secure objects; see
    [secure deployment credential boundaries](../../../docs/design.md#secure-deployment-credential-boundaries).
@@ -714,7 +734,7 @@ FQDNs for monitoring, backup, RBAC, and operational integration.
    must be authorized to create keys and key-scoped role assignments. The add-on creates the keys,
    encryption identity, and role assignments before storage accounts consume them.
 4. Storage admin and user permissions are assigned to Microsoft Entra groups, not individual users.
-5. The generated VM administrator password and domain credentials are secure parameters and are
-   not retained in deployment outputs.
+5. VM administrator and domain credentials are secure parameters and are not
+   retained in deployment outputs.
 6. The temporary deployment identity removes external role assignments before deleting its own
    resource group. Failed cleanup is visible through the deployment Run Command resources.

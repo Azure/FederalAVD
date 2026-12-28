@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "15685334405877613274"
+      "templateHash": "16629001691130618272"
     }
   },
   "definitions": {
@@ -1823,7 +1823,21 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Resource ID of the Key Vault containing DomainJoinUserPrincipalName and DomainJoinUserPassword secrets. Required when the selected identity or storage service uses domain credentials."
+        "description": "Optional. Resource ID of the Key Vault containing temporary VM administrator secrets and any required domain-join secrets."
+      }
+    },
+    "virtualMachineAdminUserName": {
+      "type": "securestring",
+      "defaultValue": "[take(replace(newGuid(), '-', ''), 20)]",
+      "metadata": {
+        "description": "Local administrator username for the temporary VM. A new value is generated when omitted; the credentials Key Vault takes precedence."
+      }
+    },
+    "virtualMachineAdminPassword": {
+      "type": "securestring",
+      "defaultValue": "[format('Aa1!{0}', newGuid())]",
+      "metadata": {
+        "description": "Local administrator password for the temporary VM. A new value is generated when omitted; the credentials Key Vault takes precedence."
       }
     },
     "domainJoinUserPrincipalName": {
@@ -3590,6 +3604,8 @@
           "virtualMachineDiskName": {
             "value": "[variables('effectiveDeploymentVirtualMachineDiskName')]"
           },
+          "virtualMachineAdminUserName": "[if(not(empty(parameters('credentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'VirtualMachineAdminUserName')), if(not(empty(parameters('virtualMachineAdminUserName'))), createObject('value', parameters('virtualMachineAdminUserName')), createObject('value', fail('virtualMachineAdminUserName is required when the deployment helper uses manual credentials.'))))]",
+          "virtualMachineAdminPassword": "[if(not(empty(parameters('credentialsKeyVaultResourceId'))), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(variables('existingKeyVaultResourceIds')[0], '/')[2], split(variables('existingKeyVaultResourceIds')[0], '/')[4]), 'Microsoft.KeyVault/vaults', last(split(variables('existingKeyVaultResourceIds')[0], '/')))), 'secretName', 'VirtualMachineAdminPassword')), if(not(empty(parameters('virtualMachineAdminPassword'))), createObject('value', parameters('virtualMachineAdminPassword')), createObject('value', fail('virtualMachineAdminPassword is required when the deployment helper uses manual credentials.'))))]",
           "virtualMachineSubnetResourceId": "[if(or(not(variables('deployDeploymentVirtualMachine')), not(empty(parameters('deploymentVirtualMachineSubnetResourceId')))), createObject('value', parameters('deploymentVirtualMachineSubnetResourceId')), createObject('value', fail('deploymentVirtualMachineSubnetResourceId is required when the add-on creates a temporary deployment VM.')))]",
           "manageHostResourcePermissions": {
             "value": false
@@ -3603,7 +3619,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "4981142336794958521"
+              "templateHash": "3548122311235102630"
             },
             "name": "Deployment helper orchestration",
             "description": "Deploys a temporary Windows helper and its required permissions."
@@ -3795,6 +3811,18 @@
                 "description": "Required. Name of the OS disk created for the helper VM."
               }
             },
+            "virtualMachineAdminUserName": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Required. Local administrator username for the helper VM."
+              }
+            },
+            "virtualMachineAdminPassword": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Required. Local administrator password for the helper VM."
+              }
+            },
             "virtualMachineSubnetResourceId": {
               "type": "string",
               "metadata": {
@@ -3811,8 +3839,6 @@
           },
           "variables": {
             "deploymentUserAssignedIdentityName": "[if(not(empty(parameters('userAssignedIdentityName'))), parameters('userAssignedIdentityName'), replace(parameters('userAssignedIdentityNameConv'), 'TOKEN', 'deployment'))]",
-            "virtualMachineAdminUserName": "avddeploy",
-            "virtualMachineAdminPassword": "[format('aA1!{0}', uniqueString(subscription().id, parameters('resourceGroupDeployment'), parameters('virtualMachineName')))]",
             "effectiveParentResourceId": "[if(not(empty(parameters('parentResourceId'))), parameters('parentResourceId'), if(not(empty(parameters('hostPoolName'))), format('{0}/resourceGroups/{1}/providers/Microsoft.DesktopVirtualization/hostPools/{2}', subscription().id, parameters('resourceGroupControlPlane'), parameters('hostPoolName')), ''))]",
             "parentTag": "[if(empty(variables('effectiveParentResourceId')), createObject(), createObject('cm-resource-parent', variables('effectiveParentResourceId')))]",
             "roleDefinitions": {
@@ -4092,10 +4118,10 @@
                     "value": "[parameters('diskEncryptionSetResourceId')]"
                   },
                   "adminUsername": {
-                    "value": "[variables('virtualMachineAdminUserName')]"
+                    "value": "[parameters('virtualMachineAdminUserName')]"
                   },
                   "adminPassword": {
-                    "value": "[variables('virtualMachineAdminPassword')]"
+                    "value": "[parameters('virtualMachineAdminPassword')]"
                   },
                   "licenseType": {
                     "value": "Windows_Server"

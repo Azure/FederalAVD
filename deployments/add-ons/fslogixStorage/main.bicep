@@ -64,8 +64,16 @@ param existingDeploymentUserAssignedIdentityClientId string = ''
 ])
 param identitySolution string
 
-@description('Optional. Resource ID of the Key Vault containing DomainJoinUserPrincipalName and DomainJoinUserPassword secrets. Required when the selected identity or storage service uses domain credentials.')
+@description('Optional. Resource ID of the Key Vault containing temporary VM administrator secrets and any required domain-join secrets.')
 param credentialsKeyVaultResourceId string = ''
+
+@secure()
+@description('Local administrator username for the temporary VM. A new value is generated when omitted; the credentials Key Vault takes precedence.')
+param virtualMachineAdminUserName string = take(replace(newGuid(), '-', ''), 20)
+
+@secure()
+@description('Local administrator password for the temporary VM. A new value is generated when omitted; the credentials Key Vault takes precedence.')
+param virtualMachineAdminPassword string = 'Aa1!${newGuid()}'
 
 @description('Optional. Domain account UPN. Required for AD DS and Azure NetApp Files, and for Entra Kerberos Hybrid only when AD group names must be resolved for NTFS permissions or sharding.')
 @secure()
@@ -525,6 +533,12 @@ module deploymentHelper '../../shared/modules/orchestration/deploymentHelper/dep
     virtualMachineName: effectiveDeploymentVirtualMachineName
     virtualMachineNICName: effectiveDeploymentVirtualMachineNicName
     virtualMachineDiskName: effectiveDeploymentVirtualMachineDiskName
+    virtualMachineAdminUserName: !empty(credentialsKeyVaultResourceId)
+      ? existingKeyVaults[0].getSecret('VirtualMachineAdminUserName')
+      : (!empty(virtualMachineAdminUserName) ? virtualMachineAdminUserName : fail('virtualMachineAdminUserName is required when the deployment helper uses manual credentials.'))
+    virtualMachineAdminPassword: !empty(credentialsKeyVaultResourceId)
+      ? existingKeyVaults[0].getSecret('VirtualMachineAdminPassword')
+      : (!empty(virtualMachineAdminPassword) ? virtualMachineAdminPassword : fail('virtualMachineAdminPassword is required when the deployment helper uses manual credentials.'))
     virtualMachineSubnetResourceId: !deployDeploymentVirtualMachine || !empty(deploymentVirtualMachineSubnetResourceId)
       ? deploymentVirtualMachineSubnetResourceId
       : fail('deploymentVirtualMachineSubnetResourceId is required when the add-on creates a temporary deployment VM.')
