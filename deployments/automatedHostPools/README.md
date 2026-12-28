@@ -436,6 +436,10 @@ credential secret names** is selected. Optional picker overrides submit the sele
 secret URI and never retrieve secret values. The deploying user needs Key Vault Reader on the
 credentials vault and browser-side data-plane network access to list secret metadata. Users who
 cannot reach the vault can leave the overrides disabled and use the default names.
+The temporary deployment helper uses the same VM administrator credentials as
+the automated session hosts. Administrator secret URI overrides must be
+versionless and identify secrets in `credentialsKeyVaultResourceId`, so the
+deployment can retrieve the same values for the helper.
 
 ### Blue Button (Azure Commercial Alternative)
 

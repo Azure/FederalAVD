@@ -1585,6 +1585,14 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     virtualMachineNICName: naming.depVirtualMachineNicName
     virtualMachineDiskName: naming.depVirtualMachineDiskName
     virtualMachineSubnetResourceId: virtualMachineSubnetResourceId
+    #disable-next-line BCP422
+    virtualMachineAdminUserName: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminUserName')
+      : virtualMachineAdminUserName
+    #disable-next-line BCP422
+    virtualMachineAdminPassword: !empty(existingCredentialsKeyVaultResourceId)
+      ? existingCredentialsKeyVault!.getSecret('VirtualMachineAdminPassword')
+      : virtualMachineAdminPassword
   }
   dependsOn: [
     deploymentResourceGroup

@@ -71,11 +71,16 @@ module netAppAccount '../../../resourceModules/netApp/netAppAccounts/deploy.bice
     tags: tagsNetAppAccount
     activeDirectory: activeDirectoryConnection
       ? {
+          // Non-secret connection settings share a secure object with credentials.
+          #disable-next-line use-secure-value-for-secure-inputs
           aesEncryption: true
+          #disable-next-line use-secure-value-for-secure-inputs
           domain: domainName
           dns: string(vnet.properties.dhcpOptions.dnsServers)
+          #disable-next-line use-secure-value-for-secure-inputs
           organizationalUnit: ouRelativePath
           password: domainJoinUserPassword
+          #disable-next-line use-secure-value-for-secure-inputs
           smbServerName: 'anf-${smbServerLocation}'
           username: split(domainJoinUserPrincipalName, '@')[0]
         }
@@ -132,8 +137,17 @@ module setNTFSPermissions '../../../resourceModules/compute/virtualMachines/runC
     ]
     protectedParameters: {
       items: [
-        { name: 'DomainJoinUserPrincipalName', value: domainJoinUserPrincipalName }
-        { name: 'DomainJoinUserPwd', value: domainJoinUserPassword }
+        // Parameter names are not secrets; keep the values independently linted.
+        {
+          #disable-next-line use-secure-value-for-secure-inputs
+          name: 'DomainJoinUserPrincipalName'
+          value: domainJoinUserPrincipalName
+        }
+        {
+          #disable-next-line use-secure-value-for-secure-inputs
+          name: 'DomainJoinUserPwd'
+          value: domainJoinUserPassword
+        }
       ]
     }
     treatFailureAsDeploymentFailure: true

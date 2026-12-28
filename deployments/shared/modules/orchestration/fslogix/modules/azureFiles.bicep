@@ -421,8 +421,17 @@ module configureADDSAuth '../../../resourceModules/compute/virtualMachines/runCo
       ]
       protectedParameters: {
         items: [
-          { name: 'DomainJoinUserPrincipalName', value: domainJoinUserPrincipalName }
-          { name: 'DomainJoinUserPwd', value: domainJoinUserPassword }
+          // Parameter names are not secrets; keep the values independently linted.
+          {
+            #disable-next-line use-secure-value-for-secure-inputs
+            name: 'DomainJoinUserPrincipalName'
+            value: domainJoinUserPrincipalName
+          }
+          {
+            #disable-next-line use-secure-value-for-secure-inputs
+            name: 'DomainJoinUserPwd'
+            value: domainJoinUserPassword
+          }
         ]
       }
       treatFailureAsDeploymentFailure: true
@@ -458,8 +467,17 @@ module configureEntraKerberosWithDomainInfo '../../../resourceModules/compute/vi
       ]
       protectedParameters: {
         items: [
-          { name: 'DomainJoinUserPrincipalName', value: domainJoinUserPrincipalName }
-          { name: 'DomainJoinUserPwd', value: domainJoinUserPassword }
+          // Parameter names are not secrets; keep the values independently linted.
+          {
+            #disable-next-line use-secure-value-for-secure-inputs
+            name: 'DomainJoinUserPrincipalName'
+            value: domainJoinUserPrincipalName
+          }
+          {
+            #disable-next-line use-secure-value-for-secure-inputs
+            name: 'DomainJoinUserPwd'
+            value: domainJoinUserPassword
+          }
         ]
       }
       treatFailureAsDeploymentFailure: true
@@ -530,8 +548,17 @@ module SetNTFSPermissions '../../../resourceModules/compute/virtualMachines/runC
       ]
       protectedParameters: {
         items: [
-          { name: 'DomainJoinUserPrincipalName', value: domainJoinUserPrincipalName }
-          { name: 'DomainJoinUserPwd', value: domainJoinUserPassword }
+          // Parameter names are not secrets; keep the values independently linted.
+          {
+            #disable-next-line use-secure-value-for-secure-inputs
+            name: 'DomainJoinUserPrincipalName'
+            value: domainJoinUserPrincipalName
+          }
+          {
+            #disable-next-line use-secure-value-for-secure-inputs
+            name: 'DomainJoinUserPwd'
+            value: domainJoinUserPassword
+          }
         ]
       }
       treatFailureAsDeploymentFailure: true

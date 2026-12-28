@@ -39,6 +39,12 @@ customizations must still avoid printing credentials into stdout, stderr, or dia
 Template updates protect future deployments; previously exposed values require credential rotation
 and deployment-history remediation through the approved operator process.
 
+The standard and automated host-pool deployment helpers use the same local administrator
+credentials as their session hosts. The standalone FSLogix Storage helper uses the add-on's
+manual administrator credentials or its existing credentials vault; direct deployments generate
+credentials when those parameters are omitted. See the [FSLogix Storage guidance](../deployments/add-ons/fslogixStorage/README.md#deployment)
+for vault prerequisites and redeployment behavior.
+
 ## Existing and newly created Key Vaults
 
 The standard host-pool entry declares one conditional existing credentials vault for secure

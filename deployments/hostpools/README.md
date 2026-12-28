@@ -103,6 +103,8 @@ the helper must domain join. The equivalent parameter,
 `domainJoinDeploymentVirtualMachine`, defaults to `false`; it does not create an otherwise
 unnecessary helper. An explicit opt-in requires a helper, domain name, and the existing manual
 domain credentials or credentials Key Vault. No new credential fields or secret names are used.
+The helper uses the same local administrator username and password as the
+session hosts, from the selected manual inputs or credentials Key Vault.
 
 The helper reuses `vmOUPath`. Azure NetApp Files retains its existing automatic helper domain join
 for parameter-file deployments as well. Ensure domain-controller connectivity and DNS resolution,

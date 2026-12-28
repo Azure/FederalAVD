@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "7652892223765293129"
+      "templateHash": "17895751753220515147"
     }
   },
   "definitions": {
@@ -10155,6 +10155,22 @@
           "virtualMachineSubnetResourceId": {
             "value": "[parameters('virtualMachineSubnetResourceId')]"
           },
+          "virtualMachineAdminUserName": {
+            "reference": {
+              "keyVault": {
+                "id": "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[2], split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')))]"
+              },
+              "secretName": "[if(and(and(startsWith(toLower(if(not(empty(parameters('vmAdministratorUsernameSecretUri'))), parameters('vmAdministratorUsernameSecretUri'), format('{0}/VirtualMachineAdminUserName', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns)))), format('{0}/', toLower(format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns)))), equals(length(split(if(not(empty(parameters('vmAdministratorUsernameSecretUri'))), parameters('vmAdministratorUsernameSecretUri'), format('{0}/VirtualMachineAdminUserName', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/')), 5)), not(empty(last(split(if(not(empty(parameters('vmAdministratorUsernameSecretUri'))), parameters('vmAdministratorUsernameSecretUri'), format('{0}/VirtualMachineAdminUserName', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/'))))), last(split(if(not(empty(parameters('vmAdministratorUsernameSecretUri'))), parameters('vmAdministratorUsernameSecretUri'), format('{0}/VirtualMachineAdminUserName', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/')), fail('vmAdministratorUsernameSecretUri must be a versionless secret URI in credentialsKeyVaultResourceId for the deployment helper.'))]"
+            }
+          },
+          "virtualMachineAdminPassword": {
+            "reference": {
+              "keyVault": {
+                "id": "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[2], split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')))]"
+              },
+              "secretName": "[if(and(and(startsWith(toLower(if(not(empty(parameters('vmAdministratorPasswordSecretUri'))), parameters('vmAdministratorPasswordSecretUri'), format('{0}/VirtualMachineAdminPassword', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns)))), format('{0}/', toLower(format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns)))), equals(length(split(if(not(empty(parameters('vmAdministratorPasswordSecretUri'))), parameters('vmAdministratorPasswordSecretUri'), format('{0}/VirtualMachineAdminPassword', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/')), 5)), not(empty(last(split(if(not(empty(parameters('vmAdministratorPasswordSecretUri'))), parameters('vmAdministratorPasswordSecretUri'), format('{0}/VirtualMachineAdminPassword', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/'))))), last(split(if(not(empty(parameters('vmAdministratorPasswordSecretUri'))), parameters('vmAdministratorPasswordSecretUri'), format('{0}/VirtualMachineAdminPassword', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/')), fail('vmAdministratorPasswordSecretUri must be a versionless secret URI in credentialsKeyVaultResourceId for the deployment helper.'))]"
+            }
+          },
           "manageHostResourcePermissions": {
             "value": false
           }
@@ -10167,7 +10183,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "4981142336794958521"
+              "templateHash": "3548122311235102630"
             },
             "name": "Deployment helper orchestration",
             "description": "Deploys a temporary Windows helper and its required permissions."
@@ -10359,6 +10375,18 @@
                 "description": "Required. Name of the OS disk created for the helper VM."
               }
             },
+            "virtualMachineAdminUserName": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Required. Local administrator username for the helper VM."
+              }
+            },
+            "virtualMachineAdminPassword": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Required. Local administrator password for the helper VM."
+              }
+            },
             "virtualMachineSubnetResourceId": {
               "type": "string",
               "metadata": {
@@ -10375,8 +10403,6 @@
           },
           "variables": {
             "deploymentUserAssignedIdentityName": "[if(not(empty(parameters('userAssignedIdentityName'))), parameters('userAssignedIdentityName'), replace(parameters('userAssignedIdentityNameConv'), 'TOKEN', 'deployment'))]",
-            "virtualMachineAdminUserName": "avddeploy",
-            "virtualMachineAdminPassword": "[format('aA1!{0}', uniqueString(subscription().id, parameters('resourceGroupDeployment'), parameters('virtualMachineName')))]",
             "effectiveParentResourceId": "[if(not(empty(parameters('parentResourceId'))), parameters('parentResourceId'), if(not(empty(parameters('hostPoolName'))), format('{0}/resourceGroups/{1}/providers/Microsoft.DesktopVirtualization/hostPools/{2}', subscription().id, parameters('resourceGroupControlPlane'), parameters('hostPoolName')), ''))]",
             "parentTag": "[if(empty(variables('effectiveParentResourceId')), createObject(), createObject('cm-resource-parent', variables('effectiveParentResourceId')))]",
             "roleDefinitions": {
@@ -10656,10 +10682,10 @@
                     "value": "[parameters('diskEncryptionSetResourceId')]"
                   },
                   "adminUsername": {
-                    "value": "[variables('virtualMachineAdminUserName')]"
+                    "value": "[parameters('virtualMachineAdminUserName')]"
                   },
                   "adminPassword": {
-                    "value": "[variables('virtualMachineAdminPassword')]"
+                    "value": "[parameters('virtualMachineAdminPassword')]"
                   },
                   "licenseType": {
                     "value": "Windows_Server"
