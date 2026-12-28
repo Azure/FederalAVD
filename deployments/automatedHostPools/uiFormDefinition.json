@@ -2228,6 +2228,33 @@
               "visible": "[and(equals(steps('profiles').profileSolution, 'FSLogix'), or(steps('profiles').configureSessionHosts, steps('profiles').deployStorage))]",
               "elements": [
                 {
+                  "name": "containerType",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Container Layout",
+                  "defaultValue": "Profile container",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Profile container",
+                        "value": "ProfileContainer"
+                      },
+                      {
+                        "label": "Profile and Office containers",
+                        "value": "ProfileOfficeContainer"
+                      },
+                      {
+                        "label": "Cloud Cache profile container",
+                        "value": "CloudCacheProfileContainer"
+                      },
+                      {
+                        "label": "Cloud Cache profile and Office containers",
+                        "value": "CloudCacheProfileOfficeContainer"
+                      }
+                    ]
+                  }
+                },
+                {
                   "name": "service",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Storage Service",
@@ -2273,33 +2300,6 @@
                       {
                         "label": "Premium",
                         "value": "Premium"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "containerType",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Container Layout",
-                  "defaultValue": "Profile container",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Profile container",
-                        "value": "ProfileContainer"
-                      },
-                      {
-                        "label": "Profile and Office containers",
-                        "value": "ProfileOfficeContainer"
-                      },
-                      {
-                        "label": "Cloud Cache profile container",
-                        "value": "CloudCacheProfileContainer"
-                      },
-                      {
-                        "label": "Cloud Cache profile and Office containers",
-                        "value": "CloudCacheProfileOfficeContainer"
                       }
                     ]
                   }
@@ -2566,60 +2566,6 @@
                   "max": 99,
                   "showStepMarkers": false,
                   "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]"
-                },
-                {
-                  "name": "registerBackup",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable FSLogix Profile Azure Files Backup",
-                  "defaultValue": false,
-                  "toolTip": "Registers only newly deployed Profile Azure Files accounts and Profile shares with snapshot backup. Office accounts and shares are never enrolled. Backups use a Recovery Services vault, not a Key Vault.",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]"
-                },
-                {
-                  "name": "useExistingRecoveryServicesVault",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Use Existing Recovery Services Vault",
-                  "defaultValue": false,
-                  "toolTip": "Select an existing Recovery Services vault from Shared Services instead of creating a new Recovery Services vault and Azure Files backup policy.",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup)]"
-                },
-                {
-                  "name": "backupRetentionDays",
-                  "type": "Microsoft.Common.Slider",
-                  "label": "Backup Retention (in Days)",
-                  "defaultValue": 30,
-                  "min": 1,
-                  "max": 200,
-                  "showStepMarkers": false,
-                  "toolTip": "Number of daily Azure Files snapshot recovery points retained by the new backup policy.",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))]"
-                },
-                {
-                  "name": "recoveryServicesVault",
-                  "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Recovery Services Vault",
-                  "resourceType": "Microsoft.RecoveryServices/vaults",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, steps('profiles').storage.useExistingRecoveryServicesVault)]",
-                  "scope": {
-                    "subscriptionId": "[steps('basics').subscription.subscriptionId]",
-                    "location": "[steps('hosts').location.name]"
-                  },
-                  "constraints": {
-                    "required": "[steps('profiles').storage.useExistingRecoveryServicesVault]"
-                  }
-                },
-                {
-                  "name": "filesBackupPolicyName",
-                  "type": "Microsoft.Common.TextBox",
-                  "label": "Azure Files Backup Policy Name",
-                  "defaultValue": "filesharepolicy",
-                  "toolTip": "Name of the Azure Files snapshot backup policy to create or use.",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup)]",
-                  "constraints": {
-                    "required": true,
-                    "regex": "^[a-zA-Z0-9_-]{1,150}$",
-                    "validationMessage": "Use 1-150 letters, numbers, underscores, or hyphens."
-                  }
                 },
                 {
                   "name": "ouPath",
@@ -3024,796 +2970,71 @@
           ]
         },
         {
-          "name": "zeroTrust",
-          "label": "Zero Trust Configuration",
-          "elements": [
-            {
-              "name": "zeroTrusttextBlock1",
-              "type": "Microsoft.Common.TextBlock",
-              "options": {
-                "text": "Configure encryption and private connectivity.",
-                "link": {
-                  "label": "Microsoft Learn | Zero Trust Security",
-                  "uri": "https://learn.microsoft.com/en-us/azure/security/fundamentals/zero-trust"
-                }
-              }
-            },
-            {
-              "name": "keyManagement",
-              "type": "Microsoft.Common.Section",
-              "label": "Encryption Key Management",
-              "elements": [
-                {
-                  "name": "keyManagementInfobox1",
-                  "type": "Microsoft.Common.InfoBox",
-                  "options": {
-                    "text": "Encryption at rest is enabled by default. Choose CMK, double encryption, or HSM protection only as required by your authorization and policies; NIST does not universally mandate them. Defender findings depend on assigned policies.",
-                    "uri": "https://learn.microsoft.com/en-us/azure/defender-for-cloud/recommendations-reference-data",
-                    "style": "Info"
-                  }
-                },
-                {
-                  "name": "keyManagementSessionHostsTextBlock1",
-                  "type": "Microsoft.Common.TextBlock",
-                  "options": {
-                    "text": "Choose customer-managed keys when your requirements call for disk keys managed in Key Vault.",
-                    "link": {
-                      "label": "Microsoft Learn | Managed disk key management",
-                      "uri": "https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption#about-encryption-key-management"
-                    }
-                  }
-                },
-                {
-                  "name": "keyManagementDisks",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Session Host Disk Encryption Key Management",
-                  "defaultValue": "[if(equals(steps('hosts').security.securityType, 'ConfidentialVM'), 'Customer-Managed Keys protected by HSM', 'Platform-Managed and Customer-Managed Keys protected by HSM')]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(equals(steps('hosts').security.securityType, 'ConfidentialVM'), parse('[{\"label\":\"Platform-Managed Keys\",\"value\":\"PlatformManaged\"},{\"label\":\"Customer-Managed Keys protected by HSM\",\"value\":\"CustomerManagedHSM\"}]'), parse('[{\"label\":\"Platform-Managed Keys\",\"value\":\"PlatformManaged\"},{\"label\":\"Customer-Managed Keys\",\"value\":\"CustomerManaged\"},{\"label\":\"Customer-Managed Keys protected by HSM\",\"value\":\"CustomerManagedHSM\"},{\"label\":\"Platform-Managed and Customer-Managed Keys\",\"value\":\"PlatformManagedAndCustomerManaged\"},{\"label\":\"Platform-Managed and Customer-Managed Keys protected by HSM\",\"value\":\"PlatformManagedAndCustomerManagedHSM\"}]'))]"
-                  },
-                  "toolTip": "Platform-managed keys are key encryption keys that are generated, stored, and managed entirely by Azure. Choose Platform Managed for the best balance of security and ease of use. Customer-managed keys are key encryption keys that are generated, stored, and managed by you, the customer, in your Azure Key Vault. Choose Customer Managed if you need to meet specific compliance requirements. Platform-Managed and Customer-Managed Keys provide double encryption with an infrastructure encryption layer using platform-managed keys and a disk encryption layer using customer-managed keys."
-                },
-                {
-                  "name": "keyManagementStorageTextBlock1",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]",
-                  "options": {
-                    "text": "Storage uses platform-managed keys by default. Choose customer-managed keys when you need control of key lifecycle and protection.",
-                    "link": {
-                      "label": "Microsoft Learn | Azure Storage customer-managed keys",
-                      "uri": "https://learn.microsoft.com/en-us/azure/storage/common/customer-managed-keys-overview"
-                    }
-                  }
-                },
-                {
-                  "name": "keyManagementStorage",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "FSLogix Storage Encryption Key Management",
-                  "defaultValue": "[if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'HSM'), 'Customer-Managed Keys protected by HSM', 'Customer-Managed Keys'), 'Platform-Managed Keys')]",
-                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Platform-Managed Keys",
-                        "value": "PlatformManaged"
-                      },
-                      {
-                        "label": "Customer-Managed Keys",
-                        "value": "CustomerManaged"
-                      },
-                      {
-                        "label": "Customer-Managed Keys protected by HSM",
-                        "value": "CustomerManagedHSM"
-                      }
-                    ]
-                  },
-                  "toolTip": "Select the key management option for FSLogix Azure Files storage accounts."
-                },
-                {
-                  "name": "useExistingEncryptionKv",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Key Vault for Encryption Keys",
-                  "defaultValue": "Create a new shared AVD Key Vault",
-                  "toolTip": "Create one Premium vault for new encryption keys and any credentials being stored in a new vault, or select an existing encryption vault. CMK requires one of these choices.",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Create a new shared AVD Key Vault",
-                        "value": false
-                      },
-                      {
-                        "label": "Use an existing Key Vault",
-                        "value": true
-                      }
-                    ]
-                  },
-                  "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]"
-                },
-                {
-                  "name": "encryptionKeyVaultSubscription",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Encryption Key Vault Subscription",
-                  "defaultValue": "[steps('basics').subscription.displayName]",
-                  "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
-                  "constraints": {
-                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":\"', sub.subscriptionId, '\"}')))]",
-                    "required": true
-                  }
-                },
-                {
-                  "name": "existingEncryptionKeyVault",
-                  "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Existing Encryption Key Vault",
-                  "resourceType": "Microsoft.KeyVault/vaults",
-                  "toolTip": "Disk CMKs require a vault in the session host region. Storage-only CMKs can use a vault in another region or subscription. HSM-backed keys require Premium.",
-                  "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
-                  "scope": {
-                    "subscriptionId": "[steps('zeroTrust').keyManagement.encryptionKeyVaultSubscription]",
-                    "location": "[if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('hosts').location.name, '')]"
-                  },
-                  "constraints": {
-                    "required": "[steps('zeroTrust').keyManagement.useExistingEncryptionKv]"
-                  }
-                },
-                {
-                  "name": "keyVaultEnablePurgeProtection",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable Key Vault Purge Protection",
-                  "defaultValue": true,
-                  "toolTip": "Prevent permanent deletion during retention. Always enabled for a new CMK vault.",
-                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]"
-                },
-                {
-                  "name": "keyVaultRetentionInDays",
-                  "type": "Microsoft.Common.Slider",
-                  "label": "Key Vault Soft Delete Retention (Days)",
-                  "defaultValue": 90,
-                  "min": 7,
-                  "max": 90,
-                  "showStepMarkers": false,
-                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]",
-                  "toolTip": "Days to retain deleted objects in the new combined vault. Existing vault settings are unchanged."
-                },
-                {
-                  "name": "keyExpirationInDays",
-                  "type": "Microsoft.Common.Slider",
-                  "label": "Encryption Key Rotation (in Days)",
-                  "defaultValue": 180,
-                  "min": 7,
-                  "max": 365,
-                  "showStepMarkers": false,
-                  "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]",
-                  "toolTip": "Days before a new key version is automatically generated in the Azure Key Vault."
-                }
-              ]
-            },
-            {
-              "name": "paasConnectivity",
-              "type": "Microsoft.Common.Section",
-              "label": "PaaS connectivity",
-              "elements": [
-                {
-                  "name": "scenario",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "PaaS connectivity scenario",
-                  "multiLine": true,
-                  "defaultValue": "Private connectivity",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Private connectivity",
-                        "description": "Create PaaS resources with private endpoints and disabled public access. Select one PaaS subnet and DNS subscription. AVD Private Link is separate.",
-                        "value": "Private"
-                      },
-                      {
-                        "label": "Public endpoint with service endpoints",
-                        "description": "Restrict new Storage and Key Vault resources to selected networks. Recovery Services vault public access remains unrestricted.",
-                        "value": "Restricted"
-                      },
-                      {
-                        "label": "Unrestricted public connectivity",
-                        "description": "Last resort, not recommended. Enables unrestricted public access on new PaaS resources,  with no Storage or Key Vault private endpoints. Authentication is still required. AVD Private Link is separate.",
-                        "value": "Public"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "virtualNetwork",
-                  "type": "Microsoft.Common.DropDown",
-                  "visible": "[or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))))]",
-                  "label": "PaaS private endpoint virtual network",
-                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the Hosts subscription and region', if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name))), 'No virtual networks available in the Hosts subscription and region', if(empty(filter(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => equals(vnet.id, steps('hosts').network.virtualNetwork.id))), first(map(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.name)), steps('hosts').network.virtualNetwork.name)))]",
-                  "multiLine": true,
-                  "toolTip": "Select a virtual network in the Hosts subscription and region containing the private endpoint subnet.",
-                  "constraints": {
-                    "allowedValues": "[if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name))), parse('[{\"label\":\"No virtual networks available in the Hosts subscription and region\",\"value\":{\"id\":\"\",\"name\":\"\"}}]'), map(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
-                    "required": true
-                  },
-                  "filter": true
-                },
-                {
-                  "name": "subnetsApi",
-                  "condition": "[and(or(and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), and(or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))), or(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), or(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')))), not(empty(steps('zeroTrust').paasConnectivity.virtualNetwork.id)))]",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat(steps('zeroTrust').paasConnectivity.virtualNetwork.id, '/subnets?api-version=2022-11-01')]"
-                  }
-                },
-                {
-                  "name": "subnet",
-                  "type": "Microsoft.Common.DropDown",
-                  "visible": "[or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))))]",
-                  "label": "PaaS private endpoint subnet",
-                  "toolTip": "Select an existing nondelegated private endpoint subnet.",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.subnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
-                    "required": true
-                  },
-                  "filter": true
-                },
-                {
-                  "name": "enablePrivateDNSIntegration",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Integrate private DNS zones",
-                  "defaultValue": true,
-                  "toolTip": "Integrate File, Key Vault, Azure Backup, Blob and Queue private DNS zones. When unchecked, manage required DNS records externally; private endpoints are still created.",
-                  "visible": "[or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))))]"
-                },
-                {
-                  "name": "privateDNSZonesSubscription",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Private DNS Zone Subscription",
-                  "defaultValue": "[steps('basics').subscription.displayName]",
-                  "toolTip": "Select the subscription containing your Storage, Key Vault and Azure Backup private DNS zones.",
-                  "filter": true,
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(steps('basics').subscriptionsApi.value), parse('[{\"label\":\"Select an accessible DNS subscription\",\"value\":\"\"}]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
-                  },
-                  "visible": "[if(or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false)]"
-                },
-                {
-                  "name": "privateDNSZonesApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[if(if(or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false), not(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.id)), false)]",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-                  }
-                },
-                {
-                  "name": "filePrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(not(equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, false)), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(steps('profiles').storage.service, 'AzureFiles'))]",
-                  "label": "Storage account (file)",
-                  "multiLine": true,
-                  "toolTip": "Azure Files. Azure Commercial: privatelink.file.core.windows.net; Azure Government: privatelink.file.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
-                    "required": true
-                  },
-                  "filter": true
-                },
-                {
-                  "name": "vaultPrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Azure Key Vault (vault)",
-                  "toolTip": "Key Vault. Azure Commercial: privatelink.vaultcore.azure.net; Azure Government: privatelink.vaultcore.usgovcloudapi.net. Select the existing zone for the target cloud.",
-                  "multiLine": true,
-                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => zone.name))))]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
-                  },
-                  "filter": true
-                },
-                {
-                  "name": "backupPrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
-                  "label": "Azure Backup (AzureBackup)",
-                  "multiLine": true,
-                  "toolTip": "Recovery Services vault backup. Azure Commercial: privatelink.{regionCode}.backup.windowsazure.com; Azure Government: privatelink.{regionCode}.backup.windowsazure.us. Select the existing zone for the target cloud.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
-                    "required": true
-                  },
-                  "filter": true
-                },
-                {
-                  "name": "blobPrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
-                  "label": "Storage account (blob)",
-                  "multiLine": true,
-                  "toolTip": "Blob Storage, also used by Azure Backup and Disk Access. Azure Commercial: privatelink.blob.core.windows.net; Azure Government: privatelink.blob.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
-                    "required": true
-                  },
-                  "filter": true
-                },
-                {
-                  "name": "queuePrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
-                  "label": "Storage account (queue)",
-                  "multiLine": true,
-                  "toolTip": "Queue Storage, also used by Azure Backup. Azure Commercial: privatelink.queue.core.windows.net; Azure Government: privatelink.queue.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
-                    "required": false
-                  },
-                  "filter": true
-                },
-                {
-                  "type": "Microsoft.Common.InfoBox",
-                  "name": "loading",
-                  "options": {
-                    "text": "Subnet inventory has not loaded. Check Microsoft.Network read permissions.",
-                    "style": "Warning"
-                  },
-                  "visible": "[and(and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))), not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)))]"
-                },
-                {
-                  "type": "Microsoft.Common.InfoBox",
-                  "name": "partial",
-                  "options": {
-                    "text": "Partial subnet inventory. Use a parameter file for later pages or other subscriptions.",
-                    "style": "Warning"
-                  },
-                  "visible": "[and(and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))), not(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.nextLink)))]"
-                },
-                {
-                  "name": "storageServiceEndpointSubnets",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Azure Files client subnets",
-                  "multiselect": true,
-                  "selectAll": false,
-                  "filter": true,
-                  "multiLine": true,
-                  "defaultValue": "[if(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), parse('[]'), map(filter(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (candidate) => equals(toLower(candidate.id), toLower(if(empty(steps('hosts').network.subnet.id), '', steps('hosts').network.subnet.id)))), (snet) => concat(first(skip(split(snet.id, '/'), 8)), ' | ', snet.name)))]",
-                  "toolTip": "[if(or(empty(steps('hosts').network.virtualNetwork.name), empty(steps('hosts').network.subnet.name)), 'Select the session-host subnet and any additional client subnets with a compatible Storage service endpoint.', concat('Select the session-host subnet: ', steps('hosts').network.virtualNetwork.name, ' / ', steps('hosts').network.subnet.name, ', and any additional client subnets with a compatible Storage service endpoint.'))]",
-                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')))]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), parse('[]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
-                  }
-                },
-                {
-                  "name": "keyVaultServiceEndpointSubnets",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Key Vault client subnets (optional)",
-                  "multiselect": true,
-                  "selectAll": false,
-                  "filter": true,
-                  "multiLine": true,
-                  "defaultValue": "[parse('[]')]",
-                  "toolTip": "Optionally select subnets for machines that need direct access to the new Key Vault. Trusted Azure services may bypass the firewall.",
-                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))]",
-                  "constraints": {
-                    "required": false,
-                    "allowedValues": "[if(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), parse('[]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.KeyVault')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
-                  }
-                },
-                {
-                  "name": "hostStorageSubnetError",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[if(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(steps('profiles').storage.service, 'AzureFiles'), not(empty(steps('hosts').network.subnet.id)), not(empty(steps('hosts').network.subnetsApi.value))), if(empty(filter(steps('hosts').network.subnetsApi.value, (snet) => equals(toLower(snet.id), toLower(steps('hosts').network.subnet.id)))), false, or(empty(filter(steps('hosts').network.subnetsApi.value, (snet) => and(equals(toLower(snet.id), toLower(steps('hosts').network.subnet.id)), if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage')))), not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage.Global'))))))))), if(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true), if(empty(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets), true, not(contains(map(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets, (id) => toLower(id)), toLower(steps('hosts').network.subnet.id)))), false))), false)]",
-                  "options": {
-                    "style": "Error",
-                    "text": "[if(and(not(empty(steps('hosts').network.subnet.id)), not(empty(steps('hosts').network.subnetsApi.value))), if(empty(filter(steps('hosts').network.subnetsApi.value, (snet) => and(equals(toLower(snet.id), toLower(steps('hosts').network.subnet.id)), if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage')))), not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage.Global'))))))))), 'The session-host subnet must have the Microsoft.Storage or Microsoft.Storage.Global service endpoint for Azure Files. Enable a compatible endpoint on that subnet before deploying; this deployment does not modify subnets.', 'Select the session-host subnet in Azure Files client subnets. Without it, session hosts cannot access the new restricted storage accounts. If it is not listed, check the subnet inventory.'), '')]"
-                  }
-                },
-                {
-                  "name": "publicAccessWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Public')]",
-                  "options": {
-                    "style": "Warning",
-                    "text": "Unrestricted Storage, Key Vault, and Backup public access is not recommended. AVD connectivity is configured separately."
-                  }
-                },
-                {
-                  "name": "restrictedBackupWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, equals(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))]",
-                  "options": {
-                    "style": "Warning",
-                    "text": "The new Recovery Services vault permits unrestricted public network access. Recovery Services vaults do not support subnet or IP allowlists; authentication and authorization still apply."
-                  }
-                }
-              ]
-            },
-            {
-              "name": "azureMonitor",
-              "type": "Microsoft.Common.Section",
-              "label": "Azure Monitor",
-              "visible": "[and(steps('operationsAndMonitoring').monitoring.enableMonitoring, equals(steps('operationsAndMonitoring').monitoring.source, 'create'))]",
-              "elements": [
-                {
-                  "name": "privateLink",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Attach AVD monitoring resources to an existing Azure Monitor Private Link Scope",
-                  "defaultValue": true,
-                  "toolTip": "The platform must manage AMPLS endpoints, DNS and access modes. Attachment disables workspace ingestion/query and DCE public access. Clear to use public monitoring."
-                },
-                {
-                  "name": "azureMonitorPrivateLinkScope",
-                  "type": "Microsoft.Solutions.ResourceSelector",
-                  "label": "Azure Monitor Private Link Scope",
-                  "resourceType": "Microsoft.Insights/privateLinkScopes",
-                  "visible": "[steps('zeroTrust').azureMonitor.privateLink]",
-                  "constraints": { "required": true }
-                }
-              ]
-            },
-            {
-              "name": "avdPrivateLink",
-              "type": "Microsoft.Common.Section",
-              "label": "AVD Private Link",
-              "elements": [
-                {
-                  "name": "enablePrivateLink",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable AVD Private Link",
-                  "defaultValue": true
-                },
-                {
-                  "name": "privateRoutes",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Private Traffic Routes",
-                  "defaultValue": "[if(equals(steps('controlPlane').workspace.createOption, 'update'), 'Remote session connections only', 'Feed download and remote session connections')]",
-                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Remote session connections only",
-                        "value": "HostPool"
-                      },
-                      {
-                        "label": "Feed download and remote session connections",
-                        "value": "FeedAndHostPool"
-                      },
-                      {
-                        "label": "Initial discovery, feed download, and remote session connections",
-                        "value": "All"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "hostPoolHeader",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
-                  "options": {
-                    "text": "Remote Session Connections"
-                  }
-                },
-                {
-                  "name": "hostPoolDescription",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
-                  "options": {
-                    "text": "Select the virtual network and subnet for AVD remote-session connection private endpoints, independently of PaaS endpoints."
-                  }
-                },
-                {
-                  "name": "hostpoolVirtualNetwork",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Virtual Network",
-                  "multiLine": true,
-                  "toolTip": "Select the virtual network for the AVD remote-session connection private endpoint. This selection is independent of PaaS placement and may use a different region.",
-                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the deployment subscription', if(empty(steps('hosts').network.virtualNetwork), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.id, steps('hosts').network.virtualNetwork.id))), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), steps('hosts').network.virtualNetwork.name)))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('hosts').network.virtualNetworksApi.value), parse('[{\"label\":\"No virtual networks available in the deployment subscription\",\"value\":\"\"}]'), map(steps('hosts').network.virtualNetworksApi.value, (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
-                    "required": true
-                  },
-                  "visible": "[equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true)]",
-                  "filter": true
-                },
-                {
-                  "name": "hostpoolSubnetsApi",
-                  "condition": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(empty(steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.id)))]",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat(steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
-                  }
-                },
-                {
-                  "name": "hostpoolSubnet",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Subnet",
-                  "toolTip": "Select an existing, nondelegated subnet for the AVD remote-session connection private endpoint.",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.hostpoolSubnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.hostpoolSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets available\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.hostpoolSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
-                    "required": true
-                  },
-                  "visible": "[equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true)]",
-                  "placeholder": "Select a subnet",
-                  "filter": true
-                },
-                {
-                  "name": "hostPoolPublicNetworkAccess",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Remote Session Connection Public Access",
-                  "defaultValue": "Enabled for clients only",
-                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Disabled",
-                        "value": "Disabled"
-                      },
-                      {
-                        "label": "Enabled for private and public routes",
-                        "value": "Enabled"
-                      },
-                      {
-                        "label": "Enabled for clients only",
-                        "value": "EnabledForClientsOnly"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "workspaceFeedHeader",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
-                  "options": {
-                    "text": "Workspace Feed"
-                  }
-                },
-                {
-                  "name": "existingWorkspaceOwnership",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('controlPlane').workspace.createOption, 'update'), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
-                  "options": {
-                    "style": "Warning",
-                    "text": "Carefully review changes to this existing workspace. It may be shared by other host pools, so changing its public network access or feed private endpoint can affect feed download and client connectivity for every host pool registered to it. This selection explicitly authorizes the deployment to apply those workspace-level changes in the selected subnet. Confirm ownership and coordinate the change before continuing. Existing application group references are preserved."
-                  }
-                },
-                {
-                  "name": "workspaceFeedDescription",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
-                  "options": {
-                    "text": "Select the virtual network and subnet for the workspace-feed private endpoint. This may differ from both PaaS and host-pool endpoint placement."
-                  }
-                },
-                {
-                  "name": "feedWorkspaceVirtualNetwork",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Virtual Network",
-                  "multiLine": true,
-                  "toolTip": "Select the virtual network for the AVD workspace-feed private endpoint. This selection is independent of PaaS placement and may use a different region.",
-                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the deployment subscription', if(empty(steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.id, steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.id))), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.name)))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('hosts').network.virtualNetworksApi.value), parse('[{\"label\":\"No virtual networks available in the deployment subscription\",\"value\":\"\"}]'), map(steps('hosts').network.virtualNetworksApi.value, (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
-                    "required": true
-                  },
-                  "visible": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
-                  "filter": true
-                },
-                {
-                  "name": "feedWorkspaceSubnetsApi",
-                  "condition": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')), not(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.id)))]",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat(steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
-                  }
-                },
-                {
-                  "name": "feedWorkspaceSubnet",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Subnet",
-                  "toolTip": "Select an existing, nondelegated subnet for the AVD workspace-feed private endpoint.",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets available\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
-                    "required": true
-                  },
-                  "visible": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
-                  "placeholder": "Select a subnet",
-                  "filter": true
-                },
-                {
-                  "name": "workspacePublicNetworkAccess",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Workspace Feed Public Access",
-                  "defaultValue": "Enabled",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": [
-                      {
-                        "label": "Enabled",
-                        "value": "Enabled"
-                      },
-                      {
-                        "label": "Disabled",
-                        "value": "Disabled"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "existingGlobalFeedInfo",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), not(empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed')))))]",
-                  "options": {
-                    "style": "Info",
-                    "text": "A workspace whose name contains global-feed was detected. Selecting All traffic reuses its resource ID instead of creating another global-feed workspace or private endpoint."
-                  }
-                },
-                {
-                  "name": "globalFeedHeader",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]",
-                  "options": {
-                    "text": "Global Feed"
-                  }
-                },
-                {
-                  "name": "globalFeedCreationWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]",
-                  "options": {
-                    "style": "Warning",
-                    "text": "Azure Virtual Desktop permits only one global private endpoint. Automatic detection recognizes workspaces that follow the FederalAVD global-feed naming convention; it cannot prove that a custom-named workspace does not already own the global endpoint. Verify that no global private endpoint exists elsewhere before continuing."
-                  }
-                },
-                {
-                  "name": "globalFeedDescription",
-                  "type": "Microsoft.Common.TextBlock",
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]",
-                  "options": {
-                    "text": "Select the virtual network and subnet for the shared global-feed discovery private endpoint. A central network in a different region may be used."
-                  }
-                },
-                {
-                  "name": "globalFeedVirtualNetwork",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Virtual Network",
-                  "multiLine": true,
-                  "toolTip": "Select the virtual network for the AVD global-feed discovery private endpoint. This selection is independent of PaaS placement and may use a different region.",
-                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the deployment subscription', if(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.id, steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.id))), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.name)))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('hosts').network.virtualNetworksApi.value), parse('[{\"label\":\"No virtual networks available in the deployment subscription\",\"value\":\"\"}]'), map(steps('hosts').network.virtualNetworksApi.value, (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
-                    "required": true
-                  },
-                  "visible": "[if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false)]",
-                  "filter": true
-                },
-                {
-                  "name": "globalFeedSubnetsApi",
-                  "condition": "[if(if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false), not(empty(steps('zeroTrust').avdPrivateLink.globalFeedVirtualNetwork.id)), false)]",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat(steps('zeroTrust').avdPrivateLink.globalFeedVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
-                  }
-                },
-                {
-                  "name": "globalFeedSubnet",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Subnet",
-                  "toolTip": "Select an existing, nondelegated subnet for the AVD global-feed discovery private endpoint.",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.globalFeedSubnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.globalFeedSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets available\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.globalFeedSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
-                    "required": true
-                  },
-                  "visible": "[if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false)]",
-                  "placeholder": "Select a subnet",
-                  "filter": true
-                },
-                {
-                  "name": "enablePrivateDNSIntegration",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Enable AVD Private DNS Zone Integration",
-                  "defaultValue": true,
-                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]"
-                },
-                {
-                  "name": "privateDNSZonesSubscription",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Private DNS Zone Subscription",
-                  "defaultValue": "[if(if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), false), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false), if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName, steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName)]",
-                  "toolTip": "Select the subscription containing your AVD Private Link Private DNS zones. Defaults to the PaaS DNS subscription.",
-                  "filter": true,
-                  "constraints": {
-                    "required": true,
-                    "allowedValues": "[if(empty(steps('basics').subscriptionsApi.value), parse('[{\"label\":\"Select an accessible DNS subscription\",\"value\":\"\"}]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
-                  },
-                  "visible": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, true))]"
-                },
-                {
-                  "name": "privateDNSZonesApi",
-                  "type": "Microsoft.Solutions.ArmApiControl",
-                  "condition": "[and(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, true)), not(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesSubscription.id)))]",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat(steps('zeroTrust').avdPrivateLink.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
-                  }
-                },
-                {
-                  "name": "avdPrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Azure Virtual Desktop (connection / feed)",
-                  "toolTip": "AVD connection and workspace feed. Azure Commercial: privatelink.wvd.microsoft.com; Azure Government: privatelink.wvd.azure.us. Select the existing zone for the target cloud.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => zone.name))))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
-                    "required": true
-                  },
-                  "filter": true,
-                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration)]"
-                },
-                {
-                  "name": "globalFeedPrivateDnsZone",
-                  "type": "Microsoft.Common.DropDown",
-                  "label": "Azure Virtual Desktop (global)",
-                  "toolTip": "AVD initial feed discovery. Azure Commercial: privatelink-global.wvd.microsoft.com; Azure Government: privatelink-global.wvd.azure.us. Select the existing zone for the target cloud.",
-                  "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => zone.name))))]",
-                  "constraints": {
-                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
-                    "required": true
-                  },
-                  "filter": true,
-                  "visible": "[if(and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false)]"
-                }
-              ]
-            },
-            {
-              "name": "managedDiskNetworkAccess",
-              "type": "Microsoft.Common.Section",
-              "label": "Managed Disk Network Access",
-              "elements": [
-                {
-                  "name": "disablePublicNetworkAccess",
-                  "type": "Microsoft.Common.CheckBox",
-                  "label": "Disable Managed Disk Public Network Access",
-                  "toolTip": "Deploy policy that disables public network access and network export access for session-host managed disks.",
-                  "defaultValue": true
-                }
-              ]
-            },
-            {
-              "name": "serviceEndpointVirtualNetworksApi",
-              "type": "Microsoft.Solutions.ArmApiControl",
-              "condition": "[and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))))]",
-              "request": {
-                "method": "GET",
-                "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2024-05-01')]",
-                "transforms": {
-                  "loaded": "`true`",
-                  "vnets": "sort_by(value, &name)",
-                  "subnets": "sort_by(value, &name)[].properties.subnets[]",
-                  "vnetRegions": "join('|', value[].join('=', [id, location]))",
-                  "nextLink": "nextLink"
-                }
-              }
-            }
-          ]
-        },
-        {
           "name": "operationsAndMonitoring",
           "label": "Operations and Monitoring",
           "elements": [
+            {
+              "name": "backup",
+              "type": "Microsoft.Common.Section",
+              "label": "FSLogix Profile backup",
+              "visible": "[and(equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), equals(steps('profiles').storage.service, 'AzureFiles'))]",
+              "elements": [
+                {
+                  "name": "registerBackup",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable FSLogix Profile Azure Files Backup",
+                  "defaultValue": true,
+                  "toolTip": "Backs up only newly deployed Profile Azure Files shares. Office shares are excluded. Backup enables storage account key access and may incur costs.",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]"
+                },
+                {
+                  "name": "useExistingRecoveryServicesVault",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Use Existing Recovery Services Vault",
+                  "defaultValue": false,
+                  "toolTip": "Select an existing Recovery Services vault from Shared Services instead of creating a new Recovery Services vault and Azure Files backup policy.",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('operationsAndMonitoring').backup.registerBackup)]"
+                },
+                {
+                  "name": "backupRetentionDays",
+                  "type": "Microsoft.Common.Slider",
+                  "label": "Backup Retention (in Days)",
+                  "defaultValue": 30,
+                  "min": 1,
+                  "max": 200,
+                  "showStepMarkers": false,
+                  "toolTip": "Number of daily Azure Files snapshot recovery points retained by the new backup policy.",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))]"
+                },
+                {
+                  "name": "recoveryServicesVault",
+                  "type": "Microsoft.Solutions.ResourceSelector",
+                  "label": "Recovery Services Vault",
+                  "resourceType": "Microsoft.RecoveryServices/vaults",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('operationsAndMonitoring').backup.registerBackup, steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)]",
+                  "scope": {
+                    "subscriptionId": "[steps('basics').subscription.subscriptionId]",
+                    "location": "[steps('hosts').location.name]"
+                  },
+                  "constraints": {
+                    "required": "[steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault]"
+                  }
+                },
+                {
+                  "name": "filesBackupPolicyName",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Azure Files Backup Policy Name",
+                  "defaultValue": "filesharepolicy",
+                  "toolTip": "Name of the Azure Files snapshot backup policy to create or use.",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('operationsAndMonitoring').backup.registerBackup)]",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-zA-Z0-9_-]{1,150}$",
+                    "validationMessage": "Use 1-150 letters, numbers, underscores, or hyphens."
+                  }
+                }
+              ]
+            },
             {
               "name": "servicePrincipals",
               "type": "Microsoft.Common.Section",
@@ -4129,6 +3350,793 @@
                   "toolTip": "Use the session-host domain, organizational unit, and domain-join credentials for the temporary deployment VM."
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "zeroTrust",
+          "label": "Zero Trust Configuration",
+          "elements": [
+            {
+              "name": "zeroTrusttextBlock1",
+              "type": "Microsoft.Common.TextBlock",
+              "options": {
+                "text": "Configure encryption and private connectivity.",
+                "link": {
+                  "label": "Microsoft Learn | Zero Trust Security",
+                  "uri": "https://learn.microsoft.com/en-us/azure/security/fundamentals/zero-trust"
+                }
+              }
+            },
+            {
+              "name": "keyManagement",
+              "type": "Microsoft.Common.Section",
+              "label": "Encryption Key Management",
+              "elements": [
+                {
+                  "name": "keyManagementInfobox1",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "text": "Encryption at rest is enabled by default. Choose CMK, double encryption, or HSM protection only as required by your authorization and policies; NIST does not universally mandate them. Defender findings depend on assigned policies.",
+                    "uri": "https://learn.microsoft.com/en-us/azure/defender-for-cloud/recommendations-reference-data",
+                    "style": "Info"
+                  }
+                },
+                {
+                  "name": "keyManagementSessionHostsTextBlock1",
+                  "type": "Microsoft.Common.TextBlock",
+                  "options": {
+                    "text": "Choose customer-managed keys when your requirements call for disk keys managed in Key Vault.",
+                    "link": {
+                      "label": "Microsoft Learn | Managed disk key management",
+                      "uri": "https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption#about-encryption-key-management"
+                    }
+                  }
+                },
+                {
+                  "name": "keyManagementDisks",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Session Host Disk Encryption Key Management",
+                  "defaultValue": "[if(equals(steps('hosts').security.securityType, 'ConfidentialVM'), 'Customer-Managed Keys protected by HSM', 'Platform-Managed and Customer-Managed Keys protected by HSM')]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(equals(steps('hosts').security.securityType, 'ConfidentialVM'), parse('[{\"label\":\"Platform-Managed Keys\",\"value\":\"PlatformManaged\"},{\"label\":\"Customer-Managed Keys protected by HSM\",\"value\":\"CustomerManagedHSM\"}]'), parse('[{\"label\":\"Platform-Managed Keys\",\"value\":\"PlatformManaged\"},{\"label\":\"Customer-Managed Keys\",\"value\":\"CustomerManaged\"},{\"label\":\"Customer-Managed Keys protected by HSM\",\"value\":\"CustomerManagedHSM\"},{\"label\":\"Platform-Managed and Customer-Managed Keys\",\"value\":\"PlatformManagedAndCustomerManaged\"},{\"label\":\"Platform-Managed and Customer-Managed Keys protected by HSM\",\"value\":\"PlatformManagedAndCustomerManagedHSM\"}]'))]"
+                  },
+                  "toolTip": "Platform-managed keys are key encryption keys that are generated, stored, and managed entirely by Azure. Choose Platform Managed for the best balance of security and ease of use. Customer-managed keys are key encryption keys that are generated, stored, and managed by you, the customer, in your Azure Key Vault. Choose Customer Managed if you need to meet specific compliance requirements. Platform-Managed and Customer-Managed Keys provide double encryption with an infrastructure encryption layer using platform-managed keys and a disk encryption layer using customer-managed keys."
+                },
+                {
+                  "name": "keyManagementStorageTextBlock1",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]",
+                  "options": {
+                    "text": "Storage uses platform-managed keys by default. Choose customer-managed keys when you need control of key lifecycle and protection.",
+                    "link": {
+                      "label": "Microsoft Learn | Azure Storage customer-managed keys",
+                      "uri": "https://learn.microsoft.com/en-us/azure/storage/common/customer-managed-keys-overview"
+                    }
+                  }
+                },
+                {
+                  "name": "keyManagementStorage",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "FSLogix Storage Encryption Key Management",
+                  "defaultValue": "[if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'HSM'), 'Customer-Managed Keys protected by HSM', 'Customer-Managed Keys'), 'Platform-Managed Keys')]",
+                  "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Platform-Managed Keys",
+                        "value": "PlatformManaged"
+                      },
+                      {
+                        "label": "Customer-Managed Keys",
+                        "value": "CustomerManaged"
+                      },
+                      {
+                        "label": "Customer-Managed Keys protected by HSM",
+                        "value": "CustomerManagedHSM"
+                      }
+                    ]
+                  },
+                  "toolTip": "Select the key management option for FSLogix Azure Files storage accounts."
+                },
+                {
+                  "name": "useExistingEncryptionKv",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Key Vault for Encryption Keys",
+                  "defaultValue": "Create a new shared AVD Key Vault",
+                  "toolTip": "Create one Premium vault for new encryption keys and any credentials being stored in a new vault, or select an existing encryption vault. CMK requires one of these choices.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Create a new shared AVD Key Vault",
+                        "value": false
+                      },
+                      {
+                        "label": "Use an existing Key Vault",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]"
+                },
+                {
+                  "name": "encryptionKeyVaultSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Encryption Key Vault Subscription",
+                  "defaultValue": "[steps('basics').subscription.displayName]",
+                  "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
+                  "constraints": {
+                    "allowedValues": "[map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', sub.displayName, '\",\"value\":\"', sub.subscriptionId, '\"}')))]",
+                    "required": true
+                  }
+                },
+                {
+                  "name": "existingEncryptionKeyVault",
+                  "type": "Microsoft.Solutions.ResourceSelector",
+                  "label": "Existing Encryption Key Vault",
+                  "resourceType": "Microsoft.KeyVault/vaults",
+                  "toolTip": "Disk CMKs require a vault in the session host region. Storage-only CMKs can use a vault in another region or subscription. HSM-backed keys require Premium.",
+                  "visible": "[and(steps('zeroTrust').keyManagement.useExistingEncryptionKv, or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))]",
+                  "scope": {
+                    "subscriptionId": "[steps('zeroTrust').keyManagement.encryptionKeyVaultSubscription]",
+                    "location": "[if(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), steps('hosts').location.name, '')]"
+                  },
+                  "constraints": {
+                    "required": "[steps('zeroTrust').keyManagement.useExistingEncryptionKv]"
+                  }
+                },
+                {
+                  "name": "keyVaultEnablePurgeProtection",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Key Vault Purge Protection",
+                  "defaultValue": true,
+                  "toolTip": "Prevent permanent deletion during retention. Always enabled for a new CMK vault.",
+                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]"
+                },
+                {
+                  "name": "keyVaultRetentionInDays",
+                  "type": "Microsoft.Common.Slider",
+                  "label": "Key Vault Soft Delete Retention (Days)",
+                  "defaultValue": 90,
+                  "min": 7,
+                  "max": 90,
+                  "showStepMarkers": false,
+                  "visible": "[or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))]",
+                  "toolTip": "Days to retain deleted objects in the new combined vault. Existing vault settings are unchanged."
+                },
+                {
+                  "name": "keyExpirationInDays",
+                  "type": "Microsoft.Common.Slider",
+                  "label": "Encryption Key Rotation (in Days)",
+                  "defaultValue": 180,
+                  "min": 7,
+                  "max": 365,
+                  "showStepMarkers": false,
+                  "visible": "[or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))]",
+                  "toolTip": "Days before a new key version is automatically generated in the Azure Key Vault."
+                }
+              ]
+            },
+            {
+              "name": "paasConnectivity",
+              "type": "Microsoft.Common.Section",
+              "label": "PaaS connectivity",
+              "elements": [
+                {
+                  "name": "scenario",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "PaaS connectivity scenario",
+                  "multiLine": true,
+                  "defaultValue": "Private connectivity",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Private connectivity",
+                        "description": "Create PaaS resources with private endpoints and disabled public access. Select one PaaS subnet and DNS subscription. AVD Private Link is separate.",
+                        "value": "Private"
+                      },
+                      {
+                        "label": "Public endpoint with service endpoints",
+                        "description": "Restrict new Storage and Key Vault resources to selected networks. Recovery Services vault public access remains unrestricted.",
+                        "value": "Restricted"
+                      },
+                      {
+                        "label": "Unrestricted public connectivity",
+                        "description": "Last resort, not recommended. Enables unrestricted public access on new PaaS resources,  with no Storage or Key Vault private endpoints. Authentication is still required. AVD Private Link is separate.",
+                        "value": "Public"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "virtualNetwork",
+                  "type": "Microsoft.Common.DropDown",
+                  "visible": "[or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))))]",
+                  "label": "PaaS private endpoint virtual network",
+                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the Hosts subscription and region', if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name))), 'No virtual networks available in the Hosts subscription and region', if(empty(filter(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => equals(vnet.id, steps('hosts').network.virtualNetwork.id))), first(map(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.name)), steps('hosts').network.virtualNetwork.name)))]",
+                  "multiLine": true,
+                  "toolTip": "Select a virtual network in the Hosts subscription and region containing the private endpoint subnet.",
+                  "constraints": {
+                    "allowedValues": "[if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name))), parse('[{\"label\":\"No virtual networks available in the Hosts subscription and region\",\"value\":{\"id\":\"\",\"name\":\"\"}}]'), map(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
+                    "required": true
+                  },
+                  "filter": true
+                },
+                {
+                  "name": "subnetsApi",
+                  "condition": "[and(or(and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), and(or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))), or(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'))), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)), or(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')))), not(empty(steps('zeroTrust').paasConnectivity.virtualNetwork.id)))]",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('zeroTrust').paasConnectivity.virtualNetwork.id, '/subnets?api-version=2022-11-01')]"
+                  }
+                },
+                {
+                  "name": "subnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "visible": "[or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))))]",
+                  "label": "PaaS private endpoint subnet",
+                  "toolTip": "Select an existing nondelegated private endpoint subnet.",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.subnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.subnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.subnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
+                    "required": true
+                  },
+                  "filter": true
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Integrate private DNS zones",
+                  "defaultValue": true,
+                  "toolTip": "Integrate File, Key Vault, Azure Backup, Blob and Queue private DNS zones. When unchecked, manage required DNS records externally; private endpoints are still created.",
+                  "visible": "[or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))))]"
+                },
+                {
+                  "name": "privateDNSZonesSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Private DNS Zone Subscription",
+                  "defaultValue": "[steps('basics').subscription.displayName]",
+                  "toolTip": "Select the subscription containing your Storage, Key Vault and Azure Backup private DNS zones.",
+                  "filter": true,
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('basics').subscriptionsApi.value), parse('[{\"label\":\"Select an accessible DNS subscription\",\"value\":\"\"}]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
+                  },
+                  "visible": "[if(or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false)]"
+                },
+                {
+                  "name": "privateDNSZonesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[if(if(or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false), not(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.id)), false)]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                  }
+                },
+                {
+                  "name": "filePrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "visible": "[and(not(equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, false)), equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(steps('profiles').storage.service, 'AzureFiles'))]",
+                  "label": "Storage account (file)",
+                  "multiLine": true,
+                  "toolTip": "Azure Files. Azure Commercial: privatelink.file.core.windows.net; Azure Government: privatelink.file.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.file.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
+                    "required": true
+                  },
+                  "filter": true
+                },
+                {
+                  "name": "vaultPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Azure Key Vault (vault)",
+                  "toolTip": "Key Vault. Azure Commercial: privatelink.vaultcore.azure.net; Azure Government: privatelink.vaultcore.usgovcloudapi.net. Select the existing zone for the target cloud.",
+                  "multiLine": true,
+                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.vaultcore.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]"
+                  },
+                  "filter": true
+                },
+                {
+                  "name": "backupPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "label": "Azure Backup (AzureBackup)",
+                  "multiLine": true,
+                  "toolTip": "Recovery Services vault backup. Azure Commercial: privatelink.{regionCode}.backup.windowsazure.com; Azure Government: privatelink.{regionCode}.backup.windowsazure.us. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, '.backup.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "required": true
+                  },
+                  "filter": true
+                },
+                {
+                  "name": "blobPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "label": "Storage account (blob)",
+                  "multiLine": true,
+                  "toolTip": "Blob Storage, also used by Azure Backup and Disk Access. Azure Commercial: privatelink.blob.core.windows.net; Azure Government: privatelink.blob.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.blob.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "required": true
+                  },
+                  "filter": true
+                },
+                {
+                  "name": "queuePrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "visible": "[and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
+                  "label": "Storage account (queue)",
+                  "multiLine": true,
+                  "toolTip": "Queue Storage, also used by Azure Backup. Azure Commercial: privatelink.queue.core.windows.net; Azure Government: privatelink.queue.core.usgovcloudapi.net. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').paasConnectivity.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.queue.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "required": false
+                  },
+                  "filter": true
+                },
+                {
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "loading",
+                  "options": {
+                    "text": "Subnet inventory has not loaded. Check Microsoft.Network read permissions.",
+                    "style": "Warning"
+                  },
+                  "visible": "[and(and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))), not(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true)))]"
+                },
+                {
+                  "type": "Microsoft.Common.InfoBox",
+                  "name": "partial",
+                  "options": {
+                    "text": "Partial subnet inventory. Use a parameter file for later pages or other subscriptions.",
+                    "style": "Warning"
+                  },
+                  "visible": "[and(and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))), not(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.nextLink)))]"
+                },
+                {
+                  "name": "storageServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Azure Files client subnets",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[if(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), parse('[]'), map(filter(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (candidate) => equals(toLower(candidate.id), toLower(if(empty(steps('hosts').network.subnet.id), '', steps('hosts').network.subnet.id)))), (snet) => concat(first(skip(split(snet.id, '/'), 8)), ' | ', snet.name)))]",
+                  "toolTip": "[if(or(empty(steps('hosts').network.virtualNetwork.name), empty(steps('hosts').network.subnet.name)), 'Select the session-host subnet and any additional client subnets with a compatible Storage service endpoint.', concat('Select the session-host subnet: ', steps('hosts').network.virtualNetwork.name, ' / ', steps('hosts').network.subnet.name, ', and any additional client subnets with a compatible Storage service endpoint.'))]",
+                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), parse('[]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage.Global')))), and(not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.Storage')))), contains(map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnets, (vnet) => equals(vnet.location, steps('hosts').location.name)), (vnet) => vnet.id), first(split(snet.id, '/subnets/'))))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
+                  }
+                },
+                {
+                  "name": "keyVaultServiceEndpointSubnets",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Key Vault client subnets (optional)",
+                  "multiselect": true,
+                  "selectAll": false,
+                  "filter": true,
+                  "multiLine": true,
+                  "defaultValue": "[parse('[]')]",
+                  "toolTip": "Optionally select subnets for machines that need direct access to the new Key Vault. Trusted Azure services may bypass the firewall.",
+                  "visible": "[and(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))))]",
+                  "constraints": {
+                    "required": false,
+                    "allowedValues": "[if(empty(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets), parse('[]'), map(filter(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.subnets, (snet) => if(empty(snet.properties.serviceEndpoints), false, not(empty(filter(snet.properties.serviceEndpoints, (se) => equals(se.service, 'Microsoft.KeyVault')))))), (snet) => parse(concat('{\"label\":\"', first(skip(split(snet.id, '/'), 8)), ' | ', snet.name, '\",\"description\":\"Resource Group: ', first(skip(split(snet.id, '/'), 4)), ' | Region: ', if(contains(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), first(split(first(skip(split(concat('|', steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.vnetRegions, '|'), concat('|', first(split(snet.id, '/subnets/')), '=')), 1)), '|')), 'Region unavailable'), '\",\"value\":\"', snet.id, '\"}'))))]"
+                  }
+                },
+                {
+                  "name": "hostStorageSubnetError",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[if(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), contains(steps('profiles').storage.service, 'AzureFiles'), not(empty(steps('hosts').network.subnet.id)), not(empty(steps('hosts').network.subnetsApi.value))), if(empty(filter(steps('hosts').network.subnetsApi.value, (snet) => equals(toLower(snet.id), toLower(steps('hosts').network.subnet.id)))), false, or(empty(filter(steps('hosts').network.subnetsApi.value, (snet) => and(equals(toLower(snet.id), toLower(steps('hosts').network.subnet.id)), if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage')))), not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage.Global'))))))))), if(equals(steps('zeroTrust').serviceEndpointVirtualNetworksApi.transformed.loaded, true), if(empty(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets), true, not(contains(map(steps('zeroTrust').paasConnectivity.storageServiceEndpointSubnets, (id) => toLower(id)), toLower(steps('hosts').network.subnet.id)))), false))), false)]",
+                  "options": {
+                    "style": "Error",
+                    "text": "[if(and(not(empty(steps('hosts').network.subnet.id)), not(empty(steps('hosts').network.subnetsApi.value))), if(empty(filter(steps('hosts').network.subnetsApi.value, (snet) => and(equals(toLower(snet.id), toLower(steps('hosts').network.subnet.id)), if(empty(snet.properties.serviceEndpoints), false, or(not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage')))), not(empty(filter(snet.properties.serviceEndpoints, (endpoint) => equals(endpoint.service, 'Microsoft.Storage.Global'))))))))), 'The session-host subnet must have the Microsoft.Storage or Microsoft.Storage.Global service endpoint for Azure Files. Enable a compatible endpoint on that subnet before deploying; this deployment does not modify subnets.', 'Select the session-host subnet in Azure Files client subnets. Without it, session hosts cannot access the new restricted storage accounts. If it is not listed, check the subnet inventory.'), '')]"
+                  }
+                },
+                {
+                  "name": "publicAccessWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Public')]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Unrestricted Storage, Key Vault, and Backup public access is not recommended. AVD connectivity is configured separately."
+                  }
+                },
+                {
+                  "name": "restrictedBackupWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, equals(steps('profiles').storage.service, 'AzureFiles'), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "The new Recovery Services vault permits unrestricted public network access. Recovery Services vaults do not support subnet or IP allowlists; authentication and authorization still apply."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "azureMonitor",
+              "type": "Microsoft.Common.Section",
+              "label": "Azure Monitor",
+              "visible": "[and(steps('operationsAndMonitoring').monitoring.enableMonitoring, equals(steps('operationsAndMonitoring').monitoring.source, 'create'))]",
+              "elements": [
+                {
+                  "name": "privateLink",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Attach AVD monitoring resources to an existing Azure Monitor Private Link Scope",
+                  "defaultValue": true,
+                  "toolTip": "The platform must manage AMPLS endpoints, DNS and access modes. Attachment disables workspace ingestion/query and DCE public access. Clear to use public monitoring."
+                },
+                {
+                  "name": "azureMonitorPrivateLinkScope",
+                  "type": "Microsoft.Solutions.ResourceSelector",
+                  "label": "Azure Monitor Private Link Scope",
+                  "resourceType": "Microsoft.Insights/privateLinkScopes",
+                  "visible": "[steps('zeroTrust').azureMonitor.privateLink]",
+                  "constraints": { "required": true }
+                }
+              ]
+            },
+            {
+              "name": "avdPrivateLink",
+              "type": "Microsoft.Common.Section",
+              "label": "AVD Private Link",
+              "elements": [
+                {
+                  "name": "enablePrivateLink",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable AVD Private Link",
+                  "defaultValue": true
+                },
+                {
+                  "name": "privateRoutes",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Private Traffic Routes",
+                  "defaultValue": "[if(equals(steps('controlPlane').workspace.createOption, 'update'), 'Remote session connections only', 'Feed download and remote session connections')]",
+                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Remote session connections only",
+                        "value": "HostPool"
+                      },
+                      {
+                        "label": "Feed download and remote session connections",
+                        "value": "FeedAndHostPool"
+                      },
+                      {
+                        "label": "Initial discovery, feed download, and remote session connections",
+                        "value": "All"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "hostPoolHeader",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
+                  "options": {
+                    "text": "Remote Session Connections"
+                  }
+                },
+                {
+                  "name": "hostPoolDescription",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
+                  "options": {
+                    "text": "Select the virtual network and subnet for AVD remote-session connection private endpoints, independently of PaaS endpoints."
+                  }
+                },
+                {
+                  "name": "hostpoolVirtualNetwork",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Virtual Network",
+                  "multiLine": true,
+                  "toolTip": "Select the virtual network for the AVD remote-session connection private endpoint. This selection is independent of PaaS placement and may use a different region.",
+                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the deployment subscription', if(empty(steps('hosts').network.virtualNetwork), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.id, steps('hosts').network.virtualNetwork.id))), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), steps('hosts').network.virtualNetwork.name)))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('hosts').network.virtualNetworksApi.value), parse('[{\"label\":\"No virtual networks available in the deployment subscription\",\"value\":\"\"}]'), map(steps('hosts').network.virtualNetworksApi.value, (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
+                    "required": true
+                  },
+                  "visible": "[equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true)]",
+                  "filter": true
+                },
+                {
+                  "name": "hostpoolSubnetsApi",
+                  "condition": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(empty(steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.id)))]",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
+                  }
+                },
+                {
+                  "name": "hostpoolSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Subnet",
+                  "toolTip": "Select an existing, nondelegated subnet for the AVD remote-session connection private endpoint.",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.hostpoolSubnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.hostpoolSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets available\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.hostpoolSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
+                    "required": true
+                  },
+                  "visible": "[equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true)]",
+                  "placeholder": "Select a subnet",
+                  "filter": true
+                },
+                {
+                  "name": "hostPoolPublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Remote Session Connection Public Access",
+                  "defaultValue": "Enabled for clients only",
+                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Disabled",
+                        "value": "Disabled"
+                      },
+                      {
+                        "label": "Enabled for private and public routes",
+                        "value": "Enabled"
+                      },
+                      {
+                        "label": "Enabled for clients only",
+                        "value": "EnabledForClientsOnly"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "workspaceFeedHeader",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
+                  "options": {
+                    "text": "Workspace Feed"
+                  }
+                },
+                {
+                  "name": "existingWorkspaceOwnership",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('controlPlane').workspace.createOption, 'update'), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Carefully review changes to this existing workspace. It may be shared by other host pools, so changing its public network access or feed private endpoint can affect feed download and client connectivity for every host pool registered to it. This selection explicitly authorizes the deployment to apply those workspace-level changes in the selected subnet. Confirm ownership and coordinate the change before continuing. Existing application group references are preserved."
+                  }
+                },
+                {
+                  "name": "workspaceFeedDescription",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
+                  "options": {
+                    "text": "Select the virtual network and subnet for the workspace-feed private endpoint. This may differ from both PaaS and host-pool endpoint placement."
+                  }
+                },
+                {
+                  "name": "feedWorkspaceVirtualNetwork",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Virtual Network",
+                  "multiLine": true,
+                  "toolTip": "Select the virtual network for the AVD workspace-feed private endpoint. This selection is independent of PaaS placement and may use a different region.",
+                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the deployment subscription', if(empty(steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.id, steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.id))), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), steps('zeroTrust').avdPrivateLink.hostpoolVirtualNetwork.name)))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('hosts').network.virtualNetworksApi.value), parse('[{\"label\":\"No virtual networks available in the deployment subscription\",\"value\":\"\"}]'), map(steps('hosts').network.virtualNetworksApi.value, (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
+                    "required": true
+                  },
+                  "visible": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
+                  "filter": true
+                },
+                {
+                  "name": "feedWorkspaceSubnetsApi",
+                  "condition": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')), not(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.id)))]",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
+                  }
+                },
+                {
+                  "name": "feedWorkspaceSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Subnet",
+                  "toolTip": "Select an existing, nondelegated subnet for the AVD workspace-feed private endpoint.",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets available\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
+                    "required": true
+                  },
+                  "visible": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
+                  "placeholder": "Select a subnet",
+                  "filter": true
+                },
+                {
+                  "name": "workspacePublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Workspace Feed Public Access",
+                  "defaultValue": "Enabled",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Enabled",
+                        "value": "Enabled"
+                      },
+                      {
+                        "label": "Disabled",
+                        "value": "Disabled"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "existingGlobalFeedInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), not(empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed')))))]",
+                  "options": {
+                    "style": "Info",
+                    "text": "A workspace whose name contains global-feed was detected. Selecting All traffic reuses its resource ID instead of creating another global-feed workspace or private endpoint."
+                  }
+                },
+                {
+                  "name": "globalFeedHeader",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]",
+                  "options": {
+                    "text": "Global Feed"
+                  }
+                },
+                {
+                  "name": "globalFeedCreationWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Azure Virtual Desktop permits only one global private endpoint. Automatic detection recognizes workspaces that follow the FederalAVD global-feed naming convention; it cannot prove that a custom-named workspace does not already own the global endpoint. Verify that no global private endpoint exists elsewhere before continuing."
+                  }
+                },
+                {
+                  "name": "globalFeedDescription",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]",
+                  "options": {
+                    "text": "Select the virtual network and subnet for the shared global-feed discovery private endpoint. A central network in a different region may be used."
+                  }
+                },
+                {
+                  "name": "globalFeedVirtualNetwork",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Virtual Network",
+                  "multiLine": true,
+                  "toolTip": "Select the virtual network for the AVD global-feed discovery private endpoint. This selection is independent of PaaS placement and may use a different region.",
+                  "defaultValue": "[if(empty(steps('hosts').network.virtualNetworksApi.value), 'No virtual networks available in the deployment subscription', if(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), if(empty(filter(steps('hosts').network.virtualNetworksApi.value, (vnet) => equals(vnet.id, steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.id))), first(map(steps('hosts').network.virtualNetworksApi.value, (vnet) => vnet.name)), steps('zeroTrust').avdPrivateLink.feedWorkspaceVirtualNetwork.name)))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('hosts').network.virtualNetworksApi.value), parse('[{\"label\":\"No virtual networks available in the deployment subscription\",\"value\":\"\"}]'), map(steps('hosts').network.virtualNetworksApi.value, (vnet) => parse(concat('{\"label\":\"', vnet.name, '\",\"description\":\"Location: ', vnet.location, ' Resource Group: ', first(skip(split(vnet.id, '/'), 4)), '\",\"value\":{\"name\":\"', vnet.name, '\",\"id\":\"', vnet.id, '\"}}'))))]",
+                    "required": true
+                  },
+                  "visible": "[if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false)]",
+                  "filter": true
+                },
+                {
+                  "name": "globalFeedSubnetsApi",
+                  "condition": "[if(if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false), not(empty(steps('zeroTrust').avdPrivateLink.globalFeedVirtualNetwork.id)), false)]",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('zeroTrust').avdPrivateLink.globalFeedVirtualNetwork.id, '/subnets?api-version=2022-05-01')]"
+                  }
+                },
+                {
+                  "name": "globalFeedSubnet",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Subnet",
+                  "toolTip": "Select an existing, nondelegated subnet for the AVD global-feed discovery private endpoint.",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.globalFeedSubnetsApi.value), parse('[{\"label\":\"Select a virtual network or check subnet availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.globalFeedSubnetsApi.value, (snet) => empty(snet.properties.delegations))), parse('[{\"label\":\"No eligible subnets available\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.globalFeedSubnetsApi.value, (snet) => empty(snet.properties.delegations)), (snet) => parse(concat('{\"label\":\"', snet.name, '\",\"value\":{\"name\":\"', snet.name, '\",\"id\":\"', snet.id, '\"}}')))))]",
+                    "required": true
+                  },
+                  "visible": "[if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false)]",
+                  "placeholder": "Select a subnet",
+                  "filter": true
+                },
+                {
+                  "name": "enablePrivateDNSIntegration",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable AVD Private DNS Zone Integration",
+                  "defaultValue": true,
+                  "visible": "[steps('zeroTrust').avdPrivateLink.enablePrivateLink]"
+                },
+                {
+                  "name": "privateDNSZonesSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Private DNS Zone Subscription",
+                  "defaultValue": "[if(if(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged'))))), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))), false), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true), false), if(empty(steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName, steps('zeroTrust').paasConnectivity.privateDNSZonesSubscription.displayName), steps('basics').subscription.displayName)]",
+                  "toolTip": "Select the subscription containing your AVD Private Link Private DNS zones. Defaults to the PaaS DNS subscription.",
+                  "filter": true,
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[if(empty(steps('basics').subscriptionsApi.value), parse('[{\"label\":\"Select an accessible DNS subscription\",\"value\":\"\"}]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
+                  },
+                  "visible": "[and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, true))]"
+                },
+                {
+                  "name": "privateDNSZonesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, true)), not(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesSubscription.id)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('zeroTrust').avdPrivateLink.privateDNSZonesSubscription.id, '/providers/Microsoft.Network/privateDnsZones?api-version=2018-09-01')]"
+                  }
+                },
+                {
+                  "name": "avdPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Azure Virtual Desktop (connection / feed)",
+                  "toolTip": "AVD connection and workspace feed. Azure Commercial: privatelink.wvd.microsoft.com; Azure Government: privatelink.wvd.azure.us. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), 'Select a DNS subscription or check zone availability', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.'))), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource Group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}'))))]",
+                    "required": true
+                  },
+                  "filter": true,
+                  "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration)]"
+                },
+                {
+                  "name": "globalFeedPrivateDnsZone",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Azure Virtual Desktop (global)",
+                  "toolTip": "AVD initial feed discovery. Azure Commercial: privatelink-global.wvd.microsoft.com; Azure Government: privatelink-global.wvd.azure.us. Select the existing zone for the target cloud.",
+                  "defaultValue": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), 'Select a DNS subscription or check zone availability', if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), 'No matching private DNS zones found', first(map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => zone.name))))]",
+                  "constraints": {
+                    "allowedValues": "[if(empty(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value), parse('[{\"label\":\"Select a DNS subscription or check zone availability\",\"value\":\"\"}]'), if(empty(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.'))), parse('[{\"label\":\"No matching private DNS zones found\",\"value\":\"\"}]'), map(filter(steps('zeroTrust').avdPrivateLink.privateDNSZonesApi.value, (zone) => contains(zone.name, 'privatelink-global.wvd.')), (zone) => parse(concat('{\"label\":\"', zone.name, '\",\"description\":\"Resource group: ', first(skip(split(zone.id, '/'), 4)), '\",\"value\":\"', zone.id, '\"}')))))]",
+                    "required": true
+                  },
+                  "filter": true,
+                  "visible": "[if(and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, steps('zeroTrust').avdPrivateLink.enablePrivateDNSIntegration, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false)]"
+                }
+              ]
+            },
+            {
+              "name": "managedDiskNetworkAccess",
+              "type": "Microsoft.Common.Section",
+              "label": "Managed Disk Network Access",
+              "elements": [
+                {
+                  "name": "disablePublicNetworkAccess",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Disable Managed Disk Public Network Access",
+                  "toolTip": "Deploy policy that disables public network access and network export access for session-host managed disks.",
+                  "defaultValue": true
+                }
+              ]
+            },
+            {
+              "name": "serviceEndpointVirtualNetworksApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(or(equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions'), equals(if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), 'Disabled', if(equals(steps('zeroTrust').paasConnectivity.scenario, 'Restricted'), 'EnabledWithRestrictions', 'Enabled')), 'EnabledWithRestrictions')), or(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.Network/virtualNetworks?api-version=2024-05-01')]",
+                "transforms": {
+                  "loaded": "`true`",
+                  "vnets": "sort_by(value, &name)",
+                  "subnets": "sort_by(value, &name)[].properties.subnets[]",
+                  "vnetRegions": "join('|', value[].join('=', [id, location]))",
+                  "nextLink": "nextLink"
+                }
+              }
             }
           ]
         },
@@ -4862,19 +4870,19 @@
         "fslogixOUPath": "[if(and(steps('profiles').deployStorage, equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices')), steps('profiles').storage.ouPath, '')]",
         "fslogixAppUpdateUserAssignedIdentityResourceId": "[if(and(equals(steps('hosts').identity.machineIdentity, 'EntraID'), contains(steps('profiles').userIdentity, 'EntraKerberos'), steps('profiles').deployStorage, steps('profiles').automateEntraKerberosTasks), steps('profiles').managedIdentity.id, '')]",
         "fslogixStorageIndex": "[if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.storageIndex, 1)]",
-        "enableFSLogixBackup": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup)]",
-        "existingFilesBackupVaultResourceId": "[if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, steps('profiles').storage.useExistingRecoveryServicesVault), steps('profiles').storage.recoveryServicesVault.id, '')]",
-        "existingFilesBackupPolicyName": "[if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup), steps('profiles').storage.filesBackupPolicyName, 'filesharepolicy')]",
-        "backupRetentionDays": "[if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)), steps('profiles').storage.backupRetentionDays, 30)]",
+        "enableFSLogixBackup": "[and(equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), equals(steps('profiles').storage.service, 'AzureFiles'), equals(steps('operationsAndMonitoring').backup.registerBackup, true))]",
+        "existingFilesBackupVaultResourceId": "[if(and(equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), equals(steps('profiles').storage.service, 'AzureFiles'), equals(steps('operationsAndMonitoring').backup.registerBackup, true), equals(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault, true)), steps('operationsAndMonitoring').backup.recoveryServicesVault.id, '')]",
+        "existingFilesBackupPolicyName": "[if(and(equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), equals(steps('profiles').storage.service, 'AzureFiles'), equals(steps('operationsAndMonitoring').backup.registerBackup, true)), steps('operationsAndMonitoring').backup.filesBackupPolicyName, 'filesharepolicy')]",
+        "backupRetentionDays": "[if(and(equals(steps('profiles').profileSolution, 'FSLogix'), equals(steps('profiles').deployStorage, true), equals(steps('profiles').storage.service, 'AzureFiles'), equals(steps('operationsAndMonitoring').backup.registerBackup, true), not(equals(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault, true))), steps('operationsAndMonitoring').backup.backupRetentionDays, 30)]",
         "fslogixShardOptions": "[if(and(or(steps('profiles').configureSessionHosts, steps('profiles').deployStorage), contains(steps('profiles').storage.service, 'AzureFiles')), if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'None')]",
         "fslogixAdminGroups": "[if(and(steps('profiles').deployStorage, steps('profiles').access.configureAdminAccess, not(empty(steps('profiles').access.adminGroupPickerBlade.transformed.groups))), steps('profiles').access.adminGroupPickerBlade.transformed.groups, parse('[]'))]",
         "fslogixUserGroups": "[if(and(or(steps('profiles').configureSessionHosts, steps('profiles').deployStorage), if(equals(steps('profiles').storage.service, 'AzureNetAppFiles'), and(equals(steps('profiles').deployStorage, true), equals(steps('profiles').access.netAppRestrictUserAccess, true)), or(steps('profiles').access.restrictUserAccess, not(equals(if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), steps('profiles').storage.shardOptionsEntra, steps('profiles').storage.shardOptions), 'None')))), not(empty(steps('profiles').access.userGroupPickerBlade.transformed.groups))), steps('profiles').access.userGroupPickerBlade.transformed.groups, parse('[]'))]",
-        "fslogixExistingLocalProfileStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, not(steps('profiles').deployStorage), contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').existingStorage.localStorageAccounts, parse('[]'))]",
-        "fslogixExistingRemoteProfileStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, contains(steps('profiles').storage.containerType, 'CloudCache'), contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').existingStorage.remoteStorageAccounts, parse('[]'))]",
-        "fslogixExistingLocalOfficeStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, not(steps('profiles').deployStorage), contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('profiles').storage.containerType, 'Office')), steps('profiles').existingStorage.localOfficeStorageAccounts, parse('[]'))]",
-        "fslogixExistingRemoteOfficeStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, contains(steps('profiles').storage.containerType, 'CloudCache'), contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('profiles').storage.containerType, 'Office')), steps('profiles').existingStorage.remoteOfficeStorageAccounts, parse('[]'))]",
-        "fslogixExistingLocalNetAppVolumeResourceIds": "[if(and(steps('profiles').configureSessionHosts, not(steps('profiles').deployStorage), contains(steps('profiles').storage.service, 'AzureNetAppFiles')), steps('profiles').existingStorage.localNetAppVolumes, parse('[]'))]",
-        "fslogixExistingRemoteNetAppVolumeResourceIds": "[if(and(steps('profiles').configureSessionHosts, contains(steps('profiles').storage.containerType, 'CloudCache'), contains(steps('profiles').storage.service, 'AzureNetAppFiles')), steps('profiles').existingStorage.remoteNetAppVolumes, parse('[]'))]",
+        "fslogixExistingLocalProfileStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, not(steps('profiles').deployStorage), contains(steps('profiles').storage.service, 'AzureFiles'), not(empty(steps('profiles').existingStorage.localStorageAccounts))), steps('profiles').existingStorage.localStorageAccounts, parse('[]'))]",
+        "fslogixExistingRemoteProfileStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, contains(steps('profiles').storage.containerType, 'CloudCache'), contains(steps('profiles').storage.service, 'AzureFiles'), not(empty(steps('profiles').existingStorage.remoteStorageAccounts))), steps('profiles').existingStorage.remoteStorageAccounts, parse('[]'))]",
+        "fslogixExistingLocalOfficeStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, not(steps('profiles').deployStorage), contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('profiles').storage.containerType, 'Office'), not(empty(steps('profiles').existingStorage.localOfficeStorageAccounts))), steps('profiles').existingStorage.localOfficeStorageAccounts, parse('[]'))]",
+        "fslogixExistingRemoteOfficeStorageAccountResourceIds": "[if(and(steps('profiles').configureSessionHosts, contains(steps('profiles').storage.containerType, 'CloudCache'), contains(steps('profiles').storage.service, 'AzureFiles'), contains(steps('profiles').storage.containerType, 'Office'), not(empty(steps('profiles').existingStorage.remoteOfficeStorageAccounts))), steps('profiles').existingStorage.remoteOfficeStorageAccounts, parse('[]'))]",
+        "fslogixExistingLocalNetAppVolumeResourceIds": "[if(and(steps('profiles').configureSessionHosts, not(steps('profiles').deployStorage), contains(steps('profiles').storage.service, 'AzureNetAppFiles'), not(empty(steps('profiles').existingStorage.localNetAppVolumes))), steps('profiles').existingStorage.localNetAppVolumes, parse('[]'))]",
+        "fslogixExistingRemoteNetAppVolumeResourceIds": "[if(and(steps('profiles').configureSessionHosts, contains(steps('profiles').storage.containerType, 'CloudCache'), contains(steps('profiles').storage.service, 'AzureNetAppFiles'), not(empty(steps('profiles').existingStorage.remoteNetAppVolumes))), steps('profiles').existingStorage.remoteNetAppVolumes, parse('[]'))]",
         "netAppVolumesSubnetResourceId": "[if(and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureNetAppFiles')), steps('profiles').netApp.volumesSubnet.id, '')]",
         "existingSharedActiveDirectoryConnection": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureNetAppFiles'), steps('profiles').netApp.existingSharedActiveDirectoryConnection)]",
         "fslogixKeyManagementStorage": "[if(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('zeroTrust').keyManagement.keyManagementStorage, 'PlatformManaged')]",
@@ -4913,14 +4921,14 @@
         "keyVaultPermittedIPs": "[parse('[]')]",
         "deployPrivateEndpoints": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')]",
         "fslogixPrivateEndpoint": "[equals(steps('zeroTrust').paasConnectivity.scenario, 'Private')]",
-        "operationsPrivateEndpointSubnetResourceId": "[if(or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault)))), if(empty(steps('zeroTrust').paasConnectivity.subnet.id), '', steps('zeroTrust').paasConnectivity.subnet.id), '')]",
+        "operationsPrivateEndpointSubnetResourceId": "[if(or(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault)))), if(empty(steps('zeroTrust').paasConnectivity.subnet.id), '', steps('zeroTrust').paasConnectivity.subnet.id), '')]",
         "fslogixPrivateEndpointSubnetResourceId": "[if(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), if(empty(steps('zeroTrust').paasConnectivity.subnet.id), '', steps('zeroTrust').paasConnectivity.subnet.id), '')]",
         "azureFilePrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.filePrivateDnsZone), '', steps('zeroTrust').paasConnectivity.filePrivateDnsZone), '')]",
         "azureKeyVaultPrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), or(not(equals(steps('hosts').credentials.source, 'existing')), and(not(steps('zeroTrust').keyManagement.useExistingEncryptionKv), or(contains(steps('zeroTrust').keyManagement.keyManagementDisks, 'CustomerManaged'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), contains(steps('zeroTrust').keyManagement.keyManagementStorage, 'CustomerManaged')))))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.vaultPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.vaultPrivateDnsZone), '')]",
-        "azureBackupPrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.backupPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.backupPrivateDnsZone), '')]",
+        "azureBackupPrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.backupPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.backupPrivateDnsZone), '')]",
         "backupPrivateDnsZoneIntegration": "[and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true))]",
-        "azureBlobPrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.blobPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.blobPrivateDnsZone), '')]",
-        "azureQueuePrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('profiles').storage.registerBackup, not(steps('profiles').storage.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.queuePrivateDnsZone), '', steps('zeroTrust').paasConnectivity.queuePrivateDnsZone), '')]",
+        "azureBlobPrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.blobPrivateDnsZone), '', steps('zeroTrust').paasConnectivity.blobPrivateDnsZone), '')]",
+        "azureQueuePrivateDnsZoneResourceId": "[if(and(and(equals(steps('zeroTrust').paasConnectivity.scenario, 'Private'), and(and(equals(steps('profiles').profileSolution, 'FSLogix'), steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles')), steps('operationsAndMonitoring').backup.registerBackup, not(steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault))), equals(steps('zeroTrust').paasConnectivity.enablePrivateDNSIntegration, true)), if(empty(steps('zeroTrust').paasConnectivity.queuePrivateDnsZone), '', steps('zeroTrust').paasConnectivity.queuePrivateDnsZone), '')]",
         "hostPoolPrivateEndpointSubnetResourceId": "[if(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), if(empty(steps('zeroTrust').avdPrivateLink.hostpoolSubnet.id), '', steps('zeroTrust').avdPrivateLink.hostpoolSubnet.id), '')]",
         "workspaceFeedPrivateEndpointSubnetResourceId": "[if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool'))), if(empty(steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnet.id), '', steps('zeroTrust').avdPrivateLink.feedWorkspaceSubnet.id), '')]",
         "globalFeedPrivateEndpointSubnetResourceId": "[if(if(and(equals(steps('zeroTrust').avdPrivateLink.enablePrivateLink, true), equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All')), if(empty(steps('controlPlane').workspacesApi), false, if(contains(steps('controlPlane').workspacesApi, 'value'), if(equals(string(steps('controlPlane').workspacesApi.value), 'null'), false, empty(filter(steps('controlPlane').workspacesApi.value, (workspace) => contains(workspace.name, 'global-feed')))), false)), false), if(empty(steps('zeroTrust').avdPrivateLink.globalFeedSubnet.id), '', steps('zeroTrust').avdPrivateLink.globalFeedSubnet.id), '')]",

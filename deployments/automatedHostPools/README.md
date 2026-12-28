@@ -510,6 +510,12 @@ Omit the two backup parameters when the Shared Services Recovery Services vault 
 registration applies only to newly deployed Azure Files storage; existing storage selected for
 FSLogix configuration is not modified by this deployment.
 
+On **Operations and Monitoring**, the Portal defaults backup on for newly deployed FSLogix Azure
+Files Profile shares. Clear the checkbox to opt out. Office shares are excluded; existing storage
+and Azure NetApp Files need separate backup. Backup enables storage account key access and can
+incur costs. Choose a new vault and policy or select an existing vault and policy. The existing
+vault configuration and policy are not changed. Direct template deployments still default backup off.
+
 The Template Spec form and direct deployment expose the same resource selections. Network
 selection is limited to the virtual network and subnet so subnet-level NSG configuration remains
 authoritative. Both methods can create or select a shared Recovery Services vault and identify its

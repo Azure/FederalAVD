@@ -4,6 +4,9 @@
 - The schema is `https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json`.
 - The top-level key is `view`; deployment parameters are under `view.outputs.parameters`.
 - A dropdown `defaultValue` matches its label, not its submitted value.
+- Checkbox `defaultValue` works in the Portal, but the published Form View schema does not allow it.
+  Compare schema failures with the baseline and report this discrepancy; do not remove a working
+  default solely to satisfy the schema. Other schema failures still require investigation.
 - Form View InfoBoxes require `options.style`: `Info`, `Warning`, `Error`,
   `None`, or `Success`. `Success` is maintainer-confirmed in the Portal and
   displays a green background with a check icon. Use it for best-practice and

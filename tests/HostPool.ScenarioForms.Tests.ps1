@@ -42,9 +42,9 @@ BeforeAll {
             userProfiles = @{ profileSolution = 'FSLogix'; deployStorage = $true; storageService = 'AzureFiles' }
             profiles = @{
                 profileSolution = 'FSLogix'; deployStorage = $true
-                storage = @{ service = 'AzureFiles'; registerBackup = $true; useExistingRecoveryServicesVault = $false }
+                storage = @{ service = 'AzureFiles' }
             }
-            operationsAndMonitoring = @{ backup = @{ recoveryServices = $true; useExistingRecoveryServicesVault = $false } }
+            operationsAndMonitoring = @{ backup = @{ recoveryServices = $true; registerBackup = $true; useExistingRecoveryServicesVault = $false } }
             zeroTrust = @{
                 keyManagement = @{
                     keyManagementDisks = 'PlatformManaged'; keyManagementStorage = 'PlatformManaged'
@@ -392,10 +392,10 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         }
         $steps.zeroTrust.paasConnectivity.scenario = 'Restricted'
         if (-not $Standard) {
-            $steps.profiles.storage.useExistingRecoveryServicesVault = $true
+            $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
             Invoke-CuiExpression $warning.visible $steps | Should -BeFalse
-            $steps.profiles.storage.useExistingRecoveryServicesVault = $false
-            $steps.profiles.storage.registerBackup = $false
+            $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $false
+            $steps.operationsAndMonitoring.backup.registerBackup = $false
             Invoke-CuiExpression $warning.visible $steps | Should -BeFalse
             return
         }
@@ -586,7 +586,7 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $steps.hosts.identity.source = 'existing'
         $steps.hosts.credentials.source = 'existing'
         $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
-        $steps.profiles.storage.useExistingRecoveryServicesVault = $true
+        $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
         (Invoke-CuiExpression $controls.virtualNetwork.visible $steps -PortalLambdaScope) | Should -BeFalse
         foreach ($output in @($storageSubnet, 'operationsPrivateEndpointSubnetResourceId') + @($zones.Output)) {
             (Invoke-CuiExpression $outputs[$output] $steps -PortalLambdaScope) | Should -Be ''
@@ -623,7 +623,7 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $steps.hosts.identity.source = 'existing'
         $steps.hosts.credentials.source = 'existing'
         $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
-        $steps.profiles.storage.useExistingRecoveryServicesVault = $true
+        $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
         $steps.zeroTrust.keyManagement.keyManagementStorage = 'CustomerManaged'
         (Invoke-CuiExpression $outputs.operationsPrivateEndpointSubnetResourceId $steps -PortalLambdaScope) | Should -Be '/subnets/preset'
         (Invoke-CuiExpression $outputs.azureKeyVaultPrivateDnsZoneResourceId $steps -PortalLambdaScope) | Should -Be '/dns/vault'
@@ -722,7 +722,7 @@ Describe 'Host-pool simplified placement and DNS: <Folder>' -ForEach $scenarioFo
         $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $false
         (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Deployment subscription'
         $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
-        $steps.profiles.storage.useExistingRecoveryServicesVault = $true
+        $steps.operationsAndMonitoring.backup.useExistingRecoveryServicesVault = $true
         (Invoke-CuiExpression $selector.defaultValue $steps -PortalLambdaScope) | Should -Be 'Deployment subscription'
         $steps.zeroTrust.paasConnectivity.enablePrivateDNSIntegration = $true
         $steps.zeroTrust.paasConnectivity.scenario = 'Public'

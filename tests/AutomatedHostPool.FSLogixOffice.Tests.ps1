@@ -111,7 +111,9 @@ Describe 'Automated FSLogix Office contract' {
             $control.constraints.allowedValues | Should -Match 'localStorageAccounts'
             $control.constraints.allowedValues | Should -Match 'remoteStorageAccounts'
         }
-        ($storageControls | Where-Object name -eq 'registerBackup').toolTip | Should -Match 'only newly deployed Profile'
+        $operations = $form.view.properties.steps | Where-Object name -eq 'operationsAndMonitoring'
+        $backup = $operations.elements | Where-Object name -eq 'backup'
+        ($backup.elements | Where-Object name -eq 'registerBackup').toolTip | Should -Match 'only newly deployed Profile'
         ($existingControls | Where-Object name -eq 'storageAccountsRequiredTextBlock').options.text | Should -Not -Match '^\['
     }
 }

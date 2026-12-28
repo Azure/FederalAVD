@@ -533,12 +533,11 @@ Describe 'Service endpoint Portal contract: <Folder>' -ForEach $formCases {
     It 'uses Backup-specific subnets without changing adopted vaults' {
     if (-not $hostPoolForm) { return }
     Set-CuiValue $fixture "steps('operationsAndMonitoring').backup.recoveryServices" $true
-    Set-CuiValue $fixture "steps('profiles').storage.registerBackup" $true
+    Set-CuiValue $fixture "steps('operationsAndMonitoring').backup.registerBackup" $true
     Set-CuiValue $fixture "steps('zeroTrust').backupNetworking.backupPrivateEndpoint" $true
     Set-CuiValue $fixture "steps('zeroTrust').backupNetworking.subnet.id" '/private/backup'
     (Invoke-CuiExpression $submittedParameters.privateEndpointSubnetResourceIds $fixture).backup | Should -Be '/private/backup'
     Set-CuiValue $fixture "steps('operationsAndMonitoring').backup.useExistingRecoveryServicesVault" $true
-    Set-CuiValue $fixture "steps('profiles').storage.useExistingRecoveryServicesVault" $true
     (Invoke-CuiExpression $submittedParameters.privateEndpointSubnetResourceIds $fixture).backup | Should -Be ''
 }
 
