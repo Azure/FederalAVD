@@ -16,7 +16,7 @@ The optimizer's Edge and Office policy packages are uploaded in step 1 but used 
 
 | Content type or requirement | Image build | Session-host customization | VM Application |
 | --- | --- | --- | --- |
-| Software must be ready before first logon | Preferred | Possible, but increases provisioning time | Available before first logon when included in the VM's creation-time `applicationProfile`; set `treatFailureAsDeploymentFailure` to fail provisioning if installation fails. |
+| Software must be ready before first logon | Preferred | Possible, but increases provisioning time | Available before first logon when included in the VM's creation-time `applicationProfile`; FederalAVD defaults `treatFailureAsDeploymentFailure` to `true`. |
 | Independently versioned application with meaningful removal | Supported | Supported | Preferred |
 | Registry, policy, STIG, security onboarding, or bootstrap configuration | Preferred | Supported | Do not publish |
 | Environment-specific configuration | Avoid when possible | Preferred | Only when it is part of the application's lifecycle |

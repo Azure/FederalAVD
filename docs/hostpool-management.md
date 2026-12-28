@@ -122,13 +122,15 @@ VM Application preparation, publication, and assignment are separate controls. R
 resource IDs. For an automated host pool, place those IDs in `sessionHostVmApplications`; the
 FederalAVD Modify policy owns the complete ordered VM Application array on current and future
 session hosts. It adds the profile to new VM create requests, so those applications install during
-VM provisioning before dependent extensions and AVD-owned session-host configuration. Set
-`treatFailureAsDeploymentFailure` to `true` when an installation failure must block VM provisioning.
+VM provisioning before dependent extensions and AVD-owned session-host configuration.
+`treatFailureAsDeploymentFailure` defaults to `true` so application failures report failed provisioning.
 After changing the list, existing hosts require a separate VM update or Azure Policy remediation;
 those installs are asynchronous and need readiness monitoring.
 
 See [Publish Artifact Packages as VM Applications](vm-applications.md) for package eligibility,
 publication, versioning, and lifecycle-command requirements.
+See the [placement picture](vm-applications.md#where-this-fits) and
+[when session hosts get apps](vm-applications.md#when-session-hosts-get-apps).
 
 For automated host pools, start with VM Applications when software can be installed and removed
 independently. Use private customizations only for configuration, bootstrap actions, or a documented

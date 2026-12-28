@@ -1057,8 +1057,9 @@ Treat a direct VM Application assignment as instance-specific on an automated ho
 not update Session Host Configuration, automatically target later autoscale hosts, or survive VM
 replacement as an intended fleet declaration. Use Azure Policy or owned automation when every
 current and future host must receive the VM Application, and validate that workflow against the
-service-managed VM lifecycle. VM Application installation is also asynchronous. Setting
-`treatFailureAsDeploymentFailure` reports installation failure through VM provisioning, but it does
+service-managed VM lifecycle. VM Application installation is also asynchronous. The optional
+`treatFailureAsDeploymentFailure` field defaults to `true` and reports application lifecycle
+failure through VM provisioning; set it to `false` for nonblocking apps. This setting does
 not by itself prove that AVD will withhold the host from user routing. Apply the same readiness and
 access controls used for private customizations when the application is required before logon.
 
@@ -1078,8 +1079,9 @@ assigned application:
   redeploy this solution. To track the newest eligible version, replace the final semantic version
   with `latest`, for example `<applicationResourceId>/versions/latest`. The portal form offers both
   specific versions and `latest` for each application.
-5. Update existing VMs separately after changing the assignment or publishing a newer version
-  selected through `latest`. Future hosts receive the policy-owned declaration during creation.
+5. Update existing VMs separately after changing the assignment. A newer `latest` version alone
+  does not make an older resolved version noncompliant, so remediation alone does not force an
+  upgrade. Future hosts receive the policy-owned declaration during creation.
 
 ```powershell
 $publishedApplications = .\deployments\Publish-VMApplications.ps1 `
@@ -1092,7 +1094,7 @@ The host-pool deployment does not run the publisher and the publisher does not u
 `sessionHostVmApplications`. Keep these as distinct pipeline approval stages: package, publish,
 then assign. See the [end-to-end automation guide](../../docs/automation-guide.md#optional-step-3a-publish-vm-applications)
 and [host-pool management strategy](../../docs/hostpool-management.md#choose-application-delivery-separately)
-for the complete operating model.
+for the complete operating model. See [when session hosts get apps](../../docs/vm-applications.md#when-session-hosts-get-apps).
 
 Configuration-only artifacts and packages without meaningful uninstall behavior should remain
 image-build or private-customization artifacts unless their VM Application lifecycle is explicitly
