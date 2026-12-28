@@ -510,20 +510,20 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 
 ### Storage Account Security
 
-**Restricted Public Access (Explicit Choice)**
+#### Restricted public access (explicit choice)
 
 - Set `storagePublicNetworkAccess = EnabledWithRestrictions` and use `storagePermittedIPs` to permit approved public IPs
 - In restricted mode, use `storageServiceEndpointSubnetResourceIds` to permit specific subnets with service endpoints already enabled
 - Shared key access is disabled by default (`storageAllowSharedKeyAccess = false`)
 
-**Private Endpoint (Portal Default)**
+#### Private endpoint (Portal default)
 
 - Set `storageNetworkAccess = PrivateEndpoint` and `storagePublicNetworkAccess = Disabled`; entered IP/subnet rules do not enable public access with this explicit policy
 - Supply `privateEndpointSubnetResourceId`
 - Link the private DNS zone with `azureBlobPrivateDnsZoneResourceId`
 - The Portal defaults to this private policy; omitted CLI parameters retain PublicEndpoint/Auto compatibility
 
-**Private Endpoint + Public IP Allow-list**
+#### Private endpoint + public IP allow-list
 
 - Set `storageNetworkAccess = PrivateEndpoint`, `storagePublicNetworkAccess = EnabledWithRestrictions`, and populate `storagePermittedIPs`
 - Internal traffic uses the private endpoint; configured public rules and existing trusted-service exceptions remain allowed
@@ -573,19 +573,19 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 
 ### Storage Account Access Issues
 
-**"403 Forbidden" when accessing storage**
+#### "403 Forbidden" when accessing storage
 
 - Verify managed identity has **Storage Blob Data Contributor** on artifact storage
 - Check firewall rules allow source IP or subnet
 - Confirm private endpoint DNS resolution (if using private endpoint)
 
-**Private endpoint not resolving**
+#### Private endpoint not resolving
 
 - Verify private DNS zone is linked to VNet
 - Check DNS resolution: `nslookup {storage-account}.blob.core.usgovcloudapi.net`
 - Should resolve to private IP (10.x.x.x)
 
-**Service endpoint not working**
+#### Service endpoint not working
 
 - Verify subnet has service endpoint enabled: `Microsoft.Storage`
 - Check storage firewall includes subnet resource ID
@@ -593,13 +593,13 @@ For a gallery-only deployment, disable both Storage accounts; no endpoint subnet
 
 ### Compute Gallery Issues
 
-**Image definition creation fails**
+#### Image definition creation fails
 
 - Gallery must be created first (by this template)
 - Image definitions created by image build deployments
 - Verify gallery resource ID is correct
 
-**Remote gallery replication fails**
+#### Remote gallery replication fails
 
 - Check `remoteLocation` is valid Azure region
 - Verify subscription has quota in remote region

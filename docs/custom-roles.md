@@ -409,7 +409,7 @@ This role covers deployments using `deployments/add-ons/sessionHosts/main.bicep`
 ```
 
 > **Key Vault access:** ARM resolves `getSecret()` references when template deployment is enabled on the vault and the deploying identity has `Microsoft.KeyVault/vaults/deploy/action`. See [Key Vault roles](#key-vault-roles).
-
+>
 > **Subnet join:** `Microsoft.Network/virtualNetworks/subnets/join/action` is required to attach NICs to the subnet. If the virtual network is in a separate hub/networking resource group, this action must be granted there rather than on the hosts RG.
 
 ---

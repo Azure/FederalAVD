@@ -1,0 +1,7 @@
+{
+  "name": "federalavd-markdownlint",
+  "private": true,
+  "devDependencies": {
+    "markdownlint-cli2": "0.25.0"
+  }
+}

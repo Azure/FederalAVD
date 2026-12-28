@@ -64,7 +64,7 @@ Run on the target VM from the artifact folder; image builds and session-host cus
 
 ### Download Source
 
-**URL:** https://dl.dod.cyber.mil/wp-content/uploads/pki-pke/msi/InstallRoot_5.6x64.msi  
+**URL:** <https://dl.dod.cyber.mil/wp-content/uploads/pki-pke/msi/InstallRoot_5.6x64.msi><br>
 **Website:** DoD Cyber Exchange PKI/PKE page  
 **File Type:** MSI (Microsoft Installer)  
 **Architecture:** x64  
@@ -265,7 +265,7 @@ For an air-gapped environment:
 
 2. **Place in Script Directory:**
 
-```text
+   ```text
    Deploy-InstallRoot.ps1
    InstallRoot.msi
    ```

@@ -428,17 +428,17 @@ responsible for subsequent cleanup and its identity.
    # Connect-MgGraph -Environment USGovDoD -Scopes $requiredScopes
    ```
 
-> [!IMPORTANT]
-> For Azure Government Secret and Azure Government Top Secret, do not use the public cloud
-> labels as Graph environment names. Follow the Microsoft Graph connection instructions
-> available inside your environment or from your environment support team. Configure and
-> connect the Microsoft Graph PowerShell SDK with the authorized environment-specific values,
-> requesting `Application.Read.All` and `AppRoleAssignment.ReadWrite.All`. This public
-> repository intentionally does not publish or infer restricted environment names or endpoints.
-> Authorized operators can start with the restricted
-> [Azure Government Secret differences guidance](https://review.learn.microsoft.com/en-us/microsoft-government-secret/azure/azure-government-secret/overview/azure-government-secret-differences-from-global-azure?branch=live)
-> or
-> [Azure Government Top Secret differences guidance](https://review.learn.microsoft.com/en-us/microsoft-government-topsecret/azure/azure-government-top-secret/overview/azure-government-top-secret-differences-from-global-azure?branch=live).
+   > [!IMPORTANT]
+   > For Azure Government Secret and Azure Government Top Secret, do not use the public cloud
+   > labels as Graph environment names. Follow the Microsoft Graph connection instructions
+   > available inside your environment or from your environment support team. Configure and
+   > connect the Microsoft Graph PowerShell SDK with the authorized environment-specific values,
+   > requesting `Application.Read.All` and `AppRoleAssignment.ReadWrite.All`. This public
+   > repository intentionally does not publish or infer restricted environment names or endpoints.
+   > Authorized operators can start with the restricted
+   > [Azure Government Secret differences guidance](https://review.learn.microsoft.com/en-us/microsoft-government-secret/azure/azure-government-secret/overview/azure-government-secret-differences-from-global-azure?branch=live)
+   > or
+   > [Azure Government Top Secret differences guidance](https://review.learn.microsoft.com/en-us/microsoft-government-topsecret/azure/azure-government-top-secret/overview/azure-government-top-secret-differences-from-global-azure?branch=live).
 
 4. **Verify the active Graph context before changing permissions:**
 
@@ -455,13 +455,13 @@ responsible for subsequent cleanup and its identity.
 
    ```powershell
    # Entra ID device cleanup only
-  .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+   .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
        -ManagedIdentityObjectId $objectId `
        -DeviceCleanupTarget Entra
 
    # Entra ID and Intune device cleanup
    # Use only where Intune is available and both cleanup options are enabled.
-  # .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+   # .\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
    #     -ManagedIdentityObjectId $objectId `
    #     -DeviceCleanupTarget Entra, Intune
    ```
@@ -1204,7 +1204,7 @@ If you granted Graph API permissions **after** deployment (e.g., using system-as
 4. Verify permissions appear in Application Insights logs
 
 > **Why this is necessary:** Function Apps cache Azure AD tokens. Restarting ensures the new Graph API permissions are included in fresh tokens.
-> 
+>
 > **Note:** This step is only required if you granted Graph permissions after deployment. If using a user-assigned identity with pre-granted permissions, this step can be skipped.
 
 ### 4. Tag Session Hosts for Automation
@@ -2301,29 +2301,29 @@ The function continues non-destructive work:
 
 1. **Wait for RampDown or OffPeak** - The next safe invocation resumes destructive batching while retaining at least one online healthy host:
 
-```kusto
-traces
-| where message contains "Destructive replacement is frozen"
-| order by timestamp desc
-| take 10
-```
+   ```kusto
+   traces
+   | where message contains "Destructive replacement is frozen"
+   | order by timestamp desc
+   | take 10
+   ```
 
 2. **Power on old hosts** - Makes them truly available to users while waiting for replacement:
 
-```powershell
-# Identify powered-off hosts needing replacement
-$vms = Get-AzVM -ResourceGroupName "<session-host-resource-group>" -Status
-$poweredOff = $vms | Where-Object { $_.PowerState -eq 'VM deallocated' }
+   ```powershell
+   # Identify powered-off hosts needing replacement
+   $vms = Get-AzVM -ResourceGroupName "<session-host-resource-group>" -Status
+   $poweredOff = $vms | Where-Object { $_.PowerState -eq 'VM deallocated' }
 
-# Power on specific hosts if needed for user capacity
-$poweredOff | ForEach-Object { Start-AzVM -ResourceGroupName $_.ResourceGroupName -Name $_.Name }
-```
+   # Power on specific hosts if needed for user capacity
+   $poweredOff | ForEach-Object { Start-AzVM -ResourceGroupName $_.ResourceGroupName -Name $_.Name }
+   ```
 
 3. **Lower static minimum** (not recommended for production during business hours):
 
-```bicep
-minimumCapacityPercentage: 50  // Allows more deletions but reduces user capacity protection
-```
+   ```bicep
+   minimumCapacityPercentage: 50  // Allows more deletions but reduces user capacity protection
+   ```
 
 **Best Practice:** Let the phase-aware logic work as designed - scaling plan will power on old hosts if demand increases during Peak, while SessionHostReplacer maintains capacity floor and prioritizes powered-off hosts for replacement.
 
@@ -2377,20 +2377,20 @@ The function automatically cleans up failed deployments. If cleanup fails:
 
 1. Manually identify orphaned VMs:
 
-```powershell
-# Get all VMs in resource group
-$vms = Get-AzVM -ResourceGroupName "<session-host-resource-group>"
+   ```powershell
+   # Get all VMs in resource group
+   $vms = Get-AzVM -ResourceGroupName "<session-host-resource-group>"
 
-# Get registered session hosts
-$hostPool = Get-AzWvdHostPool -ResourceGroupName "<host-pool-resource-group>" -Name "<host-pool-name>"
-$sessionHosts = Get-AzWvdSessionHost -HostPoolName $hostPool.Name -ResourceGroupName "<host-pool-resource-group>"
+   # Get registered session hosts
+   $hostPool = Get-AzWvdHostPool -ResourceGroupName "<host-pool-resource-group>" -Name "<host-pool-name>"
+   $sessionHosts = Get-AzWvdSessionHost -HostPoolName $hostPool.Name -ResourceGroupName "<host-pool-resource-group>"
 
-# Find VMs not registered as session hosts
-$orphanedVMs = $vms | Where-Object { 
-    $vmName = $_.Name
-    -not ($sessionHosts | Where-Object { $_.Name -like "*$vmName*" })
-}
-```
+   # Find VMs not registered as session hosts
+   $orphanedVMs = $vms | Where-Object {
+       $vmName = $_.Name
+       -not ($sessionHosts | Where-Object { $_.Name -like "*$vmName*" })
+   }
+   ```
 
 2. Manually clean up orphaned resources
 3. Check pending host mappings in deployment state (DeleteFirst mode only)

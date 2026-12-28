@@ -70,7 +70,7 @@ On the release information page:
 3. Click the KB number link to open the Microsoft Support article — the article will have a
    direct **Microsoft Update Catalog** download link at the bottom.
 
-**Finding the Servicing Stack Update (SSU)**
+#### Finding the Servicing Stack Update (SSU)
 
 The SSU updates the Windows Update engine itself and must be installed before the Cumulative
 Update on older builds. For Windows 11 and Windows 10 21H2+, Microsoft ships a

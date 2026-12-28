@@ -3,14 +3,12 @@ name: getting-started
 description: getting-started
 disable-model-invocation: true
 ---
-﻿---
-mode: ask
-description: Guide me through getting started with FederalAVD — deployment path, prerequisites, and first steps.
----
+
+# Getting started with FederalAVD
 
 I am new to this repo and want to deploy Azure Virtual Desktop using FederalAVD. For my first deployment, guide me through the Template Spec portal forms and their dynamic validation. Help me retain the generated parameter files for repeat deployments with PowerShell or CI/CD.
 
-**Before giving me a plan, ask these five questions and wait for all my answers:**
+Before giving me a plan, ask these five questions and wait for all my answers:
 
 1. **Which Azure cloud?** Commercial, Government, Government Secret, or Government Top Secret? Blue Button is available only in Commercial and Government.
 2. **Which path matches my goal?** Path A — Try FederalAVD (disposable AVD Standard PoC); Path B — Deploy a host pool (production-ready with a marketplace or existing image); or Path C — Build and customize (Path B plus selected prerequisites prepared first).
@@ -39,7 +37,7 @@ For the selected path, explain only the form decisions that affect it. Tell me t
 
 Use PowerShell or CLI for repeat deployment and automation after the first successful portal-form deployment. Show those commands only when I ask or after the generated parameter file is saved.
 
-**Always include these gotcha warnings when relevant to my path:**
+Always include these gotcha warnings when relevant to my path:
 
 - **Custom images / artifacts storage:** Deploy [Image Management](../../../deployments/imageManagement/README.md), then run [Update-ImageArtifacts.ps1](../../../docs/update-image-artifacts.md) to upload artifacts. `Owner` or `Contributor` alone is not enough when shared key access is disabled; the updater identity needs **Storage Blob Data Contributor** on artifact storage. A common symptom is `403 AuthorizationFailure`. See [troubleshooting](../../../docs/troubleshooting.md#storage-blob-data-access-fails-with-403).
 - **CMK / Key Vault:** Review [Key Vault roles](../../../docs/custom-roles.md#key-vault-roles) for deployer, encryption identity, and administrator access.

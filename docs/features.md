@@ -421,7 +421,7 @@ FSLogix containers can be configured in multiple ways:
 
 ![How a user finds their profile: with permission sharding the host tries every share and the user lands on the first one they can open; with Object Specific Settings the host maps each group to its share; with Cloud Cache the profile runs from the host's local cache and every listed share gets a full copy. Put each user in exactly one shard group.](images/how-users-find-profiles.png)
 
-**Two ways to shard**
+#### Two ways to shard
 
 - **By permissions (`ShardPerms`).** Every session host lists every storage account. At sign-in, FSLogix tries them in order and uses the first one the user can open. Each group can open only its own account. Works on domain-joined and Entra-joined hosts (not with storage keys). Doesn't work with Cloud Cache.
 - **By Object Specific Settings (`ShardOSS`).** Each session host gets a map: group A goes to account 1, group B to account 2. FSLogix sends each user straight to their group's account. Needs domain-joined hosts. Works with Cloud Cache.
@@ -430,7 +430,7 @@ Put each user in exactly one group. List the groups in `fslogixUserGroups` in sh
 
 **Parameter:** `fslogixShardOptions` (`None`, `ShardPerms`, `ShardOSS`)
 
-**What each setup supports**
+#### What each setup supports
 
 | Storage and session-host identity | No sharding | `ShardPerms`, no Cloud Cache | `ShardOSS`, no Cloud Cache | Cloud Cache + `ShardPerms` | Cloud Cache + `ShardOSS` |
 | --- | --- | --- | --- | --- | --- |
@@ -844,7 +844,7 @@ fslogixProfileStorageTier = 'Premium'          // Production-grade storage
 
 **You don't need it for one region.** Zone-redundant Azure Files already survives a datacenter failure, and Microsoft says standard containers on highly available storage can be enough ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq)). Use Cloud Cache when profiles must survive a regional outage.
 
-**What it costs**
+#### What it costs
 
 - Local disk: each signed-in user's cache can grow to the full profile size (`fslogixSizeInMBs`, 30,000 MB by default).
 - Slower sign-out: FSLogix waits until every location has the user's latest changes.
