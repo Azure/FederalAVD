@@ -495,10 +495,9 @@ deployments. Existing-release publication is manually triggered and approval-gat
 transport and verified by the matching joiner. A separately configured release-asset mirror must
 synchronize after publication completes; it is not implied by a Git repository mirror.
 The linked guide owns offline staging and target-cloud validation requirements.
-Teams accepts missing prerequisite blobs when required machine-wide runtimes are already installed.
-WebRTC is optional unless explicitly required for supported Linux thin clients or other approved
-WebRTC endpoints, independently of cloud. Missing WebView2 or VC++ runtimes still fail rather than capturing an
-unusable Teams installation. See the [runtime contract](../deployments/imageBuild/README.md#requireteamswebrtc).
+Teams attempts to service installed prerequisites during image builds. WebRTC remains optional
+unless required for supported endpoints. See the
+[runtime contract](../deployments/imageBuild/README.md#requireteamswebrtc) for staging and failure behavior.
 The UWP runtime defaults to upgrading existing image-provisioned apps; adding missing apps
 requires an explicit `-InstallMissing` opt-in. This does not implement per-user update selection.
 Package availability does not prove classified-cloud service support or offline application UX.
