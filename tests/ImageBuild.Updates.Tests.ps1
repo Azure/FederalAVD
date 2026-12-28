@@ -12,7 +12,7 @@ BeforeAll {
 Describe 'Image Build update source validation' {
     It 'fails the compiled resource-group name for MU in Secret or Top Secret only when updates are enabled' {
         $expression = $template.variables.imageBuildResourceGroupName
-        $pattern = "^\[if\((.*?), fail\('updateService MU installs no updates in Azure Government Secret or Top Secret\. Set updateService to WSUS with wsusServer, or set installUpdates to false\.'\), if\(empty\(parameters\('imageBuildResourceGroupId'\)\)"
+        $pattern = "if\((and\(and\(parameters\('installUpdates'\).*?), fail\('updateService MU installs no updates in Azure Government Secret or Top Secret\. Set updateService to WSUS with wsusServer, or set installUpdates to false\.'\), if\(empty\(parameters\('imageBuildResourceGroupId'\)\)"
         $match = [regex]::Match($expression, $pattern)
         $match.Success | Should -BeTrue
         $predicate = '[' + $match.Groups[1].Value.Replace("parameters('installUpdates')", "steps('inputs').installUpdates").

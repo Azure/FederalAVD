@@ -134,6 +134,16 @@ The Azure identity running this deployment needs different rights depending on w
    - This deployment grants no roles on the existing RG path — use the imageManagement deployment to pre-stage the resource group and identity with the correct permissions
    - Not required when creating a new resource group with no storage features enabled — the orchestration VM uses its system-assigned identity
 
+5. **Build VM administrator credentials**
+   - In the form, provide the local administrator username and password manually, or select an existing
+     Key Vault containing `VirtualMachineAdminUserName` and `VirtualMachineAdminPassword`.
+     Parameter-file deployments can omit both values to generate temporary credentials.
+   - For Key Vault, enable template deployment and grant the deployment identity
+     `Microsoft.KeyVault/vaults/deploy/action` on the vault. The vault can be in another
+     subscription. Do not rotate either secret during a build.
+   - Use dedicated build credentials. The account may remain in the captured image; apply
+     your organization's image and credential lifecycle controls before distributing it.
+
 ### Optional Resources
 
 1. **Private DNS Zones** (Private Endpoints)
@@ -229,6 +239,20 @@ With an existing resource group, both VMs use the supplied identity.
 - **Example:** `/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/{subnet}`
 
 ### Virtual Machine Properties
+
+#### Build VM credentials
+
+`virtualMachineAdminUserName` and `virtualMachineAdminPassword` are secure strings used by
+both build VMs and by Sysprep on the image VM. When omitted, each parameter generates a new
+value for the deployment; existing parameter files that omit them continue to work. A generated
+username is 20 characters, and the password includes a complexity prefix and a new GUID.
+These generated values are not stored for later retrieval. Explicitly empty values without a
+vault are rejected. Set both through a secure deployment mechanism, or set
+`existingCredentialsKeyVaultResourceId` to a vault containing the two named secrets described
+above. A nonempty vault ID takes precedence over the parameter values. The portal form still
+requires manual entries or a vault. Avoid storing credentials as plaintext in parameter files
+or source control. For the vault permissions and deployment
+mechanism, see [Use Azure Key Vault to pass a secret as a parameter](https://learn.microsoft.com/azure/azure-resource-manager/bicep/key-vault-parameter).
 
 #### `vmSize`
 

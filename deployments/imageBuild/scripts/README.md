@@ -201,9 +201,9 @@ Extends the image VM's operating-system partition to consume the available manag
 
 ### [Invoke-Sysprep.ps1](Invoke-Sysprep.ps1)
 
-Runs Sysprep under the named built-in administrator rather than SYSTEM and captures Panther logs.
+Runs Sysprep under the configured build VM administrator rather than SYSTEM and captures Panther logs.
 
-- **Parameters:** `AdminPassword`
+- **Parameters:** `AdminUserName`, `AdminPassword` (both passed as protected Run Command parameters)
 - **Behavior:** Detects Windows automatic device encryption, fully decrypts the operating system
   volume before finalization, waits for required services and CBS servicing, prepares the
   administrator profile, verifies the volume is still decrypted, launches Sysprep with

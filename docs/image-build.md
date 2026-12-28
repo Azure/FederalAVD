@@ -16,6 +16,9 @@ Deployed Image Management? You already have the gallery, artifact storage, ident
 - [ ] Provide artifacts storage if selected customizations use blob-backed packages or staged built-in installers. Full artifact URIs and supported download options can avoid some blob dependencies.
 - [ ] Choose a build subnet and allow outbound `AzureResourceManager` service-tag traffic on TCP 443. No inbound management path to the build VM is required. See [Azure service tags](https://learn.microsoft.com/azure/virtual-network/service-tags-overview).
 - [ ] Confirm the deployment identity has the permissions for the selected resource-group path.
+- [ ] Prepare dedicated build VM administrator credentials, or an existing Key Vault containing
+  `VirtualMachineAdminUserName` and `VirtualMachineAdminPassword`. Enable template deployment
+  on the vault and grant the deployment identity `Microsoft.KeyVault/vaults/deploy/action`.
 - [ ] Review [Image hygiene](#image-hygiene), including MDE onboarding and encrypted OS disks, before using a captured image.
 
 ## Build with the portal form
@@ -29,6 +32,21 @@ If Template Specs are unavailable, copy a sample from `deployments/imageBuild/pa
 ## Common choices
 
 Custom images help standardize desktop environments, preinstall large software packages, apply Windows updates or security baselines, optimize the OS, and prepare builds for restricted networks. Preinstalled software can reduce repeated per-host setup and improve consistency.
+
+### Build VM credentials
+
+Under **Virtual Machine Properties > Administrator credentials**, choose **Manual Entry** or
+**Key Vault** for the build VM administrator.
+Both VMs use the selected credentials, and Sysprep uses the same account on the image VM.
+For automated builds, set `existingCredentialsKeyVaultResourceId`, or securely supply both
+`virtualMachineAdminUserName` and `virtualMachineAdminPassword`. The vault takes precedence;
+do not rotate its secrets during a build. Parameter-file deployments can omit both credentials
+to generate new values that are not stored for later retrieval. Do not store plaintext
+credentials in parameter files or source control.
+
+Use credentials dedicated to image building: the account may remain in the captured image.
+Review the image and credential lifecycle before distributing it. See the
+[credential reference](../deployments/imageBuild/README.md#build-vm-credentials).
 
 ### Image Management inputs
 

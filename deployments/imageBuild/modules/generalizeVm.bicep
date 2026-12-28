@@ -1,5 +1,7 @@
 @secure()
-param adminPw string
+param adminPassword string
+@secure()
+param adminUsername string
 param location string = resourceGroup().location
 param logBlobContainerUri string
 param orchestrationVmName string
@@ -33,7 +35,11 @@ resource sysprep 'Microsoft.Compute/virtualMachines/runCommands@2023-03-01' = {
     protectedParameters: [
       {
         name: 'AdminPassword'
-        value: adminPw
+        value: adminPassword
+      }
+      {
+        name: 'AdminUserName'
+        value: adminUsername
       }
     ]
     source: {
