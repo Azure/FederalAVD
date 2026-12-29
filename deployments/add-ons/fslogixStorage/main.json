@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "16629001691130618272"
+      "templateHash": "17976290994413510288"
     }
   },
   "definitions": {
@@ -3619,7 +3619,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "3548122311235102630"
+              "templateHash": "7792455482075035966"
             },
             "name": "Deployment helper orchestration",
             "description": "Deploys a temporary Windows helper and its required permissions."
@@ -3860,7 +3860,7 @@
             ],
             "roleAssignmentsHosts": "[if(parameters('manageHostResourcePermissions'), createArray(createObject('roleDefinitionId', variables('roleDefinitions').VirtualMachineContributor, 'depName', 'Hosts-VMCont', 'resourceGroup', parameters('resourceGroupHosts')), createObject('roleDefinitionId', variables('roleDefinitions').RoleBasedAccessControlAdministrator, 'depName', 'Hosts-RBACAdmin', 'resourceGroup', parameters('resourceGroupHosts'))), createArray())]",
             "roleAssignmentsManagementConfidentialVMDiskEncryption": "[if(and(parameters('confidentialVMOSDiskEncryption'), equals(parameters('keyManagementDisks'), 'CustomerManagedHSM')), createArray(createObject('roleDefinitionId', variables('roleDefinitions').KeyVaultCryptoOfficer, 'depName', 'Security-KVCryptoOff', 'resourceGroup', parameters('resourceGroupSecurity'))), createArray())]",
-            "roleAssignmentsManagementRBACAdmin": "[if(or(or(contains(parameters('keyManagementDisks'), 'CustomManaged'), contains(parameters('keyManagementStorageAccounts'), 'CustomerManaged')), not(empty(variables('roleAssignmentsManagementConfidentialVMDiskEncryption')))), createArray(createObject('roleDefinitionId', variables('roleDefinitions').RoleBasedAccessControlAdministrator, 'depName', 'Security-RBACAdmin', 'resourceGroup', parameters('resourceGroupSecurity'))), createArray())]",
+            "roleAssignmentsManagementRBACAdmin": "[if(not(empty(variables('roleAssignmentsManagementConfidentialVMDiskEncryption'))), createArray(createObject('roleDefinitionId', variables('roleDefinitions').RoleBasedAccessControlAdministrator, 'depName', 'Security-RBACAdmin', 'resourceGroup', parameters('resourceGroupSecurity'))), createArray())]",
             "roleAssignmentsManagement": "[union(variables('roleAssignmentsManagementConfidentialVMDiskEncryption'), variables('roleAssignmentsManagementRBACAdmin'))]",
             "roleAssignmentsStorage": "[if(and(parameters('fslogix'), or(contains(parameters('identitySolution'), 'DomainServices'), equals(parameters('identitySolution'), 'EntraKerberos-Hybrid'))), createArray(createObject('roleDefinitionId', variables('roleDefinitions').StorageAccountContributor, 'depName', 'Storage-StorageAcctCont', 'resourceGroup', parameters('resourceGroupStorage')), createObject('roleDefinitionId', variables('roleDefinitions').storageFileDataPrivilegedContributor, 'depName', 'Storage-StorageFileDataPrivCont', 'resourceGroup', parameters('resourceGroupStorage')), createObject('roleDefinitionId', variables('roleDefinitions').RoleBasedAccessControlAdministrator, 'depName', 'Storage-RBACAdmin', 'resourceGroup', parameters('resourceGroupStorage'))), if(parameters('fslogix'), createArray(createObject('roleDefinitionId', variables('roleDefinitions').storageFileDataPrivilegedContributor, 'depName', 'Storage-StorageFileDataPrivCont', 'resourceGroup', parameters('resourceGroupStorage')), createObject('roleDefinitionId', variables('roleDefinitions').RoleBasedAccessControlAdministrator, 'depName', 'Storage-RBACAdmin', 'resourceGroup', parameters('resourceGroupStorage'))), createArray()))]",
             "roleAssignments": "[union(variables('roleAssignmentsControlPlane'), variables('roleAssignmentsDeployment'), variables('roleAssignmentsHosts'), variables('roleAssignmentsManagement'), variables('roleAssignmentsStorage'))]"
