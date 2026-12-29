@@ -2,12 +2,13 @@
 
 > **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../../docs/features.md) | [Quick Start Guide](../../../docs/quick-start.md)
 
-Automated Azure Automation runbook that keeps an Azure Route Table current with the latest Microsoft 365 IP address ranges, ensuring M365-bound traffic stays on the Microsoft global backbone rather than traversing a force-tunnel to on-premises.
+An Azure Automation runbook that keeps selected Microsoft 365 routes current in an existing Azure route table.
+
+For usage and placement, see [Keep Microsoft 365 off the forced tunnel](../../../docs/m365-route-table-updater.md).
 
 ## Table of Contents
 
-- [The Problem This Solves](#the-problem-this-solves)
-- [How It Works](#how-it-works)
+- [At a glance](#at-a-glance)
 - [Prerequisites](#prerequisites)
 - [Deployment](#deployment)
 - [Redeployment](#redeployment)
@@ -17,39 +18,25 @@ Automated Azure Automation runbook that keeps an Azure Route Table current with 
 
 ---
 
-## The Problem This Solves
+## At a glance
 
-Many federal and enterprise organizations configure Azure virtual networks with a **default route (0.0.0.0/0) via a Network Virtual Appliance or on-premises gateway** — commonly called force tunneling. Every packet leaving an Azure VM is inspected or routed on-premises before reaching the internet, which satisfies security and audit requirements.
+This add-on refreshes Microsoft 365 routes in an Azure route table on a schedule.
 
-The problem is Microsoft 365. AVD session hosts communicate constantly with Exchange Online, SharePoint Online, Teams, OneDrive, and other M365 workloads. When that traffic is forced on-premises and back to the internet, it:
+It gives Microsoft 365 prefixes an Internet next hop; other traffic follows your existing routes.
 
-- **Exits and re-enters the Microsoft backbone** instead of staying on it end-to-end
-- **Adds latency** through the on-premises network path
-- **Saturates VPN/ExpressRoute bandwidth** with high-volume M365 data flows
-- **Breaks real-time workloads** (Teams audio/video) that are latency-sensitive
+Attach the table to a host pool subnet for direct egress, or to `AzureFirewallSubnet` to keep firewall inspection.
 
-The fix is to add specific host routes for M365 IP prefixes to the route table with a **Next Hop Type of Internet**. These more-specific routes override the default force-tunnel route and allow M365 traffic to leave Azure directly onto the Microsoft global backbone, where it stays for the entire journey to the Microsoft 365 service edge.
+![Two ways to use the M365 route table](../../../docs/images/m365-routes-two-patterns.png)
 
-The challenge is that **Microsoft publishes updated M365 IP ranges regularly** (typically every few weeks). Keeping those routes current manually is error-prone and operationally expensive.
+_Attach the managed route table to the host pool subnet (A) or to the Azure Firewall subnet (B)._
 
-This add-on automates the full lifecycle: download, reconcile, and apply on a schedule.
-
----
-
-## How It Works
-
-1. **Schedule triggers** the runbook at a configurable interval (default: every 8 hours).
-2. **Version check**: The runbook reads the current M365 endpoint version from the Microsoft 365 IP/URL web service. If the version matches the tag stored on the route table from the last successful run, no changes are needed and the runbook exits immediately.
-3. **Download**: If the version has changed, the runbook downloads the current full IP prefix list for the configured M365 endpoint instance (worldwide, GCC High, DoD, or China).
-4. **Reconcile**: The runbook compares the downloaded prefixes against the existing routes in the table whose names start with the instance-specific prefix (`M365-`, `M365-GCCH-`, `M365-DoD-`, or `M365-China-`). Routes for new prefixes are added; routes for removed prefixes are deleted. All other routes in the table are left untouched.
-5. **Apply**: A single HTTP PUT updates the route table with the reconciled route set.
-6. **Tag update**: The new M365 endpoint version is written back as a tag on the route table, establishing the baseline for the next run.
-
-Multiple instances can coexist in the same route table — each uses its own prefix namespace so their routes never conflict.
+The runbook preserves other routes, except a legacy non-M365 route whose CIDR conflicts with a desired M365 range.
 
 ---
 
 ## Prerequisites
+
+Decide where to attach the route table first (host pool subnet or Azure Firewall subnet). See [the guide](../../../docs/m365-route-table-updater.md#choose-where-to-attach-it).
 
 - An Azure Route Table in the same subscription as this deployment.
 - Permissions to deploy resources and create role assignments (Owner or User Access Administrator + Contributor on the target resource group and on the route table's resource group).
@@ -185,7 +172,7 @@ Role Assignment
 └── Automation Account MI → Network Contributor → Route Table Resource Group
 
 Route Table (existing, managed by this add-on)
-└── Routes: M365-* (added/removed by runbook; all other routes untouched)
++-- Routes: M365-* (added/removed by runbook; conflicting legacy CIDRs are also removed)
 ```
 
 **Security defaults:**
@@ -198,6 +185,10 @@ Route Table (existing, managed by this add-on)
 ---
 
 ## Troubleshooting
+
+### Route table PUT fails with a route-count error
+
+Azure limits the number of routes in a route table. The runbook does not check the limit before the PUT. See [Azure networking limits](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-subscription-service-limits#networking-limits); use a dedicated route table or contact the maintainer.
 
 ### Deployment fails with "A jobSchedule with same id already exists"
 

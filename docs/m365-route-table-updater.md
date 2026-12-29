@@ -1,96 +1,69 @@
 ﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
-# M365 Route Table Updater Add-On
+# Keep Microsoft 365 off the forced tunnel
 
-For complete deployment instructions, parameter reference, redeployment guidance, and troubleshooting, see the **[M365 Route Table Updater Add-On Documentation](../deployments/add-ons/updateRouteTableWithM365Routes/README.md)**.
+## What it does
 
-## Overview
+Many federal networks send all traffic on-premises with a default route (forced tunneling). That slows Microsoft 365 and Teams and uses VPN/ExpressRoute bandwidth. This add-on keeps a route table filled with Microsoft 365 address ranges pointing to the internet, so that traffic takes the direct path, and refreshes them on a schedule.
 
-The M365 Route Table Updater is an Azure Automation runbook that automatically keeps an Azure Route Table current with the latest Microsoft 365 IP address ranges. It is designed for environments that use force tunneling — where a default route sends all internet-bound traffic through an on-premises gateway or Network Virtual Appliance — and need to exempt Microsoft 365 traffic from that path.
+![Two ways to use the M365 route table](images/m365-routes-two-patterns.png)
 
-## The Problem
+_Attach the managed route table to the host pool subnet (A) or to the Azure Firewall subnet (B)._
 
-In many federal and enterprise Azure deployments, virtual networks are configured with a **forced tunnel default route (0.0.0.0/0)** pointing to an on-premises firewall or NVA. This is a common requirement for inspection, audit, and policy enforcement.
+The runbook preserves other routes, except a legacy non-M365 route whose CIDR conflicts with a desired M365 range.
 
-The problem for AVD environments is **Microsoft 365 traffic**. Session hosts communicate continuously with Exchange Online, SharePoint, Teams, and OneDrive. When that traffic is forced on-premises:
+## Choose where to attach it
 
-- It exits the Microsoft backbone and re-enters it at the service edge, adding round-trip latency.
-- It consumes VPN or ExpressRoute bandwidth with high-volume M365 data flows.
-- Real-time workloads like Teams audio and video degrade or break entirely.
+| | A. Host pool subnet | B. Azure Firewall subnet |
+| --- | --- | --- |
+| Path for M365 | Session host -> Microsoft 365 | Session host -> Azure Firewall -> Microsoft 365 |
+| Inspection and logging | M365 bypasses the firewall | Firewall inspects and logs M365 |
+| Latency | Lowest | One extra hop |
+| Needs | Route table on each session host subnet; its default route points to your firewall or on-prem | Firewall with the management network interface (forced tunneling mode); firewall rules that allow Microsoft 365, including Teams media (UDP) |
+| Good fit | Teams-heavy pools; security team accepts direct M365 egress | Security team requires all egress through the firewall |
 
-The solution is to add **more-specific host routes** for M365 IP prefixes with a Next Hop Type of Internet. These override the default forced-tunnel route and allow M365 traffic to leave Azure directly onto the Microsoft global backbone, where it stays for the entire journey to the service edge.
+### Pattern A: host pool subnet
 
-Microsoft publishes updated M365 IP ranges regularly. This add-on automates the download, reconciliation, and application of those routes on a configurable schedule.
+Use one route table per host pool subnet, or share one route table across several subnets. The table keeps your own routes, such as `0.0.0.0/0` to the firewall or gateway; the runbook adds only `M365-*` routes. A legacy non-M365 route is removed if its CIDR conflicts with a desired M365 route.
 
-## Key Features
+### Pattern B: Azure Firewall subnet
 
-- **Automated reconciliation**: Downloads current M365 IP ranges from the Microsoft 365 IP/URL web service and updates the route table. Routes prefixed with `M365-` (instance-specific) are fully managed; all other routes are untouched.
-- **Version-gated updates**: Compares the published M365 endpoint version against a tag on the route table. If unchanged, the runbook exits without modifying anything.
-- **Multi-instance support**: Supports all four M365 endpoint instances — worldwide, GCC High, DoD, and China. Multiple instances can coexist in the same route table using non-overlapping prefix namespaces.
-- **Zero credential storage**: Authenticates to Azure using the Automation Account's system-assigned managed identity with Network Contributor scoped to the route table's resource group only.
-- **Air-gapped support**: The runbook URI is configurable so the script can be hosted internally for Secret and Top Secret cloud deployments.
+Keep `0.0.0.0/0` on each session-host subnet pointed to the firewall's private IP. Attach the managed route table to `AzureFirewallSubnet`; keep its default route to on-premises (or use gateway route propagation) alongside the `M365-*` routes. Azure Firewall requires a management network interface for forced tunneling, and it SNATs this traffic to its public IP; see [Azure Firewall forced tunneling](https://learn.microsoft.com/azure/firewall/forced-tunneling) for the management NIC and split-tunneling setup.
 
-## Architecture
+## Which Microsoft 365 list to choose
 
-An Azure Automation Account is deployed with a PowerShell 7.2 runbook and a recurring schedule. The Automation Account uses a system-assigned managed identity that is granted Network Contributor on the route table's resource group. Three Automation Variables hold the runbook's configuration (route table resource ID, M365 instance, and ARM endpoint URI).
+- `worldwide` covers Commercial and GCC.
+- `usgovgcchigh` covers GCC High.
+- `usgovdod` covers DoD.
 
-## Prerequisites
+Two instances can share one route table. Their route-name prefixes and version tags do not collide.
 
-- An existing Azure Route Table used by the AVD subnet
-- Resource group where the Automation Account will be deployed
-- Permission to deploy resources and assign RBAC roles (Network Contributor) at resource group scope
+## What gets added
 
-## Deployment
+The runbook adds every Microsoft 365 endpoint range that has IP addresses, across Optimize, Allow, and Default categories. It includes IPv4 and IPv6 and skips duplicate CIDRs. Microsoft's guidance focuses direct connectivity on Optimize; this add-on routes all published ranges. See [Microsoft 365 network connectivity principles](https://learn.microsoft.com/microsoft-365/enterprise/microsoft-365-network-connectivity-principles) and the [Microsoft 365 IP/URL web service](https://learn.microsoft.com/microsoft-365/enterprise/microsoft-365-ip-web-service).
 
-### Template Spec Portal Form (First Deployment)
+## Plan for
 
-```powershell
-.\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName '<operations-resource-group>' `
-  -Location 'eastus2' `
-  -createSharedServices $false `
-  -createNetwork $false `
-  -createImageManagement $false `
-  -createCustomImage $false `
-  -createHostPool $false `
-  -createAutomatedHostPool $false `
-  -CreateAddOns $true
-```
+- Azure limits the number of routes per route table. The runbook does not check this limit; see [Azure networking limits](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-subscription-service-limits#networking-limits).
+- Treat the `M365-*` route-name prefixes as reserved for this runbook.
+- The runbook normally preserves non-M365 routes. It removes a legacy non-M365 route when its CIDR matches a desired M365 route, because Azure rejects duplicate prefixes.
+- Routes change when Microsoft publishes a new endpoint version. Before go-live, inspect a session host NIC's effective routes and confirm the M365 prefixes use next hop **Internet**.
 
-In the Azure portal, open **Template Specs**, select **M365 Route Table Updater**, and choose
-**Deploy**. On **Review + create**, select **Create**. After the deployment is submitted, select
-**Download template and parameters** and retain the working parameter file for subsequent
-PowerShell or CI/CD deployments.
+## How it works
 
-### Blue Button (Azure Commercial / Government Alternative)
+1. A schedule starts the runbook at the configured interval.
+2. The runbook checks the selected Microsoft 365 endpoint version against its per-instance route-table tag. If the version is unchanged, it exits.
+3. It downloads the selected endpoint list from Microsoft's IP/URL web service.
+4. It builds routes from endpoint entries with IP addresses and skips duplicate CIDRs.
+5. It replaces that instance's managed routes in one route-table update, while preserving other routes except conflicting legacy CIDRs.
+6. It stores the endpoint version in a per-instance tag.
 
-[![Deploy to Azure](images/deploytoazurebutton.png)](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FupdateRouteTableWithM365Routes%2Fmain.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FupdateRouteTableWithM365Routes%2FuiFormDefinition.json) [![Deploy to Azure Gov](images/deploytoazuregovbutton.png)](https://portal.azure.us/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FupdateRouteTableWithM365Routes%2Fmain.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FupdateRouteTableWithM365Routes%2FuiFormDefinition.json)
+## Security defaults
 
-### PowerShell (Subsequent Deployments)
+- The Automation Account has `publicNetworkAccess: false` and `disableLocalAuth: true`.
+- A system-assigned managed identity authenticates to Azure; no credentials are stored.
+- The identity receives Network Contributor on the route table's resource group.
 
-```powershell
-New-AzResourceGroupDeployment `
-  -ResourceGroupName '<network-resource-group>' `
-  -TemplateFile '.\deployments\add-ons\updateRouteTableWithM365Routes\main.json' `
-  -routeTableResourceId '<route-table-resource-id>' `
-  -m365Instance 'Worldwide'
-```
+## Deploy the add-on
 
-## Zero Trust Alignment
-
-| Control | Implementation |
-| --- | --- |
-| No public inbound access | `publicNetworkAccess: false` on the Automation Account |
-| No stored credentials | System-assigned managed identity; `disableLocalAuth: true` |
-| Least-privilege RBAC | Network Contributor scoped to the route table's resource group only |
-| Diagnostic logging | Automation Account job logs → Log Analytics workspace |
-
-> **No Private Link or Hybrid Worker required for this runbook.** It calls Azure Resource Manager to update route entries and the Microsoft 365 endpoints API over public HTTPS, using its managed identity for Azure. Blocking inbound public access does not restrict those outbound paths or establish complete boundary/audit requirements; assess egress and logging against the selected baseline. See [add-ons.md — Zero Trust Alignment](add-ons.md#zero-trust-alignment) for implementation context.
-
-## Redeployment
-
-Normal incremental redeployments work correctly — ARM handles the job schedule idempotently when the automation account already exists. Leave `createJobSchedule = true` for all standard deployments.
-
-Set `createJobSchedule = false` **only** if you receive a `Conflict / A jobSchedule with same id already exists` error. This error occurs specifically when the automation account was previously **deleted from ARM** and is being recreated with the same name. Azure Automation's backend cache persists through ARM deletion and is restored the moment an account with the same name is created again, causing the create call to conflict.
-
-For full details see the [add-on README](../deployments/add-ons/updateRouteTableWithM365Routes/README.md#redeployment).
+See the [M365 Route Table Updater deployment reference](../deployments/add-ons/updateRouteTableWithM365Routes/README.md).

@@ -17,7 +17,7 @@ For the overall routine, start with [Run FederalAVD after day 1](operations.md);
 | [**FSLogix Profile Management**](../deployments/add-ons/fslogixProfileManagement/readme.md) | Schedules cleanup of expired FSLogix profiles in Azure Files | After validating cleanup against disposable shares and maintaining profile backups |
 | [**Session Host Replacer**](session-host-replacer.md) | Automatically drains and replaces session hosts when a new gallery image version is published | Standard-management host pools using custom images with recurring image builds; not automated host pools |
 | [**Storage Quota Manager**](storage-quota-manager.md) | Automatically expands Azure Files Premium share quotas before they fill up | Environments using Azure Files for FSLogix profile containers |
-| [**M365 Route Table Updater**](m365-route-table-updater.md) | Keeps an Azure Route Table current with the latest Microsoft 365 IP ranges | Force-tunneled environments where M365 traffic must bypass the NVA |
+| [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater.md) | Keeps Microsoft 365 route prefixes current | Force-tunneled networks; choose direct egress or Azure Firewall inspection |
 | [**Deploy Additional Session Hosts**](../deployments/add-ons/sessionHosts/README.md) | Deploys additional VMs into an existing host pool without modifying host pool infrastructure | Scaling up capacity in an existing host pool |
 | [**Session Host Policy**](../deployments/add-ons/sessionHostPolicy/README.md) | Applies shared application, monitoring, attestation, disk isolation, host encryption, DES, Availability Set, Accelerated Networking, and OS disk sizing policies | Standard or externally managed session hosts in a dedicated VM resource group |
 | [**Run Commands on VMs**](../deployments/add-ons/runCommandsOnVms/README.md) | Executes one or more scripts on selected VMs in a resource group via ARM Run Commands | Ad-hoc patching, configuration, or diagnostics on session hosts |
@@ -126,7 +126,7 @@ their VM lifecycle. See [Choose a Host Pool Management Approach](hostpool-manage
 
 ### Deploy when force-tunneling internet traffic
 
-- **M365 Route Table Updater** — Microsoft 365 IP ranges change frequently. Without automation, routes go stale and M365 traffic begins traversing the on-premises path, degrading Teams/OneDrive performance.
+- [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater.md) - Refreshes Microsoft 365 routes and helps you choose where to attach the route table.
 
 ---
 
