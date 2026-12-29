@@ -3,6 +3,32 @@
 
 # Automated host pools
 
+An automated Azure Virtual Desktop (AVD) host pool uses Session Host Configuration to manage its
+session-host VMs. This deployment creates the pooled host pool and supporting resources; it deploys
+FSLogix storage by default.
+
+Use an automated host pool when you want:
+
+- AVD to replace session hosts when you update their image or configuration.
+- Supported session-host settings applied through Azure Policy.
+- Optional autoscaling that can create and remove session hosts.
+- Session-host credentials read from Key Vault secrets instead of passed to each host.
+
+Choose the host pool type that fits your needs:
+
+| Need | Choose |
+| --- | --- |
+| Azure Government, Azure Government Secret, or Azure Government Top Secret | [Standard host pool](../host-pools/README.md) |
+| Entra ID–joined session hosts with the `EntraId` identity solution | [Standard host pool](../host-pools/README.md) |
+| Replace hosts from a new image without manual redeployment | Automated host pool |
+| Personal host pool | [Standard host pool](../host-pools/README.md) |
+
+> [!IMPORTANT]
+> Automated host pools are supported only in Azure Commercial.
+
+**Next steps:** See the [planning and deployment pages](#pages), [prerequisites](plan.md#prerequisites),
+and [Automated Host Pool Template Reference](../../../deployments/automatedHostPools/README.md).
+
 FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
 `EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
 not OSS. Entra Domain Services OSS is eligible in the forms and backend but is untested in a live deployment.
