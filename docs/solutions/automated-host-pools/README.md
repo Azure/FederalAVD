@@ -20,14 +20,16 @@ Choose the host pool type that fits your needs:
 | --- | --- |
 | Azure Government, Azure Government Secret, or Azure Government Top Secret | [Standard host pool](../host-pools/README.md) |
 | Entra ID–joined session hosts with the `EntraId` identity solution | [Standard host pool](../host-pools/README.md) |
-| Replace hosts from a new image without manual redeployment | Automated host pool |
+| AVD creates, updates, and replaces the session-host VMs for you | Automated host pool |
+| You keep managing the session-host VMs, with image-based replacement through Session Host Replacer | [Standard host pool](../host-pools/README.md) |
 | Personal host pool | [Standard host pool](../host-pools/README.md) |
 
 > [!IMPORTANT]
 > Automated host pools are supported only in Azure Commercial.
 
-**Next steps:** See the [planning and deployment pages](#pages), [prerequisites](plan.md#prerequisites),
-and [Automated Host Pool Template Reference](../../../deployments/automatedHostPools/README.md).
+**Next steps:** Compare options in the [host pool management decision guide](../../plan/host-pool-types.md),
+then see the [planning and deployment pages](#pages), [prerequisites](plan.md#prerequisites), and
+[Automated Host Pool Template Reference](../../../deployments/automatedHostPools/README.md).
 
 FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
 `EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
