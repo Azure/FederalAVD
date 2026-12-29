@@ -5,7 +5,7 @@ BeforeAll {
 
 Describe 'Session Host Replacer documentation contracts' {
     It 'uses native invocation outcomes for idle-aware timer alert examples' {
-        $guide = Get-Content (Join-Path $repoRoot 'docs\add-ons\session-host-replacer\monitor.md') -Raw
+        $guide = Get-Content (Join-Path $repoRoot 'docs\add-ons\session-host-replacer\alerts.md') -Raw
         $timerSections = [regex]::Match($guide, '(?s)## 2\. Timer Failures(.*?)## Avoid Alerting').Groups[1].Value
         $timerSections | Should -Match 'requests'
         $timerSections | Should -Match 'session-host-replacer-worker'

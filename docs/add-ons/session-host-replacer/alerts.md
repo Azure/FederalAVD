@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
-[Overview](README.md) · [Plan](plan.md) · **Deploy** · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · **Alerts** · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
 
 # Alert on Session Host Replacer
 
@@ -14,7 +14,7 @@ reconciliation telemetry has disappeared.
 domain-join and initialization failure events using an existing Action Group. Deploy it explicitly
 as described below. The remaining rules in this guide are recommendations/example queries.
 The legacy standalone alert pack does not implement this design; see
-[Current coverage limitations](monitor.md#current-coverage-limitations).
+[Current coverage limitations](alerts.md#current-coverage-limitations).
 
 ## Deploy the First-Failure Notification
 

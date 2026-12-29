@@ -1,9 +1,7 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
-**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
+**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Alerts](alerts.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
 
 # Session Host Replacer
-
-## Session Host Replacer Add-On
 
 **The Session Host Replacer (SHR) automates moving an Azure Virtual Desktop host pool onto a newer
 desktop image.** After you build and test an image - for example, with monthly Windows and
@@ -65,7 +63,8 @@ DeleteFirst keeps a minimum number of healthy hosts online:
 | Rollback | Optional retention of deallocated old hosts | No shutdown-retention rollback |
 | Best fit | Availability-first deployments with spare capacity | Constrained resources or exact-name replacement |
 
-Normal replacement drains hosts, notifies users, and observes minimum-drain and session-grace settings. **A grace
+Neither mode guarantees uninterrupted sessions. Normal replacement drains hosts, notifies users,
+and observes minimum-drain and session-grace settings. **A grace
 period is not indefinite protection:** an old host can be removed after it expires even if sessions
 remain. Choose those settings as an explicit user-impact decision.
 
@@ -139,8 +138,8 @@ supplies timer health. Use the **Cycle ID** to follow work across timers and the
 and [trace a replacement](monitor.md#trace-one-replacement-cycle).
 
 The main deployment does not create alerts. Deploy the optional
-[first-failure notification](monitor.md#deploy-the-first-failure-notification) separately; the
-other [suggested alerts](monitor.md#alerts) require operator-created rules.
+[first-failure notification](alerts.md#deploy-the-first-failure-notification) separately; the
+other [suggested alerts](alerts.md#alerts) require operator-created rules.
 
 ## How Execution Is Coordinated
 
@@ -176,7 +175,7 @@ invocations and restarts. It is not an Azure Durable Functions orchestration or 
   restores retained capacity and pins the pool to the restored image; unsafe unfinished work can
   require restore-only operation with SHR left stopped.
 - **Upgrade:** deploy the complete supported template/code release using the
-  [upgrade procedure](deploy.md#upgrading-an-existing-deployment).
+  [upgrade procedure](upgrade.md#upgrading-an-existing-deployment).
   Do not upload one module or ZIP the source folder as a substitute for the deployed app layout.
 
 ## Deployment and Detailed References
@@ -187,14 +186,17 @@ pilot rollout in each target cloud; offline checks do not establish deployment s
 
 | Need | Reference |
 | --- | --- |
-| Prerequisites, deployment and parameter reference | [Add-on README](plan.md#before-you-deploy) |
+| Prerequisites, deployment and parameter reference | [Plan](plan.md#before-you-deploy) |
 | Detailed sequencing, readiness and safety invariants | [Canonical replacement flow](how-it-works.md) |
-| Upgrades and historical resource cleanup | [Deployment update guide](deploy.md) |
+| Upgrades and historical resource cleanup | [Deploy](deploy.md) |
 | Telemetry collection and diagnostic queries | [Logging guide](monitor.md) |
 | Pilot approval and production image promotion | [Monthly Image Operations](../../monthly-image-operations.md) |
 
 Optional features include private network access, customer-managed keys for Function App storage,
 workspace-based monitoring and a workbook. Workbook deployment requires a Log Analytics workspace.
+
+## License
+
 See the repository root [LICENSE](../../../LICENSE).
 
 **Next:** [Plan](plan.md).

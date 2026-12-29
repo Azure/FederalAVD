@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
-[Overview](README.md) · [Plan](plan.md) · **Deploy** · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
+[Overview](README.md) · [Plan](plan.md) · **Deploy** · [Operate](operate.md) · [Monitor](monitor.md) · [Alerts](alerts.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
 
 # Deploy Session Host Replacer
 
@@ -32,7 +32,7 @@ New-AzResourceGroupDeployment `
     -TemplateParameterFile '<exported-parameters.json>'
 ```
 
-Review [redeployment and upgrade guidance](deploy.md#upgrading-an-existing-deployment) before changing code, bindings, or parameter contracts.
+Review [redeployment and upgrade guidance](upgrade.md#upgrading-an-existing-deployment) before changing code, bindings, or parameter contracts.
 
 ### Deploy to Azure buttons
 
@@ -254,10 +254,10 @@ Use the complete SHR Bicep or published Template Spec release. A single-file Por
 cannot safely upgrade the function bindings, shared code and settings together.
 
 Preserve deployment-specific parameters, including `initiationEnabled` and `continuationTimeoutHours`.
-Follow [verification](deploy.md#verify-deployment) before enabling production initiation.
+Follow [verification](validate.md#verify-deployment) before enabling production initiation.
 
 For first-observed deployment/domain-join failure notifications, separately deploy the
-[first-failure alert](monitor.md#deploy-the-first-failure-notification) using an approved
+[first-failure alert](alerts.md#deploy-the-first-failure-notification) using an approved
 existing Action Group. Upgrading SHR adds diagnostic/credential retry guards, not recipients.
 Test the alert route and the new `-AcknowledgeCredentialFix` recovery path in the isolated pilot.
 
@@ -383,7 +383,7 @@ To validate a deployment, see [Validate](validate.md).
 
 ## For Complete Documentation
 
-- [Configuration and troubleshooting](README.md)
+- [Overview](README.md)
 - [Lifecycle and coordination](how-it-works.md)
 - [Air-gapped platform prerequisites](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)
 

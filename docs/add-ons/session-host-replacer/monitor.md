@@ -1,9 +1,7 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · **Monitor** · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · **Monitor** · [Alerts](alerts.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
 
 # Monitor Session Host Replacer
-
-## Logs
 
 Use the [design overview](README.md#what-operators-see) for the monitoring
 model and [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle) for workbook navigation.
@@ -19,7 +17,7 @@ The optional workbook queries only the selected workload workspace's `AppTraces`
 It does not query the components' resource-scoped views, which can include additional
 copies exported to other workspaces by policy. Application Insights integration and central
 diagnostic exports remain unchanged. Workspace read access is required; access to a component
-alone is not a substitute. See the [workbook test procedure](monitor.md#test-the-workspace-scoped-workbook).
+alone is not a substitute. See the [workbook test procedure](validate.md#test-the-workspace-scoped-workbook).
 
 ```text
 Both timers + shared lifecycle engine
@@ -102,7 +100,7 @@ These fields also accompany subsequent cycle snapshots.
 Raw provider evidence is not emitted. The ordinary `DEPLOYMENT_FAILURE` warning remains visible
 in normal workbook logs; raw structured records are in technical/native invocation views.
 See [credential handling](troubleshoot.md#domain-join-credential-failure) and the
-[deployable first-failure alert](monitor.md#deploy-the-first-failure-notification).
+[deployable first-failure alert](alerts.md#deploy-the-first-failure-notification).
 Supplemental extension status text remains bounded/private in
 `State.DeploymentFailure.InstanceViewDiagnostics`; it is not raw guest log ingestion.
 The [explicit guest collector](troubleshoot.md#collect-guest-logs-when-deployment-errors-are-generic)
@@ -187,7 +185,7 @@ describe completed invocations, not a live-running
 invocation. Host-pool filtering maps the app/resource identity to SHR trace messages in the
 selected time range. If that mapping is absent, use **All Host Pools** to see native timer rows
 by Function App. Keep `Host.Results` at Information and validate these fields, mappings and
-queries in the [live pilot](#validate-before-relying-on-these-suggestions).
+queries in the [live pilot](alerts.md#validate-before-relying-on-these-suggestions).
 
 ## Workbook and dashboard
 
@@ -369,7 +367,7 @@ These queries report ingested evidence, not live state. Select a time range cove
 the operation's start and latest observation. See
 [suggested alerts](monitor.md) for structured cycle/timer queries and response guidance.
 They are documentation examples, not deployed rules; the
-[legacy pack](monitor.md#current-coverage-limitations) does not implement them.
+[legacy pack](alerts.md#current-coverage-limitations) does not implement them.
 
 Graph failure diagnostics support both PowerShell 7 HTTP response bodies and legacy response
 streams. If those details cannot be read or emitted, a Trace diagnostic records that limitation;
@@ -409,4 +407,4 @@ For alert guidance, see [Alerts](alerts.md).
 - [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle)
 - [Create Azure Monitor log search alert rules](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-create-log-alert-rule)
 
-**Next:** [Troubleshoot](troubleshoot.md).
+**Next:** [Alerts](alerts.md).

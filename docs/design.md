@@ -857,7 +857,7 @@ explicit technical views retain the raw records. Cycle views resolve native invo
 from structured records with a small fallback for historical prefixes, always scoped by component.
 See the [logging contract](add-ons/session-host-replacer/monitor.md#cycle-correlation)
 for collection limits and correlation behavior.
-See the [workbook-only test procedure](add-ons/session-host-replacer/monitor.md#test-the-workspace-scoped-workbook)
+See the [workbook-only test procedure](add-ons/session-host-replacer/validate.md#test-the-workspace-scoped-workbook)
 for deployment and live Azure Government checks.
 
 Session Host Replacer uses one mandatory two-timer design in the same Function App: the configurable
@@ -926,7 +926,7 @@ checked migration of its saved link and fingerprint, not permission to rebase im
 cleanup or identity configuration during an operation.
 Timer triggers are native to Functions; SHR needs no queue binding, extension bundle or prebuilt
 extension package. Blob host storage, Table state, managed identity and private connectivity remain
-required. The [upgrade procedure](add-ons/session-host-replacer/deploy.md#upgrading-an-existing-deployment)
+required. The [upgrade procedure](add-ons/session-host-replacer/upgrade.md#upgrading-an-existing-deployment)
 reuses the existing worker function name and durable state without resetting active operations.
 Incremental deployments can leave historical queue resources; cleanup is explicit and separate.
 Enclave runtime support must still be verified.
