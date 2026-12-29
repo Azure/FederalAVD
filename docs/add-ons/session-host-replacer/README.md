@@ -263,4 +263,4 @@ See [the capacity trade-off](README.md#choose-the-capacity-trade-off) for the fu
 
 See the repository root [LICENSE](../../../LICENSE).
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Plan](plan.md).

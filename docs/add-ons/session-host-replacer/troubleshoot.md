@@ -117,7 +117,7 @@ Update-AzTag -ResourceId $vm.Id -Operation Merge -Tag @{
 }
 ```
 
-For detailed symptoms and prerequisites, see this guide's [supported actions](operate.md#3-use-the-supported-action),
+For detailed symptoms and prerequisites, see this guide's [supported actions](operate.md#use-the-supported-action),
 [Graph permissions](deploy.md#grant-graph-api-permissions-to-managed-identity) and
 [timer schedules](deploy.md#timer-schedule-guidance).
 
@@ -387,4 +387,4 @@ The message strings above are present in the current function code. A matching t
 diagnostic evidence, not proof that a replacement completed or that an external resource is safe
 to delete. Use the operator guide and canonical flow for next steps.
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Reference](reference.md).

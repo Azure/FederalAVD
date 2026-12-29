@@ -613,4 +613,4 @@ pilot, including each intended target cloud:
 - [Lifecycle and coordination](how-it-works.md)
 - [Air-gapped platform prerequisites](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Operate](operate.md).

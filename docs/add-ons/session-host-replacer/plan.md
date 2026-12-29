@@ -234,4 +234,4 @@ The Template Spec is optional for CLI deployments but recommended for first depl
 the guided form. Application Insights is enabled when a Log Analytics workspace is supplied;
 runtime Storage is created by the deployment for Function App use.
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Deploy](deploy.md).

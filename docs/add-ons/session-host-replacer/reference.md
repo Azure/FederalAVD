@@ -264,4 +264,4 @@ maxDeploymentBatchSize: 10
 replaceSessionHostOnNewImageVersionDelayDays: 0
 ```
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [How it works](how-it-works.md).

@@ -3,7 +3,7 @@
 
 # Monitor Session Host Replacer
 
-## Session Host Replacer - Logging Guide
+## Logs
 
 Use the [design overview](README.md#what-operators-see) for the monitoring
 model and [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle) for workbook navigation.
@@ -448,7 +448,7 @@ cloud. Old logs are not backfilled into the structured schema.
 References: [PowerShell logging in Azure Functions](https://learn.microsoft.com/azure/azure-functions/functions-reference-powershell#logging),
 [Functions monitoring configuration](https://learn.microsoft.com/azure/azure-functions/configure-monitoring#configure-log-levels).
 
-## Session Host Replacer - Suggested Alerts
+## Alerts
 
 The workbook helps an operator investigate replacement activity. Alerts should tell that
 operator when attention is needed: replacement has stopped, a timer is failing, or expected
@@ -774,4 +774,4 @@ the new runtime deployment-failure events; the main deployment/UI still does not
 - [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle)
 - [Create Azure Monitor log search alert rules](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-create-log-alert-rule)
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Troubleshoot](troubleshoot.md).
