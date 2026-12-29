@@ -64,54 +64,6 @@ deployment with the complete form and production parameters.
 > to the same workspace serially. Registration is a read-modify-write update of the workspace
 > application-group reference list, so concurrent deployments can overwrite one another.
 
-## FSLogix SKU availability in the Portal
-
-Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
-checks for newly deployed FSLogix storage. The checks use the session-host subscription and region,
-not the AVD control-plane region. Available SKUs must match the account kind, tier, billing model,
-and redundancy. Location restrictions covering the host region, or restrictions without location
-values, block the SKU. Office checks resolve inherited Profile tier, billing, and redundancy first.
-
-Redundancy selectors show only available choices. Zonal hosts default to ZRS when available;
-otherwise an available SKU is selected. Invalid Office inheritance requires an explicit choice.
-Loading, empty, or failed inventory cannot silently switch billing to Legacy; required selectors
-and existing quota-field validation block submission.
-
-Existing storage and Azure NetApp Files bypass these Azure Files SKU checks. Personal host pools,
-available only in the standard solution, also bypass these checks.
-
-This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
-deployments must verify availability separately.
-
-See also: [Automated host-pool SKU availability](../automatedHostPools/README.md#fslogix-sku-availability-in-the-portal).
-
-## Desktop and application-group friendly names
-
-When `desktopFriendlyName` is supplied, the standard deployment uses it for both
-the desktop application group's friendly name and the published `SessionDesktop`
-friendly name, matching the automated host-pool behavior. This does not change
-the application group's Azure resource name or ID. An empty value leaves the
-application-group friendly name unset and skips the desktop-name update.
-
-## Deployment VM domain join
-
-When a temporary helper is required, **Operations and Monitoring > Deployment Virtual Machine**
-offers **Domain join deployment VM** immediately after the size selector. It is unchecked by
-default and appears only for AD DS and Microsoft Entra Domain Services when domain join is optional.
-When deploying Azure NetApp Files storage, the form hides the checkbox and submits `true` because
-the helper must domain join. The equivalent parameter,
-`domainJoinDeploymentVirtualMachine`, defaults to `false`; it does not create an otherwise
-unnecessary helper. An explicit opt-in requires a helper, domain name, and the existing manual
-domain credentials or credentials Key Vault. No new credential fields or secret names are used.
-The helper uses the same local administrator username and password as the
-session hosts, from the selected manual inputs or credentials Key Vault.
-
-The helper reuses `vmOUPath`. Azure NetApp Files retains its existing automatic helper domain join
-for parameter-file deployments as well. Ensure domain-controller connectivity and DNS resolution,
-and verify the OU's policies are compatible with the temporary Windows Server helper and its
-Run Commands. Azure cleanup does not delete the AD computer account; include it in the approved
-directory cleanup process.
-
 ## Purpose
 
 Deploy production-ready AVD environments with:

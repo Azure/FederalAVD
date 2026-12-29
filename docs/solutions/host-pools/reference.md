@@ -102,6 +102,14 @@ For later host pools, retain the deployment outputs `workspaceResourceId`,
 Conditional outputs can be empty. For a pooled existing vault, select its policy name in the form
 or set `existingFilesBackupPolicyName` in the parameter file.
 
+## Desktop and application-group friendly names
+
+When `desktopFriendlyName` is supplied, the standard deployment uses it for both
+the desktop application group's friendly name and the published `SessionDesktop`
+friendly name, matching the automated host-pool behavior. This does not change
+the application group's Azure resource name or ID. An empty value leaves the
+application-group friendly name unset and skips the desktop-name update.
+
 ## Backup
 
 Choose backup according to the host-pool type and your recovery objectives. Personal-host backups

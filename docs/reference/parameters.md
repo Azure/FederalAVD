@@ -64,7 +64,7 @@ Standard and automated host pools and the FSLogix Storage add-on accept
 joins an otherwise-required temporary helper using existing domain information and credentials.
 Host pools reuse the session-host OU; the add-on uses its deployment VM OU override or storage OU.
 The add-on cannot join externally managed helpers. Azure NetApp Files retains its automatic helper
-domain join. See the [standard host-pool guidance](../../deployments/hostpools/README.md#deployment-vm-domain-join)
+domain join. See the [standard host-pool guidance](../solutions/host-pools/plan.md#deployment-vm-domain-join)
 and [FSLogix Storage guidance](../../deployments/add-ons/fslogixStorage/README.md#deployment).
 
 The [FSLogix Storage backup contract](../../deployments/add-ons/fslogixStorage/README.md#azure-files-snapshot-backup)
