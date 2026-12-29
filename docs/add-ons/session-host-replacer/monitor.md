@@ -447,6 +447,7 @@ cloud. Old logs are not backfilled into the structured schema.
 
 References: [PowerShell logging in Azure Functions](https://learn.microsoft.com/azure/azure-functions/functions-reference-powershell#logging),
 [Functions monitoring configuration](https://learn.microsoft.com/azure/azure-functions/configure-monitoring#configure-log-levels).
+
 ## Session Host Replacer - Suggested Alerts
 
 The workbook helps an operator investigate replacement activity. Alerts should tell that

@@ -3,7 +3,6 @@
 
 # Session Host Replacer
 
-
 ## Session Host Replacer Add-On
 
 **The Session Host Replacer (SHR) automates moving an Azure Virtual Desktop host pool onto a newer
@@ -228,6 +227,7 @@ offline source checks do not prove a successful rollout.
 | Pilot approval and production image promotion | [Monthly Image Operations](../../monthly-image-operations.md) |
 
 The canonical flow owns detailed lifecycle behavior; this page is the design overview.
+
 ## AVD Session Host Replacer
 
 > **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../features.md) | [Quick Start Guide](../../quick-start.md)

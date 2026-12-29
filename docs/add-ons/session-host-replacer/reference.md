@@ -3,7 +3,6 @@
 
 # Session Host Replacer configuration reference
 
-
 ## Session Host Replacer configuration reference
 
 This reference describes Session Host Replacer settings, defaults, tags, and supported operating choices. Use it with the [deployment guide](deploy.md) and [canonical replacement flow](how-it-works.md); settings do not bypass the flow's safety checks.

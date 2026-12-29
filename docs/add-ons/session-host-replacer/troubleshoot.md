@@ -332,6 +332,7 @@ phase/reason, native invocation ID, exact deployment link/error code, last progr
 and changes already attempted. Share only approved, redacted error excerpts. Do not attach full
 app settings, Table state, deployment bodies, tokens or recovery backups. If evidence is
 insufficient or resource identity is ambiguous, preserve state and escalate rather than guessing.
+
 ## Troubleshooting searches
 
 Run these queries in the affected SHR Application Insights resource and time range. Current
@@ -385,6 +386,5 @@ traces
 The message strings above are present in the current function code. A matching trace is
 diagnostic evidence, not proof that a replacement completed or that an external resource is safe
 to delete. Use the operator guide and canonical flow for next steps.
-
 
 **Next:** [Documentation library](../../README.md).

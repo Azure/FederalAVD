@@ -92,7 +92,8 @@ function Get-DocsChangePlan {
                 elseif ($diffLine -match '^--- |^\+\+\+ ') { continue }
                 elseif ($diffLine -match '^[-+]') {
                     $isAdded = $diffLine[0] -eq '+'
-                    $number = if ($isAdded) { $newLine++ } else { $oldLine++ }
+                    if ($isAdded) { $number = $newLine; $newLine++ }
+                    else { $number = $oldLine; $oldLine++ }
                     $lineNumbers.Add("$(if ($isAdded) { '+' } else { '-' })$number")
                     if ($diffLine -notmatch '\.md') { $valid = $false }
                 }

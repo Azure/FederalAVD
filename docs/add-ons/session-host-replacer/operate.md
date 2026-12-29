@@ -51,7 +51,6 @@ Required permissions are `Microsoft.Web/sites/read` and
 cancel external ARM work or stop autoscale. For recovery actions, use the
 [operator guide](troubleshoot.md#recover-after-fixing-the-original-cause).
 
-
 ## SHR Operator Quick Guide
 
 Use this runbook when replacements appear stuck, an invocation fails, or you need to change the
@@ -232,6 +231,5 @@ needed. The `ShutdownRetentionRollback` app setting retains recovery history; `F
 means the image reference is no longer pinned. `-StopFunctionApp` remains accepted for
 compatibility, but stopping/restarting is automatic in the guided workflow. `-PassThru` returns
 one operation summary with `RestoredHosts`, `DrainedHosts`, `Image`, and `FunctionAppState`.
-
 
 **Next:** [Documentation library](../../README.md).

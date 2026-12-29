@@ -3,7 +3,6 @@
 
 # How Session Host Replacer works
 
-
 ## Canonical Session Host Replacer Flow
 
 These diagrams describe one lifecycle-engine invocation. The initiation timer authorizes deployment

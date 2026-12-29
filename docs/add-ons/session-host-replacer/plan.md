@@ -14,7 +14,6 @@
 - **Template Spec:** use the guided Template Spec form for the first deployment. Keep its exported parameter file for repeat deployments.
 - **Monitoring (optional):** a workbook requires `logAnalyticsWorkspaceResourceId`; `deployWorkbook` defaults to `true`, but no workbook is deployed without a workspace ID.
 
-
 ## Session Host Replacer networking guide
 
 This guide describes the network paths needed by Session Host Replacer (SHR) and by its operators. Use it to plan access before deployment; it does not configure or validate customer DNS, routes, firewalls, or network security groups.
@@ -87,6 +86,7 @@ authorized.
 4. Validate the chosen path in an isolated deployment in every target cloud. A template build or offline check does not prove DNS, route, firewall, identity, or runtime connectivity.
 
 For Azure Government Secret and Top Secret, follow the authorized cloud's internal endpoint and network guidance. This public repository does not infer or publish restricted endpoint values. See [Session Host Replacer in air-gapped clouds](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds).
+
 ## Scope
 
 SHR has one execution model, regardless of SideBySide or DeleteFirst replacement mode:
@@ -233,6 +233,5 @@ PowerShell reference](https://learn.microsoft.com/azure/azure-functions/function
 The Template Spec is optional for CLI deployments but recommended for first deployments using
 the guided form. Application Insights is enabled when a Log Analytics workspace is supplied;
 runtime Storage is created by the deployment for Function App use.
-
 
 **Next:** [Documentation library](../../README.md).
