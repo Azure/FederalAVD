@@ -38,7 +38,7 @@ Describe 'Docs check selection' {
     }
 
     It 'allows a UI form tooltip edit and selects UI form tests and JSON validation' {
-        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example/uiFormDefinition.json") -BaseTests @() -Grep { param($path) } -Diff { throw 'Form edits must not be restricted to references' }
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example/uiFormDefinition.json") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -1 +1 @@', '-    "toolTip": "Old text",', '+    "toolTip": "New text",' }
         $plan.Forbidden.Count | Should -Be 0
         $plan.Forms | Should -Contain 'deployments/example/uiFormDefinition.json'
         $plan.Tests['tests/UiFormRules.Tests.ps1'] | Should -Contain 'UI form changed'
