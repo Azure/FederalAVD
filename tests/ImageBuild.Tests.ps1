@@ -333,12 +333,39 @@ Describe 'OneDrive organization policy configuration' {
         $TenantId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
         $AdditionalAllowedTenantIds = @()
         $AllowedTenantIds = @($TenantId, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')
+        $personalNamespacePath = 'HKLM:\SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
+        $ResetPolicy = @()
         $WarningMinDiskSpaceLimitInMB = $null
         $MinDiskSpaceLimitInMB = $null
         $script:_PRegEnc = [Text.Encoding]::Unicode
         $script:_PolQueue = [System.Collections.Generic.List[hashtable]]::new()
         Mock Write-Log {}
         Mock Invoke-PolicyUpdate {}
+        Mock Test-Path { throw 'Unexpected registry access.' } -ParameterFilter {
+            $Path -like 'HKLM:*' -or $LiteralPath -like 'HKLM:*'
+        }
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -eq $personalNamespacePath }
+        Mock New-Item { throw 'Unexpected registry access.' } -ParameterFilter {
+            $Path -like 'HKLM:*'
+        }
+        Mock New-Item {} -ParameterFilter { $Path -eq $personalNamespacePath }
+        Mock New-ItemProperty { throw 'Unexpected registry access.' }
+        Mock New-ItemProperty {} -ParameterFilter {
+            $Path -eq $personalNamespacePath -and $Name -eq 'System.IsPinnedToNameSpaceTree' -and
+                $Value -eq 0 -and $PropertyType -eq 'DWord'
+        }
+        Mock Get-Item { throw 'Unexpected registry access.' } -ParameterFilter {
+            $Path -like 'HKLM:*' -or $LiteralPath -like 'HKLM:*'
+        }
+        Mock Get-Item {
+            $key = [pscustomobject]@{}
+            $key | Add-Member -MemberType ScriptMethod -Name GetValueNames -Value { @('System.IsPinnedToNameSpaceTree') }
+            $key
+        } -ParameterFilter { $LiteralPath -eq $personalNamespacePath }
+        Mock Remove-ItemProperty { throw 'Unexpected registry access.' }
+        Mock Remove-ItemProperty {} -ParameterFilter {
+            $LiteralPath -eq $personalNamespacePath -and $Name -eq 'System.IsPinnedToNameSpaceTree'
+        }
     }
 
     It 'validates every supplied tenant GUID before the artifact can make changes' {
@@ -419,16 +446,42 @@ Describe 'OneDrive organization policy configuration' {
         [BitConverter]::ToUInt32($personal[0].Data, 0) | Should -Be 1
     }
 
-    It 'requires template copying before configuration and contains no direct registry writes' {
+    It 'copies templates before configuration and restricts direct registry writes to the guarded Explorer customization' {
         $statements = @($oneDriveAst.EndBlock.Statements.Extent.Text)
         $statements.IndexOf('Copy-OneDrivePolicyTemplates') | Should -BeGreaterThan -1
         $statements.IndexOf('Copy-OneDrivePolicyTemplates') |
             Should -BeLessThan $statements.IndexOf($configuration.Extent.Text)
-        $oneDriveAst.FindAll({
+        $namespaceAssignment = @($oneDriveAst.EndBlock.Statements | Where-Object {
+            $_ -is [Management.Automation.Language.AssignmentStatementAst] -and
+                $_.Left.Extent.Text -eq '$personalNamespacePath'
+        })
+        $namespaceAssignment.Count | Should -Be 1
+        $namespaceAssignment[0].Right.Extent.Text |
+            Should -BeExactly "'HKLM:\SOFTWARE\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}'"
+        $registryWrites = @($oneDriveAst.FindAll({
             param($node)
             $node -is [Management.Automation.Language.CommandAst] -and
             $node.GetCommandName() -in @('Set-ItemProperty', 'New-ItemProperty')
-        }, $true).Count | Should -Be 0
+        }, $true))
+        @($registryWrites | Where-Object { $_.Extent.Text -match '(?i)software\\policies' }).Count | Should -Be 0
+        @($registryWrites | Where-Object { $_.GetCommandName() -eq 'Set-ItemProperty' }).Count | Should -Be 0
+        $newWrites = @($registryWrites | Where-Object { $_.GetCommandName() -eq 'New-ItemProperty' })
+        $newWrites.Count | Should -Be 1
+        $newWrites[0].Extent.Text | Should -Match 'New-ItemProperty -Path \$personalNamespacePath -Name ''System\.IsPinnedToNameSpaceTree'' -Value 0\b'
+        $guard = @($configuration.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and
+                $node.Clauses[0].Item1.Extent.Text -eq "'DisablePersonalSync' -notin `$ResetPolicy"
+        }, $true))
+        $guard.Count | Should -Be 1
+        $newWrites[0].Extent.StartOffset | Should -BeGreaterThan $guard[0].Extent.StartOffset
+        $newWrites[0].Extent.EndOffset | Should -BeLessOrEqual $guard[0].Extent.EndOffset
+        $updates = @($configuration.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Invoke-PolicyUpdate'
+        }, $true))
+        $updates.Count | Should -Be 1
+        $newWrites[0].Extent.StartOffset | Should -BeGreaterThan $updates[0].Extent.EndOffset
     }
 
     It 'writes the exact TerminalServer ADMX policy for RemoteApp <State>' -TestCases @(

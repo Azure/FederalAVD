@@ -39,7 +39,24 @@ Describe 'FSLogix Storage Portal progressive disclosure' {
     It 'preserves the flat parameter contract and defaults advanced controls to unchecked' {
         $arm = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\main.json') -Raw |
             ConvertFrom-Json -AsHashtable
-        $parameters.Count | Should -Be 83
+        $formPath = Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\uiFormDefinition.json'
+        $document = [System.Text.Json.JsonDocument]::Parse([System.IO.File]::ReadAllText($formPath))
+        try {
+            $outputNames = @($document.RootElement.GetProperty('view').GetProperty('outputs').GetProperty('parameters').EnumerateObject() |
+                ForEach-Object { $_.Name })
+            @($outputNames | Group-Object | Where-Object Count -gt 1).Count | Should -Be 0
+        }
+        finally {
+            $document.Dispose()
+        }
+        $bicep = Get-Content (Join-Path $repoRoot 'deployments\add-ons\fslogixStorage\main.bicep') -Raw
+        $bicepParameters = @([regex]::Matches($bicep, '(?m)^param\s+([A-Za-z_][A-Za-z0-9_]*)\s+') |
+            ForEach-Object { $_.Groups[1].Value })
+        foreach ($name in $outputNames) {
+            $bicepParameters | Should -Contain $name
+        }
+        $outputNames | Should -Contain 'virtualMachineAdminUserName'
+        $outputNames | Should -Contain 'virtualMachineAdminPassword'
         foreach ($name in $parameters.Keys) {
             $arm.parameters.ContainsKey($name) | Should -BeTrue
         }

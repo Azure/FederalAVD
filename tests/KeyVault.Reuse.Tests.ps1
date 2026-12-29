@@ -176,7 +176,18 @@ output encodedResults string = base64(string({
         $template.resources.existingCredentialsKeyVault.condition | Should -Be "[not(empty(parameters('existingCredentialsKeyVaultResourceId')))]"
         $template.resources.existingCredentialsKeyVault.PSObject.Properties.Name | Should -Not -Contain 'copy'
         $source | Should -Not -Match 'existingKeyVaults|existingKeyVaultResourceIds|\.properties\.vaultUri'
-        [regex]::Matches($source, 'existingCredentialsKeyVault!\.getSecret\(').Count | Should -Be 8
+        $existingVaults = [regex]::Matches($source, "(?m)^resource\s+\w+\s+'Microsoft\.KeyVault/vaults@[^']+'\s+existing\s*=")
+        $existingVaults.Count | Should -Be 1
+        $source | Should -Match "(?m)^resource existingCredentialsKeyVault 'Microsoft\.KeyVault/vaults@[^']+' existing = if \(!empty\(existingCredentialsKeyVaultResourceId\)\) \{"
+        $secretCalls = [regex]::Matches($source, "(?<![\w.])([\w!]+)\.getSecret\s*\(\s*'([^']+)'\s*\)")
+        $allSecretCalls = [regex]::Matches($source, '\.getSecret\s*\(')
+        $allSecretCalls.Count | Should -BeGreaterThan 0
+        $secretCalls.Count | Should -Be $allSecretCalls.Count
+        foreach ($call in $secretCalls) {
+            $call.Groups[1].Value | Should -BeExactly 'existingCredentialsKeyVault!'
+            @('DomainJoinUserPassword', 'DomainJoinUserPrincipalName', 'VirtualMachineAdminUserName', 'VirtualMachineAdminPassword') |
+                Should -Contain $call.Groups[2].Value
+        }
         $adminPassword = $template.resources.sessionHosts.properties.parameters.virtualMachineAdminPassword
         $adminPassword | Should -Match "parameters\('existingCredentialsKeyVaultResourceId'\)"
         $adminPassword | Should -Match "createObject\('reference', createObject\('keyVault'"
