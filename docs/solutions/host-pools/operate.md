@@ -1,8 +1,7 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Host Pools
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · **Operate** · [Monitor](monitor.md) · [Reference](reference.md)
 
 # Host pools: Operate
-
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · **Operate** · [Monitor](monitor.md) · [Reference](reference.md)
 
 ## Scale and update
 
@@ -107,4 +106,4 @@ To change host-pool settings, update the exported parameters and redeploy the ho
 Review changes to VM parameters and shared resources before submitting the deployment.
 For storage quota management, storage-key updates, and VM Run Commands, see [Add-ons](../../add-ons/README.md).
 
-**Next:** [Monitor](monitor.md)
+**Next:** [Monitor](monitor.md).

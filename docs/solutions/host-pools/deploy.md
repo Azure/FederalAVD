@@ -1,8 +1,7 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Host Pools
+[Overview](README.md) · [Plan](plan.md) · **Deploy** · [Operate](operate.md) · [Monitor](monitor.md) · [Reference](reference.md)
 
 # Host pools: Deploy
-
-[Overview](README.md) · [Plan](plan.md) · **Deploy** · [Operate](operate.md) · [Monitor](monitor.md) · [Reference](reference.md)
 
 ## Deploy with the portal form
 
@@ -86,4 +85,4 @@ private routes can update an existing workspace's feed settings and affect every
 
 For failures, see [Troubleshooting](../../troubleshoot/README.md#session-host-and-connection-troubleshooting).
 
-**Next:** [Operate](operate.md)
+**Next:** [Operate](operate.md).

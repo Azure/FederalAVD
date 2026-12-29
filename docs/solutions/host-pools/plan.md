@@ -1,8 +1,7 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Host Pools
+[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Reference](reference.md)
 
 # Host pools: Plan
-
-[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Reference](reference.md)
 
 ## Before you start
 
@@ -153,4 +152,4 @@ Get-AzVMImage -Location $location -PublisherName $publisher -Offer $offer -Skus 
 Availability differs by cloud and region. Other examples include `win11-25h2-avd` and
 `win11-25h2-avd-m365`; verify the correct offer and licensing for the target region.
 
-**Next:** [Deploy](deploy.md)
+**Next:** [Deploy](deploy.md).

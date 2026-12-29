@@ -1,8 +1,7 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Host Pools
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · **Monitor** · [Reference](reference.md)
 
 # Host pools: Monitor
-
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · **Monitor** · [Reference](reference.md)
 
 ## Monitoring
 
@@ -21,4 +20,4 @@ Get-AzRecoveryServicesBackupItem -WorkloadType AzureVM -VaultId $vaultId
 Get-AzRecoveryServicesBackupItem -WorkloadType AzureStorage -VaultId $vaultId
 ```
 
-**Next:** [Reference](reference.md)
+**Next:** [Reference](reference.md).

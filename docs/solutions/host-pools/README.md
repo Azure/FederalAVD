@@ -1,9 +1,8 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Host Pools
+**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Reference](reference.md)
 [**Home**](../../../README.md) | [**Quick Start**](../../get-started/README.md) | [**Host Pool Deployment**](README.md) | [**Image Build**](../../image-build.md) | [**Artifacts**](../../artifacts-guide.md) | [**Features**](../../reference/features.md) | [**Parameters**](../../reference/parameters.md) | [**Compliance**](../../plan/compliance/README.md) | [**BCDR**](../../plan/bcdr.md)
 
 # Host Pool Deployment Guide
-
-**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Reference](reference.md)
 
 Use this guide to deploy a **standard-management** Azure Virtual Desktop (AVD) host pool. You own
 the session-host VM lifecycle; the separate automated option uses a different management model.
@@ -32,4 +31,4 @@ must preexist or have separate ownership. See [deployment dependencies](../../ge
 - [Monitor](monitor.md) - Monitoring choices and backup verification.
 - [Reference](reference.md) - Identity, storage, security, and advanced settings.
 
-**Next:** [Plan](plan.md)
+**Next:** [Plan](plan.md).
