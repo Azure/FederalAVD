@@ -1,8 +1,11 @@
-[**Home**](../../../../README.md) | [**Quick Start**](../../../../docs/quick-start.md) | [**Session Host Replacer**](../README.md) | [**Networking guide**](networking-guide.md) | [**Deployment guide**](deployment-guide.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · **Reference** · [How it works](how-it-works.md)
 
 # Session Host Replacer configuration reference
 
-This reference describes Session Host Replacer settings, defaults, tags, and supported operating choices. Use it with the [deployment guide](deployment-guide.md) and [canonical replacement flow](replacement-flow.md); settings do not bypass the flow's safety checks.
+## Session Host Replacer configuration reference
+
+This reference describes Session Host Replacer settings, defaults, tags, and supported operating choices. Use it with the [deployment guide](deploy.md) and [canonical replacement flow](how-it-works.md); settings do not bypass the flow's safety checks.
 
 ## Function App runtime
 
@@ -30,7 +33,7 @@ A positive value requests that pool size. The active operation keeps its effecti
 safe boundary adopts a supported change; setting the value back to `0` preserves the active target
 and resumes auto-detection on the next operation. A target is not an unconditional capacity
 guarantee. Readiness, cleanup, image, capacity, and authorization rules still apply. See
-[target-count changes in the canonical flow](replacement-flow.md#coordination-and-recovery-boundaries).
+[target-count changes in the canonical flow](how-it-works.md#coordination-and-recovery-boundaries).
 
 ### SideBySide settings
 
@@ -61,7 +64,7 @@ Search invocation logs for `SCALING_PLAN_REPAIR`:
 - **Blocked** means the plan is shared, the configured SHR tag is empty, repair is not authorized, or membership could not be verified.
 - **Failed** means a required read, migration, write, or verification failed. Replacement is blocked.
 
-A shared plan with a matching exclusion name is supported. A shared mismatch, blank name, failed read/write, or unverifiable repair blocks replacement. Disabled or absent plans need no match. When changing a nonblank name, SHR copies and verifies existing VM exclusions for this pool first; old tags remain and administrator ownership is preserved. SHR patches only `properties.exclusionTag`, rechecks membership, uses `If-Match` when an ETag is available, and reads back the result. The API does not always provide an ETag, so do not edit assignments or exclusion tags concurrently. See [the canonical scaling-plan behavior](replacement-flow.md#shared-evaluation).
+A shared plan with a matching exclusion name is supported. A shared mismatch, blank name, failed read/write, or unverifiable repair blocks replacement. Disabled or absent plans need no match. When changing a nonblank name, SHR copies and verifies existing VM exclusions for this pool first; old tags remain and administrator ownership is preserved. SHR patches only `properties.exclusionTag`, rechecks membership, uses `If-Match` when an ETag is available, and reads back the result. The API does not always provide an ETag, so do not edit assignments or exclusion tags concurrently. See [the canonical scaling-plan behavior](how-it-works.md#shared-evaluation).
 
 ### Dynamic capacity from scaling plans
 
@@ -73,7 +76,7 @@ This behavior applies to DeleteFirst. The plan continues to manage ordinary host
 - If no enabled plan can be evaluated, SHR uses `minimumCapacityPercentage`. The static floor is capped at target minus one while replacing a pool of at least two hosts, so the mode can progress one host at a time.
 - A zero-percent OffPeak target never authorizes deletion of the last online healthy host. Exact-name DeleteFirst replacement is blocked for a one-host target.
 
-The scaling plan must be assigned to the host pool and have `rampUpMinimumHostsPct` and `rampDownMinimumHostsPct` configured. No separate enablement parameter is needed. See [DeleteFirst flow](replacement-flow.md#deletefirst) for the lifecycle gates.
+The scaling plan must be assigned to the host pool and have `rampUpMinimumHostsPct` and `rampDownMinimumHostsPct` configured. No separate enablement parameter is needed. See [DeleteFirst flow](how-it-works.md#deletefirst) for the lifecycle gates.
 
 For example, with plan targets of 90% (Peak), 80% (RampDown), 50% (OffPeak), and 60% (RampUp),
 and `minimumCapacityPercentage=70`, SHR starts no new destructive batch before/during RampUp or
@@ -104,7 +107,7 @@ The fields below are written by `Start-SessionHostMaintenanceReplacement.ps1`. T
 | `forceSignOut` | Must be `true` | Explicit forced-sign-out authorization. |
 | `allowFullPoolOutage` | Boolean | Allows capacity to reach zero when explicitly approved. |
 
-The request is available only on DeleteFirst and requires autoscale to be disabled. It does not create a third continuous replacement mode. See the [operator procedure](operator-guide.md#schedule-a-one-time-maintenance-override) and [canonical maintenance flow](replacement-flow.md#one-time-maintenance-override).
+The request is available only on DeleteFirst and requires autoscale to be disabled. It does not create a third continuous replacement mode. See the [operator procedure](operate.md#schedule-a-one-time-maintenance-override) and [canonical maintenance flow](how-it-works.md#one-time-maintenance-override).
 
 ## Progressive scale-up
 
@@ -115,7 +118,7 @@ The request is available only on DeleteFirst and requires autoscale to be disabl
 | `scaleUpIncrementPercentage` | `40` | Percentage-point increase after successful deployment runs (5-50%), up to 100%. |
 | `successfulRunsBeforeScaleUp` | `1` | Consecutive successful deployment and registration runs required before increasing the percentage (1-5). |
 
-Both modes use progressive scale-up when enabled. New image versions reset the progression; a failed deployment or a deployment without registration does not count as a successful run. The maximum batch, readiness, capacity, and scaling-phase rules can reduce or defer a planned batch. See [cross-cutting batch progression](replacement-flow.md#cross-cutting-batch-progression).
+Both modes use progressive scale-up when enabled. New image versions reset the progression; a failed deployment or a deployment without registration does not count as a successful run. The maximum batch, readiness, capacity, and scaling-phase rules can reduce or defer a planned batch. See [cross-cutting batch progression](how-it-works.md#cross-cutting-batch-progression).
 
 ## Image version and rollout
 
@@ -125,7 +128,7 @@ Both modes use progressive scale-up when enabled. New image versions reset the p
 | `allowImageVersionRollback` | `false` | Allow replacement when the current image is newer than the latest available image. The default prevents accidental downgrade. |
 | `includeExcludedImageVersions` | `false` | Pilot pools only: include globally or regionally excluded gallery versions in numeric selection. Replication and other safeguards still apply. |
 
-Use the [monthly image release gate](../../../../docs/monthly-image-operations.md#establish-the-pilot-release-gate-before-publication) to validate a candidate before production adoption. A delay is not an approval gate.
+Use the [monthly image release gate](../../monthly-image-operations.md#establish-the-pilot-release-gate-before-publication) to validate a candidate before production adoption. A delay is not an approval gate.
 
 ## Session host tags
 
@@ -140,7 +143,7 @@ Use the [monthly image release gate](../../../../docs/monthly-image-operations.m
 | `tagScalingPlanExclusion` | `ScalingPlanExclusion` | Protects new, draining, and retained hosts from autoscale. SHR-owned values are released only after exact-image health validation on eligible hosts. |
 | `tagValidatedImage` | `AutoReplaceValidatedImage` | Exact-image AVD health validation evidence used for a confirmed scalable standby host. |
 
-Cycle completion alone does not authorize releasing an exclusion. Administrator-owned values are preserved. See [scaling plan exclusion contract](#scaling-plan-exclusion-contract) and the [replacement flow](replacement-flow.md#shared-evaluation).
+Cycle completion alone does not authorize releasing an exclusion. Administrator-owned values are preserved. See [scaling plan exclusion contract](reference.md#scaling-plan-exclusion-contract) and the [replacement flow](how-it-works.md#shared-evaluation).
 
 ## Device cleanup
 
@@ -149,7 +152,7 @@ Cycle completion alone does not authorize releasing an exclusion. Administrator-
 | `removeEntraDevice` | `true` | Required for native Entra-joined hosts in every mode, including vacant-name recovery. Optional for AD DS and hybrid-joined machines. Requires `Device.ReadWrite.All` when required or enabled. |
 | `removeIntuneDevice` | `true` | Required for Intune-enrolled native Entra-joined hosts; optional and recommended for enrolled hybrid-joined machines. Requires `DeviceManagementManagedDevices.ReadWrite.All` when required or enabled. |
 
-Intune is unavailable in Azure Government Secret and Top Secret unless the environment support team confirms otherwise. Disable Intune enrollment and cleanup when unavailable. Grant only the Entra role when that is the enabled cleanup target. See [managed identity prerequisites](deployment-guide.md#managed-identity-prerequisites) and [Graph permissions](deployment-guide.md#grant-graph-api-permissions-to-managed-identity).
+Intune is unavailable in Azure Government Secret and Top Secret unless the environment support team confirms otherwise. Disable Intune enrollment and cleanup when unavailable. Grant only the Entra role when that is the enabled cleanup target. See [managed identity prerequisites](plan.md#managed-identity-prerequisites) and [Graph permissions](deploy.md#grant-graph-api-permissions-to-managed-identity).
 
 ## Scheduling parameters
 
@@ -170,7 +173,7 @@ Examples use six fields, including seconds:
 | `0 0 8-17 * * 1-5` | Hourly on weekdays from 8 AM through 5 PM. |
 | `0 0,30 8-17 * * 1-5` | Every 30 minutes on weekdays from 8 AM through 5 PM. |
 
-For phase derivation and authorization windows, see [timer schedule guidance](deployment-guide.md#timer-schedule-guidance).
+For phase derivation and authorization windows, see [timer schedule guidance](deploy.md#timer-schedule-guidance).
 
 ## Networking inputs
 
@@ -180,7 +183,7 @@ For phase derivation and authorization windows, see [timer schedule guidance](de
 | `privateEndpointSubnetResourceIds` | `{}` | Independent existing nondelegated subnet IDs for Storage and Function App private endpoints. Use both `storage` and `functionApp` keys; the same subnet ID may be supplied to both. |
 | `privateDnsZoneResourceIds` | `{}` | Supported namespaces are `blob`, `table`, and `websites`. Queue Storage is disabled. Empty IDs require approved external DNS, not public fallback. |
 
-Previous scalar inputs such as `paasNetworking` and `functionAppNetworkingConfig` are not accepted. Previous `sharedResources` placement must be expressed with `storage` and `functionApp` keys. Former false private-endpoint defaults may need to be made explicit because omitted values now default true. See the [networking guide](networking-guide.md#deployment-networking-inputs) and [upgrade guide](deployment-guide.md#upgrading-an-existing-deployment).
+Previous scalar inputs such as `paasNetworking` and `functionAppNetworkingConfig` are not accepted. Previous `sharedResources` placement must be expressed with `storage` and `functionApp` keys. Former false private-endpoint defaults may need to be made explicit because omitted values now default true. See the [networking guide](plan.md#deployment-networking-inputs) and [upgrade guide](deploy.md#upgrading-an-existing-deployment).
 
 ## Environment settings
 
@@ -260,3 +263,5 @@ enableProgressiveScaleUp: false
 maxDeploymentBatchSize: 10
 replaceSessionHostOnNewImageVersionDelayDays: 0
 ```
+
+**Next:** [Documentation library](../../README.md).

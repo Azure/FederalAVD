@@ -146,7 +146,7 @@ Get-MgContext | Select-Object Account, TenantId, Environment, Scopes
 
 The SHR managed identity deletes Entra device records when SHR removes hosts. Grant it the Graph
 **application role** `Device.ReadWrite.All` using the
-[SHR Graph permission procedure](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#grant-graph-api-permissions-to-managed-identity)
+[SHR Graph permission procedure](add-ons/session-host-replacer/deploy.md#grant-graph-api-permissions-to-managed-identity)
 and choose the `Entra` cleanup target. This role is separate from the operator's delegated
 scopes above. Set `removeIntuneDevice = false` and `intuneEnrollment = false`; enrolled
 Entra-joined hosts otherwise force Intune cleanup. See
@@ -561,7 +561,7 @@ timer indexing and Blob coordination, identity, management/Graph/Key Vault conne
 Blob/Table DNS and data-plane roles. Preserve conditional Table writes, operation/recovery rows,
 and Blob host locks. The current PowerShell requirements file is empty; future managed
 dependencies need approved offline sourcing. See the
-[deployment and upgrade guide](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#upgrading-an-existing-deployment)
+[deployment and upgrade guide](add-ons/session-host-replacer/deploy.md#upgrading-an-existing-deployment)
 and validate cold restarts, worker interruption, schedules, cleanup, and Portal rendering in the
 target environment.
 
@@ -570,6 +570,6 @@ target environment.
 - [Quick Start](quick-start.md) and [host pool deployment](hostpool-deployment.md)
 - [Image Management](../deployments/imageManagement/README.md), [image build](image-build.md),
   and [artifact uploader](update-image-artifacts.md)
-- [Session Host Replacer](session-host-replacer.md) and [monthly image operations](monthly-image-operations.md)
+- [Session Host Replacer](add-ons/session-host-replacer/README.md) and [monthly image operations](monthly-image-operations.md)
 - [Storage Quota Manager](../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)
 - [Air-gapped release reference for maintainers](air-gapped-release-reference.md)

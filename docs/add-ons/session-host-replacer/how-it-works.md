@@ -1,6 +1,9 @@
-[**Home**](../../../../README.md) | [**Session Host Replacer**](../README.md) | [**Add-Ons**](../../../../docs/add-ons/README.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · **How it works**
 
-# Canonical Session Host Replacer Flow
+# How Session Host Replacer works
+
+## Canonical Session Host Replacer Flow
 
 These diagrams describe one lifecycle-engine invocation. The initiation timer authorizes deployment
 batches; a separate mode-specific reconciliation timer progresses their deployment and retirement.
@@ -9,7 +12,7 @@ A SideBySide operation can contain multiple scheduled
 deployment batches while previously selected old hosts continue draining.
 
 > **Canonical lifecycle reference:** This document owns the detailed replacement, readiness,
-> scaling-phase, and recovery behavior. The [add-on README](../README.md) owns deployment,
+> scaling-phase, and recovery behavior. Use the page-set links above for deployment,
 > configuration, monitoring, and troubleshooting guidance.
 
 ## Two-Timer Execution
@@ -20,7 +23,7 @@ same Function App; there is no additional VM or Function App.
 `session-host-replacer-worker` reconciles on `%ContinuationTimerSchedule%`: every five minutes
 for SideBySide, staggered one minute after the initiation minute offset, or every minute for
 DeleteFirst. The worker runs throughout every hour, independently of initiation hours and days.
-See [schedule derivation](deployment-guide.md#timer-schedule-guidance) for examples and custom schedules.
+See [schedule derivation](deploy.md#timer-schedule-guidance) for examples and custom schedules.
 
 ```mermaid
 flowchart TD
@@ -48,7 +51,7 @@ flowchart TD
 
 The timer selects the image using the existing replication, exclusion, rollback and publication-age
 policies; age is enforced again by planning. The worker does not automatically chase newer publications.
-An explicit [image-change request](#change-the-rollout-image) can change future batches.
+An explicit [image-change request](how-it-works.md#change-the-rollout-image) can change future batches.
 Initial authorization expires after 15 minutes for SideBySide or five minutes for DeleteFirst
 if no batch checkpoint has been established.
 This prevents a delayed initiation from starting a replacement hours later. Once a batch has
@@ -237,8 +240,8 @@ count, including retries. No new app setting or additional role assignment is re
   ETag-conditional transition to `Superseded`. A fresh timer-authorized operation selects its own
   image/deadline and records the superseded ID. `Superseded` is terminal for reconciliation;
   archive conflicts, timer races and crashes do not bypass ownership. See
-  [automatic recovery](operator-guide.md#recover-rejected-template-submission).
-  See the [preview-first recovery command](operator-guide.md#recover-after-fixing-the-original-cause).
+  [automatic recovery](troubleshoot.md#recover-rejected-template-submission).
+  See the [preview-first recovery command](troubleshoot.md#recover-after-fixing-the-original-cause).
   Explicit recovery preserves the operation and its pins. Its only supported configuration rebase is an
   explicit template-reference repair for a rejected first SideBySide submission, with no deployment
   record or target VM/registration and a fingerprint proving no other protected setting changed.
@@ -298,8 +301,8 @@ network access model. They do not prove every Azure/identity/proxy failure is cl
 a guest extension interrupted during a day-long outage will recover without intervention.
 Verify host startup, actual deployment/registration/cleanup progress and the original inner error
 after recovery; do not equate timer success with completed replacement.
-See the [operator outage decision table](operator-guide.md#connectivity-outage-when-should-i-intervene)
-and [deadline-renewal decision](operator-guide.md#when-to-use-the-deadline-extension).
+See the [operator outage decision table](troubleshoot.md#connectivity-outage-when-should-i-intervene)
+and [deadline-renewal decision](troubleshoot.md#when-to-use-the-deadline-extension).
 
 ### Manual VM deletion and deregistration
 
@@ -334,7 +337,7 @@ characters of supplemental evidence remain private in operation state. Read fail
 they do not block guarded retry or change an ARM-derived credential classification. Status
 may describe an earlier extension attempt, so it is evidence for investigation, not authority
 to introduce another permanent stop condition. The optional
-[operator guest-log collector](operator-guide.md#collect-guest-logs-when-deployment-errors-are-generic)
+[operator guest-log collector](troubleshoot.md#collect-guest-logs-when-deployment-errors-are-generic)
 is separate from every worker path, never a recovery prerequisite, and does not enable logging.
 
 Before failed-deployment cleanup, the owned worker reads the parent and failed nested deployment
@@ -364,8 +367,8 @@ inventory; more than 128 unresolved records fail closed. Only the latest selecte
 bounded raw evidence. A pre-batch legacy failure can also be acknowledged without renewing the
 cycle's initiation authorization.
 
-See the [operator procedure](operator-guide.md#domain-join-credential-failure) and
-[separately deployable notification](alerts-guide.md#deploy-the-first-failure-notification).
+See the [operator procedure](troubleshoot.md#domain-join-credential-failure) and
+[separately deployable notification](monitor.md#deploy-the-first-failure-notification).
 Notifications require an existing approved Action Group and a live acceptance test.
 Win32 classifications follow Microsoft's
 [1300-1699 error codes](https://learn.microsoft.com/windows/win32/debug/system-error-codes--1300-1699-)
@@ -375,7 +378,7 @@ a generic logon failure is not proof of password expiration.
 ### Change the rollout image
 
 Use the preview-first
-[Request-SessionHostReplacerImageChange.ps1](../tools/Request-SessionHostReplacerImageChange.ps1)
+[Request-SessionHostReplacerImageChange.ps1](../../../deployments/add-ons/sessionHostReplacer/tools/Request-SessionHostReplacerImageChange.ps1)
 operator command, not an environment-variable edit or direct operation-row change:
 
 ```powershell
@@ -604,7 +607,7 @@ DeleteFirst-specific behavior:
 ## One-Time Maintenance Override
 
 The override is a one-time, administrator-armed maintenance operation on an existing DeleteFirst
-replacer. [`Start-SessionHostMaintenanceReplacement.ps1`](../tools/Start-SessionHostMaintenanceReplacement.ps1) writes a request containing a unique
+replacer. [`Start-SessionHostMaintenanceReplacement.ps1`](../../../deployments/add-ons/sessionHostReplacer/tools/Start-SessionHostMaintenanceReplacement.ps1) writes a request containing a unique
 request ID, exact approved image version, UTC start time, window duration, batch limit, notification
 delay, forced-sign-out authorization, and optional full-pool-outage authorization. Continuous
 DeleteFirst work is suspended while the request is scheduled or active and resumes after the
@@ -776,3 +779,5 @@ offline tests cannot prove service-side replication timing or successful provisi
 ## Drain Notification
 
 The user message is sent when the replacer first puts a selected host into drain mode, not when the host merely appears in a plan. Every active AVD session found on that host receives the configured maintenance message. A host already in drain mode with a drain timestamp is not notified again on every timer invocation.
+
+**Next:** [Documentation library](../../README.md).

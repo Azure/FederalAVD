@@ -498,7 +498,7 @@ Only active endpoint families require subnet IDs. DNS namespace keys remain unch
 Also rename `privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`,
 `zoneRedundant` to `appServicePlanZoneRedundant`, and `tagScalingPlanExclusionTag` to
 `tagScalingPlanExclusion`; their types, defaults and runtime behavior are unchanged.
-See the [SHR migration reference](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
+See the [SHR migration reference](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 Do not modify runtime Function App settings or continuation state for these deployment-input changes.
 The object configures this add-on's runtime Storage and Function App inbound access,
 not existing FSLogix storage accounts.
@@ -522,7 +522,7 @@ Session Host Replacer keeps runtime Storage and operator app/SCM sources indepen
 or subnet-restricted Storage requires separate `functionAppDelegatedSubnetResourceId` outbound integration.
 For Restricted Storage, the form defaults its allowlist to the eligible selected outbound subnet;
 the submitted allowlist must include it. Parameter files receive no implicit subnet authorization. See
-[Replacer networking](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
+[Replacer networking](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 Offline checks do not prove Portal rendering, DNS resolution, or client connectivity.
 
 ### Image Management networking
@@ -932,7 +932,7 @@ requires a nonempty eligible list; stale or empty output fails closed to Disable
 Scheduled timers need no inbound requests, but direct app/SCM operations require a reachable path.
 Private monitoring remains an independent AMPLS choice with platform-owned endpoints/DNS,
 and recovery tools require separately authorized Table Storage access. See
-[SHR prerequisites](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
+[SHR prerequisites](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 
 The ARM API transform sorts VNets before flattening their subnets. A named `vnetRegions`
 transform also supplies `VNetId=Region` pairs separated by `|`; these delimiters cannot occur
@@ -980,7 +980,7 @@ The Portal exposes it as **Infrastructure > Session Host Replacer Resource Group
 existing RG in the deployment subscription. It scopes pool-specific replacer resources, not the
 session-host VMs or shared dependencies. App Service Plan placement remains independently
 configurable; in direct deployments an omitted plan RG defaults to the replacer RG.
-See [resource placement and rebuild cautions](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#dedicated-replacer-resource-group).
+See [resource placement and rebuild cautions](add-ons/session-host-replacer/deploy.md#dedicated-replacer-resource-group).
 
 For Session Host Replacer gallery-image pilots, `includeExcludedImageVersions` defaults to `false`.
 Enable it only on pilot pools to test excluded candidates before promotion. See
@@ -993,7 +993,7 @@ sets the no-progress window for new operations, excluding schedule-only waits. A
 expansion but permits guarded completion of checkpointed recovery. Legacy operations retain their
 fixed deadline until completion or checked deadline recovery. There is no execution-mode selector
 or SHR queue DNS parameter.
-See [two-timer execution](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#two-timer-execution).
+See [two-timer execution](add-ons/session-host-replacer/how-it-works.md#two-timer-execution).
 
 SHR's existing `timerSchedule` parameter populates the `TimerSchedule` app setting referenced by
 the initiation binding. Deployment derives `ContinuationTimerSchedule`: five-minute SideBySide
@@ -1001,7 +1001,7 @@ reconciliation staggered one minute after the initiation minute offset, or every
 reconciliation. New authorization lasts 15 minutes for SideBySide or five minutes for DeleteFirst;
 the separate 30-minute ownership lease is unchanged. Redeploy after schedule or mode changes so
 both bindings and app settings stay consistent. See
-[deployment updates](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md).
+[deployment updates](add-ons/session-host-replacer/deploy.md).
 
 | Add-On | Parameters |
 | --- | --- |

@@ -514,10 +514,10 @@ production remain operator/change-control responsibilities.
 
 **Setup:** Deploy the add-on once per host pool. The `hostPoolResourceId` output from Step 5 is the primary input.
 
-> See [Session Host Replacer Add-On](session-host-replacer.md) for the documentation map,
+> See [Session Host Replacer Add-On](add-ons/session-host-replacer/README.md) for the documentation map,
 > [full add-on documentation](../deployments/add-ons/sessionHostReplacer/README.md) for deployment
 > and configuration, and the
-> [canonical replacement flow](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md) for
+> [canonical replacement flow](add-ons/session-host-replacer/how-it-works.md) for
 > detailed lifecycle and recovery behavior.
 
 ### Manual approach: Set-SessionHostMaintenanceMode.ps1

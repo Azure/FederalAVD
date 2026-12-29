@@ -39,9 +39,29 @@ applyTo: "**/*.md"
   throughout the repository, including Markdown, portal form URLs, Bicep, ARM,
   PowerShell, instructions, and tests. List every old and new path in the PR.
   Use `tools/Move-DocPage.ps1` and validate links and anchors.
-- Image Validation and FSLogix Profile Management belong to Jason Masten. Their
-  documentation may move in its own PR; do not change code, forms, templates,
-  or scripts in those directories.
+- When moving and rewriting pages, use separate commits: move, redistribute,
+  then trim.
+- Image Validation and FSLogix Profile Management belong to Jason Masten.
+  Any docs PR may change .md files in those folders. Do not change code, forms,
+  templates, or scripts there.
+
+## Scope: write for the busy admin
+
+- Write for an admin or AVD implementer deploying and running FederalAVD, not
+  for someone learning Azure from scratch.
+- Keep FederalAVD-specific content: what a feature does and when to use it;
+  form choices and defaults and why; Azure Government, GCC High, DoD, and
+  air-gapped differences; prerequisites, steps, gotchas, limits, and pictures.
+- Do not repeat Microsoft Learn. Summarize general Azure, AVD, FSLogix, or
+  Entra concepts in one to three actionable sentences or a plain statement,
+  then link to the official `https://learn.microsoft.com/<path>` page without a
+  locale. The summary must be useful to air-gapped operators without the link.
+- Do not copy tables of SKUs, limits, ports, or roles maintained by Learn.
+  State what FederalAVD needs and link to the official documentation.
+- Ask for each section: "Would this be wrong or missing if someone only read
+  Learn?" If not, summarize and link.
+- Never drop FederalAVD-specific details. Generic material may be replaced by a
+  summary and a Learn link.
 
 ## Writing
 
@@ -83,5 +103,8 @@ applyTo: "**/*.md"
   docs PR.
 - If it reports `NOT A DOCS-ONLY CHANGE`, stop and report it; that change belongs
   in a separate code PR.
+- Non-documentation files may change only when every added and removed line is
+  a Markdown-reference rewrite. Bicep, compiled deployment JSON, and non-Markdown
+  files in the two owner-controlled add-ons remain prohibited.
 - Report what changed, contradictions found in code, and anything not verified.
 - Do not commit, push, merge, or open a pull request unless explicitly asked.

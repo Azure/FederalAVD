@@ -454,7 +454,7 @@ Validate user access and remove drained bad-image hosts later through the approv
 After publishing a corrected higher version or excluding the bad version, run the same command
 with `-ResumeLatest` to remove the pool-local pin and resume normal image selection. For unsafe
 unfinished work, `-RestoreOnly` provides emergency restoration while leaving SHR stopped.
-See the [rollback quick start](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#roll-back-to-shutdown-retention-hosts).
+See the [rollback quick start](add-ons/session-host-replacer/operate.md#roll-back-to-shutdown-retention-hosts).
 
 The **Ringed Rollout** setting (0-30 day delay based on image publication time) stages image
 adoption, but does not enforce approval. Validate the exact excluded candidate in a dedicated pilot
@@ -463,7 +463,7 @@ Clear the candidate's exclusion only after approval, using production holds for 
 See the
 [Monthly Image Operations operator's guide](monthly-image-operations.md) for the release gate.
 
-See [Session Host Replacer documentation](session-host-replacer.md) for configuration details.
+See [Session Host Replacer documentation](add-ons/session-host-replacer/README.md) for configuration details.
 
 ---
 

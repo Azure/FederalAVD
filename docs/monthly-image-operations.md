@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Documentation**](README.md) | [**Air-Gapped Clouds**](air-gapped-clouds.md) | [**Session Host Replacer**](session-host-replacer.md)
+[**Home**](../README.md) | [**Documentation**](README.md) | [**Air-Gapped Clouds**](air-gapped-clouds.md) | [**Session Host Replacer**](add-ons/session-host-replacer/README.md)
 
 # Monthly Image Operations: Air-Gapped Operator's Guide
 
@@ -96,7 +96,7 @@ Get-AzFunctionApp `
 For SHR deployments, an initiation-only hold is also available
 through `Set-SessionHostReplacerConfiguration.ps1 -InitiationEnabled $false`; an active approved
 batch can finish while new batches are held. See
-[two-timer operations](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#timer-schedule-guidance).
+[two-timer operations](add-ons/session-host-replacer/deploy.md#timer-schedule-guidance).
 Do not substitute a stopped app for that behavior: stopping the app stops **both** timer and worker.
 The full-stop release procedure above remains valid only after active work has settled.
 
@@ -293,7 +293,7 @@ in the change record. Freeze further publication to those definitions until this
 
 *Existing example screenshot, not evidence from your release. Layout and values vary by version.*
 
-SideBySide deploys and health-checks new hosts before it removes old ones; DeleteFirst removes only a safe batch, then deploys and validates replacements. See [replacement modes](session-host-replacer.md#choose-the-capacity-trade-off).
+SideBySide deploys and health-checks new hosts before it removes old ones; DeleteFirst removes only a safe batch, then deploys and validates replacements. See [replacement modes](add-ons/session-host-replacer/README.md#choose-the-capacity-trade-off).
 
 **Image-selection guardrail:** Upgraded SHR ranks gallery candidates by numeric `major.minor.patch`,
 then requires completed replication in the pool's region. Only the opted-in pilot ignores exclusion
@@ -313,7 +313,7 @@ For a safe review of interpreted operational settings:
 Select the pilot's subscription context first if different from the build subscription.
 Do not shorten drain times, lower capacity protection, or use the maintenance override simply to
 make the monthly cycle finish sooner. A one-host DeleteFirst pilot cannot perform normal exact-name
-replacement; see [mode constraints and recovery](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md).
+replacement; see [mode constraints and recovery](add-ons/session-host-replacer/how-it-works.md).
 
 **Gate:** Intended pilot replacement completes, the target version is confirmed, required capacity
 is healthy, and there are no unresolved deployments or errors. Normal scaling may leave validated
@@ -422,11 +422,11 @@ flowchart TD
 | Pilot workload fails or production regresses | Hold further rollout, preserve failing-host/log evidence, identify affected version, and use the applicable recovery procedure below |
 
 For **SideBySide with unexpired shutdown retention**, use the guarded
-[shutdown-retention rollback runbook](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#roll-back-to-shutdown-retention-hosts).
+[shutdown-retention rollback runbook](add-ons/session-host-replacer/operate.md#roll-back-to-shutdown-retention-hosts).
 The rollback script leaves SHR stopped and restored hosts opted out; follow its reconciliation
 steps before resuming. DeleteFirst or expired/deleted hosts need the approved redeployment/recovery
-path, not that retained-host restore. See [canonical recovery behavior](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md)
-and [detailed troubleshooting](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#2-decide-wait-fix-a-prerequisite-or-recover).
+path, not that retained-host restore. See [canonical recovery behavior](add-ons/session-host-replacer/how-it-works.md)
+and [detailed troubleshooting](add-ons/session-host-replacer/troubleshoot.md#2-decide-wait-fix-a-prerequisite-or-recover).
 
 Keep `AllowImageVersionRollback` disabled for normal monthly operations. It allows selection of
 an older image; it does not diagnose a bad image or restore VMs. Quarantine/correct a failed candidate
