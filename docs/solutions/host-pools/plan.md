@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Host Pools
-[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Reference](reference.md)
+[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md)
 
 # Host pools: Plan
 
@@ -29,6 +29,27 @@ For a disposable demonstration instead, use the [Standard PoC](../../get-started
 | Backup | Enable Azure Backup and create a Recovery Services vault as needed | Reuse an approved vault or disable backup when the recovery design does not require it. |
 
 **Portal baseline and Bicep minimal defaults:** The Portal form defaults to HSM-backed disk double encryption and backup and collects the inputs those settings need. Direct Bicep uses minimal defaults (`PlatformManaged`, `recoveryServices: false`) to reduce required parameters; download and reuse Portal-generated parameters to keep those selections in code. The form also defaults new Profile Azure Files to Premium/Provisioned v2; direct Bicep defaults to Standard/Legacy.
+
+## FSLogix SKU availability in the Portal
+
+Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
+checks for newly deployed FSLogix storage. The checks use the session-host subscription and region,
+not the AVD control-plane region. Available SKUs must match the account kind, tier, billing model,
+and redundancy. Location restrictions covering the host region, or restrictions without location
+values, block the SKU. Office checks resolve inherited Profile tier, billing, and redundancy first.
+
+Redundancy selectors show only available choices. Zonal hosts default to ZRS when available;
+otherwise an available SKU is selected. Invalid Office inheritance requires an explicit choice.
+Loading, empty, or failed inventory cannot silently switch billing to Legacy; required selectors
+and existing quota-field validation block submission.
+
+Existing storage and Azure NetApp Files bypass these Azure Files SKU checks. Personal host pools,
+available only in the standard solution, also bypass these checks.
+
+This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
+deployments must verify availability separately.
+
+See also: [Automated host-pool SKU availability](../../../deployments/automatedHostPools/README.md#fslogix-sku-availability-in-the-portal).
 
 ## Explicit deployment locations
 
@@ -68,7 +89,7 @@ the [required AVD endpoints](https://learn.microsoft.com/azure/virtual-desktop/r
 and outbound HTTPS to the `AzureResourceManager` service tag from the deployment VM and session-host
 subnet when required by Run Command orchestration. The Azure Files helper stays in a workgroup by
 default but can be domain-joined explicitly; the Azure NetApp Files helper joins automatically.
-See [deployment VM domain join](../../../deployments/hostpools/README.md#deployment-vm-domain-join).
+See [deployment VM domain join](#deployment-vm-domain-join).
 
 ## Restricted-cloud dependencies
 
@@ -135,6 +156,25 @@ $orchestrator | Select-Object Id, DisplayName
 
 Install the Microsoft Graph module first. In Secret or Top Secret, use the authorized Graph
 environment and endpoints for that cloud; do not infer them from public-cloud values.
+
+## Deployment VM domain join
+
+When a temporary helper is required, **Operations and Monitoring > Deployment Virtual Machine**
+offers **Domain join deployment VM** immediately after the size selector. It is unchecked by
+default and appears only for AD DS and Microsoft Entra Domain Services when domain join is optional.
+When deploying Azure NetApp Files storage, the form hides the checkbox and submits `true` because
+the helper must domain join. The equivalent parameter,
+`domainJoinDeploymentVirtualMachine`, defaults to `false`; it does not create an otherwise
+unnecessary helper. An explicit opt-in requires a helper, domain name, and the existing manual
+domain credentials or credentials Key Vault. No new credential fields or secret names are used.
+The helper uses the same local administrator username and password as the
+session hosts, from the selected manual inputs or credentials Key Vault.
+
+The helper reuses `vmOUPath`. Azure NetApp Files retains its existing automatic helper domain join
+for parameter-file deployments as well. Ensure domain-controller connectivity and DNS resolution,
+and verify the OU's policies are compatible with the temporary Windows Server helper and its
+Run Commands. Azure cleanup does not delete the AD computer account; include it in the approved
+directory cleanup process.
 
 ## Marketplace image discovery
 

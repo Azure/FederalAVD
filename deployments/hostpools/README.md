@@ -64,54 +64,6 @@ deployment with the complete form and production parameters.
 > to the same workspace serially. Registration is a read-modify-write update of the workspace
 > application-group reference list, so concurrent deployments can overwrite one another.
 
-## FSLogix SKU availability in the Portal
-
-Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
-checks for newly deployed FSLogix storage. The checks use the session-host subscription and region,
-not the AVD control-plane region. Available SKUs must match the account kind, tier, billing model,
-and redundancy. Location restrictions covering the host region, or restrictions without location
-values, block the SKU. Office checks resolve inherited Profile tier, billing, and redundancy first.
-
-Redundancy selectors show only available choices. Zonal hosts default to ZRS when available;
-otherwise an available SKU is selected. Invalid Office inheritance requires an explicit choice.
-Loading, empty, or failed inventory cannot silently switch billing to Legacy; required selectors
-and existing quota-field validation block submission.
-
-Existing storage and Azure NetApp Files bypass these Azure Files SKU checks. Personal host pools,
-available only in the standard solution, also bypass these checks.
-
-This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
-deployments must verify availability separately.
-
-See also: [Automated host-pool SKU availability](../automatedHostPools/README.md#fslogix-sku-availability-in-the-portal).
-
-## Desktop and application-group friendly names
-
-When `desktopFriendlyName` is supplied, the standard deployment uses it for both
-the desktop application group's friendly name and the published `SessionDesktop`
-friendly name, matching the automated host-pool behavior. This does not change
-the application group's Azure resource name or ID. An empty value leaves the
-application-group friendly name unset and skips the desktop-name update.
-
-## Deployment VM domain join
-
-When a temporary helper is required, **Operations and Monitoring > Deployment Virtual Machine**
-offers **Domain join deployment VM** immediately after the size selector. It is unchecked by
-default and appears only for AD DS and Microsoft Entra Domain Services when domain join is optional.
-When deploying Azure NetApp Files storage, the form hides the checkbox and submits `true` because
-the helper must domain join. The equivalent parameter,
-`domainJoinDeploymentVirtualMachine`, defaults to `false`; it does not create an otherwise
-unnecessary helper. An explicit opt-in requires a helper, domain name, and the existing manual
-domain credentials or credentials Key Vault. No new credential fields or secret names are used.
-The helper uses the same local administrator username and password as the
-session hosts, from the selected manual inputs or credentials Key Vault.
-
-The helper reuses `vmOUPath`. Azure NetApp Files retains its existing automatic helper domain join
-for parameter-file deployments as well. Ensure domain-controller connectivity and DNS resolution,
-and verify the OU's policies are compatible with the temporary Windows Server helper and its
-Run Commands. Azure cleanup does not delete the AD computer account; include it in the approved
-directory cleanup process.
-
 ## Purpose
 
 Deploy production-ready AVD environments with:
@@ -261,16 +213,16 @@ Subscription
 
 #### `identifier`
 
-- **Type:** String (max 9 chars)
+- **Type:** String (max 16 chars)
 - **Required:** Yes
 - **Description:** Persona identifier for host pool naming
 - **Example:** `finance`, `callctr`, `dev`
 
 #### `index`
 
-- **Type:** Integer (0-99)
+- **Type:** Integer
 - **Default:** `-1` (no index)
-- **Description:** Index for sharding host pools with same persona
+- **Description:** Deprecated; include the index in identifier.
 
 #### `namingConvention`
 
@@ -372,8 +324,8 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
 #### `hostPoolType`
 
 - **Type:** String
-- **Allowed:** `Pooled`, `Personal`
-- **Default:** `Pooled`
+- **Allowed:** `Pooled DepthFirst`, `Pooled BreadthFirst`, `Personal Automatic`, `Personal Direct`
+- **Default:** `Pooled DepthFirst`
 - **Description:** Host pool type
 
 #### `loadBalancerType`
@@ -383,13 +335,13 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
 - **Default:** `BreadthFirst`
 - **Description:** Load balancing algorithm (Pooled only)
 
-#### `maxSessionLimit`
+#### `hostPoolMaxSessionLimit`
 
 - **Type:** Integer
-- **Default:** `12`
+- **Default:** `4`
 - **Description:** Maximum sessions per session host (Pooled only)
 
-#### `validationEnvironment`
+#### `hostPoolValidationEnvironment`
 
 - **Type:** Boolean
 - **Default:** `false`
@@ -410,16 +362,17 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
 - **Description:** Azure VM size
 - **Example:** `Standard_D4ads_v5`, `Standard_E4as_v5`
 
-#### `virtualMachineCount`
+#### `sessionHostCount`
 
 - **Type:** Integer
-- **Required:** Yes
+- **Default:** `1`
+- **Allowed:** `0` through `5000`
 - **Description:** Number of session hosts to deploy
 - **Example:** `5`, `10`, `50`
 
 #### `virtualMachineNamePrefix`
 
-- **Type:** String (max 11 chars)
+- **Type:** String (max 14 chars)
 - **Required:** Yes
 - **Description:** Prefix for VM names
 - **Example:** `avd-vm-`
@@ -541,9 +494,8 @@ for lower latency and higher IOPS. This recommendation does not block Standard/H
 customer defaults, or automatically upgrade storage. Validate performance for both role accounts
 under representative concurrency and sign-in load before production use.
 
-When configuring existing Azure Files storage, prefer
-`fslogixExistingLocalProfileStorageAccountResourceIds` and `fslogixExistingRemoteProfileStorageAccountResourceIds`;
-the legacy arrays remain supported.
+When configuring existing Azure Files storage, use
+`fslogixExistingLocalProfileStorageAccountResourceIds` and `fslogixExistingRemoteProfileStorageAccountResourceIds`.
 Supply the corresponding `fslogixExistingLocalOfficeStorageAccountResourceIds` and
 `fslogixExistingRemoteOfficeStorageAccountResourceIds` whenever Office containers are enabled.
 Each Office array must have the same length and shard order as its Profile array, and no Office
@@ -619,16 +571,16 @@ co-located Office share cannot be reused by passing its Profile account ID.
 - **Default:** `true`
 - **Description:** Deploy AVD Insights monitoring resources (Log Analytics workspace, AVD Insights DCR, Data Collection Endpoint) and associate session hosts with the DCR.
 
-#### `logAnalyticsWorkspaceResourceId`
+#### `existingLogAnalyticsWorkspaceResourceId`
 
 - **Type:** String
-- **Description:** Existing Log Analytics workspace resource ID. When provided together with the existing DCR and DCE resource IDs, the deployment reuses these resources instead of creating new ones.
+- **Description:** Existing Log Analytics workspace resource ID. When provided together with the existing DCR and DCE resource IDs, the deployment reuses these resources instead of creating new ones. `logAnalyticsWorkspaceResourceId` is the output.
 
 #### `existingAVDInsightsDataCollectionRuleResourceId`
 
 - **Type:** String
 - **Optional**
-- **Description:** Resource ID of an existing AVD Insights Data Collection Rule. When provided along with `logAnalyticsWorkspaceResourceId` and `existingDataCollectionEndpointResourceId`, the deployment skips creating monitoring resources.
+- **Description:** Resource ID of an existing AVD Insights Data Collection Rule. When provided along with `existingLogAnalyticsWorkspaceResourceId` and `existingDataCollectionEndpointResourceId`, the deployment skips creating monitoring resources.
 
 #### `existingDataCollectionEndpointResourceId`
 
@@ -735,7 +687,8 @@ inputs; preserve shard order and supply remote arrays separately when using Clou
 Adopting storage does not modify its networking or add host subnets to its allowlists.
 Inline advanced networking and CMK paths remain available.
 
-Restricted fails closed for both Azure Files and Personal VM Recovery Services vaults. The networking InfoBox
+For any PaaS connectivity choice other than Private, the form sets Recovery Services vault public
+network access to `Enabled`: "Recovery Services vault public access remains unrestricted." The networking InfoBox
 appears only for Personal host pools with VM backup enabled and Restricted connectivity; pooled
 Azure Files snapshot backup does not need this VM recovery guidance. The InfoBox
 links [Microsoft's workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios):
@@ -912,189 +865,17 @@ details and migration examples are in the [parameter guide](../../docs/reference
 
 ## Usage Examples
 
-### Example 1: Basic Pooled Desktop with Azure AD DS
+Start from a sample parameter file or a Portal-exported file, then deploy with [PowerShell or Azure CLI](../../docs/solutions/host-pools/deploy.md#redeploy-with-powershell-or-azure-cli).
 
-```powershell
-New-AzSubscriptionDeployment `
-  -Location "usgovvirginia" `
-  -TemplateFile ".\deployments\hostpools\hostpool.json" `
-  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
-  -identifier "<host-pool-identifier>" `
-  -identitySolution "EntraDomainServices" `
-  -domainName "<domain-name>" `
-  -virtualMachineSize "Standard_D4ads_v5" `
-  -virtualMachineCount 5 `
-  -subnetResourceId "<subnet-resource-id>" `
-  -Name "<deployment-name>"
-```
+| File | Scenario |
+| --- | --- |
+| [sample-minimal-entraid.hostpool.parameters.json](parameters/sample-minimal-entraid.hostpool.parameters.json) | Pooled Entra ID hosts with a marketplace image. |
+| [sample-pooled-adds-fslogix.hostpool.parameters.json](parameters/sample-pooled-adds-fslogix.hostpool.parameters.json) | Pooled AD DS hosts with FSLogix. |
+| [sample-pooled-govcloud-privateendpoints.hostpool.parameters.json](parameters/sample-pooled-govcloud-privateendpoints.hostpool.parameters.json) | Pooled Government hosts with private endpoints. |
 
-### Example 2: Session Hosts Only (Add Capacity)
+To add hosts to an existing pool, use the [Session Hosts add-on](../add-ons/sessionHosts/README.md).
 
-```powershell
-New-AzSubscriptionDeployment `
-  -Location "usgovvirginia" `
-  -TemplateFile ".\deployments\add-ons\sessionHosts\main.json" `
-  -existingHostPoolResourceId "<host-pool-resource-id>" `
-  -virtualMachineCount 5 `
-  -virtualMachineNamePrefix "<session-host-prefix>" `
-  -virtualMachineSize  "Standard_D4ads_v5" `
-  -subnetResourceId "<subnet-resource-id>" `
-  -Name "<deployment-name>"
-```
-
-### Example 3: Zero Trust with Private Endpoints
-
-```powershell
-New-AzSubscriptionDeployment `
-  -Location "usgovvirginia" `
-  -TemplateFile ".\deployments\hostpools\hostpool.json" `
-  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
-  -storagePublicNetworkAccess 'Disabled' `
-  -keyVaultPublicNetworkAccess 'Disabled' `
-  -backupPublicNetworkAccess 'Disabled' `
-  -deployPrivateEndpoints $true `
-  -operationsPrivateEndpointSubnetResourceId "<private-endpoint-subnet-resource-id>" `
-  -hostPoolResourcesPrivateEndpointSubnetResourceId "<private-endpoint-subnet-resource-id>" `
-  -Name "<deployment-name>"
-```
-
-## Examples — Parameter Files
-
-Export the working first-deployment parameter file from the Template Spec UI into
-`customer\parameters\hostpools\`. The sample files in `parameters\` and the annotated examples below
-are references and a fallback when the Template Spec UI is unavailable.
-
-### Minimal Pooled Desktop (Entra ID, Marketplace Image)
-
-```json
-{
-    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
-    "contentVersion": "1.0.0.0",
-    "parameters": {
-        "identitySolution": { "value": "EntraId" },
-        "identifier": { "value": "<host-pool-identifier>" },
-        "virtualMachineAdminUserName": { "value": "avdAdmin" },
-        "virtualMachineAdminPassword": { "value": "<REDACTED>" },
-        "virtualMachineNamePrefix": { "value": "<session-host-name-prefix>" },
-        "virtualMachineSize": { "value": "Standard_D4ads_v5" },
-        "virtualMachineCount": { "value": 2 },
-        "virtualMachineSubnetResourceId": {
-            "value": "<hosts-subnet-resource-id>"
-        }
-    }
-}
-```
-
-### Zero Trust with Private Endpoints
-
-```json
-{
-    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
-    "contentVersion": "1.0.0.0",
-    "parameters": {
-        "identitySolution": { "value": "ActiveDirectoryDomainServices" },
-        "identifier": { "value": "<host-pool-identifier>" },
-        "domainName": { "value": "<domain-name>" },
-        "domainJoinUserPrincipalName": { "value": "<domain-join-user-principal-name>" },
-        "domainJoinUserPassword": { "value": "<REDACTED>" },
-        "virtualMachineAdminUserName": { "value": "avdAdmin" },
-        "virtualMachineAdminPassword": { "value": "<REDACTED>" },
-        "virtualMachineNamePrefix": { "value": "<session-host-name-prefix>" },
-        "virtualMachineSize": { "value": "Standard_D4ads_v5" },
-        "virtualMachineCount": { "value": 5 },
-        "virtualMachineSubnetResourceId": {
-            "value": "<hosts-subnet-resource-id>"
-        },
-        "storagePublicNetworkAccess": { "value": "Disabled" },
-        "keyVaultPublicNetworkAccess": { "value": "Disabled" },
-        "backupPublicNetworkAccess": { "value": "Disabled" },
-        "deployPrivateEndpoints": { "value": true },
-        "operationsPrivateEndpointSubnetResourceId": {
-            "value": "<private-endpoint-subnet-resource-id>"
-        },
-        "hostPoolResourcesPrivateEndpointSubnetResourceId": {
-            "value": "<private-endpoint-subnet-resource-id>"
-        },
-        "azureBlobPrivateDnsZoneResourceId": {
-            "value": "<blob-private-dns-zone-resource-id>"
-        },
-        "azureFilesPrivateDnsZoneResourceId": {
-            "value": "<file-private-dns-zone-resource-id>"
-        },
-        "azureKeyVaultPrivateDnsZoneResourceId": {
-            "value": "<key-vault-private-dns-zone-resource-id>"
-        },
-        "azureBackupPrivateDnsZoneResourceId": {
-            "value": "<backup-private-dns-zone-resource-id>"
-        },
-
-        "deployFSLogixStorage": { "value": true },
-        "enableMonitoring": { "value": true }
-    }
-}
-```
-
-### Custom Image with Customer Managed Keys
-
-```json
-{
-    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
-    "contentVersion": "1.0.0.0",
-    "parameters": {
-        "identitySolution": { "value": "EntraId" },
-        "identifier": { "value": "<host-pool-identifier>" },
-        "virtualMachineAdminUserName": { "value": "avdAdmin" },
-        "virtualMachineAdminPassword": { "value": "<REDACTED>" },
-        "virtualMachineNamePrefix": { "value": "<session-host-name-prefix>" },
-        "virtualMachineSize": { "value": "Standard_D4ads_v5" },
-        "virtualMachineCount": { "value": 10 },
-        "virtualMachineSubnetResourceId": {
-            "value": "<hosts-subnet-resource-id>"
-        },
-        "customImageResourceId": {
-            "value": "<gallery-image-definition-resource-id>"
-        },
-        "keyManagementDisks": { "value": "CustomerManaged" },
-        "keyManagementStorage": { "value": "CustomerManaged" },
-        "encryptionKeyVaultResourceId": {
-            "value": "<encryption-key-vault-resource-id>"
-        },
-        "deployFSLogixStorage": { "value": true },
-        "enableMonitoring": { "value": true },
-        "encryptionAtHost": { "value": true }
-    }
-}
-```
-
-A definition ID deploys the latest version at deployment time; an image version ID pins a specific version.
-
-### Example 4: Custom Image with GPU
-
-```powershell
-New-AzSubscriptionDeployment `
-  -Location "usgovvirginia" `
-  -TemplateFile ".\deployments\hostpools\hostpool.json" `
-  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
-  -customImageResourceId "<gallery-image-version-resource-id>" `
-  -virtualMachineSize "Standard_NV12ads_A10_v5" `
-  -installNvidiaGpuDriver $true `
-  -Name "<deployment-name>"
-```
-
-### Example 5: Azure NetApp Files for Large Deployment
-
-```powershell
-New-AzSubscriptionDeployment `
-  -Location "usgovvirginia" `
-  -TemplateFile ".\deployments\hostpools\hostpool.json" `
-  -TemplateParameterFile ".\customer\parameters\hostpools\<prefix>.parameters.json" `
-  -storageService "AzureNetAppFiles" `
-  -netAppFilesAccountName "<netapp-account-name>" `
-  -netAppFilesCapacityPoolName "<netapp-capacity-pool-name>" `
-  -netAppFilesVolumeQuotaGB 4096 `
-  -virtualMachineCount 100 `
-  -Name "<deployment-name>"
-```
+There is no separate GPU driver input; the driver is selected from the VM size.
 
 ## Outputs
 
@@ -1122,39 +903,7 @@ New-AzSubscriptionDeployment `
 
 ## Troubleshooting
 
-### Common Issues
-
-#### Session hosts fail to join domain
-
-- Verify domain join credentials are correct
-- Check OU path format: `OU=AVD,OU=Computers,DC=contoso,DC=com`
-- Ensure subnet has connectivity to domain controllers
-- Review DSC extension logs on session hosts
-
-#### FSLogix profiles not loading
-
-- Verify storage account RBAC assignments (Entra ID scenarios)
-- Check Kerberos configuration (Kerberos scenarios)
-- Review FSLogix logs: `C:\ProgramData\FSLogix\Logs`
-- Confirm storage private endpoint DNS resolution
-
-#### Session hosts not registering to host pool
-
-- Verify host pool registration token is valid
-- Check session host can reach AVD service endpoints
-- Review AVD agent logs: `C:\Program Files\Microsoft RDInfra\AgentInstall.txt`
-
-#### Zero Trust private endpoints not working
-
-- Confirm private DNS zones are linked to VNet
-- Verify NSGs allow traffic from session hosts to private endpoints
-- Test DNS resolution from session host
-
-#### VM deployment fails with quota error
-
-- Check subscription VM quota for the region
-- Request quota increase through Azure Portal
-- Consider using different VM size or region
+See [Host pools: Troubleshoot](../../docs/solutions/host-pools/troubleshoot.md).
 
 ## Cost Optimization
 

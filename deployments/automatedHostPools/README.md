@@ -74,7 +74,7 @@ available only in the standard solution, also bypass these checks.
 This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
 deployments must verify availability separately.
 
-See also: [Standard host-pool SKU availability](../hostpools/README.md#fslogix-sku-availability-in-the-portal).
+See also: [Standard host-pool SKU availability](../../docs/solutions/host-pools/plan.md#fslogix-sku-availability-in-the-portal).
 
 The shared Azure Files Recovery Services vault retains the flat host-pool networking contract:
 `backupPublicNetworkAccess` independently accepts Disabled (default) or Enabled. The form emits
