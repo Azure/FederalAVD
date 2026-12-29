@@ -50,7 +50,7 @@ profiles, scopes and access checks. Network access is separate from all these ro
 details. Structured `SHR_EVENT` messages remain visible there. Also inspect later **worker**
 invocations: a single invocation is not the whole rollout. In the workbook,
 **Investigate > Invocations** and **Errors and Recovery** provide equivalent starting points.
-See [invocation navigation](../README.md#inspect-a-current-shr-invocation).
+See [invocation navigation](logging-guide.md#inspect-a-current-shr-invocation).
 
 **Missing logs or cycle?** Check the selected workspace, Application Insights component, pool,
 time range and telemetry collection. Try **All Host Pools** and the native invocation view.
@@ -86,11 +86,65 @@ bodies can contain credentials and registration tokens.
 | Entra/Intune cleanup or name reuse blocked | Verify the exact VM, AVD registration and required directory records, and the managed identity's Graph permissions for the configured cleanup target. A failed read is not proof of absence. Do not disable cleanup, delete devices by display name alone, or clear recovery mappings. A pending cleanup intent is outside the repair tool's supported recovery; escalate if reconciliation cannot resolve it. |
 | Protected configuration changed | Review the named changed setting against approved deployment parameters/change history. Restore the initiating configuration when appropriate, then preview recovery. Do not replace its hash. Formatting-only JSON changes are accepted after a verified baseline; actual scope/mode/policy changes are not. |
 | `ExpansionBlocked=true` / `ExpansionBlockedRecovery`, or deadline expired | Check `LastProgressUtc`, the blocker and policy version. New operations default to seven days without meaningful progress, excluding schedule-only waits; existing checkpointed recovery can continue, but new expansion is blocked. Legacy operations retain their fixed deadline. After fixing the cause, explicitly renew with checked recovery below. Repeated timer ticks do not count as progress. |
-| Wrong `SessionHostTemplate` / rejected first submission | Correct it to the **session-host VM** Template Spec, not the SHR infrastructure template; persist the deployment parameter too. A narrowly eligible first SideBySide rejection can replan at the next enabled initiation tick. Otherwise use the [checked template-repair procedure](../README.md#correcting-a-wrong-session-host-template-spec); not every HTTP 400 qualifies. |
+| Wrong `SessionHostTemplate` / rejected first submission | Correct it to the **session-host VM** Template Spec, not the SHR infrastructure template; persist the deployment parameter too. A narrowly eligible first SideBySide rejection can replan at the next enabled initiation tick. See [recover rejected template submission](#recover-rejected-template-submission); not every HTTP 400 qualifies. |
 | New image published but active rollout still uses the old image | Expected: active work is pinned. Use the image-request procedure below; changing image-selection settings is not the supported way to unpin a running operation. |
 
-For detailed symptoms and prerequisites, see [troubleshooting](../README.md#troubleshooting),
-[Graph permissions](../README.md#2-grant-graph-api-permissions-to-managed-identity) and
+### Common symptom references
+
+| Symptom | Start here |
+| --- | --- |
+| Graph 401/403 or device cleanup failure | Confirm the target Graph endpoint and application roles using [Graph permission setup](deployment-guide.md#grant-graph-api-permissions-to-managed-identity); follow the R4 propagation hold there. |
+| Host not selected for replacement | Check `IncludeInAutoReplace`, `AutoReplaceDeployTimestamp`, the current image, and the opt-in settings in the [configuration reference](configuration-reference.md#session-host-tags). |
+| Deployment/Template Spec failure or subnet/quota issue | Inspect the failing ARM resource and provider error; use [deployment verification](deployment-guide.md#verify-deployment). |
+| DeleteFirst name conflict or unresolved deletion | Verify VM, AVD registration, and required directory absence; see [safe name reuse](replacement-flow.md#safe-name-reuse-in-every-mode). |
+| Progressive scale-up or target count appears wrong | Compare the active operation boundary and saved target with [configuration behavior](configuration-reference.md#target-session-host-count) and [progression rules](replacement-flow.md#cross-cutting-batch-progression). |
+| Retained hosts remain or rollback is needed | Check the retention setting and expiry, then use [retained-host rollback](#roll-back-to-shutdown-retention-hosts) only for SideBySide retained hosts. |
+| Drain wait, RampUp/Peak pause, or low capacity | These can be expected safety gates. Check the plan phase, drain timestamps, online healthy floor, and settings in the [configuration reference](configuration-reference.md#deletefirst-settings). |
+| Failed/orphaned deployment artifacts | Inspect the cycle's deployment failure and recovery state; collect guest excerpts only with the [approved operator collector](#collect-guest-logs-when-deployment-errors-are-generic). |
+
+#### Detailed checks
+
+| Issue | Checks and response |
+| --- | --- |
+| Graph 401 invalid audience | Confirm `GraphEndpoint` matches the target cloud. The function does not emit the old `Token audience` message; use native exceptions and the [logging queries](logging-guide.md#troubleshooting-searches). |
+| Graph 403 insufficient privileges | Confirm the managed identity has application roles for enabled cleanup targets. Follow [Graph setup and propagation](deployment-guide.md#grant-graph-api-permissions-to-managed-identity); do not use the superseded 10-60 minute/restart timing. |
+| Hosts not replaced | Verify `IncludeInAutoReplace=true`, `AutoReplaceDeployTimestamp`, the selected image, and whether a cycle is due. Check `IMAGE_INFO` and cycle status in the [logging guide](logging-guide.md#troubleshooting-searches). |
+| Deployment failed | Inspect the failing ARM resource/operation, Template Spec availability, deployer and identity roles, quota, subnet IP availability, and target-cloud reachability. A successful deployment without registration remains behind readiness gates. |
+| Device not deleted | Check `removeEntraDevice`/`removeIntuneDevice`, applicable Graph roles, and cleanup verification. A failed read is not proof that a record is absent. |
+| DeleteFirst name conflict | Confirm exact VM, AVD registration, and required directory-record absence. The runbook verifies deletions before reusing names; do not delete identities or mappings to force reuse. See [safe name reuse](replacement-flow.md#safe-name-reuse-in-every-mode). |
+| Progressive scale-up did not increase | Check whether the prior deployment is still running, failed, or a new image cycle began. A deployment without AVD registration is not a successful run; failures and new image cycles reset progression. See [progressive scale-up](configuration-reference.md#progressive-scale-up). |
+| Auto-detect count appears wrong | The target is captured when an operation starts, not continuously. No outdated hosts means there may be no captured target yet. DeleteFirst also needs Table state access for the saved target and recovery mapping. |
+| Shutdown-retention hosts remain | Check `enableShutdownRetention`, `shutdownRetentionDays`, expiry, active recovery, and the workbook. Do not treat in-progress rollback/recovery as ordinary retention cleanup. |
+| Minimum drain time appears ignored | Check `minimumDrainMinutes` and `AutoReplacePendingDrainTimestamp`. A value of `0` permits immediate removal of zero-session hosts; active-session grace expiry can interrupt sessions. |
+| DeleteFirst pauses before RampUp or during Peak | This is a scaling-plan safety freeze. Recovery, deployments, validation, and release of healthy replacements can continue while new destructive batches wait. Do not lower capacity protection to bypass the phase gate. |
+| Capacity drops too low | Review `minimumCapacityPercentage`, `maxDeletionsPerCycle`, the plan's active phase/target, and online healthy hosts. Change settings only after approval and through the preview-first configuration helper. |
+| Failed deployment artifacts remain | Check cleanup status and pending host mappings. Cleanup is ownership-checked; do not add ownership tags or manually delete an orphan to bypass the recovery gate. See [failed deployment diagnosis](replacement-flow.md#failed-deployment-diagnosis-before-cleanup). |
+
+To inspect the Function App cleanup settings without changing them:
+
+```powershell
+$app = Get-AzFunctionApp -ResourceGroupName '<function-app-resource-group>' -Name '<function-app-name>'
+$app.ApplicationSettings['RemoveEntraDevice']
+$app.ApplicationSettings['RemoveIntuneDevice']
+```
+
+### Check host participation tags
+
+For manual opt-in, confirm the participation and deployment-timestamp tag names and values in the
+[configuration reference](configuration-reference.md#session-host-tags):
+
+```powershell
+$vm = Get-AzVM -ResourceGroupName '<session-host-resource-group>' -Name '<vm-name>'
+$vm.Tags
+
+Update-AzTag -ResourceId $vm.Id -Operation Merge -Tag @{
+   IncludeInAutoReplace = 'true'
+   AutoReplaceDeployTimestamp = (Get-Date).ToString('o')
+}
+```
+
+For detailed symptoms and prerequisites, see this guide's [supported actions](#3-use-the-supported-action),
+[Graph permissions](deployment-guide.md#grant-graph-api-permissions-to-managed-identity) and
 [timer schedules](deployment-guide.md#timer-schedule-guidance).
 
 ### Connectivity outage: when should I intervene?
@@ -112,7 +166,7 @@ public-cloud connectivity test. See [how retries and resumption work](replacemen
 
 ## 3. Use the supported action
 
-Run these commands from the **repository root**, using PowerShell **7.4+**, `Az.Accounts`, the
+Run these commands from the **repository root**, using PowerShell **7.4 or later on your workstation**, `Az.Accounts`, the
 correct signed-in cloud/subscription, and access to the configured Table endpoint (public or
 private, as deployed). Replace placeholders:
 
@@ -138,6 +192,78 @@ Use `$true` to resume. This app-setting change restarts the app and can leave a 
 Persist the matching deployment parameter. **This is not an emergency stop:** checkpointed
 work and retirement may continue. Stopping the Function App stops both timers, but does not
 cancel accepted ARM operations, undo deletion/drain, or stop autoscale.
+
+### Schedule a one-time maintenance override
+
+An administrator can schedule one approved maintenance window on an existing DeleteFirst
+replacer. This is not a third replacement mode. SideBySide replacers are not eligible. Disable
+the scaling plan, and confirm there is no replacement deployment, pending recovery, SHR-owned
+drain, or shutdown-retention VM. Do not redeploy SHR while a request is active.
+
+Use the guarded command from the repository root in PowerShell 7.4 or later **on your workstation**.
+Run `-WhatIf` first and use an exact approved image version and UTC maintenance window:
+
+```powershell
+.\deployments\add-ons\sessionHostReplacer\tools\Start-SessionHostMaintenanceReplacement.ps1 `
+   -FunctionAppName '<function-app-name>' `
+   -ResourceGroupName '<function-app-resource-group>' `
+   -ApprovedImageVersion '<major.minor.patch>' `
+   -ScheduledDateTime '<future-date-time>' `
+   -TimeZoneId '<time-zone-id>' `
+   -WindowDurationMinutes 240 `
+   -MaxVmsRemoved 5 `
+   -LogOffDelayMinutes 15 `
+   -ForceSignOut `
+   -WhatIf
+```
+
+Remove `-WhatIf` only after reviewing the preview. A one-host pool or any request that can reduce
+available capacity to zero also requires `-AllowFullPoolOutage`. The script preserves unrelated
+Function App settings and writes a non-secret JSON request. Updating the app setting restarts the
+Function App; this does not guarantee an exact execution/sign-out time. While the request waits,
+normal replacement initiation is suspended, but deployment monitoring, failed-deployment cleanup,
+and exact-name recovery of work already in flight continue.
+
+During the window, SHR drains and notifies sessions, waits the configured delay, explicitly logs
+off AVD sessions, verifies zero sessions, then replaces the batch with the same names and placement.
+The request ID prevents replay. When the window closes, no new destructive batch begins, but work
+already draining or deleted continues through recovery. On completion or expiry, continuous
+DeleteFirst behavior resumes. Scheduling and runtime fail closed if retained-host VMs exist.
+
+Before replacing a prior request, confirm in the workbook that it completed or expired and that no
+recovery or pending-host mapping remains. Then use `-ReplaceExistingRequest`; it prevents
+overwriting an active request. For manual drain/restore without SHR-driven replacement, use
+[`Set-SessionHostMaintenanceMode.ps1`](../../../Set-SessionHostMaintenanceMode.ps1); it changes
+session acceptance and scaling-plan exclusion tags but does not schedule replacement or sign out users.
+
+### Recover rejected template submission
+
+If `SessionHostTemplate` points to the SHR infrastructure Template Spec, correct it to the
+**session-host VM Template Spec** in Function App environment variables. Also update the
+authoritative `sessionHostTemplateSpecResourceId` deployment parameter so a later redeployment
+does not undo the correction. An app-setting change restarts the app, but does not reset saved
+operation state.
+
+For an eligible rejected first SideBySide deployment, keep `InitiationEnabled=true` and wait for
+the next configured initiation tick. The timer may create a new operation only after it verifies
+that only the template reference changed and no deployment or target VM/AVD registration started.
+Check Application Insights for `Superseded rejected operation` followed by a fresh initiation,
+or the idle message if nothing remains. A generic HTTP 400, an accepted deployment, DeleteFirst,
+or other protected-setting changes do not qualify. The [canonical flow](replacement-flow.md#coordination-and-recovery-boundaries)
+owns the full eligibility and state-preservation checks.
+
+If the automatic path does not apply, use the checked same-operation repair only after reviewing
+the original error and live resources. Start with a preview, then apply with the explicit switch:
+
+```powershell
+& "$tools\Repair-SessionHostReplacerOperation.ps1" @shr -RepairTemplateReference
+& "$tools\Repair-SessionHostReplacerOperation.ps1" @shr -RepairTemplateReference -Apply
+```
+
+The repair is limited to a rejected first SideBySide submission with no ARM deployment, target VM,
+or AVD registration and proof that only the template reference changed. It preserves the pinned
+image, names, request parameters, generation, and progress. If the checks refuse, stop; do not edit
+Table rows or clear recovery mappings. See [checked recovery](#recover-after-fixing-the-original-cause).
 
 ### Recover after fixing the original cause
 
@@ -258,7 +384,7 @@ $vmId = '/subscriptions/<subscription-id>/resourceGroups/<vm-rg>/providers/Micro
 
 Preview only reads ARM. Apply prompts, rechecks VM identity/SHR deployment tag, then runs a
 read-only payload **as SYSTEM** using action Run Command. This is privileged guest execution,
-not resource Reader access. Requires PowerShell 7.4+, `Az.Accounts`, `Az.Compute`, matching
+not resource Reader access. Requires PowerShell 7.4 or later on your workstation, `Az.Accounts`, `Az.Compute`, matching
 active subscription, a ready VM agent and the agent's approved cloud-specific endpoint access.
 Private endpoints do not by themselves guarantee Run Command connectivity. Validate this
 separately in Secret/Top Secret; do not open public egress to bypass the approved network model.
@@ -309,6 +435,59 @@ Verify `ImageTargetChanged` / `LastImageChangeRequestId`, then the new batch's d
 `LastImageChangeRejectedId` / `ImageChangeError` explain rejection; fix eligibility before
 submitting a replacement request. Transient validation failures defer rather than reject.
 See the [full image-change contract](replacement-flow.md#change-the-rollout-image).
+
+### Roll back to shutdown-retention hosts
+
+Use rollback only for a SideBySide replacer with retained old hosts. From the repository root in
+a signed-in PowerShell 7.4 or later session **on your workstation**, preview first with `-WhatIf`:
+
+```powershell
+.\deployments\add-ons\sessionHostReplacer\tools\Invoke-SessionHostRollback.ps1 `
+      -FunctionAppName '<function-app-name>' `
+      -FunctionAppResourceGroupName '<function-app-resource-group>' `
+      -WhatIf
+```
+
+The command discovers retained hosts in this pool, displays the image and affected hosts, and
+validates the plan before stopping SHR. It starts hosts in batches of up to ten concurrent
+requests, waits for AVD health, restores session acceptance, removes retention/drain controls,
+and re-enables management. It drains and excludes bad-image hosts from SHR and, when configured,
+autoscale. Existing sessions are not signed out and VMs are not deleted; validate user access and
+remove the drained bad-image hosts later through the approved process.
+
+The restart is pinned to the restored image for this pool only. Gallery exclusions and other pools
+are unchanged. The command preserves recovery evidence and supersedes an interrupted operation
+only when its deployments are fully provisioned and registered with no pending cleanup/recovery.
+
+- If several retained generations exist, specify `-ImageVersion '<major.minor.patch>'`; use
+   `-SessionHostName '<host-name>'` to limit the restored hosts.
+- Guided resume requires enough healthy known-good hosts to meet the target, Table access, and
+   network connectivity to SHR storage. It supports retained versions of the configured gallery
+   image definition, not marketplace images or cross-definition migrations.
+- Unfinished ARM deployments, cleanup, maintenance, or recovery mappings block guided resume
+   before SHR is stopped. Add `-RestoreOnly` for emergency restoration instead: restored hosts
+   stay excluded, other hosts are untouched, and SHR remains stopped.
+- If a failure occurs after SHR is stopped, the command keeps it stopped and prints the phase,
+   started/restored hosts, and retry command. Resolve the cause and rerun that command; its pool
+   checkpoint supports interrupted restoration. Do not redeploy while this rollback pin is active;
+   deployment parameters can overwrite `SessionHostParameters`.
+
+After publishing a corrected higher version or excluding the bad version, remove the pin and
+resume normal image selection:
+
+```powershell
+.\deployments\add-ons\sessionHostReplacer\tools\Invoke-SessionHostRollback.ps1 `
+      -FunctionAppName '<function-app-name>' `
+      -FunctionAppResourceGroupName '<function-app-resource-group>' `
+      -ResumeLatest
+```
+
+The command restores gallery-definition selection and refuses to unpin if the selected version
+is known bad. Bad-image hosts remain drained/excluded; no `AllowImageVersionRollback` change is
+needed. The `ShutdownRetentionRollback` app setting retains recovery history; `FollowingLatest`
+means the image reference is no longer pinned. `-StopFunctionApp` remains accepted for
+compatibility, but stopping/restarting is automatic in the guided workflow. `-PassThru` returns
+one operation summary with `RestoredHosts`, `DrainedHosts`, `Image`, and `FunctionAppState`.
 
 ## 4. Verify recovery, not just command success
 

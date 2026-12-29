@@ -723,7 +723,7 @@ Infrastructure presets do not configure monitoring privacy. Without AMPLS the ne
 Insights component uses public ingestion/query; selecting AMPLS associates it and disables
 public access but relies on platform-owned endpoints, DNS and routing. Runtime Storage recovery
 also requires a separate operator Storage network/data-permission path, not just app/SCM access.
-See [SHR network prerequisites](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
+See [SHR network prerequisites](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
 
 #### Deployment intent and Azure-shaped inputs
 
@@ -850,7 +850,7 @@ explicit technical views retain the raw records. Cycle views resolve native invo
 from structured records with a small fallback for historical prefixes, always scoped by component.
 See the [logging contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#cycle-correlation)
 for collection limits and correlation behavior.
-See the [workbook-only test procedure](../deployments/add-ons/sessionHostReplacer/README.md#test-the-workspace-scoped-workbook)
+See the [workbook-only test procedure](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#test-the-workspace-scoped-workbook)
 for deployment and live Azure Government checks.
 
 Session Host Replacer uses one mandatory two-timer design in the same Function App: the configurable
@@ -884,7 +884,7 @@ The scheduled function is `session-host-replacer-initiator`; upgrades explicitly
 SHR does not edit shared plans;
 it protects selected retirement hosts before drain, repairs missing protection during retirement,
 and preserves administrator exclusion ownership and the original drain deadline. See the
-[scaling plan exclusion contract](../deployments/add-ons/sessionHostReplacer/README.md#scaling-plan-exclusion-contract).
+[scaling plan exclusion contract](../deployments/add-ons/sessionHostReplacer/docs/configuration-reference.md#scaling-plan-exclusion-contract).
 Observability uses the durable operation ID as the cycle correlation key, distinct from native
 Application Insights invocation/operation IDs. Both timers emit compact start/outcome events;
 cycle events expose only allowlisted status, pinned image, batch, deployment resource identity,
@@ -895,7 +895,7 @@ drill-down and separates timer health, cycle state and inventory freshness. Tele
 last-reported evidence, not an authoritative live Table read; idle reconciliation must not
 reassociate completed cycles or make stale inventory look fresh. See the
 [correlation contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#cycle-correlation)
-and [operator tracing flow](../deployments/add-ons/sessionHostReplacer/README.md#trace-one-replacement-cycle).
+and [operator tracing flow](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#trace-one-replacement-cycle).
 Normal logging keeps timer health, meaningful actions and one final active-pass cycle snapshot;
 internal checkpoints/progress, repeated setup and unchanged per-host observations are Trace.
 Existing dashboard snapshot records stay at Information. This avoids persistent deduplication
@@ -907,12 +907,12 @@ when no work is active. Recovery, housekeeping
 and validation work still reach the worker, whose persisted lease, intent and fresh safety checks
 remain authoritative; the preflight never replaces an active operation's continuation path.
 For a rejected first SideBySide submission, the timer can
-[automatically supersede the failed attempt](../deployments/add-ons/sessionHostReplacer/README.md#automatic-recovery-of-a-rejected-template-submission)
+[automatically supersede the failed attempt](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#recover-rejected-template-submission)
 after a template-only correction and authoritative no-started-work checks. It archives the full
 failed state before an ETag-conditional terminal transition, preserves matching name reservations,
 and lets normal initiation create a fresh operation. Partial/ambiguous work remains stopped;
 the reconciliation timer cannot grant this recovery authority.
-The [operator recovery command](../deployments/add-ons/sessionHostReplacer/README.md#recover-a-stopped-operation)
+The [operator recovery command](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#recover-after-fixing-the-original-cause)
 previews by default and requires confirmation for a backed-up, ETag-conditional recovery of the same
 operation. Correcting a rejected first SideBySide deployment's template reference is a narrowly
 checked migration of its saved link and fingerprint, not permission to rebase image, capacity,

@@ -39,7 +39,7 @@ outbound VNet integration cannot restore it. Timer execution is separate from op
 code/file access. A single app private endpoint serves SCM too, but clients need private
 routing and app/SCM DNS. Azure Private DNS zone groups add both records; external DNS must
 provide both. See [Microsoft's guidance](https://learn.microsoft.com/azure/app-service/overview-private-endpoint#kuduscm-endpoint)
-and the [Replacer operator-access contract](../../../../add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
+and the [Replacer operator-access contract](../../../../add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
 
 ## Composition and sequencing
 
@@ -91,7 +91,7 @@ defaults to true and forwards `FunctionAppLogs` when a workspace is provided.
 Session Host Replacer passes false to avoid this additional log collection path.
 Disabling this option does not remove an existing `diag-<functionAppName>`
 setting during incremental deployment. See the
-[SHR logging migration procedure](../../../../add-ons/sessionHostReplacer/README.md#function-app-log-collection).
+[SHR logging migration procedure](../../../../add-ons/sessionHostReplacer/docs/logging-guide.md#function-app-log-collection).
 
 ## Function binding contract
 

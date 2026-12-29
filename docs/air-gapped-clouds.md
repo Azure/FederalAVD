@@ -146,7 +146,7 @@ Get-MgContext | Select-Object Account, TenantId, Environment, Scopes
 
 The SHR managed identity deletes Entra device records when SHR removes hosts. Grant it the Graph
 **application role** `Device.ReadWrite.All` using the
-[SHR Graph permission procedure](../deployments/add-ons/sessionHostReplacer/README.md#2-grant-graph-api-permissions-to-managed-identity)
+[SHR Graph permission procedure](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#grant-graph-api-permissions-to-managed-identity)
 and choose the `Entra` cleanup target. This role is separate from the operator's delegated
 scopes above. Set `removeIntuneDevice = false` and `intuneEnrollment = false`; enrolled
 Entra-joined hosts otherwise force Intune cleanup. See

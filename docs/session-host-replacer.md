@@ -15,17 +15,6 @@ notifications, checks replacement readiness, and tracks deployment and cleanup t
 Host Update instead. Deploy one replacer per host pool; never run two against the same pool.
 See [Choose a Host Pool Management Approach](hostpool-management.md).
 
-## VM Applications
-
-SHR does not manage VM Application assignments or detect changes to them. Put SHR-managed hosts in
-a resource group covered by the [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md);
-new hosts receive its apps when created, once the policy is effective. SHR starts replacement for
-an eligible image update or an operator-authorized manual operation, not an app change.
-
-**Troubleshooting a rollout?** Use the
-[SHR Operator Quick Guide](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md)
-for common blockers, safe recovery commands and verification steps.
-
 ## The Design in One Minute
 
 Replacing a desktop VM affects both the people using it and the capacity available to everyone
@@ -48,6 +37,17 @@ else. SHR manages that transition in small, checked batches rather than replacin
 temporarily reducing capacity. Neither guarantees uninterrupted sessions or proves that the new
 image's applications work. Image approval, batch sizes and session-grace settings remain deliberate
 operator decisions.
+
+## VM Applications
+
+SHR does not manage VM Application assignments or detect changes to them. Put SHR-managed hosts in
+a resource group covered by the [Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md);
+new hosts receive its apps when created, once the policy is effective. SHR starts replacement for
+an eligible image update or an operator-authorized manual operation, not an app change.
+
+**Troubleshooting a rollout?** Use the
+[SHR Operator Quick Guide](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md)
+for common blockers, safe recovery commands and verification steps.
 
 ## Choose the Capacity Trade-Off
 
@@ -161,7 +161,7 @@ and final active-pass cycle snapshots. Internal checkpoints and repeated diagnos
 which needs temporary PowerShell and host-log configuration to be collected.
 
 See the [logging guide](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md) for collection,
-query scope and diagnostics, and [Trace one replacement cycle](../deployments/add-ons/sessionHostReplacer/README.md#trace-one-replacement-cycle)
+query scope and diagnostics, and [Trace one replacement cycle](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#trace-one-replacement-cycle)
 for the workbook procedure. The [suggested alerts](../deployments/add-ons/sessionHostReplacer/docs/alerts-guide.md)
 describe stopped replacements, timer failures and missing reconciliation outcomes, with example
 queries and response guidance. They are not deployed by SHR; the legacy standalone alert pack
@@ -194,7 +194,7 @@ invocations and restarts. It is not an Azure Durable Functions orchestration or 
   for supported operational settings. Keep authoritative deployment parameters aligned; a later
   redeployment can overwrite direct changes.
 - **Recover a stopped operation:** inspect correlated logs and deployment state, fix the cause,
-  then use [checked recovery](../deployments/add-ons/sessionHostReplacer/README.md#recover-a-stopped-operation).
+  then use [checked recovery](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#recover-after-fixing-the-original-cause).
   Do not delete state or clear leases to force a fresh start.
 - **Roll back retained hosts:** rollback is operator initiated, not automatic. The
   [rollback command](../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1)
@@ -213,7 +213,7 @@ offline source checks do not prove a successful rollout.
 
 | Need | Reference |
 | --- | --- |
-| Prerequisites, deployment and parameter reference | [Add-on README](../deployments/add-ons/sessionHostReplacer/README.md#prerequisites) |
+| Prerequisites, deployment and parameter reference | [Add-on README](../deployments/add-ons/sessionHostReplacer/README.md#before-you-deploy) |
 | Detailed sequencing, readiness and safety invariants | [Canonical replacement flow](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md) |
 | Upgrades and historical resource cleanup | [Deployment update guide](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md) |
 | Telemetry collection and diagnostic queries | [Logging guide](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md) |

@@ -61,7 +61,7 @@ The pilot option ignores both global and regional exclusions but preserves repli
 delay, rollback protection, health and capacity checks. Earlier SHR versions do not provide this
 contract; upgrade and verify the selected numeric target before relying on it. Setting an environment
 variable alone does not upgrade the Function App code. Persist the option in deployment parameters.
-See [pilot configuration and promotion](../deployments/add-ons/sessionHostReplacer/README.md#pilot-image-selection-and-promotion).
+See [pilot configuration and promotion](monthly-image-operations.md#establish-the-pilot-release-gate-before-publication).
 
 **Choose the production release scope:** Clearing a global exclusion releases the candidate to every
 eligible consumer. If the change permits this, production SHR can stay running while the candidate
@@ -96,7 +96,7 @@ Get-AzFunctionApp `
 For SHR deployments, an initiation-only hold is also available
 through `Set-SessionHostReplacerConfiguration.ps1 -InitiationEnabled $false`; an active approved
 batch can finish while new batches are held. See
-[two-timer operations](../deployments/add-ons/sessionHostReplacer/README.md#two-timer-operations).
+[two-timer operations](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#timer-schedule-guidance).
 Do not substitute a stopped app for that behavior: stopping the app stops **both** timer and worker.
 The full-stop release procedure above remains valid only after active work has settled.
 
@@ -293,7 +293,7 @@ in the change record. Freeze further publication to those definitions until this
 
 *Existing example screenshot, not evidence from your release. Layout and values vary by version.*
 
-SideBySide deploys and health-checks new hosts before it removes old ones; DeleteFirst removes only a safe batch, then deploys and validates replacements. See [replacement modes](../deployments/add-ons/sessionHostReplacer/README.md#replacement-modes).
+SideBySide deploys and health-checks new hosts before it removes old ones; DeleteFirst removes only a safe batch, then deploys and validates replacements. See [replacement modes](session-host-replacer.md#choose-the-capacity-trade-off).
 
 **Image-selection guardrail:** Upgraded SHR ranks gallery candidates by numeric `major.minor.patch`,
 then requires completed replication in the pool's region. Only the opted-in pilot ignores exclusion
@@ -422,11 +422,11 @@ flowchart TD
 | Pilot workload fails or production regresses | Hold further rollout, preserve failing-host/log evidence, identify affected version, and use the applicable recovery procedure below |
 
 For **SideBySide with unexpired shutdown retention**, use the guarded
-[shutdown-retention rollback runbook](../deployments/add-ons/sessionHostReplacer/README.md#roll-back-to-shutdown-retention-hosts).
+[shutdown-retention rollback runbook](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#roll-back-to-shutdown-retention-hosts).
 The rollback script leaves SHR stopped and restored hosts opted out; follow its reconciliation
 steps before resuming. DeleteFirst or expired/deleted hosts need the approved redeployment/recovery
 path, not that retained-host restore. See [canonical recovery behavior](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md)
-and [detailed troubleshooting](../deployments/add-ons/sessionHostReplacer/README.md#troubleshooting).
+and [detailed troubleshooting](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#2-decide-wait-fix-a-prerequisite-or-recover).
 
 Keep `AllowImageVersionRollback` disabled for normal monthly operations. It allows selection of
 an older image; it does not diagnose a bad image or restore VMs. Quarantine/correct a failed candidate

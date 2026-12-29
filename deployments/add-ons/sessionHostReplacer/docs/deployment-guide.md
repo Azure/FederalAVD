@@ -5,7 +5,7 @@ The [canonical replacement flow](replacement-flow.md) owns lifecycle behavior.
 
 For Private / Restricted public / Custom infrastructure choices, typed parameter migration,
 and operator SCM/code access requirements, see
-[network requirements](../README.md#4-network-requirements-for-zero-trust-networking).
+[network requirements](networking-guide.md#function-app-and-operator-network-access).
 Runtime Storage sources, operator app/SCM sources, shared private endpoint placement, and outbound
 VNet integration are separate choices; Portal sign-in does not bypass network restrictions.
 
@@ -70,8 +70,8 @@ is an explicit exception: it executes a read-only payload as SYSTEM through Run 
 the separate VM permission above. Resource provisioning/redeployment, assigning roles, manually changing hosts,
 and Graph/Intune administration are separate tasks with separate approvals/permissions.
 Azure RBAC roles do not grant Microsoft Graph application permissions or Intune access.
-See [runtime identity prerequisites](../README.md#1-managed-identity-for-function-app) and
-[Graph permissions](../README.md#2-grant-graph-api-permissions-to-managed-identity).
+See [runtime identity prerequisites](deployment-guide.md#managed-identity-prerequisites) and
+[Graph permissions](deployment-guide.md#grant-graph-api-permissions-to-managed-identity).
 
 ### Access acceptance check
 
@@ -104,6 +104,189 @@ Microsoft references: [Reader](https://learn.microsoft.com/azure/role-based-acce
 [Table data authorization](https://learn.microsoft.com/azure/storage/tables/authorize-access-azure-active-directory),
 [Table role scopes](https://learn.microsoft.com/azure/storage/tables/assign-azure-role-data-access)
 and [workspace access](https://learn.microsoft.com/azure/azure-monitor/logs/manage-access).
+
+## Managed Identity Prerequisites
+
+The Function App uses either a system-assigned identity created with the app or a pre-created
+user-assigned identity. Use a user-assigned identity when its Graph permissions must exist before
+the first function execution or when one identity is intentionally shared across apps. It must be
+in the same region as the Function App.
+
+Deployment grants the selected identity the Azure roles needed by the configured resources:
+
+- **Desktop Virtualization Contributor** on the host-pool resource group.
+- **Reader** on the host-pool subscription for scaling-plan queries.
+- The scoped `FederalAVD SHR Scaling Plan Configuration (...)` custom role, limited to
+  `Microsoft.DesktopVirtualization/scalingPlans/read` and `/write`, for verified unshared-plan
+  exclusion repair. The deployer needs permission to create the role and assign it in that
+  subscription. Runtime checks, not RBAC, enforce the unshared-plan/property-only constraints.
+- **Contributor** on the session-host resource group.
+- **Reader** on the image gallery or marketplace resources.
+
+Azure roles do not grant Microsoft Graph application permissions. Native Entra-joined hosts require
+Entra device cleanup in every replacement mode. Intune-enrolled native Entra-joined hosts also
+require Intune cleanup. AD DS and hybrid-joined hosts retain the cleanup options described in the
+[configuration reference](configuration-reference.md#device-cleanup). Do not assume Intune is
+available in Azure Government Secret or Top Secret; follow the target environment's support
+guidance.
+
+Commands below use PowerShell 7.4 or later **on your workstation**, `Az.Accounts`,
+`Microsoft.Graph`, and the correct cloud/subscription context. Install the modules if needed:
+
+```powershell
+Install-Module Az -Scope CurrentUser
+Install-Module Microsoft.Graph -Scope CurrentUser
+```
+
+## Grant Graph API Permissions to Managed Identity
+
+Managed identities need Microsoft Graph **application permissions** (app roles), not delegated
+permissions. Use `Device.ReadWrite.All` for Entra device cleanup. Add
+`DeviceManagementManagedDevices.ReadWrite.All` only when Intune cleanup is enabled and Intune is
+available in the target environment.
+
+Prefer a user-assigned identity so permissions can be granted before deployment. For a
+system-assigned identity, grant permissions after deployment and follow the propagation procedure
+below before allowing new replacement initiation.
+
+### Grant permissions
+
+Get the managed identity object ID. For a user-assigned identity:
+
+```powershell
+$uai = Get-AzUserAssignedIdentity -ResourceGroupName '<resource-group>' -Name '<identity-name>'
+$objectId = $uai.PrincipalId
+```
+
+For a system-assigned identity, after deployment:
+
+```powershell
+$functionApp = Get-AzWebApp -ResourceGroupName '<resource-group>' -Name '<function-app-name>'
+$objectId = $functionApp.Identity.PrincipalId
+```
+
+Connect to the correct Microsoft Graph environment. The permission helper intentionally does not
+select an environment, connect, or disconnect; it uses the already-authorized context.
+
+```powershell
+$requiredScopes = @(
+  'Application.Read.All'
+  'AppRoleAssignment.ReadWrite.All'
+)
+
+# Commercial Azure
+Connect-MgGraph -Environment Global -Scopes $requiredScopes
+
+# Azure Government GCC High - use instead of Global
+# Connect-MgGraph -Environment USGov -Scopes $requiredScopes
+
+# Azure Government DoD - use instead of Global
+# Connect-MgGraph -Environment USGovDoD -Scopes $requiredScopes
+```
+
+For Azure Government Secret and Top Secret, use the Graph environment instructions available
+inside the authorized environment or from its support team. Do not infer or publish restricted
+Graph environment names or endpoints. The connected operator must be authorized to grant Graph
+application roles, for example through Privileged Role Administrator or Global Administrator.
+Verify the active context and required scopes before changing permissions:
+
+```powershell
+Get-MgContext | Select-Object Account, TenantId, Environment, Scopes
+```
+
+Run the repository helper from the repository root. It discovers app-role IDs in the active
+environment, grants only missing permissions, verifies the result, and preserves unrelated Graph
+permissions:
+
+```powershell
+# Entra cleanup only
+.\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+  -ManagedIdentityObjectId $objectId `
+  -DeviceCleanupTarget Entra
+
+# Entra and Intune cleanup; use only where Intune is available and enabled
+.\deployments\add-ons\sessionHostReplacer\tools\Set-GraphPermissions.ps1 `
+  -ManagedIdentityObjectId $objectId `
+  -DeviceCleanupTarget Entra, Intune
+```
+
+The operator context must include `Application.Read.All` and
+`AppRoleAssignment.ReadWrite.All`. The helper fails without an active context or when required
+scopes are missing. It does not disconnect the context.
+
+### Wait for system-assigned identity permissions
+
+Managed identity tokens are cached by Azure for about 24 hours and can't be force-refreshed
+([Microsoft documentation](https://learn.microsoft.com/entra/identity/managed-identities-azure-resources/managed-identity-best-practice-recommendations#limitation-of-using-managed-identities-for-authorization)).
+Prefer a user-assigned identity granted before deployment. With a system-assigned identity: grant
+the permissions, keep `initiationEnabled=false`, allow up to 24 hours, confirm a Graph read succeeds
+in the logs, then set `initiationEnabled=true`. Restarting the app doesn't guarantee new
+permissions apply.
+
+The function calls its managed identity endpoint when it needs a token; the code shows no separate
+in-process Graph token cache (`deployments/add-ons/sessionHostReplacer/functions/Modules/SessionHostReplacer/SessionHostReplacer.Core.psm1:201-220`).
+An app restart therefore is not a way to bypass Azure's managed-identity token cache.
+
+### Manual permission assignment
+
+Use this only if the helper cannot be used. Connect to the authorized Graph environment first and
+verify the context as described above:
+
+```powershell
+$context = Get-MgContext
+if (-not $context) {
+  throw 'Connect to the correct Microsoft Graph environment before continuing.'
+}
+
+$mi = Get-MgServicePrincipal -ServicePrincipalId $objectId
+$graph = Get-MgServicePrincipal `
+  -Filter "appId eq '00000003-0000-0000-c000-000000000000'" `
+  -Property 'id,appRoles'
+
+$permissions = @('Device.ReadWrite.All')
+# Add DeviceManagementManagedDevices.ReadWrite.All only when Intune cleanup is enabled
+# and Intune is available in the active environment.
+foreach ($permissionName in $permissions) {
+  $appRole = $graph.AppRoles | Where-Object {
+    $_.Value -eq $permissionName -and
+    $_.IsEnabled -and
+    $_.AllowedMemberTypes -contains 'Application'
+  }
+  if (-not $appRole) {
+    throw "Application permission '$permissionName' is unavailable in the active environment."
+  }
+  $bodyParameter = @{
+    principalId = $mi.Id
+    resourceId  = $graph.Id
+    appRoleId   = $appRole.Id
+  }
+  New-MgServicePrincipalAppRoleAssignment `
+    -ServicePrincipalId $mi.Id `
+    -BodyParameter $bodyParameter
+}
+```
+
+`Device.ReadWrite.All` is sufficient for service-principal device deletion. Intune cleanup requires
+its own application role and is unavailable in Secret/Top Secret unless confirmed by the target
+environment's support team.
+
+## Function App prerequisites
+
+A new deployment creates a Premium Windows plan (P0v3, with the configured zone-redundancy
+option) unless an existing compatible plan is supplied. Existing plans must be Premium v3
+(P0v3-P3v3), Elastic Premium (EP1-EP3), or Premium v2 (P1v2-P3v2). Consumption, Linux, and
+Standard/Basic plans are not supported. The Function App requires Always On. VNet integration
+support is needed when using private network paths.
+
+The Bicep `powerShellVersion` default is `7.6`; select a runtime supported by Functions v4 in the
+deployment region. PowerShell 7.6 requires .NET 10. PowerShell 7.4 or later on your workstation
+is for the operator commands and is separate from the Function App runtime. See the
+[configuration reference](configuration-reference.md#function-app-runtime) and [Microsoft's
+PowerShell reference](https://learn.microsoft.com/azure/azure-functions/functions-reference-powershell#running-local-on-a-specific-version).
+
+The Template Spec is optional for CLI deployments but recommended for first deployments using
+the guided form. Application Insights is enabled when a Log Analytics workspace is supplied;
+runtime Storage is created by the deployment for Function App use.
 
 ## Timer Schedule Guidance
 
@@ -148,8 +331,26 @@ upgrading does not extend an in-flight authorization or reset an operation.
 
 ## Quick Deployment Steps
 
+Template Specs store an ARM template in Azure and use Azure RBAC to share it without SAS tokens
+or write access to the source. The SHR Template Spec includes a guided Portal form. Publishing the
+spec makes it available for deployment; publishing does not deploy SHR.
+
+From the repository root, publish the add-on Template Spec with the core solution specs disabled:
+
+```powershell
+.\tools\New-TemplateSpecs.ps1 `
+  -ResourceGroupName '<template-spec-resource-group>' `
+  -Location '<template-spec-location>' `
+  -createCustomImage $false `
+  -createImageManagement $false `
+  -createHostPool $false `
+  -CreateAddOns $true
+```
+
 Use the complete SHR Bicep or published Template Spec release. A single-file Portal editor upload
-cannot safely upgrade the function bindings, shared code and settings together.
+cannot safely upgrade the function bindings, shared code and settings together. For a first
+deployment, publish with the `New-TemplateSpecs.ps1` command on the README and deploy the form.
+For a repeat deployment, use the exported parameter file and the selected complete template.
 
 Preserve deployment-specific parameters, including `initiationEnabled` and `continuationTimeoutHours`.
 Follow [verification](#verify-deployment) before enabling production initiation.
@@ -158,6 +359,85 @@ For first-observed deployment/domain-join failure notifications, separately depl
 [first-failure alert](alerts-guide.md#deploy-the-first-failure-notification) using an approved
 existing Action Group. Upgrading SHR adds diagnostic/credential retry guards, not recipients.
 Test the alert route and the new `-AcknowledgeCredentialFix` recovery path in the isolated pilot.
+
+## Brownfield Deployments and Naming
+
+SHR works with existing standard-management host pools regardless of whether they were created
+through the Azure portal, Terraform, ARM, Bicep, or another tool. It does not support automated
+host pools with Session Host Configuration.
+
+Before deploying, identify the existing host pool, session-host resource group and subnet, and
+credentials Key Vault. The deployer needs the required RBAC permissions on the host pool and
+session-host resources; see [operator and deployment access](#operator-rbac-and-access-setup).
+
+Pass the same `namingConvention` and `identifier` used by the host-pool deployment. The Portal
+can read `hpNamingConvention` and `hpIdentifier` from host-pool tags and session-host naming
+patterns from tags on the hosts resource group. For hosts without those tags, supply naming
+patterns that match the existing VM, OS disk, NIC, and availability-set names.
+
+SHR uses the [common Function App naming bundle](../../../shared/modules/orchestration/naming/README.md#adding-a-function-app-add-on)
+with application identifier `${identifier}-shr`. An empty identifier uses the actual host-pool
+resource name. With identifier `finance`, region `use`, and illustrative hash `abc123`:
+
+| Resource | Generated name |
+| --- | --- |
+| Function App | `fa-avd-finance-shr-abc123-use` |
+| Runtime storage | `saavdfinanceshrabc123use` |
+| Application Insights (when monitoring is enabled) | `appi-avd-finance-shr-use` |
+| Storage CMK identity (when CMK is enabled) | `uai-avd-finance-shr-storage-cmk-use` |
+| Shared hosting plan | `asp-avd-shr-use` |
+
+The Function App and storage account use a shared six-character hash seeded by the Function App
+subscription, owning resource group, full region, and application identifier. The CMK identity
+retains its own purpose and region. The VM resource group does not seed infrastructure names.
+When generated Storage exceeds 24 characters, the naming bundle shortens its readable identifier
+while retaining the hash. If that existing pair has already been created, supply its current names
+before redeploying. Storage overrides bypass compaction; the app override is not changed to force a
+matching suffix.
+
+Explicit app, Storage, and CMK identity overrides take precedence. `locationAbbreviation` takes
+precedence over `vmsLocationAbbreviation`, then the shared region map supplies a default. An
+existing App Service plan is adopted only when `existingAppServicePlanResourceId` is supplied;
+a matching plan name alone does not adopt it. Coordinate its owner, region, OS, and SKU. The
+plan's resource group can be selected independently of the Function App resource group.
+
+For session-host resource names, use the `SHNAME` token. For example, use `vm-SHNAME` for
+`vm-avdvm-001`, `SHNAME-osdisk` for OS disks, and `SHNAME-nic` for NICs. Use `##` for the
+availability-set index, such as `avset-##`. Resource-group naming tags take precedence over
+defaults. Existing hosts must be tagged to opt in; see [After deploying](../README.md#after-deploying).
+
+**PowerShell example:** For automation or CI/CD, pass the exported parameter object plus the
+existing resources and matching naming patterns:
+
+```powershell
+$params = @{
+  hostPoolResourceId = '<host-pool-resource-id>'
+  virtualMachinesResourceGroupId = '<session-host-resource-group-resource-id>'
+  credentialsKeyVaultResourceId = '<credentials-key-vault-resource-id>'
+  virtualMachineSubnetResourceId = '<session-host-subnet-resource-id>'
+  functionAppNameOverride = '<function-app-name>'
+  storageAccountNameOverride = '<storage-account-name>'
+  sessionHostNamePrefix = 'avdvm'
+  imageReference = @{ publisher = 'MicrosoftWindowsDesktop'; offer = 'windows-11'; sku = 'win11-25h2-avd' }
+  virtualMachineSize = 'Standard_D4ads_v6'
+  identitySolution = 'ActiveDirectoryDomainServices'
+  domainName = '<ad-dns-domain>'
+  virtualMachineNameConv = 'vm-SHNAME'
+  virtualMachineDiskNameConv = 'disk-SHNAME'
+  virtualMachineNicNameConv = 'nic-SHNAME'
+  availabilitySetNameConv = 'avset-##'
+  replacementMode = 'SideBySide'
+  targetSessionHostCount = 0
+  enableShutdownRetention = $true
+  shutdownRetentionDays = 3
+  removeEntraDevice = $true
+  removeIntuneDevice = $true
+}
+
+New-AzResourceGroupDeployment -ResourceGroupName '<operations-resource-group>' `
+  -TemplateFile '.\deployments\add-ons\sessionHostReplacer\main.json' `
+  -TemplateParameterObject $params
+```
 
 ## Dedicated Replacer Resource Group
 
@@ -203,7 +483,66 @@ This is a breaking contract change: remove `enableQueueContinuation` and the SHR
 `queuePrivateDnsZoneResourceId` from existing SHR parameter files. Do not remove similarly named
 parameters from other solutions. There is no supported switch back to direct timer execution.
 
-Before restarting an upgraded app, verify the [scaling plan exclusion contract](../README.md#scaling-plan-exclusion-contract).
+### Parameter and networking migrations
+
+Replace `paasNetworking` or `functionAppNetworkingConfig` with
+`infrastructureNetworkingConfig`. Move policy and source fields into the `storage` and
+`functionApp` families. `privateEndpointSubnetResourceIds` now uses `storage` and `functionApp`
+keys instead of `sharedResources`; for a former shared placement, put the same subnet ID in both
+keys. `privateDnsZoneResourceIds` remains the DNS object. The former ten scalar network inputs and
+three DNS inputs are removed (118 to 108 root parameters); old names are not accepted. Explicitly
+retain former false private-endpoint defaults when needed because an omitted value now defaults to
+true. Regenerate and review Portal exports or migrate a copy of parameter files; customer files
+are not changed automatically. These input renames do not change runtime app settings or active
+continuation/recovery state. See the [networking guide](networking-guide.md#deployment-networking-inputs).
+
+Other renamed inputs are `zoneRedundant` to `appServicePlanZoneRedundant`,
+`privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`, and
+`tagScalingPlanExclusionTag` to `tagScalingPlanExclusion`. Types, defaults, and behavior are
+unchanged; old names are not accepted. The runtime setting remains
+`Tag_ScalingPlanExclusionTag`, and shared-module input names are unchanged.
+
+### Naming changes
+
+The SHR-specific naming adapter and hashed Application Insights recipe were removed; this is not
+an automatic migration. Compare resolved names and explicitly retain app, Storage, identity, and
+plan IDs where required. Application Insights now follows the application identifier; there is no
+compatibility path for retaining its former hashed name. The deployment-operation prefix and
+session-host VM naming patterns are unchanged. See [brownfield deployments and naming](#brownfield-deployments-and-naming).
+
+### FSLogix consumer input changes
+
+Portal exports and replacement deployments use `fslogixLocalProfileStorageAccountResourceIds`
+and `fslogixRemoteProfileStorageAccountResourceIds`; Office containers use the separate
+`fslogixLocalOfficeStorageAccountResourceIds` and
+`fslogixRemoteOfficeStorageAccountResourceIds`. Each Office array contains separate accounts
+paired with its Profile array in identical shard-group order. Existing shared-account Office data
+is not moved; complete the storage/data transition before upgrading SHR. Replacements receive both
+role mappings. See [separate Profile and Office accounts](../../../../docs/design.md#separate-profile-and-office-azure-files-accounts).
+
+Before upgrading, hold new initiations, republish the additional-host Template Spec, and update
+SHR together. Update any external `sessionHostTemplateSpecResourceId`, rename old generic account
+keys to their explicit Profile counterparts, and regenerate/review the Portal parameter export.
+Resource-group tag names and shard order are unchanged. This does not migrate data, resize
+accounts, or convert legacy/v2 storage.
+
+Generic local/remote account aliases and legacy container labels are not accepted. Use
+`ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, or
+`CloudCacheProfileOfficeContainer`. `fslogixOSSGroups` contains ordered group names, not Entra
+object IDs. With session-host FSLogix configuration enabled, nonempty OSS groups require
+`ActiveDirectoryDomainServices` or `EntraDomainServices`; `EntraKerberos-Hybrid` creates Entra-only
+joined hosts and rejects OSS. Set `fslogixShardOptions` to the existing Azure Files mode in
+parameter files; its compatibility default is `None`. This does not migrate data, resize accounts,
+or convert legacy/v2 storage. See [Cloud Cache and sharding](../../../../docs/design.md#cloud-cache-and-sharding),
+[the OSS identity boundary](../../../../docs/features.md#object-specific-settings-and-session-host-identity),
+and [consumer contract migration](../../../../docs/design.md#consumer-contract-migration-and-consistency).
+
+The FSLogix container-size default is 30,000 MB, but the Portal preserves an existing
+container-size tag rather than replacing it. Integrity monitoring defaults on. `diskSizeGB`
+accepts `0`, `32`, `64`, `128`, `256`, `512`, `1024`, or `2048`; zero inherits the image default,
+and explicit sizes must accommodate the image.
+
+Before restarting an upgraded app, verify the [scaling plan exclusion contract](configuration-reference.md#scaling-plan-exclusion-contract).
 An enabled plan's Exclusion tag must match SHR's configured tag name (default
 `ScalingPlanExclusion`). The worker repairs blank/mismatched names on verified unshared
 plans; shared mismatches still block work. Deploy the new scaling-plan custom role and
@@ -314,6 +653,11 @@ pilot, including each intended target cloud:
   as applicable, Blob host locks and Table reads/conditional writes.
 - Use a sparse initiation schedule. Verify an accepted deployment progresses through health,
   autoscale handoff and safe cleanup between initiation ticks, without an extra deployment batch.
+- For a SideBySide pilot, keep users on the first old-host batch. Verify the next scheduled
+  initiation can deploy another batch after replacement health and scaling handoff without waiting
+  for the old hosts' grace period. Confirm an unhealthy replacement blocks advancement, worker-only
+  ticks never authorize a batch, an initiation hold blocks further authorization, and configured
+  batch/twice-target ceilings hold.
 - Verify an idle pool creates no operation and the reconciliation timer performs only the operation lookup.
 - Verify a held initiation schedule still permits authorized progress and rejects new batch authority.
 - Interrupt an active invocation, retain its state and confirm safe lease-expiry recovery without a
@@ -321,7 +665,8 @@ pilot, including each intended target cloud:
   For SideBySide, miss the first continuation opportunity and confirm a later pass can consume the
   authorization within 15 minutes; verify later batch authorizations use the same window and
   expired/unstarted authorizations do not start work. Existing saved five-minute authorizations
-  must not be extended by upgrade. Verify the lease remains 30 minutes in both modes.
+  must not be extended by upgrade. Restart with an unconsumed authorization and confirm it cannot
+  be reused for a different operation or batch. Verify the lease remains 30 minutes in both modes.
 - Verify recognized transient failures leave owned work resumable, exhausted GET retries fail
   visibly, and a lost response after ARM acceptance does not create duplicate deployment authority.
   Include two slow read failures before success, 10-15-second `Retry-After` responses, temporary
@@ -357,13 +702,51 @@ pilot, including each intended target cloud:
 
 ## Review or Update Existing Operational Settings
 
-Use [Set-SessionHostReplacerConfiguration.ps1](../tools/Set-SessionHostReplacerConfiguration.ps1) to preview
-changes and hold or resume initiation. App-setting changes restart the app; retain the corresponding
-deployment parameters so a later redeployment does not undo the hold.
+Use [Set-SessionHostReplacerConfiguration.ps1](../tools/Set-SessionHostReplacerConfiguration.ps1)
+from the repository root to review or change supported operational settings:
 
-Stopping the app stops both timers, not external ARM work or autoscale.
-See [operations and recovery](../README.md#two-timer-operations) and the
-[preview-first recovery command](../README.md#recover-a-stopped-operation).
+```powershell
+# Review supported settings without changing them.
+.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
+  -FunctionAppName '<function-app-name>' `
+  -ResourceGroupName '<function-app-resource-group>'
+
+# Preview a safer DeleteFirst batch.
+.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
+  -FunctionAppName '<function-app-name>' `
+  -ResourceGroupName '<function-app-resource-group>' `
+  -MinimumCapacityPercentage 90 `
+  -MaxDeletionsPerCycle 2 `
+  -WhatIf
+```
+
+The helper reads the complete app-settings collection, displays only supported non-secret
+settings, validates mode-specific combinations, shows a before/after diff, and writes the complete
+collection so unrelated Function App settings are preserved. App-setting changes restart the app.
+Update the authoritative deployment parameters too; later redeployment can overwrite direct
+app-setting changes.
+
+Supported settings can still be protected during an active operation:
+
+| Setting category | Active-operation behavior |
+| --- | --- |
+| Initiation hold, drain timings, capacity percentage, batch ceilings, progressive scale-up controls, retention days | Read by later invocations; existing authorization and live safety checks still govern actions. |
+| Target host count | Positive changes apply at safe batch boundaries. `0` keeps the active target and enables auto-detection for the next operation. See [target count](configuration-reference.md#target-session-host-count). |
+| Retention enablement, rollback permission, excluded-image inclusion | Protected by the operation fingerprint; a change stops reconciliation in `NeedsAttention`. |
+| Continuation timeout | Sets the deadline for a new operation; does not extend active work. |
+| Image publication-age delay | Does not replace the image already pinned to an active operation. |
+
+The helper does not change replacement mode, timer schedule, identities, networking,
+device-cleanup permissions, template references, or other deployment resources. Change those with
+the Template Spec or Bicep deployment. Review [timer schedule guidance](#timer-schedule-guidance)
+and the [coordination/recovery boundaries](replacement-flow.md#coordination-and-recovery-boundaries)
+before changing settings during active work.
+
+Required permissions are `Microsoft.Web/sites/read` and
+`Microsoft.Web/sites/config/list/action` for review, plus
+`Microsoft.Web/sites/config/write` for updates. Stopping the app stops both timers; it does not
+cancel external ARM work or stop autoscale. For recovery actions, use the
+[operator guide](operator-guide.md#recover-after-fixing-the-original-cause).
 
 ## For Complete Documentation
 
