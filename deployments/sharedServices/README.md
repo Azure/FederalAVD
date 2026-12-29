@@ -159,7 +159,7 @@ The deployment identity must be able to:
 - Read selected virtual networks so endpoint and new global-workspace locations are taken from the
   actual VNet, including when feed and global endpoints share one deduplicated VNet reference
 
-Downstream CMK deployments create keys in the Encryption Key Vault. See [Key Vault roles](../../docs/custom-roles.md#key-vault-roles) for deployment and administrator access.
+Downstream CMK deployments create keys in the Encryption Key Vault. See [Key Vault roles](../../docs/reference/custom-roles.md#key-vault-roles) for deployment and administrator access.
 
 ### Private Connectivity
 

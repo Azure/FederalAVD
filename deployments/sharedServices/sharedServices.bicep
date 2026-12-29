@@ -41,7 +41,7 @@ param keyVaultRetentionInDays int = 90
 
 // Optional credential secrets are written only to a newly created vault, never an adopted vault.
 // ARM getSecret() references need template deployment enabled on the vault and
-// Microsoft.KeyVault/vaults/deploy/action for the deploying identity. See docs/custom-roles.md#key-vault-roles.
+// Microsoft.KeyVault/vaults/deploy/action for the deploying identity. See docs/reference/custom-roles.md#key-vault-roles.
 
 @secure()
 @description('Optional. Stored as VirtualMachineAdminPassword only in the new AVD vault.')
@@ -69,7 +69,7 @@ param domainJoinUserPrincipalName string = ''
 // Key Vault Crypto Service Encryption User at key scope to the encryption identity; the deploying
 // identity needs no Key Vault data-plane role but must be able to create role assignments.
 // Confidential VM disk CMK uses the deployment VM identity to create its key through the data plane.
-// See docs/custom-roles.md#key-vault-roles.
+// See docs/reference/custom-roles.md#key-vault-roles.
 
 @description('Optional. Existing encryption vault ID for legacy creation gating; not modified or returned. Select existing vaults in consuming deployments.')
 param existingEncryptionKeyVaultResourceId string = ''

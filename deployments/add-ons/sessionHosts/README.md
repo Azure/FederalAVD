@@ -116,9 +116,9 @@ This template deploys at **resource group scope** — no subscription-level role
 | `Storage Blob Data Reader` | **Artifacts storage account** | *(Optional)* Download customization scripts and installers from the artifacts container |
 | `Backup Contributor` | **Recovery Services Vault** | *(Optional)* Enroll VMs in a backup policy when `deployRecoveryServices = true` (personal host pools) |
 
-See [Key Vault roles](../../../docs/custom-roles.md#key-vault-roles) for vault settings and identity access.
+See [Key Vault roles](../../../docs/reference/custom-roles.md#key-vault-roles) for vault settings and identity access.
 
-> **Note on `Contributor` scope:** Contributor on the hosts RG is the minimum practical scope. The VM, NIC, disk, extension, and Run Command resource types span three different resource providers (`Microsoft.Compute`, `Microsoft.Network`, `Microsoft.Insights`) and no single narrower built-in role covers all of them. For a tighter custom role definition see [Custom RBAC Roles — Session Hosts Add-On Operator](../../../docs/custom-roles.md#5-session-hosts-add-on-operator).
+> **Note on `Contributor` scope:** Contributor on the hosts RG is the minimum practical scope. The VM, NIC, disk, extension, and Run Command resource types span three different resource providers (`Microsoft.Compute`, `Microsoft.Network`, `Microsoft.Insights`) and no single narrower built-in role covers all of them. For a tighter custom role definition see [Custom RBAC Roles — Session Hosts Add-On Operator](../../../docs/reference/custom-roles.md#5-session-hosts-add-on-operator).
 
 ### Comparison with `hostpool.bicep`
 

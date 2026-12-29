@@ -758,7 +758,7 @@ New-AzRoleAssignment -ObjectId $principalId `
     -Scope $keyVaultId
 ```
 
-For Key Vault roles used by deployment and automation identities, see [Key Vault roles](../custom-roles.md#key-vault-roles).
+For Key Vault roles used by deployment and automation identities, see [Key Vault roles](../reference/custom-roles.md#key-vault-roles).
 
 ---
 
