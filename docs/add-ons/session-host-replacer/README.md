@@ -188,7 +188,7 @@ pilot rollout in each target cloud; offline checks do not establish deployment s
 | --- | --- |
 | Prerequisites, deployment and parameter reference | [Plan](plan.md#before-you-deploy) |
 | Detailed sequencing, readiness and safety invariants | [Canonical replacement flow](how-it-works.md) |
-| Upgrades and historical resource cleanup | [Deploy](deploy.md) |
+| Upgrades and historical resource cleanup | [Upgrade](upgrade.md) |
 | Telemetry collection and diagnostic queries | [Logging guide](monitor.md) |
 | Pilot approval and production image promotion | [Monthly Image Operations](../../operate/monthly-image-release.md) |
 
