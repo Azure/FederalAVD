@@ -4,11 +4,61 @@ BeforeAll {
     $errors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
     if ($errors.Count -gt 0) { throw 'Unable to parse the docs check runner.' }
-    $function = $ast.Find({
-        param($node)
-        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-DocsChangePlan'
-    }, $true)
-    Invoke-Expression $function.Extent.Text
+    foreach ($name in @('Get-BicepCompiler', 'Remove-BicepComments', 'Test-BicepCommentChange', 'Get-DocsChangePlan')) {
+        $function = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
+        }, $true)
+        Invoke-Expression $function.Extent.Text
+    }
+}
+
+Describe 'Bicep comment comparison' {
+        BeforeEach {
+            $baseDir = Join-Path $TestDrive 'base'
+            $headDir = Join-Path $TestDrive 'head'
+            $null = New-Item -ItemType Directory -Force -Path $baseDir, $headDir
+            $compile = {
+                param($source, $output)
+                $err = Join-Path $TestDrive 'compiler-error.txt'
+                $process = Start-Process -FilePath (Get-Command bicep -CommandType Application).Source `
+                    -ArgumentList @('build', "`"$source`"", '--stdout') -RedirectStandardOutput $output `
+                    -RedirectStandardError $err -NoNewWindow -Wait -PassThru
+                if ($process.ExitCode -ne 0) { throw "Bicep comment check could not run: $(Get-Content $err -Raw)" }
+            }
+        }
+
+        It '<Name>' -Skip:(-not [bool](Get-Command bicep -CommandType Application -ErrorAction SilentlyContinue)) -TestCases @(
+            @{ Name = 'allows a line comment change'; Old = "// old`nparam p string = 'value'"; New = "// new`nparam p string = 'value'"; Allowed = $true }
+            @{ Name = 'allows a block comment change'; Old = "/* old */`nparam p string = 'value'"; New = "/* new */`nparam p string = 'value'"; Allowed = $true }
+            @{ Name = 'rejects a description change'; Old = "@description('old')`nparam p string"; New = "@description('new')`nparam p string"; Allowed = $false }
+            @{ Name = 'rejects a URL inside a string change'; Old = "param p string = 'https://old.example'"; New = "param p string = 'https://new.example'"; Allowed = $false }
+            @{ Name = 'rejects a Bicep code change'; Old = "param p string = 'old'"; New = "param p string = 'new'"; Allowed = $false }
+            @{ Name = 'rejects a source change even when unused code emits identical output'; Old = "var unused = 'old'"; New = "var unused = 'new'"; Allowed = $false }
+        ) {
+            param($Old, $New, $Allowed)
+            Set-Content -LiteralPath (Join-Path $baseDir 'main.bicep') -Value $Old -NoNewline
+            Set-Content -LiteralPath (Join-Path $headDir 'main.bicep') -Value $New -NoNewline
+            Test-BicepCommentChange -Path 'main.bicep' -BaseDirectory $baseDir -HeadDirectory $headDir `
+                -OutputDirectory $TestDrive -Compile $compile | Should -Be $Allowed
+        }
+
+        It 'fails closed when the Bicep compiler is unavailable' {
+            Mock Get-Command { return $null } -ParameterFilter { $Name -eq 'bicep' }
+            { Get-BicepCompiler } | Should -Throw '*Bicep comment check could not run*'
+        }
+
+        It 'stops when only generator metadata differs' {
+            Set-Content -LiteralPath (Join-Path $baseDir 'main.bicep') -Value '// old'
+            Set-Content -LiteralPath (Join-Path $headDir 'main.bicep') -Value '// new'
+            $compile = {
+                param($source, $output)
+                $hash = if ($source -like '*base*') { 'old' } else { 'new' }
+                Set-Content -LiteralPath $output -Value "{`"metadata`":{`"_generator`":{`"templateHash`":`"$hash`"}}}" -NoNewline
+            }
+            { Test-BicepCommentChange -Path 'main.bicep' -BaseDirectory $baseDir -HeadDirectory $headDir `
+                -OutputDirectory $TestDrive -Compile $compile } | Should -Throw '*STOP:*generator metadata*'
+        }
 }
 
 Describe 'Docs check selection' {
@@ -18,6 +68,14 @@ Describe 'Docs check selection' {
         $plan.Forbidden.Count | Should -Be 2
         $plan.Forbidden | Should -Contain 'deployments/example.bicep'
         $plan.Forbidden | Should -Contain 'deployments/example.json'
+    }
+
+    It 'rejects renamed or deleted Bicep and parameter files' {
+        $changes = @("R100`told.bicep`tnew.md", "D`tdeleted.bicep", "M`tother/example.parameters.json")
+        $plan = Get-DocsChangePlan -Changes $changes -BaseTests @() -Grep { throw 'grep must not run' }
+        $plan.Forbidden | Should -Contain 'old.bicep'
+        $plan.Forbidden | Should -Contain 'deleted.bicep'
+        $plan.Forbidden | Should -Contain 'other/example.parameters.json'
     }
 
     It 'selects tests for old renamed paths and changed non-Markdown paths' {
@@ -49,6 +107,30 @@ Describe 'Docs check selection' {
         $plan.Forbidden.Count | Should -Be 0
         $plan.ReferenceOnly[0].Lines | Should -Contain '-7'
         $plan.ReferenceOnly[0].Lines | Should -Contain '+7'
+    }
+
+    It 'allows a backslash Markdown path to gain folders' {
+        $change = @('@@ -1 +1 @@', "-`$path = 'docs\quick-start.md'", "+`$path = 'docs\get-started\README.md'")
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep {} -Diff { $change }
+        $plan.Forbidden.Count | Should -Be 0
+    }
+
+    It 'rejects other changes alongside a backslash path rewrite' {
+        $change = @('@@ -1 +1 @@', "-Write-Host 'docs\old.md'", "+Write-Warning 'docs\new\README.md'")
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep {} -Diff { $change }
+        $plan.Forbidden | Should -Contain 'deployments/example.ps1'
+    }
+
+    It 'rejects separator changes outside the Markdown path' {
+        $change = @('@@ -1 +1 @@', "-Write-Host 'C:\other' 'docs\old.md'", "+Write-Host 'C:/other' 'docs\new\README.md'")
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep {} -Diff { $change }
+        $plan.Forbidden | Should -Contain 'deployments/example.ps1'
+    }
+
+    It 'accepts the real HostPool quick start path relocation' {
+        $change = @('@@ -973 +973 @@', "-        `$quickStartPath = Join-Path `$repoRoot 'docs\quick-start.md'", "+        `$quickStartPath = Join-Path `$repoRoot 'docs\get-started\README.md'")
+        $plan = Get-DocsChangePlan -Changes @("M`ttests/HostPool.Tests.ps1") -BaseTests @() -Grep {} -Diff { $change }
+        $plan.Forbidden.Count | Should -Be 0
     }
 
     It 'rejects other code changes on a line that also changes a Markdown path' {

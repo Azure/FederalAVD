@@ -104,7 +104,10 @@ applyTo: "**/*.md"
 - If it reports `NOT A DOCS-ONLY CHANGE`, stop and report it; that change belongs
   in a separate code PR.
 - Non-documentation files may change only when every added and removed line is
-  a Markdown-reference rewrite. Bicep, compiled deployment JSON, and non-Markdown
+  a Markdown-reference rewrite. Backslash paths are normalized before the
+  path-only comparison.
+- Bicep edits are allowed only for comment changes verified by byte-identical
+  compiled output. Compiled deployment JSON, parameter files, and non-Markdown
   files in the two owner-controlled add-ons remain prohibited.
 - Report what changed, contradictions found in code, and anything not verified.
 - Do not commit, push, merge, or open a pull request unless explicitly asked.
