@@ -88,7 +88,7 @@ Find the right guide by what you are trying to do. **New to FederalAVD? Start wi
 | [Session Host Replacer](session-host-replacer.md) | Drain and replace standard pooled hosts when a new image version is published. |
 | [AVD Alerts](avd-alerts.md) | Deploy Azure Monitor alerts for capacity, host health, FSLogix, and storage. |
 | [Storage Quota Manager](storage-quota-manager.md) | Adjust Azure Files share quotas automatically. |
-| [M365 Route Table Updater](m365-route-table-updater.md) | Keep route tables current with Microsoft 365 IP ranges in force-tunneled networks. |
+| [Keep Microsoft 365 off the forced tunnel](m365-route-table-updater.md) | Choose where to attach the route table and keep Microsoft 365 routes current. |
 | [BCDR](bcdr.md) | Plan availability zones, replication, backup, and recovery. |
 | [Chargeback for Shared Resources](chargeback-shared-resources.md) | Attribute shared infrastructure costs using deployment tags. |
 

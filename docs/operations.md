@@ -38,7 +38,7 @@ the rollout stays tied to the version that was tested.
 | Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](avd-alerts.md) |
 | Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](storage-quota-manager.md) |
 | Add hosts | Deploy additional VMs into an existing standard-management pool; standard pools only. | [Session Hosts add-on](../deployments/add-ons/sessionHosts/README.md) |
-| Force-tunneled Microsoft 365 routes | Keep Microsoft 365 route prefixes current in the route table. | [M365 Route Table Updater](m365-route-table-updater.md) |
+| Force-tunneled Microsoft 365 routes | Keep Microsoft 365 route prefixes current and choose direct or firewall-inspected egress. | [Keep Microsoft 365 off the forced tunnel](m365-route-table-updater.md) |
 
 ## Your monthly image routine (connected clouds)
 
