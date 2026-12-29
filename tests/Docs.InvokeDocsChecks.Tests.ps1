@@ -9,6 +9,11 @@ BeforeAll {
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-DocsChangePlan'
     }, $true)
     Invoke-Expression $function.Extent.Text
+    $relocationFunction = $ast.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-RelocatedShrDocTest'
+    }, $true)
+    Invoke-Expression $relocationFunction.Extent.Text
 }
 
 Describe 'Docs check selection' {
@@ -59,5 +64,15 @@ Describe 'Docs check selection' {
     It 'rejects reference-only Bicep and owner-folder PowerShell edits' {
         $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.bicep", "M`tdeployments/add-ons/imageValidation/run.ps1", "M`tdeployments/add-ons/fslogixProfileManagement/run.ps1") -BaseTests @() -Grep { throw 'must not run' } -Diff { param($path) '@@ -1 +1 @@', '-old.md', '+new.md' }
         $plan.Forbidden.Count | Should -Be 3
+    }
+
+    It 'allows only the moved test and its adjacent blank line' {
+        $path = 'tests/SessionHostReplacer.Observability.Tests.ps1'
+        $original = "It 'uses native invocation outcomes for idle-aware timer alert examples' {`n    'value' | Should -Be 'value'`n}`n`nIt 'unrelated' { 'other' | Should -Be 'other' }"
+        $moved = "It 'uses native invocation outcomes for idle-aware timer alert examples' {`n    'value' | Should -Be 'value'`n}"
+        $removed = @('@@ -1,4 +0,0 @@', "-It 'uses native invocation outcomes for idle-aware timer alert examples' {", "-    'value' | Should -Be 'value'", '-}', '-')
+        Test-RelocatedShrDocTest -Path $path -DiffLines $removed -Original $original -Moved $moved | Should -BeTrue
+        Test-RelocatedShrDocTest -Path $path -DiffLines ($removed + "-It 'unrelated' { 'other' | Should -Be 'other' }") -Original $original -Moved $moved | Should -BeFalse
+        Test-RelocatedShrDocTest -Path $path -DiffLines ($removed + "+'new unrelated code'") -Original $original -Moved $moved | Should -BeFalse
     }
 }

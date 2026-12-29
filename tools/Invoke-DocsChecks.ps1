@@ -3,6 +3,49 @@ param([string] $BaseRef = 'origin/main')
 
 $ErrorActionPreference = 'Stop'
 
+function Test-RelocatedShrDocTest {
+    param([string] $Path, [string[]] $DiffLines, [string] $Original, [string] $Moved)
+    $allowed = @{
+        'tests/SessionHostReplacer.Observability.Tests.ps1' = @('uses native invocation outcomes for idle-aware timer alert examples')
+        'tests/SessionHostReplacer.Tests.ps1' = @(
+            'documents script scheduling without a retired Template Spec link',
+            'keeps the Session Host Replacer README short and links to the focused guides'
+        )
+    }
+    if (-not $allowed.ContainsKey($Path)) { return $false }
+    $tokens = $null
+    $errors = $null
+    $ast = [Management.Automation.Language.Parser]::ParseInput($Original, [ref]$tokens, [ref]$errors)
+    if ($errors.Count -gt 0) { throw "Unable to parse original test file: $Path" }
+    $blocks = @($ast.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'It' -and $node.CommandElements.Count -ge 2 -and
+            $node.CommandElements[1].Value -in $allowed[$Path]
+    }, $true))
+    if ($blocks.Count -ne $allowed[$Path].Count) { return $false }
+    foreach ($name in $allowed[$Path]) {
+        if (-not $Moved.Contains($name)) { return $false }
+    }
+    $old = 0
+    foreach ($line in $DiffLines) {
+        if ($line -match '^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@') {
+            $old = [int]$Matches[1]
+        }
+        elseif ($line -match '^--- |^\+\+\+ ') { continue }
+        elseif ($line.StartsWith('+')) { return $false }
+        elseif ($line.StartsWith('-')) {
+            $content = $line.Substring(1).Trim()
+            $inBlock = @($blocks | Where-Object { $old -ge $_.Extent.StartLineNumber -and $old -le $_.Extent.EndLineNumber }).Count -gt 0
+            $adjacentBlank = -not $content -and @($blocks | Where-Object { $old -eq ($_.Extent.EndLineNumber + 1) }).Count -gt 0
+            if (-not $inBlock -and -not $adjacentBlank) { return $false }
+            if ($content -and $content -notmatch '\.md' -and -not $Moved.Contains($content)) { return $false }
+            $old++
+        }
+    }
+    return $true
+}
+
 function Get-DocsChangePlan {
     param(
         [string[]] $Changes,
@@ -117,47 +160,12 @@ try {
     }
     $testMove = {
         param($path, $diffLines)
-        $allowed = @{
-            'tests/SessionHostReplacer.Observability.Tests.ps1' = @('uses native invocation outcomes for idle-aware timer alert examples')
-            'tests/SessionHostReplacer.Tests.ps1' = @(
-                'documents script scheduling without a retired Template Spec link',
-                'keeps the Session Host Replacer README short and links to the focused guides'
-            )
-        }
-        if (-not $allowed.ContainsKey($path)) { return $false }
+        if ($path -notin @('tests/SessionHostReplacer.Observability.Tests.ps1', 'tests/SessionHostReplacer.Tests.ps1')) { return $false }
         $original = (& git show "${BaseRef}:$path") -join "`n"
         if ($LASTEXITCODE -ne 0) { throw "Unable to inspect original test file: $path" }
         $moved = (& git show 'HEAD:tests/Docs.SessionHostReplacer.Tests.ps1') -join "`n"
         if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect relocated documentation tests.' }
-        $tokens = $null
-        $errors = $null
-        $ast = [Management.Automation.Language.Parser]::ParseInput($original, [ref]$tokens, [ref]$errors)
-        if ($errors.Count -gt 0) { throw "Unable to parse original test file: $path" }
-        $blocks = @($ast.FindAll({
-            param($node)
-            $node -is [Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -eq 'It' -and $node.CommandElements.Count -ge 2 -and
-                $node.CommandElements[1].Value -in $allowed[$path]
-        }, $true))
-        if ($blocks.Count -ne $allowed[$path].Count) { return $false }
-        foreach ($name in $allowed[$path]) {
-            if (-not $moved.Contains($name)) { return $false }
-        }
-        $old = 0
-        foreach ($line in $diffLines) {
-            if ($line -match '^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@') {
-                $old = [int]$Matches[1]
-            }
-            elseif ($line -match '^--- |^\+\+\+ ') { continue }
-            elseif ($line.StartsWith('+')) { return $false }
-            elseif ($line.StartsWith('-')) {
-                $inBlock = @($blocks | Where-Object { $old -ge $_.Extent.StartLineNumber -and $old -le $_.Extent.EndLineNumber }).Count -gt 0
-                if (-not $inBlock) { return $false }
-                $content = $line.Substring(1).Trim()
-                if ($content -and $content -notmatch '\.md' -and -not $moved.Contains($content)) { return $false }
-                $old++
-            }
-        }
+        if (-not (Test-RelocatedShrDocTest -Path $path -DiffLines $diffLines -Original $original -Moved $moved)) { return $false }
         Write-Output "Relocated docs tests: $path" | Write-Host
         return $true
     }
