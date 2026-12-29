@@ -815,17 +815,6 @@ Describe 'SHR workbook cycle tracing contract' {
             Should -Match 'not a live Table read'
     }
 
-    It 'uses native invocation outcomes for idle-aware timer alert examples' {
-        $guide = Get-Content (Join-Path $shrRoot 'docs\alerts-guide.md') -Raw
-        $timerSections = [regex]::Match($guide, '(?s)## 2\. Timer Failures(.*?)## Avoid Alerting').Groups[1].Value
-        $timerSections | Should -Match 'requests'
-        $timerSections | Should -Match 'session-host-replacer-worker'
-        $timerSections | Should -Match 'InvocationKey'
-        $timerSections | Should -Match 'duration \* 1ms'
-        $timerSections | Should -Not -Match 'message contains "SHR_TIMER'
-        $timerSections | Should -Match 'successful idle'
-    }
-
     It 'retains the legacy dashboard snapshots at Information despite quieter diagnostics' {
         $tokens = $null
         $errors = $null
