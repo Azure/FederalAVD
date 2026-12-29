@@ -20,10 +20,6 @@ See [Choose a Host Pool Management Approach](hostpool-management.md).
 Replacing a desktop VM affects both the people using it and the capacity available to everyone
 else. SHR manages that transition in small, checked batches rather than replacing the fleet at once:
 
-![Life of one replacement: the old host drains, waits out the grace period and is removed; the new host is deployed from the session host Template Spec, verified and handed back to autoscale.](images/shr-replacement-lifecycle.png)
-
-*With shutdown retention enabled, SideBySide shuts old hosts down and keeps them until retention expires instead of removing them right away.*
-
 1. **Find hosts that need the new image.** SHR checks image eligibility and identifies participating
    hosts that need replacement. Each rollout stays on one exact image version.
 2. **Replace a limited number at a time.** With SideBySide, SHR creates and checks new hosts before
@@ -35,6 +31,10 @@ else. SHR manages that transition in small, checked batches rather than replacin
 4. **Verify and finish the transition.** SHR checks replacement registration and readiness, returns
    validated hosts to autoscale, and completes old-host and required device-record cleanup. It saves
    progress so a restart or failed deployment does not lose track of hosts still needing recovery.
+
+![Life of one replacement: the old host drains, waits out the grace period and is removed; the new host is deployed from the session host Template Spec, verified and handed back to autoscale.](images/shr-replacement-lifecycle.png)
+
+*With shutdown retention enabled, SideBySide shuts old hosts down and keeps them until retention expires instead of removing them right away.*
 
 **SideBySide creates replacements before retiring old hosts**, requiring temporary extra capacity.
 **DeleteFirst removes a capacity-safe batch before recreating it**, conserving resources but
