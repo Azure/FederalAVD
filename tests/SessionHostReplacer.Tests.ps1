@@ -687,6 +687,39 @@ Describe 'Session Host Maintenance script-only operation' {
             }
         }
     }
+
+    It 'keeps the Session Host Replacer README short and links to the focused guides' {
+        $readme = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\README.md') -Raw
+        ($readme -split "`r?`n").Count | Should -BeLessThan 401
+        $readme | Should -Match '\[networking guide\]\(docs/networking-guide\.md\)'
+        $readme | Should -Match '\[configuration reference\]\(docs/configuration-reference\.md\)'
+        $readme | Should -Match 'logAnalyticsWorkspaceResourceId'
+        $readme | Should -Match 'deployWorkbook'
+
+        $removedAnchors = @(
+            '1-managed-identity-for-function-app',
+            '2-grant-graph-api-permissions-to-managed-identity',
+            '4-network-requirements-for-zero-trust-networking',
+            'scaling-plan-exclusion-contract',
+            'pilot-image-selection-and-promotion',
+            'recover-a-stopped-operation',
+            'trace-one-replacement-cycle',
+            'test-the-workspace-scoped-workbook',
+            'roll-back-to-shutdown-retention-hosts',
+            'two-timer-operations',
+            'replacement-modes',
+            'troubleshooting',
+            'automatic-recovery-of-a-rejected-template-submission',
+            'correcting-a-wrong-session-host-template-spec'
+        )
+        $markdownFiles = git -C $repoRoot ls-files -- '*.md'
+        foreach ($markdownFile in $markdownFiles) {
+            $content = Get-Content -LiteralPath (Join-Path $repoRoot $markdownFile) -Raw
+            foreach ($anchor in $removedAnchors) {
+                $content | Should -Not -Match ("README\.md#" + [regex]::Escape($anchor))
+            }
+        }
+    }
 }
 
 Describe 'Session Host Replacer device cleanup requirements' {

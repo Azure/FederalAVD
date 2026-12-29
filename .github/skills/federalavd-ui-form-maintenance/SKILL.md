@@ -58,6 +58,8 @@ use the `federalavd-bicep-maintenance` skill.
       by sign-in or access. Offline checks and simulated data do not replace live coverage.
 
 See [UI form rules](./references/ui-form-rules.md) for repository-specific failure modes.
+For Session Host Replacer network-page dependencies and selector behavior, see
+[SHR networking form notes](./references/shr-networking-form.md).
 
 ## Completion Checklist
 

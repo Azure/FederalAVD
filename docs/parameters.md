@@ -498,7 +498,7 @@ Only active endpoint families require subnet IDs. DNS namespace keys remain unch
 Also rename `privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`,
 `zoneRedundant` to `appServicePlanZoneRedundant`, and `tagScalingPlanExclusionTag` to
 `tagScalingPlanExclusion`; their types, defaults and runtime behavior are unchanged.
-See the [SHR migration reference](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
+See the [SHR migration reference](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
 Do not modify runtime Function App settings or continuation state for these deployment-input changes.
 The object configures this add-on's runtime Storage and Function App inbound access,
 not existing FSLogix storage accounts.
@@ -522,7 +522,7 @@ Session Host Replacer keeps runtime Storage and operator app/SCM sources indepen
 or subnet-restricted Storage requires separate `functionAppDelegatedSubnetResourceId` outbound integration.
 For Restricted Storage, the form defaults its allowlist to the eligible selected outbound subnet;
 the submitted allowlist must include it. Parameter files receive no implicit subnet authorization. See
-[Replacer networking](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
+[Replacer networking](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
 Offline checks do not prove Portal rendering, DNS resolution, or client connectivity.
 
 ### Image Management networking
@@ -932,7 +932,7 @@ requires a nonempty eligible list; stale or empty output fails closed to Disable
 Scheduled timers need no inbound requests, but direct app/SCM operations require a reachable path.
 Private monitoring remains an independent AMPLS choice with platform-owned endpoints/DNS,
 and recovery tools require separately authorized Table Storage access. See
-[SHR prerequisites](../deployments/add-ons/sessionHostReplacer/README.md#4-network-requirements-for-zero-trust-networking).
+[SHR prerequisites](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
 
 The ARM API transform sorts VNets before flattening their subnets. A named `vnetRegions`
 transform also supplies `VNetId=Region` pairs separated by `|`; these delimiters cannot occur
@@ -984,7 +984,7 @@ See [resource placement and rebuild cautions](../deployments/add-ons/sessionHost
 
 For Session Host Replacer gallery-image pilots, `includeExcludedImageVersions` defaults to `false`.
 Enable it only on pilot pools to test excluded candidates before promotion. See
-[pilot selection and promotion](../deployments/add-ons/sessionHostReplacer/README.md#pilot-image-selection-and-promotion)
+[pilot selection and promotion](monthly-image-operations.md#establish-the-pilot-release-gate-before-publication)
 for numeric version ordering, safeguards, and the upgrade requirement.
 
 SHR always uses an initiation timer and a mode-specific reconciliation timer. `initiationEnabled`
@@ -993,7 +993,7 @@ sets the no-progress window for new operations, excluding schedule-only waits. A
 expansion but permits guarded completion of checkpointed recovery. Legacy operations retain their
 fixed deadline until completion or checked deadline recovery. There is no execution-mode selector
 or SHR queue DNS parameter.
-See [two-timer execution](../deployments/add-ons/sessionHostReplacer/README.md#two-timer-execution).
+See [two-timer execution](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#two-timer-execution).
 
 SHR's existing `timerSchedule` parameter populates the `TimerSchedule` app setting referenced by
 the initiation binding. Deployment derives `ContinuationTimerSchedule`: five-minute SideBySide

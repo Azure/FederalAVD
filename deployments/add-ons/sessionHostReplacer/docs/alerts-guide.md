@@ -146,7 +146,7 @@ traces
 
 **Response:** Open the workbook's cycle and failed invocation, inspect the linked ARM deployment
 and current host capacity, then correct the cause. Use the
-[checked recovery procedure](../README.md#recover-a-stopped-operation); do not clear state,
+[checked recovery procedure](operator-guide.md#recover-after-fixing-the-original-cause); do not clear state,
 leases or pending-name mappings to silence an alert.
 
 **Expected resolution:** A later observation for that same cycle reports `Running`, `Completed`
@@ -321,5 +321,5 @@ the new runtime deployment-failure events; the main deployment/UI still does not
 
 - [SHR design and monitoring overview](../../../../docs/session-host-replacer.md#what-operators-see)
 - [Logging and correlation](logging-guide.md)
-- [Trace one replacement cycle](../README.md#trace-one-replacement-cycle)
+- [Trace one replacement cycle](logging-guide.md#trace-one-replacement-cycle)
 - [Create Azure Monitor log search alert rules](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-create-log-alert-rule)

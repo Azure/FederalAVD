@@ -237,8 +237,8 @@ count, including retries. No new app setting or additional role assignment is re
   ETag-conditional transition to `Superseded`. A fresh timer-authorized operation selects its own
   image/deadline and records the superseded ID. `Superseded` is terminal for reconciliation;
   archive conflicts, timer races and crashes do not bypass ownership. See
-  [automatic recovery](../README.md#automatic-recovery-of-a-rejected-template-submission).
-  See the [preview-first recovery command](../README.md#recover-a-stopped-operation).
+  [automatic recovery](operator-guide.md#recover-rejected-template-submission).
+  See the [preview-first recovery command](operator-guide.md#recover-after-fixing-the-original-cause).
   Explicit recovery preserves the operation and its pins. Its only supported configuration rebase is an
   explicit template-reference repair for a rejected first SideBySide submission, with no deployment
   record or target VM/registration and a fingerprint proving no other protected setting changed.
@@ -389,7 +389,7 @@ $request = @{
 .\deployments\add-ons\sessionHostReplacer\tools\Request-SessionHostReplacerImageChange.ps1 @request -Apply
 ```
 
-Sign in with `Connect-AzAccount` in PowerShell 7.4+. The command needs app/config read access,
+Sign in with `Connect-AzAccount` in PowerShell 7.4 or later on your workstation. The command needs app/config read access,
 image read access, Storage Table Data Contributor and connectivity to the configured Table
 endpoint. Private endpoints are recommended, not required; public endpoints must permit the
 operator through the configured public-access/firewall rules, while private endpoints require
