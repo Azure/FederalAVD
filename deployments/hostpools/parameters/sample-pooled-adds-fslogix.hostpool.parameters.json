@@ -17,7 +17,7 @@
         // ── Naming Convention (optional) ───────────────────────────────────────
         //    Omit this parameter to use the CAF default: resourceType-avd-purpose-location
         //    Supply it (and the same object to keyVaults/imageManagement) for a consistent
-        //    enterprise naming convention. See docs/naming-convention.md for full schema.
+        //    enterprise naming convention.
         //
         // "namingConvention": {
         //     "value": {

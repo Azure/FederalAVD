@@ -841,7 +841,7 @@ try {
 
         # Microsoft Defender Antivirus Local Group Policy exclusions for FSLogix
         # Omit broad temporary VHDX exclusions: defaults use direct access, not differencing disks.
-        # Keep temporary locations scanned; see docs/hostpool-deployment.md for the rationale.
+        # Temporary VHDX files may still exist and should remain scanned.
         $LocalPathExclusions = @(
             "$env:ProgramData\FSLogix",
             "$env:ProgramFiles\FSLogix\Apps",
