@@ -3,56 +3,12 @@ param([string] $BaseRef = 'origin/main')
 
 $ErrorActionPreference = 'Stop'
 
-function Test-RelocatedShrDocTest {
-    param([string] $Path, [string[]] $DiffLines, [string] $Original, [string] $Moved)
-    $allowed = @{
-        'tests/SessionHostReplacer.Observability.Tests.ps1' = @('uses native invocation outcomes for idle-aware timer alert examples')
-        'tests/SessionHostReplacer.Tests.ps1' = @(
-            'documents script scheduling without a retired Template Spec link',
-            'keeps the Session Host Replacer README short and links to the focused guides'
-        )
-    }
-    if (-not $allowed.ContainsKey($Path)) { return $false }
-    $tokens = $null
-    $errors = $null
-    $ast = [Management.Automation.Language.Parser]::ParseInput($Original, [ref]$tokens, [ref]$errors)
-    if ($errors.Count -gt 0) { throw "Unable to parse original test file: $Path" }
-    $blocks = @($ast.FindAll({
-        param($node)
-        $node -is [Management.Automation.Language.CommandAst] -and
-            $node.GetCommandName() -eq 'It' -and $node.CommandElements.Count -ge 2 -and
-            $node.CommandElements[1].Value -in $allowed[$Path]
-    }, $true))
-    if ($blocks.Count -ne $allowed[$Path].Count) { return $false }
-    foreach ($name in $allowed[$Path]) {
-        if (-not $Moved.Contains($name)) { return $false }
-    }
-    $old = 0
-    foreach ($line in $DiffLines) {
-        if ($line -match '^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@') {
-            $old = [int]$Matches[1]
-        }
-        elseif ($line -match '^--- |^\+\+\+ ') { continue }
-        elseif ($line.StartsWith('+')) { return $false }
-        elseif ($line.StartsWith('-')) {
-            $content = $line.Substring(1).Trim()
-            $inBlock = @($blocks | Where-Object { $old -ge $_.Extent.StartLineNumber -and $old -le $_.Extent.EndLineNumber }).Count -gt 0
-            $adjacentBlank = -not $content -and @($blocks | Where-Object { $old -eq ($_.Extent.EndLineNumber + 1) }).Count -gt 0
-            if (-not $inBlock -and -not $adjacentBlank) { return $false }
-            if ($content -and $content -notmatch '\.md' -and -not $Moved.Contains($content)) { return $false }
-            $old++
-        }
-    }
-    return $true
-}
-
 function Get-DocsChangePlan {
     param(
         [string[]] $Changes,
         [string[]] $BaseTests,
         [scriptblock] $Grep,
-        [scriptblock] $Diff,
-        [scriptblock] $TestMove
+        [scriptblock] $Diff
     )
     $forbidden = [Collections.Generic.List[string]]::new()
     $searchPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -76,7 +32,8 @@ function Get-DocsChangePlan {
         if ($status -match '^[RD]') { [void]$searchPaths.Add($parts[1]) }
         $current = $parts[-1]
         if ($current -notmatch '\.md$' -and
-            ($current -match '\.ps1$|\.psm1$|(^|/)uiFormDefinition\.json$|^\.github/') -and
+            ($current -match '\.ps1$|\.psm1$|^\.github/') -and
+            $current -notmatch '(^|/)uiFormDefinition\.json$' -and
             $current -notmatch '^tools/' -and $current -notmatch '^tests/Docs\..*\.ps1$' -and
             $current -notin $forbidden) {
             $diffLines = @(& $Diff $current)
@@ -84,25 +41,35 @@ function Get-DocsChangePlan {
             $newLine = 0
             $lineNumbers = [Collections.Generic.List[string]]::new()
             $valid = $true
+            $hunkStarted = $false
+            $pairs = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)
+            $pathPattern = '[\w./-]+\.md(#[\w-]+)?'
             foreach ($diffLine in $diffLines) {
                 if ($diffLine -match '^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@') {
+                    if (@($pairs.Values | Where-Object { $_ -ne 0 }).Count -gt 0) { $valid = $false }
+                    $pairs.Clear()
+                    $hunkStarted = $true
                     $oldLine = [int]$Matches[1]
                     $newLine = [int]$Matches[2]
                 }
-                elseif ($diffLine -match '^--- |^\+\+\+ ') { continue }
+                elseif (-not $hunkStarted -and $diffLine -match '^--- |^\+\+\+ ') { continue }
                 elseif ($diffLine -match '^[-+]') {
                     $isAdded = $diffLine[0] -eq '+'
                     if ($isAdded) { $number = $newLine; $newLine++ }
                     else { $number = $oldLine; $oldLine++ }
                     $lineNumbers.Add("$(if ($isAdded) { '+' } else { '-' })$number")
-                    if ($diffLine -notmatch '\.md') { $valid = $false }
+                    $content = $diffLine.Substring(1)
+                    if (-not $hunkStarted -or -not [regex]::IsMatch($content, $pathPattern)) { $valid = $false }
+                    $normalized = [regex]::Replace($content, $pathPattern, '<markdown-path>')
+                    if (-not $pairs.ContainsKey($normalized)) { $pairs[$normalized] = 0 }
+                    $pairs[$normalized] += if ($isAdded) { 1 } else { -1 }
                 }
             }
-            $movedTests = -not $valid -and $TestMove -and (& $TestMove $current $diffLines)
-            if ((-not $valid -and -not $movedTests) -or $lineNumbers.Count -eq 0) {
+            if (@($pairs.Values | Where-Object { $_ -ne 0 }).Count -gt 0) { $valid = $false }
+            if (-not $valid -or $lineNumbers.Count -eq 0) {
                 $forbidden.Add($current)
             }
-            elseif (-not $movedTests) {
+            else {
                 $referenceOnly.Add([pscustomobject]@{ Path = $current; Lines = @($lineNumbers) })
             }
         }
@@ -159,18 +126,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "git diff failed for $path." }
         return $result
     }
-    $testMove = {
-        param($path, $diffLines)
-        if ($path -notin @('tests/SessionHostReplacer.Observability.Tests.ps1', 'tests/SessionHostReplacer.Tests.ps1')) { return $false }
-        $original = (& git show "${BaseRef}:$path") -join "`n"
-        if ($LASTEXITCODE -ne 0) { throw "Unable to inspect original test file: $path" }
-        $moved = (& git show 'HEAD:tests/Docs.SessionHostReplacer.Tests.ps1') -join "`n"
-        if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect relocated documentation tests.' }
-        if (-not (Test-RelocatedShrDocTest -Path $path -DiffLines $diffLines -Original $original -Moved $moved)) { return $false }
-        Write-Output "Relocated docs tests: $path" | Write-Host
-        return $true
-    }
-    $plan = Get-DocsChangePlan -Changes $changes -BaseTests $baseTests -Grep $grep -Diff $diff -TestMove $testMove
+    $plan = Get-DocsChangePlan -Changes $changes -BaseTests $baseTests -Grep $grep -Diff $diff
     if ($plan.Forbidden.Count -gt 0) {
         throw "NOT A DOCS-ONLY CHANGE: $($plan.Forbidden -join ', ')"
     }
