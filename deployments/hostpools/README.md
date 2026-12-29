@@ -367,7 +367,7 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
   The Portal passes its selected VM location explicitly.
 - **Validation:** Set both locations explicitly for split-location deployments;
   empty strings are invalid.
-  See [location validation](../../docs/solutions/host-pools/README.md#explicit-deployment-locations).
+  See [location validation](../../docs/solutions/host-pools/plan.md#explicit-deployment-locations).
 
 #### `hostPoolType`
 

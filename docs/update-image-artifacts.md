@@ -48,7 +48,7 @@ Three sequential phases:
 
 ### Required Permissions
 
-- **Storage Blob Data Contributor** on the image management artifacts storage account — required because the storage account disables shared key access (Zero Trust). `Contributor` or `Owner` on the subscription or resource group does **not** grant blob data access. See [full explanation](solutions/host-pools/README.md#data-plane-roles-and-cmk).
+- **Storage Blob Data Contributor** on the image management artifacts storage account — required because the storage account disables shared key access (Zero Trust). `Contributor` or `Owner` on the subscription or resource group does **not** grant blob data access. See [full explanation](solutions/host-pools/reference.md#data-plane-roles-and-cmk).
 
 ### Required Tools
 
