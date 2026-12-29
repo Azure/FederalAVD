@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · **How it works**
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Alerts](alerts.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · **How it works**
 
 # How Session Host Replacer works
 
@@ -367,7 +367,7 @@ bounded raw evidence. A pre-batch legacy failure can also be acknowledged withou
 cycle's initiation authorization.
 
 See the [operator procedure](troubleshoot.md#domain-join-credential-failure) and
-[separately deployable notification](monitor.md#deploy-the-first-failure-notification).
+[separately deployable notification](alerts.md#deploy-the-first-failure-notification).
 Notifications require an existing approved Action Group and a live acceptance test.
 Win32 classifications follow Microsoft's
 [1300-1699 error codes](https://learn.microsoft.com/windows/win32/debug/system-error-codes--1300-1699-)

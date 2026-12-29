@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
-[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
+[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Alerts](alerts.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
 
 # Plan Session Host Replacer
 
@@ -72,7 +72,7 @@ than adding mandatory Key Vault subnet rules solely because a vault is selected.
 
 ## Deployment networking inputs
 
-The deployment separates Function App access, runtime Storage access, and endpoint placement. The main inputs include `infrastructureNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Use the [configuration reference](reference.md#networking-inputs) for the accepted object shape and the [deployment guide](deploy.md#upgrading-an-existing-deployment) for renamed parameters and migration steps.
+The deployment separates Function App access, runtime Storage access, and endpoint placement. The main inputs include `infrastructureNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Use the [configuration reference](reference.md#networking-inputs) for the accepted object shape and the [deployment guide](upgrade.md#upgrading-an-existing-deployment) for renamed parameters and migration steps.
 
 A private-endpoint subnet must be eligible for private endpoint placement and must not be the delegated outbound integration subnet. App and Storage endpoint placement can use one shared nondelegated subnet or separate subnets. The Storage service endpoint source list and private endpoint placement are separate choices; selecting one does not implicitly authorize the other.
 

@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · **Troubleshoot** · [Reference](reference.md) · [How it works](how-it-works.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Alerts](alerts.md) · **Troubleshoot** · [Reference](reference.md) · [How it works](how-it-works.md)
 
 # Troubleshoot Session Host Replacer
 
@@ -69,7 +69,7 @@ bodies can contain credentials and registration tokens.
 | --- | --- |
 | Graph 401/403 or device cleanup failure | Confirm the target Graph endpoint and application roles using [Graph permission setup](deploy.md#grant-graph-api-permissions-to-managed-identity); follow the permission propagation procedure there. |
 | Host not selected for replacement | Check `IncludeInAutoReplace`, `AutoReplaceDeployTimestamp`, the current image, and the opt-in settings in the [configuration reference](reference.md#session-host-tags). |
-| Deployment/Template Spec failure or subnet/quota issue | Inspect the failing ARM resource and provider error; use [deployment verification](deploy.md#verify-deployment). |
+| Deployment/Template Spec failure or subnet/quota issue | Inspect the failing ARM resource and provider error; use [deployment verification](validate.md#verify-deployment). |
 | DeleteFirst name conflict or unresolved deletion | Verify VM, AVD registration, and required directory absence; see [safe name reuse](how-it-works.md#safe-name-reuse-in-every-mode). |
 | Progressive scale-up or target count appears wrong | Compare the active operation boundary and saved target with [configuration behavior](reference.md#target-session-host-count) and [progression rules](how-it-works.md#cross-cutting-batch-progression). |
 | Retained hosts remain or rollback is needed | Check the retention setting and expiry, then use [retained-host rollback](operate.md#roll-back-to-shutdown-retention-hosts) only for SideBySide retained hosts. |
@@ -209,7 +209,7 @@ deadline review below. All lease, active-deployment, configuration and cleanup g
 The repair tool neither resets AD passwords nor writes Key Vault secrets. Routine operator roles
 do not grant those separate identity/secret-management privileges.
 
-For prompt notifications, deploy the [first-failure alert](monitor.md#deploy-the-first-failure-notification)
+For prompt notifications, deploy the [first-failure alert](alerts.md#deploy-the-first-failure-notification)
 with an approved Action Group. Main SHR deployment alone does not configure notifications.
 
 Apply requires Function App read/config-list/stop/start, deployment/VM/AVD/Template Spec read access,

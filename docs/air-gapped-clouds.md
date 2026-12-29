@@ -561,7 +561,7 @@ timer indexing and Blob coordination, identity, management/Graph/Key Vault conne
 Blob/Table DNS and data-plane roles. Preserve conditional Table writes, operation/recovery rows,
 and Blob host locks. The current PowerShell requirements file is empty; future managed
 dependencies need approved offline sourcing. See the
-[deployment and upgrade guide](add-ons/session-host-replacer/deploy.md#upgrading-an-existing-deployment)
+[deployment and upgrade guide](add-ons/session-host-replacer/upgrade.md#upgrading-an-existing-deployment)
 and validate cold restarts, worker interruption, schedules, cleanup, and Portal rendering in the
 target environment.
 
