@@ -7,11 +7,13 @@ function Get-DocsChangePlan {
     param(
         [string[]] $Changes,
         [string[]] $BaseTests,
-        [scriptblock] $Grep
+        [scriptblock] $Grep,
+        [scriptblock] $Diff
     )
     $forbidden = [Collections.Generic.List[string]]::new()
     $searchPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $forms = [Collections.Generic.List[string]]::new()
+    $referenceOnly = [Collections.Generic.List[object]]::new()
     foreach ($line in $Changes) {
         if (-not $line) { continue }
         $parts = $line -split "`t"
@@ -23,12 +25,41 @@ function Get-DocsChangePlan {
         foreach ($path in $paths) {
             if ($path -match '\.bicep$' -or
                 ($path -match '^deployments/.*\.json$' -and $path -notmatch '(^|/)uiFormDefinition\.json$') -or
-                ($path -match '\.ps1$' -and $path -notmatch '^tools/' -and $path -notmatch '^tests/Docs\..*\.ps1$')) {
+                ($path -match '^deployments/add-ons/(imageValidation|fslogixProfileManagement)/' -and $path -notmatch '\.md$')) {
                 if ($path -notin $forbidden) { $forbidden.Add($path) }
             }
         }
         if ($status -match '^[RD]') { [void]$searchPaths.Add($parts[1]) }
         $current = $parts[-1]
+        if ($current -notmatch '\.md$' -and
+            ($current -match '\.ps1$|\.psm1$|(^|/)uiFormDefinition\.json$|^\.github/') -and
+            $current -notmatch '^tools/' -and $current -notmatch '^tests/Docs\..*\.ps1$' -and
+            $current -notin $forbidden) {
+            $diffLines = @(& $Diff $current)
+            $oldLine = 0
+            $newLine = 0
+            $lineNumbers = [Collections.Generic.List[string]]::new()
+            $valid = $true
+            foreach ($diffLine in $diffLines) {
+                if ($diffLine -match '^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@') {
+                    $oldLine = [int]$Matches[1]
+                    $newLine = [int]$Matches[2]
+                }
+                elseif ($diffLine -match '^--- |^\+\+\+ ') { continue }
+                elseif ($diffLine -match '^[-+]') {
+                    $isAdded = $diffLine[0] -eq '+'
+                    $number = if ($isAdded) { $newLine++ } else { $oldLine++ }
+                    $lineNumbers.Add("$(if ($isAdded) { '+' } else { '-' })$number")
+                    if ($diffLine -notmatch '\.md') { $valid = $false }
+                }
+            }
+            if (-not $valid -or $lineNumbers.Count -eq 0) {
+                $forbidden.Add($current)
+            }
+            else {
+                $referenceOnly.Add([pscustomobject]@{ Path = $current; Lines = @($lineNumbers) })
+            }
+        }
         if ($current -notmatch '\.md$') { [void]$searchPaths.Add($current) }
         if ($status -notmatch '^D' -and $current -match '(^|/)uiFormDefinition\.json$') {
             $forms.Add($current)
@@ -36,7 +67,7 @@ function Get-DocsChangePlan {
     }
     $tests = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::OrdinalIgnoreCase)
     if ($forbidden.Count -gt 0) {
-        return [pscustomobject]@{ Forbidden = @($forbidden); Tests = $tests; Forms = @($forms) }
+        return [pscustomobject]@{ Forbidden = @($forbidden); Tests = $tests; Forms = @($forms); ReferenceOnly = @($referenceOnly) }
     }
     foreach ($test in $BaseTests) {
         $tests[$test] = [Collections.Generic.List[string]]::new()
@@ -58,7 +89,7 @@ function Get-DocsChangePlan {
         }
         $tests[$test].Add('UI form changed')
     }
-    return [pscustomobject]@{ Forbidden = @($forbidden); Tests = $tests; Forms = @($forms) }
+    return [pscustomobject]@{ Forbidden = @($forbidden); Tests = $tests; Forms = @($forms); ReferenceOnly = @($referenceOnly) }
 }
 
 $root = & git rev-parse --show-toplevel
@@ -76,9 +107,18 @@ try {
         if ($LASTEXITCODE -notin @(0, 1)) { throw "git grep failed for $path." }
         return $matches
     }
-    $plan = Get-DocsChangePlan -Changes $changes -BaseTests $baseTests -Grep $grep
+    $diff = {
+        param($path)
+        $result = @(& git diff -U0 "$BaseRef...HEAD" -- $path)
+        if ($LASTEXITCODE -ne 0) { throw "git diff failed for $path." }
+        return $result
+    }
+    $plan = Get-DocsChangePlan -Changes $changes -BaseTests $baseTests -Grep $grep -Diff $diff
     if ($plan.Forbidden.Count -gt 0) {
         throw "NOT A DOCS-ONLY CHANGE: $($plan.Forbidden -join ', ')"
+    }
+    foreach ($reference in $plan.ReferenceOnly) {
+        Write-Output "reference-only: $($reference.Path) lines $($reference.Lines -join ', ')"
     }
     foreach ($form in $plan.Forms) {
         Get-Content -LiteralPath $form -Raw | ConvertFrom-Json -ErrorAction Stop | Out-Null

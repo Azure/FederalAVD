@@ -13,12 +13,11 @@ BeforeAll {
 
 Describe 'Docs check selection' {
     It 'blocks deployment code before searching for tests' {
-        $changes = @("M`tdeployments/example.bicep", "M`tdeployments/example.json", "M`tdeployments/example.ps1")
+        $changes = @("M`tdeployments/example.bicep", "M`tdeployments/example.json")
         $plan = Get-DocsChangePlan -Changes $changes -BaseTests @() -Grep { throw 'grep must not run' }
-        $plan.Forbidden.Count | Should -Be 3
+        $plan.Forbidden.Count | Should -Be 2
         $plan.Forbidden | Should -Contain 'deployments/example.bicep'
         $plan.Forbidden | Should -Contain 'deployments/example.json'
-        $plan.Forbidden | Should -Contain 'deployments/example.ps1'
     }
 
     It 'selects tests for old renamed paths and changed non-Markdown paths' {
@@ -39,9 +38,26 @@ Describe 'Docs check selection' {
     }
 
     It 'selects UI form tests while allowing UI form JSON' {
-        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example/uiFormDefinition.json") -BaseTests @() -Grep { param($path) }
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example/uiFormDefinition.json") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -1 +1 @@', '-old.md', '+new.md' }
         $plan.Forbidden.Count | Should -Be 0
         $plan.Forms | Should -Contain 'deployments/example/uiFormDefinition.json'
         $plan.Tests['tests/UiFormRules.Tests.ps1'] | Should -Contain 'UI form changed'
+    }
+
+    It 'permits reference-only PowerShell edits and records both line numbers' {
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -7 +7 @@', '-old.md', '+new.md' }
+        $plan.Forbidden.Count | Should -Be 0
+        $plan.ReferenceOnly[0].Lines | Should -Contain '-7'
+        $plan.ReferenceOnly[0].Lines | Should -Contain '+7'
+    }
+
+    It 'rejects a PowerShell edit with a non-reference line' {
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -1 +1 @@', '-old.md', '+Write-Host changed' }
+        $plan.Forbidden | Should -Contain 'deployments/example.ps1'
+    }
+
+    It 'rejects reference-only Bicep and owner-folder PowerShell edits' {
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.bicep", "M`tdeployments/add-ons/imageValidation/run.ps1", "M`tdeployments/add-ons/fslogixProfileManagement/run.ps1") -BaseTests @() -Grep { throw 'must not run' } -Diff { param($path) '@@ -1 +1 @@', '-old.md', '+new.md' }
+        $plan.Forbidden.Count | Should -Be 3
     }
 }
