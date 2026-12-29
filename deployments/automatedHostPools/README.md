@@ -32,7 +32,7 @@ and software private-key material follows the loaded profile.
 
 This is not a more automated edition of the standard template; it selects a different, immutable
 Azure Virtual Desktop management approach. Use the
-[host pool management decision guide](../../docs/hostpool-management.md) to compare lifecycle
+[host pool management decision guide](../../docs/plan/host-pool-types.md) to compare lifecycle
 ownership, supported scenarios, scaling, image updates, and the Session Host Replacer alternative.
 
 Don't use Session Host Replacer, the standalone Session Hosts add-on, or external VM lifecycle
@@ -1099,7 +1099,7 @@ $publishedApplications = .\deployments\Publish-VMApplications.ps1 `
 The host-pool deployment does not run the publisher and the publisher does not update
 `sessionHostVmApplications`. Keep these as distinct pipeline approval stages: package, publish,
 then assign. See the [end-to-end automation guide](../../docs/operate/automation-pipelines.md#optional-step-3a-publish-vm-applications)
-and [host-pool management strategy](../../docs/hostpool-management.md#choose-application-delivery-separately)
+and [host-pool management strategy](../../docs/plan/host-pool-types.md#choose-application-delivery-separately)
 for the complete operating model. See [when session hosts get apps](../../docs/vm-applications.md#when-session-hosts-get-apps).
 
 Configuration-only artifacts and packages without meaningful uninstall behavior should remain

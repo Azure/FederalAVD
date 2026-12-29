@@ -1,4 +1,5 @@
-[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Standard Host Pool**](hostpool-deployment.md) | [**Automated Host Pool**](../deployments/automatedHostPools/README.md) | [**Session Host Replacer**](add-ons/session-host-replacer/README.md)
+[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Host Pool Types
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Standard Host Pool**](../solutions/host-pools/README.md) | [**Automated Host Pool**](../../deployments/automatedHostPools/README.md) | [**Session Host Replacer**](../add-ons/session-host-replacer/README.md)
 
 # Choose a Host Pool Management Approach
 
@@ -10,7 +11,7 @@ deployment for each approach:
 | **AVD Host Pool** (`deployments/hostpools`) | **Standard management** | You manage the VM lifecycle with FederalAVD, your existing automation, or the Session Host Replacer add-on. |
 | **AVD Automated Host Pool** (`deployments/automatedHostPools`) | **Session host configuration management** | The Azure Virtual Desktop service creates, updates, scales, and deletes the VMs from a persistent configuration. |
 
-![Decision tree: government clouds and personal desktops use standard; commercial pooled deployments use automated only when AVD owns VM lifecycle and the preview API is accepted; otherwise use standard.](images/host-pool-decision.png)
+![Decision tree: government clouds and personal desktops use standard; commercial pooled deployments use automated only when AVD owns VM lifecycle and the preview API is accepted; otherwise use standard.](../images/host-pool-decision.png)
 
 Not sure? Choose a standard host pool.
 
@@ -26,7 +27,7 @@ controlled image. A standard host pool supports either operating model:
 - **Persistent hosts:** Keep individual VMs for longer periods and update them in place with
   Intune, Configuration Manager, Azure Update Manager, scripts, or another management system.
 
-![Build once, choose your rollout: one Compute Gallery image version rolled out through Session Host Replacer, a manual or custom pipeline, or Session Host Update for automated host pools.](images/image-rollout-options.png)
+![Build once, choose your rollout: one Compute Gallery image version rolled out through Session Host Replacer, a manual or custom pipeline, or Session Host Update for automated host pools.](../images/image-rollout-options.png)
 
 An automated host pool is always configuration-managed rather than a collection of individually
 maintained hosts. Azure Virtual Desktop creates and reconciles hosts from Session Host
@@ -127,10 +128,10 @@ VM provisioning before dependent extensions and AVD-owned session-host configura
 After changing the list, existing hosts require a separate VM update or Azure Policy remediation;
 those installs are asynchronous and need readiness monitoring.
 
-See [Publish Artifact Packages as VM Applications](vm-applications.md) for package eligibility,
+See [Publish Artifact Packages as VM Applications](../vm-applications.md) for package eligibility,
 publication, versioning, and lifecycle-command requirements.
-See the [placement picture](vm-applications.md#where-this-fits) and
-[when session hosts get apps](vm-applications.md#when-session-hosts-get-apps).
+See the [placement picture](../vm-applications.md#where-this-fits) and
+[when session hosts get apps](../vm-applications.md#when-session-hosts-get-apps).
 
 For automated host pools, start with VM Applications when software can be installed and removed
 independently. Use private customizations only for configuration, bootstrap actions, or a documented
@@ -154,7 +155,7 @@ image does not update existing session hosts by itself.
 For an image-managed production fleet, validate each exact candidate version in a **dedicated pilot
 host pool** with representative configuration, users, and workloads before broad release.
 With Session Host Replacer, a rollout delay alone is not an approval gate. See the
-[Monthly Image Operations operator's guide](operate/monthly-image-release.md) for the pilot-first
+[Monthly Image Operations operator's guide](../operate/monthly-image-release.md) for the pilot-first
 air-gapped release workflow.
 
 ## Capability Comparison
@@ -177,7 +178,7 @@ air-gapped release workflow.
 ## Standard Host Pool with Session Host Replacer
 
 A standard host pool doesn't mean that image lifecycle work must be manual. FederalAVD's
-[Session Host Replacer](add-ons/session-host-replacer/README.md) is an Azure Function add-on that watches a Compute
+[Session Host Replacer](../add-ons/session-host-replacer/README.md) is an Azure Function add-on that watches a Compute
 Gallery image, drains outdated hosts, deploys replacements, verifies that the new hosts are
 available, and then removes or retains the old hosts according to the selected strategy.
 
@@ -232,10 +233,10 @@ the VM lifecycle boundary into the Azure Virtual Desktop service.
 
 ## Next Steps
 
-- Deploy [a standard host pool](hostpool-deployment.md).
-- Deploy [an automated host pool](../deployments/automatedHostPools/README.md).
-- Add image lifecycle automation to a standard pool with [Session Host Replacer](add-ons/session-host-replacer/README.md).
-- Publish independently versioned software with [Azure VM Applications](vm-applications.md).
+- Deploy [a standard host pool](../solutions/host-pools/README.md).
+- Deploy [an automated host pool](../../deployments/automatedHostPools/README.md).
+- Add image lifecycle automation to a standard pool with [Session Host Replacer](../add-ons/session-host-replacer/README.md).
+- Publish independently versioned software with [Azure VM Applications](../vm-applications.md).
 - Review Microsoft's authoritative [Host pool management approaches](https://learn.microsoft.com/azure/virtual-desktop/host-pool-management-approaches).
 
 ## References

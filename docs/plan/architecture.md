@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Design
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Design
 
@@ -1245,7 +1245,7 @@ The deployment utilizes the Cloud Adoption Framework naming conventions and orga
 
 - Host Pool Index (***index***): Deprecated and ignored. To run several host pools for one persona, include the number in the identifier, for example `hr01` and `hr02`.
 
-- Naming Convention (`namingConvention`): An optional object parameter that controls how every resource in the deployment is named. The default value produces CAF-aligned names (`resourceType-avd-purpose-location`). The `purpose` component is a FederalAVD addition with no direct CAF equivalent — it disambiguates resources of the same type within a deployment. When customized, the engine assembles names from an ordered array of components (resourceType, purpose, location, workload, environment, freeform1, freeform2). See the **[Naming Convention guide](../naming-convention.md)** for the full parameter schema, examples, and cross-solution alignment.
+- Naming Convention (`namingConvention`): An optional object parameter that controls how every resource in the deployment is named. The default value produces CAF-aligned names (`resourceType-avd-purpose-location`). The `purpose` component is a FederalAVD addition with no direct CAF equivalent — it disambiguates resources of the same type within a deployment. When customized, the engine assembles names from an ordered array of components (resourceType, purpose, location, workload, environment, freeform1, freeform2). See the **[Naming Convention guide](../reference/naming-convention.md)** for the full parameter schema, examples, and cross-solution alignment.
 
 The authoritative naming policy and executable deployment naming logic are native
 Bicep behind the single
@@ -1258,7 +1258,7 @@ not internal catalog keys. Ambiguous types require `context.namingVariant`:
 `Microsoft.DesktopVirtualization/applicationGroups`. The reverse lookup is derived
 from the central type rules. Unsupported or missing selectors fail; bundles supply
 their known variants internally. Names, hashes and abbreviation override keys are
-unchanged. See the [resource naming interface](../naming-convention.md#resource-naming-interface).
+unchanged. See the [resource naming interface](../reference/naming-convention.md#resource-naming-interface).
 The shared sealed `namingConventionConfig` type defines optional settings and
 supported component names. `customToken1`/`customToken2` are position-neutral
 names for the existing freeform slots; old property and component spellings remain
@@ -1278,7 +1278,7 @@ convention/type validators used by `resourceNameForType`. They retain explicit
 role-specific purposes, casing/delimiters and workload exceptions; adapters do not
 implement another naming engine. A new add-on can call the public generic API or
 Function App bundle directly, without adding a role or adapter file. See the
-[copyable quick start](../naming-convention.md#add-on-developer-quick-start).
+[copyable quick start](../reference/naming-convention.md#add-on-developer-quick-start).
 Stable resource hashes use one recipe: lowercased subscription, owning
 resource group and full location. Cloud selects the region-abbreviation map,
 but cloud, purpose, host-pool identifier, resource type and convention are not
@@ -1290,7 +1290,7 @@ shortening remain separate lifecycle identifiers.
 This intentionally changes older generated hash-based names; there is no
 automatic rename, resource adoption or data migration. Existing-resource IDs and
 supported explicit names take precedence. Review the
-[migration guidance](../naming-convention.md#one-scope-one-hash) before redeployment.
+[migration guidance](../reference/naming-convention.md#one-scope-one-hash) before redeployment.
 Key Vault and Function App generation fails on overlength names instead of
 silently truncating; explicit overrides are resolved first.
 Standard host pools take an explicit `virtualMachinesLocation`, defaulting to
@@ -1374,7 +1374,7 @@ Both a personal or pooled host pool can be deployed with this solution. Either o
 
 ## Naming Convention Internals
 
-> **Audience:** contributors extending or debugging the naming logic. Operators deploying the template only need the parameter descriptions and the table above. For the full naming reference, see [Naming Convention](../naming-convention.md).
+> **Audience:** contributors extending or debugging the naming logic. Operators deploying the template only need the parameter descriptions and the table above. For the full naming reference, see [Naming Convention](../reference/naming-convention.md).
 
 All resource names are assembled from an ordered array of **components** — named slots that the engine fills with resource-type abbreviations, location abbreviations, static labels, and per-resource differentiators. The active convention is controlled by the `namingConvention` parameter object.
 

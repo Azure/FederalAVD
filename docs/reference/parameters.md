@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Reference](README.md) › Parameters Reference
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Parameters Reference
 
@@ -188,7 +188,7 @@ See the [container configuration contract](../plan/architecture.md#container-typ
 
 Most FederalAVD deployments control resource names through the `namingConvention` parameter. The default value produces CAF-compliant names. When customized, pass the same parameter object to solutions that support it for a consistent enterprise naming strategy. Image Validation instead takes complete resource names. Azure Virtual Desktop owns automated session-host VM, OS disk, and NIC names and exposes only a VM name prefix; see [Solution Limitations](../plan/limitations.md#automated-host-pool-limitations).
 
-See the **[Naming Convention guide](../naming-convention.md)** for:
+See the **[Naming Convention guide](naming-convention.md)** for:
 
 - Full `namingConvention` parameter schema and property descriptions
 - How the built-in CAF default works
@@ -200,7 +200,7 @@ The parameter uses the shared `namingConventionConfig` type; `{}` and partial
 overrides are supported. Prefer `customToken1`/`customToken2` for static custom
 slots. Existing `freeform1`/`freeform2` properties and component names remain
 aliases; if both spellings are supplied, their values must agree. See the
-[add-on quick start](../naming-convention.md#add-on-developer-quick-start) for a
+[add-on quick start](naming-convention.md#add-on-developer-quick-start) for a
 complete naming-only Bicep example. No named preset selector is currently provided.
 
 Networking also accepts this typed object. Its former `nameConvResTypeAtEnd` boolean
@@ -225,7 +225,7 @@ child modules keep their public parameter contracts.
 Set both parameters explicitly for split-location deployments. Empty locations
 are invalid, and scripted deployments must check the VM
 location against the subnet's VNet before deployment. See
-[explicit deployment locations](../hostpool-deployment.md#explicit-deployment-locations).
+[explicit deployment locations](../solutions/host-pools/README.md#explicit-deployment-locations).
 
 ---
 
@@ -1091,7 +1091,7 @@ The Portal form starts from the most secure baseline and collects the extra inpu
 >
 > **Storage infrastructure encryption:** `requireInfrastructureEncryption` defaults to `true` in the shared storage-account module for supported account kinds; the property is omitted for legacy `Storage` kind. Infrastructure encryption and CMK are separate settings. See the storage module contract and verify the resource kind used by the selected deployment.
 >
-> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](../hostpool-deployment.md#dns-and-required-endpoints).
+> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](../solutions/host-pools/README.md#dns-and-required-endpoints).
 
 ---
 

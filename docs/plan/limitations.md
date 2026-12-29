@@ -1,5 +1,5 @@
 ﻿[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Solution Limitations
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Solution Limitations
 
@@ -23,7 +23,7 @@ FederalAVD automated host pools use Azure Virtual Desktop Session Host Configura
     outbound access to the service's current session-host agent download endpoint.
 - Preview APIs can change and might not meet an organization's production support requirements.
 
-See [Choose a Host Pool Management Approach](../hostpool-management.md) for the full comparison and
+See [Choose a Host Pool Management Approach](host-pool-types.md) for the full comparison and
 [Automated Host Pool Deployment](../../deployments/automatedHostPools/README.md) for prerequisites.
 
 ## Identity Solution Limitations

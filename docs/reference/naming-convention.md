@@ -1,4 +1,5 @@
-[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+[FederalAVD](../../README.md) › [Docs](../README.md) › [Reference](README.md) › Naming Convention
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Naming Convention
 
@@ -58,8 +59,8 @@ An Automation Account can be combined with other supported resource types:
 | User-assigned managed identity | Provide an identity for workloads that support it |
 
 This example **creates and connects the first pair**: it reuses the
-[Log Analytics workspace module](../deployments/shared/modules/resourceModules/operationalInsights/workspaces/deploy.bicep)
-and the [AVD Alerts Automation Account module](../deployments/add-ons/avdAlerts/modules/automationAccount.bicep).
+[Log Analytics workspace module](../../deployments/shared/modules/resourceModules/operationalInsights/workspaces/deploy.bicep)
+and the [AVD Alerts Automation Account module](../../deployments/add-ons/avdAlerts/modules/automationAccount.bicep).
 Both names use the same convention and context, with independent optional overrides.
 The workspace module's resource ID output is passed to the Automation module for
 diagnostic settings; Bicep orders the deployments through that dependency.
@@ -136,7 +137,7 @@ new shared adapter or a separate naming engine.
 <details>
 <summary>Function App: a names bundle and optional overrides</summary>
 
-This example calls the existing [shared Function App orchestration](../deployments/shared/modules/orchestration/functionApp/functionApp.bicep).
+This example calls the existing [shared Function App orchestration](../../deployments/shared/modules/orchestration/functionApp/functionApp.bicep).
 Before deployment, supply:
 
 - An existing compatible Windows App Service plan in the target region.
@@ -229,7 +230,7 @@ names and endpoint patterns; it does not rebuild the convention.
 </details>
 
 To check either example without deploying, save it in the entry-template location
-above and run with the pinned [Bicep version](../CONTRIBUTING.md#bicep-version):
+above and run with the pinned [Bicep version](../../CONTRIBUTING.md#bicep-version):
 
 ```powershell
 az bicep build --file deployments\add-ons\<name>\main.bicep --outfile "$env:TEMP\addon-naming-example.json"
@@ -367,7 +368,7 @@ Where `SHNAME` is the session host name token and `##` is the availability set i
 
 ### Default abbreviations
 
-All abbreviations come from [`deployments/shared/data/resourceAbbreviations.json`](../deployments/shared/data/resourceAbbreviations.json). Location abbreviations come from [`deployments/shared/data/locations.json`](../deployments/shared/data/locations.json).
+All abbreviations come from [`deployments/shared/data/resourceAbbreviations.json`](../../deployments/shared/data/resourceAbbreviations.json). Location abbreviations come from [`deployments/shared/data/locations.json`](../../deployments/shared/data/locations.json).
 
 Key abbreviations:
 
@@ -579,7 +580,7 @@ To migrate an old `nameConvResTypeAtEnd: true` setting, remove that parameter an
 `components` to `["workload", "purpose", "location", "resourceType"]`. The default and
 equivalent resource-type-last settings preserve the existing network names. Explicit
 resource group, VNet and subnet names are not rewritten; see the
-[Networking parameter reference](../deployments/networking/README.md#namingconvention).
+[Networking parameter reference](../../deployments/networking/README.md#namingconvention).
 
 > **Important for add-ons:** Session Host Replacer and Session Hosts read `hpNamingConvention` and `hpIdentifier` from the associated host pool; they do not infer component order from the resource name. Storage Quota Manager uses the same shared naming framework independently of host pools, with shared defaults and explicit naming controls.
 
@@ -935,8 +936,8 @@ vdpool-avd-desktop-01-use   ← other types unchanged
 ## Maintaining the shared naming policy
 
 The authoritative rule catalog is the internal `namingPolicy` object in
-[`internal.bicep`](../deployments/shared/modules/orchestration/naming/internal.bicep).
-The public [`naming.bicep`](../deployments/shared/modules/orchestration/naming/naming.bicep)
+[`internal.bicep`](../../deployments/shared/modules/orchestration/naming/internal.bicep).
+The public [`naming.bicep`](../../deployments/shared/modules/orchestration/naming/naming.bicep)
 interface exports the shared `namingConventionConfig` type and six functions: `resourceNameForType`, `functionAppNames`,
 `hostPoolNames`, `fslogixNames`, `sharedServicesNames` and `imageManagementNames`.
 Deployment bundles own location lookup and uniqueness seeds. Shared Services and
@@ -953,7 +954,7 @@ Host pools import `hostPoolNames` directly; standalone FSLogix imports
 `virtualMachinesLocation`, defaulting to `controlPlaneLocation` (which defaults
 to the deployment location). Supply the intended locations explicitly for
 split-location deployments; see the
-[location and bundle contract](../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
+[location and bundle contract](../../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
 Abbreviations and region mappings remain in shared JSON so Bicep and PowerShell
 can consume the same configuration.
 
@@ -982,11 +983,11 @@ validated against the compiled policy by Pester. It does not import the policy o
 run a synchronization gate. Review publisher name changes deliberately: a changed
 name can target a different Template Spec rather than update an existing one.
 
-Rebuild affected ARM JSON using the pinned [Bicep version](../CONTRIBUTING.md#bicep-version) and run the naming regression and synchronization
+Rebuild affected ARM JSON using the pinned [Bicep version](../../CONTRIBUTING.md#bicep-version) and run the naming regression and synchronization
 checks. Test the affected steps in a live Azure Portal session after changing
 form bindings; static validation cannot prove Portal rendering behavior.
 The Template Spec publisher still reads the shared abbreviation and location catalogs.
-See the [maintainer reference](../deployments/shared/modules/orchestration/naming/README.md)
+See the [maintainer reference](../../deployments/shared/modules/orchestration/naming/README.md)
 for implementation boundaries and tests.
 
 ### Resource naming interface
@@ -1031,7 +1032,7 @@ For shared resources, use a shared purpose such as `sec`, not the consuming
 host-pool identifier.
 
 For new add-ons, use the
-[identifier-based shared interface](../deployments/shared/modules/orchestration/naming/README.md#adding-a-function-app-add-on)
+[identifier-based shared interface](../../deployments/shared/modules/orchestration/naming/README.md#adding-a-function-app-add-on)
 instead of adding an application-specific resource role. `functionAppNames`
 returns per-application names and private-endpoint patterns from
 one identifier, convention, actual target context and explicit overrides. Name
@@ -1087,7 +1088,7 @@ VM resource names and OS computer names are distinct: the generic API supports
 a 64-character resource name, while Windows computer-name patterns have a
 15-character limit.
 Workbook GUIDs and provider-required literal names are not ordinary
-convention names. See the [complete type coverage and exceptions](../deployments/shared/modules/orchestration/naming/README.md#resource-type-api-and-naming-guarantees).
+convention names. See the [complete type coverage and exceptions](../../deployments/shared/modules/orchestration/naming/README.md#resource-type-api-and-naming-guarantees).
 
 Role-specific patterns are explicit in the policy, including
 workload-free quota/route Automation Accounts, standalone `avset-##` patterns,

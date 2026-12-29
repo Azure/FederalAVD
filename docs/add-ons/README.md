@@ -120,7 +120,7 @@ the Template Spec name is `ts-avd-fslogix-profile-management-use`.
 
 Automated host pools use native Session Host Configuration and Session Host Update. Don't attach
 Session Host Replacer or the Session Hosts add-on because Azure Virtual Desktop exclusively owns
-their VM lifecycle. See [Choose a Host Pool Management Approach](../hostpool-management.md).
+their VM lifecycle. See [Choose a Host Pool Management Approach](../plan/host-pool-types.md).
 
 ### Deploy when using Azure Files for FSLogix
 

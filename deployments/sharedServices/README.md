@@ -3,7 +3,7 @@
 > **Related guides:** [Quick Start](../../docs/get-started/README.md#path-c--build-and-customize) |
 > [Automation](../../docs/operate/automation-pipelines.md) |
 > [Parameters](../../docs/reference/parameters.md) |
-> [Naming](../../docs/naming-convention.md)
+> [Naming](../../docs/reference/naming-convention.md)
 
 ## Overview
 
@@ -369,7 +369,7 @@ the approved backup-management process; incremental deployments do not remove th
 | `tags` | `{}` | Resource-type-keyed tag object |
 
 Use the same `namingConvention` object across FederalAVD deployments for consistent names. See the
-[Naming Convention guide](../../docs/naming-convention.md).
+[Naming Convention guide](../../docs/reference/naming-convention.md).
 
 ## Deployment
 

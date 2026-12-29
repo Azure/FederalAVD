@@ -81,7 +81,7 @@ Optional properties include environment, customToken1, customToken2, locationAbb
 and resourceTypeCodes (for example @{ resourceGroups = 'rg'; templateSpecs = 'ts' }).
 Missing properties use defaults; empty component values are omitted from names.
 This controls publishing names only, not the naming of resources later deployed
-through the published forms. See docs\naming-convention.md for the full schema.
+through the published forms. See docs\reference\naming-convention.md for the full schema.
 
 .PARAMETER incrementVersion
 Defaults to true. Existing Template Specs get the next numeric major version.

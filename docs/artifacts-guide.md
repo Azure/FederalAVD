@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 # Artifacts, image builds, and VM applications guide
 
@@ -290,7 +290,7 @@ Both host pools and the Session Hosts add-on accept `sessionHostCustomizations`.
 
 Configure-OneDrivePolicy requires `-TenantId`.
 
-For first deployments, use the Template Spec portal form; these parameter-file examples are for repeatable deployments. See [Image Build](image-build.md) and [Host Pool Deployment](hostpool-deployment.md) for deployment workflows.
+For first deployments, use the Template Spec portal form; these parameter-file examples are for repeatable deployments. See [Image Build](image-build.md) and [Host Pool Deployment](solutions/host-pools/README.md) for deployment workflows.
 
 ### VM applications
 
@@ -567,4 +567,4 @@ Detailed repository-maintenance, policy-template, helper-framework, and advanced
 - Upload returns 403: verify `Storage Blob Data Contributor` on artifact storage.
 - Review runner and Run Command logs using [artifact troubleshooting](troubleshoot/README.md#artifacts).
 
-For Image Build and host-pool deployment procedures, see the [Image Build guide](image-build.md) and [Host Pool Deployment guide](hostpool-deployment.md). For downloads, packaging modes, and updater parameters, see the [Update-ImageArtifacts guide](update-image-artifacts.md).
+For Image Build and host-pool deployment procedures, see the [Image Build guide](image-build.md) and [Host Pool Deployment guide](solutions/host-pools/README.md). For downloads, packaging modes, and updater parameters, see the [Update-ImageArtifacts guide](update-image-artifacts.md).

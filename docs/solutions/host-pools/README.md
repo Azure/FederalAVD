@@ -1,23 +1,24 @@
-[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Host Pools
+[**Home**](../../../README.md) | [**Quick Start**](../../get-started/README.md) | [**Host Pool Deployment**](README.md) | [**Image Build**](../../image-build.md) | [**Artifacts**](../../artifacts-guide.md) | [**Features**](../../reference/features.md) | [**Parameters**](../../reference/parameters.md) | [**Compliance**](../../plan/compliance/README.md) | [**BCDR**](../../plan/bcdr.md)
 
 # Host Pool Deployment Guide
 
 Use this guide to deploy a **standard-management** Azure Virtual Desktop (AVD) host pool. You own
 the session-host VM lifecycle; the separate automated option uses a different management model.
-For detailed template inputs and examples, see the [Host Pool Template Reference](../deployments/hostpools/README.md).
+For detailed template inputs and examples, see the [Host Pool Template Reference](../../../deployments/hostpools/README.md).
 
 ## Before you start
 
-- [ ] Complete the [quick-start prerequisites](get-started/README.md#2-check-prerequisites), including permissions and licensing.
-- [ ] Choose pooled or personal hosts and review [host-pool management approaches](hostpool-management.md). The management approach cannot be changed after creation.
+- [ ] Complete the [quick-start prerequisites](../../get-started/README.md#2-check-prerequisites), including permissions and licensing.
+- [ ] Choose pooled or personal hosts and review [host-pool management approaches](../../plan/host-pool-types.md). The management approach cannot be changed after creation.
 - [ ] Identify the subscription, regions, VNet, subnet, DNS, and required outbound connectivity.
 - [ ] Decide whether to use a marketplace image, an existing gallery image, or a new custom image.
 - [ ] Decide how identity, user access, FSLogix, encryption, monitoring, and backup will be managed.
 - [ ] Keeping the form's default AD DS join? Prepare the domain-join account, OU permissions and DNS in [Domain and feature prerequisites](#domain-and-feature-prerequisites).
-- [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](get-started/README.md#path-c--build-and-customize).
+- [ ] Identify any resources that must preexist or have separately owned lifecycles; see [deployment dependencies](../../get-started/README.md#path-c--build-and-customize).
 
-For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](plan/air-gapped-clouds.md#deploy-step-by-step).
-For a disposable demonstration instead, use the [Standard PoC](get-started/README.md#path-a--try-federalavd).
+For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](../../plan/air-gapped-clouds.md#deploy-step-by-step).
+For a disposable demonstration instead, use the [Standard PoC](../../get-started/README.md#path-a--try-federalavd).
 
 ## Recommended first production choices
 
@@ -35,7 +36,7 @@ For a disposable demonstration instead, use the [Standard PoC](get-started/READM
 
 ## Deploy with the portal form
 
-Use the **AVD Host Pool** Template Spec form for every first deployment; [publish deployment forms](get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms) first.
+Use the **AVD Host Pool** Template Spec form for every first deployment; [publish deployment forms](../../get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms) first.
 
 1. In the target subscription, open **Template Specs**, select **AVD Host Pool**, its version, and **Deploy**.
 2. Complete the form using the choices below; select existing resources or create supported resources.
@@ -47,7 +48,7 @@ Use the **AVD Host Pool** Template Spec form for every first deployment; [publis
 **Infrastructure-only option:** The form requires at least one VM. To deploy infrastructure without
 hosts, set `sessionHostCount` to `0` in an exported or sample parameter file and deploy it using
 [PowerShell or Azure CLI](#redeploy-with-powershell-or-azure-cli), then add hosts with the
-[Session Hosts add-on](../deployments/add-ons/sessionHosts/README.md). Some selected features can
+[Session Hosts add-on](../../../deployments/add-ons/sessionHosts/README.md). Some selected features can
 still create a temporary deployment-helper VM.
 
 ## Common choices
@@ -58,10 +59,10 @@ Choose the session-host join and authentication method that matches your identit
 design. The standard deployment supports AD DS, Microsoft Entra Domain Services, Entra ID, and
 Entra Kerberos cloud-only or hybrid configurations. Select the Entra security groups that should
 receive desktop access, and prepare the appropriate credentials or existing credentials vault.
-See [identity parameters](../deployments/hostpools/README.md#identity--authentication) and the
-[identity solutions overview](reference/features.md#identity-solutions).
+See [identity parameters](../../../deployments/hostpools/README.md#identity--authentication) and the
+[identity solutions overview](../../reference/features.md#identity-solutions).
 
-![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](images/identity-profile-storage.png)
+![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](../../images/identity-profile-storage.png)
 
 In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
 
@@ -89,13 +90,13 @@ Choose a region-available marketplace image or an existing Azure Compute Gallery
 A nonempty `customImageResourceId` selects a gallery image instead of marketplace inputs. To build
 your own image, deploy Image Management, upload the required artifacts, and run Image Build first;
 Image Management can also host runtime customization artifacts without an image build.
-Use `sessionHostCustomizations` to run selected artifacts from Image Management storage at host deployment; see the [Artifacts Guide](artifacts-guide.md).
-See [image parameters](../deployments/hostpools/README.md#extended-parameter-guidance) and the
-[Image Build guide](image-build.md).
+Use `sessionHostCustomizations` to run selected artifacts from Image Management storage at host deployment; see the [Artifacts Guide](../../artifacts-guide.md).
+See [image parameters](../../../deployments/hostpools/README.md#extended-parameter-guidance) and the
+[Image Build guide](../../image-build.md).
 
-If you build a custom image, select the [VDI optimization profile](image-build.md#choose-a-vdi-optimization-profile) that matches this pool type: Persistent for personal, NonPersistent for pooled.
+If you build a custom image, select the [VDI optimization profile](../../image-build.md#choose-a-vdi-optimization-profile) that matches this pool type: Persistent for personal, NonPersistent for pooled.
 
-![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](images/match-image-to-pool.png)
+![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](../../images/match-image-to-pool.png)
 
 | Parameter | Use |
 | --- | --- |
@@ -107,7 +108,7 @@ If you build a custom image, select the [VDI optimization profile](image-build.m
 
 For pooled hosts, choose Azure Files or Azure NetApp Files, or use approved existing storage where
 supported. For a separately owned or shared profile-storage lifecycle, deploy the
-[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) first and supply its
+[FSLogix Storage add-on](../../../deployments/add-ons/fslogixStorage/README.md) first and supply its
 Profile and applicable Office Azure Files account outputs in role/shard order, or its NetApp
 volume outputs in Profile-then-Office order. For new NetApp volumes, the Portal
 defaults to restricting NTFS access to selected AD DS security groups
@@ -118,8 +119,8 @@ with AD SIDs. You can explicitly select standard access to use Authenticated
 Users and Creator Owner instead. NetApp group restrictions do not shard volumes.
 Existing storage keeps its own networking and access configuration; validate DNS, permissions,
 and session-host access.
-See [storage parameters](../deployments/hostpools/README.md#storage) and the
-[Entra Kerberos cloud-only](entra-kerberos-cloud-only.md) or [hybrid](entra-kerberos-hybrid.md) guides.
+See [storage parameters](../../../deployments/hostpools/README.md#storage) and the
+[Entra Kerberos cloud-only](../../entra-kerberos-cloud-only.md) or [hybrid](../../entra-kerberos-hybrid.md) guides.
 
 ### Security and Zero Trust
 
@@ -129,7 +130,7 @@ other shared services; deploy standalone Shared Services when resources must pre
 approved resource is available, or when they need separate ownership. Private endpoints require
 appropriate subnets, DNS, and authorized access paths; a private DNS zone alone does not establish a
 security boundary.
-See [standard host-pool networking](reference/parameters.md#standard-host-pool-networking) and
+See [standard host-pool networking](../../reference/parameters.md#standard-host-pool-networking) and
 [data-plane roles and CMK](#data-plane-roles-and-cmk).
 
 ### Monitoring
@@ -137,7 +138,7 @@ See [standard host-pool networking](reference/parameters.md#standard-host-pool-n
 Enable monitoring when required, or select approved existing Log Analytics, data collection rule
 (DCR), and data collection endpoint (DCE) resources. Policy-governed subscriptions may require the
 workspace before other resources are deployed. Validate ingestion and alerts after deployment.
-See [monitoring parameters](../deployments/hostpools/README.md#monitoring) and [AVD Alerts](avd-alerts.md).
+See [monitoring parameters](../../../deployments/hostpools/README.md#monitoring) and [AVD Alerts](../../avd-alerts.md).
 
 ### Reuse shared resources
 
@@ -163,8 +164,8 @@ or set `existingFilesBackupPolicyName` in the parameter file.
 Choose backup according to the host-pool type and your recovery objectives. Personal-host backups
 protect VMs; pooled Azure Files FSLogix backup protects eligible Profile shares, not pooled VMs.
 Office shares are excluded from FSLogix backup enrollment, and Azure NetApp Files uses its own
-recovery capabilities. See [backup parameters](../deployments/hostpools/README.md#backup) and
-[business continuity and recovery](plan/bcdr.md).
+recovery capabilities. See [backup parameters](../../../deployments/hostpools/README.md#backup) and
+[business continuity and recovery](../../plan/bcdr.md).
 
 On **Operations and Monitoring**, the Portal defaults Profile backup on for newly deployed pooled
 FSLogix Azure Files storage. Clear the checkbox to opt out. Existing storage and Azure NetApp Files
@@ -187,7 +188,7 @@ their own settings. The form's **Use Existing Recovery Services Vault** control 
 
 ## After deployment
 
-1. Follow [Validate your deployment](get-started/README.md#5-validate-your-deployment): check deployment
+1. Follow [Validate your deployment](../../get-started/README.md#5-validate-your-deployment): check deployment
    operations, registered hosts, and a real user connection.
 2. Verify that the intended users belong to the selected group and have access to the desktop
    application group. If assigning additional users, grant **Desktop Virtualization User** at the
@@ -195,10 +196,10 @@ their own settings. The form's **Use Existing Recovery Services Vault** control 
 3. If FSLogix is configured, verify storage access and that a test profile attaches and persists
    across sign-out and sign-in.
 4. If monitoring is enabled, verify expected Log Analytics data and diagnostics, then configure the
-   required [alerts](avd-alerts.md).
+   required [alerts](../../avd-alerts.md).
 5. If backup is enabled, verify the policy and protected items and test the recovery procedure.
 
-For failures, see [Troubleshooting](troubleshoot/README.md#session-host-and-connection-troubleshooting).
+For failures, see [Troubleshooting](../../troubleshoot/README.md#session-host-and-connection-troubleshooting).
 
 ## Scale and update
 
@@ -266,13 +267,13 @@ For scripted deployments, supply a complete `scalingPlanPooledSchedules` or
 ```
 
 Session time limits are separate Windows policies; choose a policy owner such as GPO, Intune, or the
-[session-host policy artifact](../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md).
+[session-host policy artifact](../../../customer-examples/artifacts/Configure-AVDSessionHostPolicy/README.md).
 The host pool's maximum session limit and load-balancing algorithm are capacity settings, not timeouts.
-See [host-pool management](hostpool-management.md) and [autoscale documentation](https://learn.microsoft.com/azure/virtual-desktop/autoscale-scenarios).
+See [host-pool management](../../plan/host-pool-types.md) and [autoscale documentation](https://learn.microsoft.com/azure/virtual-desktop/autoscale-scenarios).
 
 ### Add and remove hosts
 
-Use the [Session Hosts add-on](../deployments/add-ons/sessionHosts/README.md) to add hosts to an
+Use the [Session Hosts add-on](../../../deployments/add-ons/sessionHosts/README.md) to add hosts to an
 existing standard-management pool. Publish and deploy its Template Spec form first, then export its
 own parameter file; do not use the host-pool parameter file. Verify its registration token and other
 prerequisites, and select names or indexes that do not overlap existing hosts.
@@ -289,25 +290,25 @@ New-AzResourceGroupDeployment `
 ```
 
 To remove hosts, drain their sessions, delete their VMs, and remove their host-pool registrations.
-Use [Set-SessionHostMaintenanceMode.ps1](../deployments/Set-SessionHostMaintenanceMode.ps1) to drain
+Use [Set-SessionHostMaintenanceMode.ps1](../../../deployments/Set-SessionHostMaintenanceMode.ps1) to drain
 a numeric range and follow your approved VM removal process.
 
 ### Update images and configuration
 
 Updating a gallery image does not redeploy the host pool or replace its VMs. For pooled standard
-hosts, [Session Host Replacer](add-ons/session-host-replacer/README.md) supports controlled rolling replacement;
+hosts, [Session Host Replacer](../../add-ons/session-host-replacer/README.md) supports controlled rolling replacement;
 otherwise use your documented drain-and-replace workflow. Validate a candidate image in a pilot
-pool before production rollout; see [monthly image operations](operate/monthly-image-release.md).
+pool before production rollout; see [monthly image operations](../../operate/monthly-image-release.md).
 
 To change host-pool settings, update the exported parameters and redeploy the host-pool template.
 Review changes to VM parameters and shared resources before submitting the deployment.
-For storage quota management, storage-key updates, and VM Run Commands, see [Add-ons](add-ons/README.md).
+For storage quota management, storage-key updates, and VM Run Commands, see [Add-ons](../../add-ons/README.md).
 
 ## Redeploy with PowerShell or Azure CLI
 
 Run these examples from the repository root after signing in to the appropriate cloud and selecting
 the subscription. Use the validated parameter file exported from the Template Spec form. If the
-form is unavailable, copy and customize the [minimal Entra ID sample](../deployments/hostpools/parameters/sample-minimal-entraid.hostpool.parameters.json)
+form is unavailable, copy and customize the [minimal Entra ID sample](../../../deployments/hostpools/parameters/sample-minimal-entraid.hostpool.parameters.json)
 under `customer/parameters/hostpools/`; never edit the tracked sample directly.
 
 ```powershell
@@ -343,7 +344,7 @@ Set-AzKeyVaultSecret -VaultName $keyVaultName -Name 'VirtualMachineAdminUserName
 ```
 
 Domain-joined deployments can also require the `DomainJoinUserPrincipalName` and
-`DomainJoinUserPassword` secrets. See [host-pool parameters](reference/parameters.md) and the
+`DomainJoinUserPassword` secrets. See [host-pool parameters](../../reference/parameters.md) and the
 [Template Spec reference](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs).
 
 ## Advanced
@@ -358,7 +359,7 @@ location and filters VNets to that selection.
 
 Set both locations explicitly for split-location deployments. The VM location must match the VNet
 containing the selected host subnet; empty strings are invalid. See the
-[location and naming contract](../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
+[location and naming contract](../../../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
 
 For scripted deployments, verify the VNet location against the selected VM location:
 
@@ -380,13 +381,13 @@ because a new Recovery Services vault does not support subnet or IP allowlists.
 
 The host-pool and workspace feed have separate AVD Private Link settings. Default public client
 access does not change Storage, Key Vault, Backup, or monitoring access. See
-[networking parameters](reference/parameters.md#standard-host-pool-networking),
-[service-endpoint allowlists](reference/parameters.md#service-endpoint-subnet-allowlists), and
-[AVD client connectivity](plan/architecture.md#avd-client-connectivity-defaults).
+[networking parameters](../../reference/parameters.md#standard-host-pool-networking),
+[service-endpoint allowlists](../../reference/parameters.md#service-endpoint-subnet-allowlists), and
+[AVD client connectivity](../../plan/architecture.md#avd-client-connectivity-defaults).
 
 ### Data-plane roles and CMK
 
-Standalone [AVD Shared Services](../deployments/sharedServices/README.md) is optional when the
+Standalone [AVD Shared Services](../../../deployments/sharedServices/README.md) is optional when the
 standard host pool can create or use a vault inline. Use an approved existing vault or deploy Shared
 Services first when a vault must preexist for Image Management CMK or a CMK-enabled FSLogix Storage
 add-on; deploy Shared Services independently when the vault needs separate ownership.
@@ -401,10 +402,10 @@ For confidential VM disk CMK with `CustomerManagedHSM`, the
 deployment VM's user-assigned identity receives Crypto Officer; the deployer needs permission to
 assign that role.
 
-For administrator roles, vault connectivity, and key rotation, see [Key Vault roles](reference/custom-roles.md#key-vault-roles).
+For administrator roles, vault connectivity, and key rotation, see [Key Vault roles](../../reference/custom-roles.md#key-vault-roles).
 
-See [CMK troubleshooting](troubleshoot/README.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
-and [custom roles](reference/custom-roles.md).
+See [CMK troubleshooting](../../troubleshoot/README.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
+and [custom roles](../../reference/custom-roles.md).
 
 ### Backup verification
 
@@ -418,11 +419,11 @@ Get-AzRecoveryServicesBackupItem -WorkloadType AzureStorage -VaultId $vaultId
 
 ### Deployment inputs and resources
 
-![What to deploy before your host pool: 1. Disposable demo? Use the Standard PoC instead. 2. Need a new VNet and subnets? Deploy Networking. 3. Using CMK for images or FSLogix, or need separate owners? Deploy AVD Shared Services or select an approved existing Key Vault. 4. FSLogix storage owned separately? Deploy FSLogix Storage. 5. Need image infrastructure or a custom image? Deploy Image Management; for a custom image, upload artifacts, then build. Then deploy your host pool.](images/deploy-before-host-pool.png)
+![What to deploy before your host pool: 1. Disposable demo? Use the Standard PoC instead. 2. Need a new VNet and subnets? Deploy Networking. 3. Using CMK for images or FSLogix, or need separate owners? Deploy AVD Shared Services or select an approved existing Key Vault. 4. FSLogix storage owned separately? Deploy FSLogix Storage. 5. Need image infrastructure or a custom image? Deploy Image Management; for a custom image, upload artifacts, then build. Then deploy your host pool.](../../images/deploy-before-host-pool.png)
 
 The host-pool orchestrator composes shared workspace, Key Vault, monitoring, and backup capabilities
 with the pool-specific resources; standalone components are not mandatory unless their resources
-must preexist or have separate ownership. See [deployment dependencies](get-started/README.md#path-c--build-and-customize).
+must preexist or have separate ownership. See [deployment dependencies](../../get-started/README.md#path-c--build-and-customize).
 
 #### Why some deployments come first
 
@@ -445,8 +446,8 @@ Commercial/Government examples include `privatelink.wvd.microsoft.com` /
 `privatelink.blob.core.usgovcloudapi.net`, `privatelink.file.core.windows.net` /
 `privatelink.file.core.usgovcloudapi.net`, and `privatelink.vaultcore.azure.net` /
 `privatelink.vaultcore.usgovcloudapi.net`. Global feed, Backup, Queue, Table, and Web Apps have
-additional service-specific zones. See [private DNS namespaces](plan/architecture.md#private-dns-namespaces)
-and [private DNS parameter names](reference/parameters.md#private-dns-parameter-names). Verify the complete
+additional service-specific zones. See [private DNS namespaces](../../plan/architecture.md#private-dns-namespaces)
+and [private DNS parameter names](../../reference/parameters.md#private-dns-parameter-names). Verify the complete
 [cloud-specific zone values](https://learn.microsoft.com/azure/private-link/private-endpoint-dns).
 
 For domain-joined hosts, configure VNet DNS to resolve domain controllers and SRV records. Permit
@@ -454,13 +455,13 @@ the [required AVD endpoints](https://learn.microsoft.com/azure/virtual-desktop/r
 and outbound HTTPS to the `AzureResourceManager` service tag from the deployment VM and session-host
 subnet when required by Run Command orchestration. The Azure Files helper stays in a workgroup by
 default but can be domain-joined explicitly; the Azure NetApp Files helper joins automatically.
-See [deployment VM domain join](../deployments/hostpools/README.md#deployment-vm-domain-join).
+See [deployment VM domain join](../../../deployments/hostpools/README.md#deployment-vm-domain-join).
 
 ### Restricted-cloud dependencies
 
 For Secret and Top Secret, use approved cloud-specific endpoints, DNS zones, management tools, and
 pre-staged artifacts; do not assume public-cloud URLs work. See the
-[air-gapped guide](plan/air-gapped-clouds.md), including its target-cloud DNS references and agent staging.
+[air-gapped guide](../../plan/air-gapped-clouds.md), including its target-cloud DNS references and agent staging.
 
 The AVD Agent first uses `agentDownloadUrl` or the cloud default; if download or installation fails,
 it falls back to host-pool endpoint discovery. MSI exit code `3010` counts as success. The Boot Loader
@@ -507,12 +508,12 @@ is not universally required. See [Microsoft's domain-join guidance](https://lear
 </details>
 
 Register `Microsoft.DesktopVirtualization` in the subscription and enable `EncryptionAtHost` when
-required by the chosen VM settings; see [encryption-at-host troubleshooting](troubleshoot/README.md#encryption-at-host-not-enabled).
+required by the chosen VM settings; see [encryption-at-host troubleshooting](../../troubleshoot/README.md#encryption-at-host-not-enabled).
 For AVD Private Link, follow Microsoft's [provider registration and setup](https://learn.microsoft.com/azure/virtual-desktop/private-link-setup).
 For Azure NetApp Files, register `Microsoft.NetApp` and, when needed for shared AD, the
 `ANFSharedAD` feature; see [NetApp provider registration](https://learn.microsoft.com/azure/azure-netapp-files/azure-netapp-files-register)
 and [shared AD](https://learn.microsoft.com/azure/azure-netapp-files/create-active-directory-connections#shared_ad).
-Use the [Networking guide](../deployments/networking/README.md) for VNets, routing, peering, and DNS.
+Use the [Networking guide](../../../deployments/networking/README.md) for VNets, routing, peering, and DNS.
 
 For confidential VM customer-managed keys, provision the Confidential VM Orchestrator enterprise
 application and pass its tenant-specific object ID as `confidentialVMOrchestratorObjectId`:

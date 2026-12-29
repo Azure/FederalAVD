@@ -14,7 +14,7 @@ notifications, checks replacement readiness, and tracks deployment and cleanup t
 
 **Use it only with standard-management host pools.** Automated host pools use native Session
 Host Update instead. Deploy one replacer per host pool; never run two against the same pool.
-See [Choose a Host Pool Management Approach](../../hostpool-management.md).
+See [Choose a Host Pool Management Approach](../../plan/host-pool-types.md).
 
 ## The Design in One Minute
 

@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Air-gapped cloud deployment
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Air-gapped cloud deployment
 
@@ -10,7 +10,7 @@ target enclave's approved services, licenses, and network dependencies before de
 ## What is different in air-gapped clouds
 
 - Use a **standard host pool**. The automated host pool is an Azure Commercial-only preview.
-  See [host pool management](../hostpool-management.md).
+  See [host pool management](host-pool-types.md).
 - Blue Button is unavailable. Publish Template Specs in the target cloud for the first
   deployment; retain exported parameters for PowerShell or CI/CD.
 - Transfer only approved, complete packages. The workstation, build VM, and session hosts can
@@ -501,7 +501,7 @@ pool's service address if its configured download or installation fails; the Boo
 no fallback. A configured Agent URL does not disable that fallback; keep the host pool's service
 endpoints reachable within the approved network boundary.
 
-See [restricted cloud dependencies](../hostpool-deployment.md#restricted-cloud-dependencies).
+See [restricted cloud dependencies](../solutions/host-pools/README.md#restricted-cloud-dependencies).
 
 ## Network requirements
 
@@ -568,7 +568,7 @@ target environment.
 
 ## Related guides
 
-- [Quick Start](../get-started/README.md) and [host pool deployment](../hostpool-deployment.md)
+- [Quick Start](../get-started/README.md) and [host pool deployment](../solutions/host-pools/README.md)
 - [Image Management](../../deployments/imageManagement/README.md), [image build](../image-build.md),
   and [artifact uploader](../update-image-artifacts.md)
 - [Session Host Replacer](../add-ons/session-host-replacer/README.md) and [monthly image operations](../operate/monthly-image-release.md)

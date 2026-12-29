@@ -81,7 +81,7 @@ Standard host pools support pooled and personal desktops; automated host pools u
 
 ![Which host pool do I deploy? Government, Secret, Top Secret, or personal desktops: Standard. Otherwise choose Automated only if you want AVD to manage VMs and accept a preview API; if unsure, choose Standard.](docs/images/host-pool-decision.png)
 
-[Compare Host Pool Management Options](docs/hostpool-management.md)
+[Compare Host Pool Management Options](docs/plan/host-pool-types.md)
 
 ---
 
@@ -118,7 +118,7 @@ Disconnected environments may require approved artifact-transfer procedures and 
 | :-- | :-- |
 | Deploy my first environment | [Quick Start](docs/get-started/README.md) |
 | Understand the architecture | [Architecture & Design](docs/plan/architecture.md) |
-| Deploy a host pool | [Host Pool Deployment](docs/hostpool-deployment.md) |
+| Deploy a host pool | [Host Pool Deployment](docs/solutions/host-pools/README.md) |
 | Configure security and compliance | [Compliance](docs/plan/compliance/README.md) |
 | Troubleshoot deployment issues | [Troubleshooting](docs/troubleshoot/README.md) |
 | Build custom Windows images | [Image Build](docs/image-build.md) |

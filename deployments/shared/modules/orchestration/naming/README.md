@@ -5,7 +5,7 @@ FederalAVD resources. Change a rule in the shared policy, not in each deployment
 Callers supply context such as identifier, region, subscription and resource group;
 they supply explicit customer names and existing-resource adoption decisions.
 
-**Creating an add-on?** Start with the [expandable Automation Account and Function App examples](../../../../../docs/naming-convention.md#add-on-developer-quick-start).
+**Creating an add-on?** Start with the [expandable Automation Account and Function App examples](../../../../../docs/reference/naming-convention.md#add-on-developer-quick-start).
 They show imports, the typed parameter, target context, name overrides and complete
 resource-module calls. The sections below describe the library and its maintenance.
 
@@ -170,7 +170,7 @@ hashes. The new scope recipe intentionally changes earlier generated hash-based
 names. Retain existing resources through supported existing IDs or explicit
 names, or plan a migration; the helper does not rename, rediscover or migrate
 old resources automatically. Image Management has no per-account name override.
-See the [operator migration guidance](../../../../../docs/naming-convention.md#one-scope-one-hash).
+See the [operator migration guidance](../../../../../docs/reference/naming-convention.md#one-scope-one-hash).
 
 After editing the native policy or abbreviation catalog:
 
@@ -269,7 +269,7 @@ Use a distinct identifier for each separate add-on instance in the same scope.
 No application-specific policy entry or naming-policy sync is needed.
 There is no requirement to create an add-on-specific adapter file. Use a local
 names object or bundle only to group purpose/context choices, never to duplicate
-validation or hash logic. The [quick start](../../../../../docs/naming-convention.md#add-on-developer-quick-start)
+validation or hash logic. The [quick start](../../../../../docs/reference/naming-convention.md#add-on-developer-quick-start)
 provides a complete naming-only template.
 
 The returned object has the typed `functionAppNamingResult` shape:
@@ -333,7 +333,7 @@ Types and variants are case-insensitive. `Microsoft.Web/sites` requires
 selectors and legacy type keys fail explicitly; no compatibility translation is
 provided. Bundles supply their known variants internally. This interface change
 preserves generated names and hashes; `resourceTypeCodes` retains its catalog keys.
-See the [direct-call examples](../../../../../docs/naming-convention.md#resource-naming-interface).
+See the [direct-call examples](../../../../../docs/reference/naming-convention.md#resource-naming-interface).
 The shared `resourceTypes` catalog covers all 36 convention-named types in the
 repository's abbreviation dataset:
 

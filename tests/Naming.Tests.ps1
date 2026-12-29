@@ -180,7 +180,7 @@ Describe 'Shared naming and module metadata contracts' {
     ) {
         param($Example, $Module, $Override)
 
-        $guide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\naming-convention.md') -Raw
+        $guide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\reference\naming-convention.md') -Raw
         $quickStart = [regex]::Match($guide, '(?s)## Add-on developer quick start\r?\n(.*?)\r?\n---').Groups[1].Value
         $examples = @([regex]::Matches($quickStart, '(?s)<details>\s*<summary>(.*?)</summary>(.*?)</details>'))
         $examples.Count | Should -Be 2

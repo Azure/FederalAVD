@@ -158,7 +158,7 @@ tools/                ← utility scripts
 | --- | --- |
 | First deployment | `docs/get-started/README.md` |
 | Understanding the architecture | `docs/plan/architecture.md` |
-| Deploying a host pool | `docs/hostpool-deployment.md` |
+| Deploying a host pool | `docs/solutions/host-pools/README.md` |
 | Building a custom image | `docs/image-build.md` |
 | Adding software to an image | `docs/artifacts-guide.md` → `docs/update-image-artifacts.md` |
 | Automating recurring image updates | `docs/operate/automation-pipelines.md` |

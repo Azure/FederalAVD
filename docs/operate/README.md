@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Operate](README.md) › Run FederalAVD after day 1
-[**Home**](../../README.md) | [**Documentation**](../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Add-Ons**](../add-ons/README.md)
+[**Home**](../../README.md) | [**Documentation**](../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Add-Ons**](../add-ons/README.md)
 
 # Run FederalAVD after day 1
 
@@ -35,7 +35,7 @@ the rollout stays tied to the version that was tested.
 | Chore | Use | Guide |
 | --- | --- | --- |
 | Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](../image-build.md), [Session Host Replacer](../add-ons/session-host-replacer/README.md), [Automation](automation-pipelines.md) |
-| Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](../hostpool-deployment.md#scaling-plans) |
+| Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](../solutions/host-pools/README.md#scaling-plans) |
 | Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](../avd-alerts.md) |
 | Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](../storage-quota-manager.md) |
 | Add hosts | Deploy additional VMs into an existing standard-management pool; standard pools only. | [Session Hosts add-on](../../deployments/add-ons/sessionHosts/README.md) |
