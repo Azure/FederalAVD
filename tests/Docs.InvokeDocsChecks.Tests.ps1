@@ -9,11 +9,6 @@ BeforeAll {
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-DocsChangePlan'
     }, $true)
     Invoke-Expression $function.Extent.Text
-    $relocationFunction = $ast.Find({
-        param($node)
-        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-RelocatedShrDocTest'
-    }, $true)
-    Invoke-Expression $relocationFunction.Extent.Text
 }
 
 Describe 'Docs check selection' {
@@ -42,22 +37,51 @@ Describe 'Docs check selection' {
         $plan.Tests['tests/Docs.Example.Tests.ps1'] | Should -Contain 'always'
     }
 
-    It 'selects UI form tests while allowing UI form JSON' {
-        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example/uiFormDefinition.json") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -1 +1 @@', '-old.md', '+new.md' }
+    It 'allows a UI form tooltip edit and selects UI form tests and JSON validation' {
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example/uiFormDefinition.json") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -1 +1 @@', '-    "toolTip": "Old text",', '+    "toolTip": "New text",' }
         $plan.Forbidden.Count | Should -Be 0
         $plan.Forms | Should -Contain 'deployments/example/uiFormDefinition.json'
         $plan.Tests['tests/UiFormRules.Tests.ps1'] | Should -Contain 'UI form changed'
     }
 
-    It 'permits reference-only PowerShell edits and records both line numbers' {
-        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -7 +7 @@', '-old.md', '+new.md' }
+    It 'permits a Markdown path and anchor swap and records both line numbers' {
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -7 +7 @@', "-Write-Host 'docs/old.md#old-heading'", "+Write-Host 'docs/new.md#new-heading'" }
         $plan.Forbidden.Count | Should -Be 0
         $plan.ReferenceOnly[0].Lines | Should -Contain '-7'
         $plan.ReferenceOnly[0].Lines | Should -Contain '+7'
     }
 
-    It 'rejects a PowerShell edit with a non-reference line' {
-        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -1 +1 @@', '-old.md', '+Write-Host changed' }
+    It 'rejects other code changes on a line that also changes a Markdown path' {
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -1 +1 @@', "-Write-Host 'old.md'", "+Write-Warning 'new.md'" }
+        $plan.Forbidden | Should -Contain 'deployments/example.ps1'
+    }
+
+    It 'rejects an added or removed Markdown reference without a pair' {
+        foreach ($change in @(@('@@ -0,0 +1 @@', "+Write-Host 'new.md'"), @('@@ -1 +0,0 @@', "-Write-Host 'old.md'"))) {
+            $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) $change }
+            $plan.Forbidden | Should -Contain 'deployments/example.ps1'
+        }
+    }
+
+    It 'does not pair lines across hunks or allow case changes outside the path' {
+        $differentHunks = @('@@ -1 +0,0 @@', "-Write-Host 'old.md'", '@@ -3,0 +3 @@', "+Write-Host 'new.md'")
+        $caseChange = @('@@ -1 +1 @@', "-Write-Host 'old.md'", "+write-host 'new.md'")
+        foreach ($change in @($differentHunks, $caseChange)) {
+            $plan = Get-DocsChangePlan -Changes @("M`t.github/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) $change }
+            $plan.Forbidden | Should -Contain '.github/example.ps1'
+        }
+    }
+
+    It 'allows paired Markdown reference changes in PowerShell modules and GitHub files' {
+        foreach ($path in @('deployments/example.psm1', '.github/workflow.yml')) {
+            $plan = Get-DocsChangePlan -Changes @("M`t$path") -BaseTests @() -Grep { param($path) } -Diff { param($path) '@@ -2,2 +2,2 @@', '-first old.md', '-second old.md', '+second new.md', '+first new.md' }
+            $plan.Forbidden.Count | Should -Be 0
+        }
+    }
+
+    It 'does not mistake changed lines resembling diff headers for file headers' {
+        $change = @('--- a/deployments/example.ps1', '+++ b/deployments/example.ps1', '@@ -1 +1,2 @@', '--- old.md', '+++ new.md', "+Write-Host 'extra.md'")
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/example.ps1") -BaseTests @() -Grep { param($path) } -Diff { param($path) $change }
         $plan.Forbidden | Should -Contain 'deployments/example.ps1'
     }
 
@@ -66,13 +90,9 @@ Describe 'Docs check selection' {
         $plan.Forbidden.Count | Should -Be 3
     }
 
-    It 'allows only the moved test and its adjacent blank line' {
-        $path = 'tests/SessionHostReplacer.Observability.Tests.ps1'
-        $original = "It 'uses native invocation outcomes for idle-aware timer alert examples' {`n    'value' | Should -Be 'value'`n}`n`nIt 'unrelated' { 'other' | Should -Be 'other' }"
-        $moved = "It 'uses native invocation outcomes for idle-aware timer alert examples' {`n    'value' | Should -Be 'value'`n}"
-        $removed = @('@@ -1,4 +0,0 @@', "-It 'uses native invocation outcomes for idle-aware timer alert examples' {", "-    'value' | Should -Be 'value'", '-}', '-')
-        Test-RelocatedShrDocTest -Path $path -DiffLines $removed -Original $original -Moved $moved | Should -BeTrue
-        Test-RelocatedShrDocTest -Path $path -DiffLines ($removed + "-It 'unrelated' { 'other' | Should -Be 'other' }") -Original $original -Moved $moved | Should -BeFalse
-        Test-RelocatedShrDocTest -Path $path -DiffLines ($removed + "+'new unrelated code'") -Original $original -Moved $moved | Should -BeFalse
+    It 'rejects owner-folder UI form changes before selecting form tests' {
+        $plan = Get-DocsChangePlan -Changes @("M`tdeployments/add-ons/imageValidation/uiFormDefinition.json") -BaseTests @() -Grep { throw 'must not run' }
+        $plan.Forbidden | Should -Contain 'deployments/add-ons/imageValidation/uiFormDefinition.json'
+        $plan.Tests.Count | Should -Be 0
     }
 }
