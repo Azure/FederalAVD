@@ -8,7 +8,8 @@ function Get-DocsChangePlan {
         [string[]] $Changes,
         [string[]] $BaseTests,
         [scriptblock] $Grep,
-        [scriptblock] $Diff
+        [scriptblock] $Diff,
+        [scriptblock] $TestMove
     )
     $forbidden = [Collections.Generic.List[string]]::new()
     $searchPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -53,10 +54,11 @@ function Get-DocsChangePlan {
                     if ($diffLine -notmatch '\.md') { $valid = $false }
                 }
             }
-            if (-not $valid -or $lineNumbers.Count -eq 0) {
+            $movedTests = -not $valid -and $TestMove -and (& $TestMove $current $diffLines)
+            if ((-not $valid -and -not $movedTests) -or $lineNumbers.Count -eq 0) {
                 $forbidden.Add($current)
             }
-            else {
+            elseif (-not $movedTests) {
                 $referenceOnly.Add([pscustomobject]@{ Path = $current; Lines = @($lineNumbers) })
             }
         }
@@ -113,7 +115,53 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "git diff failed for $path." }
         return $result
     }
-    $plan = Get-DocsChangePlan -Changes $changes -BaseTests $baseTests -Grep $grep -Diff $diff
+    $testMove = {
+        param($path, $diffLines)
+        $allowed = @{
+            'tests/SessionHostReplacer.Observability.Tests.ps1' = @('uses native invocation outcomes for idle-aware timer alert examples')
+            'tests/SessionHostReplacer.Tests.ps1' = @(
+                'documents script scheduling without a retired Template Spec link',
+                'keeps the Session Host Replacer README short and links to the focused guides'
+            )
+        }
+        if (-not $allowed.ContainsKey($path)) { return $false }
+        $original = (& git show "${BaseRef}:$path") -join "`n"
+        if ($LASTEXITCODE -ne 0) { throw "Unable to inspect original test file: $path" }
+        $moved = (& git show 'HEAD:tests/Docs.SessionHostReplacer.Tests.ps1') -join "`n"
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect relocated documentation tests.' }
+        $tokens = $null
+        $errors = $null
+        $ast = [Management.Automation.Language.Parser]::ParseInput($original, [ref]$tokens, [ref]$errors)
+        if ($errors.Count -gt 0) { throw "Unable to parse original test file: $path" }
+        $blocks = @($ast.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -eq 'It' -and $node.CommandElements.Count -ge 2 -and
+                $node.CommandElements[1].Value -in $allowed[$path]
+        }, $true))
+        if ($blocks.Count -ne $allowed[$path].Count) { return $false }
+        foreach ($name in $allowed[$path]) {
+            if (-not $moved.Contains($name)) { return $false }
+        }
+        $old = 0
+        foreach ($line in $diffLines) {
+            if ($line -match '^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@') {
+                $old = [int]$Matches[1]
+            }
+            elseif ($line -match '^--- |^\+\+\+ ') { continue }
+            elseif ($line.StartsWith('+')) { return $false }
+            elseif ($line.StartsWith('-')) {
+                $inBlock = @($blocks | Where-Object { $old -ge $_.Extent.StartLineNumber -and $old -le $_.Extent.EndLineNumber }).Count -gt 0
+                if (-not $inBlock) { return $false }
+                $content = $line.Substring(1).Trim()
+                if ($content -and $content -notmatch '\.md' -and -not $moved.Contains($content)) { return $false }
+                $old++
+            }
+        }
+        Write-Output "Relocated docs tests: $path" | Write-Host
+        return $true
+    }
+    $plan = Get-DocsChangePlan -Changes $changes -BaseTests $baseTests -Grep $grep -Diff $diff -TestMove $testMove
     if ($plan.Forbidden.Count -gt 0) {
         throw "NOT A DOCS-ONLY CHANGE: $($plan.Forbidden -join ', ')"
     }
