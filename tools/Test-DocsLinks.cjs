@@ -62,11 +62,21 @@ function check(source, url, line) {
 for (const relative of files) {
   const file = path.join(root, relative);
   for (const token of document(file).tokens) {
+    if (token.type === 'html_block') {
+      for (const match of token.content.matchAll(/<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["']/gi)) {
+        check(file, match[1], token.map ? token.map[0] + 1 : '?');
+      }
+    }
     if (token.type !== 'inline') continue;
     const line = token.map ? token.map[0] + 1 : '?';
     for (const child of token.children || []) {
       if (child.type === 'link_open') check(file, child.attrGet('href'), line);
       if (child.type === 'image') check(file, child.attrGet('src'), line);
+      if (child.type === 'html_inline') {
+        for (const match of child.content.matchAll(/<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["']/gi)) {
+          check(file, match[1], line);
+        }
+      }
     }
   }
 }
