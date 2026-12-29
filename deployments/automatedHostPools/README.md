@@ -5,66 +5,194 @@ Automated host pools are supported only in Azure Commercial.
 For planning, deployment, and operations, see the
 [Automated Host Pools guide](../../docs/solutions/automated-host-pools/README.md).
 
-## Extended parameter guidance
+Parameters that behave the same as the standard template are listed by name below and documented in the [Host Pool Template Reference](../hostpools/README.md).
 
-The entry template retains concise parameter help to reduce the published payload.
-Detailed conditions and examples moved from emitted descriptions are retained below.
-Types, defaults and validation remain defined in the Bicep entry template; networking
-details and migration examples are in the [parameter guide](../../docs/reference/parameters.md#standard-host-pool-networking).
+## Parameters specific to automated host pools
+
+### Core deployment settings
 
 | Parameter | Detailed guidance |
 | --- | --- |
-| `availability` | Optional. Infrastructure redundancy for session hosts. AvailabilitySets creates one managed Availability Set and requires update headroom within its 200-VM limit. |
-| `avdPrivateLinkPrivateRoutes` | Optional. AVD traffic routed through Private Link. All includes initial feed discovery, feed download, and remote session connections. |
-| `avdServicePrincipalObjectId` | Optional. Object ID of the Azure Virtual Desktop service principal. Required when Start VM on Connect or dynamic scaling is enabled. |
-| `backupPrivateDnsZoneIntegration` | Optional. Integrate Backup private DNS zones. False requires externally managed DNS; private endpoints remain enabled. |
-| `backupRetentionDays` | Optional. Number of daily Azure Files snapshot recovery points retained when Shared Services creates the backup policy. |
-| `credentialsKeyVaultResourceId` | Optional. Existing credentials vault ID. When empty, create one Premium AVD vault for credentials and any new CMKs. Existing encryption IDs remain independent. |
-| `keyVaultEnablePurgeProtection` | Optional. Protect the new combined vault from purge during retention; defaults to true and is enforced for new CMK vaults. |
-| `keyVaultRetentionInDays` | Optional. One retention interval for the new combined vault, from 7 to 90 days; defaults to 90. Existing vault settings are unchanged. |
-| `customImageResourceId` | Optional. Compute Gallery image definition ID for the latest version at deployment time, or image version ID to pin a specific version. When supplied, the marketplace image parameters are ignored. |
-| `deployDiskEncryptionSet` | Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts. |
-| `deploymentVirtualMachineSize` | Optional. VM size used by the temporary FSLogix deployment virtual machine. Select an available 2-vCPU SKU in the deployment region. |
-| `deployPrivateEndpoints` | Optional. Deploy private endpoints for newly created Key Vault and Backup resources. Independent of AVD Private Link. |
-| `diskEncryptionSetResourceId` | Optional. Existing Disk Encryption Set resource ID used by the deployment helper and session-host policy. |
-| `domainJoinDeploymentVirtualMachine` | Optional. Join the deployment VM using the session-host domain, OU, and credentials. Requires AD DS or Entra Domain Services. Azure NetApp Files retains its automatic domain join. |
-| `domainJoinPasswordSecretUri` | Optional. Versionless Key Vault secret URI containing the domain-join password. Defaults to DomainJoinUserPassword in credentialsKeyVaultResourceId. |
-| `domainJoinUsernameSecretUri` | Optional. Versionless Key Vault secret URI containing the domain-join username. Defaults to DomainJoinUserPrincipalName in credentialsKeyVaultResourceId. |
-| `domainJoinUserPrincipalName` | Conditional. Domain-join user principal name stored in a newly created Shared Services secrets Key Vault. |
-| `dynamicScalingSchedules` | Required when deployDynamicScalingPlan is true. Complete named dynamic scaling schedules. Days may be grouped when they share a schedule. |
-| `enableFSLogixBackup` | Optional. Register newly deployed FSLogix Azure Files shares for snapshot backup. When no existing vault is supplied, Shared Services creates the vault and policy. |
-| `existingFilesBackupVaultResourceId` | Optional. Resource ID of an existing Recovery Services vault used to register newly deployed FSLogix Azure Files shares for snapshot backup. |
-| `existingGlobalFeedResourceId` | Optional. Existing global-feed workspace resource ID. When supplied, the deployment does not create another global-feed workspace or endpoint. |
-| `existingSharedActiveDirectoryConnection` | Optional. Indicates that the Azure NetApp Files account already has the required shared Active Directory connection. |
-| `fslogixAppUpdateUserAssignedIdentityResourceId` | Optional. Existing user-assigned identity that automates Entra Kerberos application updates and consent. |
-| `fslogixExistingLocalNetAppVolumeResourceIds` | Optional. Existing local Azure NetApp Files volume resource IDs used to configure FSLogix without deploying storage. Provide one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order. |
-| `fslogixExistingLocalOfficeStorageAccountResourceIds` | Optional. Existing local Office Azure Files account IDs paired with Profile accounts in the same shard order. Required for Office when storage is not deployed; accounts must be distinct from all Profile accounts. |
-| `fslogixExistingLocalProfileStorageAccountResourceIds` | Optional. Existing local Azure Files storage account resource IDs used to configure FSLogix without deploying storage. |
-| `fslogixExistingRemoteNetAppVolumeResourceIds` | Optional. Existing remote Azure NetApp Files volume resource IDs used by FSLogix Cloud Cache. Provide none, one ID for Profile Container, or two IDs for Profile and Office Containers in profile-then-office order. |
-| `fslogixExistingRemoteOfficeStorageAccountResourceIds` | Optional. Existing remote Office Azure Files account IDs paired with remote Profile accounts in the same shard order for Cloud Cache. |
-| `fslogixOfficeProvisionedThroughputMiBps` | Optional. Office provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Office quota. |
-| `fslogixOfficeStorageAccountNamePrefix` | Optional. Office Azure Files account prefix. Blank uses the naming convention; must differ from the Profile prefix. |
-| `fslogixPrivateEndpoint` | Optional. Deploy private endpoints for newly created Azure Files resources. The Portal Private scenario enables this and disables public access. |
-| `fslogixPrivateEndpointSubnetResourceId` | Conditional. Subnet for newly created Azure Files private endpoints. The Portal uses the common PaaS subnet; no session-host subnet fallback. |
-| `fslogixProfileProvisionedThroughputMiBps` | Optional. Profile provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Profile quota. |
-| `fslogixProfileShareSizeInGB` | Optional. Profile share or NetApp volume quota in GiB. Office inherits this quota unless overridden for Azure Files. |
-| `fslogixStorageService` | Optional. FSLogix storage backend. Azure Files media and NetApp service level are selected separately. |
-| `imageVersion` | Optional. Exact marketplace image version. Session Host Configuration does not support the latest sentinel. |
-| `keyVaultPublicNetworkAccess` | Optional. Public access for new credential/encryption vaults, independent of endpoints and allowlists. |
-| `keyVaultServiceEndpointSubnetResourceIds` | Optional. Allowed subnet IDs with existing Microsoft.KeyVault service endpoints for new vaults. Does not modify subnets or adopted vaults. |
-| `location` | Required. Azure region for session hosts and supporting resources. Automated host pools are supported only in Azure Commercial. |
-| `operationsPrivateEndpointSubnetResourceId` | Conditional. Subnet for newly created Key Vault and Backup private endpoints. The Portal uses the common PaaS subnet. |
-| `sessionHostCount` | Optional. Number of session hosts provisioned when dynamic scaling is disabled. Dynamic scaling schedules own initial and ongoing capacity when enabled. |
-| `sessionHostVmApplications` | Optional. Authoritative ordered list of Azure Compute Gallery application version references assigned to automated session hosts through Azure Policy. References may select a specific version or use /versions/latest. Azure supports at most 25 VM Applications per VM. |
-| `storageServiceEndpointSubnetResourceIds` | Optional. Allowed subnet IDs with existing Storage service endpoints for new Azure Files accounts. Does not modify subnets or adopted storage. |
-| `updateLogOffDelayMinutes` | Optional. Minutes users have to sign out before an updated host is removed. Must be between 0 and 60 minutes. |
-| `useEphemeralOsDisk` | Optional. Use an ephemeral OS disk. The selected VM size must support the requested placement and have sufficient cache or resource disk capacity for the image. |
-| `virtualMachineAdminPassword` | Conditional. Local administrator password stored in a newly created Shared Services secrets Key Vault. |
-| `virtualMachineAdminUserName` | Conditional. Local administrator username stored in a newly created Shared Services secrets Key Vault. |
-| `vmAdministratorPasswordSecretUri` | Optional. Versionless Key Vault secret URI containing the local VM administrator password. Defaults to VirtualMachineAdminPassword in credentialsKeyVaultResourceId. |
-| `vmAdministratorUsernameSecretUri` | Optional. Versionless Key Vault secret URI containing the local VM administrator username. Defaults to VirtualMachineAdminUserName in credentialsKeyVaultResourceId. |
+| `location` | Type: `string`. Required. Azure region for session hosts and supporting resources. Automated host pools are supported only in Azure Commercial. |
+| `controlPlaneLocation` | Type: `string`. Default: Derived: The control-plane region is the session-host and supporting-resource region. <!-- automatedHostPool.bicep:132 --> Optional. Azure region for AVD control-plane resources. Differs from the standard template: the default is the VM region rather than the deployment location, and the standard template requires a nonempty value. |
 
-### Networking parameter migration
+### Identity and authentication
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `credentialsKeyVaultResourceId` | Type: `string`. Default: `''`. Optional. Existing credentials vault ID. When empty, create one Premium AVD vault for credentials and any new CMKs. Existing encryption IDs remain independent. |
+| `virtualMachineAdminUserName` | Type: `securestring`. Default: `''`. Optional. Local administrator username stored in a newly created Shared Services secrets Key Vault. Differs from the standard template: this value is passed to the new shared credentials vault; session hosts use Key Vault secrets, while the standard template can use the input directly without an existing vault. |
+| `virtualMachineAdminPassword` | Type: `securestring`. Default: `''`. Optional. Local administrator password stored in a newly created Shared Services secrets Key Vault. Differs from the standard template: this value is passed to the new shared credentials vault; session hosts use Key Vault secrets, while the standard template can use the input directly without an existing vault. |
+| `domainJoinUserPrincipalName` | Type: `securestring`. Default: `''`. Optional. Domain-join user principal name stored in a newly created Shared Services secrets Key Vault. Differs from the standard template: this value is passed to the new shared credentials vault; session hosts use Key Vault secrets, while the standard template can use the input directly without an existing vault. |
+| `domainJoinUserPassword` | Type: `securestring`. Default: `''`. Optional. Domain-join password stored in a newly created Shared Services secrets Key Vault. Differs from the standard template: this value is passed to the new shared credentials vault; session hosts use Key Vault secrets, while the standard template can use the input directly without an existing vault. |
+| `vmAdministratorUsernameSecretUri` | Type: `string`. Default: `''`. Optional. Versionless Key Vault secret URI containing the local VM administrator username. Defaults to VirtualMachineAdminUserName in credentialsKeyVaultResourceId. |
+| `vmAdministratorPasswordSecretUri` | Type: `string`. Default: `''`. Optional. Versionless Key Vault secret URI containing the local VM administrator password. Defaults to VirtualMachineAdminPassword in credentialsKeyVaultResourceId. |
+| `identitySolution` | Type: `string`. Allowed values or limits: `'ActiveDirectoryDomainServices'`, `'EntraDomainServices'`, `'EntraKerberos-Hybrid'`, `'EntraKerberos-CloudOnly'`. Required. Identity model used by the automated session hosts and FSLogix. Differs from the standard template: the standard template also accepts `EntraId`. |
+| `domainName` | Type: `string`. Default: `''`. Optional. AD DS domain name. Required for domain-joined session hosts. Differs from the standard template: the automated guard fails with 'Domain-joined automated session hosts require domainName.' when it is empty for domain-joined hosts. |
+| `organizationalUnitPath` | Type: `string`. Default: `''`. Optional. AD DS organizational unit path. |
+| `domainJoinUsernameSecretUri` | Type: `string`. Default: `''`. Optional. Versionless Key Vault secret URI containing the domain-join username. Defaults to DomainJoinUserPrincipalName in credentialsKeyVaultResourceId. |
+| `domainJoinPasswordSecretUri` | Type: `string`. Default: `''`. Optional. Versionless Key Vault secret URI containing the domain-join password. Defaults to DomainJoinUserPassword in credentialsKeyVaultResourceId. |
+
+### Session hosts
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `virtualMachineNamePrefix` | Type: `string`. Allowed values or limits: max length 10. Required. Prefix used by Azure Virtual Desktop when naming session-host VMs. Maximum 10 characters. Differs from the standard template: the maximum is 10 characters; the standard template requires 1-14. |
+| `sessionHostCount` | Type: `int`. Default: `1`. Allowed values or limits: min 1. Optional. Number of session hosts provisioned when dynamic scaling is disabled. Dynamic scaling schedules own initial and ongoing capacity when enabled. Differs from the standard template: the minimum is 1 and there is no entry-template maximum; the standard template allows 0-5000. |
+| `imageVersion` | Type: `string`. Default: `''`. Optional. Exact marketplace image version. Required when no custom image is supplied; Session Host Configuration does not support the latest sentinel. |
+| `diskSizeGB` | Type: `int`. Default: `0`. Allowed values or limits: min 0. Optional. OS disk size in GB. Set to zero to preserve the image default. Differs from the standard template: the entry accepts any nonnegative integer; the standard template restricts it to a fixed set. |
+| `useEphemeralOsDisk` | Type: `bool`. Default: `false`. Optional. Use an ephemeral OS disk. The selected VM size must support the requested placement and have sufficient cache or resource disk capacity for the image. |
+| `ephemeralOsDiskPlacement` | Type: `string`. Default: `'TempDisk'`. Allowed values or limits: `'CacheDisk'`, `'TempDisk'`. Optional. Local storage used for the ephemeral OS disk. Use TempDisk for VM resource-disk placement. |
+| `availability` | Type: `string`. Default: Derived: Uses Availability Zones when zones are supplied, otherwise no infrastructure redundancy. <!-- automatedHostPool.bicep:276 --> Allowed values or limits: `'AvailabilityZones'`, `'AvailabilitySets'`, `'None'`. Optional. Infrastructure redundancy for session hosts. `AvailabilitySets` creates one managed Availability Set and requires update headroom within its 200-VM limit. Review dedicated-host and capacity constraints. Differs from the standard template: the default is derived from the zones; the standard template defaults to `AvailabilityZones`. |
+| `availabilityZones` | Type: `int[]`. Default: `[]`. Optional. Availability zones used for new session hosts when availability is AvailabilityZones. Differs from the standard template: the automated input is `int[]`; the standard template uses `string[]`. |
+| `deploymentVirtualMachineSize` | Type: `string`. Default: `'Standard_D2ads_v5'`. Optional. VM size used by the temporary FSLogix deployment virtual machine. Select an available 2-vCPU SKU in the deployment region. |
+
+### Session-host policy settings
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `disableManagedDiskPublicNetworkAccess` | Type: `bool`. Default: `true`. Optional. Disable public network access for managed disks through policy. |
+| `integrityMonitoring` | Type: `bool`. Default: `true`. Optional. Enable Guest Attestation policy for Trusted Launch and Confidential VM session hosts. Differs from the standard template: the `sessionHostPolicy` module applies this through session-host policy rather than at VM deployment. |
+| `encryptionAtHost` | Type: `bool`. Default: `true`. Optional. Enable encryption at host through policy. Differs from the standard template: the `sessionHostPolicy` module applies this through session-host policy rather than at VM deployment. |
+| `enableAcceleratedNetworking` | Type: `bool`. Default: `true`. Optional. Enable accelerated networking through policy. Differs from the standard template: the `sessionHostPolicy` module applies this through session-host policy rather than at VM deployment. |
+| `virtualMachinesTimeZone` | Type: `string`. Default: `'Eastern Standard Time'`. Optional. Windows time zone for automated session hosts and update scheduling. Differs from the standard template: this also sets the time zone for session-host update schedules. |
+| `artifactsContainerUri` | Type: `string`. Default: `''`. Optional. HTTPS URI of the private artifact container used by policy customizations. Differs from the standard template: the `sessionHostPolicy` module applies customizations through session-host policy rather than at VM deployment. |
+| `artifactsUserAssignedIdentityResourceId` | Type: `string`. Default: `''`. Optional. Resource ID of the managed identity that can read customization artifacts. Differs from the standard template: the `sessionHostPolicy` module applies customizations through session-host policy rather than at VM deployment. |
+| `sessionHostCustomizations` | Type: `object[]`. Default: `[]`. Optional. Ordered, idempotent policy-based session-host customizations. Differs from the standard template: the `sessionHostPolicy` module applies these through session-host policy rather than at VM deployment. |
+| `sessionHostVmApplications` | Type: `object[]`. Default: `[]`. Allowed values or limits: min length 0; max length 25. Optional. Authoritative ordered list of Azure Compute Gallery application version references assigned to automated session hosts through Azure Policy. References may select a specific version or use /versions/latest. Azure supports at most 25 VM Applications per VM. |
+
+### Control plane and scaling
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `hostPoolMaxSessionLimit` | Type: `int`. Default: `4`. Allowed values or limits: min 1. Optional. Maximum concurrent sessions per session host. Differs from the standard template: the entry enforces a minimum of 1; the standard template has no entry-template minimum. |
+| `loadBalancerType` | Type: `string`. Default: `'DepthFirst'`. Allowed values or limits: `'BreadthFirst'`, `'DepthFirst'`. Optional. Pooled host load-balancing algorithm. |
+| `deployDynamicScalingPlan` | Type: `bool`. Default: `false`. Optional. Deploy an AVD dynamic scaling plan that can create, delete, start, and stop session hosts. |
+| `avdServicePrincipalObjectId` | Type: `string`. Default: `''`. Optional. Object ID of the Azure Virtual Desktop service principal. Required when Start VM on Connect or dynamic scaling is enabled. |
+| `scalingPlanExclusionTag` | Type: `string`. Default: `'ScalingPlanExclusion'`. Optional. Tag name that excludes a session host from dynamic scaling operations. Differs from the standard template: the default is `ScalingPlanExclusion`, not an empty string. |
+| `scalingPlanTimeZone` | Type: `string`. Default: `'Eastern Standard Time'`. Optional. Time zone used by the dynamic scaling schedule. |
+| `dynamicScalingSchedules` | Type: `object[]`. Default: `[]`. Optional. Required when deployDynamicScalingPlan is true. Complete named dynamic scaling schedules. Days may be grouped when they share a schedule. |
+| `desktopFriendlyName` | Type: `string`. Default: `''`. Allowed values or limits: max length 20. Optional. Desktop friendly name. Leave empty to skip renaming the session desktop. Differs from the standard template: the entry limits the name to 20 characters; the standard template has no entry-template maximum. |
+| `appGroupSecurityGroupIds` | Type: `string[]`. Default: `[]`. Optional. Entra group object IDs assigned access to the desktop application group. |
+| `updateMaxVmsRemoved` | Type: `int`. Default: `1`. Allowed values or limits: min 1. Optional. Maximum VMs replaced concurrently during a Session Host Configuration update. |
+| `updateLogOffDelayMinutes` | Type: `int`. Default: `30`. Allowed values or limits: min 0; max 60. Optional. Minutes users have to sign out before an updated host is removed. Must be between 0 and 60 minutes. |
+| `updateLogOffMessage` | Type: `string`. Default: `'This session host is being updated. Save your work and sign out.'`. Optional. Message shown to users before an updated host is removed. |
+| `deleteOriginalVm` | Type: `bool`. Default: `true`. Optional. Delete the original VM after a successful update. |
+| `failedSessionHostCleanupPolicy` | Type: `string`. Default: `'KeepOne'`. Allowed values or limits: `'KeepAll'`, `'KeepOne'`, `'KeepNone'`. Optional. Cleanup behavior for failed session-host provisioning. |
+
+### Networking
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `deployPrivateEndpoints` | Type: `bool`. Default: `true`. Optional. Deploy private endpoints for newly created Key Vault and Backup resources. Independent of AVD Private Link. Differs from the standard template: this is the default for `keyVaultPrivateEndpoint` and `backupPrivateEndpoint` only; the standard template also defaults `storagePrivateEndpoint` and `diskPrivateEndpoint`. |
+| `fslogixPrivateEndpoint` | Type: `bool`. Default: `true`. Optional. Deploy private endpoints for newly created Azure Files resources independently of public access. The Portal Private scenario enables this and disables public access. |
+| `fslogixPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Subnet for newly created Azure Files private endpoints. The Portal uses the common PaaS subnet; no session-host subnet fallback. |
+| `azureBlobPrivateDnsZoneResourceId` | Type: `string`. Default: `''`. Optional. Existing Blob private DNS zone ID for Backup private endpoint integration. Differs from the standard template: this is used for Backup private endpoints only, not Disk Access. |
+| `azureFilePrivateDnsZoneResourceId` | Type: `string`. Default: `''`. Optional. Existing File private DNS zone ID for newly created Azure Files private endpoints. |
+| `hostPoolPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Independent subnet for the AVD host-pool connection private endpoint. The standard template names this input `hostpoolPrivateEndpointSubnetResourceId`; rename it when you reuse a standard parameter file. |
+
+### Monitoring
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `logAnalyticsWorkspaceResourceId` | Type: `string`. Default: `''`. Optional. Existing Log Analytics workspace resource ID used for AVD and storage diagnostics. |
+| `azureMonitorPrivateLinkScopeResourceId` | Type: `string`. Default: `''`. Optional. Existing AMPLS resource ID for monitoring resources this deployment creates. Differs from the standard template: empty selects public monitoring, and adopted monitoring resources keep their existing networking. |
+| `dataCollectionRuleResourceId` | Type: `string`. Default: `''`. Optional. Existing Data Collection Rule resource ID. Required when monitoring is enabled and an existing workspace is supplied. |
+| `dataCollectionEndpointResourceId` | Type: `string`. Default: `''`. Optional. Existing Data Collection Endpoint resource ID. |
+| `enableMonitoring` | Type: `bool`. Default: `false`. Optional. Deploy Azure Monitor Agent policy assignments for automated session hosts. Differs from the standard template: the default is `false`, rather than `true`. |
+| `monitoringUserAssignedIdentityResourceId` | Type: `string`. Default: `''`. Optional. Deprecated. The deployment fails if this is set; Azure Monitor Agent uses each session host's system-assigned identity. |
+
+### FSLogix storage
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `deployFSLogixStorage` | Type: `bool`. Default: `true`. Optional. Deploy and configure FSLogix storage before provisioning session hosts. Differs from the standard template: the default is `true`, rather than `false`. |
+| `fslogixConfigureSessionHosts` | Type: `bool`. Default: Derived: Follows whether FSLogix storage is deployed. <!-- automatedHostPool.bicep:375 --> Optional. Configure FSLogix registry settings on automated session hosts. Differs from the standard template: the default follows the storage deployment setting rather than being `false`. |
+| `fslogixProfileStorageTier` | Type: `string`. Default: `'Premium'`. Allowed values or limits: `'Standard'`, `'Premium'`. Optional. Profile Azure Files media: Standard (HDD) or Premium (SSD). Unused with NetApp. Differs from the standard template: the default is `Premium`, rather than `Standard`. |
+| `fslogixOfficeShareSizeInGB` | Type: `int`. Default: `0`. Allowed values or limits: min 0. Optional. Office Azure Files share quota in GB. Zero inherits the Profile share quota. Differs from the standard template: the standard template limits this input to 262144; this entry has no maximum. |
+| `fslogixProfileSizeInMBs` | Type: `int`. Default: `30000`. Allowed values or limits: min 1. Optional. FSLogix profile size configured on session hosts, in MB. |
+| `fslogixKeyManagementStorage` | Type: `string`. Default: `'PlatformManaged'`. Allowed values or limits: `'PlatformManaged'`, `'CustomerManaged'`, `'CustomerManagedHSM'`. Optional. Key management mode for newly created FSLogix Azure Files storage accounts. |
+| `fslogixEncryptionKeyVaultResourceId` | Type: `string`. Default: `''`. Optional. Existing Key Vault resource ID used for FSLogix Azure Files customer-managed keys. |
+| `fslogixKeyExpirationInDays` | Type: `int`. Default: `180`. Allowed values or limits: min 7. Optional. Number of days before FSLogix Azure Files customer-managed keys expire and rotate. |
+
+### Backup
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `enableFSLogixBackup` | Type: `bool`. Default: `false`. Optional. Register newly deployed FSLogix Azure Files shares for snapshot backup. When no existing vault is supplied, Shared Services creates the vault and policy. |
+| `backupRetentionDays` | Type: `int`. Default: `30`. Allowed values or limits: min 1; max 200. Optional. Number of daily Azure Files snapshot recovery points retained when Shared Services creates the backup policy. The standalone Shared Services equivalent is `fslogixBackupRetentionDays`. Differs from the standard template: this entry allows 1-200 days; the standard template allows 1-365. |
+
+### Security and encryption
+
+| Parameter | Detailed guidance |
+| --- | --- |
+| `deployDiskEncryptionSet` | Type: `bool`. Default: `false`. Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts. |
+| `diskEncryptionSetResourceId` | Type: `string`. Default: `''`. Optional. Existing Disk Encryption Set resource ID used by the deployment helper and session-host policy. |
+| `encryptionKeyVaultResourceId` | Type: `string`. Default: `''`. Optional. Existing Key Vault resource ID used when creating the Disk Encryption Set. |
+| `keyManagementDisks` | Type: `string`. Default: `'CustomerManagedHSM'`. Allowed values or limits: `'CustomerManaged'`, `'CustomerManagedHSM'`, `'PlatformManagedAndCustomerManaged'`, `'PlatformManagedAndCustomerManagedHSM'`. Optional. Customer-managed encryption mode used when creating the Disk Encryption Set. These values apply only when `deployDiskEncryptionSet` is `true`; with its default `false`, disks use platform-managed keys. Differs from the standard template: the standard template also accepts and defaults to `PlatformManaged`. |
+
+## Parameters shared with the standard template
+
+These parameters behave the same as in the standard template. Each name links to its entry in the [Host Pool Template Reference](../hostpools/README.md).
+
+### Shared: Core deployment settings
+
+[`identifier`](../hostpools/README.md#identifier), [`namingConvention`](../hostpools/README.md#namingconvention)
+
+### Shared: Identity and authentication
+
+[`enableCloudKerberosTicketRetrieval`](../hostpools/README.md#enablecloudkerberosticketretrieval), [`intuneEnrollment`](../hostpools/README.md#identity-and-access), [`domainJoinDeploymentVirtualMachine`](../hostpools/README.md#extended-parameter-guidance)
+
+### Shared: Session hosts
+
+[`virtualMachineSize`](../hostpools/README.md#virtualmachinesize), [`imagePublisher`](../hostpools/README.md#session-hosts-1), [`imageOffer`](../hostpools/README.md#session-hosts-1), [`imageSku`](../hostpools/README.md#session-hosts-1), [`customImageResourceId`](../hostpools/README.md#extended-parameter-guidance), [`diskSku`](../hostpools/README.md#extended-parameter-guidance)
+
+### Shared: Control plane and scaling
+
+[`hostPoolRDPProperties`](../hostpools/README.md#extended-parameter-guidance), [`hostPoolValidationEnvironment`](../hostpools/README.md#hostpoolvalidationenvironment), [`startVMOnConnect`](../hostpools/README.md#startvmonconnect), [`existingFeedWorkspaceResourceId`](../hostpools/README.md#extended-parameter-guidance), [`existingGlobalFeedResourceId`](../hostpools/README.md#extended-parameter-guidance), [`workspaceFriendlyName`](../hostpools/README.md#control-plane-and-scaling)
+
+### Shared: Networking
+
+[`storagePublicNetworkAccess`](../hostpools/README.md#networking-1), [`keyVaultPublicNetworkAccess`](../hostpools/README.md#extended-parameter-guidance), [`backupPublicNetworkAccess`](../hostpools/README.md#networking-1), [`storagePermittedIPs`](../hostpools/README.md#networking-1), [`keyVaultPermittedIPs`](../hostpools/README.md#networking-1), [`storageServiceEndpointSubnetResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`keyVaultServiceEndpointSubnetResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`keyVaultPrivateEndpoint`](../hostpools/README.md#networking-1), [`backupPrivateEndpoint`](../hostpools/README.md#networking-1), [`operationsPrivateEndpointSubnetResourceId`](../hostpools/README.md#extended-parameter-guidance), [`keyVaultPrivateEndpointSubnetResourceId`](../hostpools/README.md#networking-1), [`backupPrivateEndpointSubnetResourceId`](../hostpools/README.md#networking-1), [`backupPrivateDnsZoneIntegration`](../hostpools/README.md#extended-parameter-guidance), [`azureBackupPrivateDnsZoneResourceId`](../hostpools/README.md#networking-1), [`azureKeyVaultPrivateDnsZoneResourceId`](../hostpools/README.md#networking-1), [`azureQueuePrivateDnsZoneResourceId`](../hostpools/README.md#networking-1), [`workspaceFeedPrivateEndpointSubnetResourceId`](../hostpools/README.md#networking-1), [`globalFeedPrivateEndpointSubnetResourceId`](../hostpools/README.md#networking-1), [`avdPrivateDnsZoneResourceId`](../hostpools/README.md#networking-1), [`globalFeedPrivateDnsZoneResourceId`](../hostpools/README.md#networking-1), [`virtualMachineSubnetResourceId`](../hostpools/README.md#virtualmachinesubnetresourceid), [`avdPrivateLinkPrivateRoutes`](../hostpools/README.md#extended-parameter-guidance), [`hostPoolPublicNetworkAccess`](../hostpools/README.md#extended-parameter-guidance), [`workspaceFeedPublicNetworkAccess`](../hostpools/README.md#extended-parameter-guidance)
+
+### Shared: FSLogix storage
+
+[`fslogixStorageService`](../hostpools/README.md#fslogixstorageservice), [`fslogixProfileStorageRedundancy`](../hostpools/README.md#fslogixprofilestorageredundancy), [`fslogixNetAppServiceLevel`](../hostpools/README.md#fslogix-storage), [`fslogixProfileStorageAccountNamePrefix`](../hostpools/README.md#storage), [`fslogixOfficeStorageAccountNamePrefix`](../hostpools/README.md#extended-parameter-guidance), [`fslogixProfileStorageBillingModel`](../hostpools/README.md#storage), [`fslogixOfficeStorageBillingModel`](../hostpools/README.md#storage), [`fslogixProfileProvisionedIops`](../hostpools/README.md#fslogix-storage), [`fslogixProfileProvisionedThroughputMiBps`](../hostpools/README.md#extended-parameter-guidance), [`fslogixOfficeProvisionedIops`](../hostpools/README.md#fslogix-storage), [`fslogixOfficeProvisionedThroughputMiBps`](../hostpools/README.md#extended-parameter-guidance), [`fslogixOfficeStorageTier`](../hostpools/README.md#storage), [`fslogixOfficeStorageRedundancy`](../hostpools/README.md#storage), [`fslogixContainerType`](../hostpools/README.md#fslogix-storage), [`fslogixProfileShareSizeInGB`](../hostpools/README.md#fslogixprofilesharesizeingb), [`fslogixOUPath`](../hostpools/README.md#fslogixoupath), [`fslogixAppUpdateUserAssignedIdentityResourceId`](../hostpools/README.md#extended-parameter-guidance), [`fslogixStorageIndex`](../hostpools/README.md#fslogixstorageindex), [`fslogixSoftDeleteRetentionDays`](../hostpools/README.md#extended-parameter-guidance), [`fslogixShardOptions`](../hostpools/README.md#extended-parameter-guidance), [`fslogixAdminGroups`](../hostpools/README.md#extended-parameter-guidance), [`fslogixUserGroups`](../hostpools/README.md#extended-parameter-guidance), [`fslogixExistingLocalProfileStorageAccountResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`fslogixExistingRemoteProfileStorageAccountResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`fslogixExistingLocalOfficeStorageAccountResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`fslogixExistingRemoteOfficeStorageAccountResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`fslogixExistingLocalNetAppVolumeResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`fslogixExistingRemoteNetAppVolumeResourceIds`](../hostpools/README.md#extended-parameter-guidance), [`netAppVolumesSubnetResourceId`](../hostpools/README.md#netappvolumessubnetresourceid), [`existingSharedActiveDirectoryConnection`](../hostpools/README.md#extended-parameter-guidance)
+
+### Shared: Backup
+
+[`existingFilesBackupVaultResourceId`](../hostpools/README.md#existingfilesbackupvaultresourceid), [`existingFilesBackupPolicyName`](../hostpools/README.md#existingfilesbackuppolicyname)
+
+### Shared: Security and encryption
+
+[`keyVaultEnablePurgeProtection`](../hostpools/README.md#keyvaultenablepurgeprotection), [`keyVaultRetentionInDays`](../hostpools/README.md#keyvaultretentionindays), [`keyVaultNameOverride`](../hostpools/README.md#extended-parameter-guidance), [`securityType`](../hostpools/README.md#securitytype), [`secureBootEnabled`](../hostpools/README.md#security-and-encryption), [`vTpmEnabled`](../hostpools/README.md#security-and-encryption)
+
+### Shared: Tags
+
+[`tags`](../hostpools/README.md#tags)
+
+## Outputs
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `hostPoolResourceId` | `string` | Host pool resource ID. <!-- automatedHostPool.bicep:1503 --> |
+| `workspaceResourceId` | `string` | Workspace resource ID. <!-- automatedHostPool.bicep:1504 --> |
+| `applicationGroupResourceId` | `string` | Application group resource ID. <!-- automatedHostPool.bicep:1505 --> |
+| `sessionHostConfigurationResourceId` | `string` | Session Host Configuration resource ID. <!-- automatedHostPool.bicep:1506 --> |
+| `sessionHostManagementResourceId` | `string` | Effective Session Host Management resource ID. <!-- automatedHostPool.bicep:1507 --> |
+| `sessionHostResourceGroupId` | `string` | Session-host resource group ID. <!-- automatedHostPool.bicep:1510 --> |
+| `fslogixLocalProfileStorageAccountResourceIds` | `array` | Local Profile storage account resource IDs. <!-- automatedHostPool.bicep:1511 --> |
+| `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. <!-- automatedHostPool.bicep:1512 --> |
+| `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Remote Profile storage account resource IDs. <!-- automatedHostPool.bicep:1513 --> |
+| `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Remote Office storage account resource IDs. <!-- automatedHostPool.bicep:1514 --> |
+| `policyIdentityResourceId` | `string` | Policy managed identity resource ID. <!-- automatedHostPool.bicep:1515 --> |
+| `scalingPlanResourceId` | `string` | Scaling plan resource ID. <!-- automatedHostPool.bicep:1516 --> |
+| `hostPoolPrivateEndpointResourceId` | `string` | Host-pool private endpoint resource ID. <!-- automatedHostPool.bicep:1517 --> |
+| `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1518 --> |
+| `globalFeedWorkspaceResourceId` | `string` | Managed or existing global-feed workspace resource ID. <!-- automatedHostPool.bicep:1521 --> |
+| `globalFeedPrivateEndpointResourceId` | `string` | Managed global-feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1524 --> |
+
+## Networking parameter migration
 
 Remove experimental `paasNetworking`, `privateEndpointSubnetResourceIds`, and
 `privateDnsZoneResourceIds` objects; the established flat names above are restored.
