@@ -33,7 +33,7 @@ the rollout stays tied to the version that was tested.
 
 | Chore | Use | Guide |
 | --- | --- | --- |
-| Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](image-build.md), [Session Host Replacer](session-host-replacer.md), [Automation](automation-guide.md) |
+| Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](image-build.md), [Session Host Replacer](add-ons/session-host-replacer/README.md), [Automation](automation-guide.md) |
 | Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](hostpool-deployment.md#scaling-plans) |
 | Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](avd-alerts.md) |
 | Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](storage-quota-manager.md) |
@@ -55,9 +55,9 @@ image. Automated host pools use native Session Host Update instead of this SHR p
 
 3. **Validate on a pilot host pool.** Test the exact gallery version with representative
    applications, sign-in, profiles, and user workflows before production promotion.
-   See the [pilot validation guidance](session-host-replacer.md#why-the-rollout-is-guarded).
+   See the [pilot validation guidance](add-ons/session-host-replacer/README.md#why-the-rollout-is-guarded).
 
-4. **Roll out the same version.** Use [Session Host Replacer](session-host-replacer.md)
+4. **Roll out the same version.** Use [Session Host Replacer](add-ons/session-host-replacer/README.md)
    to replace eligible standard-pool hosts in controlled batches. SHR performs rollout;
    it does not build the image or redeploy the host-pool infrastructure.
 

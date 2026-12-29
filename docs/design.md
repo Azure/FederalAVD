@@ -868,7 +868,7 @@ five-minute authorization to minimize gaps after deletion. Both run outside init
 neither changes the 30-minute worker ownership lease. See
 [timer schedule guidance](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#timer-schedule-guidance)
 for offset derivation, custom-schedule limits and upgrade behavior.
-The [canonical coordination design](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#two-timer-execution)
+The [canonical coordination design](add-ons/session-host-replacer/how-it-works.md#two-timer-execution)
 defines initiation authorization, immutable deployment requests, timer-authorized batch scope, conditional state ownership,
 idempotent deployment intent, deadlines and operator recovery. This is separate from application
 or image acceptance testing. SideBySide separates deployment readiness from old-host retirement:
@@ -881,7 +881,7 @@ expansion while permitting guarded checkpointed recovery. A preview-first operat
 request an exact same-definition gallery image for future batches. The leased worker revalidates
 current deployment health/handoff before switching, retains per-image retirement readiness, and
 requires fresh scheduled authority without waiting for older SideBySide hosts to finish draining.
-See [image transitions](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#change-the-rollout-image).
+See [image transitions](add-ons/session-host-replacer/how-it-works.md#change-the-rollout-image).
 Autoscale coordination is a fail-closed configuration contract: enabled scaling plans must honor
 SHR's configured exclusion tag before replacement begins. Only the leased worker repairs an
 unshared plan's exclusion name, preserving existing VM exclusions first; shared mismatches fail.
@@ -891,7 +891,7 @@ The scheduled function is `session-host-replacer-initiator`; upgrades explicitly
 SHR does not edit shared plans;
 it protects selected retirement hosts before drain, repairs missing protection during retirement,
 and preserves administrator exclusion ownership and the original drain deadline. See the
-[scaling plan exclusion contract](../deployments/add-ons/sessionHostReplacer/docs/configuration-reference.md#scaling-plan-exclusion-contract).
+[scaling plan exclusion contract](add-ons/session-host-replacer/reference.md#scaling-plan-exclusion-contract).
 Observability uses the durable operation ID as the cycle correlation key, distinct from native
 Application Insights invocation/operation IDs. Both timers emit compact start/outcome events;
 cycle events expose only allowlisted status, pinned image, batch, deployment resource identity,

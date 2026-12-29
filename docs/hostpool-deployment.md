@@ -295,7 +295,7 @@ a numeric range and follow your approved VM removal process.
 ### Update images and configuration
 
 Updating a gallery image does not redeploy the host pool or replace its VMs. For pooled standard
-hosts, [Session Host Replacer](session-host-replacer.md) supports controlled rolling replacement;
+hosts, [Session Host Replacer](add-ons/session-host-replacer/README.md) supports controlled rolling replacement;
 otherwise use your documented drain-and-replace workflow. Validate a candidate image in a pilot
 pool before production rollout; see [monthly image operations](monthly-image-operations.md).
 

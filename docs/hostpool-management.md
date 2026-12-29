@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Standard Host Pool**](hostpool-deployment.md) | [**Automated Host Pool**](../deployments/automatedHostPools/README.md) | [**Session Host Replacer**](session-host-replacer.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Standard Host Pool**](hostpool-deployment.md) | [**Automated Host Pool**](../deployments/automatedHostPools/README.md) | [**Session Host Replacer**](add-ons/session-host-replacer/README.md)
 
 # Choose a Host Pool Management Approach
 
@@ -177,7 +177,7 @@ air-gapped release workflow.
 ## Standard Host Pool with Session Host Replacer
 
 A standard host pool doesn't mean that image lifecycle work must be manual. FederalAVD's
-[Session Host Replacer](session-host-replacer.md) is an Azure Function add-on that watches a Compute
+[Session Host Replacer](add-ons/session-host-replacer/README.md) is an Azure Function add-on that watches a Compute
 Gallery image, drains outdated hosts, deploys replacements, verifies that the new hosts are
 available, and then removes or retains the old hosts according to the selected strategy.
 
@@ -234,7 +234,7 @@ the VM lifecycle boundary into the Azure Virtual Desktop service.
 
 - Deploy [a standard host pool](hostpool-deployment.md).
 - Deploy [an automated host pool](../deployments/automatedHostPools/README.md).
-- Add image lifecycle automation to a standard pool with [Session Host Replacer](session-host-replacer.md).
+- Add image lifecycle automation to a standard pool with [Session Host Replacer](add-ons/session-host-replacer/README.md).
 - Publish independently versioned software with [Azure VM Applications](vm-applications.md).
 - Review Microsoft's authoritative [Host pool management approaches](https://learn.microsoft.com/azure/virtual-desktop/host-pool-management-approaches).
 

@@ -6,7 +6,7 @@ Use Session Host Replacer (SHR) to replace standard-management AVD session-host 
 
 ## What it is / when to use it
 
-SHR replaces eligible hosts in limited batches, checks replacement registration and health, drains old hosts, and tracks cleanup and recovery. Choose it when you need a controlled image rollout to an existing standard host pool; it is not an image-acceptance test or a guarantee of uninterrupted sessions. Start with the [design overview](../../../docs/session-host-replacer.md) for the lifecycle and safeguards.
+SHR replaces eligible hosts in limited batches, checks replacement registration and health, drains old hosts, and tracks cleanup and recovery. Choose it when you need a controlled image rollout to an existing standard host pool; it is not an image-acceptance test or a guarantee of uninterrupted sessions. Start with the [design overview](../../../docs/add-ons/session-host-replacer/README.md) for the lifecycle and safeguards.
 
 Optional deployment features include private network access, customer-managed keys for Function App storage, workspace-based monitoring and a workbook, and dedicated-host reuse in DeleteFirst. Workbook deployment requires a Log Analytics workspace.
 
@@ -16,14 +16,14 @@ Optional deployment features include private network access, customer-managed ke
 
 ![SideBySide deploys new hosts before draining and removing old ones; DeleteFirst drains a capacity-safe batch, deletes it, and redeploys with the same names.](../../../docs/images/shr-replacement-modes.png)
 
-See [the capacity trade-off](../../../docs/session-host-replacer.md#choose-the-capacity-trade-off) for the full comparison and safety details.
+See [the capacity trade-off](../../../docs/add-ons/session-host-replacer/README.md#choose-the-capacity-trade-off) for the full comparison and safety details.
 
 ## Before you deploy
 
 - **Host pool:** use an existing standard-management host pool. Automated pools with Session Host Configuration use native Session Host Update instead.
 - **Identity and Azure roles:** choose system-assigned or pre-created user-assigned identity and review required scopes in [managed identity prerequisites](docs/deployment-guide.md#managed-identity-prerequisites).
 - **Graph permissions:** native Entra-joined hosts require Entra cleanup; Intune-enrolled native Entra hosts also require Intune cleanup. Prefer granting permissions to a user-assigned identity before deployment. See [Graph permission setup](docs/deployment-guide.md#grant-graph-api-permissions-to-managed-identity).
-- **Scaling plan:** if assigned, its Exclusion tag must match `tagScalingPlanExclusion` (default `ScalingPlanExclusion`). See the [configuration reference](docs/configuration-reference.md#scaling-plan-exclusion-contract).
+- **Scaling plan:** if assigned, its Exclusion tag must match `tagScalingPlanExclusion` (default `ScalingPlanExclusion`). See the [configuration reference](../../../docs/add-ons/session-host-replacer/reference.md#scaling-plan-exclusion-contract).
 - **Network:** plan Function App outbound access, Storage access, and operator access separately. Start with the [networking guide](docs/networking-guide.md).
 - **Image source:** use a tested marketplace image or the intended Compute Gallery definition/version. Review image eligibility and pilot promotion before enabling production replacement.
 - **Template Spec:** use the guided Template Spec form for the first deployment. Keep its exported parameter file for repeat deployments.
@@ -87,15 +87,15 @@ Update-AzTag -ResourceId '<session-host-vm-resource-id>' -Operation Merge -Tag @
 }
 ```
 
-Use the names and values from the [tag reference](docs/configuration-reference.md#session-host-tags). Do not remove drain, recovery, or administrator-owned exclusions to force a rollout.
+Use the names and values from the [tag reference](../../../docs/add-ons/session-host-replacer/reference.md#session-host-tags). Do not remove drain, recovery, or administrator-owned exclusions to force a rollout.
 
 ## Where to go next
 
 - [Operator guide](docs/operator-guide.md) for waits, blockers, recovery, image changes, rollback, and maintenance requests.
-- [Canonical replacement flow](docs/replacement-flow.md) for lifecycle, capacity, cleanup, and recovery rules.
+- [Canonical replacement flow](../../../docs/add-ons/session-host-replacer/how-it-works.md) for lifecycle, capacity, cleanup, and recovery rules.
 - [Deployment guide](docs/deployment-guide.md) for permissions, Template Specs, brownfield naming, schedule behavior, and upgrades.
 - [Networking guide](docs/networking-guide.md) for app, Storage, and operator network paths.
-- [Configuration reference](docs/configuration-reference.md) for parameters, tags, and defaults.
+- [Configuration reference](../../../docs/add-ons/session-host-replacer/reference.md) for parameters, tags, and defaults.
 - [Logging guide](docs/logging-guide.md) for telemetry, workbook use, and diagnostic queries.
 - [Monthly Image Operations](../../../docs/monthly-image-operations.md) for pilot validation and image promotion.
 - For a maintenance window, use [`Start-SessionHostMaintenanceReplacement.ps1`](docs/operator-guide.md#schedule-a-one-time-maintenance-override); for manual drain/restore, use [`Set-SessionHostMaintenanceMode.ps1`](../../../deployments/Set-SessionHostMaintenanceMode.ps1).

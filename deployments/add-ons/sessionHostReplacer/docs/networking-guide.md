@@ -23,7 +23,7 @@ The Function App must reach the services used by the selected deployment and cle
 | Application Insights and monitoring endpoints | Invocation telemetry and workbook data when monitoring is configured. |
 | Microsoft 365 or other software endpoints | Only when a configured artifact or deployment-time process needs them; these are not a general SHR runtime dependency. |
 
-The Function App's managed identity permissions and network reachability are separate requirements. Network access does not grant RBAC or Graph application permissions. The [deployment guide](deployment-guide.md#managed-identity-prerequisites) covers identity and role setup; the [configuration reference](configuration-reference.md#device-cleanup) covers cleanup settings.
+The Function App's managed identity permissions and network reachability are separate requirements. Network access does not grant RBAC or Graph application permissions. The [deployment guide](deployment-guide.md#managed-identity-prerequisites) covers identity and role setup; the [configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#device-cleanup) covers cleanup settings.
 
 Disabling app or Storage public access does not make Application Insights private. Without an
 Azure Monitor Private Link Scope (AMPLS), a new Application Insights component uses public
@@ -55,7 +55,7 @@ than adding mandatory Key Vault subnet rules solely because a vault is selected.
 
 ## Deployment networking inputs
 
-The deployment separates Function App access, runtime Storage access, and endpoint placement. The main inputs include `infrastructureNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Use the [configuration reference](configuration-reference.md#networking-inputs) for the accepted object shape and the [deployment guide](deployment-guide.md#upgrading-an-existing-deployment) for renamed parameters and migration steps.
+The deployment separates Function App access, runtime Storage access, and endpoint placement. The main inputs include `infrastructureNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Use the [configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#networking-inputs) for the accepted object shape and the [deployment guide](deployment-guide.md#upgrading-an-existing-deployment) for renamed parameters and migration steps.
 
 A private-endpoint subnet must be eligible for private endpoint placement and must not be the delegated outbound integration subnet. App and Storage endpoint placement can use one shared nondelegated subnet or separate subnets. The Storage service endpoint source list and private endpoint placement are separate choices; selecting one does not implicitly authorize the other.
 

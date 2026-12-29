@@ -35,7 +35,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 ## Add-ons
 
 - [Add-on catalog](add-ons/README.md): choose operational add-ons.
-- [Session Host Replacer](session-host-replacer.md): understand controlled host replacement.
+- [Session Host Replacer](add-ons/session-host-replacer/README.md): understand controlled host replacement.
 - [AVD Alerts](avd-alerts.md): monitor host pools and infrastructure.
 - [Storage Quota Manager](storage-quota-manager.md): manage Azure Files share quotas.
 - [Microsoft 365 routes](m365-route-table-updater.md): plan route-table updates.

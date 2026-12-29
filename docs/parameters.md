@@ -993,7 +993,7 @@ sets the no-progress window for new operations, excluding schedule-only waits. A
 expansion but permits guarded completion of checkpointed recovery. Legacy operations retain their
 fixed deadline until completion or checked deadline recovery. There is no execution-mode selector
 or SHR queue DNS parameter.
-See [two-timer execution](../deployments/add-ons/sessionHostReplacer/docs/replacement-flow.md#two-timer-execution).
+See [two-timer execution](add-ons/session-host-replacer/how-it-works.md#two-timer-execution).
 
 SHR's existing `timerSchedule` parameter populates the `TimerSchedule` app setting referenced by
 the initiation binding. Deployment derives `ContinuationTimerSchedule`: five-minute SideBySide

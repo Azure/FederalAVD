@@ -570,6 +570,6 @@ target environment.
 - [Quick Start](quick-start.md) and [host pool deployment](hostpool-deployment.md)
 - [Image Management](../deployments/imageManagement/README.md), [image build](image-build.md),
   and [artifact uploader](update-image-artifacts.md)
-- [Session Host Replacer](session-host-replacer.md) and [monthly image operations](monthly-image-operations.md)
+- [Session Host Replacer](add-ons/session-host-replacer/README.md) and [monthly image operations](monthly-image-operations.md)
 - [Storage Quota Manager](../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)
 - [Air-gapped release reference for maintainers](air-gapped-release-reference.md)

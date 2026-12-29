@@ -319,7 +319,7 @@ the new runtime deployment-failure events; the main deployment/UI still does not
 
 ## References
 
-- [SHR design and monitoring overview](../../../../docs/session-host-replacer.md#what-operators-see)
+- [SHR design and monitoring overview](../../../../docs/add-ons/session-host-replacer/README.md#what-operators-see)
 - [Logging and correlation](logging-guide.md)
 - [Trace one replacement cycle](logging-guide.md#trace-one-replacement-cycle)
 - [Create Azure Monitor log search alert rules](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-create-log-alert-rule)

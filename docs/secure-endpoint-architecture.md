@@ -94,7 +94,7 @@ Define -> Build -> Validate -> Deploy -> Observe -> Replace
 | Validate | Test the image, applications, policies, network paths, monitoring, and workload behavior before broad release | Deployment-specific validation plus organization-owned acceptance procedures |
 | Deploy | Create the Azure control plane, supporting services, storage, and endpoint fleet | [Quick Start](quick-start.md) and [Host Pool Deployment](hostpool-deployment.md) |
 | Observe | Collect platform health, performance, diagnostics, policy state, and operational alerts | [Features](features.md), [AVD Alerts](avd-alerts.md), and organization-owned SIEM processes |
-| Replace | Drain and replace outdated or nonconformant hosts from the current endpoint definition | [Automation](automation-guide.md) and [Session Host Replacer](session-host-replacer.md) |
+| Replace | Drain and replace outdated or nonconformant hosts from the current endpoint definition | [Automation](automation-guide.md) and [Session Host Replacer](add-ons/session-host-replacer/README.md) |
 
 Validation is an explicit phase rather than an implied result of a successful Azure deployment.
 Resource provisioning proves that Azure accepted the requested resources. It does not prove that

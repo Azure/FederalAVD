@@ -1,6 +1,6 @@
 # Session Host Replacer - Logging Guide
 
-Use the [design overview](../../../../docs/session-host-replacer.md#what-operators-see) for the monitoring
+Use the [design overview](../../../../docs/add-ons/session-host-replacer/README.md#what-operators-see) for the monitoring
 model and [Trace one replacement cycle](#trace-one-replacement-cycle) for workbook navigation.
 
 ## Where Logs Go

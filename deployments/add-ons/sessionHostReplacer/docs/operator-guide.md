@@ -1,4 +1,4 @@
-[**Session Host Replacer**](../README.md) | [**Logging reference**](logging-guide.md) | [**Lifecycle reference**](replacement-flow.md)
+[**Session Host Replacer**](../README.md) | [**Logging reference**](logging-guide.md) | [**Lifecycle reference**](../../../../docs/add-ons/session-host-replacer/how-it-works.md)
 
 # SHR Operator Quick Guide
 
@@ -98,12 +98,12 @@ bodies can contain credentials and registration tokens.
 | Symptom | Start here |
 | --- | --- |
 | Graph 401/403 or device cleanup failure | Confirm the target Graph endpoint and application roles using [Graph permission setup](deployment-guide.md#grant-graph-api-permissions-to-managed-identity); follow the permission propagation procedure there. |
-| Host not selected for replacement | Check `IncludeInAutoReplace`, `AutoReplaceDeployTimestamp`, the current image, and the opt-in settings in the [configuration reference](configuration-reference.md#session-host-tags). |
+| Host not selected for replacement | Check `IncludeInAutoReplace`, `AutoReplaceDeployTimestamp`, the current image, and the opt-in settings in the [configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#session-host-tags). |
 | Deployment/Template Spec failure or subnet/quota issue | Inspect the failing ARM resource and provider error; use [deployment verification](deployment-guide.md#verify-deployment). |
-| DeleteFirst name conflict or unresolved deletion | Verify VM, AVD registration, and required directory absence; see [safe name reuse](replacement-flow.md#safe-name-reuse-in-every-mode). |
-| Progressive scale-up or target count appears wrong | Compare the active operation boundary and saved target with [configuration behavior](configuration-reference.md#target-session-host-count) and [progression rules](replacement-flow.md#cross-cutting-batch-progression). |
+| DeleteFirst name conflict or unresolved deletion | Verify VM, AVD registration, and required directory absence; see [safe name reuse](../../../../docs/add-ons/session-host-replacer/how-it-works.md#safe-name-reuse-in-every-mode). |
+| Progressive scale-up or target count appears wrong | Compare the active operation boundary and saved target with [configuration behavior](../../../../docs/add-ons/session-host-replacer/reference.md#target-session-host-count) and [progression rules](../../../../docs/add-ons/session-host-replacer/how-it-works.md#cross-cutting-batch-progression). |
 | Retained hosts remain or rollback is needed | Check the retention setting and expiry, then use [retained-host rollback](#roll-back-to-shutdown-retention-hosts) only for SideBySide retained hosts. |
-| Drain wait, RampUp/Peak pause, or low capacity | These can be expected safety gates. Check the plan phase, drain timestamps, online healthy floor, and settings in the [configuration reference](configuration-reference.md#deletefirst-settings). |
+| Drain wait, RampUp/Peak pause, or low capacity | These can be expected safety gates. Check the plan phase, drain timestamps, online healthy floor, and settings in the [configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#deletefirst-settings). |
 | Failed/orphaned deployment artifacts | Inspect the cycle's deployment failure and recovery state; collect guest excerpts only with the [approved operator collector](#collect-guest-logs-when-deployment-errors-are-generic). |
 
 #### Detailed checks
@@ -115,14 +115,14 @@ bodies can contain credentials and registration tokens.
 | Hosts not replaced | Verify `IncludeInAutoReplace=true`, `AutoReplaceDeployTimestamp`, the selected image, and whether a cycle is due. Check `IMAGE_INFO` and cycle status in the [logging guide](logging-guide.md#troubleshooting-searches). |
 | Deployment failed | Inspect the failing ARM resource/operation, Template Spec availability, deployer and identity roles, quota, subnet IP availability, and target-cloud reachability. A successful deployment without registration remains behind readiness gates. |
 | Device not deleted | Check `removeEntraDevice`/`removeIntuneDevice`, applicable Graph roles, and cleanup verification. A failed read is not proof that a record is absent. |
-| DeleteFirst name conflict | Confirm exact VM, AVD registration, and required directory-record absence. The runbook verifies deletions before reusing names; do not delete identities or mappings to force reuse. See [safe name reuse](replacement-flow.md#safe-name-reuse-in-every-mode). |
-| Progressive scale-up did not increase | Check whether the prior deployment is still running, failed, or a new image cycle began. A deployment without AVD registration is not a successful run; failures and new image cycles reset progression. See [progressive scale-up](configuration-reference.md#progressive-scale-up). |
+| DeleteFirst name conflict | Confirm exact VM, AVD registration, and required directory-record absence. The runbook verifies deletions before reusing names; do not delete identities or mappings to force reuse. See [safe name reuse](../../../../docs/add-ons/session-host-replacer/how-it-works.md#safe-name-reuse-in-every-mode). |
+| Progressive scale-up did not increase | Check whether the prior deployment is still running, failed, or a new image cycle began. A deployment without AVD registration is not a successful run; failures and new image cycles reset progression. See [progressive scale-up](../../../../docs/add-ons/session-host-replacer/reference.md#progressive-scale-up). |
 | Auto-detect count appears wrong | The target is captured when an operation starts, not continuously. No outdated hosts means there may be no captured target yet. DeleteFirst also needs Table state access for the saved target and recovery mapping. |
 | Shutdown-retention hosts remain | Check `enableShutdownRetention`, `shutdownRetentionDays`, expiry, active recovery, and the workbook. Do not treat in-progress rollback/recovery as ordinary retention cleanup. |
 | Minimum drain time appears ignored | Check `minimumDrainMinutes` and `AutoReplacePendingDrainTimestamp`. A value of `0` permits immediate removal of zero-session hosts; active-session grace expiry can interrupt sessions. |
 | DeleteFirst pauses before RampUp or during Peak | This is a scaling-plan safety freeze. Recovery, deployments, validation, and release of healthy replacements can continue while new destructive batches wait. Do not lower capacity protection to bypass the phase gate. |
 | Capacity drops too low | Review `minimumCapacityPercentage`, `maxDeletionsPerCycle`, the plan's active phase/target, and online healthy hosts. Change settings only after approval and through the preview-first configuration helper. |
-| Failed deployment artifacts remain | Check cleanup status and pending host mappings. Cleanup is ownership-checked; do not add ownership tags or manually delete an orphan to bypass the recovery gate. See [failed deployment diagnosis](replacement-flow.md#failed-deployment-diagnosis-before-cleanup). |
+| Failed deployment artifacts remain | Check cleanup status and pending host mappings. Cleanup is ownership-checked; do not add ownership tags or manually delete an orphan to bypass the recovery gate. See [failed deployment diagnosis](../../../../docs/add-ons/session-host-replacer/how-it-works.md#failed-deployment-diagnosis-before-cleanup). |
 
 To inspect the Function App cleanup settings without changing them:
 
@@ -135,7 +135,7 @@ $app.ApplicationSettings['RemoveIntuneDevice']
 ### Check host participation tags
 
 For manual opt-in, confirm the participation and deployment-timestamp tag names and values in the
-[configuration reference](configuration-reference.md#session-host-tags):
+[configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#session-host-tags):
 
 ```powershell
 $vm = Get-AzVM -ResourceGroupName '<session-host-resource-group>' -Name '<vm-name>'
@@ -166,7 +166,7 @@ An unstarted authorization that expired must wait for fresh initiation; it canno
 day-old batch. HTTP 401/403, certificate/trust failures or unrecognized exceptions must be
 investigated, not assumed transient because the network was unstable. Air-gapped clouds use
 the same recovery policy: check their configured endpoints and internal DNS/routes, not a
-public-cloud connectivity test. See [how retries and resumption work](replacement-flow.md#connectivity-outages-and-resumption).
+public-cloud connectivity test. See [how retries and resumption work](../../../../docs/add-ons/session-host-replacer/how-it-works.md#connectivity-outages-and-resumption).
 
 ## 3. Use the supported action
 
@@ -253,7 +253,7 @@ the next configured initiation tick. The timer may create a new operation only a
 that only the template reference changed and no deployment or target VM/AVD registration started.
 Check Application Insights for `Superseded rejected operation` followed by a fresh initiation,
 or the idle message if nothing remains. A generic HTTP 400, an accepted deployment, DeleteFirst,
-or other protected-setting changes do not qualify. The [canonical flow](replacement-flow.md#coordination-and-recovery-boundaries)
+or other protected-setting changes do not qualify. The [canonical flow](../../../../docs/add-ons/session-host-replacer/how-it-works.md#coordination-and-recovery-boundaries)
 owns the full eligibility and state-preservation checks.
 
 If the automatic path does not apply, use the checked same-operation repair only after reviewing
@@ -438,7 +438,7 @@ Verify `ImageTargetChanged` / `LastImageChangeRequestId`, then the new batch's d
 `WaitingForImageBatchAuthorization` means the target changed but the batch has not started.
 `LastImageChangeRejectedId` / `ImageChangeError` explain rejection; fix eligibility before
 submitting a replacement request. Transient validation failures defer rather than reject.
-See the [full image-change contract](replacement-flow.md#change-the-rollout-image).
+See the [full image-change contract](../../../../docs/add-ons/session-host-replacer/how-it-works.md#change-the-rollout-image).
 
 ### Roll back to shutdown-retention hosts
 

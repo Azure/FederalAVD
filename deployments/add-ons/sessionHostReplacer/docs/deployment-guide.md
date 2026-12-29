@@ -1,7 +1,7 @@
 # Deploying Session Host Replacer Updates
 
 For first-deployment prerequisites, permissions and parameters, see [README.md](../README.md).
-The [canonical replacement flow](replacement-flow.md) owns lifecycle behavior.
+The [canonical replacement flow](../../../../docs/add-ons/session-host-replacer/how-it-works.md) owns lifecycle behavior.
 
 For Private / Restricted public / Custom infrastructure choices, typed parameter migration,
 and operator SCM/code access requirements, see
@@ -126,7 +126,7 @@ Deployment grants the selected identity the Azure roles needed by the configured
 Azure roles do not grant Microsoft Graph application permissions. Native Entra-joined hosts require
 Entra device cleanup in every replacement mode. Intune-enrolled native Entra-joined hosts also
 require Intune cleanup. AD DS and hybrid-joined hosts retain the cleanup options described in the
-[configuration reference](configuration-reference.md#device-cleanup). Do not assume Intune is
+[configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#device-cleanup). Do not assume Intune is
 available in Azure Government Secret or Top Secret; follow the target environment's support
 guidance.
 
@@ -281,7 +281,7 @@ support is needed when using private network paths.
 The Bicep `powerShellVersion` default is `7.6`; select a runtime supported by Functions v4 in the
 deployment region. PowerShell 7.6 requires .NET 10. PowerShell 7.4 or later on your workstation
 is for the operator commands and is separate from the Function App runtime. See the
-[configuration reference](configuration-reference.md#function-app-runtime) and [Microsoft's
+[configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#function-app-runtime) and [Microsoft's
 PowerShell reference](https://learn.microsoft.com/azure/azure-functions/functions-reference-powershell#running-local-on-a-specific-version).
 
 The Template Spec is optional for CLI deployments but recommended for first deployments using
@@ -542,7 +542,7 @@ container-size tag rather than replacing it. Integrity monitoring defaults on. `
 accepts `0`, `32`, `64`, `128`, `256`, `512`, `1024`, or `2048`; zero inherits the image default,
 and explicit sizes must accommodate the image.
 
-Before restarting an upgraded app, verify the [scaling plan exclusion contract](configuration-reference.md#scaling-plan-exclusion-contract).
+Before restarting an upgraded app, verify the [scaling plan exclusion contract](../../../../docs/add-ons/session-host-replacer/reference.md#scaling-plan-exclusion-contract).
 An enabled plan's Exclusion tag must match SHR's configured tag name (default
 `ScalingPlanExclusion`). The worker repairs blank/mismatched names on verified unshared
 plans; shared mismatches still block work. Deploy the new scaling-plan custom role and
@@ -731,7 +731,7 @@ Supported settings can still be protected during an active operation:
 | Setting category | Active-operation behavior |
 | --- | --- |
 | Initiation hold, drain timings, capacity percentage, batch ceilings, progressive scale-up controls, retention days | Read by later invocations; existing authorization and live safety checks still govern actions. |
-| Target host count | Positive changes apply at safe batch boundaries. `0` keeps the active target and enables auto-detection for the next operation. See [target count](configuration-reference.md#target-session-host-count). |
+| Target host count | Positive changes apply at safe batch boundaries. `0` keeps the active target and enables auto-detection for the next operation. See [target count](../../../../docs/add-ons/session-host-replacer/reference.md#target-session-host-count). |
 | Retention enablement, rollback permission, excluded-image inclusion | Protected by the operation fingerprint; a change stops reconciliation in `NeedsAttention`. |
 | Continuation timeout | Sets the deadline for a new operation; does not extend active work. |
 | Image publication-age delay | Does not replace the image already pinned to an active operation. |
@@ -739,7 +739,7 @@ Supported settings can still be protected during an active operation:
 The helper does not change replacement mode, timer schedule, identities, networking,
 device-cleanup permissions, template references, or other deployment resources. Change those with
 the Template Spec or Bicep deployment. Review [timer schedule guidance](#timer-schedule-guidance)
-and the [coordination/recovery boundaries](replacement-flow.md#coordination-and-recovery-boundaries)
+and the [coordination/recovery boundaries](../../../../docs/add-ons/session-host-replacer/how-it-works.md#coordination-and-recovery-boundaries)
 before changing settings during active work.
 
 Required permissions are `Microsoft.Web/sites/read` and
@@ -751,5 +751,5 @@ cancel external ARM work or stop autoscale. For recovery actions, use the
 ## For Complete Documentation
 
 - [Configuration and troubleshooting](../README.md)
-- [Lifecycle and coordination](replacement-flow.md)
+- [Lifecycle and coordination](../../../../docs/add-ons/session-host-replacer/how-it-works.md)
 - [Air-gapped platform prerequisites](../../../../docs/air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)

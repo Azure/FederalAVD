@@ -463,7 +463,7 @@ Clear the candidate's exclusion only after approval, using production holds for 
 See the
 [Monthly Image Operations operator's guide](monthly-image-operations.md) for the release gate.
 
-See [Session Host Replacer documentation](session-host-replacer.md) for configuration details.
+See [Session Host Replacer documentation](add-ons/session-host-replacer/README.md) for configuration details.
 
 ---
 
