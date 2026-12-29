@@ -501,7 +501,7 @@ pool's service address if its configured download or installation fails; the Boo
 no fallback. A configured Agent URL does not disable that fallback; keep the host pool's service
 endpoints reachable within the approved network boundary.
 
-See [restricted cloud dependencies](../solutions/host-pools/README.md#restricted-cloud-dependencies).
+See [restricted cloud dependencies](../solutions/host-pools/plan.md#restricted-cloud-dependencies).
 
 ## Network requirements
 

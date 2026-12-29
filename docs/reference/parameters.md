@@ -225,7 +225,7 @@ child modules keep their public parameter contracts.
 Set both parameters explicitly for split-location deployments. Empty locations
 are invalid, and scripted deployments must check the VM
 location against the subnet's VNet before deployment. See
-[explicit deployment locations](../solutions/host-pools/README.md#explicit-deployment-locations).
+[explicit deployment locations](../solutions/host-pools/plan.md#explicit-deployment-locations).
 
 ---
 
@@ -1091,7 +1091,7 @@ The Portal form starts from the most secure baseline and collects the extra inpu
 >
 > **Storage infrastructure encryption:** `requireInfrastructureEncryption` defaults to `true` in the shared storage-account module for supported account kinds; the property is omitted for legacy `Storage` kind. Infrastructure encryption and CMK are separate settings. See the storage module contract and verify the resource kind used by the selected deployment.
 >
-> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](../solutions/host-pools/README.md#dns-and-required-endpoints).
+> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](../solutions/host-pools/plan.md#dns-and-required-endpoints).
 
 ---
 
