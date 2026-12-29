@@ -903,39 +903,7 @@ There is no separate GPU driver input; the driver is selected from the VM size.
 
 ## Troubleshooting
 
-### Common Issues
-
-#### Session hosts fail to join domain
-
-- Verify domain join credentials are correct
-- Check OU path format: `OU=AVD,OU=Computers,DC=contoso,DC=com`
-- Ensure subnet has connectivity to domain controllers
-- Review DSC extension logs on session hosts
-
-#### FSLogix profiles not loading
-
-- Verify storage account RBAC assignments (Entra ID scenarios)
-- Check Kerberos configuration (Kerberos scenarios)
-- Review FSLogix logs: `C:\ProgramData\FSLogix\Logs`
-- Confirm storage private endpoint DNS resolution
-
-#### Session hosts not registering to host pool
-
-- Verify host pool registration token is valid
-- Check session host can reach AVD service endpoints
-- Review AVD agent logs: `C:\Program Files\Microsoft RDInfra\AgentInstall.txt`
-
-#### Zero Trust private endpoints not working
-
-- Confirm private DNS zones are linked to VNet
-- Verify NSGs allow traffic from session hosts to private endpoints
-- Test DNS resolution from session host
-
-#### VM deployment fails with quota error
-
-- Check subscription VM quota for the region
-- Request quota increase through Azure Portal
-- Consider using different VM size or region
+See [Host pools: Troubleshoot](../../docs/solutions/host-pools/troubleshoot.md).
 
 ## Cost Optimization
 
