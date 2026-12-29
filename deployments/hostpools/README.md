@@ -261,16 +261,16 @@ Subscription
 
 #### `identifier`
 
-- **Type:** String (max 9 chars)
+- **Type:** String (max 16 chars)
 - **Required:** Yes
 - **Description:** Persona identifier for host pool naming
 - **Example:** `finance`, `callctr`, `dev`
 
 #### `index`
 
-- **Type:** Integer (0-99)
+- **Type:** Integer
 - **Default:** `-1` (no index)
-- **Description:** Index for sharding host pools with same persona
+- **Description:** Deprecated; include the index in identifier.
 
 #### `namingConvention`
 
@@ -372,8 +372,8 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
 #### `hostPoolType`
 
 - **Type:** String
-- **Allowed:** `Pooled`, `Personal`
-- **Default:** `Pooled`
+- **Allowed:** `Pooled DepthFirst`, `Pooled BreadthFirst`, `Personal Automatic`, `Personal Direct`
+- **Default:** `Pooled DepthFirst`
 - **Description:** Host pool type
 
 #### `loadBalancerType`
@@ -383,13 +383,13 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
 - **Default:** `BreadthFirst`
 - **Description:** Load balancing algorithm (Pooled only)
 
-#### `maxSessionLimit`
+#### `hostPoolMaxSessionLimit`
 
 - **Type:** Integer
-- **Default:** `12`
+- **Default:** `4`
 - **Description:** Maximum sessions per session host (Pooled only)
 
-#### `validationEnvironment`
+#### `hostPoolValidationEnvironment`
 
 - **Type:** Boolean
 - **Default:** `false`
@@ -410,16 +410,17 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
 - **Description:** Azure VM size
 - **Example:** `Standard_D4ads_v5`, `Standard_E4as_v5`
 
-#### `virtualMachineCount`
+#### `sessionHostCount`
 
 - **Type:** Integer
-- **Required:** Yes
+- **Default:** `1`
+- **Allowed:** `0` through `5000`
 - **Description:** Number of session hosts to deploy
 - **Example:** `5`, `10`, `50`
 
 #### `virtualMachineNamePrefix`
 
-- **Type:** String (max 11 chars)
+- **Type:** String (max 14 chars)
 - **Required:** Yes
 - **Description:** Prefix for VM names
 - **Example:** `avd-vm-`
@@ -541,9 +542,8 @@ for lower latency and higher IOPS. This recommendation does not block Standard/H
 customer defaults, or automatically upgrade storage. Validate performance for both role accounts
 under representative concurrency and sign-in load before production use.
 
-When configuring existing Azure Files storage, prefer
-`fslogixExistingLocalProfileStorageAccountResourceIds` and `fslogixExistingRemoteProfileStorageAccountResourceIds`;
-the legacy arrays remain supported.
+When configuring existing Azure Files storage, use
+`fslogixExistingLocalProfileStorageAccountResourceIds` and `fslogixExistingRemoteProfileStorageAccountResourceIds`.
 Supply the corresponding `fslogixExistingLocalOfficeStorageAccountResourceIds` and
 `fslogixExistingRemoteOfficeStorageAccountResourceIds` whenever Office containers are enabled.
 Each Office array must have the same length and shard order as its Profile array, and no Office
@@ -619,16 +619,16 @@ co-located Office share cannot be reused by passing its Profile account ID.
 - **Default:** `true`
 - **Description:** Deploy AVD Insights monitoring resources (Log Analytics workspace, AVD Insights DCR, Data Collection Endpoint) and associate session hosts with the DCR.
 
-#### `logAnalyticsWorkspaceResourceId`
+#### `existingLogAnalyticsWorkspaceResourceId`
 
 - **Type:** String
-- **Description:** Existing Log Analytics workspace resource ID. When provided together with the existing DCR and DCE resource IDs, the deployment reuses these resources instead of creating new ones.
+- **Description:** Existing Log Analytics workspace resource ID. When provided together with the existing DCR and DCE resource IDs, the deployment reuses these resources instead of creating new ones. `logAnalyticsWorkspaceResourceId` is the output.
 
 #### `existingAVDInsightsDataCollectionRuleResourceId`
 
 - **Type:** String
 - **Optional**
-- **Description:** Resource ID of an existing AVD Insights Data Collection Rule. When provided along with `logAnalyticsWorkspaceResourceId` and `existingDataCollectionEndpointResourceId`, the deployment skips creating monitoring resources.
+- **Description:** Resource ID of an existing AVD Insights Data Collection Rule. When provided along with `existingLogAnalyticsWorkspaceResourceId` and `existingDataCollectionEndpointResourceId`, the deployment skips creating monitoring resources.
 
 #### `existingDataCollectionEndpointResourceId`
 
@@ -735,7 +735,8 @@ inputs; preserve shard order and supply remote arrays separately when using Clou
 Adopting storage does not modify its networking or add host subnets to its allowlists.
 Inline advanced networking and CMK paths remain available.
 
-Restricted fails closed for both Azure Files and Personal VM Recovery Services vaults. The networking InfoBox
+For any PaaS connectivity choice other than Private, the form sets Recovery Services vault public
+network access to `Enabled`: "Recovery Services vault public access remains unrestricted." The networking InfoBox
 appears only for Personal host pools with VM backup enabled and Restricted connectivity; pooled
 Azure Files snapshot backup does not need this VM recovery guidance. The InfoBox
 links [Microsoft's workload-specific guidance](https://learn.microsoft.com/en-us/azure/backup/backup-azure-private-endpoints-concept#recommended-and-supported-scenarios):
