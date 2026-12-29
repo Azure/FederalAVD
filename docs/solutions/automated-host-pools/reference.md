@@ -5,6 +5,16 @@
 
 ## How it works
 
+The subscription-scoped `automatedHostPool.bicep` is the published entry template. It composes
+AVD Shared Services and directly deploys pool-specific resources, including a pooled host pool using
+Session Host Configuration (`managementType: Automated`), in one flattened template. The published
+ARM template is `deployments/automatedHostPools/automatedHostPool.json`.
+
+Automated host pools require the `Microsoft.DesktopVirtualization/hostPools@2025-11-01-preview` API.
+See [Automated Host Pool PowerShell Scripts](../../../deployments/automatedHostPools/scripts/README.md)
+for solution-owned scripts and the distinction between automated and directly managed session-host
+initialization.
+
 `automatedHostPool.bicep` follows the standard host-pool orchestration model:
 
 1. Calls Shared Services to create the AVD workspace or explicitly manage feed/global Private Link
@@ -164,6 +174,29 @@ For Microsoft Entra joined hosts, application-group assignments grant users acce
 The additional resource-group-level `Virtual Machine User Login` assignment used by the standard
 host-pool deployment is not required for host pools using Session Host Configuration, so the
 automated deployment does not create it.
+
+## Identity and FSLogix sharding
+
+FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. `EntraKerberos-Hybrid`
+describes synchronized users on Entra-only joined hosts; use `ShardPerms`, not OSS. Entra Domain
+Services OSS is eligible in the forms and backend but is untested in a live deployment. Cloud Cache
+with `ShardPerms` is rejected; use `None` or supported OSS configuration instead. Entry-template,
+policy-assignment, and remediation guards reject unsupported requests. These guards do not force a
+previously successful configuration Run Command to execute again.
+
+The automated host-pool implementation automatically uses per-share Azure RBAC for Entra Kerberos
+group restrictions. For `EntraKerberos-Hybrid`, its deployment VM does not resolve AD group SIDs
+and does not require domain-controller line-of-sight or lookup credentials. Azure Files with AD DS
+applies selected groups through per-share Azure RBAC; Entra Domain Services applies group NTFS ACLs;
+Azure NetApp Files uses its NTFS workflow. See [the OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity).
+
+For Entra-joined hosts, **Enable Microsoft Entra Kerberos ticket retrieval** sets the client policy
+independently of FSLogix. It supports Entra Kerberos workloads and the partial-TGT exchange for
+synchronized users accessing on-premises AD resources. It does not create or publish the Entra
+Kerberos server object; the domain must already have that object, supported domain-controller
+updates, synchronized identity attributes, and network line-of-sight. `LoadCredKeyFromProfile`
+remains separate and is applied only when FSLogix profile roaming is configured, so Entra credential
+and software private-key material follows the loaded profile.
 
 ## Identities and RBAC
 
