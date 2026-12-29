@@ -1,6 +1,6 @@
 # Session Host Replacer networking form notes
 
-This reference records the implementation behavior and maintenance constraints of the Session Host Replacer Networking page. It is for form authors; customer-facing network choices and prerequisites belong in `deployments/add-ons/sessionHostReplacer/docs/networking-guide.md`.
+This reference records the implementation behavior and maintenance constraints of the Session Host Replacer Networking page. It is for form authors; customer-facing network choices and prerequisites belong in `docs/add-ons/session-host-replacer/plan.md`.
 
 ## Parameter contract
 

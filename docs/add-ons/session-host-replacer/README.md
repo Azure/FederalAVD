@@ -1,6 +1,10 @@
-[**Home**](../../../README.md) | [**Quick Start**](../../quick-start.md) | [**Add-Ons**](../README.md) | [**Host Pool Management**](../../hostpool-management.md) | [**Automation**](../../automation-guide.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
+**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
 
-# Session Host Replacer Add-On
+# Session Host Replacer
+
+
+## Session Host Replacer Add-On
 
 **The Session Host Replacer (SHR) automates moving an Azure Virtual Desktop host pool onto a newer
 desktop image.** After you build and test an image - for example, with monthly Windows and
@@ -50,7 +54,7 @@ new hosts receive its apps when created, once the policy is effective. SHR start
 an eligible image update or an operator-authorized manual operation, not an app change.
 
 **Troubleshooting a rollout?** Use the
-[SHR Operator Quick Guide](../../../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md)
+[SHR Operator Quick Guide](operate.md)
 for common blockers, safe recovery commands and verification steps.
 
 ## Choose the Capacity Trade-Off
@@ -164,9 +168,9 @@ to investigate a particular failure. Information-level logs contain initiation/n
 and final active-pass cycle snapshots. Internal checkpoints and repeated diagnostics use Trace,
 which needs temporary PowerShell and host-log configuration to be collected.
 
-See the [logging guide](../../../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md) for collection,
-query scope and diagnostics, and [Trace one replacement cycle](../../../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#trace-one-replacement-cycle)
-for the workbook procedure. The [suggested alerts](../../../deployments/add-ons/sessionHostReplacer/docs/alerts-guide.md)
+See the [logging guide](monitor.md) for collection,
+query scope and diagnostics, and [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle)
+for the workbook procedure. The [suggested alerts](monitor.md)
 describe stopped replacements, timer failures and missing reconciliation outcomes, with example
 queries and response guidance. They are not deployed by SHR; the legacy standalone alert pack
 does not implement these recommendations.
@@ -198,14 +202,14 @@ invocations and restarts. It is not an Azure Durable Functions orchestration or 
   for supported operational settings. Keep authoritative deployment parameters aligned; a later
   redeployment can overwrite direct changes.
 - **Recover a stopped operation:** inspect correlated logs and deployment state, fix the cause,
-  then use [checked recovery](../../../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#recover-after-fixing-the-original-cause).
+  then use [checked recovery](troubleshoot.md#recover-after-fixing-the-original-cause).
   Do not delete state or clear leases to force a fresh start.
 - **Roll back retained hosts:** rollback is operator initiated, not automatic. The
   [rollback command](../../../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1)
   restores retained capacity and pins the pool to the restored image; unsafe unfinished work can
   require restore-only operation with SHR left stopped.
 - **Upgrade:** deploy the complete supported template/code release using the
-  [upgrade procedure](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#upgrading-an-existing-deployment).
+  [upgrade procedure](deploy.md#upgrading-an-existing-deployment).
   Do not upload one module or ZIP the source folder as a substitute for the deployed app layout.
 
 ## Deployment and Detailed References
@@ -217,10 +221,46 @@ offline source checks do not prove a successful rollout.
 
 | Need | Reference |
 | --- | --- |
-| Prerequisites, deployment and parameter reference | [Add-on README](../../../deployments/add-ons/sessionHostReplacer/README.md#before-you-deploy) |
+| Prerequisites, deployment and parameter reference | [Add-on README](plan.md#before-you-deploy) |
 | Detailed sequencing, readiness and safety invariants | [Canonical replacement flow](how-it-works.md) |
-| Upgrades and historical resource cleanup | [Deployment update guide](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md) |
-| Telemetry collection and diagnostic queries | [Logging guide](../../../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md) |
+| Upgrades and historical resource cleanup | [Deployment update guide](deploy.md) |
+| Telemetry collection and diagnostic queries | [Logging guide](monitor.md) |
 | Pilot approval and production image promotion | [Monthly Image Operations](../../monthly-image-operations.md) |
 
 The canonical flow owns detailed lifecycle behavior; this page is the design overview.
+## AVD Session Host Replacer
+
+> **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../features.md) | [Quick Start Guide](../../quick-start.md)
+
+Use Session Host Replacer (SHR) to replace standard-management AVD session-host VMs after a newer desktop image has been built and tested. SHR does not build images, patch existing VMs, or rebuild the host pool. Use one SHR deployment per host pool; do not use it with automated host pools that have Session Host Configuration.
+
+## What it is / when to use it
+
+SHR replaces eligible hosts in limited batches, checks replacement registration and health, drains old hosts, and tracks cleanup and recovery. Choose it when you need a controlled image rollout to an existing standard host pool; it is not an image-acceptance test or a guarantee of uninterrupted sessions. Start with the [design overview](README.md) for the lifecycle and safeguards.
+
+Optional deployment features include private network access, customer-managed keys for Function App storage, workspace-based monitoring and a workbook, and dedicated-host reuse in DeleteFirst. Workbook deployment requires a Log Analytics workspace.
+
+## Choose a mode
+
+**SideBySide** deploys and validates replacements before retiring old hosts; the pool can temporarily reach twice its target, so plan for extra capacity. **DeleteFirst** removes a capacity-safe batch first and reuses its names, temporarily reducing capacity; normal replacement drains and notifies users and honors the configured grace period, which can expire and interrupt active sessions. Neither mode guarantees uninterrupted sessions or application correctness.
+
+![SideBySide deploys new hosts before draining and removing old ones; DeleteFirst drains a capacity-safe batch, deletes it, and redeploys with the same names.](../../images/shr-replacement-modes.png)
+
+See [the capacity trade-off](README.md#choose-the-capacity-trade-off) for the full comparison and safety details.
+
+## Where to go next
+
+- [Operator guide](operate.md) for waits, blockers, recovery, image changes, rollback, and maintenance requests.
+- [Canonical replacement flow](how-it-works.md) for lifecycle, capacity, cleanup, and recovery rules.
+- [Deployment guide](deploy.md) for permissions, Template Specs, brownfield naming, schedule behavior, and upgrades.
+- [Networking guide](plan.md) for app, Storage, and operator network paths.
+- [Configuration reference](reference.md) for parameters, tags, and defaults.
+- [Logging guide](monitor.md) for telemetry, workbook use, and diagnostic queries.
+- [Monthly Image Operations](../../monthly-image-operations.md) for pilot validation and image promotion.
+- For a maintenance window, use [`Start-SessionHostMaintenanceReplacement.ps1`](operate.md#schedule-a-one-time-maintenance-override); for manual drain/restore, use [`Set-SessionHostMaintenanceMode.ps1`](../../../deployments/Set-SessionHostMaintenanceMode.ps1).
+
+## License
+
+See the repository root [LICENSE](../../../LICENSE).
+
+**Next:** [Documentation library](../../README.md).

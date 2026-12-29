@@ -1,142 +1,78 @@
-# Deploying Session Host Replacer Updates
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
+[Overview](README.md) · [Plan](plan.md) · **Deploy** · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [How it works](how-it-works.md)
 
-For first-deployment prerequisites, permissions and parameters, see [README.md](../README.md).
-The [canonical replacement flow](../../../../docs/add-ons/session-host-replacer/how-it-works.md) owns lifecycle behavior.
+# Deploy Session Host Replacer
+
+## Deploy
+
+### First deployment: Template Spec form
+
+Publish the add-on Template Spec from the repository root, then deploy it from **Template Specs** in Azure Portal:
+
+```powershell
+.\tools\New-TemplateSpecs.ps1 `
+    -ResourceGroupName '<template-spec-resource-group>' `
+    -Location '<template-spec-location>' `
+    -createCustomImage $false `
+    -createImageManagement $false `
+    -createHostPool $false `
+    -CreateAddOns $true
+```
+
+Select **AVD Session Host Replacer**, choose **Deploy**, complete the form, and create the deployment. After submission, download and retain the exported parameter file. The form covers identity, host pool, session hosts, networking, infrastructure, and monitoring choices.
+
+### Subsequent deployments: PowerShell
+
+Use the exported parameter file for repeat deployments. Run from the repository root in PowerShell 7.4 or later **on your workstation**:
+
+```powershell
+New-AzResourceGroupDeployment `
+    -ResourceGroupName '<operations-resource-group>' `
+    -TemplateSpecId '<template-spec-version-resource-id>' `
+    -TemplateParameterFile '<exported-parameters.json>'
+```
+
+Review [redeployment and upgrade guidance](deploy.md#upgrading-an-existing-deployment) before changing code, bindings, or parameter contracts.
+
+### Deploy to Azure buttons
+
+[![Deploy to Azure](../../images/deploytoazurebutton.png)](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FsessionHostReplacer%2Fmain.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FsessionHostReplacer%2FuiFormDefinition.json) [![Deploy to Azure Government](../../images/deploytoazuregovbutton.png)](https://portal.azure.us/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FsessionHostReplacer%2Fmain.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2Fadd-ons%2FsessionHostReplacer%2FuiFormDefinition.json)
+
+Blue Button is unavailable in Secret and Top Secret. Use Template Specs or PowerShell in those clouds.
+
+## After deploying
+
+### Confirm first execution
+
+Check the Function App is running, both timer functions are enabled, and the first scheduled invocation can reach ARM and runtime Blob/Table Storage. If monitoring is configured, use the workbook's timer and cycle views; see the [logging guide](monitor.md#workbook-and-dashboard). For a stopped or failed operation, use the [operator guide](troubleshoot.md#1-find-the-blocker-before-changing-anything).
+
+### Graph permissions for a system-assigned identity
+
+Prefer a user-assigned identity granted before deployment. For a system-assigned identity, keep initiation held until the required Graph permissions are effective; follow the [permission propagation procedure](deploy.md#wait-for-system-assigned-identity-permissions). Restarting the app does not guarantee new permissions apply.
+
+### Tag hosts for automation
+
+Hosts must opt in unless `includePreExistingSessionHosts` is enabled. For manual opt-in, merge the required tags:
+
+```powershell
+Update-AzTag -ResourceId '<session-host-vm-resource-id>' -Operation Merge -Tag @{
+    IncludeInAutoReplace = 'true'
+    AutoReplaceDeployTimestamp = (Get-Date).ToString('o')
+}
+```
+
+Use the names and values from the [tag reference](reference.md#session-host-tags). Do not remove drain, recovery, or administrator-owned exclusions to force a rollout.
+
+## Deploying Session Host Replacer Updates
+
+For first-deployment prerequisites, permissions and parameters, see [README.md](README.md).
+The [canonical replacement flow](how-it-works.md) owns lifecycle behavior.
 
 For Private / Restricted public / Custom infrastructure choices, typed parameter migration,
 and operator SCM/code access requirements, see
-[network requirements](networking-guide.md#function-app-and-operator-network-access).
+[network requirements](plan.md#function-app-and-operator-network-access).
 Runtime Storage sources, operator app/SCM sources, shared private endpoint placement, and outbound
 VNet integration are separate choices; Portal sign-in does not bypass network restrictions.
-
-## Scope
-
-SHR has one execution model, regardless of SideBySide or DeleteFirst replacement mode:
-
-| Function | Trigger | Responsibility |
-| --- | --- | --- |
-| `session-host-replacer-initiator` | Configurable `%TimerSchedule%` | Assess work and authorize new batches |
-| `session-host-replacer-worker` | Derived `%ContinuationTimerSchedule%` | Reconcile every five minutes for SideBySide or every minute for DeleteFirst |
-
-Both use the same lifecycle engine, managed identity, Blob host storage and Table state.
-The reconciler never independently selects a newer image or authorizes another batch.
-Native timer triggers need no queue extension bundle or prebuilt extension package.
-
-## Operator RBAC and Access Setup
-
-Provision access for the **human/operator group** separately from the Function App's managed
-identity. The runtime identity's deployment and Graph permissions do not authorize a signed-in
-operator, and operator permissions do not repair the runtime identity.
-The [Operator Quick Guide](operator-guide.md#operator-access-at-a-glance) maps tasks to named roles.
-
-### Built-in role profiles
-
-Use the following sufficient built-in combinations, scoped to this deployment. They are not a
-requirement to grant broad subscription access; approved custom roles can be narrower.
-
-| Profile | Named roles and assignment scopes |
-| --- | --- |
-| Troubleshooter (no resource/state changes) | **Reader** on the SHR resource group, session-host VM resource group and host-pool resource group; **Reader** on any gallery, session-host Template Spec and workbook outside those scopes; **Log Analytics Reader** on the workload workspace; **Storage Table Data Reader** on the SHR storage account or specific state tables. |
-| Image-change operator | Troubleshooter access, plus **Website Contributor** on the SHR Function App to read its configuration. Preview uses **Storage Table Data Reader** on `shrContinuation`; Apply requires **Storage Table Data Contributor** on that table. |
-| Recovery/configuration operator | Troubleshooter access, plus **Website Contributor** on the SHR Function App for configuration reads/writes and stop/start. Checked recovery preview uses **Storage Table Data Reader** on `shrContinuation`; Apply requires **Storage Table Data Contributor** on both `shrContinuation` and `sessionHostDeploymentState`. |
-| Optional guest-log collector | **Reader** on the selected session-host VM for preview, plus `Microsoft.Compute/virtualMachines/runCommand/action` for Apply. **Virtual Machine Contributor** on that VM is a sufficient privileged option; prefer an approved narrower role when practical. No Table/app-settings access is needed for this collector. |
-
-Table Data Contributor includes read access; it does not need a duplicate Table Data Reader
-assignment at the same scope. Storage-account-level assignments cover both tables and simplify
-Storage Explorer discovery; table-scoped assignments limit data access, but still pair them with
-**Reader** on the storage account for resource discovery. Table roles cannot be scoped to one
-SHR row: a table can contain other pools' sensitive saved requests. Use the approved storage
-isolation and access-review model.
-
-Reader on the VM and host-pool **resource groups** is intentional: recovery enumerates ARM
-deployments, VMs and AVD registrations. Include separately selected scopes/subscriptions and the
-gallery/Template Spec resources; access to the Function App's RG alone is not sufficient.
-The workbook queries the selected **Log Analytics workspace**, so component-only monitoring
-access is not a substitute. Its Application Insights components and host pools must also be
-visible for discovery, and the workbook resource may live in a different RG.
-
-**Website Contributor is privileged:** it includes `Microsoft.Web/sites/*`, allowing app
-modification/deletion and access to sensitive configuration. For read-only configuration previews,
-an approved custom role can instead grant `Microsoft.Web/sites/read` and
-`Microsoft.Web/sites/config/list/action`. Checked recovery additionally needs
-`Microsoft.Web/sites/stop/action` and `Microsoft.Web/sites/start/action`; the configuration
-helper additionally needs `Microsoft.Web/sites/config/write`. Grant only the tasks approved for
-the operator; do not treat preview access as harmless.
-
-Routine troubleshooting and checked recovery do **not** require **Owner**, **User Access
-Administrator**, **Virtual Machine Contributor**, or **Desktop Virtualization Contributor** on
-the operator. The optional [guest-log collector](operator-guide.md#collect-guest-logs-when-deployment-errors-are-generic)
-is an explicit exception: it executes a read-only payload as SYSTEM through Run Command and needs
-the separate VM permission above. Resource provisioning/redeployment, assigning roles, manually changing hosts,
-and Graph/Intune administration are separate tasks with separate approvals/permissions.
-Azure RBAC roles do not grant Microsoft Graph application permissions or Intune access.
-See [runtime identity prerequisites](deployment-guide.md#managed-identity-prerequisites) and
-[Graph permissions](deployment-guide.md#grant-graph-api-permissions-to-managed-identity).
-
-### Access acceptance check
-
-Before handing the deployment to operators:
-
-1. Assign/activate approved group roles (including PIM activation where applicable); allow RBAC
-   propagation and refresh the sign-in if needed. Do not test solely as a subscription Owner.
-2. With the operator identity, open the workbook and query the workload workspace; inspect a
-   known ARM deployment and its operation details, plus the gallery and session-host Template Spec.
-3. Use Entra authentication to read `shrContinuation` and, when needed,
-   `sessionHostDeploymentState`. **Reader**, **Contributor** and **Storage Account Contributor**
-   alone are not Entra Table data roles; do not switch to account keys to make the check pass.
-4. Run the relevant tool's read-only preview against an eligible operation. A safety refusal
-   (for example, an active lease) is not evidence that every later permission check passed.
-   Verify recovery Apply separately in an isolated pilot; it stops/restarts the app and writes state.
-5. Test connectivity from the Function App and operator workstation independently.
-   Private endpoints are recommended, not required. Public deployments need permitted public
-   access/firewall/IP rules; private deployments need private DNS and routing. RBAC grants
-   neither network path. Validate cloud-specific role/service availability in the target environment.
-6. If guest collection is approved, test it on an isolated SHR Windows VM with the intended
-   operator identity, ready agent and approved agent endpoint access. Confirm restricted local
-   report ACLs, source outcomes and actual Run Command delivery in each target cloud. The runtime
-   identity uses `Microsoft.Compute/virtualMachines/extensions/read` for supplemental instance
-   view (included in the existing VM Contributor grant); custom runtime roles need that read
-   permission or diagnostics report `Unavailable`. No runtime Run Command permission is added.
-
-Microsoft references: [Reader](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/general#reader),
-[Website Contributor](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/web-and-mobile#website-contributor),
-[Log Analytics Reader](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/monitor#log-analytics-reader),
-[Table data authorization](https://learn.microsoft.com/azure/storage/tables/authorize-access-azure-active-directory),
-[Table role scopes](https://learn.microsoft.com/azure/storage/tables/assign-azure-role-data-access)
-and [workspace access](https://learn.microsoft.com/azure/azure-monitor/logs/manage-access).
-
-## Managed Identity Prerequisites
-
-The Function App uses either a system-assigned identity created with the app or a pre-created
-user-assigned identity. Use a user-assigned identity when its Graph permissions must exist before
-the first function execution or when one identity is intentionally shared across apps. It must be
-in the same region as the Function App.
-
-Deployment grants the selected identity the Azure roles needed by the configured resources:
-
-- **Desktop Virtualization Contributor** on the host-pool resource group.
-- **Reader** on the host-pool subscription for scaling-plan queries.
-- The scoped `FederalAVD SHR Scaling Plan Configuration (...)` custom role, limited to
-  `Microsoft.DesktopVirtualization/scalingPlans/read` and `/write`, for verified unshared-plan
-  exclusion repair. The deployer needs permission to create the role and assign it in that
-  subscription. Runtime checks, not RBAC, enforce the unshared-plan/property-only constraints.
-- **Contributor** on the session-host resource group.
-- **Reader** on the image gallery or marketplace resources.
-
-Azure roles do not grant Microsoft Graph application permissions. Native Entra-joined hosts require
-Entra device cleanup in every replacement mode. Intune-enrolled native Entra-joined hosts also
-require Intune cleanup. AD DS and hybrid-joined hosts retain the cleanup options described in the
-[configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#device-cleanup). Do not assume Intune is
-available in Azure Government Secret or Top Secret; follow the target environment's support
-guidance.
-
-Commands below use PowerShell 7.4 or later **on your workstation**, `Az.Accounts`,
-`Microsoft.Graph`, and the correct cloud/subscription context. Install the modules if needed:
-
-```powershell
-Install-Module Az -Scope CurrentUser
-Install-Module Microsoft.Graph -Scope CurrentUser
-```
 
 ## Grant Graph API Permissions to Managed Identity
 
@@ -270,24 +206,6 @@ foreach ($permissionName in $permissions) {
 its own application role and is unavailable in Secret/Top Secret unless confirmed by the target
 environment's support team.
 
-## Function App prerequisites
-
-A new deployment creates a Premium Windows plan (P0v3, with the configured zone-redundancy
-option) unless an existing compatible plan is supplied. Existing plans must be Premium v3
-(P0v3-P3v3), Elastic Premium (EP1-EP3), or Premium v2 (P1v2-P3v2). Consumption, Linux, and
-Standard/Basic plans are not supported. The Function App requires Always On. VNet integration
-support is needed when using private network paths.
-
-The Bicep `powerShellVersion` default is `7.6`; select a runtime supported by Functions v4 in the
-deployment region. PowerShell 7.6 requires .NET 10. PowerShell 7.4 or later on your workstation
-is for the operator commands and is separate from the Function App runtime. See the
-[configuration reference](../../../../docs/add-ons/session-host-replacer/reference.md#function-app-runtime) and [Microsoft's
-PowerShell reference](https://learn.microsoft.com/azure/azure-functions/functions-reference-powershell#running-local-on-a-specific-version).
-
-The Template Spec is optional for CLI deployments but recommended for first deployments using
-the guided form. Application Insights is enabled when a Log Analytics workspace is supplied;
-runtime Storage is created by the deployment for Function App use.
-
 ## Timer Schedule Guidance
 
 `timerSchedule` controls **new batch authorization**, not deployment, health or cleanup checks.
@@ -353,10 +271,10 @@ deployment, publish with the `New-TemplateSpecs.ps1` command on the README and d
 For a repeat deployment, use the exported parameter file and the selected complete template.
 
 Preserve deployment-specific parameters, including `initiationEnabled` and `continuationTimeoutHours`.
-Follow [verification](#verify-deployment) before enabling production initiation.
+Follow [verification](deploy.md#verify-deployment) before enabling production initiation.
 
 For first-observed deployment/domain-join failure notifications, separately deploy the
-[first-failure alert](alerts-guide.md#deploy-the-first-failure-notification) using an approved
+[first-failure alert](monitor.md#deploy-the-first-failure-notification) using an approved
 existing Action Group. Upgrading SHR adds diagnostic/credential retry guards, not recipients.
 Test the alert route and the new `-AcknowledgeCredentialFix` recovery path in the isolated pilot.
 
@@ -368,14 +286,14 @@ host pools with Session Host Configuration.
 
 Before deploying, identify the existing host pool, session-host resource group and subnet, and
 credentials Key Vault. The deployer needs the required RBAC permissions on the host pool and
-session-host resources; see [operator and deployment access](#operator-rbac-and-access-setup).
+session-host resources; see [operator and deployment access](plan.md#operator-rbac-and-access-setup).
 
 Pass the same `namingConvention` and `identifier` used by the host-pool deployment. The Portal
 can read `hpNamingConvention` and `hpIdentifier` from host-pool tags and session-host naming
 patterns from tags on the hosts resource group. For hosts without those tags, supply naming
 patterns that match the existing VM, OS disk, NIC, and availability-set names.
 
-SHR uses the [common Function App naming bundle](../../../shared/modules/orchestration/naming/README.md#adding-a-function-app-add-on)
+SHR uses the [common Function App naming bundle](../../../deployments/shared/modules/orchestration/naming/README.md#adding-a-function-app-add-on)
 with application identifier `${identifier}-shr`. An empty identifier uses the actual host-pool
 resource name. With identifier `finance`, region `use`, and illustrative hash `abc123`:
 
@@ -404,7 +322,7 @@ plan's resource group can be selected independently of the Function App resource
 For session-host resource names, use the `SHNAME` token. For example, use `vm-SHNAME` for
 `vm-avdvm-001`, `SHNAME-osdisk` for OS disks, and `SHNAME-nic` for NICs. Use `##` for the
 availability-set index, such as `avset-##`. Resource-group naming tags take precedence over
-defaults. Existing hosts must be tagged to opt in; see [After deploying](../README.md#after-deploying).
+defaults. Existing hosts must be tagged to opt in; see [After deploying](deploy.md#after-deploying).
 
 **PowerShell example:** For automation or CI/CD, pass the exported parameter object plus the
 existing resources and matching naming patterns:
@@ -494,7 +412,7 @@ three DNS inputs are removed (118 to 108 root parameters); old names are not acc
 retain former false private-endpoint defaults when needed because an omitted value now defaults to
 true. Regenerate and review Portal exports or migrate a copy of parameter files; customer files
 are not changed automatically. These input renames do not change runtime app settings or active
-continuation/recovery state. See the [networking guide](networking-guide.md#deployment-networking-inputs).
+continuation/recovery state. See the [networking guide](plan.md#deployment-networking-inputs).
 
 Other renamed inputs are `zoneRedundant` to `appServicePlanZoneRedundant`,
 `privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`, and
@@ -508,7 +426,7 @@ The SHR-specific naming adapter and hashed Application Insights recipe were remo
 an automatic migration. Compare resolved names and explicitly retain app, Storage, identity, and
 plan IDs where required. Application Insights now follows the application identifier; there is no
 compatibility path for retaining its former hashed name. The deployment-operation prefix and
-session-host VM naming patterns are unchanged. See [brownfield deployments and naming](#brownfield-deployments-and-naming).
+session-host VM naming patterns are unchanged. See [brownfield deployments and naming](deploy.md#brownfield-deployments-and-naming).
 
 ### FSLogix consumer input changes
 
@@ -518,7 +436,7 @@ and `fslogixRemoteProfileStorageAccountResourceIds`; Office containers use the s
 `fslogixRemoteOfficeStorageAccountResourceIds`. Each Office array contains separate accounts
 paired with its Profile array in identical shard-group order. Existing shared-account Office data
 is not moved; complete the storage/data transition before upgrading SHR. Replacements receive both
-role mappings. See [separate Profile and Office accounts](../../../../docs/design.md#separate-profile-and-office-azure-files-accounts).
+role mappings. See [separate Profile and Office accounts](../../design.md#separate-profile-and-office-azure-files-accounts).
 
 Before upgrading, hold new initiations, republish the additional-host Template Spec, and update
 SHR together. Update any external `sessionHostTemplateSpecResourceId`, rename old generic account
@@ -533,16 +451,16 @@ object IDs. With session-host FSLogix configuration enabled, nonempty OSS groups
 `ActiveDirectoryDomainServices` or `EntraDomainServices`; `EntraKerberos-Hybrid` creates Entra-only
 joined hosts and rejects OSS. Set `fslogixShardOptions` to the existing Azure Files mode in
 parameter files; its compatibility default is `None`. This does not migrate data, resize accounts,
-or convert legacy/v2 storage. See [Cloud Cache and sharding](../../../../docs/design.md#cloud-cache-and-sharding),
-[the OSS identity boundary](../../../../docs/features.md#object-specific-settings-and-session-host-identity),
-and [consumer contract migration](../../../../docs/design.md#consumer-contract-migration-and-consistency).
+or convert legacy/v2 storage. See [Cloud Cache and sharding](../../design.md#cloud-cache-and-sharding),
+[the OSS identity boundary](../../features.md#object-specific-settings-and-session-host-identity),
+and [consumer contract migration](../../design.md#consumer-contract-migration-and-consistency).
 
 The FSLogix container-size default is 30,000 MB, but the Portal preserves an existing
 container-size tag rather than replacing it. Integrity monitoring defaults on. `diskSizeGB`
 accepts `0`, `32`, `64`, `128`, `256`, `512`, `1024`, or `2048`; zero inherits the image default,
 and explicit sizes must accommodate the image.
 
-Before restarting an upgraded app, verify the [scaling plan exclusion contract](../../../../docs/add-ons/session-host-replacer/reference.md#scaling-plan-exclusion-contract).
+Before restarting an upgraded app, verify the [scaling plan exclusion contract](reference.md#scaling-plan-exclusion-contract).
 An enabled plan's Exclusion tag must match SHR's configured tag name (default
 `ScalingPlanExclusion`). The worker repairs blank/mismatched names on verified unshared
 plans; shared mismatches still block work. Deploy the new scaling-plan custom role and
@@ -608,7 +526,7 @@ additional role remains caller-owned and is not filtered out by the capability s
 
 ### Offline validation
 
-From the repository root, use a compatible Pester version (validated with 4.10.1) and the pinned [Bicep version](../../../../CONTRIBUTING.md#bicep-version):
+From the repository root, use a compatible Pester version (validated with 4.10.1) and the pinned [Bicep version](../../../CONTRIBUTING.md#bicep-version):
 
 ```powershell
 az bicep build --file deployments\add-ons\sessionHosts\main.bicep `
@@ -700,56 +618,10 @@ pilot, including each intended target cloud:
   PowerShell verbose emission and host Trace ingestion to check detailed diagnostics, then restore
   normal logging. Confirm all existing workbook configuration/inventory/action panels still populate.
 
-## Review or Update Existing Operational Settings
-
-Use [Set-SessionHostReplacerConfiguration.ps1](../tools/Set-SessionHostReplacerConfiguration.ps1)
-from the repository root to review or change supported operational settings:
-
-```powershell
-# Review supported settings without changing them.
-.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
-  -FunctionAppName '<function-app-name>' `
-  -ResourceGroupName '<function-app-resource-group>'
-
-# Preview a safer DeleteFirst batch.
-.\deployments\add-ons\sessionHostReplacer\tools\Set-SessionHostReplacerConfiguration.ps1 `
-  -FunctionAppName '<function-app-name>' `
-  -ResourceGroupName '<function-app-resource-group>' `
-  -MinimumCapacityPercentage 90 `
-  -MaxDeletionsPerCycle 2 `
-  -WhatIf
-```
-
-The helper reads the complete app-settings collection, displays only supported non-secret
-settings, validates mode-specific combinations, shows a before/after diff, and writes the complete
-collection so unrelated Function App settings are preserved. App-setting changes restart the app.
-Update the authoritative deployment parameters too; later redeployment can overwrite direct
-app-setting changes.
-
-Supported settings can still be protected during an active operation:
-
-| Setting category | Active-operation behavior |
-| --- | --- |
-| Initiation hold, drain timings, capacity percentage, batch ceilings, progressive scale-up controls, retention days | Read by later invocations; existing authorization and live safety checks still govern actions. |
-| Target host count | Positive changes apply at safe batch boundaries. `0` keeps the active target and enables auto-detection for the next operation. See [target count](../../../../docs/add-ons/session-host-replacer/reference.md#target-session-host-count). |
-| Retention enablement, rollback permission, excluded-image inclusion | Protected by the operation fingerprint; a change stops reconciliation in `NeedsAttention`. |
-| Continuation timeout | Sets the deadline for a new operation; does not extend active work. |
-| Image publication-age delay | Does not replace the image already pinned to an active operation. |
-
-The helper does not change replacement mode, timer schedule, identities, networking,
-device-cleanup permissions, template references, or other deployment resources. Change those with
-the Template Spec or Bicep deployment. Review [timer schedule guidance](#timer-schedule-guidance)
-and the [coordination/recovery boundaries](../../../../docs/add-ons/session-host-replacer/how-it-works.md#coordination-and-recovery-boundaries)
-before changing settings during active work.
-
-Required permissions are `Microsoft.Web/sites/read` and
-`Microsoft.Web/sites/config/list/action` for review, plus
-`Microsoft.Web/sites/config/write` for updates. Stopping the app stops both timers; it does not
-cancel external ARM work or stop autoscale. For recovery actions, use the
-[operator guide](operator-guide.md#recover-after-fixing-the-original-cause).
-
 ## For Complete Documentation
 
-- [Configuration and troubleshooting](../README.md)
-- [Lifecycle and coordination](../../../../docs/add-ons/session-host-replacer/how-it-works.md)
-- [Air-gapped platform prerequisites](../../../../docs/air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)
+- [Configuration and troubleshooting](README.md)
+- [Lifecycle and coordination](how-it-works.md)
+- [Air-gapped platform prerequisites](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)
+
+**Next:** [Documentation library](../../README.md).

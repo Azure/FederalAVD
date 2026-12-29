@@ -62,7 +62,7 @@ image. Automated host pools use native Session Host Update instead of this SHR p
    it does not build the image or redeploy the host-pool infrastructure.
 
 5. **Watch alerts and recover.** Monitor [AVD Alerts](avd-alerts.md) and rollout status.
-   If rollback is needed, use the [SHR operator guide](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md);
+   If rollback is needed, use the [SHR operator guide](add-ons/session-host-replacer/operate.md);
    rollback is operator-initiated, and retained-host rollback is optional in SideBySide
    and unavailable in DeleteFirst.
 

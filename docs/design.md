@@ -730,7 +730,7 @@ Infrastructure presets do not configure monitoring privacy. Without AMPLS the ne
 Insights component uses public ingestion/query; selecting AMPLS associates it and disables
 public access but relies on platform-owned endpoints, DNS and routing. Runtime Storage recovery
 also requires a separate operator Storage network/data-permission path, not just app/SCM access.
-See [SHR network prerequisites](../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#function-app-and-operator-network-access).
+See [SHR network prerequisites](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 
 #### Deployment intent and Azure-shaped inputs
 
@@ -855,9 +855,9 @@ remains in the existing structured stream records, not repeated text prefixes or
 telemetry pipeline. Normal workbook log views hide routine snapshots and show readable messages;
 explicit technical views retain the raw records. Cycle views resolve native invocation identity
 from structured records with a small fallback for historical prefixes, always scoped by component.
-See the [logging contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#cycle-correlation)
+See the [logging contract](add-ons/session-host-replacer/monitor.md#cycle-correlation)
 for collection limits and correlation behavior.
-See the [workbook-only test procedure](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#test-the-workspace-scoped-workbook)
+See the [workbook-only test procedure](add-ons/session-host-replacer/monitor.md#test-the-workspace-scoped-workbook)
 for deployment and live Azure Government checks.
 
 Session Host Replacer uses one mandatory two-timer design in the same Function App: the configurable
@@ -866,7 +866,7 @@ SideBySide uses a derived five-minute schedule staggered one minute after the in
 offset, with 15-minute batch authorization. DeleteFirst retains one-minute reconciliation and
 five-minute authorization to minimize gaps after deletion. Both run outside initiation hours;
 neither changes the 30-minute worker ownership lease. See
-[timer schedule guidance](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#timer-schedule-guidance)
+[timer schedule guidance](add-ons/session-host-replacer/deploy.md#timer-schedule-guidance)
 for offset derivation, custom-schedule limits and upgrade behavior.
 The [canonical coordination design](add-ons/session-host-replacer/how-it-works.md#two-timer-execution)
 defines initiation authorization, immutable deployment requests, timer-authorized batch scope, conditional state ownership,
@@ -901,32 +901,32 @@ trigger context inserted between them. The workbook joins native invocation tele
 drill-down and separates timer health, cycle state and inventory freshness. Telemetry is
 last-reported evidence, not an authoritative live Table read; idle reconciliation must not
 reassociate completed cycles or make stale inventory look fresh. See the
-[correlation contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#cycle-correlation)
-and [operator tracing flow](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#trace-one-replacement-cycle).
+[correlation contract](add-ons/session-host-replacer/monitor.md#cycle-correlation)
+and [operator tracing flow](add-ons/session-host-replacer/monitor.md#trace-one-replacement-cycle).
 Normal logging keeps timer health, meaningful actions and one final active-pass cycle snapshot;
 internal checkpoints/progress, repeated setup and unchanged per-host observations are Trace.
 Existing dashboard snapshot records stay at Information. This avoids persistent deduplication
 state or blanket sampling, while stopped-state polling does not replay a saved failure as a new
-error. The logging guide owns the [severity and volume contract](../deployments/add-ons/sessionHostReplacer/docs/logging-guide.md#normal-output-versus-diagnostics).
+error. The logging guide owns the [severity and volume contract](add-ons/session-host-replacer/monitor.md#normal-output-versus-diagnostics).
 For a pool without an active operation, a read-only timer preflight reuses the planner and readiness
 checks to avoid new operation writes when idle. The reconciler returns after an operation lookup
 when no work is active. Recovery, housekeeping
 and validation work still reach the worker, whose persisted lease, intent and fresh safety checks
 remain authoritative; the preflight never replaces an active operation's continuation path.
 For a rejected first SideBySide submission, the timer can
-[automatically supersede the failed attempt](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#recover-rejected-template-submission)
+[automatically supersede the failed attempt](add-ons/session-host-replacer/troubleshoot.md#recover-rejected-template-submission)
 after a template-only correction and authoritative no-started-work checks. It archives the full
 failed state before an ETag-conditional terminal transition, preserves matching name reservations,
 and lets normal initiation create a fresh operation. Partial/ambiguous work remains stopped;
 the reconciliation timer cannot grant this recovery authority.
-The [operator recovery command](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#recover-after-fixing-the-original-cause)
+The [operator recovery command](add-ons/session-host-replacer/troubleshoot.md#recover-after-fixing-the-original-cause)
 previews by default and requires confirmation for a backed-up, ETag-conditional recovery of the same
 operation. Correcting a rejected first SideBySide deployment's template reference is a narrowly
 checked migration of its saved link and fingerprint, not permission to rebase image, capacity,
 cleanup or identity configuration during an operation.
 Timer triggers are native to Functions; SHR needs no queue binding, extension bundle or prebuilt
 extension package. Blob host storage, Table state, managed identity and private connectivity remain
-required. The [upgrade procedure](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#upgrading-an-existing-deployment)
+required. The [upgrade procedure](add-ons/session-host-replacer/deploy.md#upgrading-an-existing-deployment)
 reuses the existing worker function name and durable state without resetting active operations.
 Incremental deployments can leave historical queue resources; cleanup is explicit and separate.
 Enclave runtime support must still be verified.

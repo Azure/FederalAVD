@@ -1,8 +1,12 @@
-[**Home**](../../../README.md) | [**Quick Start**](../../quick-start.md) | [**Session Host Replacer**](../../../deployments/add-ons/sessionHostReplacer/README.md) | [**Networking guide**](../../../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md) | [**Deployment guide**](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · **Reference** · [How it works](how-it-works.md)
 
 # Session Host Replacer configuration reference
 
-This reference describes Session Host Replacer settings, defaults, tags, and supported operating choices. Use it with the [deployment guide](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md) and [canonical replacement flow](how-it-works.md); settings do not bypass the flow's safety checks.
+
+## Session Host Replacer configuration reference
+
+This reference describes Session Host Replacer settings, defaults, tags, and supported operating choices. Use it with the [deployment guide](deploy.md) and [canonical replacement flow](how-it-works.md); settings do not bypass the flow's safety checks.
 
 ## Function App runtime
 
@@ -104,7 +108,7 @@ The fields below are written by `Start-SessionHostMaintenanceReplacement.ps1`. T
 | `forceSignOut` | Must be `true` | Explicit forced-sign-out authorization. |
 | `allowFullPoolOutage` | Boolean | Allows capacity to reach zero when explicitly approved. |
 
-The request is available only on DeleteFirst and requires autoscale to be disabled. It does not create a third continuous replacement mode. See the [operator procedure](../../../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#schedule-a-one-time-maintenance-override) and [canonical maintenance flow](how-it-works.md#one-time-maintenance-override).
+The request is available only on DeleteFirst and requires autoscale to be disabled. It does not create a third continuous replacement mode. See the [operator procedure](operate.md#schedule-a-one-time-maintenance-override) and [canonical maintenance flow](how-it-works.md#one-time-maintenance-override).
 
 ## Progressive scale-up
 
@@ -140,7 +144,7 @@ Use the [monthly image release gate](../../monthly-image-operations.md#establish
 | `tagScalingPlanExclusion` | `ScalingPlanExclusion` | Protects new, draining, and retained hosts from autoscale. SHR-owned values are released only after exact-image health validation on eligible hosts. |
 | `tagValidatedImage` | `AutoReplaceValidatedImage` | Exact-image AVD health validation evidence used for a confirmed scalable standby host. |
 
-Cycle completion alone does not authorize releasing an exclusion. Administrator-owned values are preserved. See [scaling plan exclusion contract](#scaling-plan-exclusion-contract) and the [replacement flow](how-it-works.md#shared-evaluation).
+Cycle completion alone does not authorize releasing an exclusion. Administrator-owned values are preserved. See [scaling plan exclusion contract](reference.md#scaling-plan-exclusion-contract) and the [replacement flow](how-it-works.md#shared-evaluation).
 
 ## Device cleanup
 
@@ -149,7 +153,7 @@ Cycle completion alone does not authorize releasing an exclusion. Administrator-
 | `removeEntraDevice` | `true` | Required for native Entra-joined hosts in every mode, including vacant-name recovery. Optional for AD DS and hybrid-joined machines. Requires `Device.ReadWrite.All` when required or enabled. |
 | `removeIntuneDevice` | `true` | Required for Intune-enrolled native Entra-joined hosts; optional and recommended for enrolled hybrid-joined machines. Requires `DeviceManagementManagedDevices.ReadWrite.All` when required or enabled. |
 
-Intune is unavailable in Azure Government Secret and Top Secret unless the environment support team confirms otherwise. Disable Intune enrollment and cleanup when unavailable. Grant only the Entra role when that is the enabled cleanup target. See [managed identity prerequisites](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#managed-identity-prerequisites) and [Graph permissions](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#grant-graph-api-permissions-to-managed-identity).
+Intune is unavailable in Azure Government Secret and Top Secret unless the environment support team confirms otherwise. Disable Intune enrollment and cleanup when unavailable. Grant only the Entra role when that is the enabled cleanup target. See [managed identity prerequisites](plan.md#managed-identity-prerequisites) and [Graph permissions](deploy.md#grant-graph-api-permissions-to-managed-identity).
 
 ## Scheduling parameters
 
@@ -170,7 +174,7 @@ Examples use six fields, including seconds:
 | `0 0 8-17 * * 1-5` | Hourly on weekdays from 8 AM through 5 PM. |
 | `0 0,30 8-17 * * 1-5` | Every 30 minutes on weekdays from 8 AM through 5 PM. |
 
-For phase derivation and authorization windows, see [timer schedule guidance](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#timer-schedule-guidance).
+For phase derivation and authorization windows, see [timer schedule guidance](deploy.md#timer-schedule-guidance).
 
 ## Networking inputs
 
@@ -180,7 +184,7 @@ For phase derivation and authorization windows, see [timer schedule guidance](..
 | `privateEndpointSubnetResourceIds` | `{}` | Independent existing nondelegated subnet IDs for Storage and Function App private endpoints. Use both `storage` and `functionApp` keys; the same subnet ID may be supplied to both. |
 | `privateDnsZoneResourceIds` | `{}` | Supported namespaces are `blob`, `table`, and `websites`. Queue Storage is disabled. Empty IDs require approved external DNS, not public fallback. |
 
-Previous scalar inputs such as `paasNetworking` and `functionAppNetworkingConfig` are not accepted. Previous `sharedResources` placement must be expressed with `storage` and `functionApp` keys. Former false private-endpoint defaults may need to be made explicit because omitted values now default true. See the [networking guide](../../../deployments/add-ons/sessionHostReplacer/docs/networking-guide.md#deployment-networking-inputs) and [upgrade guide](../../../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#upgrading-an-existing-deployment).
+Previous scalar inputs such as `paasNetworking` and `functionAppNetworkingConfig` are not accepted. Previous `sharedResources` placement must be expressed with `storage` and `functionApp` keys. Former false private-endpoint defaults may need to be made explicit because omitted values now default true. See the [networking guide](plan.md#deployment-networking-inputs) and [upgrade guide](deploy.md#upgrading-an-existing-deployment).
 
 ## Environment settings
 
@@ -260,3 +264,5 @@ enableProgressiveScaleUp: false
 maxDeploymentBatchSize: 10
 replaceSessionHostOnNewImageVersionDelayDays: 0
 ```
+
+**Next:** [Documentation library](../../README.md).

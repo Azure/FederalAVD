@@ -96,7 +96,7 @@ Get-AzFunctionApp `
 For SHR deployments, an initiation-only hold is also available
 through `Set-SessionHostReplacerConfiguration.ps1 -InitiationEnabled $false`; an active approved
 batch can finish while new batches are held. See
-[two-timer operations](../deployments/add-ons/sessionHostReplacer/docs/deployment-guide.md#timer-schedule-guidance).
+[two-timer operations](add-ons/session-host-replacer/deploy.md#timer-schedule-guidance).
 Do not substitute a stopped app for that behavior: stopping the app stops **both** timer and worker.
 The full-stop release procedure above remains valid only after active work has settled.
 
@@ -422,11 +422,11 @@ flowchart TD
 | Pilot workload fails or production regresses | Hold further rollout, preserve failing-host/log evidence, identify affected version, and use the applicable recovery procedure below |
 
 For **SideBySide with unexpired shutdown retention**, use the guarded
-[shutdown-retention rollback runbook](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#roll-back-to-shutdown-retention-hosts).
+[shutdown-retention rollback runbook](add-ons/session-host-replacer/operate.md#roll-back-to-shutdown-retention-hosts).
 The rollback script leaves SHR stopped and restored hosts opted out; follow its reconciliation
 steps before resuming. DeleteFirst or expired/deleted hosts need the approved redeployment/recovery
 path, not that retained-host restore. See [canonical recovery behavior](add-ons/session-host-replacer/how-it-works.md)
-and [detailed troubleshooting](../deployments/add-ons/sessionHostReplacer/docs/operator-guide.md#2-decide-wait-fix-a-prerequisite-or-recover).
+and [detailed troubleshooting](add-ons/session-host-replacer/troubleshoot.md#2-decide-wait-fix-a-prerequisite-or-recover).
 
 Keep `AllowImageVersionRollback` disabled for normal monthly operations. It allows selection of
 an older image; it does not diagnose a bad image or restore VMs. Quarantine/correct a failed candidate

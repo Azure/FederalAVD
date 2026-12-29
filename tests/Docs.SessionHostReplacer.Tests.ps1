@@ -5,7 +5,7 @@ BeforeAll {
 
 Describe 'Session Host Replacer documentation contracts' {
     It 'uses native invocation outcomes for idle-aware timer alert examples' {
-        $guide = Get-Content (Join-Path $shrRoot 'docs\alerts-guide.md') -Raw
+        $guide = Get-Content (Join-Path $repoRoot 'docs\add-ons\session-host-replacer\monitor.md') -Raw
         $timerSections = [regex]::Match($guide, '(?s)## 2\. Timer Failures(.*?)## Avoid Alerting').Groups[1].Value
         $timerSections | Should -Match 'requests'
         $timerSections | Should -Match 'session-host-replacer-worker'
@@ -16,7 +16,7 @@ Describe 'Session Host Replacer documentation contracts' {
     }
 
     It 'documents script scheduling without a retired Template Spec link' {
-        foreach ($path in @('docs\session-host-replacer.md', 'deployments\add-ons\sessionHostReplacer\README.md')) {
+        foreach ($path in @('docs\add-ons\session-host-replacer\README.md', 'deployments\add-ons\sessionHostReplacer\README.md')) {
             $documentation = Get-Content -LiteralPath (Join-Path $repoRoot $path) -Raw
             $documentation | Should -Not -Match '[/\\]sessionHostMaintenance[/\\]'
             foreach ($scriptName in @('Start-SessionHostMaintenanceReplacement.ps1', 'Set-SessionHostMaintenanceMode.ps1')) {
@@ -28,8 +28,9 @@ Describe 'Session Host Replacer documentation contracts' {
     It 'keeps the Session Host Replacer README short and links to the focused guides' {
         $readme = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\sessionHostReplacer\README.md') -Raw
         ($readme -split "`r?`n").Count | Should -BeLessThan 401
-        $readme | Should -Match '\[networking guide\]\(docs/networking-guide\.md\)'
-        $readme | Should -Match '\[configuration reference\]\(docs/configuration-reference\.md\)'
+        ($readme -split "`r?`n").Count | Should -BeLessThan 81
+        $readme | Should -Match '\[networking guide\]\(\.\./\.\./\.\./docs/add-ons/session-host-replacer/plan\.md\)'
+        $readme | Should -Match '\[configuration reference\]\(\.\./\.\./\.\./docs/add-ons/session-host-replacer/reference\.md\)'
         $readme | Should -Match 'logAnalyticsWorkspaceResourceId'
         $readme | Should -Match 'deployWorkbook'
 
