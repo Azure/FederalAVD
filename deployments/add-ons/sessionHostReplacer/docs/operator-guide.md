@@ -35,6 +35,10 @@ profiles, scopes and access checks. Network access is separate from all these ro
 
 ## 1. Find the blocker before changing anything
 
+![Is my replacement stuck? Check the workbook first. Waiting: grace period, scaling-plan pause or deployment in progress, so wait. Blocked: missing permission, tag mismatch, quota or image not replicated, so fix the cause. Stopped: the operation shows NeedsAttention, so fix the cause and then run checked recovery.](../../../../docs/images/shr-operator-triage.png)
+
+*If the operation shows `NeedsAttention`, treat it as Stopped even when the cause is a permission or quota problem. Later successful runs do not recover it.*
+
 1. Open the SHR workbook. Select the pool and a time range covering the problem.
    Go to **Page > Investigation > Investigate > Cycles** and select the affected cycle.
 2. Record its **status, phase/reason, batch, image, deployment link, last observation and lease
@@ -93,7 +97,7 @@ bodies can contain credentials and registration tokens.
 
 | Symptom | Start here |
 | --- | --- |
-| Graph 401/403 or device cleanup failure | Confirm the target Graph endpoint and application roles using [Graph permission setup](deployment-guide.md#grant-graph-api-permissions-to-managed-identity); follow the R4 propagation hold there. |
+| Graph 401/403 or device cleanup failure | Confirm the target Graph endpoint and application roles using [Graph permission setup](deployment-guide.md#grant-graph-api-permissions-to-managed-identity); follow the permission propagation procedure there. |
 | Host not selected for replacement | Check `IncludeInAutoReplace`, `AutoReplaceDeployTimestamp`, the current image, and the opt-in settings in the [configuration reference](configuration-reference.md#session-host-tags). |
 | Deployment/Template Spec failure or subnet/quota issue | Inspect the failing ARM resource and provider error; use [deployment verification](deployment-guide.md#verify-deployment). |
 | DeleteFirst name conflict or unresolved deletion | Verify VM, AVD registration, and required directory absence; see [safe name reuse](replacement-flow.md#safe-name-reuse-in-every-mode). |
@@ -107,7 +111,7 @@ bodies can contain credentials and registration tokens.
 | Issue | Checks and response |
 | --- | --- |
 | Graph 401 invalid audience | Confirm `GraphEndpoint` matches the target cloud. The function does not emit the old `Token audience` message; use native exceptions and the [logging queries](logging-guide.md#troubleshooting-searches). |
-| Graph 403 insufficient privileges | Confirm the managed identity has application roles for enabled cleanup targets. Follow [Graph setup and propagation](deployment-guide.md#grant-graph-api-permissions-to-managed-identity); do not use the superseded 10-60 minute/restart timing. |
+| Graph 403 insufficient privileges | Confirm the managed identity has application roles for enabled cleanup targets. Follow [Graph setup and propagation](deployment-guide.md#grant-graph-api-permissions-to-managed-identity); restarting the Function App does not guarantee new permissions apply. |
 | Hosts not replaced | Verify `IncludeInAutoReplace=true`, `AutoReplaceDeployTimestamp`, the selected image, and whether a cycle is due. Check `IMAGE_INFO` and cycle status in the [logging guide](logging-guide.md#troubleshooting-searches). |
 | Deployment failed | Inspect the failing ARM resource/operation, Template Spec availability, deployer and identity roles, quota, subnet IP availability, and target-cloud reachability. A successful deployment without registration remains behind readiness gates. |
 | Device not deleted | Check `removeEntraDevice`/`removeIntuneDevice`, applicable Graph roles, and cleanup verification. A failed read is not proof that a record is absent. |
