@@ -6,7 +6,7 @@
 
 It deploys AVD with secure defaults and maps its settings to common federal and regulated-industry standards, so you start closer to an ATO.
 
-**[Get Started](docs/quick-start.md)** | **[Documentation](docs/README.md)** | **[Add-ons](docs/add-ons/README.md)**
+**[Get Started](docs/get-started/README.md)** | **[Documentation](docs/README.md)** | **[Add-ons](docs/add-ons/README.md)**
 
 ## What you get
 
@@ -16,7 +16,7 @@ It deploys AVD with secure defaults and maps its settings to common federal and 
 | **Compliance head start** | Secure defaults, options for CMK/HSM, dedicated hosts, Confidential VMs and a DISA STIG image, plus control mappings for your SSP. |
 | **Easy to run** | Use an image-managed lifecycle: update the image and replace hosts with the new version. |
 
-[Explore features](docs/features.md)
+[Explore features](docs/reference/features.md)
 
 ## Get Started
 
@@ -26,19 +26,19 @@ It deploys AVD with secure defaults and maps its settings to common federal and 
 
 Deploy a disposable evaluation environment with its own networking and a marketplace Windows image.
 
-**[Deploy Your First PoC](docs/quick-start.md#path-a--try-federalavd)**
+**[Deploy Your First PoC](docs/get-started/README.md#path-a--try-federalavd)**
 
 ### 2. Deploy a Host Pool
 
 Deploy a production-ready host pool on your existing network with a marketplace or existing Compute Gallery image. Create or reuse Key Vault, FSLogix storage, monitoring, and backup inline as needed.
 
-**[Deploy a Host Pool](docs/quick-start.md#path-b--deploy-a-host-pool)**
+**[Deploy a Host Pool](docs/get-started/README.md#path-b--deploy-a-host-pool)**
 
 ### 3. Build and Customize
 
 Build a custom image or deploy advanced prerequisites first, then deploy the same production-ready host pool as Path B.
 
-**[Build and Customize](docs/quick-start.md#path-c--build-and-customize)** | **[Architecture & Design](docs/design.md)** | **[Security & Compliance](docs/compliance.md)**
+**[Build and Customize](docs/get-started/README.md#path-c--build-and-customize)** | **[Architecture & Design](docs/plan/architecture.md)** | **[Security & Compliance](docs/plan/compliance/README.md)**
 
 ## Built for compliance
 
@@ -63,7 +63,7 @@ The **AVD Host Pool** Portal form starts from the most secure baseline. These pr
 
 The workspace feed stays publicly reachable by default (`workspaceFeedPublicNetworkAccess: Enabled`); set it to `Disabled` when your boundary requires it.
 
-Pick your standard in [Compliance: start here](docs/compliance.md#start-here). Deploying FederalAVD does not by itself make a system compliant; your configuration, evidence and authorizing official decide that.
+Pick your standard in [Compliance: start here](docs/plan/compliance/README.md#start-here). Deploying FederalAVD does not by itself make a system compliant; your configuration, evidence and authorizing official decide that.
 
 ## How FederalAVD Works
 
@@ -89,7 +89,7 @@ Standard host pools support pooled and personal desktops; automated host pools u
 
 ![Day 2 operations at a glance](docs/images/day2-operations.png)
 
-Start with [Run FederalAVD after day 1](docs/operations.md) for the connected-cloud operating routine.
+Start with [Run FederalAVD after day 1](docs/operate/README.md) for the connected-cloud operating routine.
 
 ---
 
@@ -108,7 +108,7 @@ Some capabilities have additional restrictions. For example, automated host pool
 
 Disconnected environments may require approved artifact-transfer procedures and locally published Template Specs.
 
-[Air-Gapped Cloud Guide](docs/air-gapped-clouds.md) | [Known Limitations](docs/limitations.md)
+[Air-Gapped Cloud Guide](docs/plan/air-gapped-clouds.md) | [Known Limitations](docs/plan/limitations.md)
 
 ---
 
@@ -116,11 +116,11 @@ Disconnected environments may require approved artifact-transfer procedures and 
 
 | I Want To... | Start Here |
 | :-- | :-- |
-| Deploy my first environment | [Quick Start](docs/quick-start.md) |
-| Understand the architecture | [Architecture & Design](docs/design.md) |
+| Deploy my first environment | [Quick Start](docs/get-started/README.md) |
+| Understand the architecture | [Architecture & Design](docs/plan/architecture.md) |
 | Deploy a host pool | [Host Pool Deployment](docs/hostpool-deployment.md) |
-| Configure security and compliance | [Compliance](docs/compliance.md) |
-| Troubleshoot deployment issues | [Troubleshooting](docs/troubleshooting.md) |
+| Configure security and compliance | [Compliance](docs/plan/compliance/README.md) |
+| Troubleshoot deployment issues | [Troubleshooting](docs/troubleshoot/README.md) |
 | Build custom Windows images | [Image Build](docs/image-build.md) |
 
 **[Browse All Documentation](docs/README.md)**

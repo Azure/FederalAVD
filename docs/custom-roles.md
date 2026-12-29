@@ -1,8 +1,8 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 # Custom RBAC Roles for FederalAVD Operators
 
-The [quickStart](quick-start.md#2-check-prerequisites) guide lists the minimum built-in roles for each deployment. For organizations that need tighter constraints — for example, preventing operators from creating arbitrary resources outside the AVD-specific scope — this guide provides ready-to-use custom role definitions scoped to exactly the permissions each deployment path requires.
+The [quickStart](get-started/README.md#2-check-prerequisites) guide lists the minimum built-in roles for each deployment. For organizations that need tighter constraints — for example, preventing operators from creating arbitrary resources outside the AVD-specific scope — this guide provides ready-to-use custom role definitions scoped to exactly the permissions each deployment path requires.
 
 > **Note:** Custom roles in Azure must be created at subscription or management group scope before they can be assigned. The JSON definitions below set `assignableScopes` to `"/"` as a placeholder; replace with your subscription or management group resource ID before deploying.
 

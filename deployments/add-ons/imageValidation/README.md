@@ -32,7 +32,7 @@ approve, or promote an image itself.
 
 Clearing **Exclude from latest** releases the version to every consumer that follows latest,
 not one pool at a time. For a pilot pool that adopts excluded versions, or for per-pool holds, see
-[Pilot Image Selection and Promotion](../../../docs/monthly-image-operations.md#establish-the-pilot-release-gate-before-publication).
+[Pilot Image Selection and Promotion](../../../docs/operate/monthly-image-release.md#establish-the-pilot-release-gate-before-publication).
 
 ## Parameters
 

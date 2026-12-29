@@ -9,7 +9,7 @@ for air-gapped environments where WSUS is not available.
 
 > **Tip:** If your image build environment has access to a WSUS server, prefer the native
 > `updateService = 'WSUS'` parameter in the image build template instead of this artifact.
-> See the [air-gapped clouds guide](../../../docs/air-gapped-clouds.md) for details.
+> See the [air-gapped clouds guide](../../../docs/plan/air-gapped-clouds.md) for details.
 
 ## Folder contents
 

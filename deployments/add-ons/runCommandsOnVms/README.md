@@ -168,4 +168,4 @@ New-AzResourceGroupDeployment `
 
 Run Command resources are persistent ARM objects that remain on the VM after execution. If a deployment fails or is interrupted, orphaned run commands can block redeployment (name conflict) or accumulate toward the per-VM limit (~25).
 
-See [Run Commands Stuck or Blocking Redeployment](../../../docs/troubleshooting.md#run-commands-stuck-or-blocking-redeployment) in the troubleshooting guide for PowerShell, CLI, and portal removal steps.
+See [Run Commands Stuck or Blocking Redeployment](../../../docs/troubleshoot/README.md#run-commands-stuck-or-blocking-redeployment) in the troubleshooting guide for PowerShell, CLI, and portal removal steps.

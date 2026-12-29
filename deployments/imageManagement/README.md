@@ -186,7 +186,7 @@ and parent VNet region. It lists existing `Microsoft.Storage` endpoints in the s
 Inactive allowlists emit empty arrays, and no storage selection suppresses both allowlists.
 Existing `AzureServices` bypass is retained for Compute Gallery integration; authentication is
 still required. The gallery and existing encryption Key Vault are not reconfigured.
-See the [common Portal connectivity model](../../docs/parameters.md#secure-first-portal-connectivity).
+See the [common Portal connectivity model](../../docs/reference/parameters.md#secure-first-portal-connectivity).
 
 **Migration from the experimental nested contract:** remove `paasNetworking`,
 `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Move effective Storage public
@@ -196,7 +196,7 @@ or `PublicEndpoint`. Move `.sharedResources` placement to `privateEndpointSubnet
 `.blob` DNS to `azureBlobPrivateDnsZoneResourceId`. Preserve effective values explicitly before
 redeploying; nested defaults were private/disabled, unlike the restored CLI defaults. There are
 no nested aliases. Parameter files already using `main`'s names do not need renaming.
-See [Image Management networking](../../docs/parameters.md#image-management-networking).
+See [Image Management networking](../../docs/reference/parameters.md#image-management-networking).
 
 ### Disaster Recovery
 
@@ -269,7 +269,7 @@ Naming convention for custom files: `<prefix>.imageManagement.parameters.json`
 
 ### Portal deployment: Template Spec form (first deployment)
 
-First, [publish the deployment forms](../../docs/quick-start.md#3-prepare-the-repository-and-publish-deployment-forms).
+First, [publish the deployment forms](../../docs/get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms).
 
 Image Management is published by default; set `-createImageManagement $false` to omit it.
 In the Azure portal, open **Template Specs**, select **AVD Image Management**, and choose **Deploy**.

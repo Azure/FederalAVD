@@ -113,7 +113,7 @@
                             "options": {
                                 "style": "Warning",
                                 "text": "Prior to deployment, make sure you meet the required prerequisites outlined in the required prerequisites section of the Getting Started documentation.",
-                                "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/quick-start.md"
+                                "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/get-started/README.md"
                             }
                         },
                         {
@@ -538,7 +538,7 @@
                             "options": {
                                 "style": "Warning",
                                 "text": "This page of the wizard allows you to add predefined and custom defined image customizations. The FSLogix, M365 Apps, OneDrive, and Teams installations require access to the air-gapped cloud-specific download locations in order to be able to download the installers required. If this is not available, then you must enable the Zero Trust option after completing the prerequisite deployment of Image Management Resources.",
-                                "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/air-gapped-clouds.md"
+                                "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/plan/air-gapped-clouds.md"
                             }
                         },
                         {
@@ -704,7 +704,7 @@
                                     "options": {
                                         "style": "Warning",
                                         "text": "Teams requires machine-wide WebView2 and x64 Visual C++ runtimes. Existing installations are reused; missing runtimes need approved installers in artifact storage. Require the WebRTC Redirector Service for supported Linux thin clients or other approved WebRTC endpoints, independently of cloud. Configure artifact storage and its user-assigned managed identity when installers are needed.",
-                                        "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/air-gapped-clouds.md"
+                                        "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/plan/air-gapped-clouds.md"
                                     }
                                 }
                             ]

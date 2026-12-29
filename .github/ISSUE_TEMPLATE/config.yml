@@ -11,5 +11,5 @@ contact_links:
     url: https://github.com/Azure/FederalAVD/blob/main/docs/README.md
     about: Browse the full documentation index — quick start, parameter reference, troubleshooting, compliance, and more.
   - name: Troubleshooting Guide
-    url: https://github.com/Azure/FederalAVD/blob/main/docs/troubleshooting.md
+    url: https://github.com/Azure/FederalAVD/blob/main/docs/troubleshoot/README.md
     about: Check the troubleshooting guide for known errors and fixes before opening a bug report.

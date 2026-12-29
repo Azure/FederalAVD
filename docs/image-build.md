@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 > **Technical reference:** [Image Build template documentation](../deployments/imageBuild/README.md) covers every parameter and CI/CD usage.
 
@@ -6,7 +6,7 @@
 
 ## Overview
 
-FederalAVD provisions a Windows build VM, applies selected software and optimizations, generalizes Windows, and publishes a version to Azure Compute Gallery. Bicep orchestrates provisioning and cleanup; VM customizations run through Azure VM Run Commands. The workflow does not use Azure VM Image Builder service. For a tool comparison with Packer and AIB, see [Image build approach](design.md#image-build-approach).
+FederalAVD provisions a Windows build VM, applies selected software and optimizations, generalizes Windows, and publishes a version to Azure Compute Gallery. Bicep orchestrates provisioning and cleanup; VM customizations run through Azure VM Run Commands. The workflow does not use Azure VM Image Builder service. For a tool comparison with Packer and AIB, see [Image build approach](plan/architecture.md#image-build-approach).
 
 ## Before you start
 
@@ -23,7 +23,7 @@ Deployed Image Management? You already have the gallery, artifact storage, ident
 
 ## Build with the portal form
 
-For a first deployment, [publish the guided Template Spec forms](quick-start.md#3-prepare-the-repository-and-publish-deployment-forms).
+For a first deployment, [publish the guided Template Spec forms](get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms).
 
 In Azure Portal, open **Template Specs**, select **AVD Custom Image**, and choose **Deploy**. After deployment, select **Download template and parameters**. Save the exported parameter file under `customer/parameters/imageBuild/`; remove the generated `timeStamp` parameter before reuse or later builds will reuse the same version timestamp.
 
@@ -250,7 +250,7 @@ files and log storage, and choose an appropriate retention period. Temporary fil
 upload attempt when possible. Image Management's default log lifecycle makes blobs eligible for deletion
 after seven days; adjust it when build evidence must be retained longer.
 
-See [detailed log and Run Command steps](troubleshooting.md#image-build-logs). Typical builds take 45-90 minutes depending on customizations, installer complexity, Windows Update, and network download speeds. For automatic replacement of eligible standard pooled session hosts, see [Session Host Replacer](add-ons/session-host-replacer/README.md).
+See [detailed log and Run Command steps](troubleshoot/README.md#image-build-logs). Typical builds take 45-90 minutes depending on customizations, installer complexity, Windows Update, and network download speeds. For automatic replacement of eligible standard pooled session hosts, see [Session Host Replacer](add-ons/session-host-replacer/README.md).
 
 ## Rebuild with PowerShell or Azure CLI
 
@@ -325,7 +325,7 @@ The Azure identity running the subscription deployment needs:
 | **Quick: temporary resource group** | Owner, or Contributor plus User Access Administrator at subscription scope | Creates the temporary resource group and assigns Contributor to the orchestration VM identity. |
 | **Recommended: existing resource group** | `Microsoft.Resources/deployments/write` at subscription scope, Contributor on the build resource group, and Contributor on the gallery resource group | The template is subscription-scoped, deploys VMs to the existing group, and creates the image version in the gallery. No role assignments are created in this path. |
 
-The existing-resource-group path avoids subscription-level role-assignment rights. The supplied managed identity needs Contributor on the build resource group, Storage Blob Data Reader on artifact storage when used, and Storage Blob Data Contributor on log storage when collection is enabled. Image Management can grant these roles when corresponding resources are enabled. See [Storage Blob Data Access Fails with 403](troubleshooting.md#storage-blob-data-access-fails-with-403) for data-plane access details.
+The existing-resource-group path avoids subscription-level role-assignment rights. The supplied managed identity needs Contributor on the build resource group, Storage Blob Data Reader on artifact storage when used, and Storage Blob Data Contributor on log storage when collection is enabled. Image Management can grant these roles when corresponding resources are enabled. See [Storage Blob Data Access Fails with 403](troubleshoot/README.md#storage-blob-data-access-fails-with-403) for data-plane access details.
 
 ### Build architecture
 
@@ -403,9 +403,9 @@ References: [BitLocker automatic device encryption](https://learn.microsoft.com/
 
 ## Troubleshooting
 
-- **Artifact execution or storage 403:** check Run Command output and blob data roles; see [Storage Blob Data Access Fails with 403](troubleshooting.md#storage-blob-data-access-fails-with-403) and [image-build logs](troubleshooting.md#image-build-logs).
-- **Windows Update failure:** confirm `updateService`/WSUS reachability and inspect build logs; see [Image Build troubleshooting](troubleshooting.md#image-build-troubleshooting).
-- **Image not visible in a host region:** inspect gallery version replication and `imageVersionTargetRegions` status; see [Image Build troubleshooting](troubleshooting.md#image-build-troubleshooting).
-- **Stale version or CMK failure:** see [timestamp troubleshooting](troubleshooting.md#timestamp-in-parameter-file-causes-stale-image-versions) and [CMK troubleshooting](troubleshooting.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
+- **Artifact execution or storage 403:** check Run Command output and blob data roles; see [Storage Blob Data Access Fails with 403](troubleshoot/README.md#storage-blob-data-access-fails-with-403) and [image-build logs](troubleshoot/README.md#image-build-logs).
+- **Windows Update failure:** confirm `updateService`/WSUS reachability and inspect build logs; see [Image Build troubleshooting](troubleshoot/README.md#image-build-troubleshooting).
+- **Image not visible in a host region:** inspect gallery version replication and `imageVersionTargetRegions` status; see [Image Build troubleshooting](troubleshoot/README.md#image-build-troubleshooting).
+- **Stale version or CMK failure:** see [timestamp troubleshooting](troubleshoot/README.md#timestamp-in-parameter-file-causes-stale-image-versions) and [CMK troubleshooting](troubleshoot/README.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
 
-Next: [Host Pool Deployment](hostpool-deployment.md), [Artifacts and Image Management](artifacts-guide.md), or [Monthly Image Operations](monthly-image-operations.md).
+Next: [Host Pool Deployment](hostpool-deployment.md), [Artifacts and Image Management](artifacts-guide.md), or [Monthly Image Operations](operate/monthly-image-release.md).

@@ -32,11 +32,11 @@ mechanism.
 ### Standalone transfer builder
 
 For environments that mirror repository releases to the high side, see
-[Release Mirror Staging](../../../docs/air-gapped-clouds.md#release-mirror-staging).
+[Release Mirror Staging](../../../docs/plan/air-gapped-clouds.md#release-mirror-staging).
 The repository source alone does not include App Installer's binaries, matching dependencies,
 or offline license. Obtain the complete artifact through an approved source or this standalone
 builder before staging it. The optional
-[prerequisite release publisher](../../../docs/air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
+[prerequisite release publisher](../../../docs/reference/air-gapped-release.md#air-gapped-prerequisite-release-publisher)
 reuses this builder and includes the complete `Microsoft-WinGet.zip`, not just dependencies,
 alongside the Teams prerequisites. Keep the inner WinGet ZIP intact when staging from that release.
 

@@ -48,7 +48,7 @@ also use the `federalavd-ui-form-maintenance` skill.
 
 7. When adding or changing a user-facing parameter, use the `federalavd-ui-form-maintenance` skill
    to review the sibling `uiFormDefinition.json`. Also review example parameter files,
-   `docs/parameters.md`, and deployment documentation.
+   `docs/reference/parameters.md`, and deployment documentation.
 8. Review cross-solution dependencies before changing files under `deployments/`.
 9. Run the narrowest deployment validation available, then inspect the focused diff for generated
     changes that are larger than expected.
@@ -62,7 +62,7 @@ Entra Kerberos, private endpoint, or NTFS permission orchestration.
 ## Template Spec linked-template packaging
 
 Before changing Template Spec publishing or deduplication, read the
-[design rationale and validation requirements](../../../docs/design.md#deduplicated-template-spec-publisher).
+[design rationale and validation requirements](../../../docs/plan/architecture.md#deduplicated-template-spec-publisher).
 Keep Bicep as the source of truth and tracked ARM as compiler output. The
 publisher extracts eligible nested templates into linked artifacts only in the
 publication copy; do not hand-edit generated ARM or restructure deployment logic

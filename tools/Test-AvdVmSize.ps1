@@ -239,7 +239,7 @@ if (-not $overallPass) {
     Write-Host "  3. Choose a smaller VM size and update 'virtualMachineSize' in your parameter file."
     Write-Host "     Run .\Get-AvailableVMSkus.ps1 -Region $Location -SkuFilter 'D2' to see smaller options."
     Write-Host ''
-    Write-Host '  See: docs/troubleshooting.md#vcpu-quota-exhaustion'
+    Write-Host '  See: docs/troubleshoot/README.md#vcpu-quota-exhaustion'
     Write-Host ''
 } elseif ($zoneRestrictions) {
     Write-Host "[READY (with caution)] '$VmSize' is available but has zone restrictions in '$Location'." -ForegroundColor Yellow

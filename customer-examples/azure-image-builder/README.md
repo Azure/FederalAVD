@@ -14,7 +14,7 @@ build, containing a storage account with **no firewall** (a documented prerequis
 requires any Key Vault it touches to have **public network access enabled** — a hard conflict with a
 FedRAMP High/IL4/IL5-style policy requiring Key Vaults to disable public network access. See
 "Zero Trust Considerations" and "Policy Considerations" below for the full, cited detail, and
-`docs/design.md` ("Image build approach")
+`docs/plan/architecture.md` ("Image build approach")
 for the side-by-side comparison. These samples exist for teams that have an independent reason to
 use AIB specifically (existing AIB tooling/pipelines, a requirement for AIB's native
 `WindowsUpdate`/`WindowsRestart` customizers, etc.).
@@ -188,7 +188,7 @@ these samples — they're how the AIB service works today, confirmed by Microsof
   ([source](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/image-builder-troubleshoot#template-deployment-failed-because-of-a-policy-violation)).
   Neither sample here creates or references a Key Vault directly, but if your subscription has a
   Deny-type policy requiring Key Vaults to disable public network access (a common FedRAMP
-  High/IL4/IL5 control, and one this repo assigns elsewhere — see `docs/compliance.md`), **that
+  High/IL4/IL5 control, and one this repo assigns elsewhere — see `docs/plan/compliance/README.md`), **that
   policy will block AIB's own internal build process**, not just your resources. You need a policy
   exemption scoped narrowly (ideally to the staging resource group from the section above, not the
   whole subscription).
@@ -212,7 +212,7 @@ independent of Isolated Image Builds.
 ## Policy Considerations
 
 If this subscription (or a management group above it) has Azure Policy initiatives assigned —
-especially the kind documented in `docs/compliance.md` for FedRAMP High/DoD IL4/IL5/CMMC — verify
+especially the kind documented in `docs/plan/compliance/README.md` for FedRAMP High/DoD IL4/IL5/CMMC — verify
 none of the following would block an AIB build, per Microsoft's own troubleshooting guidance
 ([source](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/image-builder-troubleshoot#prerequisites),
 [Isolated Image Builds backward compatibility](https://learn.microsoft.com/en-us/azure/virtual-machines/security-isolated-image-builds-image-builder#backward-compatibility)):

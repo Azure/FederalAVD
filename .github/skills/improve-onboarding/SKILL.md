@@ -14,7 +14,7 @@ Repo: **Azure/FederalAVD** — AVD deployment automation for Commercial, Gov, Se
 The docs are extensive and accurate. The problem is **not** missing content — it's that first-timers still make avoidable mistakes because:
 
 1. **Choice overload before the first win** — tiers (1–4), a decision tree, three deployment methods, and Steps 0–4 all appear before the user has deployed anything once.
-2. **Predictable footguns that fail silently at deploy time**, with the fix buried in `docs/troubleshooting.md` (unopened until after failure). The top five, all already hinted at in the docs:
+2. **Predictable footguns that fail silently at deploy time**, with the fix buried in `docs/troubleshoot/README.md` (unopened until after failure). The top five, all already hinted at in the docs:
    - **Storage data-plane RBAC** — `Owner`/`Contributor` assumed sufficient; shared-key access is disabled, so **Storage Blob Data Contributor** is required.
    - **Key Vault access** — Review [Key Vault roles](../../../docs/custom-roles.md#key-vault-roles) for deployment and data-plane permissions.
    - **`timeStamp`** left in saved Image Build parameter files, breaking auto-versioning.
@@ -35,17 +35,17 @@ Make the golden path impossible to get wrong, and make the top five mistakes fai
 
 ## Tasks
 
-**1 — "Your First Deployment" golden path.** `docs/quick-start.md` (new section *above* the tier table) + a one-line `README.md` pointer. One zero-branch scenario: existing VNet, marketplace image, PowerShell, no CMK, defaults elsewhere. ~12 copy-pasteable steps ending in a live host pool, with an explicit "ignore tiers/Steps 0–3/Template Specs/CMK for now" note. *Done:* a reader reaches a deployed host pool from this section alone, without entering the decision guide.
+**1 — "Your First Deployment" golden path.** `docs/get-started/README.md` (new section *above* the tier table) + a one-line `README.md` pointer. One zero-branch scenario: existing VNet, marketplace image, PowerShell, no CMK, defaults elsewhere. ~12 copy-pasteable steps ending in a live host pool, with an explicit "ignore tiers/Steps 0–3/Template Specs/CMK for now" note. *Done:* a reader reaches a deployed host pool from this section alone, without entering the decision guide.
 
-**2 — 60-second preflight.** `docs/quick-start.md` (callout in Essential Prerequisites, linked from Task 1). Yes/no checks that catch silent failures up front: subscription role **including the data-plane roles**, `Microsoft.DesktopVirtualization` registered, VNet+subnet, AVD user group, `Az` module, correct `-Environment`. Reference a `tools/` validation script if one exists; otherwise `TODO(author):` — don't invent one. *Done:* each item is verifiable in under a minute and maps to an error it prevents.
+**2 — 60-second preflight.** `docs/get-started/README.md` (callout in Essential Prerequisites, linked from Task 1). Yes/no checks that catch silent failures up front: subscription role **including the data-plane roles**, `Microsoft.DesktopVirtualization` registered, VNet+subnet, AVD user group, `Az` module, correct `-Environment`. Reference a `tools/` validation script if one exists; otherwise `TODO(author):` — don't invent one. *Done:* each item is verifiable in under a minute and maps to an error it prevents.
 
-**3 — Inline gotcha callouts.** `docs/quick-start.md`, `docs/hostpool-deployment.md`, `docs/image-build.md`. Put a consistent **⚠️ Common mistake** callout at each footgun's point of action for all five gotchas above. *Done:* each appears exactly once, inline, in "if *symptom* → *cause* → *fix*" form.
+**3 — Inline gotcha callouts.** `docs/get-started/README.md`, `docs/hostpool-deployment.md`, `docs/image-build.md`. Put a consistent **⚠️ Common mistake** callout at each footgun's point of action for all five gotchas above. *Done:* each appears exactly once, inline, in "if *symptom* → *cause* → *fix*" form.
 
 **4 — Harden the Copilot prompt.** `.github/prompts/getting-started.prompt.md`. Instruct Copilot to ask 2–3 diagnostic questions first (existing VNet? marketplace/custom? CMK? which cloud?), route to exactly one path, default beginners to the Task 1 golden path, and warn about the relevant gotchas. *Done:* given "I want to deploy AVD," it asks first and lands one next step + warnings — not the full tier table.
 
-**5 — Default to generated parameter files.** `docs/quick-start.md`. Promote "generate parameter files from the Template Spec UI" from a buried tip to the recommended first-param-file method (built-in validation, no hand-edited JSON); keep hand-authoring as the alternative and keep the Image Build `timeStamp` removal warning. *Done:* beginners are steered to generate-then-save before hand-editing.
+**5 — Default to generated parameter files.** `docs/get-started/README.md`. Promote "generate parameter files from the Template Spec UI" from a buried tip to the recommended first-param-file method (built-in validation, no hand-edited JSON); keep hand-authoring as the alternative and keep the Image Build `timeStamp` removal warning. *Done:* beginners are steered to generate-then-save before hand-editing.
 
-**6 — Surface mistakes + troubleshooting early.** `docs/quick-start.md`, `docs/README.md`, `README.md`. Add a compact **"Top 5 first-deployment mistakes"** list (one line each) linking into `docs/troubleshooting.md` anchors, reachable within one click of the first screen. *Done:* troubleshooting is linked from the golden path and preflight, not just the index.
+**6 — Surface mistakes + troubleshooting early.** `docs/get-started/README.md`, `docs/README.md`, `README.md`. Add a compact **"Top 5 first-deployment mistakes"** list (one line each) linking into `docs/troubleshoot/README.md` anchors, reachable within one click of the first screen. *Done:* troubleshooting is linked from the golden path and preflight, not just the index.
 
 ## Guardrails
 

@@ -1,4 +1,5 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Secure Endpoint Architecture
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Secure Endpoint Architecture
 
@@ -89,12 +90,12 @@ Define -> Build -> Validate -> Deploy -> Observe -> Replace
 
 | Phase | Purpose | FederalAVD documentation |
 | --- | --- | --- |
-| Define | Declare naming, topology, security choices, software, and endpoint behavior as reviewed inputs | [Parameters](parameters.md), [Naming Convention](naming-convention.md), and [Artifacts](artifacts-guide.md) |
-| Build | Produce a versioned image from an approved source and controlled artifacts | [Image Build](image-build.md) and [Update Image Artifacts](update-image-artifacts.md) |
+| Define | Declare naming, topology, security choices, software, and endpoint behavior as reviewed inputs | [Parameters](../reference/parameters.md), [Naming Convention](../naming-convention.md), and [Artifacts](../artifacts-guide.md) |
+| Build | Produce a versioned image from an approved source and controlled artifacts | [Image Build](../image-build.md) and [Update Image Artifacts](../update-image-artifacts.md) |
 | Validate | Test the image, applications, policies, network paths, monitoring, and workload behavior before broad release | Deployment-specific validation plus organization-owned acceptance procedures |
-| Deploy | Create the Azure control plane, supporting services, storage, and endpoint fleet | [Quick Start](quick-start.md) and [Host Pool Deployment](hostpool-deployment.md) |
-| Observe | Collect platform health, performance, diagnostics, policy state, and operational alerts | [Features](features.md), [AVD Alerts](avd-alerts.md), and organization-owned SIEM processes |
-| Replace | Drain and replace outdated or nonconformant hosts from the current endpoint definition | [Automation](automation-guide.md) and [Session Host Replacer](add-ons/session-host-replacer/README.md) |
+| Deploy | Create the Azure control plane, supporting services, storage, and endpoint fleet | [Quick Start](../get-started/README.md) and [Host Pool Deployment](../hostpool-deployment.md) |
+| Observe | Collect platform health, performance, diagnostics, policy state, and operational alerts | [Features](../reference/features.md), [AVD Alerts](../avd-alerts.md), and organization-owned SIEM processes |
+| Replace | Drain and replace outdated or nonconformant hosts from the current endpoint definition | [Automation](../operate/automation-pipelines.md) and [Session Host Replacer](../add-ons/session-host-replacer/README.md) |
 
 Validation is an explicit phase rather than an implied result of a successful Azure deployment.
 Resource provisioning proves that Azure accepted the requested resources. It does not prove that
@@ -113,7 +114,7 @@ FederalAVD supports two ways to operate the endpoint lifecycle:
 
 Both approaches can implement the secure endpoint lifecycle. Their lifecycle owner, supported
 clouds, and available VM controls differ. Choose the management approach before deployment by using
-[Choose a Host Pool Management Approach](hostpool-management.md).
+[Choose a Host Pool Management Approach](../hostpool-management.md).
 
 ## Secure Endpoints as an AI Access Layer
 
@@ -153,7 +154,7 @@ Potential evidence sources include:
 - Host update, replacement, application deployment, and operational validation records.
 
 These sources can support an assessment, but evidence must be retained and interpreted within the
-organization's control implementation. See [Compliance Control Mapping](compliance.md) for the
+organization's control implementation. See [Compliance Control Mapping](compliance/README.md) for the
 documented FederalAVD capability mappings and configuration conditions.
 
 ## Cloud Boundary Portability
@@ -170,9 +171,9 @@ independently authorized. Validate every build-time and runtime dependency in th
 
 ## Related Documentation
 
-- [Design](design.md) describes the Azure resource topology that implements this operating model.
-- [Features](features.md) describes the individual FederalAVD capabilities.
-- [Quick Start](quick-start.md) selects and deploys the required solution components.
-- [Automation](automation-guide.md) connects deployments and recurring image-refresh operations.
-- [Compliance Control Mapping](compliance.md) maps configurable capabilities to security controls.
+- [Design](architecture.md) describes the Azure resource topology that implements this operating model.
+- [Features](../reference/features.md) describes the individual FederalAVD capabilities.
+- [Quick Start](../get-started/README.md) selects and deploys the required solution components.
+- [Automation](../operate/automation-pipelines.md) connects deployments and recurring image-refresh operations.
+- [Compliance Control Mapping](compliance/README.md) maps configurable capabilities to security controls.
 - [Solution Limitations](limitations.md) identifies unsupported or constrained scenarios.

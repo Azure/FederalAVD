@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 # OneDrive, FSLogix, and Storage Sense
 
@@ -29,7 +29,7 @@ separate choices:
 | **Pooled with external hardening** | `None`; manage update channels, OneDrive, Storage Sense, and FSLogix settings in the external management baseline. |
 | **Personal, persistent** | `Persistent`; per-machine OneDrive; KFM and Files On-Demand recommended based on organizational data policy. Storage Sense runs monthly and dehydrates eligible cloud content after 30 days. FSLogix remains optional based on the profile architecture. |
 | **RemoteApp** | Test the complete published-app sign-in and sign-out flow. Use the KFM artifact's `-RemoteAppShell Enabled` when OneDrive must remain active with RemoteApp sessions. |
-| **Air-gapped clouds (Secret and Top Secret)** | Same OneDrive configuration as the other clouds, using the cloud's own OneDrive endpoints and service. Install OneDrive per-machine in the custom image from the target cloud's installer; see the [air-gapped guide](air-gapped-clouds.md#microsoft-365-office-teams-and-onedrive). |
+| **Air-gapped clouds (Secret and Top Secret)** | Same OneDrive configuration as the other clouds, using the cloud's own OneDrive endpoints and service. Install OneDrive per-machine in the custom image from the target cloud's installer; see the [air-gapped guide](plan/air-gapped-clouds.md#microsoft-365-office-teams-and-onedrive). |
 
 ## How Profile Space Is Reclaimed
 

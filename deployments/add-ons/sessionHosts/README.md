@@ -13,7 +13,7 @@ pool without modifying any host pool infrastructure.
 > **Registration token required.** The host pool must have a registration token valid for the
 > entire deployment. The add-on reads the existing token; it does not create one. Without a valid
 > token, deployment fails at `Initialize-SessionHost`. See
-> [registration token troubleshooting](../../../docs/troubleshooting.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
+> [registration token troubleshooting](../../../docs/troubleshoot/README.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
 
 ## Table of Contents
 
@@ -131,7 +131,7 @@ The full `hostpool.bicep` template (`targetScope = 'subscription'`) additionally
 > **Before deploying:** Ensure the host pool has a registration token valid for the entire
 > deployment. The add-on reads it and does not create one; without a valid token, deployment fails
 > at `Initialize-SessionHost`. See [Prerequisites](#prerequisites) and
-> [registration token troubleshooting](../../../docs/troubleshooting.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
+> [registration token troubleshooting](../../../docs/troubleshoot/README.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
 
 ### Template Spec Portal Form (First Deployment)
 
@@ -265,7 +265,7 @@ remote Profile accounts are used, separate remote Office accounts. Pair arrays i
 order as Profile accounts and shard groups. Check the exported parameter file before
 deploying multiple shards; the Portal picker is not a data migration or automatic pairing
 tool. Old host-group tags without Office mappings require explicit selections.
-See the [upgrade and data-transition precautions](../../../docs/design.md#separate-profile-and-office-azure-files-accounts).
+See the [upgrade and data-transition precautions](../../../docs/plan/architecture.md#separate-profile-and-office-azure-files-accounts).
 
 Portal exports and SHR use the explicit Profile input names. Generic local/remote account aliases
 are no longer accepted; rename those keys in old parameter files. Republish this Template Spec and

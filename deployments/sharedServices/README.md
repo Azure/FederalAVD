@@ -1,8 +1,8 @@
 # AVD Shared Services Deployment
 
-> **Related guides:** [Quick Start](../../docs/quick-start.md#path-c--build-and-customize) |
-> [Automation](../../docs/automation-guide.md) |
-> [Parameters](../../docs/parameters.md) |
+> **Related guides:** [Quick Start](../../docs/get-started/README.md#path-c--build-and-customize) |
+> [Automation](../../docs/operate/automation-pipelines.md) |
+> [Parameters](../../docs/reference/parameters.md) |
 > [Naming](../../docs/naming-convention.md)
 
 ## Overview
@@ -234,7 +234,7 @@ regional workspace is owned elsewhere.
 The single `keyVaultResourceId` output identifies the newly created combined vault.
 Existing vaults are selected in consuming deployments. The two legacy existing-vault parameters
 remain accepted for compatibility and can suppress creation, but are not returned or modified. See the
-[unified contract and parameter migration](../../docs/design.md#existing-and-newly-created-key-vaults).
+[unified contract and parameter migration](../../docs/plan/architecture.md#existing-and-newly-created-key-vaults).
 
 Credential inputs are optional and written only to a newly created vault. Omitted values do not create empty secrets. Supply credentials as
 secure deployment parameters or populate the vault through an approved secrets-management process.
@@ -295,7 +295,7 @@ private endpoint placement does not implicitly authorize its subnet in the Key V
 The existing trusted-service bypass remains configured and can still apply when public access is
 Disabled. With explicitly selected `Auto`, private endpoints without IPs disable public access; IPs enable restricted
 access; subnet rules also enable restricted access; without endpoints or rules, all networks are allowed. See the
-[shared access-mode contract](../../docs/parameters.md#paas-public-network-access).
+[shared access-mode contract](../../docs/reference/parameters.md#paas-public-network-access).
 **Recovery Services vault Network Access** starts with **Private connectivity** (private endpoint and public
 access Disabled) or **Public connectivity** (no private endpoint and public access Enabled).
 Independent endpoint and public-access controls remain parameter-file settings. ARM/CLI Backup endpoint
@@ -307,7 +307,7 @@ selected service needs private endpoints, including Backup-only deployments.
 Backup DNS selectors remain mandatory when its endpoint is enabled, even if Key Vault DNS
 integration is off.
 AVD feed/global-feed subnets remain independent of the Operations subnet.
-See the [common Portal connectivity model](../../docs/parameters.md#secure-first-portal-connectivity).
+See the [common Portal connectivity model](../../docs/reference/parameters.md#secure-first-portal-connectivity).
 
 **Default change from `main`:** parameter files that omit networking now require
 `privateEndpointSubnetResourceId` whenever new Key Vault or Backup endpoints are created. For a new
@@ -375,7 +375,7 @@ Use the same `namingConvention` object across FederalAVD deployments for consist
 
 ### Template Spec Portal Form (Recommended First Deployment)
 
-First, [publish the deployment forms](../../docs/quick-start.md#3-prepare-the-repository-and-publish-deployment-forms), including the optional Shared Services form.
+First, [publish the deployment forms](../../docs/get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms), including the optional Shared Services form.
 
 Publishing does not deploy Shared Services. In the Azure portal, open **Template Specs**, select
 **AVD Shared Services**, and choose **Deploy**. After submitting the deployment, download the
@@ -476,7 +476,7 @@ backup policy resource ID.
   deployment scripts or fixed sleeps are introduced. A deployment identity with a restricted
   custom role also needs `Microsoft.OperationalInsights/workspaces/tables/write` at the workspace
   scope (or higher). Existing monitoring IDs are consumed without table provisioning.
-  See [monitoring table prerequisites](../../docs/design.md#monitoring-table-prerequisites).
+  See [monitoring table prerequisites](../../docs/plan/architecture.md#monitoring-table-prerequisites).
 - A Recovery Services vault and policy do not protect shares until a consuming deployment registers
   the Azure Files storage account and protected items.
 - Shared Services owns workspace-level settings and its deterministically named feed endpoints.
@@ -497,5 +497,5 @@ backup policy resource ID.
    them.
 3. Deploy a host pool only after its required credential, monitoring, encryption, and backup inputs
    resolve to resources in the intended subscriptions and region.
-4. Use the [Quick Start](../../docs/quick-start.md) for the complete deployment sequence and the
-   [Automation Guide](../../docs/automation-guide.md) for output-to-input wiring.
+4. Use the [Quick Start](../../docs/get-started/README.md) for the complete deployment sequence and the
+   [Automation Guide](../../docs/operate/automation-pipelines.md) for output-to-input wiring.

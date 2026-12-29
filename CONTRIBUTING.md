@@ -6,7 +6,7 @@ configuration, should provide enough context to reproduce and review a change.
 
 ## Get ready
 
-1. Read the [README](README.md), [design](docs/design.md), and the documentation
+1. Read the [README](README.md), [design](docs/plan/architecture.md), and the documentation
    for the component you intend to change.
 2. Clone the repository and open its root folder in your editor. Create a focused
    branch and check `git status` before editing; preserve unrelated local changes.
@@ -108,7 +108,7 @@ parameter, target context, optional name overrides and complete resource-module 
    behavior verification requirements in the relevant Windows policy or KQL skill;
    an existing registry value or query is not proof of correctness.
 5. Explain architectural decisions in the relevant documentation, starting with
-   the [design documentation](docs/design.md). Keep publication-only packaging
+   the [design documentation](docs/plan/architecture.md). Keep publication-only packaging
    transformations separate from Bicep deployment logic and tracked ARM output.
 
 ## Validate the change

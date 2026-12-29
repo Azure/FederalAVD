@@ -11,7 +11,7 @@ This skill produces engineering evidence, not an authorization, attestation, or 
 ## Procedure
 
 1. Ask for the target framework, impact level, Azure cloud, workload type, and all deployment parameter files in scope.
-2. Read `docs/compliance.md` as the repository authority and verify cited external framework or Azure requirements against current official sources when the conclusion depends on them.
+2. Read `docs/plan/compliance/README.md` as the repository authority and verify cited external framework or Azure requirements against current official sources when the conclusion depends on them.
 3. Collect relevant parameter evidence across all supplied files:
 
    ```powershell

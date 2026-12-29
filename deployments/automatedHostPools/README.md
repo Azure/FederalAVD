@@ -12,7 +12,7 @@ group restrictions. For `EntraKerberos-Hybrid`, its deployment VM does not resol
 and does not require domain-controller line-of-sight or lookup credentials. Domain-backed identities
 continue to resolve group names and apply NTFS group ACLs.
 
-See [the OSS identity boundary](../../docs/features.md#object-specific-settings-and-session-host-identity).
+See [the OSS identity boundary](../../docs/reference/features.md#object-specific-settings-and-session-host-identity).
 
 This subscription-scoped deployment creates a pooled Azure Virtual Desktop host pool that uses
 Session Host Configuration (`managementType: Automated`). Azure Virtual Desktop owns creation,
@@ -201,7 +201,7 @@ The canonical account policy uses definition
 `avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and assignment
 `avd-sh-config-profile`. Existing deployments require retirement of the legacy assignment and
 renaming saved inputs/naming keys before redeployment; tags then refresh to the canonical names.
-See [contract and policy migration](../../docs/design.md#consumer-contract-migration-and-consistency).
+See [contract and policy migration](../../docs/plan/architecture.md#consumer-contract-migration-and-consistency).
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,
 `fslogixOfficeProvisionedIops`, and `fslogixOfficeProvisionedThroughputMiBps` default to `0`:
@@ -410,7 +410,7 @@ a parameter file unless the Template Spec UI is unavailable.
 
 ### First Deployment: Template Spec Portal Forms
 
-In the target Azure Commercial subscription, [publish the deployment forms](../../docs/quick-start.md#3-prepare-the-repository-and-publish-deployment-forms), including the optional automated host-pool form and Shared Services form if needed.
+In the target Azure Commercial subscription, [publish the deployment forms](../../docs/get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms), including the optional automated host-pool form and Shared Services form if needed.
 
 Publishing makes the guided form available; it does not deploy the workload. In the Azure portal:
 
@@ -536,7 +536,7 @@ Premium**. Direct deployments can select another supported service and SKU with 
 The entry template retains concise parameter help to reduce the published payload.
 Detailed conditions and examples moved from emitted descriptions are retained below.
 Types, defaults and validation remain defined in the Bicep entry template; networking
-details and migration examples are in the [parameter guide](../../docs/parameters.md#standard-host-pool-networking).
+details and migration examples are in the [parameter guide](../../docs/reference/parameters.md#standard-host-pool-networking).
 
 | Parameter | Detailed guidance |
 | --- | --- |
@@ -671,7 +671,7 @@ creates at most one Premium AVD vault and one vault private endpoint. New creden
 share that vault. Existing credentials and encryption vault IDs remain independently selectable,
 and direct deployment parameters can supply separate existing CMK vaults for the consumers.
 There is one retention input and one complete-name override. See the
-[unified contract and parameter migration](../../docs/design.md#existing-and-newly-created-key-vaults).
+[unified contract and parameter migration](../../docs/plan/architecture.md#existing-and-newly-created-key-vaults).
 
 The automated entry orchestrator routes Key Vault ownership through Shared Services. For
 production customer-managed encryption, create the shared encryption Key Vault through the
@@ -720,7 +720,7 @@ The entry also exposes `storagePermittedIPs`, `keyVaultPermittedIPs`, `keyVaultP
 service-specific inputs override the common endpoint/subnet defaults. Azure Files retains
 `fslogixPrivateEndpoint` and `fslogixPrivateEndpointSubnetResourceId`. Export the form parameters,
 edit advanced inputs and deploy/redeploy this same template. See the
-[advanced inputs and migration example](../../docs/parameters.md#standard-host-pool-networking).
+[advanced inputs and migration example](../../docs/reference/parameters.md#standard-host-pool-networking).
 
 Use [Shared Services](../sharedServices/README.md) or the [FSLogix Storage add-on](../add-ons/fslogixStorage/README.md)
 when a separate/shared owner lifecycle is wanted, not merely for advanced networking. Pass its Profile and
@@ -750,7 +750,7 @@ Use the flat service-endpoint subnet arrays for Restricted. For IP rules or inde
 policies, configure the resource owners through parameter files before deployment and adopt their outputs.
 The former Auto public mode is not supported, and private defaults do not preserve former
 implicit VM-subnet placement. Regenerate form exports or migrate a customer-owned copy.
-See [networking inputs](../../docs/parameters.md#standard-host-pool-networking) and copy the
+See [networking inputs](../../docs/reference/parameters.md#standard-host-pool-networking) and copy the
 [starter parameters](../../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json)
 into `customer\parameters\automatedHostPools\` before customization.
 
@@ -1098,7 +1098,7 @@ $publishedApplications = .\deployments\Publish-VMApplications.ps1 `
 
 The host-pool deployment does not run the publisher and the publisher does not update
 `sessionHostVmApplications`. Keep these as distinct pipeline approval stages: package, publish,
-then assign. See the [end-to-end automation guide](../../docs/automation-guide.md#optional-step-3a-publish-vm-applications)
+then assign. See the [end-to-end automation guide](../../docs/operate/automation-pipelines.md#optional-step-3a-publish-vm-applications)
 and [host-pool management strategy](../../docs/hostpool-management.md#choose-application-delivery-separately)
 for the complete operating model. See [when session hosts get apps](../../docs/vm-applications.md#when-session-hosts-get-apps).
 

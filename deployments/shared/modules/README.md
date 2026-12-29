@@ -1,4 +1,4 @@
-**For maintainers:** See the [architecture and design guide](../../../docs/design.md).
+**For maintainers:** See the [architecture and design guide](../../../docs/plan/architecture.md).
 
 # Shared Modules
 
@@ -22,7 +22,7 @@ adapters remain under their owning deployment directory.
 ## Service-family network policies
 
 Session Host Replacer exposes the grouped
-[`functionAppNetworkingConfig` contract](../../../docs/parameters.md#typed-networking-solution-rollout).
+[`functionAppNetworkingConfig` contract](../../../docs/reference/parameters.md#typed-networking-solution-rollout).
 Other deployment entries retain their documented flat public interfaces.
 [The shared scenario library](orchestration/networking/scenarios.bicep) can resolve typed
 intent internally into the existing composer inputs below; its common defaults are
@@ -48,7 +48,7 @@ The [multi-family Function App composer](orchestration/functionApp/README.md#net
 instead requires independent app and runtime-Storage inputs. Monitoring, Recovery
 Services backup, managed-disk access, and AVD controls are not governed by those policies.
 Resource modules retain their resource-level inputs; see
-[deployment intent and Azure-shaped inputs](../../../docs/design.md#deployment-intent-and-azure-shaped-inputs)
+[deployment intent and Azure-shaped inputs](../../../docs/plan/architecture.md#deployment-intent-and-azure-shaped-inputs)
 for the distinction between policy intent and Azure API configuration.
 
 ### Backup orchestration
@@ -180,4 +180,4 @@ When adding or moving a module:
 5. Run the ARM synchronization check for each tracked entry template.
 
 The end-to-end deployment dependency map is maintained in
-[docs/automation-guide.md](../../../docs/automation-guide.md).
+[docs/operate/automation-pipelines.md](../../../docs/operate/automation-pipelines.md).

@@ -1,4 +1,5 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Business Continuity & Disaster Recovery
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Business Continuity & Disaster Recovery
 
@@ -10,7 +11,7 @@ FederalAVD includes purpose-built support for multi-region disaster recovery and
 
 ## At a glance
 
-![Two regions, active and standby. Users connect to the primary region; you move them to the standby region because failover is not automatic. Each region has a host pool, profile storage, and a Compute Gallery. Primary: host pool across zones, Premium zone-redundant profile storage, image built here. Standby: warm host pool with VMs off or cold host pool with no VMs yet, its own profile storage, and a copy of every image. Each build copies the image to the standby gallery. Optional Cloud Cache copies profiles both ways. OneDrive Known Folder Move keeps Desktop, Documents, and Pictures in every region.](images/bcdr-two-regions.png)
+![Two regions, active and standby. Users connect to the primary region; you move them to the standby region because failover is not automatic. Each region has a host pool, profile storage, and a Compute Gallery. Primary: host pool across zones, Premium zone-redundant profile storage, image built here. Standby: warm host pool with VMs off or cold host pool with no VMs yet, its own profile storage, and a copy of every image. Each build copies the image to the standby gallery. Optional Cloud Cache copies profiles both ways. OneDrive Known Folder Move keeps Desktop, Documents, and Pictures in every region.](../images/bcdr-two-regions.png)
 
 This picture covers pooled host pools. For personal host pools, see [Personal Host Pool VM Backup](#personal-host-pool-vm-backup).
 
@@ -120,7 +121,7 @@ Session hosts set `HealthyProvidersRequiredForRegister = 1` for Profile and Offi
 
 ### Prerequisites for Cross-Region Cloud Cache
 
-1. **Create storage in both regions first** — Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) in each region with the same identity solution and container type as the host pools. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` throughout. For each host pool, set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`; pass its region's `profileStorageAccountResourceIds` output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. For Office containers, also pass the corresponding `officeStorageAccountResourceIds` outputs through `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, paired in shard order. Deploy each host pool once.
+1. **Create storage in both regions first** — Deploy the [FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md) in each region with the same identity solution and container type as the host pools. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` throughout. For each host pool, set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`; pass its region's `profileStorageAccountResourceIds` output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. For Office containers, also pass the corresponding `officeStorageAccountResourceIds` outputs through `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, paired in shard order. Deploy each host pool once.
 
 2. **Network reachability** — session hosts must be able to reach the remote storage account's SMB endpoint (port 445) over your WAN fabric (ExpressRoute, VPN, or VNet peering). Azure Private Endpoints on the secondary storage account must be resolvable from the primary region.
 
@@ -178,8 +179,8 @@ imageBuild → builds and publishes in primary gallery
 
 Run the imageManagement template twice — once per region. Storage accounts and build logs storage are only needed in the build region (primary); the secondary deployment can deploy only the gallery:
 
-Deploy each region with the [Image Management template](../deployments/imageManagement/README.md),
-then upload primary-region artifacts using [Update-ImageArtifacts.ps1](update-image-artifacts.md).
+Deploy each region with the [Image Management template](../../deployments/imageManagement/README.md),
+then upload primary-region artifacts using [Update-ImageArtifacts.ps1](../update-image-artifacts.md).
 For disconnected transfers, stage required files and add `-SkipDownloadingNewSources`.
 
 ```powershell
@@ -445,7 +446,7 @@ Vault storage redundancy is hardcoded to `LocallyRedundant` (snapshot data stays
 When Session Host Replacer uses `replacementMode = 'SideBySide'` with `enableShutdownRetention = true`, replaced
 (old-image) session hosts are powered off but retained for a configurable period (1-7 days) rather
 than deleted. If a new image is discovered to have issues, initiate rollback with the guarded
-[`Invoke-SessionHostRollback.ps1`](../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1)
+[`Invoke-SessionHostRollback.ps1`](../../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1)
 operator script. With one confirmation it stops SHR, starts the selected retained generation
 concurrently, waits for AVD health, restores service, drains/excludes bad-image hosts, pins this
 pool to the restored image, and restarts SHR. It does not delete VMs or sign out existing sessions.
@@ -454,16 +455,16 @@ Validate user access and remove drained bad-image hosts later through the approv
 After publishing a corrected higher version or excluding the bad version, run the same command
 with `-ResumeLatest` to remove the pool-local pin and resume normal image selection. For unsafe
 unfinished work, `-RestoreOnly` provides emergency restoration while leaving SHR stopped.
-See the [rollback quick start](add-ons/session-host-replacer/operate.md#roll-back-to-shutdown-retention-hosts).
+See the [rollback quick start](../add-ons/session-host-replacer/operate.md#roll-back-to-shutdown-retention-hosts).
 
 The **Ringed Rollout** setting (0-30 day delay based on image publication time) stages image
 adoption, but does not enforce approval. Validate the exact excluded candidate in a dedicated pilot
 pool with `includeExcludedImageVersions=true`; upgraded production SHR must keep this option false.
 Clear the candidate's exclusion only after approval, using production holds for per-pool sequencing.
 See the
-[Monthly Image Operations operator's guide](monthly-image-operations.md) for the release gate.
+[Monthly Image Operations operator's guide](../operate/monthly-image-release.md) for the release gate.
 
-See [Session Host Replacer documentation](add-ons/session-host-replacer/README.md) for configuration details.
+See [Session Host Replacer documentation](../add-ons/session-host-replacer/README.md) for configuration details.
 
 ---
 
@@ -487,7 +488,7 @@ See [Session Host Replacer documentation](add-ons/session-host-replacer/README.m
 
 ### Secondary Gallery Deployment Is Not Automated
 
-The imageManagement template does not deploy a remote gallery — it must be deployed explicitly in each DR region. The automation pipeline in [automation-guide.md](automation-guide.md) shows a single-region flow. For multi-region deployments, run the imageManagement deployment step once per target region before running imageBuild with `remoteComputeGalleryResourceId`.
+The imageManagement template does not deploy a remote gallery — it must be deployed explicitly in each DR region. The automation pipeline in [automation-guide.md](../operate/automation-pipelines.md) shows a single-region flow. For multi-region deployments, run the imageManagement deployment step once per target region before running imageBuild with `remoteComputeGalleryResourceId`.
 
 ### Azure NetApp Files Cross-Region Replication
 
@@ -536,4 +537,4 @@ For most AVD personal desktop deployments, Azure Backup with GRS + CRR provides 
 
 If your organization's Contingency Plan requires sub-hour RPO/RTO for personal desktop VMs, or if your ISSO/AO will not accept a policy exemption, ASR support would need to be added to this solution. For the majority of government AVD deployments where user data is cloud-synced (OneDrive KFM, SharePoint), Azure Backup + GRS + CRR with a documented policy exemption is the appropriate and cost-effective choice.
 
-Document the selected approach and formally accept the resulting policy finding in your SSP. See [docs/compliance.md](compliance.md) for the CP-7 control mapping and exemption guidance.
+Document the selected approach and formally accept the resulting policy finding in your SSP. See [docs/plan/compliance/README.md](compliance/README.md) for the CP-7 control mapping and exemption guidance.

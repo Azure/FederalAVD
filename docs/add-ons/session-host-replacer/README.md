@@ -97,7 +97,7 @@ Do not redeploy SHR while a request is active.
 For manual drain/restore without SHR-driven replacement, use
 [`Set-SessionHostMaintenanceMode.ps1`](../../../deployments/Set-SessionHostMaintenanceMode.ps1).
 That script changes session acceptance and scaling-plan exclusion tags; it does not schedule
-replacement or sign out users. See the [manual workflow](../../automation-guide.md#manual-approach-set-sessionhostmaintenancemodeps1).
+replacement or sign out users. See the [manual workflow](../../operate/automation-pipelines.md#manual-approach-set-sessionhostmaintenancemodeps1).
 
 ## Why the Rollout Is Guarded
 
@@ -117,7 +117,7 @@ be granted before rollout; cleanup is not merely best effort when hostname safet
 
 These are infrastructure safeguards, **not an image acceptance test**. Validate applications,
 sign-in, profiles and user experience in a representative pilot pool before production promotion.
-The [Monthly Image Operations guide](../../monthly-image-operations.md) owns that release workflow.
+The [Monthly Image Operations guide](../../operate/monthly-image-release.md) owns that release workflow.
 
 ## What Operators See
 
@@ -188,9 +188,9 @@ pilot rollout in each target cloud; offline checks do not establish deployment s
 | --- | --- |
 | Prerequisites, deployment and parameter reference | [Plan](plan.md#before-you-deploy) |
 | Detailed sequencing, readiness and safety invariants | [Canonical replacement flow](how-it-works.md) |
-| Upgrades and historical resource cleanup | [Deploy](deploy.md) |
+| Upgrades and historical resource cleanup | [Upgrade](upgrade.md) |
 | Telemetry collection and diagnostic queries | [Logging guide](monitor.md) |
-| Pilot approval and production image promotion | [Monthly Image Operations](../../monthly-image-operations.md) |
+| Pilot approval and production image promotion | [Monthly Image Operations](../../operate/monthly-image-release.md) |
 
 Optional features include private network access, customer-managed keys for Function App storage,
 workspace-based monitoring and a workbook. Workbook deployment requires a Log Analytics workspace.

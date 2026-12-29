@@ -1,4 +1,5 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Design
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Design
 
@@ -42,7 +43,7 @@ and deployment-history remediation through the approved operator process.
 The standard and automated host-pool deployment helpers use the same local administrator
 credentials as their session hosts. The standalone FSLogix Storage helper uses the add-on's
 manual administrator credentials or its existing credentials vault; direct deployments generate
-credentials when those parameters are omitted. See the [FSLogix Storage guidance](../deployments/add-ons/fslogixStorage/README.md#deployment)
+credentials when those parameters are omitted. See the [FSLogix Storage guidance](../../deployments/add-ons/fslogixStorage/README.md#deployment)
 for vault prerequisites and redeployment behavior.
 
 The helper receives security-resource-group RBAC Administrator permissions only when it also
@@ -95,7 +96,7 @@ and settings are removed, not compatibility aliases.
 ## FSLogix storage-key credentials
 
 Existing storage-key profile shares have a separate, operator-driven
-[hybrid-identity ACL repair workflow](entra-kerberos-hybrid.md#repair-an-existing-storage-key-profile-share).
+[hybrid-identity ACL repair workflow](../entra-kerberos-hybrid.md#repair-an-existing-storage-key-profile-share).
 It resolves cloud-SID folder identities through read-only Graph REST lookups using
 the active Az.Accounts tenant/environment, assigns AD SID ownership, and replaces
 filesystem permissions only after explicit apply.
@@ -136,10 +137,10 @@ Run Command prefixes derive directly from it, while deployment names use its low
 Each role stores its single share as a `shareName` string, used directly by NTFS configuration
 and the canonical Azure Files share resource module. There is no intermediate share-array wrapper;
 the account loop preserves the named `share` deployment stage, dependencies, quota and performance.
-The [FSLogix parent](../deployments/shared/modules/orchestration/fslogix/fslogix.bicep) exports
+The [FSLogix parent](../../deployments/shared/modules/orchestration/fslogix/fslogix.bicep) exports
 `fslogixShareNames()` and passes the ordered names to both storage backends; children do not import
 their parent. Generic Azure Files sizing and SKU calculations are exported by the
-[storage account deployment module](../deployments/shared/modules/resourceModules/storage/storageAccounts/deploy.bicep),
+[storage account deployment module](../../deployments/shared/modules/resourceModules/storage/storageAccounts/deploy.bicep),
 which also owns the exported `filesConfigurationType` and `networkAclsType`.
 The resolver is explicitly invoked by Azure Files orchestration; generic resource-module defaults
 are unchanged. Importing the function does not deploy an account. The function is also emitted
@@ -281,7 +282,7 @@ Storage-only deployments can still provision shards for independently managed ho
 
 Put each user in exactly one shard group. Microsoft states that with multiple locations a user should have access to only one, and does not document which Object Specific Settings group applies when a user is in several.
 
-In each region, the initializer builds local Profile paths before appending remote Profile paths: [shared initializer](../deployments/shared/scripts/Initialize-SessionHost.ps1) and [automated-host-pool initializer](../deployments/automatedHostPools/scripts/Initialize-SessionHost.ps1). This produces the local-first `CCDLocations` order used for Cloud Cache failover.
+In each region, the initializer builds local Profile paths before appending remote Profile paths: [shared initializer](../../deployments/shared/scripts/Initialize-SessionHost.ps1) and [automated-host-pool initializer](../../deployments/automatedHostPools/scripts/Initialize-SessionHost.ps1). This produces the local-first `CCDLocations` order used for Cloud Cache failover.
 
 Cloud Cache supports at most four providers per user's container, not four groups across the
 deployment. With OSS, each group is mapped to its own local and optional remote replica; two
@@ -423,7 +424,7 @@ control or credential-storage policy. Keys remain protected Run Command paramete
 in process memory and PowerShell telemetry; removing child-process arguments is not a guarantee
 that every logging configuration is secret-safe.
 
-See the [key-update add-on](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md)
+See the [key-update add-on](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md)
 for rotation precautions and live validation. Shared account keys are unchanged for existing
 deployments until an operator deliberately rotates them.
 
@@ -444,7 +445,7 @@ Trust/policy-governed posture:
 | Key Vault public network access | Never required | Not required by the build tool itself | **Required everywhere in AIB's build path** — a Key Vault with public network access disabled causes a documented `RequestDisallowedByPolicy` failure, and Microsoft's own fix is "you must create the key vault with public access enabled" ([source](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/image-builder-troubleshoot#template-deployment-failed-because-of-a-policy-violation)) — a direct conflict with a FedRAMP High/IL4/IL5 policy requiring Key Vaults to disable public network access |
 | Live network path from the operator/control-plane during a build | None — the deployment is fire-and-forget via ARM | Required — `packer build` needs live WinRM reachability to the build VM for the whole build duration (a bastion/tunnel/agent with network line-of-sight) | None from the operator, but the AIB service itself needs the WinRM/SSH path above |
 | Air-gapped cloud (Azure Government Secret / Top Secret) support | This repo's documented, supported path — see [air-gapped-clouds.md](air-gapped-clouds.md) | Not documented or validated in this repo for air-gapped clouds | Not listed among AIB's published supported regions as of this writing ([source](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/image-builder-json#location)) |
-| Extra RBAC scopes needed | Only the roles already documented in [Before you start](image-build.md#before-you-start) | An extra `Microsoft.Network/virtualNetworks/subnets/join/action` grant scoped to the VNet's own resource group when it differs from the build resource group | The same VNet-resource-group join permission, **plus** a separate Contributor/Owner grant on the staging resource group if you supply your own (to avoid the ephemeral, unfirewalled default) |
+| Extra RBAC scopes needed | Only the roles already documented in [Before you start](../image-build.md#before-you-start) | An extra `Microsoft.Network/virtualNetworks/subnets/join/action` grant scoped to the VNet's own resource group when it differs from the build resource group | The same VNet-resource-group join permission, **plus** a separate Contributor/Owner grant on the staging resource group if you supply your own (to avoid the ephemeral, unfirewalled default) |
 
 See `customer-examples/azure-image-builder/README.md` ("Zero Trust Considerations" and "Policy
 Considerations") and `customer-examples/packer/README.md` ("Required RBAC") for the full detail
@@ -452,7 +453,7 @@ and citations behind this table.
 
 ## PowerShell 7 artifact packaging
 
-The [PowerShell 7 artifact](../customer-examples/artifacts/Microsoft-PowerShell-7/README.md) uses
+The [PowerShell 7 artifact](../../customer-examples/artifacts/Microsoft-PowerShell-7/README.md) uses
 the official stable x64 ZIP for both image customization and VM Application delivery. PowerShell
 7.7 no longer provides an official MSI, while MSIX system-context/remoting gaps remain tracked
 upstream. ZIP installation preserves a machine-wide executable path usable by SYSTEM without
@@ -475,20 +476,20 @@ script. Main owns product selectors and lifecycle sequencing; helper code does n
 product-specific script state or an external shared module. This keeps packaged image builds,
 VM Applications, and offline delivery independent of sibling artifacts. The 23 software installer
 examples embed identical implementations from the authoring-only
-[`ArtifactFramework.ps1`](../tools/ArtifactFramework.ps1). The
-[`AST synchronization tool`](../tools/Sync-ArtifactFramework.ps1) updates these copies while
+[`ArtifactFramework.ps1`](../../tools/ArtifactFramework.ps1). The
+[`AST synchronization tool`](../../tools/Sync-ArtifactFramework.ps1) updates these copies while
 preserving product configuration; parity and idempotence tests prevent helper drift.
 No shared runtime module is packaged or downloaded. See the
-[artifact authoring contract](artifact-authoring-reference.md#reusable-application-helpers) for matching,
+[artifact authoring contract](../artifact-authoring-reference.md#reusable-application-helpers) for matching,
 ambiguity, success-code, and error-handling requirements.
 
 ## Air-gapped release staging
 
 Code-only GitLab mirrors carry committed repository files, not GitHub release assets. Approved
 unchanged VC++ and WebRTC snapshots are staged automatically from shared artifacts, with a
-[separate inventory and 25 MiB per-file budget](artifact-authoring-reference.md#bundled-teams-prerequisites).
+[separate inventory and 25 MiB per-file budget](../artifact-authoring-reference.md#bundled-teams-prerequisites).
 Customer files override snapshots; connected downloads may refresh the staging copy. The optional
-[prerequisite release publisher](air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
+[prerequisite release publisher](../reference/air-gapped-release.md#air-gapped-prerequisite-release-publisher)
 collects complete offline WebView2, VC++, WebRTC, and WinGet installers into an inventoried transfer
 envelope attached to an existing release; separately download and transfer it through the approved
 low-to-high process when needed. The
@@ -504,14 +505,14 @@ synchronize after publication completes; it is not implied by a Git repository m
 The linked guide owns offline staging and target-cloud validation requirements.
 Teams attempts to service installed prerequisites during image builds. WebRTC remains optional
 unless required for supported endpoints. See the
-[runtime contract](../deployments/imageBuild/README.md#requireteamswebrtc) for staging and failure behavior.
+[runtime contract](../../deployments/imageBuild/README.md#requireteamswebrtc) for staging and failure behavior.
 The UWP runtime defaults to upgrading existing image-provisioned apps; adding missing apps
 requires an explicit `-InstallMissing` opt-in. This does not implement per-user update selection.
 Package availability does not prove classified-cloud service support or offline application UX.
 
 ### Scheduled Refresh Ownership
 
-[Artifact refresh operations](artifact-authoring-reference.md#scheduled-artifact-refresh) separates three paths:
+[Artifact refresh operations](../artifact-authoring-reference.md#scheduled-artifact-refresh) separates three paths:
 reviewed weekly PRs for the six bundled vendor snapshots; weekly changed-payload/monthly checkpoint
 offline candidates with protected publication; and privately scheduled customer artifact staging.
 The manual existing-release publisher remains available. A shared default-branch source revision,
@@ -579,8 +580,8 @@ and reuse existing shared module contracts; the generic `paasPublicNetworkAccess
 Both forms derive Backup connectivity from the PaaS preset. Existing common
 endpoint/subnet inputs remain defaults, while per-service overrides take precedence.
 Operators can export, edit and redeploy the same Host Pool template without predeploying owners.
-Use standalone [Shared Services](../deployments/sharedServices/README.md) or
-[FSLogix Storage](../deployments/add-ons/fslogixStorage/README.md) only when a separate/shared
+Use standalone [Shared Services](../../deployments/sharedServices/README.md) or
+[FSLogix Storage](../../deployments/add-ons/fslogixStorage/README.md) only when a separate/shared
 resource lifecycle is wanted. Adoption preserves the owner's networking.
 Conditional adoption alone does not reduce embedded ARM module size; publication budgets must
 still be measured.
@@ -609,14 +610,14 @@ private endpoints with public access disabled, retaining deliberate Public and A
 Azure Files snapshots remain in Storage; the vault endpoint is a security boundary, not their
 data path. This default does not claim every workload requires an endpoint. Validate registration,
 scheduled backup, and individual file/share restore in the target cloud. See the
-[networking reference](parameters.md#standard-host-pool-networking).
+[networking reference](../reference/parameters.md#standard-host-pool-networking).
 Shared Services and standalone FSLogix Storage now also permit external Backup DNS through an
 explicit integration flag; their Backup endpoint defaults are independent of Key Vault/Storage.
 The Host Pool PaaS DNS checkbox controls all zone selectors, including Backup, independently
 of AVD DNS integration. Unchecking clears zone outputs but retains endpoints and requires external
 DNS. An explicit `backupPrivateDnsZoneIntegration` flag defaults true throughout the adapters,
 preserving existing standalone and PoC behavior. Opt-out does not remove existing zone groups
-on incremental redeployment; see the [external DNS requirements](parameters.md#standard-host-pool-networking).
+on incremental redeployment; see the [external DNS requirements](../reference/parameters.md#standard-host-pool-networking).
 
 New monitoring in Shared Services and both full host-pool forms defaults to an existing AMPLS.
 Attachment disables workspace ingestion/query and DCE public access; clearing the choice selects
@@ -634,7 +635,7 @@ Management Advanced defaults. Bicep compilation and ARM synchronization passed f
 affected entries. Inline Template Spec headroom, including the 16 KiB envelope allowance, was
 1,341 bytes for Standard Host Pools and 7,881 bytes for Automated Host Pools: both are tight.
 
-For current compiler requirements, see [Bicep version](../CONTRIBUTING.md#bicep-version).
+For current compiler requirements, see [Bicep version](../../CONTRIBUTING.md#bicep-version).
 
 ```powershell
 $suites = @(
@@ -681,7 +682,7 @@ single `endpointType`, common subnet and `azure*` DNS inputs into the current sh
 Function App modules; shared/backend contracts remain unchanged. Service mode
 explicitly preserves the original two-subnet runtime Storage/app allowlists at
 this compatibility boundary, rather than adding topology inference back to shared
-modules. See the [add-on compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
+modules. See the [add-on compatibility reference](../../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions).
 
 Image Validation follows the same compatibility boundary: its original Portal form
 and 43 parent parameters are restored, including `endpointType`, `subnetResourceId`
@@ -689,12 +690,12 @@ and the three `azure*` DNS inputs. The VM subnet also hosts private endpoints in
 private mode. Service mode explicitly passes the VM and integration subnets to
 runtime Storage/app rules, while the encryption vault retains only the VM subnet.
 Only the entry point adapts these inputs; shared modules and timer behavior remain
-unchanged. See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+unchanged. See its [networking and migration reference](../../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
 
 Image Management uses resource-specific flat networking names and retains CLI defaults, while its
 Portal form keeps Private as the default and emits explicit public-access policy.
 Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,
-and one optional Blob DNS zone. The [contract and migration](parameters.md#image-management-networking)
+and one optional Blob DNS zone. The [contract and migration](../reference/parameters.md#image-management-networking)
 document the restored PublicEndpoint/Auto CLI defaults and migration from experimental nested inputs.
 Shared network-access and subnet-validation helpers remain reused; resource modules are unchanged.
 Its `storagePublicNetworkAccess` input applies to both new artifacts and build-log accounts,
@@ -711,15 +712,15 @@ Operator inbound sources remain independent, and additional Storage operator/rec
 can be selected from other VNets. Scheduled timers do not require inbound requests; direct
 app/SCM operations do require an approved operator path. Advanced files retain supported
 independent policies and allowlists, subject to the entry-template dependency checks. The
-[contract and migration](parameters.md#typed-networking-solution-rollout) describe its subset.
-The [scenario library](../deployments/shared/modules/orchestration/networking/scenarios.bicep)
+[contract and migration](../reference/parameters.md#typed-networking-solution-rollout) describe its subset.
+The [scenario library](../../deployments/shared/modules/orchestration/networking/scenarios.bicep)
 owns normalization; native resource modules retain Azure-shaped interfaces.
 
 The networking input is now `infrastructureNetworkingConfig`, replacing
 `functionAppNetworkingConfig` or the earlier `paasNetworking`. Preserve its grouped value,
 but migrate former shared endpoint placement to separate `storage` and `functionApp` subnet
 members; use the same ID in both to retain shared placement. Other deployment-input renames
-are listed in the [migration reference](parameters.md#typed-networking-solution-rollout).
+are listed in the [migration reference](../reference/parameters.md#typed-networking-solution-rollout).
 This object does not configure consumed FSLogix accounts. DNS and outbound integration remain
 separate inputs.
 
@@ -730,7 +731,7 @@ Infrastructure presets do not configure monitoring privacy. Without AMPLS the ne
 Insights component uses public ingestion/query; selecting AMPLS associates it and disables
 public access but relies on platform-owned endpoints, DNS and routing. Runtime Storage recovery
 also requires a separate operator Storage network/data-permission path, not just app/SCM access.
-See [SHR network prerequisites](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
+See [SHR network prerequisites](../add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 
 #### Deployment intent and Azure-shaped inputs
 
@@ -763,7 +764,7 @@ The resource module writes these into the account's corresponding ARM properties
 Similarly, the private endpoint module accepts `subnetResourceId` and writes it to
 `properties.subnet.id`; its resource-level interface does not need a Storage prefix.
 See the [Storage account API](https://learn.microsoft.com/azure/templates/microsoft.storage/2024-01-01/storageaccounts)
-and the [parameter map](parameters.md#fslogix-module-parameter-alignment).
+and the [parameter map](../reference/parameters.md#fslogix-module-parameter-alignment).
 
 #### Private DNS namespaces
 
@@ -799,7 +800,7 @@ PaaS placement is supported by service-specific subnet overrides in the same ent
 Common subnet inputs remain defaults, not mandatory shared placement. AVD retains
 independent connection, feed and global-feed subnet inputs, and a separately overridable DNS
 subscription defaulting to the active PaaS selection. Global-feed placement is not region-filtered.
-See [host-pool placement](parameters.md#host-pool-subnet-placement).
+See [host-pool placement](../reference/parameters.md#host-pool-subnet-placement).
 
 Shared Services retains main's flat, resource-oriented contract. Operations shares
 `privateEndpointSubnetResourceId` between selected Key Vault and Backup endpoints; AVD keeps
@@ -808,10 +809,10 @@ Key Vault IP and service-endpoint subnet allowlists do not authorize private end
 Backup public access and endpoint enablement are independent; omitted controls default private:
 Key Vault and Backup endpoints are enabled independently, with public access Disabled. The Portal uses the same
 defaults; explicit public deployments must opt in. Existing/adopted resources are unchanged.
-See [migration guidance](parameters.md#shared-services-subnet-placement-by-ownership).
+See [migration guidance](../reference/parameters.md#shared-services-subnet-placement-by-ownership).
 Monitoring's existing AMPLS endpoint remains owned by the networking platform.
 Image Management uses one flat `privateEndpointSubnetResourceId` for both created Storage accounts.
-See [Shared Services subnet placement](parameters.md#shared-services-subnet-placement-by-ownership).
+See [Shared Services subnet placement](../reference/parameters.md#shared-services-subnet-placement-by-ownership).
 
 Image Management and FSLogix Storage use one Storage Network Access section with connectivity
 first and conditional private placement, DNS, public access and allowlists below it. Shared
@@ -820,7 +821,7 @@ placement/DNS. Replacer follows independent inbound and outbound decisions befor
 Storage, with independent app/Storage endpoint placement and DNS. Its Storage DNS subscription
 dropdown reuses the Basics subscription inventory and defaults to the earlier Host Pool subscription.
 These forms avoid redundant private/public/allowlist section headers. The
-[Portal connectivity model](parameters.md#secure-first-portal-connectivity) defines the UI/advanced
+[Portal connectivity model](../reference/parameters.md#secure-first-portal-connectivity) defines the UI/advanced
 parameter-file boundary, owner-resource adoption workflow, and redeployment precautions.
 Subnet inventory is shared within a step, uses named transformed completion,
 and filters the correct preconfigured service endpoint. Multiline service-endpoint
@@ -835,7 +836,7 @@ evaluator reproduces Portal initialization. Submitted resource IDs and
 endpoint/public-access choices remain independent. Offline schema
 and expression checks are not a Portal emulator; each adapted form needs a live
 render, populated inventory, and isolated target-cloud connectivity validation.
-See the [networking parameter contract](parameters.md#paas-public-network-access)
+See the [networking parameter contract](../reference/parameters.md#paas-public-network-access)
 for applicable inputs, breaking changes, exceptions, and operator checks.
 
 ### SHR workbook telemetry boundary
@@ -855,9 +856,9 @@ remains in the existing structured stream records, not repeated text prefixes or
 telemetry pipeline. Normal workbook log views hide routine snapshots and show readable messages;
 explicit technical views retain the raw records. Cycle views resolve native invocation identity
 from structured records with a small fallback for historical prefixes, always scoped by component.
-See the [logging contract](add-ons/session-host-replacer/monitor.md#cycle-correlation)
+See the [logging contract](../add-ons/session-host-replacer/monitor.md#cycle-correlation)
 for collection limits and correlation behavior.
-See the [workbook-only test procedure](add-ons/session-host-replacer/validate.md#test-the-workspace-scoped-workbook)
+See the [workbook-only test procedure](../add-ons/session-host-replacer/validate.md#test-the-workspace-scoped-workbook)
 for deployment and live Azure Government checks.
 
 Session Host Replacer uses one mandatory two-timer design in the same Function App: the configurable
@@ -866,9 +867,9 @@ SideBySide uses a derived five-minute schedule staggered one minute after the in
 offset, with 15-minute batch authorization. DeleteFirst retains one-minute reconciliation and
 five-minute authorization to minimize gaps after deletion. Both run outside initiation hours;
 neither changes the 30-minute worker ownership lease. See
-[timer schedule guidance](add-ons/session-host-replacer/deploy.md#timer-schedule-guidance)
+[timer schedule guidance](../add-ons/session-host-replacer/deploy.md#timer-schedule-guidance)
 for offset derivation, custom-schedule limits and upgrade behavior.
-The [canonical coordination design](add-ons/session-host-replacer/how-it-works.md#two-timer-execution)
+The [canonical coordination design](../add-ons/session-host-replacer/how-it-works.md#two-timer-execution)
 defines initiation authorization, immutable deployment requests, timer-authorized batch scope, conditional state ownership,
 idempotent deployment intent, deadlines and operator recovery. This is separate from application
 or image acceptance testing. SideBySide separates deployment readiness from old-host retirement:
@@ -881,7 +882,7 @@ expansion while permitting guarded checkpointed recovery. A preview-first operat
 request an exact same-definition gallery image for future batches. The leased worker revalidates
 current deployment health/handoff before switching, retains per-image retirement readiness, and
 requires fresh scheduled authority without waiting for older SideBySide hosts to finish draining.
-See [image transitions](add-ons/session-host-replacer/how-it-works.md#change-the-rollout-image).
+See [image transitions](../add-ons/session-host-replacer/how-it-works.md#change-the-rollout-image).
 Autoscale coordination is a fail-closed configuration contract: enabled scaling plans must honor
 SHR's configured exclusion tag before replacement begins. Only the leased worker repairs an
 unshared plan's exclusion name, preserving existing VM exclusions first; shared mismatches fail.
@@ -891,7 +892,7 @@ The scheduled function is `session-host-replacer-initiator`; upgrades explicitly
 SHR does not edit shared plans;
 it protects selected retirement hosts before drain, repairs missing protection during retirement,
 and preserves administrator exclusion ownership and the original drain deadline. See the
-[scaling plan exclusion contract](add-ons/session-host-replacer/reference.md#scaling-plan-exclusion-contract).
+[scaling plan exclusion contract](../add-ons/session-host-replacer/reference.md#scaling-plan-exclusion-contract).
 Observability uses the durable operation ID as the cycle correlation key, distinct from native
 Application Insights invocation/operation IDs. Both timers emit compact start/outcome events;
 cycle events expose only allowlisted status, pinned image, batch, deployment resource identity,
@@ -901,32 +902,32 @@ trigger context inserted between them. The workbook joins native invocation tele
 drill-down and separates timer health, cycle state and inventory freshness. Telemetry is
 last-reported evidence, not an authoritative live Table read; idle reconciliation must not
 reassociate completed cycles or make stale inventory look fresh. See the
-[correlation contract](add-ons/session-host-replacer/monitor.md#cycle-correlation)
-and [operator tracing flow](add-ons/session-host-replacer/monitor.md#trace-one-replacement-cycle).
+[correlation contract](../add-ons/session-host-replacer/monitor.md#cycle-correlation)
+and [operator tracing flow](../add-ons/session-host-replacer/monitor.md#trace-one-replacement-cycle).
 Normal logging keeps timer health, meaningful actions and one final active-pass cycle snapshot;
 internal checkpoints/progress, repeated setup and unchanged per-host observations are Trace.
 Existing dashboard snapshot records stay at Information. This avoids persistent deduplication
 state or blanket sampling, while stopped-state polling does not replay a saved failure as a new
-error. The logging guide owns the [severity and volume contract](add-ons/session-host-replacer/monitor.md#normal-output-versus-diagnostics).
+error. The logging guide owns the [severity and volume contract](../add-ons/session-host-replacer/monitor.md#normal-output-versus-diagnostics).
 For a pool without an active operation, a read-only timer preflight reuses the planner and readiness
 checks to avoid new operation writes when idle. The reconciler returns after an operation lookup
 when no work is active. Recovery, housekeeping
 and validation work still reach the worker, whose persisted lease, intent and fresh safety checks
 remain authoritative; the preflight never replaces an active operation's continuation path.
 For a rejected first SideBySide submission, the timer can
-[automatically supersede the failed attempt](add-ons/session-host-replacer/troubleshoot.md#recover-rejected-template-submission)
+[automatically supersede the failed attempt](../add-ons/session-host-replacer/troubleshoot.md#recover-rejected-template-submission)
 after a template-only correction and authoritative no-started-work checks. It archives the full
 failed state before an ETag-conditional terminal transition, preserves matching name reservations,
 and lets normal initiation create a fresh operation. Partial/ambiguous work remains stopped;
 the reconciliation timer cannot grant this recovery authority.
-The [operator recovery command](add-ons/session-host-replacer/troubleshoot.md#recover-after-fixing-the-original-cause)
+The [operator recovery command](../add-ons/session-host-replacer/troubleshoot.md#recover-after-fixing-the-original-cause)
 previews by default and requires confirmation for a backed-up, ETag-conditional recovery of the same
 operation. Correcting a rejected first SideBySide deployment's template reference is a narrowly
 checked migration of its saved link and fingerprint, not permission to rebase image, capacity,
 cleanup or identity configuration during an operation.
 Timer triggers are native to Functions; SHR needs no queue binding, extension bundle or prebuilt
 extension package. Blob host storage, Table state, managed identity and private connectivity remain
-required. The [upgrade procedure](add-ons/session-host-replacer/upgrade.md#upgrading-an-existing-deployment)
+required. The [upgrade procedure](../add-ons/session-host-replacer/upgrade.md#upgrading-an-existing-deployment)
 reuses the existing worker function name and durable state without resetting active operations.
 Incremental deployments can leave historical queue resources; cleanup is explicit and separate.
 Enclave runtime support must still be verified.
@@ -951,38 +952,38 @@ allows it. Descriptions do not replace type constraints or deployment validation
 
 Types follow the module or capability that owns their meaning, rather than sharing one
 repository-wide catalog. Resource-specific types are exported from their resource module:
-VM extensions from [Windows VM deployment](../deployments/shared/modules/resourceModules/compute/virtualMachines/deploy.bicep),
-gallery replication from [gallery image versions](../deployments/shared/modules/resourceModules/compute/galleries/images/versions/deploy.bicep),
-script parameters from [Run Command deployment](../deployments/shared/modules/resourceModules/compute/virtualMachines/runCommands/deploy.bicep),
-account provisioning and network ACLs from [storage accounts](../deployments/shared/modules/resourceModules/storage/storageAccounts/deploy.bicep),
-and SMB settings from [File service deployment](../deployments/shared/modules/resourceModules/storage/storageAccounts/fileServices/deploy.bicep).
+VM extensions from [Windows VM deployment](../../deployments/shared/modules/resourceModules/compute/virtualMachines/deploy.bicep),
+gallery replication from [gallery image versions](../../deployments/shared/modules/resourceModules/compute/galleries/images/versions/deploy.bicep),
+script parameters from [Run Command deployment](../../deployments/shared/modules/resourceModules/compute/virtualMachines/runCommands/deploy.bicep),
+account provisioning and network ACLs from [storage accounts](../../deployments/shared/modules/resourceModules/storage/storageAccounts/deploy.bicep),
+and SMB settings from [File service deployment](../../deployments/shared/modules/resourceModules/storage/storageAccounts/fileServices/deploy.bicep).
 Importing an exported type or function does not deploy that module's resources.
 
-Resource-family contracts stay beside the family: [scaling types](../deployments/shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep)
-are shared by scaling plans and schedules, while [RBAC types](../deployments/shared/modules/resourceModules/authorization/roleAssignments/types.bicep)
+Resource-family contracts stay beside the family: [scaling types](../../deployments/shared/modules/resourceModules/desktopVirtualization/scalingPlans/types.bicep)
+are shared by scaling plans and schedules, while [RBAC types](../../deployments/shared/modules/resourceModules/authorization/roleAssignments/types.bicep)
 serve resource-scoped assignment modules across namespaces. FederalAVD artifact inputs and
-resolved execution settings belong to [customization orchestration](../deployments/shared/modules/orchestration/customizations/types.bicep),
+resolved execution settings belong to [customization orchestration](../../deployments/shared/modules/orchestration/customizations/types.bicep),
 not the generic Run Command resource. Only genuinely cross-resource contracts remain in
-the shared resource type folder: [diagnostic destinations](../deployments/shared/modules/resourceModules/types/diagnosticSettings.bicep)
-and [existing Entra group references](../deployments/shared/modules/resourceModules/types/identityTypes.bicep).
+the shared resource type folder: [diagnostic destinations](../../deployments/shared/modules/resourceModules/types/diagnosticSettings.bicep)
+and [existing Entra group references](../../deployments/shared/modules/resourceModules/types/identityTypes.bicep).
 This organization preserves existing type names, validation, secure-value envelopes and resource defaults.
 
 For capability-level composition, start with the orchestration entry points:
 
 | Capability | Shared entry point |
 | --- | --- |
-| Workspace and application-group composition | [AVD workspace](../deployments/shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep) |
-| Customer-managed encryption dependencies | [Customer-managed keys](../deployments/shared/modules/orchestration/customerManagedKeys/customerManagedKeys.bicep) |
-| Profile storage | [FSLogix](../deployments/shared/modules/orchestration/fslogix/fslogix.bicep) |
-| Shared Azure Files Recovery Services vault and policy | [FSLogix Backup](../deployments/shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep) |
-| Credentials and encryption vaults | [Key Vaults](../deployments/shared/modules/orchestration/keyVaults/keyVaults.bicep) |
-| Host monitoring resources | [Monitoring](../deployments/shared/modules/orchestration/monitoring/monitoring.bicep) |
-| Session host deployment | [Session hosts](../deployments/shared/modules/orchestration/sessionHosts/sessionHosts.bicep) |
-| Session host policy internals | [Policy authoring contract](../deployments/shared/modules/orchestration/sessionHostPolicy/docs/AUTHORING.md) |
+| Workspace and application-group composition | [AVD workspace](../../deployments/shared/modules/orchestration/avdWorkspace/avdWorkspace.bicep) |
+| Customer-managed encryption dependencies | [Customer-managed keys](../../deployments/shared/modules/orchestration/customerManagedKeys/customerManagedKeys.bicep) |
+| Profile storage | [FSLogix](../../deployments/shared/modules/orchestration/fslogix/fslogix.bicep) |
+| Shared Azure Files Recovery Services vault and policy | [FSLogix Backup](../../deployments/shared/modules/orchestration/recoveryServices/fslogixBackupVault.bicep) |
+| Credentials and encryption vaults | [Key Vaults](../../deployments/shared/modules/orchestration/keyVaults/keyVaults.bicep) |
+| Host monitoring resources | [Monitoring](../../deployments/shared/modules/orchestration/monitoring/monitoring.bicep) |
+| Session host deployment | [Session hosts](../../deployments/shared/modules/orchestration/sessionHosts/sessionHosts.bicep) |
+| Session host policy internals | [Policy authoring contract](../../deployments/shared/modules/orchestration/sessionHostPolicy/docs/AUTHORING.md) |
 
-Use the [shared naming contract](../deployments/shared/modules/orchestration/naming/README.md)
+Use the [shared naming contract](../../deployments/shared/modules/orchestration/naming/README.md)
 for generated names and the
-[Function App composition contract](../deployments/shared/modules/orchestration/functionApp/README.md)
+[Function App composition contract](../../deployments/shared/modules/orchestration/functionApp/README.md)
 for plan ownership, app infrastructure, and function-code deployment.
 
 Backup composition follows the same layering: the shared FSLogix Backup composer coordinates
@@ -991,16 +992,16 @@ solution-local for its VM policy and CMK sequencing. Both accept independent pub
 private-endpoint inputs; the underlying vault resource module retains its Azure-shaped interface.
 Recovery Services public access supports `Enabled` and `Disabled`, not Storage/Key Vault-style
 IP or service-endpoint ACLs. Existing entry-point behavior is explicitly preserved at the callers.
-See the [Backup orchestration contract](../deployments/shared/modules/README.md#backup-orchestration)
+See the [Backup orchestration contract](../../deployments/shared/modules/README.md#backup-orchestration)
 for the relocated module path and direct-consumer migration.
 
 Function App infrastructure lives in orchestration because it coordinates runtime storage,
 the app, RBAC, monitoring, and private connectivity. Its
-[hosting plan](../deployments/shared/modules/resourceModules/web/serverfarms/deploy.bicep) and
-[timer function](../deployments/shared/modules/resourceModules/web/sites/functions/deploy.bicep)
+[hosting plan](../../deployments/shared/modules/resourceModules/web/serverfarms/deploy.bicep) and
+[timer function](../../deployments/shared/modules/resourceModules/web/sites/functions/deploy.bicep)
 remain independent resource modules: callers can share or separately scope a plan and serialize
 multiple code deployments that write app-level files. VM extension variants live beside the
-[generic extension module](../deployments/shared/modules/resourceModules/compute/virtualMachines/extensions/deploy.bicep)
+[generic extension module](../../deployments/shared/modules/resourceModules/compute/virtualMachines/extensions/deploy.bicep)
 under the VM resource family, not in a namespace-independent extensions folder.
 
 When adding a shared module, include its purpose, deployment scope, important
@@ -1244,11 +1245,11 @@ The deployment utilizes the Cloud Adoption Framework naming conventions and orga
 
 - Host Pool Index (***index***): Deprecated and ignored. To run several host pools for one persona, include the number in the identifier, for example `hr01` and `hr02`.
 
-- Naming Convention (`namingConvention`): An optional object parameter that controls how every resource in the deployment is named. The default value produces CAF-aligned names (`resourceType-avd-purpose-location`). The `purpose` component is a FederalAVD addition with no direct CAF equivalent — it disambiguates resources of the same type within a deployment. When customized, the engine assembles names from an ordered array of components (resourceType, purpose, location, workload, environment, freeform1, freeform2). See the **[Naming Convention guide](naming-convention.md)** for the full parameter schema, examples, and cross-solution alignment.
+- Naming Convention (`namingConvention`): An optional object parameter that controls how every resource in the deployment is named. The default value produces CAF-aligned names (`resourceType-avd-purpose-location`). The `purpose` component is a FederalAVD addition with no direct CAF equivalent — it disambiguates resources of the same type within a deployment. When customized, the engine assembles names from an ordered array of components (resourceType, purpose, location, workload, environment, freeform1, freeform2). See the **[Naming Convention guide](../naming-convention.md)** for the full parameter schema, examples, and cross-solution alignment.
 
 The authoritative naming policy and executable deployment naming logic are native
 Bicep behind the single
-[naming.bicep entry point](../deployments/shared/modules/orchestration/naming/naming.bicep).
+[naming.bicep entry point](../../deployments/shared/modules/orchestration/naming/naming.bicep).
 The public interface has six functions: `resourceNameForType`, `functionAppNames`,
 `hostPoolNames`, `fslogixNames`, `sharedServicesNames` and `imageManagementNames`.
 `resourceNameForType` accepts official Azure resource types without API versions,
@@ -1257,7 +1258,7 @@ not internal catalog keys. Ambiguous types require `context.namingVariant`:
 `Microsoft.DesktopVirtualization/applicationGroups`. The reverse lookup is derived
 from the central type rules. Unsupported or missing selectors fail; bundles supply
 their known variants internally. Names, hashes and abbreviation override keys are
-unchanged. See the [resource naming interface](naming-convention.md#resource-naming-interface).
+unchanged. See the [resource naming interface](../naming-convention.md#resource-naming-interface).
 The shared sealed `namingConventionConfig` type defines optional settings and
 supported component names. `customToken1`/`customToken2` are position-neutral
 names for the existing freeform slots; old property and component spellings remain
@@ -1270,14 +1271,14 @@ resource group, VNet and subnet names remain caller-owned.
 Host pools, standalone FSLogix, Shared Services and Image Management call their
 bundles directly; the library owns their location lookup and uniqueness seeds.
 Policy data, role composition and resource-module helpers live in
-[internal.bicep](../deployments/shared/modules/orchestration/naming/internal.bicep);
+[internal.bicep](../../deployments/shared/modules/orchestration/naming/internal.bicep);
 its Bicep exports support repository-internal composition, not a public extension
 contract. Internal roles are thin adapters to the same composer, formatter and
 convention/type validators used by `resourceNameForType`. They retain explicit
 role-specific purposes, casing/delimiters and workload exceptions; adapters do not
 implement another naming engine. A new add-on can call the public generic API or
 Function App bundle directly, without adding a role or adapter file. See the
-[copyable quick start](naming-convention.md#add-on-developer-quick-start).
+[copyable quick start](../naming-convention.md#add-on-developer-quick-start).
 Stable resource hashes use one recipe: lowercased subscription, owning
 resource group and full location. Cloud selects the region-abbreviation map,
 but cloud, purpose, host-pool identifier, resource type and convention are not
@@ -1289,7 +1290,7 @@ shortening remain separate lifecycle identifiers.
 This intentionally changes older generated hash-based names; there is no
 automatic rename, resource adoption or data migration. Existing-resource IDs and
 supported explicit names take precedence. Review the
-[migration guidance](naming-convention.md#one-scope-one-hash) before redeployment.
+[migration guidance](../naming-convention.md#one-scope-one-hash) before redeployment.
 Key Vault and Function App generation fails on overlength names instead of
 silently truncating; explicit overrides are resolved first.
 Standard host pools take an explicit `virtualMachinesLocation`, defaulting to
@@ -1302,13 +1303,13 @@ Bicep policy; no synchronization script or publication-time freshness gate is
 required. Abbreviation and location catalogs remain shared JSON. Adding a deployment
 naming role must not require unrelated form updates. Explicit names and
 adopted-resource identities take precedence. See the
-[shared naming contract and review](../deployments/shared/modules/orchestration/naming/README.md#portal-and-deployment-boundary)
+[shared naming contract and review](../../deployments/shared/modules/orchestration/naming/README.md#portal-and-deployment-boundary)
 for ownership, naming constraints and the identifier-based API for new
 add-ons. The generic API covers all 36 convention-named abbreviation types and
 uses six-character hashes for globally named types and no hash for scope-local
 types. VM resource names are distinct from Windows computer names.
 
-![What gets created where: default resource-group names for identifier hr in USGov Virginia](images/resource-groups-where.png)
+![What gets created where: default resource-group names for identifier hr in USGov Virginia](../images/resource-groups-where.png)
 
 The table below lists what each group holds and when it is created. Example names assume these values:
 
@@ -1365,15 +1366,15 @@ account cannot be registered with two Recovery Services vaults simultaneously.
 > resources. A different resource group produces different resource IDs and can create a second
 > pool instead of updating the existing one.
 
-Because the Monitoring and Operations resource groups are shared across all host pools in a region, costs for Log Analytics, Recovery Services Vaults, and Key Vaults cannot be attributed per host pool through Azure Cost Management alone. See [Chargeback for Shared Resources](chargeback-shared-resources.md) for query-based approaches that use the `cm-resource-parent` tags stamped on keys, protected items, and VMs.
+Because the Monitoring and Operations resource groups are shared across all host pools in a region, costs for Log Analytics, Recovery Services Vaults, and Key Vaults cannot be attributed per host pool through Azure Cost Management alone. See [Chargeback for Shared Resources](chargeback.md) for query-based approaches that use the `cm-resource-parent` tags stamped on keys, protected items, and VMs.
 
 The code is idempotent, allowing you to scale storage and sessions hosts, but the core management resources will persist and update for any subsequent deployments. Some of those resources are the host pool, application group, and log analytics workspace.
 
-Both a personal or pooled host pool can be deployed with this solution. Either option will deploy a desktop application group with a role assignment. You can also deploy the required resources and configurations to fully enable FSLogix. This solution also automates many of the [features](features.md) that are usually enabled manually after deploying an AVD host pool.
+Both a personal or pooled host pool can be deployed with this solution. Either option will deploy a desktop application group with a role assignment. You can also deploy the required resources and configurations to fully enable FSLogix. This solution also automates many of the [features](../reference/features.md) that are usually enabled manually after deploying an AVD host pool.
 
 ## Naming Convention Internals
 
-> **Audience:** contributors extending or debugging the naming logic. Operators deploying the template only need the parameter descriptions and the table above. For the full naming reference, see [Naming Convention](naming-convention.md).
+> **Audience:** contributors extending or debugging the naming logic. Operators deploying the template only need the parameter descriptions and the table above. For the full naming reference, see [Naming Convention](../naming-convention.md).
 
 All resource names are assembled from an ordered array of **components** — named slots that the engine fills with resource-type abbreviations, location abbreviations, static labels, and per-resource differentiators. The active convention is controlled by the `namingConvention` parameter object.
 
@@ -1404,13 +1405,13 @@ to the Function App resource group name, and it adds no automatic host-pool pare
 
 ### Implementation location
 
-The public naming interface lives in [naming.bicep](../deployments/shared/modules/orchestration/naming/naming.bicep);
-its implementation lives in [internal.bicep](../deployments/shared/modules/orchestration/naming/internal.bicep).
+The public naming interface lives in [naming.bicep](../../deployments/shared/modules/orchestration/naming/naming.bicep);
+its implementation lives in [internal.bicep](../../deployments/shared/modules/orchestration/naming/internal.bicep).
 Standard and automated host pools and the dedicated PoC import `hostPoolNames`;
 standalone FSLogix storage imports the focused `fslogixNames` bundle.
 AVD Shared Services, Image Management and other deployment families consume the
 same canonical library and convention. See the
-[location and bundle contract](../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
+[location and bundle contract](../../deployments/shared/modules/orchestration/naming/README.md#explicit-locations-and-naming-bundles).
 
 ## Storage Quota Manager Function App
 
@@ -1462,4 +1463,4 @@ runtime's storage-management role.
 Code is embedded during compilation; deployment does not fetch external function code or download
 Az modules at runtime. Functions, PowerShell worker, plan SKU, ARM API and DNS support still require
 target-cloud validation. Existing share cooldown metadata remains authoritative.
-See the [SQM deployment guide](../deployments/add-ons/storageQuotaManager/README.md).
+See the [SQM deployment guide](../../deployments/add-ons/storageQuotaManager/README.md).

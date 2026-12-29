@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Add-Ons**](add-ons/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 # AVD Alerts Add-On
 
@@ -103,4 +103,4 @@ Standard redeployments are fully idempotent — leave `createJobSchedules = true
 | SI — System and Information Integrity | Storage availability, throttling, and capacity alerts prevent data integrity failures |
 | SC — System and Communications Protection | No public endpoints on Automation Account; all runbook traffic to ARM over TLS 1.2+ with managed identity (SC-7, SC-12, SC-13) |
 
-See [compliance.md](compliance.md) for the full control mapping.
+See [compliance.md](plan/compliance/README.md) for the full control mapping.

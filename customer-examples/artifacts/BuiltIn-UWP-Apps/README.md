@@ -136,7 +136,7 @@ file.
 #### Standalone transfer builder
 
 For environments that mirror repository releases to the high side, see
-[Release Mirror Staging](../../../docs/air-gapped-clouds.md#release-mirror-staging).
+[Release Mirror Staging](../../../docs/plan/air-gapped-clouds.md#release-mirror-staging).
 The repository source alone does not include Store application payloads or their dependencies.
 Use this standalone builder or another approved source to prepare the complete selected artifact,
 including its required frameworks and applicable offline licenses, before staging it.

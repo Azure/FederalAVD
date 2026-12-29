@@ -1,6 +1,7 @@
-[**Home**](../../README.md) | [**Quick Start**](../quick-start.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../features.md) | [**Parameters**](../parameters.md) | [**Compliance**](../compliance.md) | [**BCDR**](../bcdr.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Plan](../README.md) › [Compliance](README.md) › HIPAA Security Rule
+[**Home**](../../../README.md) | [**Quick Start**](../../get-started/README.md) | [**Host Pool Deployment**](../../hostpool-deployment.md) | [**Image Build**](../../image-build.md) | [**Artifacts**](../../artifacts-guide.md) | [**Features**](../../reference/features.md) | [**Parameters**](../../reference/parameters.md) | [**Compliance**](README.md) | [**BCDR**](../bcdr.md)
 
-[Back to Compliance](../compliance.md)
+[Back to Compliance](README.md)
 
 # HIPAA Security Rule
 

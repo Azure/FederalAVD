@@ -1,6 +1,6 @@
 ﻿# M365 Route Table Updater Add-On
 
-> **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../../docs/features.md) | [Quick Start Guide](../../../docs/quick-start.md)
+> **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../../docs/reference/features.md) | [Quick Start Guide](../../../docs/get-started/README.md)
 
 An Azure Automation runbook that keeps Microsoft 365 routes current in an existing Azure route table.
 

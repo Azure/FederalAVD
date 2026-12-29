@@ -1,16 +1,17 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[FederalAVD](../../README.md) › [Docs](../README.md) › [Reference](README.md) › Air-gapped release reference
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Air-gapped release reference
 
 This maintainer reference describes building and publishing prerequisite release assets.
-Operators should follow the [air-gapped deployment guide](air-gapped-clouds.md) for transfer
+Operators should follow the [air-gapped deployment guide](../plan/air-gapped-clouds.md) for transfer
 selection, high-side integrity checks, staging, and deployment.
-Vendor ownership and licensing are described in [Third-party notices](../THIRD-PARTY-NOTICES.md).
+Vendor ownership and licensing are described in [Third-party notices](../../THIRD-PARTY-NOTICES.md).
 An approval checkbox or valid signature does not itself establish redistribution rights.
 
 ## Air-gapped prerequisite release publisher
 
-The manual [Build approved air-gapped artifact bundle workflow](../.github/workflows/release-airgap-artifacts.yml)
+The manual [Build approved air-gapped artifact bundle workflow](../../.github/workflows/release-airgap-artifacts.yml)
 attaches an inventoried transfer package to an existing published FederalAVD release. It does not
 commit vendor binaries or deploy Azure resources.
 
@@ -51,10 +52,10 @@ carried by the corresponding repository revision instead.
    configured asset mirror after publication if used.
 
 This workflow does not run automatically on releases, pushes, or tags. The separate
-[scheduled artifact refresh](artifact-authoring-reference.md#scheduled-artifact-refresh) prepares
+[scheduled artifact refresh](../artifact-authoring-reference.md#scheduled-artifact-refresh) prepares
 dated drafts weekly when payload identity changes, with a monthly checkpoint and protected
 publication approval. To build from the current default branch before a code release, run
-[Prepare offline artifact release](../.github/workflows/refresh-offline-artifacts.yml); it
+[Prepare offline artifact release](../../.github/workflows/refresh-offline-artifacts.yml); it
 requires the `ARTIFACT_REDISTRIBUTION_APPROVAL` Actions variable, creates a dated draft, and
 requires protected-environment approval before publication.
 

@@ -1,10 +1,11 @@
-[Home](../README.md) | [Documentation](README.md) | [Host Pool Deployment](hostpool-deployment.md) | [Troubleshooting](troubleshooting.md)
+[FederalAVD](../../README.md) › [Docs](../README.md) › [Get started](README.md) › Get started with FederalAVD
+[Home](../../README.md) | [Documentation](../README.md) | [Host Pool Deployment](../hostpool-deployment.md) | [Troubleshooting](../troubleshoot/README.md)
 
 # Get started with FederalAVD
 
 Deploy your first Azure Virtual Desktop (AVD) environment without having to understand every FederalAVD component first. **Choose your goal, prepare the essentials, deploy, and validate.**
 
-![Three FederalAVD deployment paths: try FederalAVD, deploy a host pool, and build and customize](images/quick-start-paths.png)
+![Three FederalAVD deployment paths: try FederalAVD, deploy a host pool, and build and customize](../images/quick-start-paths.png)
 
 *Choose the smallest path that meets your goal. Paths B and C both produce a production-ready host pool.*
 
@@ -16,7 +17,7 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 | **Deploy a host pool** | **AVD Host Pool** | Production-ready on your existing network with a marketplace or existing image; optionally create or reuse Key Vault, FSLogix storage, monitoring, and backup inline. |
 | **Build and customize** | **AVD Host Pool** plus selected prerequisites | Custom images, customer-managed keys, shared or standalone FSLogix storage, new networking, Session Host Replacer, and other advanced prerequisites. |
 
-**Using AVD-managed pooled session hosts in Azure Commercial?** Consider the separate **AVD Automated Host Pool** option. It uses preview AVD capabilities and a different VM lifecycle model. Read [Choose a Host Pool Management Approach](hostpool-management.md) before deciding. For Government, Secret, and Top Secret, use the standard-management path where supported.
+**Using AVD-managed pooled session hosts in Azure Commercial?** Consider the separate **AVD Automated Host Pool** option. It uses preview AVD capabilities and a different VM lifecycle model. Read [Choose a Host Pool Management Approach](../hostpool-management.md) before deciding. For Government, Secret, and Top Secret, use the standard-management path where supported.
 
 > **Evaluation is not production.** The Standard PoC uses simplified settings and is intended to be removed after testing. It may be blocked by policy in regulated subscriptions. Do not weaken production policies just to run it.
 
@@ -32,16 +33,16 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 
 ### Host pool (Paths B and C)
 
-- [ ] An approved VNet and session-host subnet, or the [Networking deployment](../deployments/networking/README.md).
+- [ ] An approved VNet and session-host subnet, or the [Networking deployment](../../deployments/networking/README.md).
 - [ ] DNS and identity design that permits AVD, management, and profile-storage traffic.
-- [ ] For the form's default AD DS join: a domain-join account with OU permissions, and VNet DNS that resolves your domain controllers. See [Domain and feature prerequisites](hostpool-deployment.md#domain-and-feature-prerequisites). To avoid a domain, choose Microsoft Entra ID join and add `enablerdsaadauth:i:1` to the form's **Custom RDP properties**; without single sign-on and with the default RDP properties, only Windows clients on devices joined, hybrid joined or registered to the same tenant can connect.
-- [ ] The `EncryptionAtHost` feature is registered on the subscription. The forms turn encryption at host on by default; registration is a one-time step per subscription. See [Encryption at Host Not Enabled](troubleshooting.md#encryption-at-host-not-enabled).
+- [ ] For the form's default AD DS join: a domain-join account with OU permissions, and VNet DNS that resolves your domain controllers. See [Domain and feature prerequisites](../hostpool-deployment.md#domain-and-feature-prerequisites). To avoid a domain, choose Microsoft Entra ID join and add `enablerdsaadauth:i:1` to the form's **Custom RDP properties**; without single sign-on and with the default RDP properties, only Windows clients on devices joined, hybrid joined or registered to the same tenant can connect.
+- [ ] The `EncryptionAtHost` feature is registered on the subscription. The forms turn encryption at host on by default; registration is a one-time step per subscription. See [Encryption at Host Not Enabled](../troubleshoot/README.md#encryption-at-host-not-enabled).
 
 **Also check:** Required resource providers, including `Microsoft.DesktopVirtualization`, are registered; the VM image, quota, and AVD dependencies are available in the target region.
 
-**Also check:** Optional artifact uploads require **Storage Blob Data Contributor** on the artifacts storage account; see [Troubleshooting](troubleshooting.md#storage-blob-data-access-fails-with-403). Disk and FSLogix storage customer-managed keys need no Key Vault data-plane role to deploy; administrators need one afterward to view or manage keys and secrets; see [Key Vault roles](custom-roles.md#key-vault-roles).
+**Also check:** Optional artifact uploads require **Storage Blob Data Contributor** on the artifacts storage account; see [Troubleshooting](../troubleshoot/README.md#storage-blob-data-access-fails-with-403). Disk and FSLogix storage customer-managed keys need no Key Vault data-plane role to deploy; administrators need one afterward to view or manage keys and secrets; see [Key Vault roles](../custom-roles.md#key-vault-roles).
 
-For Azure Secret or Top Secret, start with [Air-Gapped Cloud Considerations](air-gapped-clouds.md) to prepare approved files, endpoints, and deployment tooling.
+For Azure Secret or Top Secret, start with [Air-Gapped Cloud Considerations](../plan/air-gapped-clouds.md) to prepare approved files, endpoints, and deployment tooling.
 
 Publishing the tracked ARM templates does not require Bicep. For Bicep authoring or compilation, see [Install Bicep tools](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install).
 
@@ -50,7 +51,7 @@ Publishing the tracked ARM templates does not require Bicep. For Bicep authoring
 FederalAVD's recommended first-deployment experience uses **Azure Template Specs** with guided Azure portal forms. This helps you select valid inputs without hand-authoring a large parameter file.
 
 1. Clone or download [Azure/FederalAVD](https://github.com/Azure/FederalAVD) and open a PowerShell session at the repository root.
-2. Sign in to the intended cloud and subscription. Use `AzureCloud` for Commercial or `AzureUSGovernment` for Government; for Secret or Top Secret, first follow the [cloud-specific connection instructions](air-gapped-clouds.md#connect-to-the-target-cloud).
+2. Sign in to the intended cloud and subscription. Use `AzureCloud` for Commercial or `AzureUSGovernment` for Government; for Secret or Top Secret, first follow the [cloud-specific connection instructions](../plan/air-gapped-clouds.md#connect-to-the-target-cloud).
 
    ```powershell
    Connect-AzAccount -Environment '<environment-name>'
@@ -75,7 +76,7 @@ FederalAVD's recommended first-deployment experience uses **Azure Template Specs
 
 4. In the target subscription, open **Template Specs**, select the published resource and version, and choose **Deploy**. The labels **AVD Standard PoC**, **AVD Host Pool**, and **AVD Automated Host Pool** are display names. With default naming, their resource names are `ts-avd-hostpool-poc-<location>`, `ts-avd-hostpool-<location>`, and `ts-avd-automated-hostpool-<location>`; the location is normally an abbreviation. The publisher reports the actual names. Custom naming can change them.
 
-**Why publish first?** The Portal form starts from the most secure baseline, shows only the choices that apply, and collects the inputs that baseline needs; direct Bicep deployments use minimal defaults. After submitting a deployment, select **Download template and parameters** and retain the parameters for repeatable future deployments. Store your organization-owned parameters under [`customer/parameters/`](../customer/README.md), not in tracked example folders. For Image Build, remove the generated `timeStamp` parameter before reuse.
+**Why publish first?** The Portal form starts from the most secure baseline, shows only the choices that apply, and collects the inputs that baseline needs; direct Bicep deployments use minimal defaults. After submitting a deployment, select **Download template and parameters** and retain the parameters for repeatable future deployments. Store your organization-owned parameters under [`customer/parameters/`](../../customer/README.md), not in tracked example folders. For Image Build, remove the generated `timeStamp` parameter before reuse.
 
 The publisher defaults to the Host Pool, Custom Image, Image Management, and all cataloged add-ons, not the PoC or other prerequisites. Publishing again normally creates a new major version. Use `Get-Help .\tools\New-TemplateSpecs.ps1 -Full` for the current options.
 
@@ -104,12 +105,12 @@ Use AVD Host Pool when a marketplace image or an existing Compute Gallery image 
 2. Open the published **AVD Host Pool** Template Spec form.
 3. Select your existing networking and image resources.
 4. Choose whether the deployment should create or reuse supported workspace, FSLogix storage, Key Vault, monitoring, and backup resources.
-5. Configure host pool type, session hosts, access, and required security settings. To match a standard (FedRAMP High, IL5, CMMC and so on), see [Compliance: start here](compliance.md#start-here).
+5. Configure host pool type, session hosts, access, and required security settings. To match a standard (FedRAMP High, IL5, CMMC and so on), see [Compliance: start here](../plan/compliance/README.md#start-here).
 6. Review the deployment, create it, and [validate the result](#5-validate-your-deployment).
 
 **You do not need to deploy every standalone component first.** The full host-pool orchestrator can compose supporting shared services. Use standalone deployments when resources must preexist, be shared across consumers, or have independent ownership and lifecycle.
 
-For the detailed parameter walkthrough, see [Host Pool Deployment](hostpool-deployment.md).
+For the detailed parameter walkthrough, see [Host Pool Deployment](../hostpool-deployment.md).
 
 ### Path C — Build and customize
 
@@ -117,12 +118,12 @@ Use this path when you need to build your own image or add advanced options such
 
 | If you need... | Prepare this first |
 | --- | --- |
-| A new approved network | [Networking](../deployments/networking/README.md) |
-| Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../deployments/sharedServices/README.md) |
-| Custom Windows images | [Image Management](../deployments/imageManagement/README.md), then [Image Build](image-build.md) |
+| A new approved network | [Networking](../../deployments/networking/README.md) |
+| Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../../deployments/sharedServices/README.md) |
+| Custom Windows images | [Image Management](../../deployments/imageManagement/README.md), then [Image Build](../image-build.md) |
 | Customer-managed keys for Image Management or the FSLogix Storage add-on | An approved encryption Key Vault (often via Shared Services) **before** either one |
-| Shared or standalone FSLogix storage | [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) |
-| Recurring host replacement for standard pooled hosts | [Session Host Replacer](add-ons/session-host-replacer/README.md), after the host pool and image lifecycle are ready |
+| Shared or standalone FSLogix storage | [FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md) |
+| Recurring host replacement for standard pooled hosts | [Session Host Replacer](../add-ons/session-host-replacer/README.md), after the host pool and image lifecycle are ready |
 
 **Typical examples:**
 
@@ -131,9 +132,9 @@ Use this path when you need to build your own image or add advanced options such
 - **Custom image with CMK:** Approved encryption vault → Image Management → upload artifacts → Image Build → Host Pool.
 - **Shared workspace and profiles:** Shared Services → FSLogix Storage → Host Pool(s).
 
-For a custom image, use the **AVD Image Management** form, then [upload artifacts](update-image-artifacts.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](image-build.md) for the required networking and identity inputs.
+For a custom image, use the **AVD Image Management** form, then [upload artifacts](../update-image-artifacts.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](../image-build.md) for the required networking and identity inputs.
 
-Use the [Design Guide](design.md), [Compliance: start here](compliance.md#start-here), and [Host Pool Management Decision Guide](hostpool-management.md) to confirm production choices.
+Use the [Design Guide](../plan/architecture.md), [Compliance: start here](../plan/compliance/README.md#start-here), and [Host Pool Management Decision Guide](../hostpool-management.md) to confirm production choices.
 
 ## 5. Validate your deployment
 
@@ -147,16 +148,16 @@ A successful Azure deployment status is **not** the same as a working desktop. C
 - [ ] If FSLogix is enabled, the profile attaches and persists as designed after sign-out and sign-in.
 - [ ] Required networking, DNS, security, monitoring, and backup controls are validated for the chosen environment.
 
-If a check fails, use [Troubleshooting](troubleshooting.md). For an evaluation deployment, record what worked and what needs changing before moving to a full host pool.
+If a check fails, use [Troubleshooting](../troubleshoot/README.md). For an evaluation deployment, record what worked and what needs changing before moving to a full host pool.
 
 ## 6. Save your configuration and plan operations
 
 After a successful full deployment:
 
-1. Start with [Run FederalAVD after day 1](operations.md) for the connected-cloud operating routine.
-1. Download and retain the validated deployment parameters in your organization-owned [`customer/`](../customer/README.md) area.
+1. Start with [Run FederalAVD after day 1](../operate/README.md) for the connected-cloud operating routine.
+1. Download and retain the validated deployment parameters in your organization-owned [`customer/`](../../customer/README.md) area.
 1. Record the image version, host pool management model, network and storage dependencies, and owners of recurring operations.
-1. Review [Add-ons](add-ons/README.md), [Monitoring and Alerts](avd-alerts.md), [Business Continuity](bcdr.md), and [Monthly Image Operations](monthly-image-operations.md) only as they become relevant.
+1. Review [Add-ons](../add-ons/README.md), [Monitoring and Alerts](../avd-alerts.md), [Business Continuity](../plan/bcdr.md), and [Monthly Image Operations](../operate/monthly-image-release.md) only as they become relevant.
 1. For custom images, establish a tested image build, pilot validation, rollout, and rollback process before production updates.
 
 ## Common first-deployment mistakes
@@ -165,10 +166,10 @@ After a successful full deployment:
 - **Using the PoC as a production baseline:** Use Path B or Path C for a production-ready host pool; Path A is disposable evaluation.
 - **Missing data-plane roles:** Blob uploads and Key Vault key operations require their own permissions.
 - **Wrong VM region or subnet:** Session-host VM location must align with the selected VNet location.
-- **Assuming all clouds expose identical services:** Check [Cloud Limitations](limitations.md) and [Air-Gapped Clouds](air-gapped-clouds.md).
+- **Assuming all clouds expose identical services:** Check [Cloud Limitations](../plan/limitations.md) and [Air-Gapped Clouds](../plan/air-gapped-clouds.md).
 
-For specific errors and fixes, see [Troubleshooting](troubleshooting.md).
+For specific errors and fixes, see [Troubleshooting](../troubleshoot/README.md).
 
 ---
 
-**Next:** [Host Pool Deployment](hostpool-deployment.md) · [Custom Image Build](image-build.md) · [Complete Documentation](README.md)
+**Next:** [Host Pool Deployment](../hostpool-deployment.md) · [Custom Image Build](../image-build.md) · [Complete Documentation](../README.md)

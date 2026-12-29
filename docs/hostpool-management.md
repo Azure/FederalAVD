@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Standard Host Pool**](hostpool-deployment.md) | [**Automated Host Pool**](../deployments/automatedHostPools/README.md) | [**Session Host Replacer**](add-ons/session-host-replacer/README.md)
+[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Standard Host Pool**](hostpool-deployment.md) | [**Automated Host Pool**](../deployments/automatedHostPools/README.md) | [**Session Host Replacer**](add-ons/session-host-replacer/README.md)
 
 # Choose a Host Pool Management Approach
 
@@ -154,7 +154,7 @@ image does not update existing session hosts by itself.
 For an image-managed production fleet, validate each exact candidate version in a **dedicated pilot
 host pool** with representative configuration, users, and workloads before broad release.
 With Session Host Replacer, a rollout delay alone is not an approval gate. See the
-[Monthly Image Operations operator's guide](monthly-image-operations.md) for the pilot-first
+[Monthly Image Operations operator's guide](operate/monthly-image-release.md) for the pilot-first
 air-gapped release workflow.
 
 ## Capability Comparison

@@ -72,7 +72,7 @@ than adding mandatory Key Vault subnet rules solely because a vault is selected.
 
 ## Deployment networking inputs
 
-The deployment separates Function App access, runtime Storage access, and endpoint placement. The main inputs include `infrastructureNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Use the [configuration reference](reference.md#networking-inputs) for the accepted object shape and the [deployment guide](upgrade.md#upgrading-an-existing-deployment) for renamed parameters and migration steps.
+The deployment separates Function App access, runtime Storage access, and endpoint placement. The main inputs include `infrastructureNetworkingConfig`, `privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Use the [configuration reference](reference.md#networking-inputs) for the accepted object shape and the [upgrade guide](upgrade.md#upgrading-an-existing-deployment) for renamed parameters and migration steps.
 
 A private-endpoint subnet must be eligible for private endpoint placement and must not be the delegated outbound integration subnet. App and Storage endpoint placement can use one shared nondelegated subnet or separate subnets. The Storage service endpoint source list and private endpoint placement are separate choices; selecting one does not implicitly authorize the other.
 
@@ -88,7 +88,7 @@ authorized.
 3. Verify private DNS, public access restrictions, UDRs, NSGs, firewalls/NAT, and service-endpoint rules from each actual source network.
 4. Validate the chosen path in an isolated deployment in every target cloud. A template build or offline check does not prove DNS, route, firewall, identity, or runtime connectivity.
 
-For Azure Government Secret and Top Secret, follow the authorized cloud's internal endpoint and network guidance. This public repository does not infer or publish restricted endpoint values. See [Session Host Replacer in air-gapped clouds](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds).
+For Azure Government Secret and Top Secret, follow the authorized cloud's internal endpoint and network guidance. This public repository does not infer or publish restricted endpoint values. See [Session Host Replacer in air-gapped clouds](../../plan/air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds).
 
 ## Scope
 

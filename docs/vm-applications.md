@@ -57,7 +57,7 @@ update or policy remediation. These operations are asynchronous, so check readin
 users. Keep OS-coupled software and shared host settings in the image or other existing workflows.
 
 See [Choose a Host Pool Management Approach](hostpool-management.md#choose-application-delivery-separately),
-the [end-to-end automation guide](automation-guide.md#optional-step-3a-publish-vm-applications), and
+the [end-to-end automation guide](operate/automation-pipelines.md#optional-step-3a-publish-vm-applications), and
 the [automated host-pool deployment guide](../deployments/automatedHostPools/README.md#publish-and-assign-federalavd-artifacts-as-vm-applications).
 
 This workflow reuses the existing Image Management resources:

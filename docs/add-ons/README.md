@@ -5,7 +5,7 @@
 
 Add-ons extend the core FederalAVD deployment with operational automation, monitoring, and maintenance capabilities. Each add-on is deployed independently; its page identifies any required existing resources or deployment-order dependencies.
 
-For the overall routine, start with [Run FederalAVD after day 1](../operations.md); use this guide to choose individual add-ons.
+For the overall routine, start with [Run FederalAVD after day 1](../operate/README.md); use this guide to choose individual add-ons.
 
 ---
 
@@ -189,6 +189,6 @@ A Hybrid Runbook Worker and Private Link are required only when a runbook must r
 
 These ARM-only runbooks do not need a private path to those resource types. Use a Hybrid Runbook Worker and private connectivity when a runbook must reach private resources, and assess that design against the workload's requirements.
 
-See the individual add-on pages and [compliance.md](../compliance.md) for full control mapping details.
+See the individual add-on pages and [compliance.md](../plan/compliance/README.md) for full control mapping details.
 
-**Next:** [Run FederalAVD after day 1](../operations.md).
+**Next:** [Run FederalAVD after day 1](../operate/README.md).

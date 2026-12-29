@@ -1,4 +1,5 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Solution Limitations
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Solution Limitations
 
@@ -22,8 +23,8 @@ FederalAVD automated host pools use Azure Virtual Desktop Session Host Configura
     outbound access to the service's current session-host agent download endpoint.
 - Preview APIs can change and might not meet an organization's production support requirements.
 
-See [Choose a Host Pool Management Approach](hostpool-management.md) for the full comparison and
-[Automated Host Pool Deployment](../deployments/automatedHostPools/README.md) for prerequisites.
+See [Choose a Host Pool Management Approach](../hostpool-management.md) for the full comparison and
+[Automated Host Pool Deployment](../../deployments/automatedHostPools/README.md) for prerequisites.
 
 ## Identity Solution Limitations
 
@@ -101,7 +102,7 @@ When configuring **Entra Kerberos** as the identity solution, the following limi
 
 ## Related Documentation
 
-- [Quick Start Guide - Security Groups](quick-start.md#2-check-prerequisites)
-- [Quick Start Guide - Domain Services](quick-start.md#2-check-prerequisites)
+- [Quick Start Guide - Security Groups](../get-started/README.md#2-check-prerequisites)
+- [Quick Start Guide - Domain Services](../get-started/README.md#2-check-prerequisites)
 - [Azure Virtual Desktop Identity Options](https://learn.microsoft.com/en-us/azure/virtual-desktop/authentication)
 - [FSLogix Profile Management](https://learn.microsoft.com/en-us/fslogix/overview)

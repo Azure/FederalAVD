@@ -37,7 +37,7 @@ endpoints default to disabled when this public-access mode is selected and
 `storagePrivateEndpoint` is omitted. An explicit `true` still enables private
 endpoints alongside public access and requires `storagePrivateEndpointSubnetResourceId`.
 See the
-[subnet allowlist reference](../../../docs/parameters.md#service-endpoint-subnet-allowlists).
+[subnet allowlist reference](../../../docs/reference/parameters.md#service-endpoint-subnet-allowlists).
 
 Use the Template Spec portal form for the first deployment. Publish the add-on Template Specs with
 [`New-TemplateSpecs.ps1`](../../../tools/New-TemplateSpecs.ps1), then open **Template Specs** in the
@@ -191,7 +191,7 @@ ID list. Keep subnet variables outside nested VNet lambdas: the Portal runtime
 does not resolve the outer `snet` variable there, causing a `startsWith` argument
 type error and preventing input controls from rendering. Offline expression
 tests include this observed lambda-scope limitation; live rendering is still required.
-See the [common Portal connectivity model](../../../docs/parameters.md#secure-first-portal-connectivity).
+See the [common Portal connectivity model](../../../docs/reference/parameters.md#secure-first-portal-connectivity).
 
 Read named API transform outputs such as `.transformed.subnets`, not the bare
 `.transformed` container. The Portal API-control resolver treats that bare name
@@ -452,7 +452,7 @@ deployed Azure Files storage independently of `storagePrivateEndpoint` (default 
 mode without enabling public access; restricted mode denies unmatched traffic even with an empty
 list. Existing `AzureServices` exceptions for backup/monitoring remain configured and can still
 apply when public access is Disabled. NetApp Files and existing Recovery Services vaults are not reconfigured.
-See the [shared access-mode contract](../../../docs/parameters.md#paas-public-network-access).
+See the [shared access-mode contract](../../../docs/reference/parameters.md#paas-public-network-access).
 
 ## NTFS and Entra Kerberos Automation
 
@@ -524,7 +524,7 @@ deployment. Multifactor authentication exclusions remain manual in either mode.
    template deployment, and the deployment
    principal must have `Microsoft.KeyVault/vaults/deploy/action` on the vault. Nested Run Command,
    helper extension, and NetApp AD contracts preserve credentials as secure objects; see
-   [secure deployment credential boundaries](../../../docs/design.md#secure-deployment-credential-boundaries).
+   [secure deployment credential boundaries](../../../docs/plan/architecture.md#secure-deployment-credential-boundaries).
    Previously exposed deployment parameters still require credential rotation and historical-record
    remediation.
 - **Entra Kerberos automation:** The existing application-update identity must already have the
@@ -656,7 +656,7 @@ Shared authentication, sharding, count, groups and index are unchanged.
 Profile account outputs are `profileStorageAccountResourceIds` and the configuration object's
 `localProfileStorageAccountResourceIds` / `remoteProfileStorageAccountResourceIds`. The remote input
 is `remoteProfileStorageAccountResourceIds`; Office arrays remain separate. See
-[contract migration](../../../docs/design.md#consumer-contract-migration-and-consistency) before
+[contract migration](../../../docs/plan/architecture.md#consumer-contract-migration-and-consistency) before
 updating saved files or output-consuming automation.
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,

@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 > **📚 Conceptual Guide:** For how the artifact system works, how artifacts are executed during image builds and session host deployments, and how to create custom artifact packages, see the [Artifacts and Image Management Guide](artifacts-guide.md).
 
@@ -8,7 +8,7 @@
 
 `Update-ImageArtifacts.ps1` stages repository artifacts and customer artifacts, processes the selected download sources, packages folders as ZIP files, and uploads or writes the results locally. Some sources resolve current versions; pinned URLs retain their specified versions until updated. Run the script when changing the artifacts available to image builds or session hosts.
 
-> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start — Build and customize](quick-start.md#path-c--build-and-customize)), then run this script to populate the storage account. Use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir` as needed. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
+> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start — Build and customize](get-started/README.md#path-c--build-and-customize)), then run this script to populate the storage account. Use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir` as needed. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
 
 To publish selected uploaded ZIP files as Azure Compute Gallery VM Applications, continue with the
 [VM Application publishing guide](vm-applications.md). Uploading artifacts alone does not publish
@@ -24,12 +24,12 @@ applications.
     [bundled VC++ and WebRTC snapshots](artifact-authoring-reference.md#bundled-teams-prerequisites) are staged
     automatically from repository artifacts. The native Edge CAB and Office EXE used by full
     optimization profiles are also staged from repository artifacts.
-    The optional [prerequisite release publisher](air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
+    The optional [prerequisite release publisher](reference/air-gapped-release.md#air-gapped-prerequisite-release-publisher)
     supplies complete offline WebView2, VC++, WebRTC, and WinGet packages for a separate approved
     low-to-high transfer. Extract its outer ZIP before staging; this uploader does not unpack it.
-    See [Release Mirror Staging](air-gapped-clouds.md#release-mirror-staging).
+    See [Release Mirror Staging](plan/air-gapped-clouds.md#release-mirror-staging).
 
-- In air-gapped clouds (Secret/Top Secret), the script selects the target-cloud base manifest and downloads from its endpoints when reachable. The standard high-side workflow needs **no customer `downloads.json`**; use `-CustomerDownloadsMode None` to ignore customer download overlays without disabling base downloads or customer artifacts. Pre-stage manual prerequisites and complete selected customer packages under `customer/artifacts/` (or `<CustomerRootPath>\artifacts\`). See [Prepare the Low-to-High Transfer Bundle](air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
+- In air-gapped clouds (Secret/Top Secret), the script selects the target-cloud base manifest and downloads from its endpoints when reachable. The standard high-side workflow needs **no customer `downloads.json`**; use `-CustomerDownloadsMode None` to ignore customer download overlays without disabling base downloads or customer artifacts. Pre-stage manual prerequisites and complete selected customer packages under `customer/artifacts/` (or `<CustomerRootPath>\artifacts\`). See [Prepare the Low-to-High Transfer Bundle](plan/air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
 - `-PackageOnly` output is a **low-side working directory**, not a transfer bundle. Add `-AirGapped` to skip base downloads available in both target clouds. Customer content is unchanged: inspect customer ZIPs for public installers. Do not transfer the entire directory or use `*.zip`; explicitly select approved packages and prerequisites.
 - Use `-DeleteExistingBlobs` for a clean upload when removing old packages.
 - Use `-CustomerRootPath <path>` to point to a folder outside the repo zip (e.g., a persistent share or pipeline workspace). Pre-staged artifact files go in `<CustomerRootPath>\artifacts\`; the downloads parameter file goes in `<CustomerRootPath>\parameters\imageManagement\`.
@@ -170,7 +170,7 @@ and shared dependency deduplication used by storage upload mode. For example, th
 For air-gapped use, add `-AirGapped` and copy only the explicit approved file allowlist into a
 separate transfer bundle. Do not copy the whole output or select every ZIP. Inspect customer
 packages and leave public OneDrive, Teams, and ODT payloads on low. Follow
-[Prepare the Low-to-High Transfer Bundle](air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
+[Prepare the Low-to-High Transfer Bundle](plan/air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
 
 ### High-Side Upload Without a Customer Download Manifest
 
@@ -538,7 +538,7 @@ redistribution rights. Prefer the existing WinGet workflow for supported package
 For air-gapped builds, transfer approved, verified files through the authorized process and place
 them in the appropriate `customer/artifacts/` package before packaging with
 `-SkipDownloadingNewSources`. Do not run this public Store lookup inside the enclave. See the
-[Air-Gapped Cloud Guide](air-gapped-clouds.md).
+[Air-Gapped Cloud Guide](plan/air-gapped-clouds.md).
 
 Protocol reference: [StoreLib's public interface description](https://github.com/StoreDev/StoreLib).
 For the supported download command, see [Microsoft's WinGet documentation](https://learn.microsoft.com/en-us/windows/package-manager/winget/download).
@@ -572,7 +572,7 @@ winget search "<name>" --source msstore
 
 Use `winget show <id>` to confirm the package details before adding to your config.
 
-> **Air-gapped environments:** `WingetId` entries require outbound internet access to winget's CDN or the Microsoft Store. They are not usable in air-gapped clouds. See [Air-Gapped Cloud Guide](air-gapped-clouds.md) for alternatives.
+> **Air-gapped environments:** `WingetId` entries require outbound internet access to winget's CDN or the Microsoft Store. They are not usable in air-gapped clouds. See [Air-Gapped Cloud Guide](plan/air-gapped-clouds.md) for alternatives.
 
 #### 6. Winget - Preserve Layout (UWP / MSIX packages)
 
@@ -698,7 +698,7 @@ Pass this URL as `artifactsContainerUri` in image build deployments.
 
 - Check internet connectivity from the machine running the script
 - Verify URLs in the downloads parameter file are still valid
-- On high, use `-CustomerDownloadsMode None` to keep public customer entries out of the download phase. If base endpoints are unreachable, obtain the required target-cloud files through approved internal distribution before using `-SkipDownloadingNewSources`. Do not replace them with public low-side outputs. See the [Air-Gapped Cloud Guide](air-gapped-clouds.md).
+- On high, use `-CustomerDownloadsMode None` to keep public customer entries out of the download phase. If base endpoints are unreachable, obtain the required target-cloud files through approved internal distribution before using `-SkipDownloadingNewSources`. Do not replace them with public low-side outputs. See the [Air-Gapped Cloud Guide](plan/air-gapped-clouds.md).
 
 ### Parameter file not found
 
@@ -707,8 +707,8 @@ Pass this URL as `artifactsContainerUri` in image build deployments.
 
 ## Related Resources
 
-- [Quick Start Guide](quick-start.md) — End-to-end deployment walkthrough
+- [Quick Start Guide](get-started/README.md) — End-to-end deployment walkthrough
 - [imageManagement README](../deployments/imageManagement/README.md) — Infrastructure deployment reference
 - [Artifacts Guide](artifacts-guide.md) — Creating and managing custom artifact packages
-- [Air-Gapped Cloud Guide](air-gapped-clouds.md) — Secret/Top Secret cloud considerations
-- [Troubleshooting](troubleshooting.md) — Common issues and solutions
+- [Air-Gapped Cloud Guide](plan/air-gapped-clouds.md) — Secret/Top Secret cloud considerations
+- [Troubleshooting](troubleshoot/README.md) — Common issues and solutions

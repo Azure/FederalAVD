@@ -385,6 +385,6 @@ To validate a deployment, see [Validate](validate.md).
 
 - [Overview](README.md)
 - [Lifecycle and coordination](how-it-works.md)
-- [Air-gapped platform prerequisites](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)
+- [Air-gapped platform prerequisites](../../plan/air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)
 
 **Next:** [Operate](operate.md).

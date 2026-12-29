@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 # Artifact authoring and maintenance reference
 
@@ -41,7 +41,7 @@ adopting new binaries on the default branch.
 
 The WebView2 standalone installer remains outside ordinary Git. Transfer it only
 when needed to install or service the actual image's runtime, using the
-[prerequisite transfer publisher](air-gapped-release-reference.md#air-gapped-prerequisite-release-publisher)
+[prerequisite transfer publisher](reference/air-gapped-release.md#air-gapped-prerequisite-release-publisher)
 or an approved source. Git mirroring does not carry GitHub release assets. See the
 [Teams runtime and optional WebRTC contract](../deployments/imageBuild/README.md#requireteamswebrtc).
 
@@ -329,7 +329,7 @@ $work = Join-Path $env:TEMP "FederalAVD-Refresh-$([guid]::NewGuid().ToString('N'
 This output is a working directory, **not an approved transfer bundle**. Select and verify only
 approved packages. Native Edge and Office policy packages are distinct from the Office, OneDrive,
 and Teams application installers that must be obtained from appropriate target-cloud sources.
-Use the [monthly operations runbook](monthly-image-operations.md) for controlled transfer, upload,
+Use the [monthly operations runbook](operate/monthly-image-release.md) for controlled transfer, upload,
 image build, pilot and promotion. Git-only mirrors carry merged snapshot files, not release assets.
 
 On an authorized high-side runner with a managed identity and required storage data-plane RBAC,
