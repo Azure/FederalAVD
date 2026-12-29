@@ -3,7 +3,6 @@
 
 # Automated host pools
 
-
 FSLogix `ShardOSS` requires supported AD-domain-joined session hosts. Current
 `EntraKerberos-Hybrid` describes synchronized users on Entra-only joined hosts; use `ShardPerms`,
 not OSS. Entra Domain Services OSS is eligible in the forms and backend but is untested in a live deployment.
