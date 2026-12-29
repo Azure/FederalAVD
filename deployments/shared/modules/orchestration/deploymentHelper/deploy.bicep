@@ -39,6 +39,8 @@ param identitySolution string
 @description('Required. Selected disk key-management mode used to determine helper permissions for encryption operations.')
 param keyManagementDisks string
 @description('Required. Storage encryption mode; PlatformManaged omits customer-managed key configuration.')
+// Retained for caller compatibility; storage CMK no longer requires helper security permissions.
+#disable-next-line no-unused-params
 param keyManagementStorageAccounts string
 @description('Required. Azure region for the resources deployed by this module.')
 param location string
@@ -148,10 +150,7 @@ var roleAssignmentsManagementConfidentialVMDiskEncryption = confidentialVMOSDisk
     ]
   : []
 
-var roleAssignmentsManagementRBACAdmin = contains(keyManagementDisks, 'CustomManaged') || contains(
-    keyManagementStorageAccounts,
-    'CustomerManaged'
-  ) || !empty(roleAssignmentsManagementConfidentialVMDiskEncryption)
+var roleAssignmentsManagementRBACAdmin = !empty(roleAssignmentsManagementConfidentialVMDiskEncryption)
   ? [
       {
         roleDefinitionId: roleDefinitions.RoleBasedAccessControlAdministrator // (Purpose: remove the security resource group role assignments for the deployment identity. This role assignment must remain last in the list if assignments are made.)

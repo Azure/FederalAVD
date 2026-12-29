@@ -33,6 +33,70 @@ Describe 'Deployment helper OS disk SKU' {
     }
 }
 
+Describe 'Deployment helper security resource group permissions' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
+        $helper = Get-Content -LiteralPath $helperPath -Raw
+    }
+
+    It 'grants security RBAC administration only to clean up confidential disk key permissions' {
+        $helper | Should -Not -Match 'CustomManaged'
+        $helper | Should -Match '(?m)^var roleAssignmentsManagementRBACAdmin = !empty\(roleAssignmentsManagementConfidentialVMDiskEncryption\)\s*$'
+        $helper | Should -Match "(?m)^var roleAssignmentsManagementConfidentialVMDiskEncryption = confidentialVMOSDiskEncryption && keyManagementDisks == 'CustomerManagedHSM'\s*$"
+    }
+
+    It 'embeds the same security RBAC condition in <_>' -ForEach $entryPointPaths {
+        $template = Get-Content -LiteralPath (Join-Path $repoRoot $_) -Raw | ConvertFrom-Json -Depth 100
+        $condition = $template.resources.deploymentHelper.properties.template.variables.roleAssignmentsManagementRBACAdmin
+        $condition | Should -BeExactly "[if(not(empty(variables('roleAssignmentsManagementConfidentialVMDiskEncryption'))), createArray(createObject('roleDefinitionId', variables('roleDefinitions').RoleBasedAccessControlAdministrator, 'depName', 'Security-RBACAdmin', 'resourceGroup', parameters('resourceGroupSecurity'))), createArray())]"
+    }
+
+    It 'evaluates disk, storage, and confidential VM permission combinations' {
+        $definitions = foreach ($name in @('roleAssignmentsManagementConfidentialVMDiskEncryption', 'roleAssignmentsManagementRBACAdmin')) {
+            $match = [regex]::Match($helper, "(?ms)^var $name = .*?(?=^var )")
+            if (-not $match.Success) { throw "Missing $name definition." }
+            $match.Value
+        }
+        $cases = @(
+            @{ Name = 'platform'; Disk = 'PlatformManaged'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-cmk'; Disk = 'CustomerManaged'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-hsm'; Disk = 'CustomerManagedHSM'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-double'; Disk = 'PlatformManagedAndCustomerManaged'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-double-hsm'; Disk = 'PlatformManagedAndCustomerManagedHSM'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'storage-cmk'; Disk = 'PlatformManaged'; Storage = 'CustomerManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'storage-hsm'; Disk = 'PlatformManaged'; Storage = 'CustomerManagedHSM'; Confidential = $false; Expected = 0 }
+            @{ Name = 'combined'; Disk = 'CustomerManaged'; Storage = 'CustomerManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'confidential-other-key'; Disk = 'CustomerManaged'; Storage = 'PlatformManaged'; Confidential = $true; Expected = 0 }
+            @{ Name = 'confidential'; Disk = 'CustomerManagedHSM'; Storage = 'PlatformManaged'; Confidential = $true; Expected = 1 }
+            @{ Name = 'confidential-storage'; Disk = 'CustomerManagedHSM'; Storage = 'CustomerManagedHSM'; Confidential = $true; Expected = 1 }
+        )
+        foreach ($case in $cases) {
+            $directory = Join-Path $TestDrive $case.Name
+            New-Item -ItemType Directory -Path $directory -ErrorAction Stop | Out-Null
+            $path = Join-Path $directory 'permissions.bicep'
+            $confidential = $case.Confidential.ToString().ToLowerInvariant()
+            $fixture = @"
+targetScope = 'local'
+var confidentialVMOSDiskEncryption = $confidential
+var keyManagementDisks = '$($case.Disk)'
+var keyManagementStorageAccounts = '$($case.Storage)'
+var resourceGroupSecurity = 'security'
+var roleDefinitions = { KeyVaultCryptoOfficer: 'crypto', RoleBasedAccessControlAdministrator: 'admin' }
+$($definitions -join "`n")
+output encodedResults string = base64(string({ crypto: roleAssignmentsManagementConfidentialVMDiskEncryption, admin: roleAssignmentsManagementRBACAdmin }))
+"@
+            [IO.File]::WriteAllText($path, $fixture, [Text.Encoding]::ASCII)
+            $result = Invoke-TestNamingVectors -TemplateFile $path
+            @($result.crypto.value).Count | Should -Be $case.Expected -Because $case.Name
+            @($result.admin.value).Count | Should -Be $case.Expected -Because $case.Name
+            if ($case.Expected) {
+                $result.crypto.value[0].roleDefinitionId | Should -Be 'crypto'
+                $result.admin.value[0].roleDefinitionId | Should -Be 'admin'
+            }
+        }
+    }
+}
+
 Describe 'Deployment helper administrator credentials' {
     BeforeAll {
         . (Join-Path $PSScriptRoot 'UiFormTestHelpers.ps1')

@@ -45,6 +45,13 @@ manual administrator credentials or its existing credentials vault; direct deplo
 credentials when those parameters are omitted. See the [FSLogix Storage guidance](../deployments/add-ons/fslogixStorage/README.md#deployment)
 for vault prerequisites and redeployment behavior.
 
+The helper receives security-resource-group RBAC Administrator permissions only when it also
+receives Key Vault Crypto Officer for confidential VM disk encryption; the former lets cleanup
+remove both assignments. Ordinary disk and storage CMK use separate encryption identities and
+do not require these helper permissions. Other helper roles can still apply when resource groups
+overlap. Earlier deployments may have left helper role assignments behind; inspect and remove
+unneeded assignments through the approved operator process.
+
 ## Existing and newly created Key Vaults
 
 The standard host-pool entry declares one conditional existing credentials vault for secure
