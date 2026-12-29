@@ -10,8 +10,6 @@ Many federal networks send all traffic on-premises with a default route (forced 
 
 _Attach the managed route table to the host pool subnet (A) or to the Azure Firewall subnet (B)._
 
-The runbook preserves other routes, except a legacy non-M365 route whose CIDR conflicts with a desired M365 range.
-
 ## Choose where to attach it
 
 | | A. Host pool subnet | B. Azure Firewall subnet |
@@ -24,7 +22,7 @@ The runbook preserves other routes, except a legacy non-M365 route whose CIDR co
 
 ### Pattern A: host pool subnet
 
-Use one route table per host pool subnet, or share one route table across several subnets. The table keeps your own routes, such as `0.0.0.0/0` to the firewall or gateway; the runbook adds only `M365-*` routes. A legacy non-M365 route is removed if its CIDR conflicts with a desired M365 route.
+Use one route table per host pool subnet, or share one route table across several subnets. The table keeps your own routes, such as `0.0.0.0/0` to the firewall or gateway; the runbook adds only `M365-*` routes.
 
 ### Pattern B: Azure Firewall subnet
 
@@ -46,7 +44,7 @@ The runbook adds every Microsoft 365 endpoint range that has IP addresses, acros
 
 - Azure limits the number of routes per route table. The runbook does not check this limit; see [Azure networking limits](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-subscription-service-limits#networking-limits).
 - Treat the `M365-*` route-name prefixes as reserved for this runbook.
-- The runbook normally preserves non-M365 routes. It removes a legacy non-M365 route when its CIDR matches a desired M365 route, because Azure rejects duplicate prefixes.
+- The runbook leaves your other routes alone, with one exception: if you already have a route for exactly the same address range as a Microsoft 365 route, the runbook replaces it, because Azure doesn't allow two routes with the same prefix.
 - Routes change when Microsoft publishes a new endpoint version. Before go-live, inspect a session host NIC's effective routes and confirm the M365 prefixes use next hop **Internet**.
 
 ## How it works
@@ -55,7 +53,7 @@ The runbook adds every Microsoft 365 endpoint range that has IP addresses, acros
 2. The runbook checks the selected Microsoft 365 endpoint version against its per-instance route-table tag. If the version is unchanged, it exits.
 3. It downloads the selected endpoint list from Microsoft's IP/URL web service.
 4. It builds routes from endpoint entries with IP addresses and skips duplicate CIDRs.
-5. It replaces that instance's managed routes in one route-table update, while preserving other routes except conflicting legacy CIDRs.
+5. It replaces that instance's Microsoft 365 routes in one route-table update. Your other routes stay (see Plan for).
 6. It stores the endpoint version in a per-instance tag.
 
 ## Security defaults
@@ -66,4 +64,4 @@ The runbook adds every Microsoft 365 endpoint range that has IP addresses, acros
 
 ## Deploy the add-on
 
-See the [M365 Route Table Updater deployment reference](../deployments/add-ons/updateRouteTableWithM365Routes/README.md).
+For deployment, parameters, redeployment, and troubleshooting, see [Keep Microsoft 365 off the forced tunnel](../deployments/add-ons/updateRouteTableWithM365Routes/README.md).

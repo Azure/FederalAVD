@@ -2,7 +2,7 @@
 
 > **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../../docs/features.md) | [Quick Start Guide](../../../docs/quick-start.md)
 
-An Azure Automation runbook that keeps selected Microsoft 365 routes current in an existing Azure route table.
+An Azure Automation runbook that keeps Microsoft 365 routes current in an existing Azure route table.
 
 For usage and placement, see [Keep Microsoft 365 off the forced tunnel](../../../docs/m365-route-table-updater.md).
 
@@ -30,7 +30,7 @@ Attach the table to a host pool subnet for direct egress, or to `AzureFirewallSu
 
 _Attach the managed route table to the host pool subnet (A) or to the Azure Firewall subnet (B)._
 
-The runbook preserves other routes, except a legacy non-M365 route whose CIDR conflicts with a desired M365 range.
+Your other routes stay, except one with exactly the same prefix as a Microsoft 365 route; see [Plan for](../../../docs/m365-route-table-updater.md#plan-for).
 
 ---
 
@@ -172,7 +172,7 @@ Role Assignment
 └── Automation Account MI → Network Contributor → Route Table Resource Group
 
 Route Table (existing, managed by this add-on)
-+-- Routes: M365-* (added/removed by runbook; conflicting legacy CIDRs are also removed)
+└── Routes: M365-* (added and removed by the runbook; a route with the same prefix is replaced)
 ```
 
 **Security defaults:**
@@ -188,7 +188,7 @@ Route Table (existing, managed by this add-on)
 
 ### Route table PUT fails with a route-count error
 
-Azure limits the number of routes in a route table. The runbook does not check the limit before the PUT. See [Azure networking limits](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-subscription-service-limits#networking-limits); use a dedicated route table or contact the maintainer.
+Azure limits the number of routes in a route table. The runbook does not check the limit before the PUT. See [Azure networking limits](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-subscription-service-limits#networking-limits); use a dedicated route table or [open an issue](https://github.com/Azure/FederalAVD/issues).
 
 ### Deployment fails with "A jobSchedule with same id already exists"
 
