@@ -348,7 +348,7 @@ The quota also applies to NetApp volumes; Office inherits it unless separately o
 
 - **Type:** String
 - **Optional**
-- **Description:** OU path used when joining FSLogix storage resources to AD DS.
+- **Description:** OU path used when joining FSLogix storage resources to AD DS. When empty, the session-host OU path is used.
 
 #### `netAppVolumesSubnetResourceId`
 
@@ -576,29 +576,29 @@ details and migration examples are in the [parameter guide](../../docs/reference
 | `artifactsUserAssignedIdentityResourceId` | Optional.<br>The Resource Id of the managed identity with Storage Blob Data Reader Access to the artifacts container if using Azure Blob Storage.<br>Required when accessing artifacts from the storage account when they do not enable anonymous access. |
 | `availability` | Optional. Set the desired availability / SLA with a pooled host pool.  The best practice is to deploy to availability Zones for resilency. Not used when either "dedicatedHostResourceId" or "dedicatedHostGroupResourceId" is specified. |
 | `avdObjectId` | Optional. AVD enterprise application's object ID, used for subscription role assignments when start VM on connect or scaling is selected. |
-| `avdPrivateLinkPrivateRoutes` | Derived: Uses `FeedAndHostPool` without an existing feed workspace; otherwise uses `HostPool`. <!-- deployments/hostpools/hostpool.bicep:789 --> Determines if Azure Private Link with Azure Virtual Desktop is enabled. Selecting "None" disables AVD Private Link deployment. Selecting one of the other options enables deployment of the required endpoints. |
+| `avdPrivateLinkPrivateRoutes` | Derived: Uses `FeedAndHostPool` without an existing feed workspace; otherwise uses `HostPool`. <!-- deployments/hostpools/hostpool.bicep:789 --> Determines if Azure Private Link with Azure Virtual Desktop is enabled. Selecting "None" disables AVD Private Link deployment. Selecting one of the other options enables deployment of the required endpoints. `All` covers initial feed discovery, feed download and remote sessions. |
 | `azureMonitorPrivateLinkScopeResourceId` | Optional. The resource Id of the Azure Monitor Private Link Scope to which monitoring resources should be linked. There should only be one Azure Monitor Private Link Scope per network that shares the same DNS. |
 | `backupPrivateDnsZoneIntegration` | Optional. Integrate Backup private DNS zones. False requires externally managed DNS; private endpoints remain enabled. |
 | `confidentialVMOrchestratorObjectId` | Conditional. Existing Confidential VM Orchestrator service principal object ID. Required when confidentialVMOSDiskEncryption is true; provision it before deployment. |
 | `confidentialVMOSDiskEncryption` | Optional. Confidential disk encryption is an additional layer of encryption which binds the disk encryption keys to the virtual machine TPM and makes the disk content accessible only to the VM. |
 | `controlPlaneSubscriptionId` | Optional. The subscription Id where the AVD Control Plane resources are deployed. If not provided, the deployment subscription will be used. |
-| `customImageResourceId` | Conditional. Compute Gallery image definition ID (uses its latest version) or image version ID (pins that version). Do not set this value if using a marketplace image. |
+| `customImageResourceId` | Conditional. Compute Gallery image definition ID (uses its latest version) or image version ID (pins that version). Do not set this value if using a marketplace image. Marketplace image inputs are ignored when this value is set. |
 | `dedicatedHostGroupResourceId` | Optional. The resource Id of the Dedicated Host Group on to which the Virtual Machines are to be deployed. The Dedicated Host Group must support Automatic Host Assignment for this value to be used. |
 | `deployPrivateEndpoints` | Optional. Deploy private endpoints for newly created PaaS resources. Independent of AVD Private Link. The Portal Private scenario enables this and disables public access. |
 | `diskSizeGB` | Optional. Default `0`. A value of `0` uses the image size. |
 | `diskSku` | Optional. The storage SKU for the AVD session host disks.  Production deployments should use Premium_LRS. |
 | `domainJoinDeploymentVirtualMachine` | Optional. Domain join an otherwise-required deployment VM using the session-host domain, OU, and credentials. Requires AD DS or Entra Domain Services. Azure NetApp Files retains its automatic domain join. |
 | `enableIPv6` | Optional. Enable IPv6 NIC configuration and configure Windows to prefer IPv4 while retaining IPv6. The Windows preference requires a restart; initialization does not restart the VM. Requires explicit IPv6 routing for outbound IPv6 traffic. When false, Windows protocol preferences are unchanged. See [initialization behavior](../shared/scripts/README.md#initialize-sessionhostps1). |
-| `existingFeedWorkspaceResourceId` | Optional. The resource Id of an existing AVD workspace to which the desktop application group will be registered. |
-| `existingGlobalFeedResourceId` | Optional. The resource Id of the existing global feed workspace. If provided, then the global feed will not be deployed regardless of other AVD Private Link settings. |
+| `existingFeedWorkspaceResourceId` | Optional. The resource Id of an existing AVD workspace to which the desktop application group will be registered. When empty, a workspace is created. |
+| `existingGlobalFeedResourceId` | Optional. The resource Id of the existing global feed workspace. If provided, then the global feed will not be deployed regardless of other AVD Private Link settings. No new global-feed workspace or private endpoint is created when it is supplied. |
 | `existingSharedActiveDirectoryConnection` | Optional. Indicates whether or not there is an existing Active Directory Connection with Azure NetApp Volume. |
 | `existingSessionHostLoginRoleId` | Conditional. Existing custom role definition GUID or resource ID; required when `sessionHostLoginRole` is `ExistingCustomRole` for Entra-joined hosts. |
 | `fslogixAdminGroups` | Optional. FSLogix share administrator groups as objects with id and name; these groups receive full control. |
 | `fslogixAppUpdateUserAssignedIdentityResourceId` | Optional.<br>The identity updates Entra Kerberos storage application manifests and grants delegated consent. It is not the identity that grants file-share RBAC; cloud-only group SID support is relevant only to the storage application manifest. |
-| `fslogixExistingLocalNetAppVolumeResourceIds` | Optional. Existing local (in the same region as the session host VMs) NetApp Files Volume Resource Ids.<br>If Office Containers are used, then list the FSLogix Profile Container Volume first and the Office Container Volume second. |
+| `fslogixExistingLocalNetAppVolumeResourceIds` | Optional. Existing local (in the same region as the session host VMs) NetApp Files Volume Resource Ids.<br>If Office Containers are used, then list the FSLogix Profile Container Volume first and the Office Container Volume second. When configuring existing storage without deploying it, provide one Profile volume ID or Profile followed by Office. |
 | `fslogixExistingLocalOfficeStorageAccountResourceIds` | Conditional. Existing local Office Azure Files account IDs, paired with local Profile IDs in the same shard order. Required for existing Azure Files with Office containers; must not overlap Profile accounts. |
 | `fslogixExistingLocalProfileStorageAccountResourceIds` | Optional. Existing local (in the same region as the session host VMs) FSLogix Storage Account Resource Ids.<br>Only used when fslogixConfigureSessionHosts = true and deployFSLogixStorage = false.<br>If "identitySolution" is set to "EntraId" then only the first storage account listed will be used. |
-| `fslogixExistingRemoteNetAppVolumeResourceIds` | Optional. Existing remote (not in the same region as the session host VMs) NetApp Files Volume Resource Ids.<br>If Office Containers are used, then list the FSLogix Profile Container Volume first and the Office Container Volume second. |
+| `fslogixExistingRemoteNetAppVolumeResourceIds` | Optional. Existing remote (not in the same region as the session host VMs) NetApp Files Volume Resource Ids.<br>If Office Containers are used, then list the FSLogix Profile Container Volume first and the Office Container Volume second. Optional. When supplied, provide one volume per FSLogix share, Profile first and Office second. |
 | `fslogixExistingRemoteOfficeStorageAccountResourceIds` | Conditional. Existing remote Office Azure Files account IDs, paired with remote Profile IDs in the same shard order. Required whenever remote Profile accounts and Office containers are used. |
 | `fslogixExistingRemoteProfileStorageAccountResourceIds` | Optional. Existing remote (not in the same region as the session host VMs) FSLogix Storage Account Resource Ids.<br>Only used when fslogixConfigureSessionHosts = true.<br>This list will be added to any storage accounts created when setting "fslogixStorageService" to any of the AzureFiles options. <br>If "identitySolution" is set to "EntraId" then only the first storage account listed will be used. |
 | `fslogixOfficeProvisionedThroughputMiBps` | Optional. Office provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Office quota. |
@@ -608,7 +608,7 @@ details and migration examples are in the [parameter guide](../../docs/reference
 | `fslogixShardOptions` | Optional. `None` creates one account; `ShardOSS` requires an eligible domain-backed host and live-validated Entra Domain Services behavior; `ShardPerms` uses configured group/principal share permissions and is rejected with Cloud Cache. |
 | `fslogixSizeInMBs` | Optional. The size of the FSLogix containers in MB. This value is used to set the SizeInMBs registry key on the session hosts. |
 | `fslogixSoftDeleteRetentionDays` | Optional. Number of days to retain deleted FSLogix file shares (1–365). Applies to share-level soft delete — protects against accidental share deletion. |
-| `fslogixUserGroups` | Optional.<br>An array of objects, defining the user groups that are assigned permissions to each share.<br>Each object must contain the following properties from the Entra Id group:<br>  id: Id<br>  name: DisplayName |
+| `fslogixUserGroups` | Optional.<br>An array of objects, defining the user groups that are assigned permissions to each share.<br>Each object must contain the following properties from the Entra Id group:<br>  id: Id<br>  name: DisplayName<br>For Azure Files with `ShardOSS`, one storage account is created per group. |
 | `hostPoolPublicNetworkAccess` | Derived: Uses `Enabled` without AVD private routes; otherwise uses `EnabledForClientsOnly`. <!-- deployments/hostpools/hostpool.bicep:804 --> Host-pool public access mode, applied when AVD Private Link routes are selected. Values distinguish full public, private-only, and client-only public access. |
 | `hostPoolRDPProperties` | Optional. Input RDP properties to add or remove RDP functionality on the AVD host pool.<br>Settings reference: <https://learn.microsoft.com/windows-server/remote/remote-desktop-services/clients/rdp-files> |
 | `hostPoolResourcesPrivateEndpointSubnetResourceId` | Conditional. Subnet for newly created Storage and Disk Access private endpoints. The Portal uses the common PaaS subnet. |
@@ -654,9 +654,9 @@ details and migration examples are in the [parameter guide](../../docs/reference
 | `memoryGB` | `int` | `0` | — | The amount of memory in GB for the AVD session hosts. |
 | `enableAcceleratedNetworking` | `bool` | `true` | — | Determines whether or not to enable accelerated networking for the session host VMs. |
 | `hibernationEnabled` | `bool` | `false` | — | Determines whether or not to enable hibernation for the session host VMs. |
-| `imageOffer` | `string` | `office-365` | — | Offer for the virtual machine image |
-| `imagePublisher` | `string` | `MicrosoftWindowsDesktop` | — | Publisher for the virtual machine image |
-| `imageSku` | `string` | `win11-25h2-avd-m365` | — | SKU for the virtual machine image |
+| `imageOffer` | `string` | `office-365` | — | Offer for the virtual machine image. Ignored when `customImageResourceId` is set. |
+| `imagePublisher` | `string` | `MicrosoftWindowsDesktop` | — | Publisher for the virtual machine image. Ignored when `customImageResourceId` is set. |
+| `imageSku` | `string` | `win11-25h2-avd-m365` | — | SKU for the virtual machine image. Ignored when `customImageResourceId` is set. |
 | `deploymentVmSize` | `string` | `Standard_B2s` | — | The vm size of the management VM. |
 
 ### Security and encryption
