@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons.md) | [**Host Pool Management**](hostpool-management.md) | [**Automation**](automation-guide.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons/README.md) | [**Host Pool Management**](hostpool-management.md) | [**Automation**](automation-guide.md)
 
 # Session Host Replacer Add-On
 

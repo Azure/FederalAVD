@@ -6,7 +6,7 @@
 
 It deploys AVD with secure defaults and maps its settings to common federal and regulated-industry standards, so you start closer to an ATO.
 
-**[Get Started](docs/quick-start.md)** | **[Documentation](docs/README.md)**
+**[Get Started](docs/quick-start.md)** | **[Documentation](docs/README.md)** | **[Add-ons](docs/add-ons/README.md)**
 
 ## What you get
 

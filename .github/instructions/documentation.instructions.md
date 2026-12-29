@@ -1,17 +1,58 @@
 ---
+description: "Use when creating, moving, reviewing, or maintaining FederalAVD documentation."
 applyTo: "**/*.md"
 ---
 
 # Documentation guidance
 
-## Audience and structure
+## Documentation homes
 
-- Write for a first-time user. Lead with what to do, then why.
-- Structure task guides as: Before you start -> Deploy with the portal form -> Common choices -> After deployment -> Redeploy with PowerShell/CLI -> Advanced -> Troubleshooting. Keep Troubleshooting short and link to `docs/troubleshooting.md`.
-- Recommend Template Spec portal forms for first deployments; use exported parameter files for repeat deployments.
-- Link to existing guidance instead of repeating it. Prerequisites belong in [Quick Start](../../docs/quick-start.md#2-check-prerequisites).
-- Name deployment paths exactly: Path A — Try FederalAVD (AVD Standard PoC, disposable); Path B — Deploy a host pool (production-ready); Path C — Build and customize (Path B plus prerequisites built first). Never describe Path B as non-production.
-- Move reference detail to Advanced, but never delete accurate reference tables, parameter tables, or outputs without placing them elsewhere.
+- The root [README](../../README.md) is the front door, about 150 lines.
+- The [documentation library](../../docs/README.md) lives under `docs/`:
+  `get-started`, `plan`, `solutions`, `add-ons`, `operate`, `troubleshoot`,
+  `reference`, and `images`. Create a folder when its first real page is ready.
+- A `README.md` next to deployment code is a cover page, at most 80 lines.
+  Link to the library instead of duplicating detailed guidance.
+- Maintainer pages remain next to code, including `scripts/`, `shared/modules/`,
+  and policy `AUTHORING.md`. Start them with a **For maintainers** line linking
+  to the relevant component page. Artifact READMEs remain under
+  `customer-examples/artifacts/<name>/`.
+
+## Page sets and navigation
+
+- Use this component page order: `README.md` (overview), `plan.md`, `deploy.md`,
+  `operate.md`, `monitor.md`, `troubleshoot.md`, `reference.md`, and optional
+  `how-it-works.md`. Small components can use a single `README.md` with these
+  headings in the same order. Do not create empty placeholder pages.
+- Start every library page with a breadcrumb line followed by a page-set bar.
+  Bold the current page; link only to pages that exist. For example:
+
+  ```markdown
+  [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Replacer
+  **Overview** · [Plan](plan.md) · [Deploy](deploy.md)
+  ```
+
+- End every page with one **Next:** link. Use relative links and plain
+  GitHub-flavored Markdown that renders in GitHub and GitLab without a site
+  generator. Do not use MkDocs-only syntax. Store pictures under `docs/images/`.
+- When moving a page, leave no stub. In the same change, rewrite every reference
+  throughout the repository, including Markdown, portal form URLs, Bicep, ARM,
+  PowerShell, instructions, and tests. List every old and new path in the PR.
+  Use `tools/Move-DocPage.ps1` and validate links and anchors.
+- Image Validation and FSLogix Profile Management belong to Jason Masten. Their
+  documentation may move in its own PR; do not change code, forms, templates,
+  or scripts in those directories.
+
+## Writing
+
+- Write plain language for a first-time user; lead with what to do, then why.
+- Recommend Template Spec portal forms for first deployments and exported
+  parameter files for repeats. Link to existing prerequisites instead of
+  repeating them.
+- Name deployment paths exactly: Path A — Try FederalAVD (AVD Standard PoC,
+  disposable); Path B — Deploy a host pool (production-ready); Path C — Build
+  and customize (Path B plus prerequisites built first).
+- Never delete accurate reference details without placing them elsewhere.
 
 ## Accuracy
 
@@ -24,6 +65,8 @@ applyTo: "**/*.md"
 - Never show literal passwords or secrets. Use `Read-Host -AsSecureString` or Key Vault references.
 - Do not publish restricted Secret/Top Secret endpoints, environment names, DNS zone values, or locations. Links to access-controlled Microsoft documentation are allowed when labeled as requiring authorized access.
 - Do not claim compliance is achieved by deploying a template.
+- State "untested in a live deployment" wherever applicable; offline checks do
+  not establish deployment success.
 - Report internal code defects through GitHub issues, not user-facing documentation.
 
 ## Formatting
@@ -31,12 +74,14 @@ applyTo: "**/*.md"
 - Use sentence case for new or edited headings. Do not rename existing headings solely for case; that can break inbound links.
 - Link to generated heading anchors. Do not add `<a id>` compatibility markers or `{#custom-id}` syntax. When renaming a heading, update every repository link to it.
 - Leave a blank line before and after headings, lists, tables, and code blocks.
-- Start every page under `docs/` with the standard navigation bar.
 - Prefer tables for comparisons and parameter lists. Avoid emoji in headings.
 - Store images under `docs/images/`, use descriptive alt text, and keep graphic labels consistent with the headings they represent.
 
 ## Validation before finishing
 
-- Run markdownlint and a local link/anchor check on changed files. Parse any changed JSON and PowerShell examples.
+- Run `./tools/Invoke-DocsChecks.ps1` only. Never run the full Pester suite for a
+  docs PR.
+- If it reports `NOT A DOCS-ONLY CHANGE`, stop and report it; that change belongs
+  in a separate code PR.
 - Report what changed, contradictions found in code, and anything not verified.
 - Do not commit, push, merge, or open a pull request unless explicitly asked.

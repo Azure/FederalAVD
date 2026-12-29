@@ -1,3 +1,5 @@
+**For maintainers:** See the [architecture and design guide](../../docs/design.md).
+
 # Shared Deployment Assets
 
 This directory contains implementation assets consumed by multiple deployment solutions.
