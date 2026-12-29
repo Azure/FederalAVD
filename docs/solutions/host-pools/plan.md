@@ -51,8 +51,6 @@ available only in the standard solution, also bypass these checks.
 This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
 deployments must verify availability separately.
 
-See also: [Automated host-pool SKU availability](../../../deployments/automatedHostPools/README.md#fslogix-sku-availability-in-the-portal).
-
 ## Explicit deployment locations
 
 `controlPlaneLocation` defaults to the subscription deployment location; `virtualMachinesLocation`
