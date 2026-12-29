@@ -249,21 +249,10 @@ upgrading does not extend an in-flight authorization or reset an operation.
 
 ## Quick Deployment Steps
 
-Template Specs store an ARM template in Azure and use Azure RBAC to share it without SAS tokens
-or write access to the source. The SHR Template Spec includes a guided Portal form. Publishing the
-spec makes it available for deployment; publishing does not deploy SHR.
-
-From the repository root, publish the add-on Template Spec with the core solution specs disabled:
-
-```powershell
-.\tools\New-TemplateSpecs.ps1 `
-  -ResourceGroupName '<template-spec-resource-group>' `
-  -Location '<template-spec-location>' `
-  -createCustomImage $false `
-  -createImageManagement $false `
-  -createHostPool $false `
-  -CreateAddOns $true
-```
+The SHR Template Spec includes a guided Portal form. Publishing makes it available but does not
+deploy SHR; use the [first-deployment command](#first-deployment-template-spec-form) above.
+Template Specs use Azure RBAC to share templates without source write access or SAS tokens.
+See the [Microsoft Template Spec reference](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs).
 
 Use the complete SHR Bicep or published Template Spec release. A single-file Portal editor upload
 cannot safely upgrade the function bindings, shared code and settings together. For a first

@@ -445,8 +445,8 @@ Sampling, ingestion delay and network/private-link failures can still leave gaps
 outcomes, cycle observation age and inventory age after a runtime/workbook upgrade in the target
 cloud. Old logs are not backfilled into the structured schema.
 
-References: [PowerShell logging in Azure Functions](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-powershell#logging),
-[Functions monitoring configuration](https://learn.microsoft.com/en-us/azure/azure-functions/configure-monitoring#configure-log-levels).
+References: [PowerShell logging in Azure Functions](https://learn.microsoft.com/azure/azure-functions/functions-reference-powershell#logging),
+[Functions monitoring configuration](https://learn.microsoft.com/azure/azure-functions/configure-monitoring#configure-log-levels).
 ## Session Host Replacer - Suggested Alerts
 
 The workbook helps an operator investigate replacement activity. Alerts should tell that
@@ -771,6 +771,6 @@ the new runtime deployment-failure events; the main deployment/UI still does not
 - [SHR design and monitoring overview](README.md#what-operators-see)
 - [Logging and correlation](monitor.md)
 - [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle)
-- [Create Azure Monitor log search alert rules](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-create-log-alert-rule)
+- [Create Azure Monitor log search alert rules](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-create-log-alert-rule)
 
 **Next:** [Documentation library](../../README.md).

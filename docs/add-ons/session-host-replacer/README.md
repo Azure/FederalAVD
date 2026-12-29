@@ -54,7 +54,7 @@ new hosts receive its apps when created, once the policy is effective. SHR start
 an eligible image update or an operator-authorized manual operation, not an app change.
 
 **Troubleshooting a rollout?** Use the
-[SHR Operator Quick Guide](operate.md)
+[troubleshooting guide](troubleshoot.md)
 for common blockers, safe recovery commands and verification steps.
 
 ## Choose the Capacity Trade-Off

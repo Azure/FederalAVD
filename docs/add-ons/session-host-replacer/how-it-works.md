@@ -13,7 +13,7 @@ A SideBySide operation can contain multiple scheduled
 deployment batches while previously selected old hosts continue draining.
 
 > **Canonical lifecycle reference:** This document owns the detailed replacement, readiness,
-> scaling-phase, and recovery behavior. The [add-on README](README.md) owns deployment,
+> scaling-phase, and recovery behavior. Use the page-set links above for deployment,
 > configuration, monitoring, and troubleshooting guidance.
 
 ## Two-Timer Execution
