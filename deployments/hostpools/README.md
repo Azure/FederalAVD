@@ -178,8 +178,8 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
 - **Description:** Availability zones for VMs
 - **Example:** `["1", "2", "3"]`
 
-
 Used when `availability` is `AvailabilityZones`.
+
 #### `virtualMachineSubnetResourceId`
 
 - **Type:** String
@@ -336,8 +336,8 @@ co-located Office share cannot be reused by passing its Profile account ID.
 - **Default:** `100`
 - **Description:** Azure Files share quota in GB
 
-
 The quota also applies to NetApp volumes; Office inherits it unless separately overridden for Azure Files.
+
 #### `fslogixStorageIndex`
 
 - **Type:** Integer
@@ -356,8 +356,8 @@ The quota also applies to NetApp volumes; Office inherits it unless separately o
 - **Optional**
 - **Description:** Subnet resource ID delegated to `Microsoft.NetApp/volumes`.
 
-
 Required when the selected storage backend is Azure NetApp Files.
+
 ### Monitoring
 
 #### `enableMonitoring`
@@ -530,16 +530,16 @@ See [networking and migration](../../docs/reference/parameters.md#standard-host-
 - **Default:** `true`
 - **Description:** Enable encryption at host for session host VMs.
 
-
 This covers host caches and temporary or ephemeral disks with the applicable keys.
+
 #### `keyManagementDisks`
 
 - **Type:** String
 - **Default:** `PlatformManaged`
 - **Description:** Session host disk key-management mode.
 
-
 Double encryption is not supported for Confidential VMs.
+
 #### `securityType`
 
 - **Type:** String
@@ -547,8 +547,8 @@ Double encryption is not supported for Confidential VMs.
 - **Default:** `TrustedLaunch`
 - **Description:** VM security configuration
 
-
 Trusted Launch and Confidential VM support varies by region.
+
 #### `existingEncryptionKeyVaultResourceId`
 
 - **Type:** String
