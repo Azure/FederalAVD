@@ -7,7 +7,7 @@ Use these pages to look up contracts, settings, and supporting details.
 
 - [Parameters](parameters.md): deployment inputs, outputs, and dependencies.
 - [Naming convention](../naming-convention.md): resource names and overrides.
-- [Custom roles](../custom-roles.md): operator permissions.
+- [Custom roles](custom-roles.md): operator permissions.
 - [Graph permissions](graph-permissions.md): managed identity permissions.
 - [Artifact authoring](../artifact-authoring-reference.md): package and script contracts.
 - [VDI optimization](../vdi-optimization.md): profiles and settings.

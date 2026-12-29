@@ -57,7 +57,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 
 - [Reference hub](reference/README.md): find parameters, naming, permissions, and other details.
 - [Parameters](reference/parameters.md): look up deployment inputs and outputs.
-- [Custom roles](custom-roles.md): review operator permissions.
+- [Custom roles](reference/custom-roles.md): review operator permissions.
 - [Air-gapped cloud guidance](plan/air-gapped-clouds.md): plan restricted-cloud deployments.
 - [Naming convention](naming-convention.md): review resource names and overrides.
 - [Graph permissions](reference/graph-permissions.md): configure managed identity permissions.

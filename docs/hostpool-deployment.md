@@ -401,10 +401,10 @@ For confidential VM disk CMK with `CustomerManagedHSM`, the
 deployment VM's user-assigned identity receives Crypto Officer; the deployer needs permission to
 assign that role.
 
-For administrator roles, vault connectivity, and key rotation, see [Key Vault roles](custom-roles.md#key-vault-roles).
+For administrator roles, vault connectivity, and key rotation, see [Key Vault roles](reference/custom-roles.md#key-vault-roles).
 
 See [CMK troubleshooting](troubleshoot/README.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
-and [custom roles](custom-roles.md).
+and [custom roles](reference/custom-roles.md).
 
 ### Backup verification
 

@@ -135,7 +135,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 ### Notes
 
-- For Key Vault deployment and administrator access, see [Key Vault roles](../custom-roles.md#key-vault-roles).
+- For Key Vault deployment and administrator access, see [Key Vault roles](../reference/custom-roles.md#key-vault-roles).
 - Key Vaults, the AVD workspace and feed/global networking, monitoring resources, and the FSLogix
   Recovery Services vault and policy are owned by Shared Services so they can be shared across multiple host
   pools and storage deployments.
