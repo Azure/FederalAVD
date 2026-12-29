@@ -58,7 +58,7 @@ users. Keep OS-coupled software and shared host settings in the image or other e
 
 See [Choose a Host Pool Management Approach](plan/host-pool-types.md#choose-application-delivery-separately),
 the [end-to-end automation guide](operate/automation-pipelines.md#optional-step-3a-publish-vm-applications), and
-the [automated host-pool deployment guide](../deployments/automatedHostPools/README.md#publish-and-assign-federalavd-artifacts-as-vm-applications).
+the [automated host-pool deployment guide](solutions/automated-host-pools/operate.md#publish-and-assign-federalavd-artifacts-as-vm-applications).
 
 This workflow reuses the existing Image Management resources:
 

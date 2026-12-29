@@ -4,7 +4,7 @@
 # Host Pool Deployment Guide
 
 Use this guide to deploy a **standard-management** Azure Virtual Desktop (AVD) host pool. You own
-the session-host VM lifecycle; the separate automated option uses a different management model.
+the session-host VM lifecycle; the separate [automated option](../automated-host-pools/README.md) uses a different management model.
 For detailed template inputs and examples, see the [Host Pool Template Reference](../../../deployments/hostpools/README.md).
 
 ## Deployment inputs and resources

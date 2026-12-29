@@ -11,7 +11,7 @@ Deploy prerequisites before their consumers. Some stages are optional; the
 3. [Image Management](../../deployments/imageManagement/README.md): prepare the gallery, artifact storage, and identity when needed.
 4. [Image Build](../image-build.md): build a custom image when needed.
 5. Deploy a [standard host pool](host-pools/README.md) or an
-   [automated host pool](../../deployments/automatedHostPools/README.md).
+   [automated host pool](automated-host-pools/README.md).
 
 Automated host pools have cloud and feature restrictions; compare the
 [management approaches](../plan/host-pool-types.md) before choosing.
