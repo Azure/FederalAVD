@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Reference](README.md) › Features
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Features
 
@@ -105,7 +105,7 @@ configuration has completed. Validate policy compliance before admitting users.
 Do not attach Session Host Replacer or external VM lifecycle automation to an automated host pool;
 Azure Virtual Desktop must remain the sole owner of its managed VMs.
 
-See [Choose a Host Pool Management Approach](../hostpool-management.md) and the
+See [Choose a Host Pool Management Approach](../plan/host-pool-types.md) and the
 [Automated Host Pool deployment guide](../../deployments/automatedHostPools/README.md) for the complete
 decision matrix, prerequisites, parity boundaries, and operating model.
 

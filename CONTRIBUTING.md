@@ -84,7 +84,7 @@ Read every skill that applies to the change, including overlapping workflows.
 
 ## Make a focused change
 
-For a new add-on, start with the [shared naming quick start](docs/naming-convention.md#add-on-developer-quick-start).
+For a new add-on, start with the [shared naming quick start](docs/reference/naming-convention.md#add-on-developer-quick-start).
 Its expandable Automation Account and Function App examples include the typed convention
 parameter, target context, optional name overrides and complete resource-module calls.
 

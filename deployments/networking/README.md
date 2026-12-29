@@ -341,7 +341,7 @@ If zones already exist, provide their resource IDs:
 
 - **Type:** Shared typed object (`namingConventionConfig`)
 - **Default:** Resource type first, workload `avd`, hyphen delimiter. `{}` also selects these defaults.
-- **Description:** The same [naming convention](../../docs/naming-convention.md) used by other
+- **Description:** The same [naming convention](../../docs/reference/naming-convention.md) used by other
   FederalAVD deployments. Controls generated NAT gateway, public IP, route table and NSG names.
   Explicit resource group, VNet and subnet names, VNet-derived
   DDoS plan and peering names, and provider-required private DNS zone names are not rewritten.
@@ -595,7 +595,7 @@ their networking policies. See the [DNS naming migration](../../docs/reference/p
 ## Additional Resources
 
 - 📖 [Quick Start Guide - Networking](../../docs/get-started/README.md#path-c--build-and-customize)
-- 📖 [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
+- 📖 [Host Pool Deployment Guide](../../docs/solutions/host-pools/README.md)
 - 🔧 [Azure Virtual Network Documentation](https://learn.microsoft.com/azure/virtual-network/)
 - 🔧 [Azure Private Link Documentation](https://learn.microsoft.com/azure/private-link/)
 - 🔧 [Azure NAT Gateway Documentation](https://learn.microsoft.com/azure/nat-gateway/)

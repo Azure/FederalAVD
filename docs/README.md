@@ -15,7 +15,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 ## Plan
 
 - [Planning hub](plan/README.md): choose a management approach, architecture, and security options.
-- [Host pool management](hostpool-management.md): compare standard and automated host pools.
+- [Host pool management](plan/host-pool-types.md): compare standard and automated host pools.
 - [Compliance mappings](plan/compliance/README.md): review controls and configuration choices.
 - [Business continuity](plan/bcdr.md): plan availability and recovery.
 - [OneDrive and FSLogix](onedrive-fslogix.md): plan profile and storage settings.
@@ -24,7 +24,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 ## Solutions
 
 - [Solutions hub](solutions/README.md): follow the deployment order and find each solution.
-- [Host pool deployment](hostpool-deployment.md): deploy a standard host pool.
+- [Host pool deployment](solutions/host-pools/README.md): deploy a standard host pool.
 - [Image build](image-build.md): build a custom session-host image.
 - [Artifacts](artifacts-guide.md): package and deploy software and configuration.
 - [VM Applications](vm-applications.md): publish packages to a Compute Gallery.
@@ -59,7 +59,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Parameters](reference/parameters.md): look up deployment inputs and outputs.
 - [Custom roles](reference/custom-roles.md): review operator permissions.
 - [Air-gapped cloud guidance](plan/air-gapped-clouds.md): plan restricted-cloud deployments.
-- [Naming convention](naming-convention.md): review resource names and overrides.
+- [Naming convention](reference/naming-convention.md): review resource names and overrides.
 - [Graph permissions](reference/graph-permissions.md): configure managed identity permissions.
 
 **Next:** [Get started with FederalAVD](get-started/README.md).

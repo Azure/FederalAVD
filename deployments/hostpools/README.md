@@ -13,7 +13,7 @@ identities continue to resolve group names and apply NTFS group ACLs.
 
 See [the OSS identity boundary](../../docs/reference/features.md#object-specific-settings-and-session-host-identity).
 
-> **📖 User Guide:** For deployment instructions and step-by-step guidance, see the [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
+> **📖 User Guide:** For deployment instructions and step-by-step guidance, see the [Host Pool Deployment Guide](../../docs/solutions/host-pools/README.md)
 >
 > **Script Reference:** See [Standard Host Pool PowerShell Scripts](scripts/README.md) for
 > solution-owned scripts and links to the shared script reference.
@@ -26,7 +26,7 @@ See [the OSS identity boundary](../../docs/reference/features.md#object-specific
 This template uses Azure Virtual Desktop **standard management**. You own session-host creation,
 registration, update, and replacement. Compare it with the Commercial-only
 [automated host pool](../automatedHostPools/README.md) before deployment; the management approach
-can't be changed later. See the [management decision guide](../../docs/hostpool-management.md).
+can't be changed later. See the [management decision guide](../../docs/plan/host-pool-types.md).
 
 ## Overview
 
@@ -276,7 +276,7 @@ Subscription
 
 - **Type:** Object
 - **Default:** CAF-aligned (`resourceType-workload-purpose-location`)
-- **Description:** Controls how every resource in the deployment is named. Leave at its default for CAF-compliant names. Pass the same object to all solutions (sharedServices, imageManagement, hostpool) for a consistent enterprise naming convention. See the **[Naming Convention guide](../../docs/naming-convention.md)** for the full parameter schema, segment descriptions, and cross-solution examples.
+- **Description:** Controls how every resource in the deployment is named. Leave at its default for CAF-compliant names. Pass the same object to all solutions (sharedServices, imageManagement, hostpool) for a consistent enterprise naming convention. See the **[Naming Convention guide](../../docs/reference/naming-convention.md)** for the full parameter schema, segment descriptions, and cross-solution examples.
 
 ### Identity & Authentication
 
@@ -367,7 +367,7 @@ Do not set it merely to enable Kerberos on a personal or non-roaming desktop.
   The Portal passes its selected VM location explicitly.
 - **Validation:** Set both locations explicitly for split-location deployments;
   empty strings are invalid.
-  See [location validation](../../docs/hostpool-deployment.md#explicit-deployment-locations).
+  See [location validation](../../docs/solutions/host-pools/README.md#explicit-deployment-locations).
 
 #### `hostPoolType`
 
@@ -805,7 +805,7 @@ See [networking and migration](../../docs/reference/parameters.md#standard-host-
 
 For a complete list of all 150+ parameters with detailed descriptions, see:
 
-- [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
+- [Host Pool Deployment Guide](../../docs/solutions/host-pools/README.md)
 - [Parameters Reference Index](../../docs/reference/parameters.md)
 
 ## Extended parameter guidance
@@ -1179,7 +1179,7 @@ New-AzSubscriptionDeployment `
 
 ## Additional Resources
 
-- 📖 [Host Pool Deployment Guide](../../docs/hostpool-deployment.md) - Complete user guide
+- 📖 [Host Pool Deployment Guide](../../docs/solutions/host-pools/README.md) - Complete user guide
 - 📖 [Parameters Reference](../../docs/reference/parameters.md) - All parameters explained
 - 📖 [Features Guide](../../docs/reference/features.md) - Feature documentation
 - 📖 [Troubleshooting Guide](../../docs/troubleshoot/README.md) - Common issues and solutions

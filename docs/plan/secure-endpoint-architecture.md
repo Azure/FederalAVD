@@ -1,5 +1,5 @@
 ﻿[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Secure Endpoint Architecture
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Secure Endpoint Architecture
 
@@ -90,10 +90,10 @@ Define -> Build -> Validate -> Deploy -> Observe -> Replace
 
 | Phase | Purpose | FederalAVD documentation |
 | --- | --- | --- |
-| Define | Declare naming, topology, security choices, software, and endpoint behavior as reviewed inputs | [Parameters](../reference/parameters.md), [Naming Convention](../naming-convention.md), and [Artifacts](../artifacts-guide.md) |
+| Define | Declare naming, topology, security choices, software, and endpoint behavior as reviewed inputs | [Parameters](../reference/parameters.md), [Naming Convention](../reference/naming-convention.md), and [Artifacts](../artifacts-guide.md) |
 | Build | Produce a versioned image from an approved source and controlled artifacts | [Image Build](../image-build.md) and [Update Image Artifacts](../update-image-artifacts.md) |
 | Validate | Test the image, applications, policies, network paths, monitoring, and workload behavior before broad release | Deployment-specific validation plus organization-owned acceptance procedures |
-| Deploy | Create the Azure control plane, supporting services, storage, and endpoint fleet | [Quick Start](../get-started/README.md) and [Host Pool Deployment](../hostpool-deployment.md) |
+| Deploy | Create the Azure control plane, supporting services, storage, and endpoint fleet | [Quick Start](../get-started/README.md) and [Host Pool Deployment](../solutions/host-pools/README.md) |
 | Observe | Collect platform health, performance, diagnostics, policy state, and operational alerts | [Features](../reference/features.md), [AVD Alerts](../avd-alerts.md), and organization-owned SIEM processes |
 | Replace | Drain and replace outdated or nonconformant hosts from the current endpoint definition | [Automation](../operate/automation-pipelines.md) and [Session Host Replacer](../add-ons/session-host-replacer/README.md) |
 
@@ -114,7 +114,7 @@ FederalAVD supports two ways to operate the endpoint lifecycle:
 
 Both approaches can implement the secure endpoint lifecycle. Their lifecycle owner, supported
 clouds, and available VM controls differ. Choose the management approach before deployment by using
-[Choose a Host Pool Management Approach](../hostpool-management.md).
+[Choose a Host Pool Management Approach](host-pool-types.md).
 
 ## Secure Endpoints as an AI Access Layer
 

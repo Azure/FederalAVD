@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Get started](README.md) › Get started with FederalAVD
-[Home](../../README.md) | [Documentation](../README.md) | [Host Pool Deployment](../hostpool-deployment.md) | [Troubleshooting](../troubleshoot/README.md)
+[Home](../../README.md) | [Documentation](../README.md) | [Host Pool Deployment](../solutions/host-pools/README.md) | [Troubleshooting](../troubleshoot/README.md)
 
 # Get started with FederalAVD
 
@@ -17,7 +17,7 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 | **Deploy a host pool** | **AVD Host Pool** | Production-ready on your existing network with a marketplace or existing image; optionally create or reuse Key Vault, FSLogix storage, monitoring, and backup inline. |
 | **Build and customize** | **AVD Host Pool** plus selected prerequisites | Custom images, customer-managed keys, shared or standalone FSLogix storage, new networking, Session Host Replacer, and other advanced prerequisites. |
 
-**Using AVD-managed pooled session hosts in Azure Commercial?** Consider the separate **AVD Automated Host Pool** option. It uses preview AVD capabilities and a different VM lifecycle model. Read [Choose a Host Pool Management Approach](../hostpool-management.md) before deciding. For Government, Secret, and Top Secret, use the standard-management path where supported.
+**Using AVD-managed pooled session hosts in Azure Commercial?** Consider the separate **AVD Automated Host Pool** option. It uses preview AVD capabilities and a different VM lifecycle model. Read [Choose a Host Pool Management Approach](../plan/host-pool-types.md) before deciding. For Government, Secret, and Top Secret, use the standard-management path where supported.
 
 > **Evaluation is not production.** The Standard PoC uses simplified settings and is intended to be removed after testing. It may be blocked by policy in regulated subscriptions. Do not weaken production policies just to run it.
 
@@ -35,7 +35,7 @@ Deploy your first Azure Virtual Desktop (AVD) environment without having to unde
 
 - [ ] An approved VNet and session-host subnet, or the [Networking deployment](../../deployments/networking/README.md).
 - [ ] DNS and identity design that permits AVD, management, and profile-storage traffic.
-- [ ] For the form's default AD DS join: a domain-join account with OU permissions, and VNet DNS that resolves your domain controllers. See [Domain and feature prerequisites](../hostpool-deployment.md#domain-and-feature-prerequisites). To avoid a domain, choose Microsoft Entra ID join and add `enablerdsaadauth:i:1` to the form's **Custom RDP properties**; without single sign-on and with the default RDP properties, only Windows clients on devices joined, hybrid joined or registered to the same tenant can connect.
+- [ ] For the form's default AD DS join: a domain-join account with OU permissions, and VNet DNS that resolves your domain controllers. See [Domain and feature prerequisites](../solutions/host-pools/README.md#domain-and-feature-prerequisites). To avoid a domain, choose Microsoft Entra ID join and add `enablerdsaadauth:i:1` to the form's **Custom RDP properties**; without single sign-on and with the default RDP properties, only Windows clients on devices joined, hybrid joined or registered to the same tenant can connect.
 - [ ] The `EncryptionAtHost` feature is registered on the subscription. The forms turn encryption at host on by default; registration is a one-time step per subscription. See [Encryption at Host Not Enabled](../troubleshoot/README.md#encryption-at-host-not-enabled).
 
 **Also check:** Required resource providers, including `Microsoft.DesktopVirtualization`, are registered; the VM image, quota, and AVD dependencies are available in the target region.
@@ -110,7 +110,7 @@ Use AVD Host Pool when a marketplace image or an existing Compute Gallery image 
 
 **You do not need to deploy every standalone component first.** The full host-pool orchestrator can compose supporting shared services. Use standalone deployments when resources must preexist, be shared across consumers, or have independent ownership and lifecycle.
 
-For the detailed parameter walkthrough, see [Host Pool Deployment](../hostpool-deployment.md).
+For the detailed parameter walkthrough, see [Host Pool Deployment](../solutions/host-pools/README.md).
 
 ### Path C — Build and customize
 
@@ -134,7 +134,7 @@ Use this path when you need to build your own image or add advanced options such
 
 For a custom image, use the **AVD Image Management** form, then [upload artifacts](../update-image-artifacts.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](../image-build.md) for the required networking and identity inputs.
 
-Use the [Design Guide](../plan/architecture.md), [Compliance: start here](../plan/compliance/README.md#start-here), and [Host Pool Management Decision Guide](../hostpool-management.md) to confirm production choices.
+Use the [Design Guide](../plan/architecture.md), [Compliance: start here](../plan/compliance/README.md#start-here), and [Host Pool Management Decision Guide](../plan/host-pool-types.md) to confirm production choices.
 
 ## 5. Validate your deployment
 
@@ -172,4 +172,4 @@ For specific errors and fixes, see [Troubleshooting](../troubleshoot/README.md).
 
 ---
 
-**Next:** [Host Pool Deployment](../hostpool-deployment.md) · [Custom Image Build](../image-build.md) · [Complete Documentation](../README.md)
+**Next:** [Host Pool Deployment](../solutions/host-pools/README.md) · [Custom Image Build](../image-build.md) · [Complete Documentation](../README.md)

@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 > **Technical reference:** [Image Build template documentation](../deployments/imageBuild/README.md) covers every parameter and CI/CD usage.
 
@@ -408,4 +408,4 @@ References: [BitLocker automatic device encryption](https://learn.microsoft.com/
 - **Image not visible in a host region:** inspect gallery version replication and `imageVersionTargetRegions` status; see [Image Build troubleshooting](troubleshoot/README.md#image-build-troubleshooting).
 - **Stale version or CMK failure:** see [timestamp troubleshooting](troubleshoot/README.md#timestamp-in-parameter-file-causes-stale-image-versions) and [CMK troubleshooting](troubleshoot/README.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
 
-Next: [Host Pool Deployment](hostpool-deployment.md), [Artifacts and Image Management](artifacts-guide.md), or [Monthly Image Operations](operate/monthly-image-release.md).
+Next: [Host Pool Deployment](solutions/host-pools/README.md), [Artifacts and Image Management](artifacts-guide.md), or [Monthly Image Operations](operate/monthly-image-release.md).

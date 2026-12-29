@@ -39,7 +39,7 @@ Make the golden path impossible to get wrong, and make the top five mistakes fai
 
 **2 — 60-second preflight.** `docs/get-started/README.md` (callout in Essential Prerequisites, linked from Task 1). Yes/no checks that catch silent failures up front: subscription role **including the data-plane roles**, `Microsoft.DesktopVirtualization` registered, VNet+subnet, AVD user group, `Az` module, correct `-Environment`. Reference a `tools/` validation script if one exists; otherwise `TODO(author):` — don't invent one. *Done:* each item is verifiable in under a minute and maps to an error it prevents.
 
-**3 — Inline gotcha callouts.** `docs/get-started/README.md`, `docs/hostpool-deployment.md`, `docs/image-build.md`. Put a consistent **⚠️ Common mistake** callout at each footgun's point of action for all five gotchas above. *Done:* each appears exactly once, inline, in "if *symptom* → *cause* → *fix*" form.
+**3 — Inline gotcha callouts.** `docs/get-started/README.md`, `docs/solutions/host-pools/README.md`, `docs/image-build.md`. Put a consistent **⚠️ Common mistake** callout at each footgun's point of action for all five gotchas above. *Done:* each appears exactly once, inline, in "if *symptom* → *cause* → *fix*" form.
 
 **4 — Harden the Copilot prompt.** `.github/prompts/getting-started.prompt.md`. Instruct Copilot to ask 2–3 diagnostic questions first (existing VNet? marketplace/custom? CMK? which cloud?), route to exactly one path, default beginners to the Task 1 golden path, and warn about the relevant gotchas. *Done:* given "I want to deploy AVD," it asks first and lands one next step + warnings — not the full tier table.
 

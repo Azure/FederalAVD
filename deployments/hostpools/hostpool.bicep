@@ -334,7 +334,7 @@ param confidentialVMOSDiskEncryption bool = false
 // ID "bf7b6499-ff71-4aa2-97a4-f372087be7f0".
 // This is required when "confidentialVMOSDiskEncryption" is set to "true". Create the enterprise
 // application in your tenant before deployment by following the environment-specific Microsoft Graph
-// procedure in docs/hostpool-deployment.md.
+// procedure in docs/solutions/host-pools/README.md.
 @description('Existing orchestrator service principal ID; required for confidential disk encryption.')
 param confidentialVMOrchestratorObjectId string = ''
 
