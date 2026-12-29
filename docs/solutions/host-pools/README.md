@@ -23,7 +23,7 @@ must preexist or have separate ownership. See [deployment dependencies](../../ge
 - **Separate ownership:** A central team owns the workspace, vaults, or monitoring that many host pools share.
 - **Policy-required monitoring:** Some subscriptions require the Log Analytics workspace before other resources are deployed.
 
-**Pages**
+## Deployment and Detailed References
 
 - [Overview](README.md) - Deployment overview and dependencies.
 - [Plan](plan.md) - Prerequisites, locations, DNS, and image discovery.
