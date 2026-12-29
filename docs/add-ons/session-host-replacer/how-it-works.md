@@ -62,8 +62,7 @@ persisting authorization. Existing same-image hosts do not need SHR validation t
 state merely to establish that no replacement work is due. The idle assessment publishes
 inventory/image observations; it does not certify health or release scaling exclusions.
 The reconciliation timer still fires, but returns after its operation lookup without running the engine.
-The initiation preflight still requires Azure
-inventory, deployment and image reads; it is not an image-version-only cache.
+Initiation preflight still requires Azure inventory, deployment and image reads.
 Active operations always bypass this idle check and retain their existing progress/recovery path.
 
 Capacity differences, image-policy work, draining hosts, recovery mappings, deployment

@@ -39,22 +39,12 @@ else. SHR manages that transition in small, checked batches rather than replacin
 
 *With shutdown retention enabled, SideBySide shuts old hosts down and keeps them until retention expires instead of removing them right away.*
 
-**SideBySide creates replacements before retiring old hosts**, requiring temporary extra capacity.
-**DeleteFirst removes a capacity-safe batch before recreating it**, conserving resources but
-temporarily reducing capacity. Neither guarantees uninterrupted sessions or proves that the new
-image's applications work. Image approval, batch sizes and session-grace settings remain deliberate
-operator decisions.
-
 ## VM Applications
 
 SHR does not manage VM Application assignments or detect changes to them. Put SHR-managed hosts in
 a resource group covered by the [Session Host Policy add-on](../../../deployments/add-ons/sessionHostPolicy/README.md);
 new hosts receive its apps when created, once the policy is effective. SHR starts replacement for
 an eligible image update or an operator-authorized manual operation, not an app change.
-
-**Troubleshooting a rollout?** Use the
-[troubleshooting guide](troubleshoot.md)
-for common blockers, safe recovery commands and verification steps.
 
 ## Choose the Capacity Trade-Off
 
@@ -75,8 +65,7 @@ DeleteFirst keeps a minimum number of healthy hosts online:
 | Rollback | Optional retention of deallocated old hosts | No shutdown-retention rollback |
 | Best fit | Availability-first deployments with spare capacity | Constrained resources or exact-name replacement |
 
-Neither mode guarantees uninterrupted sessions or application correctness. Normal replacement
-drains hosts, notifies users, and observes minimum-drain and session-grace settings. **A grace
+Normal replacement drains hosts, notifies users, and observes minimum-drain and session-grace settings. **A grace
 period is not indefinite protection:** an old host can be removed after it expires even if sessions
 remain. Choose those settings as an explicit user-impact decision.
 
@@ -133,17 +122,10 @@ The [Monthly Image Operations guide](../../monthly-image-operations.md) owns tha
 
 ## What Operators See
 
-When a Log Analytics workspace is supplied, the deployment creates workspace-based Application
-Insights for the Function App. Function telemetry goes through Application Insights; SHR does
-not create the separate Function App diagnostic setting that collects `FunctionAppLogs`.
-The optional shared workbook queries the primary workload workspace directly, filtering its
-Application Insights telemetry by component IDs automatically discovered for the selected host
-pool. Operators choose **Host Pool** and **Time Range**; no Application Insights selection is
-required. Discovery uses the components' `cm-resource-parent` tags, so native idle invocations
-can be mapped without recent SHR application messages. Central policy exports are unchanged.
-Its default **Operations** page puts inventory KPIs, freshness and image consistency before
-compact cycle status and timer health. **Investigation** separates cycle timelines/logs, native
-invocations (including idle runs), and errors/recovery. Cycle filters do not constrain Operations.
+When a workspace is supplied, SHR creates workspace-based Application Insights. The optional
+[workbook](monitor.md#workbook-and-dashboard) shows inventory, cycle progress, timer outcomes,
+and investigation details from the workload workspace; it reports telemetry, not live Table state.
+See [where logs go](monitor.md#where-logs-go) for collection and access requirements.
 
 Read monitoring as three separate signals:
 
@@ -151,28 +133,14 @@ Read monitoring as three separate signals:
 2. **Cycle progress:** which image and batch are authorized, and what is progressing or waiting?
 3. **Inventory freshness:** when was the host fleet actually observed?
 
-A successful timer invocation does not mean a rollout completed or refresh host inventory.
-Successful idle reconciliation omits routine SHR application logs; native Functions invocation
-telemetry supplies timer health, including idle ticks. The workbook shows last-reported telemetry, not live Table state;
-ingestion delay, sampling, filtering and the selected time range can hide evidence.
+Successful idle reconciliation omits routine SHR application logs; native invocation telemetry
+supplies timer health. Use the **Cycle ID** to follow work across timers and the native
+**Invocation ID** to investigate a failure. See [cycle correlation](monitor.md#cycle-correlation)
+and [trace a replacement](monitor.md#trace-one-replacement-cycle).
 
-Scheduled idle assessments report the existing inventory without requiring SHR validation tags
-from original scaled-down hosts. Active passes report inventory/image snapshots after inventory
-is available, even when deployment or replacement readiness blocks progress. `NoReplacementWork`
-is a planning observation, not a health certificate. Replacement gates evaluate checkpointed
-replacement names; independent full-fleet capacity safeguards still protect old-host retirement.
-
-Use the **Cycle ID** to follow an operation across both timers and the native **Invocation ID**
-to investigate a particular failure. Information-level logs contain initiation/non-idle timer outcomes, key actions
-and final active-pass cycle snapshots. Internal checkpoints and repeated diagnostics use Trace,
-which needs temporary PowerShell and host-log configuration to be collected.
-
-See the [logging guide](monitor.md) for collection,
-query scope and diagnostics, and [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle)
-for the workbook procedure. The [suggested alerts](monitor.md)
-describe stopped replacements, timer failures and missing reconciliation outcomes, with example
-queries and response guidance. They are not deployed by SHR; the legacy standalone alert pack
-does not implement these recommendations.
+The main deployment does not create alerts. Deploy the optional
+[first-failure notification](monitor.md#deploy-the-first-failure-notification) separately; the
+other [suggested alerts](monitor.md#alerts) require operator-created rules.
 
 ## How Execution Is Coordinated
 
@@ -214,9 +182,8 @@ invocations and restarts. It is not an Azure Durable Functions orchestration or 
 ## Deployment and Detailed References
 
 Template Specs are the recommended guided deployment path. Review prerequisites, identity/RBAC,
-networking, image source and monitoring before enabling initiation. Azure Commercial, Government,
-Secret and Top Secret deployments still require target-cloud service/connectivity validation;
-offline source checks do not prove a successful rollout.
+networking, image source and monitoring before enabling initiation. Validate connectivity and a
+pilot rollout in each target cloud; offline checks do not establish deployment success.
 
 | Need | Reference |
 | --- | --- |
@@ -226,41 +193,8 @@ offline source checks do not prove a successful rollout.
 | Telemetry collection and diagnostic queries | [Logging guide](monitor.md) |
 | Pilot approval and production image promotion | [Monthly Image Operations](../../monthly-image-operations.md) |
 
-The canonical flow owns detailed lifecycle behavior; this page is the design overview.
-
-## AVD Session Host Replacer
-
-> **Part of the [Federal AVD Solution](../../../README.md)** | See also: [Features Overview](../../features.md) | [Quick Start Guide](../../quick-start.md)
-
-Use Session Host Replacer (SHR) to replace standard-management AVD session-host VMs after a newer desktop image has been built and tested. SHR does not build images, patch existing VMs, or rebuild the host pool. Use one SHR deployment per host pool; do not use it with automated host pools that have Session Host Configuration.
-
-## What it is / when to use it
-
-SHR replaces eligible hosts in limited batches, checks replacement registration and health, drains old hosts, and tracks cleanup and recovery. Choose it when you need a controlled image rollout to an existing standard host pool; it is not an image-acceptance test or a guarantee of uninterrupted sessions. Start with the [design overview](README.md) for the lifecycle and safeguards.
-
-Optional deployment features include private network access, customer-managed keys for Function App storage, workspace-based monitoring and a workbook, and dedicated-host reuse in DeleteFirst. Workbook deployment requires a Log Analytics workspace.
-
-## Choose a mode
-
-**SideBySide** deploys and validates replacements before retiring old hosts; the pool can temporarily reach twice its target, so plan for extra capacity. **DeleteFirst** removes a capacity-safe batch first and reuses its names, temporarily reducing capacity; normal replacement drains and notifies users and honors the configured grace period, which can expire and interrupt active sessions. Neither mode guarantees uninterrupted sessions or application correctness.
-
-![SideBySide deploys new hosts before draining and removing old ones; DeleteFirst drains a capacity-safe batch, deletes it, and redeploys with the same names.](../../images/shr-replacement-modes.png)
-
-See [the capacity trade-off](README.md#choose-the-capacity-trade-off) for the full comparison and safety details.
-
-## Where to go next
-
-- [Operator guide](operate.md) for waits, blockers, recovery, image changes, rollback, and maintenance requests.
-- [Canonical replacement flow](how-it-works.md) for lifecycle, capacity, cleanup, and recovery rules.
-- [Deployment guide](deploy.md) for permissions, Template Specs, brownfield naming, schedule behavior, and upgrades.
-- [Networking guide](plan.md) for app, Storage, and operator network paths.
-- [Configuration reference](reference.md) for parameters, tags, and defaults.
-- [Logging guide](monitor.md) for telemetry, workbook use, and diagnostic queries.
-- [Monthly Image Operations](../../monthly-image-operations.md) for pilot validation and image promotion.
-- For a maintenance window, use [`Start-SessionHostMaintenanceReplacement.ps1`](operate.md#schedule-a-one-time-maintenance-override); for manual drain/restore, use [`Set-SessionHostMaintenanceMode.ps1`](../../../deployments/Set-SessionHostMaintenanceMode.ps1).
-
-## License
-
+Optional features include private network access, customer-managed keys for Function App storage,
+workspace-based monitoring and a workbook. Workbook deployment requires a Log Analytics workspace.
 See the repository root [LICENSE](../../../LICENSE).
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Plan](plan.md).

@@ -65,14 +65,10 @@ Use the names and values from the [tag reference](reference.md#session-host-tags
 
 ## Deploying Session Host Replacer Updates
 
-For first-deployment prerequisites, permissions and parameters, see [README.md](README.md).
-The [canonical replacement flow](how-it-works.md) owns lifecycle behavior.
-
-For Private / Restricted public / Custom infrastructure choices, typed parameter migration,
-and operator SCM/code access requirements, see
-[network requirements](plan.md#function-app-and-operator-network-access).
-Runtime Storage sources, operator app/SCM sources, shared private endpoint placement, and outbound
-VNet integration are separate choices; Portal sign-in does not bypass network restrictions.
+For prerequisites and networking choices, including separate Storage, operator app/SCM,
+private-endpoint placement and outbound integration paths, see
+[network requirements](plan.md#function-app-and-operator-network-access). The
+[canonical replacement flow](how-it-works.md) owns lifecycle behavior.
 
 ## Grant Graph API Permissions to Managed Identity
 
@@ -255,9 +251,7 @@ Template Specs use Azure RBAC to share templates without source write access or 
 See the [Microsoft Template Spec reference](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs).
 
 Use the complete SHR Bicep or published Template Spec release. A single-file Portal editor upload
-cannot safely upgrade the function bindings, shared code and settings together. For a first
-deployment, publish with the `New-TemplateSpecs.ps1` command on the README and deploy the form.
-For a repeat deployment, use the exported parameter file and the selected complete template.
+cannot safely upgrade the function bindings, shared code and settings together.
 
 Preserve deployment-specific parameters, including `initiationEnabled` and `continuationTimeoutHours`.
 Follow [verification](deploy.md#verify-deployment) before enabling production initiation.
@@ -381,8 +375,7 @@ through the approved cleanup process; deleting the RG is not complete cross-scop
 
 After changing this form, live-smoke-test **Infrastructure** and **Advanced** with the default
 hosts RG and a different existing RG. Confirm parameter export, shared plan placement and custom
-Function App name checks use the intended scopes. Offline schema/contract checks do not prove
-Portal rendering or successful Azure deployment.
+Function App name checks use the intended scopes.
 
 ## Upgrading an Existing Deployment
 
@@ -544,7 +537,7 @@ pilot, including each intended target cloud:
 - Add another pool reference, including a disabled reference, and confirm a shared mismatch
   fails without plan or VM-tag writes. A matching shared plan must continue normally.
 - Avoid concurrent plan/assignment edits during repair; exercise conditional failure when
-  the service supplies an ETag. Offline tests do not establish atomicity for APIs without ETags.
+  the service supplies an ETag. Updates without ETags are not guaranteed atomic.
 - Replace eight old hosts, leaving sessions on one. Confirm the occupied old host is excluded
   before drain, accepts no new sessions, retains its original grace-period deadline and remains
   excluded through multiple autoscale evaluations. Remove only its SHR-owned VM exclusion tag
@@ -595,8 +588,8 @@ pilot, including each intended target cloud:
   configuration/networking steps separately.
 - Update both the runtime and workbook. Render the Operations page, select a host pool and cycle,
   and verify the summary/timeline retain that cycle across both timer roles and multiple batches.
-  Run the workbook KQL against the target Application Insights resources; offline contracts and
-  parser checks are not proof of query execution, permissions or cloud availability.
+  Run the workbook KQL against the target Application Insights resources to verify query execution,
+  permissions and cloud availability.
 - Verify native invocation drill-down includes host exceptions without inventing invocation IDs.
   Check no-cycle idle ticks, held initiation, lease waits/expiry, a waiting deployment, completion
   and a stopped cycle. Check last-reported inventory age and sampling/no-data cases. Confirm
@@ -613,4 +606,4 @@ pilot, including each intended target cloud:
 - [Lifecycle and coordination](how-it-works.md)
 - [Air-gapped platform prerequisites](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds)
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Operate](operate.md).

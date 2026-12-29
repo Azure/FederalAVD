@@ -84,7 +84,7 @@ operators. **Reader/Contributor on Azure resources do not grant Entra-authentica
 access.** See [operator RBAC setup](plan.md#operator-rbac-and-access-setup) for
 profiles, scopes and access checks. Network access is separate from all these role assignments.
 
-## 3. Use the supported action
+## Use the supported action
 
 Run these commands from the **repository root**, using PowerShell **7.4 or later on your workstation**, `Az.Accounts`, the
 correct signed-in cloud/subscription, and access to the configured Table endpoint (public or
@@ -232,4 +232,4 @@ means the image reference is no longer pinned. `-StopFunctionApp` remains accept
 compatibility, but stopping/restarting is automatic in the guided workflow. `-PassThru` returns
 one operation summary with `RestoredHosts`, `DrainedHosts`, `Image`, and `FunctionAppState`.
 
-**Next:** [Documentation library](../../README.md).
+**Next:** [Monitor](monitor.md).
