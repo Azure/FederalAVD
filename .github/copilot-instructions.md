@@ -8,6 +8,9 @@ This file gives GitHub Copilot context about the FederalAVD repo so it can give 
 
 Before making repository changes, read [CONTRIBUTING.md](../CONTRIBUTING.md) and the applicable [task-specific skills](skills/). Follow their source-generation, cross-solution dependency, documentation, and validation requirements.
 
+For documentation work, follow the library, navigation, page-move, and validation
+rules in [documentation instructions](instructions/documentation.instructions.md).
+
 Preserve unrelated local changes and keep contributions focused. Report exact
 validation commands, results, and required live checks that remain; do not treat offline checks as proof of deployment success. Store reusable architectural decisions in the relevant repository documentation and link to them rather than relying on prior chat context or duplicating detailed rules here.
 

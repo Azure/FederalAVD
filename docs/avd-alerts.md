@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
 
 # AVD Alerts Add-On
 
@@ -86,7 +86,7 @@ New-AzSubscriptionDeployment `
 | Diagnostic logging | Automation Account job logs → Log Analytics workspace |
 | Global action group enforced | UI form lists only `global`-location action groups — required for Service Health alerts |
 
-> **No Private Link or Hybrid Worker required for ARM-only runbooks.** The AVD Alerts runbook calls Azure Resource Manager over HTTPS using its managed identity. Blocking inbound public access limits entry to the Automation Account; it does not establish complete boundary, egress, or audit requirements. Assess the selected cloud and workload baseline. See [add-ons.md — Zero Trust Alignment](add-ons.md#zero-trust-alignment) for implementation context.
+> **No Private Link or Hybrid Worker required for ARM-only runbooks.** The AVD Alerts runbook calls Azure Resource Manager over HTTPS using its managed identity. Blocking inbound public access limits entry to the Automation Account; it does not establish complete boundary, egress, or audit requirements. Assess the selected cloud and workload baseline. See [add-ons.md — Zero Trust Alignment](add-ons/README.md#zero-trust-alignment) for implementation context.
 
 ## Redeployment
 

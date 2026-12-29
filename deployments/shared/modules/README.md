@@ -1,3 +1,5 @@
+**For maintainers:** See the [architecture and design guide](../../../docs/design.md).
+
 # Shared Modules
 
 This directory contains reusable Bicep modules used by standard host pools, automated host pools,

@@ -153,4 +153,4 @@ Before enabling scheduled deletion, maintain verified profile backups and valida
 - Exercise locked profiles and access-denied accounts; confirm continuation and distinguish partial cleanup from completed profile removal.
 - Confirm the configured schedule and time zone in the Function host, and verify workbook queries against actual telemetry.
 
-Offline tests do not establish deployment acceptance, timestamp behavior, or recovery of deleted profiles. See the [contribution and validation guide](../../../CONTRIBUTING.md), [add-on deployment guide](../../../docs/add-ons.md), and [quick start](../../../docs/quick-start.md).
+Offline tests do not establish deployment acceptance, timestamp behavior, or recovery of deleted profiles. See the [contribution and validation guide](../../../CONTRIBUTING.md), [add-on deployment guide](../../../docs/add-ons/README.md), and [quick start](../../../docs/quick-start.md).

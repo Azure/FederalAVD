@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Documentation**](README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Add-Ons**](add-ons.md)
+[**Home**](../README.md) | [**Documentation**](README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Add-Ons**](add-ons/README.md)
 
 # Run FederalAVD after day 1
 

@@ -1,10 +1,11 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[FederalAVD](../../README.md) › [Docs](../README.md) › Add-ons
+**Overview**
 
 # Add-Ons
 
 Add-ons extend the core FederalAVD deployment with operational automation, monitoring, and maintenance capabilities. Each add-on is deployed independently; its page identifies any required existing resources or deployment-order dependencies.
 
-For the overall routine, start with [Run FederalAVD after day 1](operations.md); use this guide to choose individual add-ons.
+For the overall routine, start with [Run FederalAVD after day 1](../operations.md); use this guide to choose individual add-ons.
 
 ---
 
@@ -12,16 +13,17 @@ For the overall routine, start with [Run FederalAVD after day 1](operations.md);
 
 | Add-On | Purpose | When to Deploy |
 | --- | --- | --- |
-| [**AVD Alerts**](avd-alerts.md) | Azure Monitor alert rules for host pools, session hosts, FSLogix, VM performance, storage, and Service Health | Any production AVD environment |
-| [**FSLogix Storage**](../deployments/add-ons/fslogixStorage/README.md) | Provisions standalone Azure Files or Azure NetApp Files profile storage | When profile storage must be deployed independently of a host pool |
-| [**FSLogix Profile Management**](../deployments/add-ons/fslogixProfileManagement/readme.md) | Schedules cleanup of expired FSLogix profiles in Azure Files | After validating cleanup against disposable shares and maintaining profile backups |
-| [**Session Host Replacer**](session-host-replacer.md) | Automatically drains and replaces session hosts when a new gallery image version is published | Standard-management host pools using custom images with recurring image builds; not automated host pools |
-| [**Storage Quota Manager**](storage-quota-manager.md) | Automatically expands Azure Files Premium share quotas before they fill up | Environments using Azure Files for FSLogix profile containers |
-| [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater.md) | Keeps Microsoft 365 route prefixes current | Force-tunneled networks; choose direct egress or Azure Firewall inspection |
-| [**Deploy Additional Session Hosts**](../deployments/add-ons/sessionHosts/README.md) | Deploys additional VMs into an existing host pool without modifying host pool infrastructure | Scaling up capacity in an existing host pool |
-| [**Session Host Policy**](../deployments/add-ons/sessionHostPolicy/README.md) | Applies shared application, monitoring, attestation, disk isolation, host encryption, DES, Availability Set, Accelerated Networking, and OS disk sizing policies | Standard or externally managed session hosts in a dedicated VM resource group |
-| [**Run Commands on VMs**](../deployments/add-ons/runCommandsOnVms/README.md) | Executes one or more scripts on selected VMs in a resource group via ARM Run Commands | Ad-hoc patching, configuration, or diagnostics on session hosts |
-| [**Update FSLogix Storage Key**](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) | Rotates the FSLogix storage account key on all session hosts | Environments using Entra ID-only identities with FSLogix key-based auth that require periodic key rotation |
+| [**AVD Alerts**](../../deployments/add-ons/avdAlerts/README.md) | Azure Monitor alert rules for host pools, session hosts, FSLogix, VM performance, storage, and Service Health | Any production AVD environment |
+| [**FSLogix Storage**](../../deployments/add-ons/fslogixStorage/README.md) | Provisions standalone Azure Files or Azure NetApp Files profile storage | When profile storage must be deployed independently of a host pool |
+| [**FSLogix Profile Management**](../../deployments/add-ons/fslogixProfileManagement/readme.md) | Schedules cleanup of expired FSLogix profiles in Azure Files | After validating cleanup against disposable shares and maintaining profile backups |
+| [**Image Validation**](../../deployments/add-ons/imageValidation/README.md) | Deploys a validation VM for candidate gallery images | After publishing a candidate image and before approving rollout |
+| [**Session Host Replacer**](../../deployments/add-ons/sessionHostReplacer/README.md) | Automatically drains and replaces session hosts when a new gallery image version is published | Standard-management host pools using custom images with recurring image builds; not automated host pools |
+| [**Storage Quota Manager**](../../deployments/add-ons/storageQuotaManager/README.md) | Automatically expands Azure Files Premium share quotas before they fill up | Environments using Azure Files for FSLogix profile containers |
+| [**Keep Microsoft 365 off the forced tunnel**](../../deployments/add-ons/updateRouteTableWithM365Routes/README.md) | Keeps Microsoft 365 route prefixes current | Force-tunneled networks; choose direct egress or Azure Firewall inspection |
+| [**Deploy Additional Session Hosts**](../../deployments/add-ons/sessionHosts/README.md) | Deploys additional VMs into an existing host pool without modifying host pool infrastructure | Scaling up capacity in an existing host pool |
+| [**Session Host Policy**](../../deployments/add-ons/sessionHostPolicy/README.md) | Applies shared application, monitoring, attestation, disk isolation, host encryption, DES, Availability Set, Accelerated Networking, and OS disk sizing policies | Standard or externally managed session hosts in a dedicated VM resource group |
+| [**Run Commands on VMs**](../../deployments/add-ons/runCommandsOnVms/README.md) | Executes one or more scripts on selected VMs in a resource group via ARM Run Commands | Ad-hoc patching, configuration, or diagnostics on session hosts |
+| [**Update FSLogix Storage Key**](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) | Rotates the FSLogix storage account key on all session hosts | Environments using Entra ID-only identities with FSLogix key-based auth that require periodic key rotation |
 
 ---
 
@@ -118,7 +120,7 @@ the Template Spec name is `ts-avd-fslogix-profile-management-use`.
 
 Automated host pools use native Session Host Configuration and Session Host Update. Don't attach
 Session Host Replacer or the Session Hosts add-on because Azure Virtual Desktop exclusively owns
-their VM lifecycle. See [Choose a Host Pool Management Approach](hostpool-management.md).
+their VM lifecycle. See [Choose a Host Pool Management Approach](../hostpool-management.md).
 
 ### Deploy when using Azure Files for FSLogix
 
@@ -126,7 +128,7 @@ their VM lifecycle. See [Choose a Host Pool Management Approach](hostpool-manage
 
 ### Deploy when force-tunneling internet traffic
 
-- [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater.md) - Refreshes Microsoft 365 routes and helps you choose where to attach the route table.
+- [**Keep Microsoft 365 off the forced tunnel**](../m365-route-table-updater.md) - Refreshes Microsoft 365 routes and helps you choose where to attach the route table.
 
 ---
 
@@ -136,7 +138,7 @@ Storage Quota Manager and Session Host Replacer use the shared Function App fram
 Automation Accounts. Their runtime storage and app inbound networking have independent controls,
 with private connectivity by default. Private runtime storage requires outbound VNet integration
 and DNS. SQM's quota operations use ARM only; Functions host coordination uses separate runtime
-Blob storage. See [Storage Quota Manager](storage-quota-manager.md) for the full deployment contract.
+Blob storage. See [Storage Quota Manager](../storage-quota-manager.md) for the full deployment contract.
 
 Each Automation Account add-on is designed to the same Zero Trust baseline as the core FederalAVD deployment:
 
@@ -187,4 +189,6 @@ A Hybrid Runbook Worker and Private Link are required only when a runbook must r
 
 These ARM-only runbooks do not need a private path to those resource types. Use a Hybrid Runbook Worker and private connectivity when a runbook must reach private resources, and assess that design against the workload's requirements.
 
-See the individual add-on pages and [compliance.md](compliance.md) for full control mapping details.
+See the individual add-on pages and [compliance.md](../compliance.md) for full control mapping details.
+
+**Next:** [Run FederalAVD after day 1](../operations.md).

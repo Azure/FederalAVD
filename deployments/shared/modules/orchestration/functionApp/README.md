@@ -1,3 +1,5 @@
+**For maintainers:** See the [add-on catalog](../../../../../docs/add-ons/README.md).
+
 # Function App orchestration
 
 These resource-group-scoped modules separate infrastructure ownership from

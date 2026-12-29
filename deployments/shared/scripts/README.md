@@ -1,3 +1,5 @@
+**For maintainers:** See the [architecture and design guide](../../../docs/design.md).
+
 # Shared Deployment PowerShell Scripts
 
 This directory contains PowerShell implementation scripts reused by more than one deployment

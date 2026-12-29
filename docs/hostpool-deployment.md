@@ -301,7 +301,7 @@ pool before production rollout; see [monthly image operations](monthly-image-ope
 
 To change host-pool settings, update the exported parameters and redeploy the host-pool template.
 Review changes to VM parameters and shared resources before submitting the deployment.
-For storage quota management, storage-key updates, and VM Run Commands, see [Add-ons](add-ons.md).
+For storage quota management, storage-key updates, and VM Run Commands, see [Add-ons](add-ons/README.md).
 
 ## Redeploy with PowerShell or Azure CLI
 

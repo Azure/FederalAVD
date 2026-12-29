@@ -1,4 +1,4 @@
-[**Home**](../../../../README.md) | [**Session Host Replacer**](../README.md) | [**Add-Ons**](../../../../docs/add-ons.md)
+[**Home**](../../../../README.md) | [**Session Host Replacer**](../README.md) | [**Add-Ons**](../../../../docs/add-ons/README.md)
 
 # Canonical Session Host Replacer Flow
 
