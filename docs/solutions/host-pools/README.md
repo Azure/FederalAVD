@@ -15,6 +15,9 @@ The host-pool orchestrator composes shared workspace, Key Vault, monitoring, and
 with the pool-specific resources; standalone components are not mandatory unless their resources
 must preexist or have separate ownership. See [deployment dependencies](../../get-started/README.md#path-c--build-and-customize).
 
+For a new personal host-pool Recovery Services vault using customer-managed keys, the deployment
+uses the vault's system-assigned identity to access its host-pool-scoped encryption key.
+
 ### Why some deployments come first
 
 - **Customer-managed keys (CMK) before the host pool:** With CMK, Image Management and the FSLogix Storage add-on need a Key Vault but never create one. The host pool can create its own vault, but it deploys last. Deploy AVD Shared Services first or select an approved existing vault.

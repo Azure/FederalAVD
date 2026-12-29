@@ -15,6 +15,8 @@
 
 For Secret or Top Secret, use a standard host pool and the [air-gapped deployment checklist](../../plan/air-gapped-clouds.md#deploy-step-by-step).
 For a disposable demonstration instead, use the [Standard PoC](../../get-started/README.md#path-a--try-federalavd).
+When a deployment-helper VM is required, it uses a separate temporary resource group that the
+deployment removes during cleanup.
 
 ## Recommended first production choices
 
