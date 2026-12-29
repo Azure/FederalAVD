@@ -684,7 +684,7 @@ Describe 'Shared naming and module metadata contracts' {
             }
         }
         $helperSource = Get-Content -LiteralPath (Join-Path $repoRoot $modulePaths.DeploymentHelper) -Raw
-        $helperMatch = [regex]::Match($helperSource, '(?s)var deploymentUserAssignedIdentityName =\s*(.*?)\r?\nvar virtualMachineAdminUserName')
+        $helperMatch = [regex]::Match($helperSource, '(?ms)^var deploymentUserAssignedIdentityName =\s*(.*?)(?=^\s*(?:var|param|module|resource|output)\s)')
         $helperMatch.Success | Should -Be $true
         $lines += "var helperDefault = $($helperMatch.Groups[1].Value)"
         $explicitHelperExpression = $helperMatch.Groups[1].Value -replace '\buserAssignedIdentityName\b', "'explicit-helper'"

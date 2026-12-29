@@ -2984,7 +2984,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enable FSLogix Profile Azure Files Backup",
                   "defaultValue": true,
-                  "toolTip": "Backs up only newly deployed Profile Azure Files shares. Office shares are excluded. Backup enables storage account key access and may incur costs.",
+                  "toolTip": "Backs up only newly deployed Profile Azure Files shares. Office shares are excluded. Backup enables storage account key access and may incur costs. Backups use a Recovery Services vault, not a Key Vault.",
                   "visible": "[and(steps('profiles').deployStorage, contains(steps('profiles').storage.service, 'AzureFiles'))]"
                 },
                 {
