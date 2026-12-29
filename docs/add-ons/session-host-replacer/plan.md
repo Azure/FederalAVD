@@ -22,7 +22,10 @@ This guide describes the network paths needed by Session Host Replacer (SHR) and
 
 SHR uses Azure Functions timers to start and continue replacement work. Timer execution does not require inbound requests to the Function App, but the Function App still needs its outbound dependencies and an operator needs an approved way to reach the app, its SCM endpoint, and runtime state when those tasks require it.
 
-Private endpoints control inbound access to a service; they do not provide outbound connectivity from the Function App. VNet integration controls the app's outbound path; it does not create private endpoints, DNS, firewall rules, or access to Storage by itself. Private endpoints are recommended, not required. Public endpoints must use the approved public access and firewall rules for the target environment.
+Private endpoints provide inbound access, not Function App outbound connectivity; plan outbound
+VNet integration and Storage access separately. Private endpoints are recommended, not required.
+For public endpoints, use approved public access and firewall rules. See
+[App Service private endpoints](https://learn.microsoft.com/azure/app-service/overview-private-endpoint).
 
 ## Function App outbound dependencies
 

@@ -187,13 +187,12 @@ describe completed invocations, not a live-running
 invocation. Host-pool filtering maps the app/resource identity to SHR trace messages in the
 selected time range. If that mapping is absent, use **All Host Pools** to see native timer rows
 by Function App. Keep `Host.Results` at Information and validate these fields, mappings and
-queries in the live pilot; offline contract checks do not prove ingestion or KQL execution.
+queries in the [live pilot](#validate-before-relying-on-these-suggestions).
 
 ## Workbook and dashboard
 
-The optional Azure Monitor Workbook shows last-reported automation status, cycle progress, and
-host inventory. It is deployed only when `logAnalyticsWorkspaceResourceId` is supplied and
-`deployWorkbook` is true. It reads telemetry, not live operation state. The default **Operations**
+The workbook shows last-reported automation status, cycle progress, and
+host inventory, not live operation state. The default **Operations**
 page emphasizes inventory freshness, image consistency, latest-cycle status, and timer health.
 **Investigation** contains cycle timelines/logs, native invocations (including idle ticks), and
 errors/recovery.
@@ -226,14 +225,10 @@ Image alignment is distinct from host health/readiness.
 
 Example screenshot; layout and values vary by version.
 
-The workbook is customizable. Its host-pool picker can select one pool or aggregate pools whose
-Application Insights components send telemetry to the same workspace. Component discovery uses
-`cm-resource-parent` host-pool resource IDs, so same-named pools do not share a telemetry scope.
-Use the selected workspace and component/resource visibility; component access alone is not a
-substitute for workspace query access. Operators can change the time range (one hour to 30 days),
-add queries, modify visualizations, export data, and filter by replacement mode. Each Function
-App keeps its own Application Insights component; multiple components can send to one workspace
-and be selected together.
+The host-pool picker can select one pool or aggregate pools whose Application Insights components
+send telemetry to the same workspace. Discovery uses `cm-resource-parent` host-pool resource IDs,
+so same-named pools do not share a scope. Operators can change the time range (one hour to 30 days),
+add queries, modify visualizations, export data, and filter by replacement mode.
 
 ### Trace one replacement cycle
 
@@ -312,8 +307,8 @@ Offline workbook tests require every telemetry query to use exactly one workload
 reject `FunctionAppLogs`, `AzureDiagnostics`, and cross-resource `app()`/`workspace()` queries.
 This limits diagnostic-log copies in workbook results. It does not remove stored copies, change
 central diagnostic policy, fix duplication inside one workspace, or change the Portal's
-Application Insights invocation view. Existing saved workbooks require their own update. Offline
-tests do not prove live KQL execution, permissions, or Portal rendering.
+Application Insights invocation view. Existing saved workbooks require their own update; validate
+live KQL execution, permissions, and Portal rendering in the target cloud.
 
 The timer-health table separates Initiation from Reconciliation and shows their last observed
 starts, outcomes, and failures. It does not use a fixed delay threshold for sparse initiation
@@ -413,8 +408,8 @@ traces
 | order by timestamp desc
 ```
 
-These queries report ingested evidence, not live state. Bound and select the time range to include
-the operation's start and latest observation. No rows do not prove health. See
+These queries report ingested evidence, not live state. Select a time range covering
+the operation's start and latest observation. See
 [suggested alerts](monitor.md) for structured cycle/timer queries and response guidance.
 They are documentation examples, not deployed rules; the
 [legacy pack](monitor.md#current-coverage-limitations) does not implement them.
@@ -510,8 +505,8 @@ Do not delete state or disable readiness safeguards to silence the alert.
 event appears before any cleanup, confirm `NeedsAttention` with retained resources, and verify
 the intended operator receives an Action Group notification. Correct the secret, preview/apply
 acknowledged recovery, verify actual healthy registration, then induce a new failed attempt to
-confirm the old acknowledgement cannot suppress it. Offline tests do not establish ingestion,
-live KQL execution, API availability or delivery.
+confirm the old acknowledgement cannot suppress it. Verify ingestion, live KQL execution,
+API availability and delivery.
 
 ## Recommended Starting Set
 
