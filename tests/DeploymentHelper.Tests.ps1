@@ -41,6 +41,7 @@ Describe 'Deployment helper security resource group permissions' {
 
     It 'grants security RBAC administration only to clean up confidential disk key permissions' {
         $helper | Should -Not -Match 'CustomManaged'
+        $helper | Should -Not -Match '(?m)^param keyManagementStorageAccounts\b'
         $helper | Should -Match '(?m)^var roleAssignmentsManagementRBACAdmin = !empty\(roleAssignmentsManagementConfidentialVMDiskEncryption\)\s*$'
         $helper | Should -Match "(?m)^var roleAssignmentsManagementConfidentialVMDiskEncryption = confidentialVMOSDiskEncryption && keyManagementDisks == 'CustomerManagedHSM'\s*$"
     }
@@ -49,26 +50,27 @@ Describe 'Deployment helper security resource group permissions' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot $_) -Raw | ConvertFrom-Json -Depth 100
         $condition = $template.resources.deploymentHelper.properties.template.variables.roleAssignmentsManagementRBACAdmin
         $condition | Should -BeExactly "[if(not(empty(variables('roleAssignmentsManagementConfidentialVMDiskEncryption'))), createArray(createObject('roleDefinitionId', variables('roleDefinitions').RoleBasedAccessControlAdministrator, 'depName', 'Security-RBACAdmin', 'resourceGroup', parameters('resourceGroupSecurity'))), createArray())]"
+        $template.resources.deploymentHelper.properties.parameters.PSObject.Properties.Name | Should -Not -Contain 'keyManagementStorageAccounts'
+        $template.resources.deploymentHelper.properties.template.parameters.PSObject.Properties.Name | Should -Not -Contain 'keyManagementStorageAccounts'
+        $storageModule = if ($_ -like '*automatedHostPools*') { 'fslogixStorage' } else { 'fslogix' }
+        $storageParameter = if ($_ -like '*automatedHostPools*') { 'fslogixKeyManagementStorage' } else { 'keyManagementStorage' }
+        $template.resources.$storageModule.properties.parameters.keyManagementStorageAccounts.value | Should -BeExactly "[parameters('$storageParameter')]"
     }
 
-    It 'evaluates disk, storage, and confidential VM permission combinations' {
+    It 'evaluates disk and confidential VM permission combinations' {
         $definitions = foreach ($name in @('roleAssignmentsManagementConfidentialVMDiskEncryption', 'roleAssignmentsManagementRBACAdmin')) {
             $match = [regex]::Match($helper, "(?ms)^var $name = .*?(?=^var )")
             if (-not $match.Success) { throw "Missing $name definition." }
             $match.Value
         }
         $cases = @(
-            @{ Name = 'platform'; Disk = 'PlatformManaged'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
-            @{ Name = 'disk-cmk'; Disk = 'CustomerManaged'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
-            @{ Name = 'disk-hsm'; Disk = 'CustomerManagedHSM'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
-            @{ Name = 'disk-double'; Disk = 'PlatformManagedAndCustomerManaged'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
-            @{ Name = 'disk-double-hsm'; Disk = 'PlatformManagedAndCustomerManagedHSM'; Storage = 'PlatformManaged'; Confidential = $false; Expected = 0 }
-            @{ Name = 'storage-cmk'; Disk = 'PlatformManaged'; Storage = 'CustomerManaged'; Confidential = $false; Expected = 0 }
-            @{ Name = 'storage-hsm'; Disk = 'PlatformManaged'; Storage = 'CustomerManagedHSM'; Confidential = $false; Expected = 0 }
-            @{ Name = 'combined'; Disk = 'CustomerManaged'; Storage = 'CustomerManaged'; Confidential = $false; Expected = 0 }
-            @{ Name = 'confidential-other-key'; Disk = 'CustomerManaged'; Storage = 'PlatformManaged'; Confidential = $true; Expected = 0 }
-            @{ Name = 'confidential'; Disk = 'CustomerManagedHSM'; Storage = 'PlatformManaged'; Confidential = $true; Expected = 1 }
-            @{ Name = 'confidential-storage'; Disk = 'CustomerManagedHSM'; Storage = 'CustomerManagedHSM'; Confidential = $true; Expected = 1 }
+            @{ Name = 'platform'; Disk = 'PlatformManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-cmk'; Disk = 'CustomerManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-hsm'; Disk = 'CustomerManagedHSM'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-double'; Disk = 'PlatformManagedAndCustomerManaged'; Confidential = $false; Expected = 0 }
+            @{ Name = 'disk-double-hsm'; Disk = 'PlatformManagedAndCustomerManagedHSM'; Confidential = $false; Expected = 0 }
+            @{ Name = 'confidential-other-key'; Disk = 'CustomerManaged'; Confidential = $true; Expected = 0 }
+            @{ Name = 'confidential'; Disk = 'CustomerManagedHSM'; Confidential = $true; Expected = 1 }
         )
         foreach ($case in $cases) {
             $directory = Join-Path $TestDrive $case.Name
@@ -79,7 +81,6 @@ Describe 'Deployment helper security resource group permissions' {
 targetScope = 'local'
 var confidentialVMOSDiskEncryption = $confidential
 var keyManagementDisks = '$($case.Disk)'
-var keyManagementStorageAccounts = '$($case.Storage)'
 var resourceGroupSecurity = 'security'
 var roleDefinitions = { KeyVaultCryptoOfficer: 'crypto', RoleBasedAccessControlAdministrator: 'admin' }
 $($definitions -join "`n")

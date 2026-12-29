@@ -1566,7 +1566,6 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     hostPoolName: naming.hostPoolName
     identitySolution: identitySolution
     keyManagementDisks: keyManagementDisks
-    keyManagementStorageAccounts: keyManagementStorage
     location: virtualMachinesLocation
     ouPath: vmOUPath
     resourceGroupControlPlane: effectiveControlPlaneResourceGroup

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "9553299428516496590"
+      "templateHash": "12562256120316439418"
     }
   },
   "definitions": {
@@ -9787,9 +9787,6 @@
           "keyManagementDisks": {
             "value": "[parameters('keyManagementDisks')]"
           },
-          "keyManagementStorageAccounts": {
-            "value": "[parameters('keyManagementStorage')]"
-          },
           "location": {
             "value": "[parameters('virtualMachinesLocation')]"
           },
@@ -9838,7 +9835,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "7792455482075035966"
+              "templateHash": "8347601526884851267"
             },
             "name": "Deployment helper orchestration",
             "description": "Deploys a temporary Windows helper and its required permissions."
@@ -9935,12 +9932,6 @@
               "type": "string",
               "metadata": {
                 "description": "Required. Selected disk key-management mode used to determine helper permissions for encryption operations."
-              }
-            },
-            "keyManagementStorageAccounts": {
-              "type": "string",
-              "metadata": {
-                "description": "Required. Storage encryption mode; PlatformManaged omits customer-managed key configuration."
               }
             },
             "location": {

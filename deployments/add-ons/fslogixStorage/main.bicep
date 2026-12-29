@@ -503,7 +503,6 @@ module deploymentHelper '../../shared/modules/orchestration/deploymentHelper/dep
     fslogixAppUpdateUserAssignedIdentityResourceId: appUpdateUserAssignedIdentityResourceId
     hostPoolName: ''
     keyManagementDisks: 'PlatformManaged'
-    keyManagementStorageAccounts: 'PlatformManaged'
     location: location
     deploymentVmSize: deploymentVirtualMachineSize
     domainJoinUserPassword: domainCredentialsRequired

@@ -1113,7 +1113,6 @@ module deploymentHelper '../shared/modules/orchestration/deploymentHelper/deploy
     hostPoolName: naming.hostPoolName
     identitySolution: identitySolution
     keyManagementDisks: 'PlatformManaged'
-    keyManagementStorageAccounts: fslogixKeyManagementStorage
     location: location
     ouPath: organizationalUnitPath
     resourceGroupControlPlane: naming.resourceGroupControlPlane

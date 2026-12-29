@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "13453374904240271631"
+      "templateHash": "16600500866131353243"
     }
   },
   "definitions": {
@@ -10114,9 +10114,6 @@
           "keyManagementDisks": {
             "value": "PlatformManaged"
           },
-          "keyManagementStorageAccounts": {
-            "value": "[parameters('fslogixKeyManagementStorage')]"
-          },
           "location": {
             "value": "[parameters('location')]"
           },
@@ -10184,7 +10181,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "7792455482075035966"
+              "templateHash": "8347601526884851267"
             },
             "name": "Deployment helper orchestration",
             "description": "Deploys a temporary Windows helper and its required permissions."
@@ -10281,12 +10278,6 @@
               "type": "string",
               "metadata": {
                 "description": "Required. Selected disk key-management mode used to determine helper permissions for encryption operations."
-              }
-            },
-            "keyManagementStorageAccounts": {
-              "type": "string",
-              "metadata": {
-                "description": "Required. Storage encryption mode; PlatformManaged omits customer-managed key configuration."
               }
             },
             "location": {
