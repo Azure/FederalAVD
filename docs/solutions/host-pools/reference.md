@@ -72,6 +72,10 @@ and session-host access.
 See [storage parameters](../../../deployments/hostpools/README.md#storage) and the
 [Entra Kerberos cloud-only](../../entra-kerberos-cloud-only.md) or [hybrid](../../entra-kerberos-hybrid.md) guides.
 
+When configuring session hosts for Azure Files, the Portal form and parameter-file guards both
+exclude `ShardOSS` for Entra Kerberos and `ShardPerms` with Cloud Cache. See the
+[OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity).
+
 ## Security and Zero Trust
 
 Choose encryption, private connectivity, and public-access settings independently for the services
