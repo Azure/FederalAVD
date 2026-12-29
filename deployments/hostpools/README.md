@@ -936,27 +936,27 @@ There is no separate GPU driver input; the driver is selected from the VM size.
 
 ## Outputs
 
-### Control Plane
-
-- `hostPoolResourceId` - Host pool resource ID
-- `desktopApplicationGroupResourceId` - Desktop app group resource ID
-- `workspaceResourceId` - Workspace resource ID
-
-### Session Hosts
-
-- `virtualMachineResourceIds` - Array of VM resource IDs
-- `virtualMachineNames` - Array of VM names
-
-### Storage
-
-- `profileStorageAccountResourceIds` - Array of storage account resource IDs
-- `fileShareNames` - Array of file share names
-- `netAppFilesVolumeResourceId` - ANF volume resource ID (if applicable)
-
-### Monitoring
-
-- `logAnalyticsWorkspaceResourceId` - Log Analytics workspace resource ID
-- `dataCollectionRuleResourceIds` - Array of DCR resource IDs
+| Output | Type | Description |
+| --- | --- | --- |
+| `hostPoolResourceId` | `string` | Host pool resource ID. |
+| `workspaceResourceId` | `string` | Created or existing workspace resource ID. |
+| `credentialsKeyVaultResourceId` | `string` | Effective credentials Key Vault resource ID. |
+| `encryptionKeyVaultResourceId` | `string` | Effective encryption Key Vault resource ID. |
+| `logAnalyticsWorkspaceResourceId` | `string` | Effective Log Analytics workspace resource ID. |
+| `avdInsightsDataCollectionRuleResourceId` | `string` | Effective AVD Insights data collection rule resource ID. |
+| `dataCollectionEndpointResourceId` | `string` | Effective data collection endpoint resource ID. |
+| `fslogixBackupVaultResourceId` | `string` | Effective Azure Files backup vault resource ID. |
+| `fslogixBackupPolicyName` | `string` | Effective Azure Files backup policy name. |
+| `fslogixBackupPolicyResourceId` | `string` | Effective Azure Files backup policy resource ID. |
+| `fslogixLocalProfileStorageAccountResourceIds` | `array` | Local Profile storage account resource IDs. |
+| `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. |
+| `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Existing remote Profile storage account resource IDs. |
+| `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Existing remote Office storage account resource IDs. |
+| `hostResouceGroupId` | `string` | Session host resource group ID. Spelled as in the template. |
+| `virtualMachineNames` | `array` | Session host VM names. |
+| `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. |
+| `globalFeedWorkspaceResourceId` | `string` | Managed or existing global feed workspace resource ID. |
+| `globalFeedPrivateEndpointResourceId` | `string` | Managed global feed private endpoint resource ID, when applicable. |
 
 ## Troubleshooting
 
