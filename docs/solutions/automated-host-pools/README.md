@@ -13,8 +13,9 @@ These guards do not force a previously successful configuration Run Command to e
 
 The automated host-pool implementation automatically uses per-share Azure RBAC for Entra Kerberos
 group restrictions. For `EntraKerberos-Hybrid`, its deployment VM does not resolve AD group SIDs
-and does not require domain-controller line-of-sight or lookup credentials. Domain-backed identities
-continue to resolve group names and apply NTFS group ACLs.
+and does not require domain-controller line-of-sight or lookup credentials. Azure Files with AD DS
+applies selected groups through per-share Azure RBAC; Entra Domain Services applies group NTFS ACLs;
+Azure NetApp Files uses its NTFS workflow.
 
 See [the OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity).
 

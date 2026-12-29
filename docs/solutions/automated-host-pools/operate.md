@@ -47,12 +47,14 @@ don't wait, or the update fails or is cancelled, autoscale stays disabled. Run t
 # Schedule tonight, two hosts per batch
 .\deployments\automatedHostPools\Update-AutomatedHostPoolImage.ps1 -HostPoolName '<host-pool-name>' `
   -HostPoolResourceGroupName '<host-pool-resource-group>' `
-    -ScheduledDateTime '2026-10-03 22:00' -TimeZone 'Eastern Standard Time' -MaxVmsRemoved 2
+    -ScheduledDateTime '<yyyy-MM-dd HH:mm>' -TimeZone 'Eastern Standard Time' -MaxVmsRemoved 2
 
 # Re-enable autoscale after a scheduled update completes
 .\deployments\automatedHostPools\Update-AutomatedHostPoolImage.ps1 -HostPoolName '<host-pool-name>' `
   -HostPoolResourceGroupName '<host-pool-resource-group>' -EnableScalingPlans
 ```
+
+The scheduled time must be in the future.
 
 Requirements:
 

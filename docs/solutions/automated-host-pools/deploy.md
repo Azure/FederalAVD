@@ -5,24 +5,7 @@
 
 ## FSLogix SKU availability in the Portal
 
-Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
-checks for newly deployed FSLogix storage. The checks use the session-host subscription and region,
-not the AVD control-plane region. Available SKUs must match the account kind, tier, billing model,
-and redundancy. Location restrictions covering the host region, or restrictions without location
-values, block the SKU. Office checks resolve inherited Profile tier, billing, and redundancy first.
-
-Redundancy selectors show only available choices. Zonal hosts default to ZRS when available;
-otherwise an available SKU is selected. Invalid Office inheritance requires an explicit choice.
-Loading, empty, or failed inventory cannot silently switch billing to Legacy; required selectors
-and existing quota-field validation block submission.
-
-Existing storage and Azure NetApp Files bypass these Azure Files SKU checks. Personal host pools,
-available only in the standard solution, also bypass these checks.
-
-This is a Portal preflight check, not a capacity reservation or deployment guarantee. Scripted
-deployments must verify availability separately.
-
-See also: [Standard host-pool SKU availability](../host-pools/plan.md#fslogix-sku-availability-in-the-portal).
+See [FSLogix SKU availability in the Portal](../host-pools/plan.md#fslogix-sku-availability-in-the-portal) for the checks used by both host-pool forms.
 
 The shared Azure Files Recovery Services vault retains the flat host-pool networking contract:
 `backupPublicNetworkAccess` independently accepts Disabled (default) or Enabled. The form emits
@@ -177,7 +160,8 @@ Azure Files snapshot backup policy.
 
 Azure Files share soft delete and Azure Backup retention are separate. Soft delete retains an
 accidentally deleted share for 14 days by default. The shared snapshot policy retains scheduled
-recovery points according to `fslogixBackupRetentionDays`, which defaults to 30 days. Because the
+recovery points according to `backupRetentionDays` for inline automated deployments or
+`fslogixBackupRetentionDays` for standalone Shared Services; both default to 30 days. Because the
 current policy uses snapshot-tier backup, recovery-point data remains in the source storage account;
 backup retention does not extend the period in which a deleted share can be undeleted.
 

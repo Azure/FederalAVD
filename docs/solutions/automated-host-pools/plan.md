@@ -34,8 +34,9 @@ independently selectable by resource ID; this change does not rename existing va
 - An existing session-host subnet. Associate any required NSG with the subnet through the
   networking deployment; the automated host-pool deployment does not attach an NSG to session-host
   NICs.
-- An RBAC-enabled Key Vault containing `VirtualMachineAdminUserName` and
-  `VirtualMachineAdminPassword`, or equivalent secrets selected as portal overrides. The host-pool
+- An RBAC-enabled Key Vault, created by this deployment or adopted from an existing vault. Supply
+  `VirtualMachineAdminUserName` and `VirtualMachineAdminPassword`, or equivalent secrets selected as
+  portal overrides. The host-pool
   identity receives Key Vault Secrets User on this vault. The deployment uses versionless secret
   URIs so secret rotation does not require a template update. Enable Azure Resource Manager
   template deployment on the vault. Its network settings must either disable public access while
@@ -44,7 +45,8 @@ independently selectable by resource ID; this change does not rename existing va
 - For AD DS or Entra Domain Services, the vault must also contain
   `DomainJoinUserPrincipalName` and `DomainJoinUserPassword`.
 - When monitoring is enabled, an existing AVD Insights Data Collection Rule and optional Data
-  Collection Endpoint.
+  Collection Endpoint if adopting existing monitoring; otherwise the deployment creates shared
+  monitoring and its Data Collection Rule.
 - When VM Applications are enabled, existing application versions in an Azure Compute Gallery.
   Each selected version must be replicated to the session-host region. Azure supports at most 25
   VM Applications per VM, one version of each application, 2 GB per application package, and 50 GB
