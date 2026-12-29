@@ -1,12 +1,12 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../../../README.md) | [**Quick Start**](../../get-started/README.md) | [**Host Pool Deployment**](../../hostpool-deployment.md) | [**Image Build**](../../image-build.md) | [**Artifacts**](../../artifacts-guide.md) | [**Features**](../../reference/features.md) | [**Parameters**](../../reference/parameters.md) | [**Compliance**](README.md) | [**BCDR**](../bcdr.md)
 
 # Compliance Control Mapping
 
-FederalAVD deploys Azure Virtual Desktop with secure defaults and configurable settings mapped to NIST SP 800-53 / FedRAMP High, DoD SRG IL4/IL5, CMMC 2.0, HIPAA, CJIS, IRS 1075, StateRAMP, and Zero Trust. This page maps workload-layer template capabilities; platform inheritance and service scope vary by cloud. See [Secure Endpoint Architecture](secure-endpoint-architecture.md) for the shared-responsibility and evidence model.
+FederalAVD deploys Azure Virtual Desktop with secure defaults and configurable settings mapped to NIST SP 800-53 / FedRAMP High, DoD SRG IL4/IL5, CMMC 2.0, HIPAA, CJIS, IRS 1075, StateRAMP, and Zero Trust. This page maps workload-layer template capabilities; platform inheritance and service scope vary by cloud. See [Secure Endpoint Architecture](../secure-endpoint-architecture.md) for the shared-responsibility and evidence model.
 
 ## Start here
 
-![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](images/compliance-built-in.png)
+![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](../../images/compliance-built-in.png)
 
 ### What you get by default
 
@@ -17,20 +17,20 @@ FederalAVD deploys Azure Virtual Desktop with secure defaults and configurable s
 - Integrity/purge protection: on for supported VMs and new vaults.
 - Options: CMK/HSM, Dedicated Hosts, Confidential VMs, DISA STIG hardening.
 
-Parameters and values: [Built for compliance](../README.md#built-for-compliance).
+Parameters and values: [Built for compliance](../../../README.md#built-for-compliance).
 
 ### Choose settings for your standard
 
-![Pick your standard: choose your standard, its cloud, and the settings to turn on.](images/pick-your-standard.png)
+![Pick your standard: choose your standard, its cloud, and the settings to turn on.](../../images/pick-your-standard.png)
 
 | Standard | Typical cloud | Turn on | Guide |
 | --- | --- | --- | --- |
 | Any production deployment | Any | Defaults; STIG/CIS image; MFA/Conditional Access; Windows Security events to SIEM. | [Responsibilities](#what-this-solution-does-not-cover) |
-| FedRAMP High / NIST 800-53 High, CMMC 2.0 L2, IRS 1075, CJIS, HIPAA, StateRAMP | Commercial, GCC High / Azure Government | CMK where policy requires (`keyManagementDisks`, `keyManagementStorage`, `keyManagementRecoveryServicesVault`); `recoveryServices: true`; `workspaceFeedPublicNetworkAccess: Disabled` if required. | [FedRAMP/NIST](compliance/nist-fedramp.md#nist-sp-800-53-rev-5--fedramp-high), [CMMC](compliance/cmmc.md#cmmc-20-level-2-defense-industrial-base--cui), [IRS](compliance/other-frameworks.md#irs-publication-1075-federal-tax-information), [CJIS](compliance/cjis.md#cjis-security-policy-law-enforcement--criminal-justice), [HIPAA](compliance/hipaa.md#hipaa-security-rule-healthcare), [StateRAMP](compliance/other-frameworks.md#stateramp-state-and-local-government) |
-| DoD IL4 | Azure Government | US Gov/DoD region; CMK per policy. | [IL4](compliance/dod-srg.md#dod-cloud-computing-srg--impact-level-4-il4) |
-| DoD IL5 | Azure Government (DoD regions or US Gov with dedicated hosts) | Dedicated Host in US Gov AZ/TX/VA; HSM keys for in-scope resources; DISA STIG image. | [IL5](compliance/dod-srg.md#dod-cloud-computing-srg--impact-level-5-il5) |
-| Secret (IL6) / Top Secret (ICD 503) | Azure Government Secret / Top Secret | Air-gapped publishing; AVD Shared Services logging/key baseline; DISA STIG image. | [Air-Gapped Clouds](air-gapped-clouds.md) |
-| Hardware memory isolation (optional) | Where supported | `securityType: ConfidentialVM`. | [Confidential Computing](compliance/dod-srg.md#confidential-computing-optional-deep-isolation) |
+| FedRAMP High / NIST 800-53 High, CMMC 2.0 L2, IRS 1075, CJIS, HIPAA, StateRAMP | Commercial, GCC High / Azure Government | CMK where policy requires (`keyManagementDisks`, `keyManagementStorage`, `keyManagementRecoveryServicesVault`); `recoveryServices: true`; `workspaceFeedPublicNetworkAccess: Disabled` if required. | [FedRAMP/NIST](nist-fedramp.md#nist-sp-800-53-rev-5--fedramp-high), [CMMC](cmmc.md#cmmc-20-level-2-defense-industrial-base--cui), [IRS](other-frameworks.md#irs-publication-1075-federal-tax-information), [CJIS](cjis.md#cjis-security-policy-law-enforcement--criminal-justice), [HIPAA](hipaa.md#hipaa-security-rule-healthcare), [StateRAMP](other-frameworks.md#stateramp-state-and-local-government) |
+| DoD IL4 | Azure Government | US Gov/DoD region; CMK per policy. | [IL4](dod-srg.md#dod-cloud-computing-srg--impact-level-4-il4) |
+| DoD IL5 | Azure Government (DoD regions or US Gov with dedicated hosts) | Dedicated Host in US Gov AZ/TX/VA; HSM keys for in-scope resources; DISA STIG image. | [IL5](dod-srg.md#dod-cloud-computing-srg--impact-level-5-il5) |
+| Secret (IL6) / Top Secret (ICD 503) | Azure Government Secret / Top Secret | Air-gapped publishing; AVD Shared Services logging/key baseline; DISA STIG image. | [Air-Gapped Clouds](../air-gapped-clouds.md) |
+| Hardware memory isolation (optional) | Where supported | `securityType: ConfidentialVM`. | [Confidential Computing](dod-srg.md#confidential-computing-optional-deep-isolation) |
 
 **Portal form = secure baseline.** The form defaults to HSM-backed disk double encryption and backup. Bicep defaults are minimal (`PlatformManaged`, `recoveryServices: false`) to reduce required parameters; reuse Portal-downloaded parameters to keep the baseline in code.
 
@@ -44,7 +44,7 @@ Starting points only. Confirm with your ISSO or authorizing official.
 
 ### Jump to your framework
 
-[NIST/FedRAMP](compliance/nist-fedramp.md#nist-sp-800-53-rev-5--fedramp-high) · [IL4](compliance/dod-srg.md#dod-cloud-computing-srg--impact-level-4-il4) · [IL5](compliance/dod-srg.md#dod-cloud-computing-srg--impact-level-5-il5) · [Confidential](compliance/dod-srg.md#confidential-computing-optional-deep-isolation) · [Zero Trust](compliance/zero-trust.md#federal-zero-trust-standards) · [CMMC](compliance/cmmc.md#cmmc-20-level-2-defense-industrial-base--cui) · [HIPAA](compliance/hipaa.md#hipaa-security-rule-healthcare) · [CJIS](compliance/cjis.md#cjis-security-policy-law-enforcement--criminal-justice) · [StateRAMP](compliance/other-frameworks.md#stateramp-state-and-local-government) · [IRS 1075](compliance/other-frameworks.md#irs-publication-1075-federal-tax-information) · [ISO 27001](compliance/other-frameworks.md#isoiec-270012022-international--commercial)
+[NIST/FedRAMP](nist-fedramp.md#nist-sp-800-53-rev-5--fedramp-high) · [IL4](dod-srg.md#dod-cloud-computing-srg--impact-level-4-il4) · [IL5](dod-srg.md#dod-cloud-computing-srg--impact-level-5-il5) · [Confidential](dod-srg.md#confidential-computing-optional-deep-isolation) · [Zero Trust](zero-trust.md#federal-zero-trust-standards) · [CMMC](cmmc.md#cmmc-20-level-2-defense-industrial-base--cui) · [HIPAA](hipaa.md#hipaa-security-rule-healthcare) · [CJIS](cjis.md#cjis-security-policy-law-enforcement--criminal-justice) · [StateRAMP](other-frameworks.md#stateramp-state-and-local-government) · [IRS 1075](other-frameworks.md#irs-publication-1075-federal-tax-information) · [ISO 27001](other-frameworks.md#isoiec-270012022-international--commercial)
 
 ---
 
@@ -81,11 +81,11 @@ Adopted resources require separate configuration evidence; their existence does 
 | **TLS in transit** | All AVD session traffic uses RDP over TLS 1.2+. All Azure PaaS endpoints (storage, Key Vault) enforce HTTPS-only. | SC-8, SC-8(1) |
 | **Private DNS Zones** | Private DNS supports resolution of private endpoint addresses when zones, links, and client resolvers are configured correctly. It does not by itself prevent DNS exfiltration or implement DNSSEC. | SC-20, SC-21 (partial) |
 
-Managed identities are the default for Azure service access, not universal. The Entra ID FSLogix Azure Files path obtains storage-account keys with `listKeys` and passes them to session-host initialization as protected Run Command parameters; the [Update Storage Account Key add-on](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) also retrieves and rotates account keys. Function Apps receive a generated Application Insights connection string. Run Command stdout/stderr output accepts a SAS URI or a managed-identity-accessible blob URI. These are runtime/configuration paths, not literal credentials committed in templates.
+Managed identities are the default for Azure service access, not universal. The Entra ID FSLogix Azure Files path obtains storage-account keys with `listKeys` and passes them to session-host initialization as protected Run Command parameters; the [Update Storage Account Key add-on](../../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) also retrieves and rotates account keys. Function Apps receive a generated Application Insights connection string. Run Command stdout/stderr output accepts a SAS URI or a managed-identity-accessible blob URI. These are runtime/configuration paths, not literal credentials committed in templates.
 
 > **⚠️ Log Analytics Workspace may be a compliance prerequisite, not just a CMK prerequisite.** Government/commercial subscriptions under FedRAMP High, DoD IL4/IL5, or CMMC governance frequently have management-group-level Azure Policy initiatives assigned that include **`DeployIfNotExists`** diagnostic-settings policies — for example, the built-in [*Deploy Diagnostic Settings for Key Vault to Log Analytics workspace*](https://portal.azure.com/#blade/Microsoft_Azure_Policy/PolicyDetailBlade/definitionId/%2Fproviders%2FMicrosoft.Authorization%2FpolicyDefinitions%2Fbef3f64c-5290-43b7-85b0-9b254eef4c47) policy (ID `bef3f64c-5290-43b7-85b0-9b254eef4c47`) and its newer replacement, [*Enable logging by category group for Key vaults ... to Log Analytics*](https://portal.azure.com/#blade/Microsoft_Azure_Policy/PolicyDetailBlade/definitionId/%2Fproviders%2FMicrosoft.Authorization%2FpolicyDefinitions%2F6b359d8f-f88d-4052-aa7c-32015963ecc1) (ID `6b359d8f-f88d-4052-aa7c-32015963ecc1`). These policies require a **target Log Analytics Workspace resource ID** to be specified as a policy assignment parameter before they can remediate (auto-configure diagnostic settings on) newly created Key Vaults, storage accounts, and other resources. If no workspace exists yet when this solution's Key Vaults or storage accounts are created, policy remediation either fails or leaves the resource flagged non-compliant until someone manually re-runs remediation against the correct workspace.
 >
-> **Recommendation:** In any workload subscription with these policy initiatives assigned, deploy [AVD Shared Services](../deployments/sharedServices/README.md) with `deployMonitoring: true` **first**, then supply its `logAnalyticsWorkspaceResourceId` output to your policy assignment parameters. By default monitoring uses the operations subscription; set `logAnalyticsWorkspaceSubscriptionId` when the target workspace must live in a centralized monitoring subscription. In policy-governed environments, deploy Shared Services monitoring before the host pool, not only when CMK is needed.
+> **Recommendation:** In any workload subscription with these policy initiatives assigned, deploy [AVD Shared Services](../../../deployments/sharedServices/README.md) with `deployMonitoring: true` **first**, then supply its `logAnalyticsWorkspaceResourceId` output to your policy assignment parameters. By default monitoring uses the operations subscription; set `logAnalyticsWorkspaceSubscriptionId` when the target workspace must live in a centralized monitoring subscription. In policy-governed environments, deploy Shared Services monitoring before the host pool, not only when CMK is needed.
 
 **Secret (IL6) and Top Secret (ICD 503) posture:** For Azure Government Secret and Top Secret, deploy AVD Shared Services as
 the default baseline even when it is not a hard template dependency. Its centralized logging,
@@ -141,7 +141,7 @@ Session host OS hardening (CM-6, CM-7, SI-3, SI-7) is not applied by the infrast
 
 #### Option 1 — Apply-STIGsAVD.ps1 (Recommended for DoD)
 
-A ready-to-use script is included in this repository at [`customer-examples/artifacts/DoD-STIGs/Apply-STIGsAVD.ps1`](../customer-examples/artifacts/DoD-STIGs/Apply-STIGsAVD.ps1).
+A ready-to-use script is included in this repository at [`customer-examples/artifacts/DoD-STIGs/Apply-STIGsAVD.ps1`](../../../customer-examples/artifacts/DoD-STIGs/Apply-STIGsAVD.ps1).
 
 The script uses Microsoft's [LGPO.exe](https://www.microsoft.com/en-us/download/details.aspx?id=55319) to apply DISA STIG GPO packages from [public.cyber.mil](https://public.cyber.mil/stigs/gpo) to the local machine. It handles:
 
@@ -176,7 +176,7 @@ Copy-Item -Path "customer-examples\artifacts\DoD-STIGs" `
 
 **Step 2 — Upload to blob storage using `Update-ImageArtifacts.ps1`:**
 
-`Update-ImageArtifacts.ps1` packages `customer/artifacts/DoD-STIGs/` as `DoD-STIGs.zip` and uploads it to the artifacts storage account. It also downloads the STIG GPO package from the URL in `downloads.json` into the artifact folder before packaging. See [Artifacts Guide](artifacts-guide.md) and [Update-ImageArtifacts.ps1 guide](update-image-artifacts.md) for full instructions.
+`Update-ImageArtifacts.ps1` packages `customer/artifacts/DoD-STIGs/` as `DoD-STIGs.zip` and uploads it to the artifacts storage account. It also downloads the STIG GPO package from the URL in `downloads.json` into the artifact folder before packaging. See [Artifacts Guide](../../artifacts-guide.md) and [Update-ImageArtifacts.ps1 guide](../../update-image-artifacts.md) for full instructions.
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
@@ -217,7 +217,7 @@ Pass arguments to override defaults — for example, to target only specific app
 For PowerShell artifacts, use native PowerShell values in the `arguments` string: `@()` for string
 arrays, `$true` or `$false` for booleans, and a parameter name without a value for a switch.
 `Invoke-Customization.ps1` converts these values to typed named parameters before invoking the
-artifact. See [`customer-examples/artifacts/DoD-STIGs/README.md`](../customer-examples/artifacts/DoD-STIGs/README.md) for all parameters.
+artifact. See [`customer-examples/artifacts/DoD-STIGs/README.md`](../../../customer-examples/artifacts/DoD-STIGs/README.md) for all parameters.
 
 **Deploy at VM runtime:** To apply the current STIG package to an existing fleet, add the same artifact reference to the `sessionHostCustomizations` parameter in the host pool deployment instead of `customizations` in the image build. The mechanism is identical; only the parameter name differs. For a new STIG release, prefer building and validating a clean image because incremental application does not guarantee that settings removed from the newer release are deleted.
 
@@ -233,7 +233,7 @@ artifact. See [`customer-examples/artifacts/DoD-STIGs/README.md`](../customer-ex
 }
 ```
 
-**Offline / air-gapped environments:** Pre-download the LGPO tool and STIG GPO package and place them in the `customer/artifacts/DoD-STIGs/` folder before running `Update-ImageArtifacts.ps1`. The script will package the pre-staged files without attempting to download them (LGPO and STIG packages are not in the air-gapped base downloads files). See [`customer-examples/artifacts/DoD-STIGs/README.md`](../customer-examples/artifacts/DoD-STIGs/README.md) for the exact file names expected.
+**Offline / air-gapped environments:** Pre-download the LGPO tool and STIG GPO package and place them in the `customer/artifacts/DoD-STIGs/` folder before running `Update-ImageArtifacts.ps1`. The script will package the pre-staged files without attempting to download them (LGPO and STIG packages are not in the air-gapped base downloads files). See [`customer-examples/artifacts/DoD-STIGs/README.md`](../../../customer-examples/artifacts/DoD-STIGs/README.md) for the exact file names expected.
 
 #### Option 2 — DISA STIG GPOs and Intune Policies (Group Policy / MDM)
 

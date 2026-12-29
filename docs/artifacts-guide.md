@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 # Artifacts, image builds, and VM applications guide
 
@@ -510,7 +510,7 @@ cloud-selected base Microsoft sources. Add `-SkipDownloadingNewSources` only aft
 target-cloud file is staged through approved internal sources; it skips all downloads and does not
 check package completeness.
 
-Follow [Prepare the Low-to-High Transfer Bundle](air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle)
+Follow [Prepare the Low-to-High Transfer Bundle](plan/air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle)
 for the explicit file allowlist, excluded public outputs, management tools, transfer hashes,
 high-side staging, and required network checks. A customer manifest authored specifically for
 approved internal source overrides is optional, not part of this standard handoff.
@@ -565,6 +565,6 @@ Detailed repository-maintenance, policy-template, helper-framework, and advanced
 - The script cannot find a payload: resolve it relative to `$PSScriptRoot` and confirm it was packaged.
 - Parameters are missing or an installer fails: check the argument format and accepted exit-code list.
 - Upload returns 403: verify `Storage Blob Data Contributor` on artifact storage.
-- Review runner and Run Command logs using [artifact troubleshooting](troubleshooting.md#artifacts).
+- Review runner and Run Command logs using [artifact troubleshooting](troubleshoot/README.md#artifacts).
 
 For Image Build and host-pool deployment procedures, see the [Image Build guide](image-build.md) and [Host Pool Deployment guide](hostpool-deployment.md). For downloads, packaging modes, and updater parameters, see the [Update-ImageArtifacts guide](update-image-artifacts.md).

@@ -970,7 +970,7 @@ Describe 'Standard host-pool PoC form' {
         $hostPoolTemplatePath = Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.json'
         $pocBicepPath = Join-Path $repoRoot 'deployments\hostpoolPoc\hostpoolPoc.bicep'
         $publisherPath = Join-Path $repoRoot 'tools\New-TemplateSpecs.ps1'
-        $quickStartPath = Join-Path $repoRoot 'docs\quick-start.md'
+        $quickStartPath = Join-Path $repoRoot 'docs\get-started\README.md'
         $hostPoolReadmePath = Join-Path $repoRoot 'deployments\hostpoolPoc\README.md'
         $pocParametersPath = Join-Path $repoRoot 'customer-examples\parameters\hostpoolPoc\poc.hostpoolPoc.parameters.json'
         $azureFilesBicepPath = Join-Path $repoRoot 'deployments\shared\modules\orchestration\fslogix\modules\azureFiles.bicep'

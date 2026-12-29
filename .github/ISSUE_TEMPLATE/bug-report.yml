@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         > **Before opening an issue:** Open GitHub Copilot Chat and try the `/troubleshoot` prompt — it can often diagnose common errors immediately.
-        > Check [docs/troubleshooting.md](https://github.com/Azure/FederalAVD/blob/main/docs/troubleshooting.md) for known issues.
+        > Check [docs/troubleshoot/README.md](https://github.com/Azure/FederalAVD/blob/main/docs/troubleshoot/README.md) for known issues.
 
   - type: dropdown
     id: cloud

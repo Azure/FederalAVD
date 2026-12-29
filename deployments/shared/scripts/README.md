@@ -1,4 +1,4 @@
-**For maintainers:** See the [architecture and design guide](../../../docs/design.md).
+**For maintainers:** See the [architecture and design guide](../../../docs/plan/architecture.md).
 
 # Shared Deployment PowerShell Scripts
 

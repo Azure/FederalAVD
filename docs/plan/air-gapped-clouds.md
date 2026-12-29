@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Air-gapped cloud deployment
 
@@ -9,7 +9,7 @@ target enclave's approved services, licenses, and network dependencies before de
 ## What is different in air-gapped clouds
 
 - Use a **standard host pool**. The automated host pool is an Azure Commercial-only preview.
-  See [host pool management](hostpool-management.md).
+  See [host pool management](../hostpool-management.md).
 - Blue Button is unavailable. Publish Template Specs in the target cloud for the first
   deployment; retain exported parameters for PowerShell or CI/CD.
 - Transfer only approved, complete packages. The workstation, build VM, and session hosts can
@@ -22,7 +22,7 @@ target enclave's approved services, licenses, and network dependencies before de
 
 The [secure endpoint architecture](secure-endpoint-architecture.md#cloud-boundary-portability)
 describes the control and replacement model across cloud boundaries. For an existing
-image-managed fleet, use [monthly image operations](monthly-image-operations.md) for refresh,
+image-managed fleet, use [monthly image operations](../operate/monthly-image-release.md) for refresh,
 pilot validation, and an approval-gated production rollout.
 
 ## Choose an image path
@@ -37,7 +37,7 @@ working AVD service and installer access; image availability alone does not esta
 
 ## Deploy step by step
 
-![Air-gapped deployment path: prepare selected packages and a SHA-256 inventory on the low side, move them through the approved transfer, verify hashes on the high side, then connect, publish Template Specs, deploy Networking and Shared Services, build a custom image when required, deploy the standard host pool, and validate that nothing reaches a public endpoint.](images/air-gapped-deployment-path.png)
+![Air-gapped deployment path: prepare selected packages and a SHA-256 inventory on the low side, move them through the approved transfer, verify hashes on the high side, then connect, publish Template Specs, deploy Networking and Shared Services, build a custom image when required, deploy the standard host pool, and validate that nothing reaches a public endpoint.](../images/air-gapped-deployment-path.png)
 
 1. **Prepare the workstation and transfer bundle.** Follow
    [prepare the low-to-high transfer bundle](#prepare-the-low-to-high-transfer-bundle) through
@@ -82,9 +82,9 @@ working AVD service and installer access; image availability alone does not esta
    Secret/Top Secret baseline; its logging, monitoring, secrets, and key-management capabilities provide
    implementation evidence for controls including AU-2, AU-3, AU-12, SI-4, IA-5, and SC-12.
    Deployment alone does not grant an ATO; control owners assess evidence and residual
-   gaps. See [compliance](compliance.md).
+   gaps. See [compliance](compliance/README.md).
 5. **Deploy Image Management for a custom image or artifact hosting.** Use the
-   [Image Management form or direct deployment](../deployments/imageManagement/README.md).
+   [Image Management form or direct deployment](../../deployments/imageManagement/README.md).
    Retain `artifactsStorageAccountResourceId` for the uploader. For Image Build, the only required
    Image Management output in this table is the gallery ID; other outputs depend on the selected
    resources and build features:
@@ -100,7 +100,7 @@ working AVD service and installer access; image availability alone does not esta
    These are not the only Image Build inputs: provide the build subnet and source image settings.
 6. **Stage and upload artifacts.** Follow [stage and upload on high](#stage-and-upload-on-high).
    Verify each selected package and referenced blob. For post-creation packages, confirm Compute
-   Gallery VM Applications are supported, then follow the [VM Application guide](vm-applications.md).
+   Gallery VM Applications are supported, then follow the [VM Application guide](../vm-applications.md).
 7. **Build the custom image**, if selected. Set `downloadLatestMicrosoftContent = false` and
    `vdiOptimizationAirGapped = true`, and review the [custom image build](#custom-image-build)
    settings and Office dependency. Save parameters under `customer/parameters/imageBuild/` and
@@ -146,7 +146,7 @@ Get-MgContext | Select-Object Account, TenantId, Environment, Scopes
 
 The SHR managed identity deletes Entra device records when SHR removes hosts. Grant it the Graph
 **application role** `Device.ReadWrite.All` using the
-[SHR Graph permission procedure](add-ons/session-host-replacer/deploy.md#grant-graph-api-permissions-to-managed-identity)
+[SHR Graph permission procedure](../add-ons/session-host-replacer/deploy.md#grant-graph-api-permissions-to-managed-identity)
 and choose the `Entra` cleanup target. This role is separate from the operator's delegated
 scopes above. Set `removeIntuneDevice = false` and `intuneEnrollment = false`; enrolled
 Entra-joined hosts otherwise force Intune cleanup. See
@@ -159,8 +159,8 @@ and consent. The Host Pool input is `fslogixAppUpdateUserAssignedIdentityResourc
 standalone FSLogix Storage input is `appUpdateUserAssignedIdentityResourceId`. Grant this
 identity the Graph **application roles** `Application.ReadWrite.All` and
 `DelegatedPermissionGrant.ReadWrite.All`, not the operator delegated scopes above. Use
-[`Set-EntraKerberosManagedIdentityPermissions.ps1`](../tools/Set-EntraKerberosManagedIdentityPermissions.ps1)
-and [`Test-EntraKerberosManagedIdentityPermissions.ps1`](../tools/Test-EntraKerberosManagedIdentityPermissions.ps1).
+[`Set-EntraKerberosManagedIdentityPermissions.ps1`](../../tools/Set-EntraKerberosManagedIdentityPermissions.ps1)
+and [`Test-EntraKerberosManagedIdentityPermissions.ps1`](../../tools/Test-EntraKerberosManagedIdentityPermissions.ps1).
 They use the active Graph context and discover roles in that environment. If either role is
 unavailable, use the environment-approved manual configuration instead.
 
@@ -247,7 +247,7 @@ Use an approved mirrored revision and verify included payloads. Bundled VC++ and
 snapshots travel with code and are staged by the uploader. If needed, obtain the approved
 prerequisite bundle from [FederalAVD Releases](https://github.com/Azure/FederalAVD/releases)
 on low and transfer it, or use a separately verified release-asset mirror. Maintainers can use
-the [release reference](air-gapped-release-reference.md) to publish it.
+the [release reference](../reference/air-gapped-release.md) to publish it.
 
 ### Verify on high
 
@@ -310,7 +310,7 @@ customer\artifacts\
     Microsoft-VCRedistributable\
 ```
 
-After [Image Management deployment](../deployments/imageManagement/README.md), upload using its
+After [Image Management deployment](../../deployments/imageManagement/README.md), upload using its
 `artifactsStorageAccountResourceId` output:
 
 ```powershell
@@ -346,26 +346,26 @@ staging; reachable nonempty target-cloud URLs can download on high.
 | AVD Agent and Boot Loader | Stage exact filenames listed in the [transfer inventory](#decide-what-to-transfer) if required; they are used for session hosts, not image build |
 | Office, OneDrive, Teams, FSLogix | Use target-cloud sources and the filenames in [network requirements](#network-requirements); Office content is a separate build-VM dependency |
 
-See the [prerequisite inventory](../deployments/shared/data/prerequisite-packages.json) for
+See the [prerequisite inventory](../../deployments/shared/data/prerequisite-packages.json) for
 snapshot versions, lengths, and hashes. The WebRTC MSI is installed on the Windows host, not
 the Linux endpoint. `requireTeamsWebRtc` defaults to `false`; set it to `true` when supported
 endpoints require it. Otherwise a missing or failed optional installation warns and continues.
 Validate the endpoint, host components, and connectivity separately; omitting the MSI does not
-validate Windows App/SlimCore. See [runtime checks](../deployments/imageBuild/README.md#requireteamswebrtc).
+validate Windows App/SlimCore. See [runtime checks](../../deployments/imageBuild/README.md#requireteamswebrtc).
 
 Copy selected complete AVD, Office, Edge, or Chrome policy example folders, including bundled
 ADMX, English ADML, and notices. These example artifacts copy staged templates without downloading
 or extracting their source packages on the image VM. Windows inbox and installed OneDrive
 templates are not bundled. The OneDrive policy artifact uses the installed client's templates;
 Windows Update policy uses inbox definitions. See
-[bundled template layout](artifact-authoring-reference.md#bundled-template-layout) and
-[template refresh](artifact-authoring-reference.md#refresh-administrative-templates).
+[bundled template layout](../artifact-authoring-reference.md#bundled-template-layout) and
+[template refresh](../artifact-authoring-reference.md#refresh-administrative-templates).
 
-The optional [customer downloads example](../customer-examples/parameters/imageManagement/downloads.json)
+The optional [customer downloads example](../../customer-examples/parameters/imageManagement/downloads.json)
 is a public-source inventory for low-side preparation, not a high-side base manifest.
 Examples requiring complete payloads include
-[Adobe Reader](../customer-examples/artifacts/Adobe-Acrobat-Reader-DC/README.md) and
-[WSL](../customer-examples/artifacts/Microsoft-WSL2/README.md). Follow each artifact README for
+[Adobe Reader](../../customer-examples/artifacts/Adobe-Acrobat-Reader-DC/README.md) and
+[WSL](../../customer-examples/artifacts/Microsoft-WSL2/README.md). Follow each artifact README for
 filenames, dependencies, and checksums. Missing required files fail the artifact.
 
 ## Custom image build
@@ -374,7 +374,7 @@ filenames, dependencies, and checksums. Missing required files fail the artifact
 when configured; leave it false on high. `vdiOptimizationProfile` defaults to `None`, which
 skips profile optimization. `vdiOptimizationAirGapped` defaults to `false`; set it true for
 restricted-network settings independently of the profile. See
-[Choose a VDI optimization profile](image-build.md#choose-a-vdi-optimization-profile).
+[Choose a VDI optimization profile](../image-build.md#choose-a-vdi-optimization-profile).
 
 For `NonPersistent` or `Persistent`, stage the bundled native Edge and Office policy packages
 and configure reachable `artifactsContainerUri` with an identity authorized to read blobs. The
@@ -383,7 +383,7 @@ configured container, the air-gapped switch skips the downloads rather than usin
 Failures are logged and nonfatal; they do not trigger a public retry when storage was selected.
 When build logging is configured, the image manifest uploads a local policy evidence ZIP to the
 configured reachable log storage using the image VM identity. Collection uses Windows tools and does
-not refresh Group Policy or download software. See [customization logs](image-build.md#customization-logs)
+not refresh Group Policy or download software. See [customization logs](../image-build.md#customization-logs)
 for scope, retention, and failure handling.
 
 ### Windows updates
@@ -402,7 +402,7 @@ approved `wsusServer` URL, or leave `installUpdates` off.
 ```
 
 WSUS installs approved OS and Win32 updates, not Store-distributed UWP apps. For offline updates,
-copy [Windows-Catalog-Updates](../customer-examples/artifacts/Windows-Catalog-Updates/README.md)
+copy [Windows-Catalog-Updates](../../customer-examples/artifacts/Windows-Catalog-Updates/README.md)
 to `customer/artifacts/Windows-Catalog-Updates/`, stage approved matching `.msu` and `.cab`
 packages, and upload using the [high-side workflow](#stage-and-upload-on-high). The script
 installs all `.msu` files first, sorted by filename, then all `.cab` files sorted by filename;
@@ -429,7 +429,7 @@ customer\artifacts\Windows-Catalog-Updates\
 Review current Windows cumulative, .NET Framework and installed .NET runtime updates monthly,
 including servicing-stack prerequisites. The artifact README links the Microsoft Update Catalog
 and release health guidance. Refresh the VC++ installer as needed, including x86 when required;
-the [VC++ artifact](../customer-examples/artifacts/Microsoft-VCRedistributable/README.md)
+the [VC++ artifact](../../customer-examples/artifacts/Microsoft-VCRedistributable/README.md)
 documents installation and already-current behavior. The x64 refresh source is:
 
 ```text
@@ -445,7 +445,7 @@ customer\artifacts\Microsoft-VCRedistributable\
 ```
 
 For Store apps and codecs, prepare
-[BuiltIn-UWP-Apps](../customer-examples/artifacts/BuiltIn-UWP-Apps/README.md) on low with
+[BuiltIn-UWP-Apps](../../customer-examples/artifacts/BuiltIn-UWP-Apps/README.md) on low with
 complete app packages, dependencies, and licenses, then transfer its ZIP using the same workflow.
 By default the artifact updates only provisioned apps; use `-InstallMissing` to add absent apps.
 Refresh periodically. The ZIP can alternatively be uploaded directly to the artifacts blob
@@ -457,7 +457,7 @@ If approved WSUS synchronizes the Microsoft Edge product category, it can instal
 updates during the Windows update step. Otherwise stage the x64 Stable Enterprise MSI beside
 the script in `customer/artifacts/Microsoft-Edge-Enterprise/`, transfer it, and follow the
 [high-side upload](#stage-and-upload-on-high). Refresh the MSI monthly; the
-[Edge artifact README](../customer-examples/artifacts/Microsoft-Edge-Enterprise/README.md)
+[Edge artifact README](../../customer-examples/artifacts/Microsoft-Edge-Enterprise/README.md)
 documents version detection and staging.
 
 ```text
@@ -489,7 +489,7 @@ Staging the Office Deployment Tool is not enough: built-in Office installation s
 target cloud's Office content endpoint from the build VM. If it is unavailable, use your
 environment's approved offline procedure; the built-in path does not expose a local Office
 payload source. Teams needs its bootstrapper, MSIX, and required runtime components; OneDrive
-uses the per-machine installer. See [built-in Microsoft content](image-build.md#built-in-microsoft-content).
+uses the per-machine installer. See [built-in Microsoft content](../image-build.md#built-in-microsoft-content).
 
 ## Session host deployment
 
@@ -500,7 +500,7 @@ pool's service address if its configured download or installation fails; the Boo
 no fallback. A configured Agent URL does not disable that fallback; keep the host pool's service
 endpoints reachable within the approved network boundary.
 
-See [restricted cloud dependencies](hostpool-deployment.md#restricted-cloud-dependencies).
+See [restricted cloud dependencies](../hostpool-deployment.md#restricted-cloud-dependencies).
 
 ## Network requirements
 
@@ -561,15 +561,15 @@ timer indexing and Blob coordination, identity, management/Graph/Key Vault conne
 Blob/Table DNS and data-plane roles. Preserve conditional Table writes, operation/recovery rows,
 and Blob host locks. The current PowerShell requirements file is empty; future managed
 dependencies need approved offline sourcing. See the
-[deployment and upgrade guide](add-ons/session-host-replacer/upgrade.md#upgrading-an-existing-deployment)
+[deployment and upgrade guide](../add-ons/session-host-replacer/upgrade.md#upgrading-an-existing-deployment)
 and validate cold restarts, worker interruption, schedules, cleanup, and Portal rendering in the
 target environment.
 
 ## Related guides
 
-- [Quick Start](quick-start.md) and [host pool deployment](hostpool-deployment.md)
-- [Image Management](../deployments/imageManagement/README.md), [image build](image-build.md),
-  and [artifact uploader](update-image-artifacts.md)
-- [Session Host Replacer](add-ons/session-host-replacer/README.md) and [monthly image operations](monthly-image-operations.md)
-- [Storage Quota Manager](../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)
-- [Air-gapped release reference for maintainers](air-gapped-release-reference.md)
+- [Quick Start](../get-started/README.md) and [host pool deployment](../hostpool-deployment.md)
+- [Image Management](../../deployments/imageManagement/README.md), [image build](../image-build.md),
+  and [artifact uploader](../update-image-artifacts.md)
+- [Session Host Replacer](../add-ons/session-host-replacer/README.md) and [monthly image operations](../operate/monthly-image-release.md)
+- [Storage Quota Manager](../../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)
+- [Air-gapped release reference for maintainers](../reference/air-gapped-release.md)

@@ -1,6 +1,6 @@
 ﻿# AVD Networking Infrastructure Template
 
-> **📖 User Guide:** For deployment instructions and scenarios, see the [Quick Start Guide - Networking](../../docs/quick-start.md#path-c--build-and-customize)
+> **📖 User Guide:** For deployment instructions and scenarios, see the [Quick Start Guide - Networking](../../docs/get-started/README.md#path-c--build-and-customize)
 >
 > **First deployment:** Use the Networking Template Spec portal form. On **Review + create**, select
 > **Create**, then download the generated template and parameters after submission. Use the examples
@@ -512,7 +512,7 @@ Pass each namespace value to its matching `*PrivateDnsZoneResourceId` input in
 AVD Shared Services, Image Management, Host Pool, and add-on deployments; for example,
 `privateDnsZoneResourceIds.blob` maps to `blobPrivateDnsZoneResourceId`.
 One Blob zone can serve Storage, Backup, and managed-disk consumers without coupling
-their networking policies. See the [DNS naming migration](../../docs/parameters.md#private-dns-parameter-names).
+their networking policies. See the [DNS naming migration](../../docs/reference/parameters.md#private-dns-parameter-names).
 
 - **Type:** String
 - **Description:** Resource ID of the deployed virtual network
@@ -594,7 +594,7 @@ their networking policies. See the [DNS naming migration](../../docs/parameters.
 
 ## Additional Resources
 
-- 📖 [Quick Start Guide - Networking](../../docs/quick-start.md#path-c--build-and-customize)
+- 📖 [Quick Start Guide - Networking](../../docs/get-started/README.md#path-c--build-and-customize)
 - 📖 [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
 - 🔧 [Azure Virtual Network Documentation](https://learn.microsoft.com/azure/virtual-network/)
 - 🔧 [Azure Private Link Documentation](https://learn.microsoft.com/azure/private-link/)

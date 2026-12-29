@@ -10,7 +10,7 @@ Use this workflow for Azure Government Secret and Top Secret deployment reviews.
 
 ## Procedure
 
-1. Read `docs/air-gapped-clouds.md`, then identify the target cloud and whether the management
+1. Read `docs/plan/air-gapped-clouds.md`, then identify the target cloud and whether the management
    workstation itself has access to approved software distribution endpoints.
 2. Identify every build-time and runtime network dependency in the requested deployment path.
    Include scripts, extensions, agents, policy templates, installers, package managers, and APIs.
@@ -36,7 +36,7 @@ Use this workflow for Azure Government Secret and Top Secret deployment reviews.
 9. Confirm Blue Button is not proposed for Secret or Top Secret. Use Template Specs or PowerShell.
 10. Produce a transfer manifest grouped into automatically reachable, internally hosted, manually
     staged, and unresolved items. Do not claim readiness while unresolved items remain.
-11. Update `docs/air-gapped-clouds.md` and the artifact README when a reusable dependency or staging
+11. Update `docs/plan/air-gapped-clouds.md` and the artifact README when a reusable dependency or staging
     procedure changes.
 
 Use the [review checklist](./references/review-checklist.md) for the final assessment.

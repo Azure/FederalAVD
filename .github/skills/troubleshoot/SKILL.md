@@ -15,10 +15,10 @@ To help me diagnose the problem, please ask me:
 
 Based on my answers:
 
-- Check `docs/troubleshooting.md` for matching errors and apply any documented fix
+- Check `docs/troubleshoot/README.md` for matching errors and apply any documented fix
 - If the error is not in the troubleshooting doc, reason through the most likely cause based on the deployment step and error details
 - Identify the specific parameter, resource, or permission most likely responsible
 - Tell me the exact remediation steps — commands to run, parameters to change, or Azure portal actions to take
-- Flag if the issue might be air-gapped-specific (missing endpoints, no Blue Button, etc.) and point me to `docs/air-gapped-clouds.md` if relevant
+- Flag if the issue might be air-gapped-specific (missing endpoints, no Blue Button, etc.) and point me to `docs/plan/air-gapped-clouds.md` if relevant
 
 Be specific. Avoid generic "check your permissions" advice — tell me which role is needed and on which resource.

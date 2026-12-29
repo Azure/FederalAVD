@@ -25,7 +25,7 @@ Use this workflow for content under `customer-examples/artifacts/` and entries i
    is allowed only when the package is intentionally copied to the artifact root.
 7. Document the authoritative source, exact connected download command, `-OutFile` filename,
    expected folder, and offline transfer procedure in the artifact README.
-8. For public endpoints or runtime downloads, review `docs/air-gapped-clouds.md` and document
+8. For public endpoints or runtime downloads, review `docs/plan/air-gapped-clouds.md` and document
    the pre-staging alternative. Do not use `WingetId` as an air-gapped strategy.
 9. Keep every `.ps1` file ASCII-only.
    For policy artifacts, follow the comment-based help standard in

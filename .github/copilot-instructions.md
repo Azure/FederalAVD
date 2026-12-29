@@ -56,8 +56,8 @@ Steps 0-3 are optional depending on your scenario:
 - **Policy-governed subscriptions (FedRAMP High, DoD IL4/IL5, CMMC)**: Check whether Azure Policy
   initiatives with `DeployIfNotExists` diagnostic-settings policies are assigned before Step 2/4 —
   these need a target Log Analytics Workspace to exist first. Treat Step 1 (`deployMonitoring: true`)
-  as a compliance prerequisite, not just a CMK prerequisite. See `docs/compliance.md`.
-- **Full production with automation**: All steps + CI/CD. See `docs/automation-guide.md`.
+  as a compliance prerequisite, not just a CMK prerequisite. See `docs/plan/compliance/README.md`.
+- **Full production with automation**: All steps + CI/CD. See `docs/operate/automation-pipelines.md`.
 
 ---
 
@@ -156,21 +156,21 @@ tools/                ← utility scripts
 
 | Task | Where to start |
 | --- | --- |
-| First deployment | `docs/quick-start.md` |
-| Understanding the architecture | `docs/design.md` |
+| First deployment | `docs/get-started/README.md` |
+| Understanding the architecture | `docs/plan/architecture.md` |
 | Deploying a host pool | `docs/hostpool-deployment.md` |
 | Building a custom image | `docs/image-build.md` |
 | Adding software to an image | `docs/artifacts-guide.md` → `docs/update-image-artifacts.md` |
-| Automating recurring image updates | `docs/automation-guide.md` |
-| Compliance control mapping | `docs/compliance.md` |
-| Air-gapped (Secret/Top Secret) deployment | `docs/air-gapped-clouds.md` |
-| Troubleshooting errors | `docs/troubleshooting.md` |
-| Parameter reference | `docs/parameters.md` |
+| Automating recurring image updates | `docs/operate/automation-pipelines.md` |
+| Compliance control mapping | `docs/plan/compliance/README.md` |
+| Air-gapped (Secret/Top Secret) deployment | `docs/plan/air-gapped-clouds.md` |
+| Troubleshooting errors | `docs/troubleshoot/README.md` |
+| Parameter reference | `docs/reference/parameters.md` |
 | FSLogix with Entra ID (cloud-only) | `docs/entra-kerberos-cloud-only.md` |
 | FSLogix with Entra ID (hybrid) | `docs/entra-kerberos-hybrid.md` |
 | Custom RBAC roles | `docs/custom-roles.md` |
 | Session Host Replacer (auto-drain/replace) | `docs/add-ons/session-host-replacer/README.md` |
-| BCDR / DR strategy | `docs/bcdr.md` |
+| BCDR / DR strategy | `docs/plan/bcdr.md` |
 
 ---
 
@@ -186,7 +186,7 @@ All templates support three deployment methods:
 - **PowerShell / Azure CLI** — Script-driven deployment using parameter files. Works in all clouds.
 
 > For air-gapped (Secret/Top Secret) clouds, Blue Button is not available. Use Template Specs or
-> PowerShell. See `docs/air-gapped-clouds.md`.
+> PowerShell. See `docs/plan/air-gapped-clouds.md`.
 
 ---
 
@@ -201,7 +201,7 @@ The solution is Zero Trust-aligned by default. Key security defaults:
 - TLS 1.2 minimum for all data in transit
 - Microsoft Defender for Cloud integration
 
-See `docs/features.md` and `docs/compliance.md` for the full control mapping.
+See `docs/reference/features.md` and `docs/plan/compliance/README.md` for the full control mapping.
 
 ---
 

@@ -11,7 +11,7 @@ group restrictions. For `EntraKerberos-Hybrid`, the temporary deployment VM does
 group SIDs and does not require domain-controller line-of-sight or lookup credentials. Domain-backed
 identities continue to resolve group names and apply NTFS group ACLs.
 
-See [the OSS identity boundary](../../docs/features.md#object-specific-settings-and-session-host-identity).
+See [the OSS identity boundary](../../docs/reference/features.md#object-specific-settings-and-session-host-identity).
 
 > **📖 User Guide:** For deployment instructions and step-by-step guidance, see the [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
 >
@@ -513,7 +513,7 @@ Existing Profile account inputs use only `fslogixExistingLocalProfileStorageAcco
 and `fslogixExistingRemoteProfileStorageAccountResourceIds`, defaulting to empty arrays; generic
 account-ID aliases are removed. Resource-group discovery uses explicit Profile tags. Rename saved
 parameter/naming keys and redeploy to refresh tags before updating consumers; see
-[contract migration](../../docs/design.md#consumer-contract-migration-and-consistency).
+[contract migration](../../docs/plan/architecture.md#consumer-contract-migration-and-consistency).
 Authentication, shard count/order, groups and indices remain shared between Profile and Office.
 
 | Setting | Bicep default | Meaning |
@@ -655,7 +655,7 @@ Existing vaults and policies are not changed. The direct template default remain
 - **Type:** String
 - **Allowed:** `LocallyRedundant`, `ZoneRedundant`, `GeoRedundant`
 - **Default:** `LocallyRedundant`
-- **Description:** Storage redundancy for backup recovery points in the Recovery Services vault. Independent of storage account SKU. When set to `GeoRedundant`, Cross-Region Restore (CRR) is automatically enabled — no separate parameter is needed. GRS storage costs the same whether CRR is on or off; without CRR the geo-redundant copy provides passive data durability only with no recovery capability in the secondary region. See [bcdr.md](../../docs/bcdr.md#personal-host-pool-vm-backup) for CP-6/CP-7 mapping and the Azure Policy gap note.
+- **Description:** Storage redundancy for backup recovery points in the Recovery Services vault. Independent of storage account SKU. When set to `GeoRedundant`, Cross-Region Restore (CRR) is automatically enabled — no separate parameter is needed. GRS storage costs the same whether CRR is on or off; without CRR the geo-redundant copy provides passive data durability only with no recovery capability in the secondary region. See [bcdr.md](../../docs/plan/bcdr.md#personal-host-pool-vm-backup) for CP-6/CP-7 mapping and the Azure Policy gap note.
 
 #### `existingVmBackupVaultResourceId`
 
@@ -722,7 +722,7 @@ and matching `*PrivateEndpointSubnetResourceId` overrides. Common endpoint/subne
 defaults; explicit service inputs win. Export the simple form's parameters, edit these inputs, and
 deploy/redeploy this same template. No predeployment is required just for IP-only/mixed rules,
 combined public/private access or independent service placement. See the
-[advanced inputs and migration example](../../docs/parameters.md#standard-host-pool-networking).
+[advanced inputs and migration example](../../docs/reference/parameters.md#standard-host-pool-networking).
 AVD defaults to private host/feed routes for a new feed workspace, or host-only private routes
 for an adopted feed. Parameter-file public deployments must explicitly select
 `avdPrivateLinkPrivateRoutes: None`. New monitoring defaults to existing AMPLS attachment in the
@@ -746,8 +746,8 @@ Validate backup and restore for your configuration. Existing vault networking is
 AVD Private Link retains independent route/public-access settings and three explicit subnet
 selections. Its DNS subscription defaults to active PaaS DNS, otherwise Basics, and is overridable.
 Global-feed DNS/subnet selection is required only when creating the selected global endpoint.
-See [networking and migration](../../docs/parameters.md#standard-host-pool-networking) and
-[host-pool placement](../../docs/parameters.md#host-pool-subnet-placement).
+See [networking and migration](../../docs/reference/parameters.md#standard-host-pool-networking) and
+[host-pool placement](../../docs/reference/parameters.md#host-pool-subnet-placement).
 
 ### Security & Encryption
 
@@ -806,14 +806,14 @@ See [networking and migration](../../docs/parameters.md#standard-host-pool-netwo
 For a complete list of all 150+ parameters with detailed descriptions, see:
 
 - [Host Pool Deployment Guide](../../docs/hostpool-deployment.md)
-- [Parameters Reference Index](../../docs/parameters.md)
+- [Parameters Reference Index](../../docs/reference/parameters.md)
 
 ## Extended parameter guidance
 
 The entry template retains concise parameter help to reduce the published payload.
 Detailed conditions and examples moved from emitted descriptions are retained below.
 Types, defaults and validation remain defined in the Bicep entry template; networking
-details and migration examples are in the [parameter guide](../../docs/parameters.md#standard-host-pool-networking).
+details and migration examples are in the [parameter guide](../../docs/reference/parameters.md#standard-host-pool-networking).
 
 | Parameter | Detailed guidance |
 | --- | --- |
@@ -1180,9 +1180,9 @@ New-AzSubscriptionDeployment `
 ## Additional Resources
 
 - 📖 [Host Pool Deployment Guide](../../docs/hostpool-deployment.md) - Complete user guide
-- 📖 [Parameters Reference](../../docs/parameters.md) - All parameters explained
-- 📖 [Features Guide](../../docs/features.md) - Feature documentation
-- 📖 [Troubleshooting Guide](../../docs/troubleshooting.md) - Common issues and solutions
+- 📖 [Parameters Reference](../../docs/reference/parameters.md) - All parameters explained
+- 📖 [Features Guide](../../docs/reference/features.md) - Feature documentation
+- 📖 [Troubleshooting Guide](../../docs/troubleshoot/README.md) - Common issues and solutions
 - 🔧 [Azure Virtual Desktop Documentation](https://learn.microsoft.com/azure/virtual-desktop/)
 - 🔧 [FSLogix Documentation](https://learn.microsoft.com/fslogix/)
 

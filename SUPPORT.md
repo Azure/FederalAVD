@@ -3,7 +3,7 @@
 ## Questions and Support
 
 Start with the [documentation](docs/README.md) and
-[troubleshooting guide](docs/troubleshooting.md). GitHub Copilot Chat in this repository also has
+[troubleshooting guide](docs/troubleshoot/README.md). GitHub Copilot Chat in this repository also has
 FederalAVD-specific context and can help identify an existing parameter, deployment pattern, or
 known failure before an issue is opened.
 

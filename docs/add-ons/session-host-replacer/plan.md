@@ -88,7 +88,7 @@ authorized.
 3. Verify private DNS, public access restrictions, UDRs, NSGs, firewalls/NAT, and service-endpoint rules from each actual source network.
 4. Validate the chosen path in an isolated deployment in every target cloud. A template build or offline check does not prove DNS, route, firewall, identity, or runtime connectivity.
 
-For Azure Government Secret and Top Secret, follow the authorized cloud's internal endpoint and network guidance. This public repository does not infer or publish restricted endpoint values. See [Session Host Replacer in air-gapped clouds](../../air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds).
+For Azure Government Secret and Top Secret, follow the authorized cloud's internal endpoint and network guidance. This public repository does not infer or publish restricted endpoint values. See [Session Host Replacer in air-gapped clouds](../../plan/air-gapped-clouds.md#session-host-replacer-in-air-gapped-clouds).
 
 ## Scope
 

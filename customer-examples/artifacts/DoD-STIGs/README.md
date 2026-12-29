@@ -40,7 +40,7 @@ Invoke-WebRequest `
 For disconnected use, stage `STIGs.zip` and LGPO in the complete customer artifact on the connected
 side, then transfer only the approved package through your normal process. Do not transfer a
 public download manifest to high or rely on reaching the public catalog from the image VM.
-Use the [air-gapped staging workflow](../../../docs/air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
+Use the [air-gapped staging workflow](../../../docs/plan/air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
 The artifact's `STIGsUrl` parameter is its separate runtime download fallback, not this catalog
 resolver. Review and test new GPO releases before production use; catalog resolution does not
 validate their suitability or policy effects.

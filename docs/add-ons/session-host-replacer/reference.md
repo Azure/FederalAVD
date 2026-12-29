@@ -128,7 +128,7 @@ Both modes use progressive scale-up when enabled. New image versions reset the p
 | `allowImageVersionRollback` | `false` | Allow replacement when the current image is newer than the latest available image. The default prevents accidental downgrade. |
 | `includeExcludedImageVersions` | `false` | Pilot pools only: include globally or regionally excluded gallery versions in numeric selection. Replication and other safeguards still apply. |
 
-Use the [monthly image release gate](../../monthly-image-operations.md#establish-the-pilot-release-gate-before-publication) to validate a candidate before production adoption. A delay is not an approval gate.
+Use the [monthly image release gate](../../operate/monthly-image-release.md#establish-the-pilot-release-gate-before-publication) to validate a candidate before production adoption. A delay is not an approval gate.
 
 ## Session host tags
 

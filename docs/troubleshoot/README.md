@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Troubleshooting
 
@@ -110,7 +110,7 @@ credentials through an ordinary object. VM `protectedParameters` and extension `
 protect the resource boundary, but do not redact an earlier nonsecure deployment parameter.
 
 The corrected modules use secure object contracts across these boundaries. See
-[secure deployment credential boundaries](design.md#secure-deployment-credential-boundaries).
+[secure deployment credential boundaries](../plan/architecture.md#secure-deployment-credential-boundaries).
 Rebuild and republish every consuming template before retrying. Updating the source alone does not
 replace scripts or contracts embedded in a previously published Template Spec.
 
@@ -179,7 +179,7 @@ same correction is included in the storage-key update add-on. Updating repositor
 does not update an already published Template Spec or a previously submitted deployment.
 Rebuild/republish the affected template and retry through the approved host-deployment process.
 Do not regenerate an active account key merely to avoid its first character; coordinate all
-consumers using the [key-update add-on's rotation precautions](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md#credential-storage-and-rotation-safety).
+consumers using the [key-update add-on's rotation precautions](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md#credential-storage-and-rotation-safety).
 
 If the native write reports a Win32 error, verify the actual Run Command identity, permission to
 use `Add-Type`, effective credential-storage policy and required restart. The
@@ -345,7 +345,7 @@ FederalAVD's shared monitoring path explicitly provisions both built-in tables i
 module. The DCR depends on that entire module completing. This applies to newly deployed monitoring
 from Shared Services, standard and automated host pools, and the PoC.
 
-Use rebuilt templates containing the [monitoring table prerequisites](design.md#monitoring-table-prerequisites).
+Use rebuilt templates containing the [monitoring table prerequisites](../plan/architecture.md#monitoring-table-prerequisites).
 The table resources use Microsoft's standard schemas, without supplying custom columns or table
 plan/retention overrides. Do not substitute `Perf_CL`/`Event_CL` or enable a legacy monitoring
 solution merely to initialize tables. No deployment script or arbitrary wait is required by this
@@ -535,7 +535,7 @@ does not generate one.
 ### Solution
 
 Generate a new host-pool registration token that remains valid for the entire deployment, then
-redeploy the Session Hosts add-on. See the [add-on prerequisites](../deployments/add-ons/sessionHosts/README.md#prerequisites)
+redeploy the Session Hosts add-on. See the [add-on prerequisites](../../deployments/add-ons/sessionHosts/README.md#prerequisites)
 for portal, PowerShell, and Azure CLI instructions. Do not copy the token into deployment parameters.
 
 ## Run Commands Stuck or Blocking Redeployment
@@ -757,7 +757,7 @@ New-AzRoleAssignment -ObjectId $principalId `
     -Scope $keyVaultId
 ```
 
-For Key Vault roles used by deployment and automation identities, see [Key Vault roles](custom-roles.md#key-vault-roles).
+For Key Vault roles used by deployment and automation identities, see [Key Vault roles](../custom-roles.md#key-vault-roles).
 
 ---
 
@@ -820,7 +820,7 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 
 ### Symptom
 
-The [Image Management deployment](../deployments/imageManagement/README.md) (Step 2) fails with an error such as:
+The [Image Management deployment](../../deployments/imageManagement/README.md) (Step 2) fails with an error such as:
 
 ```text
 Resource 'kv-avd-…' was not found.
@@ -1133,9 +1133,9 @@ Get-Content "C:\WindowsAzure\Logs\Plugins\Microsoft.CPlat.Core.RunCommandWindows
 If you encounter issues not covered here:
 
 1. **Check existing documentation:**
-   - [Update-ImageArtifacts Script Guide](update-image-artifacts.md)
-   - [Troubleshooting Guide](troubleshooting.md)
-   - [Quick Start Guide](quick-start.md)
+   - [Update-ImageArtifacts Script Guide](../update-image-artifacts.md)
+   - [Troubleshooting Guide](README.md)
+   - [Quick Start Guide](../get-started/README.md)
 
 2. **Review example artifacts:**
    - `customer-examples/artifacts/Microsoft-VSCode/` - Simple installer example

@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Parameters Reference
 
@@ -8,11 +8,11 @@ contracts.
 
 Parameter documentation lives alongside each deployment template. Find the section for your solution below.
 
-The [Image Build Teams prerequisite reference](../deployments/imageBuild/README.md#requireteamswebrtc)
+The [Image Build Teams prerequisite reference](../../deployments/imageBuild/README.md#requireteamswebrtc)
 covers `requireTeamsWebRtc` (default `false`) and installed-runtime reuse. Enable it for host pools
 serving supported Linux thin clients or other approved WebRTC endpoints, independently of cloud.
 
-The [Session Host Policy parameter reference](../deployments/add-ons/sessionHostPolicy/README.md#compute-and-placement-parameters)
+The [Session Host Policy parameter reference](../../deployments/add-ons/sessionHostPolicy/README.md#compute-and-placement-parameters)
 covers opt-in `encryptionAtHost`, `diskEncryptionSetResourceId`, `availabilitySetResourceId`,
 `enableAcceleratedNetworking`, `enableOsDiskExpansion`, and optional `diskSizeGB` (zero leaves
 capacity unmanaged; 1-4095 GiB enables grow-only VM-request sizing). Partition expansion can run
@@ -25,17 +25,17 @@ FSLogix `ShardOSS` and nonempty `fslogixOSSGroups` require supported domain-join
 Current `EntraKerberos-Hybrid` means hybrid users on Entra-only joined hosts, so use `ShardPerms`
 without Cloud Cache, or use unsharded Cloud Cache. Parameter-file and policy guards reject
 unsupported OSS requests explicitly. Entra Domain Services OSS is untested in a live deployment. See
-[Cloud Cache and sharding](design.md#cloud-cache-and-sharding) for the sharding compatibility check
+[Cloud Cache and sharding](../plan/architecture.md#cloud-cache-and-sharding) for the sharding compatibility check
 and how additional-host and replacer deployments derive it. See
 [the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
 
-The [Image Validation parameter reference](../deployments/add-ons/imageValidation/README.md#parameters)
+The [Image Validation parameter reference](../../deployments/add-ons/imageValidation/README.md#parameters)
 covers explicit resource names, existing image-version and credentials inputs,
 VM network/security settings, artifact customizations, and resource-type tags.
 Image Validation builds its own runtime settings; it does not expose naming
 conventions or an additional app-settings parameter.
 
-The [FSLogix Profile Management configuration reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
+The [FSLogix Profile Management configuration reference](../../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
 covers `fileShareName` (compatibility default `profilecontainers`; set `profile-containers` explicitly for current host-pool shares). Set it through the Portal's
 **Script > Settings** or a deployment parameter to select one existing Azure Files
 share name across all configured subscriptions and storage accounts.
@@ -46,13 +46,13 @@ share name across all configured subscriptions and storage accounts.
 
 | Solution | Parameters | Examples |
 | --- | --- | --- |
-| **Networking** | [networking/README.md](../deployments/networking/README.md) | [parameter files](../deployments/networking/README.md) |
-| **Standard PoC** | [hostpoolPoc/README.md](../deployments/hostpoolPoc/README.md) | [example parameters](../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
-| **AVD Shared Services** | [sharedServices/README.md — Parameters](../deployments/sharedServices/README.md#parameters) | [shared-services examples](../customer-examples/parameters/sharedServices/) |
-| **Image Management** | [imageManagement/README.md — Parameters](../deployments/imageManagement/README.md#parameters) | [imageManagement/README.md — Examples](../deployments/imageManagement/README.md#examples) |
-| **Image Build** | [imageBuild/README.md — Parameters](../deployments/imageBuild/README.md#parameters) | [imageBuild/README.md — Examples](../deployments/imageBuild/README.md#usage-examples) |
-| **Host Pool (standard management)** | [hostpools/README.md — Parameters](../deployments/hostpools/README.md#parameters) | [hostpools/README.md — Examples](../deployments/hostpools/README.md#usage-examples) |
-| **Automated Host Pool (Session Host Configuration)** | [automatedHostPools/README.md](../deployments/automatedHostPools/README.md) | [starter parameters](../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json) |
+| **Networking** | [networking/README.md](../../deployments/networking/README.md) | [parameter files](../../deployments/networking/README.md) |
+| **Standard PoC** | [hostpoolPoc/README.md](../../deployments/hostpoolPoc/README.md) | [example parameters](../../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
+| **AVD Shared Services** | [sharedServices/README.md — Parameters](../../deployments/sharedServices/README.md#parameters) | [shared-services examples](../../customer-examples/parameters/sharedServices/) |
+| **Image Management** | [imageManagement/README.md — Parameters](../../deployments/imageManagement/README.md#parameters) | [imageManagement/README.md — Examples](../../deployments/imageManagement/README.md#examples) |
+| **Image Build** | [imageBuild/README.md — Parameters](../../deployments/imageBuild/README.md#parameters) | [imageBuild/README.md — Examples](../../deployments/imageBuild/README.md#usage-examples) |
+| **Host Pool (standard management)** | [hostpools/README.md — Parameters](../../deployments/hostpools/README.md#parameters) | [hostpools/README.md — Examples](../../deployments/hostpools/README.md#usage-examples) |
+| **Automated Host Pool (Session Host Configuration)** | [automatedHostPools/README.md](../../deployments/automatedHostPools/README.md) | [starter parameters](../../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json) |
 
 For automated host pools, `desktopFriendlyName` is optional (default `''`, maximum 20 characters).
 Leave **Session Desktop Friendly Name** blank, omit the deployment parameter, or pass an empty
@@ -63,10 +63,10 @@ Standard and automated host pools and the FSLogix Storage add-on accept
 joins an otherwise-required temporary helper using existing domain information and credentials.
 Host pools reuse the session-host OU; the add-on uses its deployment VM OU override or storage OU.
 The add-on cannot join externally managed helpers. Azure NetApp Files retains its automatic helper
-domain join. See the [standard host-pool guidance](../deployments/hostpools/README.md#deployment-vm-domain-join)
-and [FSLogix Storage guidance](../deployments/add-ons/fslogixStorage/README.md#deployment).
+domain join. See the [standard host-pool guidance](../../deployments/hostpools/README.md#deployment-vm-domain-join)
+and [FSLogix Storage guidance](../../deployments/add-ons/fslogixStorage/README.md#deployment).
 
-The [FSLogix Storage backup contract](../deployments/add-ons/fslogixStorage/README.md#azure-files-snapshot-backup)
+The [FSLogix Storage backup contract](../../deployments/add-ons/fslogixStorage/README.md#azure-files-snapshot-backup)
 supports existing vaults or opt-in shared/dedicated vault creation with `deployFSLogixBackupVault`,
 `backupVaultScope`, name overrides, `fslogixBackupRetentionDays`, and `fslogixBackupTimeZone`.
 New add-on vaults accept `backupConnectivity` (`Private` by default, `Public`, or `Custom`),
@@ -85,8 +85,8 @@ account arrays must be explicitly paired with Profile arrays in shard order and 
 Generated accounts use central `fslpc` / `fsloc` prefixes; preserve explicit Profile prefixes when
 updating an existing deployment. No data migration, account rename/deletion, or removal of
 existing Office backup protection occurs automatically. Azure NetApp Files retains separate volumes.
-See [standard host-pool storage](../deployments/hostpools/README.md#profile-and-office-account-separation)
-and the [add-on role-array contract](../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
+See [standard host-pool storage](../../deployments/hostpools/README.md#profile-and-office-account-separation)
+and the [add-on role-array contract](../../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
 The disposable Standard PoC remains Profile-only.
 
 <details>
@@ -98,7 +98,7 @@ New Azure Files storage always uses AES256 Kerberos tickets; there is no encrypt
 shared FSLogix modules. Azure NetApp Files never consumed this parameter and separately enables AES
 encryption on created AD connections. Existing/adopted storage is not reconfigured.
 
-See [Azure Files security and client compatibility](design.md#azure-files-security-and-client-compatibility)
+See [Azure Files security and client compatibility](../plan/architecture.md#azure-files-security-and-client-compatibility)
 for supported-client prerequisites and per-shard live validation.
 
 </details>
@@ -110,7 +110,7 @@ New Portal deployments default to SSD provisioned v2; omitted parameters in old 
 legacy behavior. V2 uses `FileStorage` with `StandardV2_LRS/ZRS` or `PremiumV2_LRS/ZRS`.
 `StorageV2` does not mean provisioned-v2 billing. Cloud Cache retains existing support;
 Microsoft recommends SSD. See the
-[tier/billing and Cloud Cache guidance](../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
+[tier/billing and Cloud Cache guidance](../../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
 
 | Setting | Canonical input |
 | --- | --- |
@@ -146,7 +146,7 @@ and Premium media for automated host pools; all Portal forms retain Premium SSD/
 
 Generic tuning aliases and composite backend/tier values have been removed, as have account-ID
 aliases and the storage add-on's generic prefix alias. Use the canonical Profile account inputs
-and tags; see [migration requirements](design.md#consumer-contract-migration-and-consistency).
+and tags; see [migration requirements](../plan/architecture.md#consumer-contract-migration-and-consistency).
 
 </details>
 
@@ -165,7 +165,7 @@ inputs require v2. V2 global limits are 32-262144 GiB, SSD 3000-102400 IOPS / 10
 and HDD 500-50000 IOPS / 60-5120 MiB/s. Regional/account limits can be lower; validate the target
 environment. Capacity and performance are billed as provisioned, not as consumed.
 Existing-resource arrays do not resize, convert or migrate accounts. See the
-[design compatibility contract](design.md#provisioned-v2-sizing-and-compatible-interfaces).
+[design compatibility contract](../plan/architecture.md#provisioned-v2-sizing-and-compatible-interfaces).
 
 ---
 
@@ -181,13 +181,13 @@ Legacy policy share-name parameters remain accepted for compatibility but do not
 container type. The storage add-on retains its derived `fileShareNames` output.
 
 </details>
-See the [container configuration contract](design.md#container-type-is-the-fslogix-configuration-source-of-truth).
+See the [container configuration contract](../plan/architecture.md#container-type-is-the-fslogix-configuration-source-of-truth).
 
 ## Naming Convention
 
-Most FederalAVD deployments control resource names through the `namingConvention` parameter. The default value produces CAF-compliant names. When customized, pass the same parameter object to solutions that support it for a consistent enterprise naming strategy. Image Validation instead takes complete resource names. Azure Virtual Desktop owns automated session-host VM, OS disk, and NIC names and exposes only a VM name prefix; see [Solution Limitations](limitations.md#automated-host-pool-limitations).
+Most FederalAVD deployments control resource names through the `namingConvention` parameter. The default value produces CAF-compliant names. When customized, pass the same parameter object to solutions that support it for a consistent enterprise naming strategy. Image Validation instead takes complete resource names. Azure Virtual Desktop owns automated session-host VM, OS disk, and NIC names and exposes only a VM name prefix; see [Solution Limitations](../plan/limitations.md#automated-host-pool-limitations).
 
-See the **[Naming Convention guide](naming-convention.md)** for:
+See the **[Naming Convention guide](../naming-convention.md)** for:
 
 - Full `namingConvention` parameter schema and property descriptions
 - How the built-in CAF default works
@@ -199,11 +199,11 @@ The parameter uses the shared `namingConventionConfig` type; `{}` and partial
 overrides are supported. Prefer `customToken1`/`customToken2` for static custom
 slots. Existing `freeform1`/`freeform2` properties and component names remain
 aliases; if both spellings are supplied, their values must agree. See the
-[add-on quick start](naming-convention.md#add-on-developer-quick-start) for a
+[add-on quick start](../naming-convention.md#add-on-developer-quick-start) for a
 complete naming-only Bicep example. No named preset selector is currently provided.
 
 Networking also accepts this typed object. Its former `nameConvResTypeAtEnd` boolean
-has been removed; see the [Networking migration example](../deployments/networking/README.md#namingconvention)
+has been removed; see the [Networking migration example](../../deployments/networking/README.md#namingconvention)
 for the equivalent resource-type-last component order. Explicit network resource group,
 VNet and subnet names remain explicit.
 
@@ -224,7 +224,7 @@ child modules keep their public parameter contracts.
 Set both parameters explicitly for split-location deployments. Empty locations
 are invalid, and scripted deployments must check the VM
 location against the subnet's VNet before deployment. See
-[explicit deployment locations](hostpool-deployment.md#explicit-deployment-locations).
+[explicit deployment locations](../hostpool-deployment.md#explicit-deployment-locations).
 
 ---
 
@@ -261,7 +261,7 @@ FSLogix Profile Management retains its original `endpointType` (`private`, `serv
 `azureBlobPrivateDnsZoneResourceId` / `azureFunctionAppPrivateDnsZoneResourceId` /
 `azureKeyVaultPrivateDnsZoneResourceId` inputs. Its parent translates those inputs
 to the current shared modules. See its
-[networking and compatibility reference](../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
+[networking and compatibility reference](../../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
 for mode-specific requirements and parameter-file migration.
 
 Image Validation likewise retains its original 43-parameter interface:
@@ -269,7 +269,7 @@ Image Validation likewise retains its original 43-parameter interface:
 `functionAppDelegatedSubnetResourceId`, and the same three `azure*` DNS names.
 Its required VM subnet is also the private endpoint subnet in private mode.
 The parent translates these inputs without changing shared modules or the timer.
-See its [networking and migration reference](../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+See its [networking and migration reference](../../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
 
 | Setting | Storage | Key Vault | Function App inbound |
 | --- | --- | --- | --- |
@@ -334,8 +334,8 @@ parameters, edit the service-specific inputs, and deploy the same entry template
 predeployment is required solely for advanced networking. Subnet rules do not enable service
 endpoints on existing subnets. Public policies and private endpoint flags are independent.
 
-Use [Shared Services](../deployments/sharedServices/README.md) or the
-[FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) when resources need a
+Use [Shared Services](../../deployments/sharedServices/README.md) or the
+[FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md) when resources need a
 separate/shared ownership lifecycle, not merely to obtain IP rules or independent policies.
 For add-on-owned storage, select existing storage and pass its Profile and
 applicable Office outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds` inputs.
@@ -498,7 +498,7 @@ Only active endpoint families require subnet IDs. DNS namespace keys remain unch
 Also rename `privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`,
 `zoneRedundant` to `appServicePlanZoneRedundant`, and `tagScalingPlanExclusionTag` to
 `tagScalingPlanExclusion`; their types, defaults and runtime behavior are unchanged.
-See the [SHR migration reference](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
+See the [SHR migration reference](../add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 Do not modify runtime Function App settings or continuation state for these deployment-input changes.
 The object configures this add-on's runtime Storage and Function App inbound access,
 not existing FSLogix storage accounts.
@@ -522,7 +522,7 @@ Session Host Replacer keeps runtime Storage and operator app/SCM sources indepen
 or subnet-restricted Storage requires separate `functionAppDelegatedSubnetResourceId` outbound integration.
 For Restricted Storage, the form defaults its allowlist to the eligible selected outbound subnet;
 the submitted allowlist must include it. Parameter files receive no implicit subnet authorization. See
-[Replacer networking](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
+[Replacer networking](../add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 Offline checks do not prove Portal rendering, DNS resolution, or client connectivity.
 
 ### Image Management networking
@@ -561,7 +561,7 @@ PublicEndpoint. Move `privateEndpointSubnetResourceIds.sharedResources` to
 `azureBlobPrivateDnsZoneResourceId`, then remove all three nested root inputs. Preserve values
 explicitly: omitted nested settings defaulted private/disabled, while restored omitted CLI
 settings are public/Auto. There are no nested aliases.
-See the [Image Management networking guide](../deployments/imageManagement/README.md#networking--security).
+See the [Image Management networking guide](../../deployments/imageManagement/README.md#networking--security).
 
 ### FSLogix module parameter alignment
 
@@ -584,7 +584,7 @@ forward independent Storage public-access policies, IP arrays and service-endpoi
 The public mode defaults to `Disabled`; its shared type is a string enumeration,
 not an object. Private endpoint deployment remains independent of public access.
 Resource-module interfaces, NetApp Files, and backup behavior are unchanged.
-See [deployment intent and Azure-shaped inputs](design.md#deployment-intent-and-azure-shaped-inputs)
+See [deployment intent and Azure-shaped inputs](../plan/architecture.md#deployment-intent-and-azure-shaped-inputs)
 for the adapter boundary and an example of the mode-to-API translation.
 
 ### Key Vault module parameter alignment
@@ -642,7 +642,7 @@ The Key Vault Settings form asks whether the newly deployed vault will support c
 planned customer-managed keys, mapped to `keyVaultSupportsCustomerManagedKeys` (default `true`).
 CMK use forces soft delete and purge protection to Enabled in the form and deployment.
 Non-CMK use permits disabling purge protection; soft delete remains Enabled for new vaults.
-See [Shared Services vault parameters](../deployments/sharedServices/README.md#shared-key-vault-and-credentials).
+See [Shared Services vault parameters](../../deployments/sharedServices/README.md#shared-key-vault-and-credentials).
 Operations selects `privateEndpointSubnetResourceId` for Key Vault and Backup endpoints.
 AVD Control Plane selects independent `workspaceFeedPrivateEndpointSubnetResourceId` and
 `globalFeedPrivateEndpointSubnetResourceId` values; those networks may differ from Operations
@@ -687,7 +687,7 @@ inputs, Backup values into the new flat Backup controls, and namespace DNS value
 `avdPrivateDnsZoneResourceId`, and `globalFeedPrivateDnsZoneResourceId`.
 Replace the shared subnet object with Operations and selected AVD subnet inputs; a nonempty
 workspace-feed subnet enables the feed endpoint when workspace management is selected.
-See [Shared Services networking](../deployments/sharedServices/README.md#networking-and-diagnostics).
+See [Shared Services networking](../../deployments/sharedServices/README.md#networking-and-diagnostics).
 
 ### Private DNS parameter names
 
@@ -932,7 +932,7 @@ requires a nonempty eligible list; stale or empty output fails closed to Disable
 Scheduled timers need no inbound requests, but direct app/SCM operations require a reachable path.
 Private monitoring remains an independent AMPLS choice with platform-owned endpoints/DNS,
 and recovery tools require separately authorized Table Storage access. See
-[SHR prerequisites](add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
+[SHR prerequisites](../add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
 
 The ARM API transform sorts VNets before flattening their subnets. A named `vnetRegions`
 transform also supplies `VNetId=Region` pairs separated by `|`; these delimiters cannot occur
@@ -980,11 +980,11 @@ The Portal exposes it as **Infrastructure > Session Host Replacer Resource Group
 existing RG in the deployment subscription. It scopes pool-specific replacer resources, not the
 session-host VMs or shared dependencies. App Service Plan placement remains independently
 configurable; in direct deployments an omitted plan RG defaults to the replacer RG.
-See [resource placement and rebuild cautions](add-ons/session-host-replacer/deploy.md#dedicated-replacer-resource-group).
+See [resource placement and rebuild cautions](../add-ons/session-host-replacer/deploy.md#dedicated-replacer-resource-group).
 
 For Session Host Replacer gallery-image pilots, `includeExcludedImageVersions` defaults to `false`.
 Enable it only on pilot pools to test excluded candidates before promotion. See
-[pilot selection and promotion](monthly-image-operations.md#establish-the-pilot-release-gate-before-publication)
+[pilot selection and promotion](../operate/monthly-image-release.md#establish-the-pilot-release-gate-before-publication)
 for numeric version ordering, safeguards, and the upgrade requirement.
 
 SHR always uses an initiation timer and a mode-specific reconciliation timer. `initiationEnabled`
@@ -993,7 +993,7 @@ sets the no-progress window for new operations, excluding schedule-only waits. A
 expansion but permits guarded completion of checkpointed recovery. Legacy operations retain their
 fixed deadline until completion or checked deadline recovery. There is no execution-mode selector
 or SHR queue DNS parameter.
-See [two-timer execution](add-ons/session-host-replacer/how-it-works.md#two-timer-execution).
+See [two-timer execution](../add-ons/session-host-replacer/how-it-works.md#two-timer-execution).
 
 SHR's existing `timerSchedule` parameter populates the `TimerSchedule` app setting referenced by
 the initiation binding. Deployment derives `ContinuationTimerSchedule`: five-minute SideBySide
@@ -1001,21 +1001,21 @@ reconciliation staggered one minute after the initiation minute offset, or every
 reconciliation. New authorization lasts 15 minutes for SideBySide or five minutes for DeleteFirst;
 the separate 30-minute ownership lease is unchanged. Redeploy after schedule or mode changes so
 both bindings and app settings stay consistent. See
-[deployment updates](add-ons/session-host-replacer/deploy.md).
+[deployment updates](../add-ons/session-host-replacer/deploy.md).
 
 | Add-On | Parameters |
 | --- | --- |
-| 🔄 **Session Host Replacer** | [sessionHostReplacer/README.md](../deployments/add-ons/sessionHostReplacer/README.md) |
-| 🖥️ **Session Hosts** | [sessionHosts/README.md](../deployments/add-ons/sessionHosts/README.md#parameters) |
-| 📊 **Storage Quota Manager** | [storageQuotaManager/README.md](../deployments/add-ons/storageQuotaManager/README.md) |
-| 🔑 **Update Storage Keys** | [updateStorageAccountKeyOnSessionHosts/README.md](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) |
-| 📝 **Run Commands on VMs** | [runCommandsOnVms/README.md](../deployments/add-ons/runCommandsOnVms/README.md) |
+| 🔄 **Session Host Replacer** | [sessionHostReplacer/README.md](../../deployments/add-ons/sessionHostReplacer/README.md) |
+| 🖥️ **Session Hosts** | [sessionHosts/README.md](../../deployments/add-ons/sessionHosts/README.md#parameters) |
+| 📊 **Storage Quota Manager** | [storageQuotaManager/README.md](../../deployments/add-ons/storageQuotaManager/README.md) |
+| 🔑 **Update Storage Keys** | [updateStorageAccountKeyOnSessionHosts/README.md](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) |
+| 📝 **Run Commands on VMs** | [runCommandsOnVms/README.md](../../deployments/add-ons/runCommandsOnVms/README.md) |
 
 ---
 
 ## Cross-Solution Output Passing
 
-When chaining deployments, use this mapping to pass outputs from one step to the next. See the **[End-to-End Automation Guide](automation-guide.md)** for the full pipeline diagram and scripted examples.
+When chaining deployments, use this mapping to pass outputs from one step to the next. See the **[End-to-End Automation Guide](../operate/automation-pipelines.md)** for the full pipeline diagram and scripted examples.
 
 The standard and automated host-pool entry templates are orchestrators that call Shared Services
 and then directly compose their pool-specific modules. New workspaces use shared, region-level
@@ -1063,7 +1063,7 @@ preserved.
 
 ## Compliance Configuration Reference
 
-> **For the full ISSO/AO-facing compliance reference** — including control-by-control mappings to NIST SP 800-53 Rev 5 / FedRAMP High, DoD SRG IL4, and IL5, plus always-on controls and a shared-responsibility summary — see **[Compliance Control Mapping](compliance.md)**.
+> **For the full ISSO/AO-facing compliance reference** — including control-by-control mappings to NIST SP 800-53 Rev 5 / FedRAMP High, DoD SRG IL4, and IL5, plus always-on controls and a shared-responsibility summary — see **[Compliance Control Mapping](../plan/compliance/README.md)**.
 
 The Portal form starts from the most secure baseline and collects the extra inputs that baseline needs. Direct Bicep deployments use minimal defaults so fewer parameters are required. Reuse the Portal-downloaded parameter file when you want to preserve its selected baseline in code. The tables below are a quick developer reference; verify each setting against workload requirements.
 
@@ -1084,13 +1084,13 @@ The Portal form starts from the most secure baseline and collects the extra inpu
 | **CP-6** Alternate Storage Site — personal VM backup | `hostpool.bicep` | `recoveryServicesVaultStorageRedundancy` | `LocallyRedundant` | `GeoRedundant` |
 | **SI-3 / IA-3** Trusted Launch / integrity | `hostpool.bicep` | `securityType` | `TrustedLaunch` | `TrustedLaunch` ✅ *(already default)* |
 
-> **RSV CMK with private endpoints:** CMK on the personal host pool VM Recovery Services vault can be selected with `backupPrivateEndpoint = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) when required by policy. These settings can be selected together; validate boundary behavior and evidence for the applicable controls. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so assess vault CMK against the actual data and metadata scope. See [Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) and [FSLogix Share Backup](bcdr.md#fslogix-share-backup-pooled-host-pools) for details.
+> **RSV CMK with private endpoints:** CMK on the personal host pool VM Recovery Services vault can be selected with `backupPrivateEndpoint = true`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and accesses the encryption Key Vault via the firewall bypass even when `publicNetworkAccess` is `Disabled`. Set `keyManagementRecoveryServicesVault = CustomerManaged` (or `CustomerManagedHSM`) when required by policy. These settings can be selected together; validate boundary behavior and evidence for the applicable controls. For pooled host pools, the shared FSLogix RSV holds only snapshot scheduling metadata (actual profile data stays in the storage account, protected by `keyManagementStorage`), so assess vault CMK against the actual data and metadata scope. See [Personal Host Pool VM Backup](../plan/bcdr.md#personal-host-pool-vm-backup) and [FSLogix Share Backup](../plan/bcdr.md#fslogix-share-backup-pooled-host-pools) for details.
 >
 > **Encryption At Host vs. CMK disk encryption:** `encryptionAtHost = true` encrypts the VM's temp disk and OS/data disk caches at the physical host before data reaches Azure Storage. It is supplemental and does not replace the Server-Side Encryption with Customer-Managed Keys via a Disk Encryption Set described in [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#disk-encryption-for-virtual-machines). `keyManagementDisks = 'CustomerManagedHSM'` selects that CMK/HSM path. EAH and SSE+CMK are distinct settings; validate the required combination against the applicable baseline.
 >
 > **Storage infrastructure encryption:** `requireInfrastructureEncryption` defaults to `true` in the shared storage-account module for supported account kinds; the property is omitted for legacy `Storage` kind. Infrastructure encryption and CMK are separate settings. See the storage module contract and verify the resource kind used by the selected deployment.
 >
-> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](hostpool-deployment.md#dns-and-required-endpoints).
+> **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](../hostpool-deployment.md#dns-and-required-endpoints).
 
 ---
 

@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Add-Ons**](add-ons/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Add-Ons**](add-ons/README.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 # Storage Quota Manager Add-On
 
@@ -110,7 +110,7 @@ the previous networking parameter and `sharedResources` endpoint key are not sup
 Quota operations use ARM only, but the Function App host uses separate runtime storage. Private
 runtime storage requires outbound integration and DNS even though quota updates do not access
 share contents. The shared module grants runtime Blob Data Owner separately from target-storage
-permissions. See the [architecture rationale](design.md#storage-quota-manager-function-app).
+permissions. See the [architecture rationale](plan/architecture.md#storage-quota-manager-function-app).
 
 Use explicit targets rather than subscription-wide discovery/access. Create separate, nonoverlapping
 deployments for different tenants/clouds, operational boundaries or scaling policies. RG failures

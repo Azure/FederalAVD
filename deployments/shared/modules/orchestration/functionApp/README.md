@@ -25,7 +25,7 @@ runtime storage with existing Storage service endpoints; the latter authorizes
 inbound app clients with existing `Microsoft.Web` service endpoints. Neither
 configures outbound VNet integration or modifies existing subnets. Only explicit family allowlists are applied;
 PE and outbound integration subnets are not implicitly allowed. See the
-[service endpoint contracts](../../../../../docs/parameters.md#service-endpoint-subnet-allowlists)
+[service endpoint contracts](../../../../../docs/reference/parameters.md#service-endpoint-subnet-allowlists)
 for modes, caller wiring, and operational prerequisites.
 
 Session Host Replacer adapts its three typed deployment-intent objects through the shared
@@ -157,4 +157,4 @@ and custom patterns; it does not change public access or DNS zone selection.
 The explicit modes do not change hosting limits, module boundaries, outbound VNet routing, or
 monitoring access. The caller must establish a usable runtime-storage path before choosing
 Disabled or a restricted configuration. See the
-[shared access-mode contract](../../../../../docs/parameters.md#paas-public-network-access).
+[shared access-mode contract](../../../../../docs/reference/parameters.md#paas-public-network-access).

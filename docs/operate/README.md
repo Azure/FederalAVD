@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Documentation**](README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Add-Ons**](add-ons/README.md)
+[**Home**](../../README.md) | [**Documentation**](../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Add-Ons**](../add-ons/README.md)
 
 # Run FederalAVD after day 1
 
@@ -7,13 +7,13 @@ the gallery image as the release artifact. Refresh the image, validate the exact
 version, and update session hosts through the lifecycle model selected at deployment
 time. Routine image updates do not require redeploying the host-pool infrastructure.
 
-![Day 2 operations at a glance](images/day2-operations.png)
+![Day 2 operations at a glance](../images/day2-operations.png)
 
 ## Operating model
 
 Pool type decides who owns the VMs and how they get updates.
 
-| Pool type | Who owns the VMs | How hosts get updates | [Image profile](image-build.md#choose-a-vdi-optimization-profile) |
+| Pool type | Who owns the VMs | How hosts get updates | [Image profile](../image-build.md#choose-a-vdi-optimization-profile) |
 | --- | --- | --- | --- |
 | Personal | You (standard management) | In place, with Intune where the cloud has it, or Configuration Manager or WSUS where it doesn't. | Persistent |
 | Pooled, automated | AVD (session host configuration) | Native Session Host Update deploys hosts from the new image version. | NonPersistent |
@@ -33,12 +33,12 @@ the rollout stays tied to the version that was tested.
 
 | Chore | Use | Guide |
 | --- | --- | --- |
-| Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](image-build.md), [Session Host Replacer](add-ons/session-host-replacer/README.md), [Automation](automation-guide.md) |
-| Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](hostpool-deployment.md#scaling-plans) |
-| Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](avd-alerts.md) |
-| Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](storage-quota-manager.md) |
-| Add hosts | Deploy additional VMs into an existing standard-management pool; standard pools only. | [Session Hosts add-on](../deployments/add-ons/sessionHosts/README.md) |
-| Force-tunneled Microsoft 365 routes | Keep Microsoft 365 route prefixes current and choose direct or firewall-inspected egress. | [Keep Microsoft 365 off the forced tunnel](m365-route-table-updater.md) |
+| Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](../image-build.md), [Session Host Replacer](../add-ons/session-host-replacer/README.md), [Automation](automation-pipelines.md) |
+| Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](../hostpool-deployment.md#scaling-plans) |
+| Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](../avd-alerts.md) |
+| Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](../storage-quota-manager.md) |
+| Add hosts | Deploy additional VMs into an existing standard-management pool; standard pools only. | [Session Hosts add-on](../../deployments/add-ons/sessionHosts/README.md) |
+| Force-tunneled Microsoft 365 routes | Keep Microsoft 365 route prefixes current and choose direct or firewall-inspected egress. | [Keep Microsoft 365 off the forced tunnel](../m365-route-table-updater.md) |
 
 ## Your monthly image routine (connected clouds)
 
@@ -47,27 +47,27 @@ image. Automated host pools use native Session Host Update instead of this SHR p
 
 1. **Refresh artifacts.** Run `Update-ImageArtifacts.ps1` to stage current software
    sources, package artifacts, and upload them to Image Management storage. See the
-   [Update-ImageArtifacts guide](update-image-artifacts.md).
+   [Update-ImageArtifacts guide](../update-image-artifacts.md).
 
-2. **Build a new image version.** Use [Image Build](image-build.md) to publish a
-   gallery version. For repeat builds, [`Invoke-ImageBuilds.ps1`](../deployments/Invoke-ImageBuilds.ps1)
+2. **Build a new image version.** Use [Image Build](../image-build.md) to publish a
+   gallery version. For repeat builds, [`Invoke-ImageBuilds.ps1`](../../deployments/Invoke-ImageBuilds.ps1)
    submits builds for the parameter-file prefixes you provide and waits for them.
 
 3. **Validate on a pilot host pool.** Test the exact gallery version with representative
    applications, sign-in, profiles, and user workflows before production promotion.
-   See the [pilot validation guidance](add-ons/session-host-replacer/README.md#why-the-rollout-is-guarded).
+   See the [pilot validation guidance](../add-ons/session-host-replacer/README.md#why-the-rollout-is-guarded).
 
-4. **Roll out the same version.** Use [Session Host Replacer](add-ons/session-host-replacer/README.md)
+4. **Roll out the same version.** Use [Session Host Replacer](../add-ons/session-host-replacer/README.md)
    to replace eligible standard-pool hosts in controlled batches. SHR performs rollout;
    it does not build the image or redeploy the host-pool infrastructure.
 
-5. **Watch alerts and recover.** Monitor [AVD Alerts](avd-alerts.md) and rollout status.
-   If rollback is needed, use the [SHR operator guide](add-ons/session-host-replacer/operate.md);
+5. **Watch alerts and recover.** Monitor [AVD Alerts](../avd-alerts.md) and rollout status.
+   If rollback is needed, use the [SHR operator guide](../add-ons/session-host-replacer/operate.md);
    rollback is operator-initiated, and retained-host rollback is optional in SideBySide
    and unavailable in DeleteFirst.
 
 This routine covers connected clouds. For Secret and Top Secret, use the
-[Monthly Image Operations guide](monthly-image-operations.md) for the air-gapped
+[Monthly Image Operations guide](monthly-image-release.md) for the air-gapped
 release workflow.
 
 ## Persistent or personal hosts
@@ -75,4 +75,4 @@ release workflow.
 Service persistent or personal hosts in place with Intune where the cloud has it, or
 Configuration Manager or WSUS where it doesn't. The `Persistent` VDI optimization profile leaves
 software update channels and Windows Update tasks intact; see [Choose a VDI
-optimization profile](image-build.md#choose-a-vdi-optimization-profile).
+optimization profile](../image-build.md#choose-a-vdi-optimization-profile).

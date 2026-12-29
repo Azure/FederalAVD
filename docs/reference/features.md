@@ -1,9 +1,9 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Features
 
 This page describes individual FederalAVD capabilities. See
-[Secure Endpoint Architecture](secure-endpoint-architecture.md) for how those capabilities combine
+[Secure Endpoint Architecture](../plan/secure-endpoint-architecture.md) for how those capabilities combine
 with customer-owned controls into an endpoint lifecycle and controlled AI service access layer.
 
 ## Zero Trust Architecture
@@ -63,7 +63,7 @@ When deploying with Zero Trust principles:
 
 For detailed guidance on implementing Zero Trust for AVD, refer to Microsoft's comprehensive documentation linked above.
 
-> **Federal Zero Trust mandates:** For federal deployments, Zero Trust is not optional — it is required by [OMB M-22-09](https://www.whitehouse.gov/wp-content/uploads/2022/01/M-22-09.pdf) (Federal Zero Trust Strategy) and the [CISA Zero Trust Maturity Model v2.0](https://www.cisa.gov/resources-tools/resources/zero-trust-maturity-model) for civilian agencies, and by the [DoD Zero Trust Strategy](https://dodcio.defense.gov/Portals/0/Documents/Library/ZTStrategy.pdf) for DoD components. This solution provides capabilities across all five CISA ZTMM pillars (Identity, Devices, Networks, Applications & Workloads, Data). See the **[Compliance Control Mapping](compliance.md)** page for the full federal ZT standard mapping, control-by-control NIST SP 800-53 / FedRAMP High and DoD SRG IL4/IL5 coverage, and the exact parameters required for each framework.
+> **Federal Zero Trust mandates:** For federal deployments, Zero Trust is not optional — it is required by [OMB M-22-09](https://www.whitehouse.gov/wp-content/uploads/2022/01/M-22-09.pdf) (Federal Zero Trust Strategy) and the [CISA Zero Trust Maturity Model v2.0](https://www.cisa.gov/resources-tools/resources/zero-trust-maturity-model) for civilian agencies, and by the [DoD Zero Trust Strategy](https://dodcio.defense.gov/Portals/0/Documents/Library/ZTStrategy.pdf) for DoD components. This solution provides capabilities across all five CISA ZTMM pillars (Identity, Devices, Networks, Applications & Workloads, Data). See the **[Compliance Control Mapping](../plan/compliance/README.md)** page for the full federal ZT standard mapping, control-by-control NIST SP 800-53 / FedRAMP High and DoD SRG IL4/IL5 coverage, and the exact parameters required for each framework.
 
 ## Host Pool Management Approaches
 
@@ -104,8 +104,8 @@ configuration has completed. Validate policy compliance before admitting users.
 Do not attach Session Host Replacer or external VM lifecycle automation to an automated host pool;
 Azure Virtual Desktop must remain the sole owner of its managed VMs.
 
-See [Choose a Host Pool Management Approach](hostpool-management.md) and the
-[Automated Host Pool deployment guide](../deployments/automatedHostPools/README.md) for the complete
+See [Choose a Host Pool Management Approach](../hostpool-management.md) and the
+[Automated Host Pool deployment guide](../../deployments/automatedHostPools/README.md) for the complete
 decision matrix, prerequisites, parity boundaries, and operating model.
 
 ## Multi-Subscription Support
@@ -175,7 +175,7 @@ monitoringSubscriptionId = '22222222-2222-2222-2222-222222222222'     // Monitor
 
 This solution supports five different identity configurations to meet various organizational requirements. The `identitySolution` parameter determines how user authentication, session host domain membership, and azure files authentication are handled.
 
-![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](images/identity-profile-storage.png)
+![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](../images/identity-profile-storage.png)
 
 In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
 
@@ -282,7 +282,7 @@ This hybrid approach allows session hosts to be Entra joined while still support
 > domain credentials, or helper-VM domain-controller connectivity. A Graph identity is optional for
 > storage application and consent automation.
 >
-> See [Entra Kerberos for Azure Files with Hybrid Identities](entra-kerberos-hybrid.md).
+> See [Entra Kerberos for Azure Files with Hybrid Identities](../entra-kerberos-hybrid.md).
 
 **Parameter Configuration:**
 
@@ -316,7 +316,7 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 > For Entra Kerberos with Cloud Only Identities, this solution can automate the required App Registration updates (Private Link URIs, group support tag, and admin consent), if you provide a User Assigned Managed Identity with the correct permissions.
 >
 >
-> See [Entra Kerberos Cloud Only Support for Azure Files](entra-kerberos-cloud-only.md) for details on the required permissions and manual steps if you choose not to use the automation.
+> See [Entra Kerberos Cloud Only Support for Azure Files](../entra-kerberos-cloud-only.md) for details on the required permissions and manual steps if you choose not to use the automation.
 
 **Limitations:**
 
@@ -400,7 +400,7 @@ With `None`, selecting groups restricts the single account pair to those groups;
 
 ### Object Specific Settings and Session-Host Identity
 
-Object Specific Settings need traditional AD group SIDs on a domain-joined or hybrid-Entra joined host ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)). FederalAVD's Entra Kerberos options use Entra-only joined hosts, even for hybrid users, so they can't use `ShardOSS`. Host-pool, additional-host, replacement and policy deployments reject OSS for those options instead of switching to permission sharding. The standalone storage add-on can provision OSS shards for separately managed hybrid-Entra joined hosts; see the [external-host storage workflow](../deployments/add-ons/fslogixStorage/README.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss). Design detail: [Object Specific Settings and session-host identity](design.md#object-specific-settings-and-session-host-identity).
+Object Specific Settings need traditional AD group SIDs on a domain-joined or hybrid-Entra joined host ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)). FederalAVD's Entra Kerberos options use Entra-only joined hosts, even for hybrid users, so they can't use `ShardOSS`. Host-pool, additional-host, replacement and policy deployments reject OSS for those options instead of switching to permission sharding. The standalone storage add-on can provision OSS shards for separately managed hybrid-Entra joined hosts; see the [external-host storage workflow](../../deployments/add-ons/fslogixStorage/README.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss). Design detail: [Object Specific Settings and session-host identity](../plan/architecture.md#object-specific-settings-and-session-host-identity).
 
 ### Container Types
 
@@ -419,7 +419,7 @@ FSLogix containers can be configured in multiple ways:
 
 **Do you need sharding?** Most host pools don't. One storage account holds every profile. Shard only when one account can't carry your users' load; FederalAVD then uses one Profile account (plus one Office account, if enabled) per user group.
 
-![How a user finds their profile: with permission sharding the host tries every share and the user lands on the first one they can open; with Object Specific Settings the host maps each group to its share; with Cloud Cache the profile runs from the host's local cache and every listed share gets a full copy. Put each user in exactly one shard group.](images/how-users-find-profiles.png)
+![How a user finds their profile: with permission sharding the host tries every share and the user lands on the first one they can open; with Object Specific Settings the host maps each group to its share; with Cloud Cache the profile runs from the host's local cache and every listed share gets a full copy. Put each user in exactly one shard group.](../images/how-users-find-profiles.png)
 
 #### Two ways to shard
 
@@ -447,7 +447,7 @@ Put each user in exactly one group. List the groups in `fslogixUserGroups` in sh
 
 † FederalAVD joins Entra Kerberos session hosts to Microsoft Entra ID only. Microsoft states that Object Specific Settings need traditional AD SIDs and work with hybrid identities only on hybrid Entra joined VMs ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)).
 
-Cloud Cache writes to every location it lists, so permission shards would become copies of one profile. See [Cloud Cache and sharding](design.md#cloud-cache-and-sharding).
+Cloud Cache writes to every location it lists, so permission shards would become copies of one profile. See [Cloud Cache and sharding](../plan/architecture.md#cloud-cache-and-sharding).
 Cloud Cache setup and trade-offs: [FSLogix Cloud Cache](#fslogix-cloud-cache).
 
 The optional Graph identity automates storage application updates and consent; it does not provide
@@ -578,7 +578,7 @@ When using Azure NetApp Files (`fslogixStorageService = 'AzureNetAppFiles'`):
 
 **Management Resources (Azure Files Premium only):**
 
-- Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../deployments/add-ons/storageQuotaManager/README.md))
+- Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../../deployments/add-ons/storageQuotaManager/README.md))
 - App Service Plan, Application Insights, and metadata storage account
 
 **Backup Resources (optional):**
@@ -646,7 +646,7 @@ Assignment changes require an intentional policy remediation or VM update for no
 hosts; those operations are asynchronous. A newer `latest` version alone does not make an older
 resolved version noncompliant. For standard
 host pools, use direct creation-time assignment, customer-owned fleet automation, or the
-[Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md), which applies an
+[Session Host Policy add-on](../../deployments/add-ons/sessionHostPolicy/README.md), which applies an
 ordered list to every VM in a dedicated session-host resource group.
 
 Creation-time VM Application assignment can provide software before first logon. Use an image when
@@ -654,7 +654,7 @@ software changes with the OS baseline or is required as part of the base image. 
 configuration, security onboarding, and shared host dependencies in their existing image,
 customization, or endpoint-management workflows.
 
-See [Publish Artifact Packages as VM Applications](vm-applications.md) for package eligibility,
+See [Publish Artifact Packages as VM Applications](../vm-applications.md) for package eligibility,
 manifest fields, publication, versioning, assignment, and air-gapped considerations.
 
 ## Add-Ons
@@ -680,7 +680,7 @@ Automatically monitors and increases Azure Files Premium file share quotas for F
 - Growing user populations requiring proactive storage capacity management
 - Compliance scenarios requiring automated capacity management
 
-**Documentation:** [Storage Quota Manager Add-On](../deployments/add-ons/storageQuotaManager/README.md)
+**Documentation:** [Storage Quota Manager Add-On](../../deployments/add-ons/storageQuotaManager/README.md)
 
 ### Session Host Replacer
 
@@ -723,7 +723,7 @@ VM lifecycle for those pools. Use native Session Host Update instead.
 - Large-scale AVD deployments requiring automated lifecycle management
 - Organizations with frequent OS and application patching requirements
 
-**Documentation:** [Session Host Replacer Add-On](../deployments/add-ons/sessionHostReplacer/README.md)
+**Documentation:** [Session Host Replacer Add-On](../../deployments/add-ons/sessionHostReplacer/README.md)
 
 ### Run Commands on VMs
 
@@ -744,7 +744,7 @@ Execute one or multiple scripts on selected virtual machines from a resource gro
 - Software deployment or updates outside of normal imaging process
 - One-time maintenance tasks across multiple VMs
 
-**Documentation:** [Run Commands on VMs Add-On](../deployments/add-ons/runCommandsOnVms/README.md)
+**Documentation:** [Run Commands on VMs Add-On](../../deployments/add-ons/runCommandsOnVms/README.md)
 
 ### Update Storage Account Key on Session Hosts
 
@@ -765,7 +765,7 @@ Update FSLogix storage account keys on session hosts to support Entra ID-only id
 - Automated key distribution after manual or automated key rotation
 - Security incident response requiring immediate key rotation
 
-**Documentation:** [Update Storage Account Key on Session Hosts Add-On](../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md)
+**Documentation:** [Update Storage Account Key on Session Hosts Add-On](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md)
 
 ## Resiliency
 
@@ -809,7 +809,7 @@ Zones and warns if `LocallyRedundant` is selected instead. Direct Bicep and para
 deployments retain the `LocallyRedundant` parameter default; set it to `ZoneRedundant` to align
 storage resilience with zonal compute resilience.
 
-> **Azure Files Premium and GRS:** Azure Files Premium does not support Geo-Redundant Storage (GRS). ZRS is the highest redundancy tier available for production-grade (Premium) FSLogix storage. This is a platform constraint — cross-region profile redundancy requires FSLogix Cloud Cache or an accepted per-region profile strategy. See [BCDR — Profile Strategy](bcdr.md#profile-strategy-for-cross-region-deployments).
+> **Azure Files Premium and GRS:** Azure Files Premium does not support Geo-Redundant Storage (GRS). ZRS is the highest redundancy tier available for production-grade (Premium) FSLogix storage. This is a platform constraint — cross-region profile redundancy requires FSLogix Cloud Cache or an accepted per-region profile strategy. See [BCDR — Profile Strategy](../plan/bcdr.md#profile-strategy-for-cross-region-deployments).
 
 <!-- Separate related callouts to satisfy Markdown blockquote parsing. -->
 
@@ -885,7 +885,7 @@ Configure FSLogix to use storage accounts in multiple Azure regions, providing g
 
 **Implementation Approach:**
 
-1. **Create both regions' storage**: Deploy the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md) in each region with the host pools' identity solution and container type. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` in both regions and host pools. Both deployments create the same Profile share name, and the same Office share name when enabled. Record each `profileStorageAccountResourceIds` output.
+1. **Create both regions' storage**: Deploy the [FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md) in each region with the host pools' identity solution and container type. For sharding, use the same `fslogixShardOptions` and ordered `fslogixUserGroups` in both regions and host pools. Both deployments create the same Profile share name, and the same Office share name when enabled. Record each `profileStorageAccountResourceIds` output.
 2. **Deploy each host pool**: Set `deployFSLogixStorage = false`, `fslogixConfigureSessionHosts = true`, and a Cloud Cache `fslogixContainerType`. Pass that region's Profile account output to `fslogixExistingLocalProfileStorageAccountResourceIds` and the other region's output to `fslogixExistingRemoteProfileStorageAccountResourceIds`. No host pool redeployment is needed.
 3. **Pair Office accounts when enabled**: For `CloudCacheProfileOfficeContainer`, also pass each add-on's `officeStorageAccountResourceIds` output to the matching `fslogixExistingLocalOfficeStorageAccountResourceIds` and `fslogixExistingRemoteOfficeStorageAccountResourceIds`, in the same shard order as the Profile accounts.
 4. **Verify network and failover**: Ensure both regions have SMB reachability and test the full profile failover from the surviving host pool.
@@ -1037,7 +1037,7 @@ For IL5 environments, CMK with HSM protection is required. See [IL5 Isolation](#
 - System-Assigned Managed Identity (for Recovery Services Vault CMK — SAI is always used; Azure also requires it when the vault has a private endpoint)
 - Disk Encryption Set (for disk and gallery image version CMK)
 
-> **Recovery Services Vault CMK with private endpoints:** A personal host pool can use CMK and a private endpoint for its VM Recovery Services vault. `backupPrivateEndpoint`, `backupPublicNetworkAccess`, `keyVaultPrivateEndpoint`, and `keyVaultPublicNetworkAccess` are separate settings; `backupPrivateEndpoint` and `keyVaultPrivateEndpoint` default from `deployPrivateEndpoints`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and may use the Key Vault firewall bypass when public access is disabled. Validate the selected network path and key access; these settings provide implementation evidence but do not by themselves establish control outcomes. See [Personal Host Pool VM Backup](bcdr.md#personal-host-pool-vm-backup) in the BCDR guide for full details.
+> **Recovery Services Vault CMK with private endpoints:** A personal host pool can use CMK and a private endpoint for its VM Recovery Services vault. `backupPrivateEndpoint`, `backupPublicNetworkAccess`, `keyVaultPrivateEndpoint`, and `keyVaultPublicNetworkAccess` are separate settings; `backupPrivateEndpoint` and `keyVaultPrivateEndpoint` default from `deployPrivateEndpoints`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and may use the Key Vault firewall bypass when public access is disabled. Validate the selected network path and key access; these settings provide implementation evidence but do not by themselves establish control outcomes. See [Personal Host Pool VM Backup](../plan/bcdr.md#personal-host-pool-vm-backup) in the BCDR guide for full details.
 
 ## SMB Multichannel
 

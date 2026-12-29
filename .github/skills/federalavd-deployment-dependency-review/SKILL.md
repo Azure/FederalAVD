@@ -8,7 +8,7 @@ argument-hint: "[scenario and parameter files]"
 
 ## Procedure
 
-1. Read `docs/automation-guide.md` and identify the requested scenario: marketplace or custom image, CMK or platform keys, shared monitoring, existing networking, and applicable add-ons.
+1. Read `docs/operate/automation-pipelines.md` and identify the requested scenario: marketplace or custom image, CMK or platform keys, shared monitoring, existing networking, and applicable add-ons.
 2. Reduce the plan to only required steps:
    Networking -> AVD Shared Services -> Image Management -> Image Build -> Host Pool.
    Optional steps may be skipped only when their outputs are not consumed downstream.

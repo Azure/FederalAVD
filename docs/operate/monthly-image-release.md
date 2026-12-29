@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Documentation**](README.md) | [**Air-Gapped Clouds**](air-gapped-clouds.md) | [**Session Host Replacer**](add-ons/session-host-replacer/README.md)
+[**Home**](../../README.md) | [**Documentation**](../README.md) | [**Air-Gapped Clouds**](../plan/air-gapped-clouds.md) | [**Session Host Replacer**](../add-ons/session-host-replacer/README.md)
 
 # Monthly Image Operations: Air-Gapped Operator's Guide
 
@@ -61,7 +61,7 @@ The pilot option ignores both global and regional exclusions but preserves repli
 delay, rollback protection, health and capacity checks. Earlier SHR versions do not provide this
 contract; upgrade and verify the selected numeric target before relying on it. Setting an environment
 variable alone does not upgrade the Function App code. Persist the option in deployment parameters.
-See [pilot configuration and promotion](monthly-image-operations.md#establish-the-pilot-release-gate-before-publication).
+See [pilot configuration and promotion](monthly-image-release.md#establish-the-pilot-release-gate-before-publication).
 
 **Choose the production release scope:** Clearing a global exclusion releases the candidate to every
 eligible consumer. If the change permits this, production SHR can stay running while the candidate
@@ -96,7 +96,7 @@ Get-AzFunctionApp `
 For SHR deployments, an initiation-only hold is also available
 through `Set-SessionHostReplacerConfiguration.ps1 -InitiationEnabled $false`; an active approved
 batch can finish while new batches are held. See
-[two-timer operations](add-ons/session-host-replacer/deploy.md#timer-schedule-guidance).
+[two-timer operations](../add-ons/session-host-replacer/deploy.md#timer-schedule-guidance).
 Do not substitute a stopped app for that behavior: stopping the app stops **both** timer and worker.
 The full-stop release procedure above remains valid only after active work has settled.
 
@@ -107,7 +107,7 @@ just because this runbook mentions "resume" if it was already intentionally stop
 ### Confirm high-side readiness
 
 - Connect using the enclave's authorized instructions in
-  [connect to the target cloud](air-gapped-clouds.md#connect-to-the-target-cloud).
+  [connect to the target cloud](../plan/air-gapped-clouds.md#connect-to-the-target-cloud).
   Check the tenant, environment, and subscription before any write. Do not use Commercial defaults.
 - Use an approved repository/tool release already staged on high. Monthly operations do not
   require republishing Template Specs or redeploying host pools unless infrastructure changes.
@@ -115,7 +115,7 @@ just because this runbook mentions "resume" if it was already intentionally stop
   to their required private endpoints, DNS, identity, AVD, and approved content services.
 - Verify existing host-pool `agentDownloadUrl` and `agentBootLoaderDownloadUrl` values/defaults
   resolve to valid target-cloud or internally hosted sources. See
-  [session-host download behavior](air-gapped-clouds.md#session-host-deployment); staged image-build
+  [session-host download behavior](../plan/air-gapped-clouds.md#session-host-deployment); staged image-build
   inputs alone do not prove replacement hosts can obtain and register their AVD agents.
 - Confirm storage **data-plane** upload permissions, build permissions, SHR health, quota, subnet IPs,
   and the existing capacity/retention plan. SideBySide needs temporary extra VM capacity;
@@ -139,7 +139,7 @@ Get-AzContext | Select-Object Name, Environment, Subscription
 ## 1. Transfer Required Inputs From Low to High
 
 Use the approved cross-domain process, not a direct network copy across the boundary.
-Follow the detailed [transfer selection and inventory rules](air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
+Follow the detailed [transfer selection and inventory rules](../plan/air-gapped-clouds.md#prepare-the-low-to-high-transfer-bundle).
 
 ```mermaid
 flowchart TD
@@ -184,13 +184,13 @@ On high:
 3. Stage required standalone files with their exact expected names. For Teams, stage an approved
    `WebView2.exe` to install or update the runtime, and an approved `vc_redist.x64.exe` to
    refresh VC++ when newer than the installed version. A missing required runtime fails the build
-   if it cannot be installed. See the [Teams runtime checks](../deployments/imageBuild/README.md#requireteamswebrtc)
+   if it cannot be installed. See the [Teams runtime checks](../../deployments/imageBuild/README.md#requireteamswebrtc)
    for details and optional WebRTC requirements.
 4. Assemble a **complete build input set**, including unchanged approved files already on high.
    Record what is reused, newly transferred, target-cloud downloaded, or unresolved.
 
 **Gate:** No unresolved dependency, filename mismatch, hash mismatch, or unapproved binary.
-The [air-gapped dependency guidance](air-gapped-clouds.md#custom-image-build) covers OS/.NET updates,
+The [air-gapped dependency guidance](../plan/air-gapped-clouds.md#custom-image-build) covers OS/.NET updates,
 UWP layouts, Edge, policy templates, and application-specific payloads.
 
 ## 2. Run Update-ImageArtifacts on High
@@ -222,7 +222,7 @@ For the fully pre-staged path:
 `CustomerDownloadsMode None` ignores the customer download overlay; it does **not** disable the
 selected cloud's base downloads. `SkipDownloadingNewSources` skips **all** downloads; it does not
 fill gaps or prove completeness. An intentionally maintained internal-source overlay is a separate,
-advanced workflow; see [upload modes](update-image-artifacts.md).
+advanced workflow; see [upload modes](../update-image-artifacts.md).
 
 Inspect the script output and the destination artifact container. Confirm every selected artifact
 ZIP and required standalone file exists, is current, and matches the approved release content.
@@ -263,7 +263,7 @@ subscription deployment location; build compute follows the configured subnet's 
 Monitor **Subscription > Deployments** for the `ImageBuild-<prefix>-...` records, then their nested
 deployments and build VM **Run Commands**. Verify **every** requested build succeeds, not merely
 that the helper returns. Review customization output/error logs; use blob logs if
-`collectCustomizationLogs` was enabled beforehand. See [build monitoring](image-build.md#monitoring-image-builds).
+`collectCustomizationLogs` was enabled beforehand. See [build monitoring](../image-build.md#monitoring-image-builds).
 
 In Compute Gallery, record each actual image **version resource ID**, confirm provisioning succeeds,
 and verify replication is complete in every consuming region. Confirm the candidate is excluded
@@ -272,7 +272,7 @@ from latest. Keep any deliberate production holds in place.
 > **Office caveat:** Staged ODT is not the full Office payload. The built-in Office path still needs
 > the authorized target-cloud Office content endpoint from the build VM. If unavailable, stop and
 > use an approved offline installation procedure; `downloadLatestMicrosoftContent=false` alone
-> does not make Office fully offline. See [Office content requirements](air-gapped-clouds.md#microsoft-365-office-teams-and-onedrive).
+> does not make Office fully offline. See [Office content requirements](../plan/air-gapped-clouds.md#microsoft-365-office-teams-and-onedrive).
 
 **Gate:** Successful builds, inspected logs, complete regional replication, and exact candidate IDs
 in the change record. Freeze further publication to those definitions until this release completes.
@@ -289,11 +289,11 @@ in the change record. Freeze further publication to those definitions until this
 4. Watch deployment progress, old/new image counts, drain status, health, capacity, and exceptions.
    Account for intentionally excluded hosts rather than silently accepting a mixed pilot.
 
-![Example SHR enterprise workbook showing configuration, replacement counts, and execution schedule](images/SessionHostReplacerWorkbook.png)
+![Example SHR enterprise workbook showing configuration, replacement counts, and execution schedule](../images/SessionHostReplacerWorkbook.png)
 
 *Existing example screenshot, not evidence from your release. Layout and values vary by version.*
 
-SideBySide deploys and health-checks new hosts before it removes old ones; DeleteFirst removes only a safe batch, then deploys and validates replacements. See [replacement modes](add-ons/session-host-replacer/README.md#choose-the-capacity-trade-off).
+SideBySide deploys and health-checks new hosts before it removes old ones; DeleteFirst removes only a safe batch, then deploys and validates replacements. See [replacement modes](../add-ons/session-host-replacer/README.md#choose-the-capacity-trade-off).
 
 **Image-selection guardrail:** Upgraded SHR ranks gallery candidates by numeric `major.minor.patch`,
 then requires completed replication in the pool's region. Only the opted-in pilot ignores exclusion
@@ -313,7 +313,7 @@ For a safe review of interpreted operational settings:
 Select the pilot's subscription context first if different from the build subscription.
 Do not shorten drain times, lower capacity protection, or use the maintenance override simply to
 make the monthly cycle finish sooner. A one-host DeleteFirst pilot cannot perform normal exact-name
-replacement; see [mode constraints and recovery](add-ons/session-host-replacer/how-it-works.md).
+replacement; see [mode constraints and recovery](../add-ons/session-host-replacer/how-it-works.md).
 
 **Gate:** Intended pilot replacement completes, the target version is confirmed, required capacity
 is healthy, and there are no unresolved deployments or errors. Normal scaling may leave validated
@@ -422,11 +422,11 @@ flowchart TD
 | Pilot workload fails or production regresses | Hold further rollout, preserve failing-host/log evidence, identify affected version, and use the applicable recovery procedure below |
 
 For **SideBySide with unexpired shutdown retention**, use the guarded
-[shutdown-retention rollback runbook](add-ons/session-host-replacer/operate.md#roll-back-to-shutdown-retention-hosts).
+[shutdown-retention rollback runbook](../add-ons/session-host-replacer/operate.md#roll-back-to-shutdown-retention-hosts).
 The rollback script leaves SHR stopped and restored hosts opted out; follow its reconciliation
 steps before resuming. DeleteFirst or expired/deleted hosts need the approved redeployment/recovery
-path, not that retained-host restore. See [canonical recovery behavior](add-ons/session-host-replacer/how-it-works.md)
-and [detailed troubleshooting](add-ons/session-host-replacer/troubleshoot.md#2-decide-wait-fix-a-prerequisite-or-recover).
+path, not that retained-host restore. See [canonical recovery behavior](../add-ons/session-host-replacer/how-it-works.md)
+and [detailed troubleshooting](../add-ons/session-host-replacer/troubleshoot.md#2-decide-wait-fix-a-prerequisite-or-recover).
 
 Keep `AllowImageVersionRollback` disabled for normal monthly operations. It allows selection of
 an older image; it does not diagnose a bad image or restore VMs. Quarantine/correct a failed candidate

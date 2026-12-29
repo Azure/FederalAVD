@@ -4,22 +4,22 @@
 # FederalAVD documentation
 
 Find guidance for your task. If you are new to FederalAVD, start with the
-[quick start](quick-start.md), then choose the guides you need.
+[quick start](get-started/README.md), then choose the guides you need.
 
 ## Get started
 
-- [Quick start](quick-start.md): choose a path, deploy, and validate.
-- [Features](features.md): review available capabilities.
-- [Limitations](limitations.md): check supported scenarios and cloud differences.
+- [Quick start](get-started/README.md): choose a path, deploy, and validate.
+- [Features](reference/features.md): review available capabilities.
+- [Limitations](plan/limitations.md): check supported scenarios and cloud differences.
 
 ## Plan
 
 - [Planning hub](plan/README.md): choose a management approach, architecture, and security options.
 - [Host pool management](hostpool-management.md): compare standard and automated host pools.
-- [Compliance mappings](compliance.md): review controls and configuration choices.
-- [Business continuity](bcdr.md): plan availability and recovery.
+- [Compliance mappings](plan/compliance/README.md): review controls and configuration choices.
+- [Business continuity](plan/bcdr.md): plan availability and recovery.
 - [OneDrive and FSLogix](onedrive-fslogix.md): plan profile and storage settings.
-- [Secure endpoint architecture](secure-endpoint-architecture.md): understand the security model.
+- [Secure endpoint architecture](plan/secure-endpoint-architecture.md): understand the security model.
 
 ## Solutions
 
@@ -42,24 +42,24 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 
 ## Operate
 
-- [Day-two operations](operations.md): plan routine operations.
-- [Monthly image operations](monthly-image-operations.md): run the air-gapped image cycle.
-- [Automation guide](automation-guide.md): automate deployment and image refresh.
+- [Day-two operations](operate/README.md): plan routine operations.
+- [Monthly image operations](operate/monthly-image-release.md): run the air-gapped image cycle.
+- [Automation guide](operate/automation-pipelines.md): automate deployment and image refresh.
 - [Update Image Artifacts](update-image-artifacts.md): download, package, and upload artifacts.
-- [Shared-resource chargeback](chargeback-shared-resources.md): attribute infrastructure costs.
+- [Shared-resource chargeback](plan/chargeback.md): attribute infrastructure costs.
 
 ## Troubleshoot
 
-- [Troubleshooting](troubleshooting.md): investigate deployment and runtime problems.
+- [Troubleshooting](troubleshoot/README.md): investigate deployment and runtime problems.
 - [Support](../SUPPORT.md): find help and report issues.
 
 ## Reference
 
 - [Reference hub](reference/README.md): find parameters, naming, permissions, and other details.
-- [Parameters](parameters.md): look up deployment inputs and outputs.
+- [Parameters](reference/parameters.md): look up deployment inputs and outputs.
 - [Custom roles](custom-roles.md): review operator permissions.
-- [Air-gapped cloud guidance](air-gapped-clouds.md): plan restricted-cloud deployments.
+- [Air-gapped cloud guidance](plan/air-gapped-clouds.md): plan restricted-cloud deployments.
 - [Naming convention](naming-convention.md): review resource names and overrides.
-- [Graph permissions](grant-graph-perms.md): configure managed identity permissions.
+- [Graph permissions](reference/graph-permissions.md): configure managed identity permissions.
 
-**Next:** [Get started with FederalAVD](quick-start.md).
+**Next:** [Get started with FederalAVD](get-started/README.md).

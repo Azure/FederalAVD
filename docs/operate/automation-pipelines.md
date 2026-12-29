@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Quick Start**](quick-start.md) | [**Host Pool Deployment**](hostpool-deployment.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](compliance.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # End-to-End Automation Guide
 
@@ -17,14 +17,14 @@ orchestrator can create or adopt those same Shared Services resources during the
 deployment. Arrows from Step 1 below apply only when Step 1 is deployed independently.
 
 This workflow implements the build, deploy, observe, and replace phases of the
-[Secure Endpoint Architecture](secure-endpoint-architecture.md#secure-endpoint-lifecycle).
+[Secure Endpoint Architecture](../plan/secure-endpoint-architecture.md#secure-endpoint-lifecycle).
 Organizational validation and release approval remain explicit lifecycle steps.
 
 ---
 
 ## The Pipeline at a Glance
 
-![The deployment pipeline at a glance: 1 AVD Shared Services, if needed: Key Vault, monitoring, workspace. 2 Image Management: gallery, artifact storage, identity. 3 Upload Artifacts: installers and scripts in storage. 4 Image Build: custom image in the gallery. 5 Host Pool: session hosts from your image. Step 1 outputs also go to the host pool. Deploy Step 1 only when a Key Vault or shared resource must exist before the host pool or has its own owner.](images/deployment-pipeline-steps.png)
+![The deployment pipeline at a glance: 1 AVD Shared Services, if needed: Key Vault, monitoring, workspace. 2 Image Management: gallery, artifact storage, identity. 3 Upload Artifacts: installers and scripts in storage. 4 Image Build: custom image in the gallery. 5 Host Pool: session hosts from your image. Step 1 outputs also go to the host pool. Deploy Step 1 only when a Key Vault or shared resource must exist before the host pool or has its own owner.](../images/deployment-pipeline-steps.png)
 
 Each subgraph shows a deployment step and its outputs (rounded nodes). Arrows between steps are labelled with the **target parameter name** in the receiving step.
 
@@ -134,7 +134,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 ### Notes
 
-- For Key Vault deployment and administrator access, see [Key Vault roles](custom-roles.md#key-vault-roles).
+- For Key Vault deployment and administrator access, see [Key Vault roles](../custom-roles.md#key-vault-roles).
 - Key Vaults, the AVD workspace and feed/global networking, monitoring resources, and the FSLogix
   Recovery Services vault and policy are owned by Shared Services so they can be shared across multiple host
   pools and storage deployments.
@@ -151,13 +151,13 @@ The deployment uses the `sharedServices` path and parameter-file name.
   another subnet is selected. For confidential VM disk encryption, the Standard form includes the
   host subnet for a new encryption vault. Enable required service endpoints first. Restricted enables
   unrestricted public network access for new Recovery Services vaults, which do not support subnet or IP
-  allowlists. See [presets and Backup guidance](parameters.md#standard-host-pool-networking).
+  allowlists. See [presets and Backup guidance](../reference/parameters.md#standard-host-pool-networking).
 - For Standard or Automated Host Pools that need PaaS IP/CIDR rules or independent service policies,
   export the form's parameters and edit the entry's service-specific public-access, IP/subnet,
   endpoint and placement inputs. Deploy the same Host Pool template with that file; standalone
   predeployment is not required merely for advanced networking. Retain the edited file for
   redeployment because the simplified form re-emits its preset.
-- Use Shared Services or the [FSLogix Storage add-on](../deployments/add-ons/fslogixStorage/README.md)
+- Use Shared Services or the [FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md)
   before Step 4 when resources need a separate/shared owner lifecycle. Adopt their outputs;
   Host Pool deployment does not modify existing resource ACLs. Prepare service endpoints, DNS
   and authorized deployment/session-host paths. Map the add-on's Profile and Office outputs to
@@ -182,8 +182,8 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 **Template:** `deployments/imageManagement/imageManagement.json`
 
-Deploy directly using the [Image Management guide](../deployments/imageManagement/README.md), then
-upload artifacts with [Update-ImageArtifacts.ps1](update-image-artifacts.md).
+Deploy directly using the [Image Management guide](../../deployments/imageManagement/README.md), then
+upload artifacts with [Update-ImageArtifacts.ps1](../update-image-artifacts.md).
 
 ```text
 Inputs from Step 1 (if CMK):
@@ -240,7 +240,7 @@ This step has **no Azure deployment outputs** — it only writes blobs to storag
 
 ### Notes
 
-- For air-gapped environments, the script auto-detects the environment and uses the correct base downloads file (`secret` or `topsecret`). Items with working air-gapped URLs are downloaded automatically. Only add `-SkipDownloadingNewSources` if network downloads are not reachable from your management system. See the [Air-Gapped Cloud Guide](air-gapped-clouds.md).
+- For air-gapped environments, the script auto-detects the environment and uses the correct base downloads file (`secret` or `topsecret`). Items with working air-gapped URLs are downloaded automatically. Only add `-SkipDownloadingNewSources` if network downloads are not reachable from your management system. See the [Air-Gapped Cloud Guide](../plan/air-gapped-clouds.md).
 - Use `-DeleteExistingBlobs` for a clean upload when removing old packages.
 - To merge customer-owned optional downloads, place `downloads.json` in `customer/parameters/imageManagement/`; the script discovers it automatically.
 - To keep customer content outside a freshly extracted repo zip, pass `-CustomerRootPath <path>` to `Update-ImageArtifacts.ps1`.
@@ -278,7 +278,7 @@ update existing VMs separately; publication alone does not install software.
 For standard host pools, use direct VM assignment or customer-owned automation. FederalAVD does
 not apply the automated-host-pool assignment policy to standard hosts.
 
-See [Publish Artifact Packages as VM Applications](vm-applications.md) for package eligibility,
+See [Publish Artifact Packages as VM Applications](../vm-applications.md) for package eligibility,
 lifecycle commands, versioning, and air-gapped publication.
 
 ---
@@ -372,7 +372,7 @@ When configuring SHR or the additional-host template, map the producer's local/r
 account outputs to `fslogixLocalProfileStorageAccountResourceIds` and
 `fslogixRemoteProfileStorageAccountResourceIds`. Consumer generic input aliases are no longer
 accepted. Republish the session-host Template Spec and update SHR together; see the
-[consumer contract migration](design.md#consumer-contract-migration-and-consistency).
+[consumer contract migration](../plan/architecture.md#consumer-contract-migration-and-consistency).
 
 ### Notes
 
@@ -462,7 +462,7 @@ Steps 1–5 above are a **one-time setup**. Once a host pool is deployed and the
 workflows, explicitly approve that exact version, then clear its exclusion to promote it.
 Use production Function App holds when releasing pools one at a time; clearing a global exclusion
 otherwise releases it to every eligible consumer. A rollout delay is not an approval gate. Use the
-[Monthly Image Operations operator's guide](monthly-image-operations.md) for the complete
+[Monthly Image Operations operator's guide](monthly-image-release.md) for the complete
 air-gapped runbook and release checks.
 
 ```mermaid
@@ -508,16 +508,16 @@ production remain operator/change-control responsibilities.
   one-time maintenance override that expedites configured DeleteFirst behavior for notified forced
   sign-out without changing the configured mode
 - Restores selected SideBySide shutdown-retention hosts through the guarded
-  [`Invoke-SessionHostRollback.ps1`](../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1) operator workflow
+  [`Invoke-SessionHostRollback.ps1`](../../deployments/add-ons/sessionHostReplacer/tools/Invoke-SessionHostRollback.ps1) operator workflow
 - Ringed rollout delay — configurable per-host-pool delay based on image publication time, useful
   for staging adoption but not a substitute for pilot approval or an explicit production hold
 
 **Setup:** Deploy the add-on once per host pool. The `hostPoolResourceId` output from Step 5 is the primary input.
 
-> See [Session Host Replacer Add-On](add-ons/session-host-replacer/README.md) for the documentation map,
-> [full add-on documentation](../deployments/add-ons/sessionHostReplacer/README.md) for deployment
+> See [Session Host Replacer Add-On](../add-ons/session-host-replacer/README.md) for the documentation map,
+> [full add-on documentation](../../deployments/add-ons/sessionHostReplacer/README.md) for deployment
 > and configuration, and the
-> [canonical replacement flow](add-ons/session-host-replacer/how-it-works.md) for
+> [canonical replacement flow](../add-ons/session-host-replacer/how-it-works.md) for
 > detailed lifecycle and recovery behavior.
 
 ### Manual approach: Set-SessionHostMaintenanceMode.ps1
@@ -590,10 +590,10 @@ customization, or endpoint-management workflows.
 
 ## Related Resources
 
-- [Quick Start Guide](quick-start.md) — Step-by-step walkthrough with portal options
-- [imageManagement README](../deployments/imageManagement/README.md) — Infrastructure parameters
-- [Update-ImageArtifacts Script](update-image-artifacts.md) — Artifact upload options
-- [VM Application Publishing Guide](vm-applications.md) — Explicit publication and assignment handoff
-- [Image Build Guide](image-build.md) — Image build parameters and monitoring
-- [Host Pool Deployment Guide](hostpool-deployment.md) — Full host pool parameter reference
-- [Air-Gapped Cloud Guide](air-gapped-clouds.md) — Secret/Top Secret cloud considerations
+- [Quick Start Guide](../get-started/README.md) — Step-by-step walkthrough with portal options
+- [imageManagement README](../../deployments/imageManagement/README.md) — Infrastructure parameters
+- [Update-ImageArtifacts Script](../update-image-artifacts.md) — Artifact upload options
+- [VM Application Publishing Guide](../vm-applications.md) — Explicit publication and assignment handoff
+- [Image Build Guide](../image-build.md) — Image build parameters and monitoring
+- [Host Pool Deployment Guide](../hostpool-deployment.md) — Full host pool parameter reference
+- [Air-Gapped Cloud Guide](../plan/air-gapped-clouds.md) — Secret/Top Secret cloud considerations

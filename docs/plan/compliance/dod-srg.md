@@ -1,6 +1,6 @@
-[**Home**](../../README.md) | [**Quick Start**](../quick-start.md) | [**Host Pool Deployment**](../hostpool-deployment.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../features.md) | [**Parameters**](../parameters.md) | [**Compliance**](../compliance.md) | [**BCDR**](../bcdr.md)
+[**Home**](../../../README.md) | [**Quick Start**](../../get-started/README.md) | [**Host Pool Deployment**](../../hostpool-deployment.md) | [**Image Build**](../../image-build.md) | [**Artifacts**](../../artifacts-guide.md) | [**Features**](../../reference/features.md) | [**Parameters**](../../reference/parameters.md) | [**Compliance**](README.md) | [**BCDR**](../bcdr.md)
 
-[Back to Compliance](../compliance.md)
+[Back to Compliance](README.md)
 
 # DoD SRG IL4 / IL5 and Confidential Computing
 

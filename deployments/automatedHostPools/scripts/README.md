@@ -51,7 +51,7 @@ domain/MDM credential-storage policy or make PowerShell telemetry secret-safe.
 Custom script invocations must use the explicit Profile name/key arguments; generic local/remote
 storage argument names are not aliases. Policy parameters and lifecycle tags also use explicit
 Profile names; existing deployments must follow
-[contract migration](../../../docs/design.md#consumer-contract-migration-and-consistency).
+[contract migration](../../../docs/plan/architecture.md#consumer-contract-migration-and-consistency).
 
 Storage-key mode sets the ADMX Machine **Access Network as Computer Object** policy (supported-on
 `v2105`) to DWORD `1` separately at `HKLM\SOFTWARE\FSLogix\Profiles` and
