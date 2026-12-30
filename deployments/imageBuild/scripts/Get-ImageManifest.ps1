@@ -80,6 +80,14 @@ function ConvertTo-ManifestCsv {
     return (($csvLines) -join "`r`n") + "`r`n"
 }
 
+function Get-ProvisionedUwpApps {
+    return @(
+        Get-AppxProvisionedPackage -Online -ErrorAction Stop |
+            Select-Object DisplayName, PackageName, Version, Architecture, ResourceId, PublisherId |
+            Sort-Object PackageName
+    )
+}
+
 function ConvertTo-LocalPolicyCsv {
     param([Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Entries, [string]$Scope)
 
@@ -112,11 +120,14 @@ function Export-ImageManifestEvidence {
         [Parameter(Mandatory = $true)][object]$OperatingSystem,
         [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Applications,
         [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Hotfixes,
+        [AllowEmptyCollection()][object[]]$ProvisionedUwpApps = @(),
+        [string]$ProvisionedUwpAppsError = '',
         [string]$GroupPolicyRoot = "$env:SystemRoot\System32\GroupPolicy"
     )
 
     if ($null -eq $Applications) { $Applications = @() }
     if ($null -eq $Hotfixes) { $Hotfixes = @() }
+    if ($null -eq $ProvisionedUwpApps) { $ProvisionedUwpApps = @() }
     $status = [Collections.Generic.List[string]]::new()
     $status.Add('The machine and user Registry.pol CSVs contain configured local instructions, not effective policy.')
     $status.Add('SecurityPolicy.inf is a secedit export of the live local security database for SECURITYPOLICY, USER_RIGHTS, GROUP_MGMT, REGKEYS, FILESTORE, and SERVICES.')
@@ -154,6 +165,24 @@ function Export-ImageManifestEvidence {
             $status.Add("$($export.RelativePath): FAILED - $reason")
             Write-Log "WARNING: Image manifest package file '$($export.RelativePath)' failed: $reason"
         }
+    }
+
+    $uwpAppsPath = Join-Path $DestinationDirectory 'ProvisionedUWPApps.csv'
+    try {
+        if (-not [string]::IsNullOrWhiteSpace($ProvisionedUwpAppsError)) {
+            throw "Get-AppxProvisionedPackage failed: $ProvisionedUwpAppsError"
+        }
+        $uwpAppsContent = ConvertTo-ManifestCsv `
+            -Columns @('DisplayName', 'PackageName', 'Version', 'Architecture', 'ResourceId', 'PublisherId') `
+            -Rows $ProvisionedUwpApps
+        [IO.File]::WriteAllText($uwpAppsPath, $uwpAppsContent, [Text.UTF8Encoding]::new($false))
+        $status.Add('ProvisionedUWPApps.csv: collected.')
+    }
+    catch {
+        $reason = $_.Exception.Message
+        Remove-Item -LiteralPath $uwpAppsPath -Force -ErrorAction SilentlyContinue
+        $status.Add("ProvisionedUWPApps.csv: FAILED - $reason")
+        Write-Log "WARNING: Image manifest package file 'ProvisionedUWPApps.csv' failed: $reason"
     }
 
     $registryExports = @(
@@ -251,11 +280,14 @@ function Invoke-ImageManifestPackage {
         [string]$BlobSuffix,
         [Parameter(Mandatory = $true)][object]$OperatingSystem,
         [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Applications,
-        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Hotfixes
+        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Hotfixes,
+        [AllowEmptyCollection()][object[]]$ProvisionedUwpApps = @(),
+        [string]$ProvisionedUwpAppsError = ''
     )
 
     if ($null -eq $Applications) { $Applications = @() }
     if ($null -eq $Hotfixes) { $Hotfixes = @() }
+    if ($null -eq $ProvisionedUwpApps) { $ProvisionedUwpApps = @() }
     $collectionPath = Join-Path ([IO.Path]::GetTempPath()) ("FederalAVD-ImageManifest-" + [guid]::NewGuid().ToString('N'))
     $reportPath = "$collectionPath.zip"
     $token = $null
@@ -269,7 +301,8 @@ function Invoke-ImageManifestPackage {
 
         [void][IO.Directory]::CreateDirectory($collectionPath)
         Export-ImageManifestEvidence -DestinationDirectory $collectionPath -OperatingSystem $OperatingSystem `
-            -Applications $Applications -Hotfixes $Hotfixes
+            -Applications $Applications -Hotfixes $Hotfixes -ProvisionedUwpApps $ProvisionedUwpApps `
+            -ProvisionedUwpAppsError $ProvisionedUwpAppsError
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::CreateFromDirectory($collectionPath, $reportPath)
 
@@ -350,6 +383,25 @@ try {
         Write-Log ('{0,-60} {1,-25} {2}' -f $app.DisplayName, $app.DisplayVersion, $app.Publisher)
     }
 
+    $provisionedUwpApps = @()
+    $provisionedUwpAppsError = ''
+    try {
+        $provisionedUwpApps = @(Get-ProvisionedUwpApps)
+    }
+    catch {
+        $provisionedUwpAppsError = $_.Exception.Message
+        Write-Log "WARNING: Could not collect provisioned UWP apps: $provisionedUwpAppsError"
+    }
+    Write-Log $Sep
+    Write-Log "PROVISIONED UWP APPS ($($provisionedUwpApps.Count) found)"
+    Write-Log $Sep
+    Write-Log ('{0,-50} {1,-45} {2,-15} {3}' -f 'DisplayName', 'PackageName', 'Version', 'Architecture')
+    Write-Log ('-' * 125)
+    foreach ($uwpApp in $provisionedUwpApps) {
+        Write-Log ('{0,-50} {1,-45} {2,-15} {3}' -f `
+                $uwpApp.DisplayName, $uwpApp.PackageName, $uwpApp.Version, $uwpApp.Architecture)
+    }
+
     Write-Log $Sep
     $hotfixes = Get-HotFix -ErrorAction SilentlyContinue |
         Select-Object HotFixID, Description, InstalledOn |
@@ -377,7 +429,8 @@ try {
         if ($null -eq $apps) { $apps = @() }
         Invoke-ImageManifestPackage -ReportBlobUri $ReportBlobUri -IdentityClientId $UserAssignedIdentityClientId `
             -IdentityApiVersion $APIVersion -BlobSuffix $BlobStorageSuffix -OperatingSystem $operatingSystem `
-            -Applications @($apps) -Hotfixes @($hotfixes)
+            -Applications @($apps) -Hotfixes @($hotfixes) -ProvisionedUwpApps $provisionedUwpApps `
+            -ProvisionedUwpAppsError $provisionedUwpAppsError
     }
 
     Write-Log $Sep

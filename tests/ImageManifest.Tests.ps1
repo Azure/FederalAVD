@@ -23,6 +23,7 @@ Describe 'Image manifest script' {
             'CollectionStatus.txt',
             'OperatingSystem.csv',
             'InstalledApplications.csv',
+            'ProvisionedUWPApps.csv',
             'WindowsHotfixes.csv',
             'LocalPolicy/Machine-RegistryPolicy.csv',
             'LocalPolicy/User-RegistryPolicy.csv',
@@ -89,7 +90,7 @@ Describe 'Image manifest CSV formatting' {
         $parseErrors = $null
         $syntax = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$parseErrors)
         $parseErrors.Count | Should -Be 0
-        foreach ($functionName in @('ConvertTo-ManifestCsv', 'ConvertTo-LocalPolicyCsv')) {
+        foreach ($functionName in @('ConvertTo-ManifestCsv', 'ConvertTo-LocalPolicyCsv', 'Get-ProvisionedUwpApps')) {
             $definition = $syntax.Find({
                 param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName
@@ -115,6 +116,21 @@ Describe 'Image manifest CSV formatting' {
             Rows = @(
                 [pscustomobject]@{ DisplayName = 'App One'; DisplayVersion = '1.0'; Publisher = 'Publisher One' },
                 [pscustomobject]@{ DisplayName = 'App Two'; DisplayVersion = '2.0'; Publisher = '' }
+            )
+        },
+        @{
+            Name = 'ProvisionedUWPApps.csv'
+            Columns = @('DisplayName', 'PackageName', 'Version', 'Architecture', 'ResourceId', 'PublisherId')
+            Header = '"DisplayName","PackageName","Version","Architecture","ResourceId","PublisherId"'
+            Rows = @(
+                [pscustomobject]@{
+                    DisplayName = 'Windows Calculator'
+                    PackageName = 'Microsoft.WindowsCalculator_11.2404.0.0_neutral_~_8wekyb3d8bbwe'
+                    Version = '11.2404.0.0'
+                    Architecture = 'Neutral'
+                    ResourceId = ''
+                    PublisherId = '8wekyb3d8bbwe'
+                }
             )
         },
         @{
@@ -152,5 +168,29 @@ Describe 'Image manifest CSV formatting' {
         $output = ConvertTo-LocalPolicyCsv -Entries @()
         $expected = '"Path","ValueName","Value","Type"' + "`r`n"
         $output | Should -BeExactly $expected
+    }
+
+    It 'collects and sorts provisioned UWP packages from the Windows provisioned-app inventory' {
+        Mock Get-AppxProvisionedPackage {
+            @(
+                [pscustomobject]@{ DisplayName = 'Zed'; PackageName = 'Zed_1.0.0.0_x64__publisher'; Version = '1.0.0.0'; Architecture = 'X64'; ResourceId = ''; PublisherId = 'publisher' }
+                [pscustomobject]@{ DisplayName = 'Alpha'; PackageName = 'Alpha_2.0.0.0_x64__publisher'; Version = '2.0.0.0'; Architecture = 'X64'; ResourceId = ''; PublisherId = 'publisher' }
+            )
+        }
+
+        $apps = @(Get-ProvisionedUwpApps)
+
+        Should -Invoke Get-AppxProvisionedPackage -Times 1 -ParameterFilter {
+            $Online -and $ErrorAction -eq 'Stop'
+        }
+        $apps.Count | Should -Be 2
+        $apps[0].DisplayName | Should -Be 'Alpha'
+        $apps[0].PackageName | Should -Be 'Alpha_2.0.0.0_x64__publisher'
+    }
+
+    It 'surfaces failure to read the provisioned UWP package inventory' {
+        Mock Get-AppxProvisionedPackage { throw 'Cannot read provisioned inventory' }
+
+        { Get-ProvisionedUwpApps } | Should -Throw -ExpectedMessage '*Cannot read provisioned inventory*'
     }
 }
