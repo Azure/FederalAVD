@@ -24,7 +24,7 @@ Direct, PowerShell, and CI/CD deployments must set these explicitly to match the
 | Parameter | Type | Default | Allowed / limits | Description |
 | --- | --- | --- | --- | --- |
 | `deploymentResourceGroupName` | string | Empty | - | Name override for the temporary resource group created for the deployment VM and identity. The resource group is deleted after storage configuration completes. |
-| `deploymentVirtualMachineName` | string | Empty | - | Name override for the temporary deployment VM used for domain, application, and NTFS configuration. |
+| `deploymentVirtualMachineName` | string | Empty | - | Name override for an add-on-managed helper, or name of the external helper when required and manageDeploymentVirtualMachine is false. |
 | `deploymentVirtualMachineDiskName` | string | Empty | - | Name override for the temporary deployment VM operating system disk. |
 | `deploymentVirtualMachineNicName` | string | Empty | - | Name override for the temporary deployment VM network interface. |
 | `deploymentVirtualMachineSize` | string | `Standard_B2s` | - | Size of the temporary deployment VM. |
@@ -33,7 +33,7 @@ Direct, PowerShell, and CI/CD deployments must set these explicitly to match the
 | `deploymentVirtualMachineOrganizationalUnitPath` | string | Empty | - | OU path for a domain-joined deployment VM. When empty, uses organizationalUnitPath. |
 | `deploymentUserAssignedIdentityName` | string | Empty | - | Name override for the temporary user-assigned identity used by storage configuration and cleanup scripts. |
 | `manageDeploymentVirtualMachine` | bool | true | - | Create and clean up the deployment VM within this add-on. Disable when a parent deployment supplies an existing VM and identity. |
-| `existingDeploymentUserAssignedIdentityClientId` | string | Empty | - | Client ID of an externally managed deployment identity. Required when manageDeploymentVirtualMachine is false. |
+| `existingDeploymentUserAssignedIdentityClientId` | string | Empty | - | Client ID of an externally managed deployment identity. Required with the external VM name when a helper is needed and manageDeploymentVirtualMachine is false. |
 
 ## Identity and credentials
 
@@ -43,7 +43,7 @@ Direct, PowerShell, and CI/CD deployments must set these explicitly to match the
 | `credentialsKeyVaultResourceId` | string | Empty | - | Resource ID of the Key Vault containing temporary VM administrator secrets and any required domain-join secrets. |
 | `virtualMachineAdminUserName` | string | Generated | - | Local administrator username for the temporary VM. A new value is generated when omitted; the credentials Key Vault takes precedence. |
 | `virtualMachineAdminPassword` | string | Generated | - | Local administrator password for the temporary VM. A new value is generated when omitted; the credentials Key Vault takes precedence. |
-| `domainJoinUserPrincipalName` | string | Empty | - | Domain account UPN. Required for AD DS and Azure NetApp Files, and for Entra Kerberos Hybrid only when AD group names must be resolved for NTFS permissions or sharding. |
+| `domainJoinUserPrincipalName` | string | Empty | - | Domain account UPN for AD DS, Entra Domain Services, and Azure NetApp Files. The standalone add-on does not pass domain credentials for Entra Kerberos. |
 | `domainJoinUserPassword` | string | Empty | - | Domain join account password. |
 | `domainName` | string | Empty | - | AD DS domain name used by domain-backed identity solutions. |
 | `organizationalUnitPath` | string | Empty | - | OU path for storage computer objects. |
@@ -91,7 +91,7 @@ migrate data or convert account SKUs. See [operating and migration responsibilit
 | `fslogixOfficeProvisionedThroughputMiBps` | int | 0 | min 0 | Office provisioned v2 throughput in MiB/s. Zero calculates recommended sizing from the Office quota. |
 | `fslogixOfficeStorageTier` | string | `Inherit` | `Inherit`, `Standard`, `Premium` | Office Azure Files tier; Inherit uses Profile tier. Ignored for Azure NetApp Files. |
 | `fslogixOfficeStorageRedundancy` | string | `Inherit` | `Inherit`, `LocallyRedundant`, `ZoneRedundant` | Office Azure Files redundancy; Inherit uses Profile redundancy. |
-| `fslogixOfficeShareSizeInGB` | int | 0 | min 0, max 262144 | Office Azure Files share quota in GB; 0 inherits shareSizeInGB. Ignored for Azure NetApp Files. |
+| `fslogixOfficeShareSizeInGB` | int | 0 | min 0, max 262144 | Office Azure Files share quota in GB; 0 inherits fslogixProfileShareSizeInGB. Ignored for Azure NetApp Files. |
 | `fslogixContainerType` | string | `ProfileContainer` | `CloudCacheProfileContainer`, `CloudCacheProfileOfficeContainer`, `ProfileContainer`, `ProfileOfficeContainer` | FSLogix container layout. |
 | `profileSizeInMBs` | int | 30000 | min 1 | Profile container size configured on session hosts, in MB. |
 | `fslogixProfileShareSizeInGB` | int | 100 | min 1 | Profile share or NetApp volume quota in GiB. Office inherits this quota unless overridden for Azure Files. |
@@ -117,14 +117,14 @@ existing Recovery Services vaults are not reconfigured by these controls. See
 
 | Parameter | Type | Default | Allowed / limits | Description |
 | --- | --- | --- | --- | --- |
-| `storagePublicNetworkAccess` | servicePublicNetworkAccessMode | `Disabled` | `Disabled`, `EnabledWithRestrictions`, `Enabled` | Public endpoint policy for newly created storage resources. Independent of private endpoints and other service families. |
+| `storagePublicNetworkAccess` | servicePublicNetworkAccessMode | `Disabled` | `Disabled`, `EnabledWithRestrictions`, `Enabled` | Public endpoint policy for newly created Azure Files storage accounts. Independent of private endpoints and other service families. |
 | `storagePermittedIPs` | string[] | Empty list | - | Public IP addresses/CIDRs allowed for newly created storage resources. Retained in all access modes; does not grant authorization. |
 | `storagePrivateEndpoint` | bool | Conditional | - | Deploy private endpoints for newly created storage resources. Defaults to true with Disabled public access and false otherwise; explicit overrides remain independent. |
 | `storagePrivateEndpointSubnetResourceId` | string | Empty | - | Conditional. Existing private endpoint subnet resource ID; required when storagePrivateEndpoint is true. Does not modify the subnet. |
 | `storageServiceEndpointSubnetResourceIds` | string[] | Empty list | - | Allowed subnet IDs for new Azure Files accounts with existing Storage service endpoints. Does not modify existing storage or subnets. |
 | `filePrivateDnsZoneResourceId` | string | Empty | - | Resource ID of the Azure Files private DNS zone. |
-| `privateEndpointNameConvention` | string | Empty | - | Required when privateEndpoint is true. Naming convention for private endpoints. Supports RESOURCE, SUBRESOURCE, and VNETID tokens. |
-| `privateEndpointNicNameConvention` | string | Empty | - | Required when privateEndpoint is true. Naming convention for private endpoint NICs. Supports RESOURCE, SUBRESOURCE, and VNETID tokens. |
+| `privateEndpointNameConvention` | string | Empty | - | Optional naming convention override for private endpoints; blank uses the generated convention. Supports RESOURCE, SUBRESOURCE, and VNETID tokens. |
+| `privateEndpointNicNameConvention` | string | Empty | - | Optional naming convention override for private endpoint NICs; blank uses the generated convention. Supports RESOURCE, SUBRESOURCE, and VNETID tokens. |
 
 ## Encryption and monitoring
 
@@ -148,8 +148,8 @@ existing Recovery Services vaults are not reconfigured by these controls. See
 | `backupConnectivity` | string | `Private` | `Public`, `Private`, `Custom` | New Recovery Services vault connectivity preset, independent of storage. Private is the default; Public enables public access without an endpoint. Custom uses independent overrides. Existing vaults are unchanged. |
 | `backupPrivateEndpoint` | bool | Conditional | - | Deploy a new Recovery Services vault private endpoint. Defaults from backupConnectivity; explicit overrides are independent of public access. |
 | `backupPublicNetworkAccess` | string | Conditional | `Enabled`, `Disabled` | New Recovery Services vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported. |
-| `backupPrivateDnsZoneIntegration` | bool | true | - | Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created. |
-| `backupPrivateEndpointSubnetResourceId` | string | Empty | - | Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region. |
+| `backupPrivateDnsZoneIntegration` | bool | true | - | Integrate Backup endpoint DNS zones. When an endpoint is deployed, false requires externally managed DNS. |
+| `backupPrivateEndpointSubnetResourceId` | string | Empty | - | Conditional. Existing nondelegated subnet for a new Recovery Services vault endpoint. Required when that endpoint is deployed; it uses the subnet virtual network region. |
 | `backupPrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Azure Backup private DNS zone ID for a new private Recovery Services vault. |
 | `blobPrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration. |
 | `queuePrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration. |
