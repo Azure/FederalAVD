@@ -188,14 +188,6 @@ Existing `AzureServices` bypass is retained for Compute Gallery integration; aut
 still required. The gallery and existing encryption Key Vault are not reconfigured.
 See the [common Portal connectivity model](../../docs/reference/parameters.md#secure-first-portal-connectivity).
 
-**Migration from the experimental nested contract:** remove `paasNetworking`,
-`privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds`. Move effective Storage public
-mode, IPs, and subnet allowlists to the flat parameters above. Map effective `privateEndpoint: true`
-to `storageNetworkAccess: PrivateEndpoint`; otherwise use `ServiceEndpoint` for restricted sources
-or `PublicEndpoint`. Move `.sharedResources` placement to `privateEndpointSubnetResourceId`, and
-`.blob` DNS to `azureBlobPrivateDnsZoneResourceId`. Preserve effective values explicitly before
-redeploying; nested defaults were private/disabled, unlike the restored CLI defaults. There are
-no nested aliases. Parameter files already using `main`'s names do not need renaming.
 See [Image Management networking](../../docs/reference/parameters.md#image-management-networking).
 
 ### Disaster Recovery

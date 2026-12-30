@@ -88,11 +88,6 @@ Neither host-pool entry
 requires a standalone Shared Services deployment unless an upstream consumer needs its resources
 first or shared resources have a separately owned lifecycle.
 
-Parameter files using the former `deploySecretsKeyVault`, `deployEncryptionKeyVault`,
-`secretsKeyVaultEnableSoftDelete`, `secretsKeyVaultEnablePurgeProtection`, or separate role retention
-settings must migrate to the unified creation and settings inputs. The separate creation flags
-and settings are removed, not compatibility aliases.
-
 ## FSLogix storage-key credentials
 
 Existing storage-key profile shares have a separate, operator-driven
@@ -327,14 +322,11 @@ accounts to the Profile collections. Profile lifecycle tags are
 tags retain their names. Writers merge metadata without a legacy-tag cleanup pass.
 Portal discovery reads only the canonical tags; obsolete keys that remain are ignored.
 
-#### Consumer contract migration and consistency
+#### Consumer contract and consistency
 
 Before updating SHR, stop new initiations and follow its active-cycle configuration precautions.
 Republish the additional-host Template Spec and update SHR together, including any externally supplied
-`sessionHostTemplateSpecResourceId`. Rename generic local/remote storage account inputs to their
-explicit Profile names in saved consumer parameter files and choose a canonical container value.
-Regenerate the Portal export and review all account arrays before resuming replacements.
-This changes deployment/configuration contracts, not storage resources or existing profile data.
+`sessionHostTemplateSpecResourceId`. Review all account arrays before resuming replacements.
 
 Host-pool producer inputs retain `Existing` because that entry point can create or adopt storage;
 consumers omit it because storage must already exist. Producer aliases have been removed: use
@@ -347,27 +339,7 @@ configuration output uses `localProfileStorageAccountResourceIds` and
 `remoteProfileStorageAccountResourceIds`. Storage creation, billing, quota and backup controls
 remain producer-owned.
 
-This is a breaking account/discovery and storage-tuning contract. Update saved customer files and output-consuming
-automation before redeployment:
-
-| Old contract | Canonical replacement |
-| --- | --- |
-| `fslogixExistingLocalStorageAccountResourceIds` / `fslogixExistingRemoteStorageAccountResourceIds` | Insert `Profile` before `StorageAccountResourceIds` |
-| `fslogixLocalStorageAccountResourceIds` / `fslogixRemoteStorageAccountResourceIds` | Insert `Profile` before `StorageAccountResourceIds` |
-| Automated `fslogixStorageAccountResourceIds` / `fslogixOfficeStorageAccountResourceIds` outputs | `fslogixLocalProfileStorageAccountResourceIds` / `fslogixLocalOfficeStorageAccountResourceIds` |
-| Storage add-on `storageAccountResourceIds` / `remoteStorageAccountResourceIds` | `profileStorageAccountResourceIds` / `remoteProfileStorageAccountResourceIds` |
-| Storage add-on `storageAccountNamePrefix` | `fslogixProfileStorageAccountNamePrefix` |
-| `fslogixStorageRedundancy` | `fslogixProfileStorageRedundancy` |
-| Host-pool `fslogixShareSizeInGB` / storage add-on `shareSizeInGB` | `fslogixProfileShareSizeInGB` |
-| `fslogixStorageService: 'AzureFiles Standard'` / `'AzureFiles Premium'` | `fslogixStorageService: 'AzureFiles'` plus `fslogixProfileStorageTier: 'Standard'` / `'Premium'` |
-| `fslogixStorageService: 'AzureNetAppFiles Standard'` / `'AzureNetAppFiles Premium'` | `fslogixStorageService: 'AzureNetAppFiles'` plus `fslogixNetAppServiceLevel: 'Standard'` / `'Premium'` |
-| Explicit null Profile tier/redundancy/quota/prefix | Omit for defaults, or supply a concrete value; blank prefix selects generated naming |
-| `namingConvention.fslogixStoragePrefix` | `namingConvention.fslogixProfileStoragePrefix` |
-| `fslLocalStorageAccountNames` / `fslRemoteStorageAccountNames` tags | `fslLocalProfileStorageAccountNames` / `fslRemoteProfileStorageAccountNames` |
-
-Preserve each value and array order when renaming; default generated resource names are unchanged.
-If both an old alias and a canonical Profile value were saved, retain the effective canonical value
-and remove the alias. The backend/media/service-level split has identical names and semantics across
+The backend/media/service-level split has identical names and semantics across
 standard host pools, automated host pools and the storage add-on. Standard/add-on direct deployments
 retain Standard Azure Files media defaults; automated retains Premium. All three Portal forms retain
 Premium SSD/provisioned-v2 defaults. Profile media is ignored with NetApp; NetApp service level is
@@ -690,13 +662,13 @@ and the three `azure*` DNS inputs. The VM subnet also hosts private endpoints in
 private mode. Service mode explicitly passes the VM and integration subnets to
 runtime Storage/app rules, while the encryption vault retains only the VM subnet.
 Only the entry point adapts these inputs; shared modules and timer behavior remain
-unchanged. See its [networking and migration reference](../../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+unchanged. See its [networking reference](../../deployments/add-ons/imageValidation/README.md#networking).
 
 Image Management uses resource-specific flat networking names and retains CLI defaults, while its
 Portal form keeps Private as the default and emits explicit public-access policy.
 Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,
-and one optional Blob DNS zone. The [contract and migration](../reference/parameters.md#image-management-networking)
-document the restored PublicEndpoint/Auto CLI defaults and migration from experimental nested inputs.
+and one optional Blob DNS zone. The [networking reference](../reference/parameters.md#image-management-networking)
+documents the PublicEndpoint/Auto CLI defaults.
 Shared network-access and subnet-validation helpers remain reused; resource modules are unchanged.
 Its `storagePublicNetworkAccess` input applies to both new artifacts and build-log accounts,
 not the gallery or existing encryption Key Vault. No generic PaaS alias is exposed.
@@ -712,16 +684,12 @@ Operator inbound sources remain independent, and additional Storage operator/rec
 can be selected from other VNets. Scheduled timers do not require inbound requests; direct
 app/SCM operations do require an approved operator path. Advanced files retain supported
 independent policies and allowlists, subject to the entry-template dependency checks. The
-[contract and migration](../reference/parameters.md#typed-networking-solution-rollout) describe its subset.
+[networking reference](../reference/parameters.md#typed-networking-solution-rollout) describes its subset.
 The [scenario library](../../deployments/shared/modules/orchestration/networking/scenarios.bicep)
 owns normalization; native resource modules retain Azure-shaped interfaces.
 
-The networking input is now `infrastructureNetworkingConfig`, replacing
-`functionAppNetworkingConfig` or the earlier `paasNetworking`. Preserve its grouped value,
-but migrate former shared endpoint placement to separate `storage` and `functionApp` subnet
-members; use the same ID in both to retain shared placement. Other deployment-input renames
-are listed in the [migration reference](../reference/parameters.md#typed-networking-solution-rollout).
-This object does not configure consumed FSLogix accounts. DNS and outbound integration remain
+The `infrastructureNetworkingConfig` object does not configure consumed FSLogix accounts.
+DNS and outbound integration remain
 separate inputs.
 
 Replacer keeps runtime Storage and app/SCM access independent. Private Storage requires separate
@@ -809,7 +777,7 @@ Key Vault IP and service-endpoint subnet allowlists do not authorize private end
 Backup public access and endpoint enablement are independent; omitted controls default private:
 Key Vault and Backup endpoints are enabled independently, with public access Disabled. The Portal uses the same
 defaults; explicit public deployments must opt in. Existing/adopted resources are unchanged.
-See [migration guidance](../reference/parameters.md#shared-services-subnet-placement-by-ownership).
+See [Shared Services subnet placement](../reference/parameters.md#shared-services-subnet-placement-by-ownership).
 Monitoring's existing AMPLS endpoint remains owned by the networking platform.
 Image Management uses one flat `privateEndpointSubnetResourceId` for both created Storage accounts.
 See [Shared Services subnet placement](../reference/parameters.md#shared-services-subnet-placement-by-ownership).

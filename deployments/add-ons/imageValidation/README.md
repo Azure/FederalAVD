@@ -160,25 +160,6 @@ endpoints on the corresponding allowed subnets before deployment.
 The vault's service-mode allowlist does not include the integration subnet;
 validate the required key access rather than assuming runtime connectivity.
 
-### Parameter-file compatibility
-
-The form is restored exactly from Jason's last image-validation form revision
-(`bf6ad0e8`, also present at `3be7c9c0`). Parameter files using that original
-interface continue to use the same names, types and defaults. Files created with
-the intervening independent-networking interface must be updated explicitly:
-
-- Rename `virtualMachineSubnetResourceId` to `subnetResourceId`.
-- Rename `blobPrivateDnsZoneResourceId`, `websitesPrivateDnsZoneResourceId` and
-  `vaultPrivateDnsZoneResourceId` to `azureBlobPrivateDnsZoneResourceId`,
-  `azureFunctionAppPrivateDnsZoneResourceId` and `azureKeyVaultPrivateDnsZoneResourceId`.
-- Replace all service-family `PublicNetworkAccess`, `PermittedIPs`,
-  `PrivateEndpoint`, `PrivateEndpointSubnetResourceId` and
-  `ServiceEndpointSubnetResourceIds` inputs with the appropriate `endpointType`.
-  Independent service policies, arbitrary IP/subnet allowlists and separate
-  endpoint placements cannot be represented by this original interface.
-
-There are no compatibility aliases or automatic customer-file changes.
-
 Storage and Key Vault retain `AzureServices` bypass; app/SCM retains `AzureCloud`.
 Network access does not replace managed-identity authorization. Pre-create selected
 private DNS zones and VNet links, then verify DNS, routing, NSGs, delegation, available

@@ -123,7 +123,7 @@ The canonical account policy uses definition
 `avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and assignment
 `avd-sh-config-profile`. Existing deployments require retirement of the legacy assignment and
 renaming saved inputs/naming keys before redeployment; tags then refresh to the canonical names.
-See [contract and policy migration](../../plan/architecture.md#consumer-contract-migration-and-consistency).
+See [consumer contract and policy](../../plan/architecture.md#consumer-contract-and-consistency).
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,
 `fslogixOfficeProvisionedIops`, and `fslogixOfficeProvisionedThroughputMiBps` default to `0`:
@@ -228,7 +228,7 @@ creates at most one Premium AVD vault and one vault private endpoint. New creden
 share that vault. Existing credentials and encryption vault IDs remain independently selectable,
 and direct deployment parameters can supply separate existing CMK vaults for the consumers.
 There is one retention input and one complete-name override. See the
-[unified contract and parameter migration](../../plan/architecture.md#existing-and-newly-created-key-vaults).
+[unified Key Vault contract](../../plan/architecture.md#existing-and-newly-created-key-vaults).
 
 The automated entry orchestrator routes Key Vault ownership through Shared Services. For
 production customer-managed encryption, create the shared encryption Key Vault through the
@@ -279,7 +279,7 @@ The entry also exposes `storagePermittedIPs`, `keyVaultPermittedIPs`, `keyVaultP
 service-specific inputs override the common endpoint/subnet defaults. Azure Files retains
 `fslogixPrivateEndpoint` and `fslogixPrivateEndpointSubnetResourceId`. Export the form parameters,
 edit advanced inputs and deploy/redeploy this same template. See the
-[advanced inputs and migration example](../../reference/parameters.md#standard-host-pool-networking).
+[advanced inputs](../../reference/parameters.md#standard-host-pool-networking).
 
 Use [Shared Services](../../../deployments/sharedServices/README.md) or the [FSLogix Storage add-on](../../../deployments/add-ons/fslogixStorage/README.md)
 when a separate/shared owner lifecycle is wanted, not merely for advanced networking. Pass its Profile and

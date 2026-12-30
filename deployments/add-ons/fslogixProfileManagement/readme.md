@@ -45,7 +45,7 @@ Private mode uses `azureBlobPrivateDnsZoneResourceId`, `azureFunctionAppPrivateD
 
 These settings configure only resources owned by this add-on, not the existing profile accounts discovered by cleanup. The parent template adapts the original inputs to the current shared modules; it does not change their contracts.
 
-**Compatibility:** the original 24-parameter interface and Portal layout are restored. Parameter files using the intervening per-service public-access, private-endpoint, IP/subnet-array, or renamed DNS inputs must return to the inputs above. The default cleanup share is again `profilecontainers`; deployments managing `profile-containers` must specify that name explicitly. Review the exact target share before redeploying scheduled cleanup.
+The default cleanup share is `profilecontainers`; deployments managing `profile-containers` must specify that name explicitly. Review the exact target share before redeploying scheduled cleanup.
 
 Monitoring is optional through `logAnalyticsWorkspaceResourceId`. The Portal form also requires an Azure Monitor Private Link Scope when monitoring is enabled in private mode; direct template deployments permit omitting it, which leaves Application Insights ingestion and query endpoints public. The [workbook](workbook/fslogix-profile-management.workbook) remains a separate import, not a deployed resource.
 

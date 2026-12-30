@@ -89,7 +89,7 @@ Parameters that behave the same as the standard template are listed by name belo
 | `fslogixPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Subnet for newly created Azure Files private endpoints. The Portal uses the common PaaS subnet; no session-host subnet fallback. |
 | `azureBlobPrivateDnsZoneResourceId` | Type: `string`. Default: `''`. Optional. Existing Blob private DNS zone ID for Backup private endpoint integration. Differs from the standard template: this is used for Backup private endpoints only, not Disk Access. |
 | `azureFilePrivateDnsZoneResourceId` | Type: `string`. Default: `''`. Optional. Existing File private DNS zone ID for newly created Azure Files private endpoints. |
-| `hostPoolPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Independent subnet for the AVD host-pool connection private endpoint. The standard template names this input `hostpoolPrivateEndpointSubnetResourceId`; rename it when you reuse a standard parameter file. |
+| `hostPoolPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Independent subnet for the AVD host-pool connection private endpoint. The standard template names this input `hostpoolPrivateEndpointSubnetResourceId`. |
 
 ### Monitoring
 
@@ -194,14 +194,10 @@ These parameters behave the same as in the standard template. Each name links to
 | `globalFeedWorkspaceResourceId` | `string` | Managed or existing global-feed workspace resource ID. <!-- automatedHostPool.bicep:1521 --> |
 | `globalFeedPrivateEndpointResourceId` | `string` | Managed global-feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1524 --> |
 
-## Networking parameter migration
+## Networking
 
-Remove experimental `paasNetworking`, `privateEndpointSubnetResourceIds`, and
-`privateDnsZoneResourceIds` objects; the established flat names above are restored.
 Use the flat service-endpoint subnet arrays for Restricted. For IP rules or independent service
 policies, configure the resource owners through parameter files before deployment and adopt their outputs.
-The former Auto public mode is not supported, and private defaults do not preserve former
-implicit VM-subnet placement. Regenerate form exports or migrate a customer-owned copy.
 See [networking inputs](../../docs/reference/parameters.md#standard-host-pool-networking) and copy the
 [starter parameters](../../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json)
 into `customer\parameters\automatedHostPools\` before customization.

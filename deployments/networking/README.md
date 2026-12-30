@@ -347,9 +347,7 @@ If zones already exist, provide their resource IDs:
   DDoS plan and peering names, and provider-required private DNS zone names are not rewritten.
 - **Portal:** Select resource type first or last. Use a parameter file for other convention settings.
 
-The old `nameConvResTypeAtEnd` parameter has been removed. Delete it from existing parameter
-files. If it was `false`, omit `namingConvention` or pass `{}` to retain the same names. If it
-was `true`, use this ARM parameter entry to retain the same names:
+To select resource type last, use this ARM parameter entry:
 
 ```json
 "namingConvention": {
@@ -512,7 +510,7 @@ Pass each namespace value to its matching `*PrivateDnsZoneResourceId` input in
 AVD Shared Services, Image Management, Host Pool, and add-on deployments; for example,
 `privateDnsZoneResourceIds.blob` maps to `blobPrivateDnsZoneResourceId`.
 One Blob zone can serve Storage, Backup, and managed-disk consumers without coupling
-their networking policies. See the [DNS naming migration](../../docs/reference/parameters.md#private-dns-parameter-names).
+their networking policies. See [private DNS parameter names](../../docs/reference/parameters.md#private-dns-parameter-names).
 
 - **Type:** String
 - **Description:** Resource ID of the deployed virtual network

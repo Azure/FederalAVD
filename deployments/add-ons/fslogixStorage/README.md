@@ -656,7 +656,7 @@ Shared authentication, sharding, count, groups and index are unchanged.
 Profile account outputs are `profileStorageAccountResourceIds` and the configuration object's
 `localProfileStorageAccountResourceIds` / `remoteProfileStorageAccountResourceIds`. The remote input
 is `remoteProfileStorageAccountResourceIds`; Office arrays remain separate. See
-[contract migration](../../../docs/plan/architecture.md#consumer-contract-migration-and-consistency) before
+[consumer contract](../../../docs/plan/architecture.md#consumer-contract-and-consistency) before
 updating saved files or output-consuming automation.
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,
