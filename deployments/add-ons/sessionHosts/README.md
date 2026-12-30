@@ -267,9 +267,6 @@ deploying multiple shards; the Portal picker is not a data migration or automati
 tool. Old host-group tags without Office mappings require explicit selections.
 See the [upgrade and data-transition precautions](../../../docs/plan/architecture.md#separate-profile-and-office-azure-files-accounts).
 
-Portal exports and SHR use the explicit Profile input names. Generic local/remote account aliases
-are no longer accepted; rename those keys in old parameter files. Republish this Template Spec and
-update SHR together before replacements use the new consumer contract.
 These inputs consume existing SMB storage regardless of legacy/v2 billing and never convert
 or resize the selected accounts. Storage provisioning and performance tuning belong in the
 host-pool producer or the standalone FSLogix Storage add-on.

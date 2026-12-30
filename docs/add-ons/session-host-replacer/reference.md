@@ -183,7 +183,7 @@ For phase derivation and authorization windows, see [timer schedule guidance](de
 | `privateEndpointSubnetResourceIds` | `{}` | Independent existing nondelegated subnet IDs for Storage and Function App private endpoints. Use both `storage` and `functionApp` keys; the same subnet ID may be supplied to both. |
 | `privateDnsZoneResourceIds` | `{}` | Supported namespaces are `blob`, `table`, and `websites`. Queue Storage is disabled. Empty IDs require approved external DNS, not public fallback. |
 
-Previous scalar inputs such as `paasNetworking` and `functionAppNetworkingConfig` are not accepted. Previous `sharedResources` placement must be expressed with `storage` and `functionApp` keys. Former false private-endpoint defaults may need to be made explicit because omitted values now default true. See the [networking guide](plan.md#deployment-networking-inputs) and [upgrade guide](upgrade.md#upgrading-an-existing-deployment).
+See the [networking guide](plan.md#deployment-networking-inputs) and [upgrade guide](upgrade.md#upgrading-an-existing-deployment).
 
 ## Environment settings
 

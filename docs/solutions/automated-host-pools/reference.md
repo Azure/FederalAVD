@@ -110,20 +110,18 @@ The same nonnullable interface is used by standard host pools and the storage ad
 selects NetApp `Standard`/`Premium` service level (default Premium). The sole Profile quota and
 redundancy inputs are `fslogixProfileShareSizeInGB` and `fslogixProfileStorageRedundancy`.
 `fslogixProfileStorageAccountNamePrefix` accepts blank for generated naming, including
-`namingConvention.fslogixProfileStoragePrefix`. Old tuning aliases and composite backend/tier values
-are removed. Existing account inputs use only the explicit
+`namingConvention.fslogixProfileStoragePrefix`. Existing account inputs use the explicit
 `fslogixExistingLocalProfileStorageAccountResourceIds` and
-`fslogixExistingRemoteProfileStorageAccountResourceIds` arrays; generic account-ID aliases are removed.
-The Portal exports canonical spellings only. Shared authentication, groups, count and index are unchanged.
+`fslogixExistingRemoteProfileStorageAccountResourceIds` arrays.
+The Portal exports canonical spellings. Shared authentication, groups, count and index are shared.
 Profile media is ignored with NetApp, NetApp service level is ignored with Azure Files, and nondefault
 Azure Files billing, performance, redundancy and Office tuning is rejected with NetApp. NetApp uses
 the Profile quota for both volumes. Explicit null tuning values are not accepted.
 
 The canonical account policy uses definition
 `avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and assignment
-`avd-sh-config-profile`. Existing deployments require retirement of the legacy assignment and
-renaming saved inputs/naming keys before redeployment; tags then refresh to the canonical names.
-See [contract and policy migration](../../plan/architecture.md#consumer-contract-migration-and-consistency).
+`avd-sh-config-profile`. Resource-group discovery uses canonical Profile and Office account tags.
+See [consumer contract and policy](../../plan/architecture.md#consumer-contract-and-consistency).
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,
 `fslogixOfficeProvisionedIops`, and `fslogixOfficeProvisionedThroughputMiBps` default to `0`:
@@ -208,7 +206,7 @@ The deployment uses three identities for different operations:
 | Host-pool managed identity | Key Vault Secrets User on the credentials Key Vault | Always |
 | Azure Virtual Desktop enterprise application | Desktop Virtualization Power On Contributor, or Power On Off Contributor plus Desktop Virtualization Virtual Machine Contributor, at subscription scope | Start VM on Connect or dynamic autoscaling, respectively |
 | Azure Virtual Desktop enterprise application | Key Vault Secrets User on the credentials Key Vault | Dynamic autoscaling only, for session hosts created by the scaling plan |
-| Host-pool managed identity and Azure Virtual Desktop enterprise application | Reader on the selected Disk Encryption Set | Host-pool identity whenever a DES is selected; enterprise application additionally when dynamic autoscaling is enabled |
+| Host-pool managed identity and Azure Virtual Desktop enterprise application | Reader on the created Disk Encryption Set | Host-pool identity whenever a DES is created; enterprise application additionally when dynamic autoscaling is enabled |
 | Policy user-assigned identity | VM, network, tag, monitoring, managed-identity, and disk permissions required by the enabled post-provisioning policies | Always created; optional permissions are assigned only when their features are enabled |
 
 The host-pool managed identity is what Azure Virtual Desktop uses for Session Host Management
@@ -228,12 +226,14 @@ creates at most one Premium AVD vault and one vault private endpoint. New creden
 share that vault. Existing credentials and encryption vault IDs remain independently selectable,
 and direct deployment parameters can supply separate existing CMK vaults for the consumers.
 There is one retention input and one complete-name override. See the
-[unified contract and parameter migration](../../plan/architecture.md#existing-and-newly-created-key-vaults).
+[unified Key Vault contract](../../plan/architecture.md#existing-and-newly-created-key-vaults).
 
 The automated entry orchestrator routes Key Vault ownership through Shared Services. For
 production customer-managed encryption, create the shared encryption Key Vault through the
-orchestrator or select an existing Shared Services vault. An existing Disk Encryption Set can
-still be supplied with `diskEncryptionSetResourceId` through Bicep or a parameter file.
+orchestrator or select an existing encryption vault. The deployment creates the disk
+encryption key and Disk Encryption Set.
+The Bicep default is `PlatformManaged`; the portal form defaults to `CustomerManagedHSM` for
+Confidential VMs and `PlatformManagedAndCustomerManagedHSM` for other security types.
 
 The form offers **Private connectivity** (default), **Public endpoint with service endpoints**,
 and **Unrestricted public connectivity** (not recommended).
@@ -277,7 +277,7 @@ The entry also exposes `storagePermittedIPs`, `keyVaultPermittedIPs`, `keyVaultP
 service-specific inputs override the common endpoint/subnet defaults. Azure Files retains
 `fslogixPrivateEndpoint` and `fslogixPrivateEndpointSubnetResourceId`. Export the form parameters,
 edit advanced inputs and deploy/redeploy this same template. See the
-[advanced inputs and migration example](../../reference/parameters.md#standard-host-pool-networking).
+[advanced inputs](../../reference/parameters.md#standard-host-pool-networking).
 
 Use [Shared Services](../../../deployments/sharedServices/README.md) or the [FSLogix Storage add-on](../../../deployments/add-ons/fslogixStorage/README.md)
 when a separate/shared owner lifecycle is wanted, not merely for advanced networking. Pass its Profile and

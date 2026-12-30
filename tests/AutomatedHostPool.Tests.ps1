@@ -358,7 +358,7 @@ Describe 'Automated host-pool Shared Services create-or-adopt controls' {
         $orchestrator | Should -Match 'createKeyVault: createKeyVault'
         $orchestrator | Should -Match 'requireCmkProtection: keyVaultDeployment\.requireCmkProtection'
         $orchestrator | Should -Match 'keyVaultResourceId: effectiveFSLogixEncryptionKeyVaultResourceId'
-        $orchestrator | Should -Match 'keyVaultResourceId: diskEncryptionSetConfigurationIsValid \? effectiveDiskEncryptionKeyVaultResourceId'
+        $orchestrator | Should -Match 'keyVaultResourceId: effectiveDiskEncryptionKeyVaultResourceId'
         $orchestrator | Should -Match "credentialsKeyVaultSecretBaseUri = 'https://\$\{last\(.+\)\}\$\{environment\(\)\.suffixes\.keyvaultDns\}/secrets'"
         $orchestrator | Should -Match "encryptionKeyVaultUri: deployFslogixStorageCmk[\s\S]+?\$\{environment\(\)\.suffixes\.keyvaultDns\}/'"
         $orchestrator | Should -Not -Match "\}\.\$\{environment\(\)\.suffixes\.keyvaultDns\}"
@@ -397,7 +397,7 @@ Describe 'Automated host-pool Availability Set placement' {
         $policyAdapter = Get-Content -LiteralPath $policyAdapterPath -Raw
         $availabilitySetAdapter = Get-Content -LiteralPath $availabilitySetAdapterPath -Raw
         $availabilitySetPolicy = Get-Content -LiteralPath $availabilitySetPolicyPath -Raw
-        $readme = Get-Content -LiteralPath $readmePath -Raw
+        $plan = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\automated-host-pools\plan.md') -Raw
         $hostsStep = $form.view.properties.steps | Where-Object { $_.name -eq 'hosts' }
         $hostDetails = $hostsStep.elements | Where-Object { $_.name -eq 'hostDetails' }
         $availabilitySection = $hostsStep.elements | Where-Object { $_.name -eq 'availability' }
@@ -436,8 +436,8 @@ Describe 'Automated host-pool Availability Set placement' {
         $bicep | Should -Match 'Availability Zones and an Availability Set are mutually exclusive'
         $bicep | Should -Match "availabilityConfigurationIsValid && availability == 'AvailabilityZones'"
         $bicep | Should -Match '\? sort\(availabilityZones, \(a, b\) => a < b\)'
-        $readme | Should -Match 'create one managed Availability Set'
-        $readme | Should -Match 'mutually exclusive'
+        $plan | Should -Match 'create one managed Availability Set'
+        $plan | Should -Match 'mutually exclusive'
     }
 
     It 'assigns every VM to the single set through one fail-closed Modify policy assignment' {
@@ -457,7 +457,7 @@ Describe 'Automated host-pool Availability Set placement' {
         $policyAdapter | Should -Match 'availabilitySetResourceId: availabilitySetResourceId'
         $policyAdapter | Should -Not -Match 'availabilitySetResourceIds'
         $bicep | Should -Match "availabilitySetResourceId: deployAvailabilitySet \? availabilitySet!\.outputs\.resourceId : ''"
-        $readme | Should -Match 'before the Compute\s+resource provider processes each VM creation request'
+        $plan | Should -Match 'before the Compute\s+resource provider processes each VM creation request'
     }
 
     It 'validates single-set capacity including update headroom' {
@@ -472,7 +472,7 @@ Describe 'Automated host-pool Availability Set placement' {
         $bicep | Should -Match 'schedule.rampDownMaximumHostPoolSize'
         $formJson | Should -Match 'Enter a positive whole number.'
         ($arm.parameters.sessionHostCount.PSObject.Properties.Name -contains 'maxValue') | Should -Be $false
-        $readme | Should -Match 'plus `updateMaxVmsRemoved` to be no greater than\s+200'
+        $plan | Should -Match 'plus `updateMaxVmsRemoved` to be no greater than\s+200'
     }
 
     It 'warns in the form and uses the correct static or dynamic capacity source' {
@@ -614,7 +614,7 @@ Describe 'Automated host-pool ephemeral OS disk guidance' {
         $scalingRecommendation = $dynamicScaling.elements | Where-Object { $_.name -eq 'ephemeralOsDiskRecommendation' }
         $ephemeralWarning = $capacity.elements | Where-Object { $_.name -eq 'ephemeralOsDiskAutoscalingWarning' }
         $placement = $capacity.elements | Where-Object { $_.name -eq 'ephemeralOsDiskPlacement' }
-        $readme = Get-Content -LiteralPath $readmePath -Raw
+        $reference = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\automated-host-pools\reference.md') -Raw
         $bicep = Get-Content -LiteralPath $bicepPath -Raw
         $arm = Get-Content -LiteralPath $armPath -Raw | ConvertFrom-Json
         $exampleParameters = Get-Content -LiteralPath $exampleParametersPath -Raw | ConvertFrom-Json
@@ -644,14 +644,14 @@ Describe 'Automated host-pool ephemeral OS disk guidance' {
     }
 
     It 'documents the parameter-file configuration and source recommendation' {
-        $readme | Should -Match 'Autoscaling is optional'
-        $readme | Should -Match 'does not offer a power-management-only scaling-plan'
-        $readme | Should -Match 'Do not attach a separate power-management-only scaling plan'
-        $readme | Should -Match 'Dynamic Autoscaling recommendations for ephemeral OS disks'
-        $readme | Should -Match 'rampUpMinimumHostsPct[\s\S]*rampDownMinimumHostsPct'
-        $readme | Should -Match '100% in every phase'
-        $readme | Should -Match 'CreateDeletePowerManage[\s\S]*prevents the plan from trying to[\s\S]*deallocate'
-        $readme | Should -Match ([regex]::Escape($articleUrl))
+        $reference | Should -Match 'Autoscaling is optional'
+        $reference | Should -Match 'does not offer a power-management-only scaling-plan'
+        $reference | Should -Match 'Do not attach a separate power-management-only scaling plan'
+        $reference | Should -Match 'Dynamic Autoscaling recommendations for ephemeral OS disks'
+        $reference | Should -Match 'rampUpMinimumHostsPct[\s\S]*rampDownMinimumHostsPct'
+        $reference | Should -Match '100% in every phase'
+        $reference | Should -Match 'autoscale create and delete hosts instead of attempting to start and deallocate them'
+        $reference | Should -Match ([regex]::Escape($articleUrl))
     }
 
     It 'translates the Compute resource-disk capability to the AVD TempDisk enum' {
@@ -674,8 +674,8 @@ Describe 'Automated host-pool ephemeral OS disk guidance' {
         ($arm.parameters.ephemeralOsDiskPlacement.allowedValues -contains 'TempDisk') | Should -Be $true
         ($arm.parameters.ephemeralOsDiskPlacement.allowedValues -contains 'ResourceDisk') | Should -Be $false
         $exampleParameters.parameters.ephemeralOsDiskPlacement.value | Should -Be 'TempDisk'
-        $readme | Should -Match 'AVD Session Host Configuration API requires `TempDisk`'
-        $readme | Should -Not -Match 'legacy alias'
+        $reference | Should -Match 'AVD Session Host Configuration API requires `TempDisk`'
+        $reference | Should -Not -Match 'legacy alias'
     }
 }
 
@@ -688,21 +688,22 @@ Describe 'Automated host-pool identity permissions' {
     BeforeAll {
         $entryTemplate = Get-Content -LiteralPath $entryTemplatePath -Raw
         $permissions = Get-Content -LiteralPath $permissionsPath -Raw
-        $readme = Get-Content -LiteralPath $readmePath -Raw
+        $operate = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\automated-host-pools\operate.md') -Raw
+        $reference = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\automated-host-pools\reference.md') -Raw
     }
 
     It 'assigns subscription roles to the Azure Virtual Desktop principal only when used' {
         $entryTemplate | Should -Match "module avdServicePrincipalRbac .* = if \(deployDynamicScalingPlan \|\| startVMOnConnect\)"
         $entryTemplate | Should -Match "scalingMethod: deployDynamicScalingPlan \? 'CreateDeletePowerManage' : 'None'"
         $entryTemplate | Should -Match 'avdServicePrincipalObjectId: deployDynamicScalingPlan \? avdServicePrincipalObjectId : '
-        $readme | Should -Match 'Pregranting those subscription roles for an unused future feature would violate least\s+privilege'
+        $operate | Should -Match 'Pregranting those subscription roles for an unused future feature would violate least\s+privilege'
     }
 
     It 'grants selected Disk Encryption Set access to each active VM creation identity' {
         $permissions | Should -Match 'principalId: principalId[\s\S]+Session Host Management VM requests'
         $permissions | Should -Match '!empty\(avdServicePrincipalObjectId\)[\s\S]+principalId: avdServicePrincipalObjectId[\s\S]+dynamic autoscale VM requests'
         $permissions | Should -Match 'roleDefinitionId: readerRoleId'
-        $readme | Should -Match 'enterprise application additionally when dynamic autoscaling is enabled'
+        $reference | Should -Match 'enterprise application additionally when dynamic autoscaling is enabled'
     }
 }
 
@@ -718,7 +719,7 @@ Describe 'Automated host-pool deployment helper lifecycle' {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
         $entryTemplate = Get-Content -LiteralPath $entryTemplatePath -Raw
         $controlPlane = Get-Content -LiteralPath $controlPlanePath -Raw
-        $readme = Get-Content -LiteralPath $readmePath -Raw
+        $operate = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\automated-host-pools\operate.md') -Raw
         $operationsStep = $form.view.properties.steps | Where-Object { $_.name -eq 'operationsAndMonitoring' }
         $deploymentVm = $operationsStep.elements | Where-Object { $_.name -eq 'deploymentVm' }
     }
@@ -731,7 +732,7 @@ Describe 'Automated host-pool deployment helper lifecycle' {
         $entryTemplate | Should -Match "module deploymentHelper .* = \{"
         $entryTemplate | Should -Match "module cleanupDeploymentHelper .* = \{"
         $deploymentVm.elements[0].options.text | Should -Match 'AzureResourceManager service tag'
-        $readme | Should -Match 'always creates a temporary deployment-helper VM'
+        $operate | Should -Match 'always creates a temporary deployment-helper VM'
     }
 
     It 'waits 90 seconds after host-pool RBAC before session-host validation' {
@@ -742,7 +743,7 @@ Describe 'Automated host-pool deployment helper lifecycle' {
         $controlPlane | Should -Match 'updateDesktopFriendlyName[\s\S]+dependsOn: \[rbacPropagationWait\]'
         $controlPlane | Should -Not -Match 'Wait-RbacPropagation\.ps1|Write-Output'
         $controlPlane | Should -Match 'timeoutInSeconds: 120[\s\S]+treatFailureAsDeploymentFailure: true'
-        $readme | Should -Match 'waits 90 seconds'
+        $operate | Should -Match 'waits 90 seconds'
     }
 
     It 'retains the inline 300-second policy propagation buffer and timeout' {

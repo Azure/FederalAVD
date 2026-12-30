@@ -644,19 +644,19 @@ Bicep omission preserves backend `AzureFiles`, Standard Profile media, `LocallyR
 The nonnullable `fslogixProfileShareSizeInGB` and `fslogixProfileStorageRedundancy` are the sole
 Profile quota and redundancy inputs, matching standard and automated host pools.
 `fslogixProfileStorageAccountNamePrefix` is the sole Profile prefix input; blank requests generated
-naming. The generic prefix alias is removed. `fslogixStorageService` accepts only `AzureFiles` or
+naming. `fslogixStorageService` accepts only `AzureFiles` or
 `AzureNetAppFiles`. `fslogixProfileStorageTier` selects Azure Files media; `fslogixNetAppServiceLevel`
 independently selects NetApp Standard/Premium service level (default Premium), including the filter
 for an existing capacity pool. Profile media is ignored with NetApp and NetApp service level is ignored
 with Azure Files. NetApp rejects nondefault Azure Files billing, performance, redundancy and Office
-overrides, and uses the Profile quota for both volumes. Old tuning aliases, composite backend/tier
-values and explicit null tuning values are no longer accepted. Forms export canonical names only.
+overrides, and uses the Profile quota for both volumes. Tuning values cannot be null.
+Forms export canonical names.
 Shared authentication, sharding, count, groups and index are unchanged.
 
 Profile account outputs are `profileStorageAccountResourceIds` and the configuration object's
 `localProfileStorageAccountResourceIds` / `remoteProfileStorageAccountResourceIds`. The remote input
 is `remoteProfileStorageAccountResourceIds`; Office arrays remain separate. See
-[contract migration](../../../docs/plan/architecture.md#consumer-contract-migration-and-consistency) before
+[consumer contract](../../../docs/plan/architecture.md#consumer-contract-and-consistency) before
 updating saved files or output-consuming automation.
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,

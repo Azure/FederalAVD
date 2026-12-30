@@ -28,8 +28,8 @@ lifecycle:
 - Run ordered customizations from a private artifact location by using managed identities.
 - Optionally maintain one authoritative ordered array of existing Azure Compute Gallery VM
    Application versions.
-- Optionally create or reuse a Disk Encryption Set and assign it when service-managed hosts are
-   created.
+- Optionally creates and assigns a Disk Encryption Set by the automated entry deployment when
+   service-managed hosts are created.
 - Optionally disable managed-disk public network access with `networkAccessPolicy: DenyAll`.
 - Apply only to the intended session host resource group and avoid unrelated Windows VMs.
 
@@ -127,13 +127,12 @@ agent and association members share one lifecycle and sequencing contract.
 
 ### VM CMK Ownership
 
-This module supports three disk-encryption modes:
+The automated entry deployment supports two disk-encryption paths:
 
 - Platform-managed keys, which do not deploy or assign a Disk Encryption Set.
 - Create a Disk Encryption Set by creating a key in an existing RBAC-enabled Key Vault, creating
    the DES in the session-host resource group, granting its system-assigned identity key-scoped Key Vault
    Crypto Service Encryption User, and configuring key rotation.
-- Reuse an existing Disk Encryption Set.
 
 HSM modes require an existing Premium Key Vault. The Key Vault can be deployed by AVD Shared
 Services or managed externally. The module intentionally does not create another Key Vault.
@@ -196,7 +195,7 @@ definitions and assignments deploy only when their corresponding capability is s
 | FSLogix registry settings | Configure FSLogix conditionally within the unified session-host configuration Run Command | `configureFSLogix` and `fslogixConfiguration` | Implemented |
 | Private customizations | Union the artifact UAI into the existing VM identity map, then deploy provisioning-time configuration or bootstrap Run Commands serially | `sessionHostCustomizations` | Implemented with input order preserved and resource-scoped Managed Identity Operator; not the preferred application delivery path |
 | Compute Gallery VM Applications | Replace `applicationProfile.galleryApplications` with one authoritative ordered array through one resource-group-scoped `Modify` assignment | `sessionHostVmApplications` | Preferred for independently installable applications; implemented for up to 25 specific or `latest` version references. For `latest`, Azure persists the resolved concrete version and the policy treats that version as compliant only for the same Gallery application definition. |
-| Disk Encryption Set | Create a key and DES or reuse an existing DES, then inject its resource ID into each VM creation request | `keyManagementDisks` | Implemented |
+| Disk Encryption Set | Create a key and DES, then inject its resource ID into each VM creation request | `keyManagementDisks` | Implemented |
 | Availability Set membership | Add the selected managed Availability Set resource ID to every VM creation request | `availability = 'AvailabilitySets'` | Implemented by the parent automated host-pool deployment with one set and update headroom within the 200-VM limit |
 | Managed-disk public access | Set `publicNetworkAccess: Disabled` and `networkAccessPolicy: DenyAll`; no Disk Access resource is used | `disableManagedDiskPublicNetworkAccess` | Implemented |
 

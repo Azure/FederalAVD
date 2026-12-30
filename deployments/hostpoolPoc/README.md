@@ -82,8 +82,7 @@ Copy the example from
 `customer-examples\parameters\hostpoolPoc\poc.hostpoolPoc.parameters.json` into the git-ignored
 `customer\parameters\hostpoolPoc\` folder before changing it.
 
-Older PoC parameter files must remove the retired network, storage, and VM-name-prefix
-inputs. Export a new parameter file from the Portal form for repeat deployments.
+Export a parameter file from the Portal form for repeat deployments.
 
 After validation, tear the PoC down and start a new pilot or production design with the full AVD
 Host Pool deployment.

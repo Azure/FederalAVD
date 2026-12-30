@@ -77,7 +77,7 @@ Contributor. Dynamic scaling assigns Desktop Virtualization Power On Off Contrib
 Virtualization Virtual Machine Contributor.
 
 When Disk Encryption Set enforcement is enabled, the host pool permissions deployment assigns
-Reader on the selected Disk Encryption Set to the automated host pool's system-assigned identity.
+Reader on the created Disk Encryption Set to the automated host pool's system-assigned identity.
 When dynamic scaling is also enabled, the current deployment additionally grants the same
 resource-scoped role to the Azure Virtual Desktop enterprise application. These assignments
 complete before Session Host Configuration and the later request that creates the initial VMs.

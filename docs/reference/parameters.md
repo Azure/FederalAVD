@@ -90,19 +90,12 @@ See [standard host-pool storage](../../deployments/hostpools/README.md#profile-a
 and the [add-on role-array contract](../../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
 The disposable Standard PoC remains Profile-only.
 
-<details>
-<summary><b>Compatibility and migration notes</b></summary>
-
-`fslogixStorageKerberosEncryptionType` has been removed from the standard and automated host-pool
-templates. Remove that entry from existing parameter files before deploying the updated templates.
 New Azure Files storage always uses AES256 Kerberos tickets; there is no encryption selector in the
-shared FSLogix modules. Azure NetApp Files never consumed this parameter and separately enables AES
+shared FSLogix modules. Azure NetApp Files separately enables AES
 encryption on created AD connections. Existing/adopted storage is not reconfigured.
 
 See [Azure Files security and client compatibility](../plan/architecture.md#azure-files-security-and-client-compatibility)
 for supported-client prerequisites and per-shard live validation.
-
-</details>
 
 Azure Files media is `Standard` (HDD) or `Premium` (SSD). Billing is independently selected
 with `fslogixProfileStorageBillingModel` (`Legacy`, the Bicep default, or `ProvisionedV2`)
@@ -142,15 +135,6 @@ updating a deployment; changing a prefix creates different account names and doe
 These names, types and meanings are identical across standard host pools, automated host pools and
 the storage add-on. Direct Bicep defaults preserve Standard media for standard/add-on deployments
 and Premium media for automated host pools; all Portal forms retain Premium SSD/provisioned-v2 defaults.
-<details>
-<summary><b>Compatibility aliases and migration</b></summary>
-
-Generic tuning aliases and composite backend/tier values have been removed, as have account-ID
-aliases and the storage add-on's generic prefix alias. Use the canonical Profile account inputs
-and tags; see [migration requirements](../plan/architecture.md#consumer-contract-migration-and-consistency).
-
-</details>
-
 Shared authentication and group inputs remain neutral; Azure Files uses shard count/index inputs.
 Backend selection remains in `fslogixStorageService`. The Portal does not shard NetApp volumes;
 selected-group restrictions control access to the existing Profile and Office volumes. Profile media
@@ -203,9 +187,8 @@ aliases; if both spellings are supplied, their values must agree. See the
 [add-on quick start](naming-convention.md#add-on-developer-quick-start) for a
 complete naming-only Bicep example. No named preset selector is currently provided.
 
-Networking also accepts this typed object. Its former `nameConvResTypeAtEnd` boolean
-has been removed; see the [Networking migration example](../../deployments/networking/README.md#namingconvention)
-for the equivalent resource-type-last component order. Explicit network resource group,
+Networking also accepts this typed object; see the [Networking naming example](../../deployments/networking/README.md#namingconvention)
+for the resource-type-last component order. Explicit network resource group,
 VNet and subnet names remain explicit.
 
 ---
@@ -263,14 +246,14 @@ FSLogix Profile Management retains its original `endpointType` (`private`, `serv
 `azureKeyVaultPrivateDnsZoneResourceId` inputs. Its parent translates those inputs
 to the current shared modules. See its
 [networking and compatibility reference](../../deployments/add-ons/fslogixProfileManagement/readme.md#configuration-and-permissions)
-for mode-specific requirements and parameter-file migration.
+for mode-specific requirements.
 
 Image Validation likewise retains its original 43-parameter interface:
 `endpointType` (`private`, `service`, `public`), `subnetResourceId`,
 `functionAppDelegatedSubnetResourceId`, and the same three `azure*` DNS names.
 Its required VM subnet is also the private endpoint subnet in private mode.
 The parent translates these inputs without changing shared modules or the timer.
-See its [networking and migration reference](../../deployments/add-ons/imageValidation/README.md#parameter-file-compatibility).
+See its [networking reference](../../deployments/add-ons/imageValidation/README.md#networking).
 
 | Setting | Storage | Key Vault | Function App inbound |
 | --- | --- | --- | --- |
@@ -420,9 +403,9 @@ workspace ingestion/query and DCE public access disabled. Opt out for public mon
 Both entries accept `azureMonitorPrivateLinkScopeResourceId`; adopted monitoring is unchanged.
 The platform must supply working AMPLS endpoints and DNS. See [host-pool placement](#host-pool-subnet-placement).
 
-#### Migrating host-pool parameter files
+#### Host-pool networking configuration
 
-AVD route defaults are now `FeedAndHostPool` for new feed workspaces and `HostPool` for adopted
+AVD route defaults are `FeedAndHostPool` for new feed workspaces and `HostPool` for adopted
 feeds. Supply the applicable AVD endpoint subnet/DNS inputs, or explicitly set
 `avdPrivateLinkPrivateRoutes: None` to retain public routes. Selected private routes default to
 Disabled public access; explicit public-access overrides remain supported. Adopted feeds retain
@@ -430,24 +413,10 @@ their owner-controlled networking unless feed management is selected.
 New FSLogix add-on Recovery Services vaults now default to private connectivity; supply subnet/DNS inputs
 or explicitly select `backupConnectivity: Public` for the previous public behavior.
 
-The established flat subnet and DNS names are retained. Remove experimental `paasNetworking`,
-`privateEndpointSubnetResourceIds`, and `privateDnsZoneResourceIds` root inputs from host-pool
-files; they are not accepted. Move PaaS settings into the flat inputs above, and AVD subnet/DNS
-IDs into the inputs below. Customer files are not changed automatically.
-
-Replace `paasPublicNetworkAccess` with all three service policies. To preserve the previous presets:
-`Disabled` becomes Disabled for all three; `Enabled` becomes Enabled for all three;
-`EnabledWithRestrictions` becomes Restricted Storage, Disabled Backup, and Restricted Key Vault
-only when its subnet list is nonempty (otherwise Disabled). Use `EnabledWithRestrictions`, not
-the UI label Restricted, in parameter files. The generic PaaS input has no compatibility alias.
-
-Move former generic `permittedIPs`/`fslogixPermittedIPs` rules into the appropriate
-`storagePermittedIPs` and/or `keyVaultPermittedIPs` arrays. Rules can be IP-only, subnet-only,
-or mixed. Keep explicit service endpoint flags/placement overrides when using different topologies;
-common endpoint/subnet inputs remain defaults rather than mandatory shared placement.
-The former `Auto` public-access mode is not accepted. Review omitted defaults: public access is Disabled,
-endpoints default on, and Automated FSLogix placement no longer falls back to the VM subnet.
-Regenerate/export parameters from the simplified form or migrate a customer-owned copy.
+Use `EnabledWithRestrictions`, not the UI label Restricted, in parameter files. Configure
+`storagePermittedIPs` and `keyVaultPermittedIPs` independently; rules can be IP-only,
+subnet-only, or mixed. Common endpoint and subnet inputs are defaults rather than mandatory
+shared placement.
 
 For example, this **Standard** parameter fragment keeps Key Vault private while allowing only
 approved public IPs to reach Storage. Merge it into the exported parameters before deployment:
@@ -488,19 +457,7 @@ integration, the form allows only unrestricted Public Storage. Advanced policies
 through parameter files, not a Custom UI mode. Host Pools, Shared Services, and
 Image Management use flat networking contracts.
 
-**SHR parameter-name migration:** rename `parameters.functionAppNetworkingConfig` (or the earlier
-`parameters.paasNetworking`) to `parameters.infrastructureNetworkingConfig` in ARM parameter files, retaining
-the complete `value` object unchanged. For Bicep parameter files or module calls,
-rename the parameter/argument to `infrastructureNetworkingConfig`. Old names are not
-accepted. The outer subnet and DNS object parameter names remain unchanged, but replace
-`privateEndpointSubnetResourceIds.sharedResources` with separate `storage` and `functionApp`
-members. To preserve shared placement, copy the former subnet ID into both members.
-Only active endpoint families require subnet IDs. DNS namespace keys remain unchanged.
-Also rename `privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`,
-`zoneRedundant` to `appServicePlanZoneRedundant`, and `tagScalingPlanExclusionTag` to
-`tagScalingPlanExclusion`; their types, defaults and runtime behavior are unchanged.
-See the [SHR migration reference](../add-ons/session-host-replacer/plan.md#function-app-and-operator-network-access).
-Do not modify runtime Function App settings or continuation state for these deployment-input changes.
+Only active endpoint families require subnet IDs.
 The object configures this add-on's runtime Storage and Function App inbound access,
 not existing FSLogix storage accounts.
 
@@ -514,9 +471,9 @@ connectivity without a private endpoint requires usable allowed sources for each
 applicable family. Recovery Services has no IP/subnet firewall equivalent.
 Existing/adopted resources remain owner-managed. Native resource-module inputs are unchanged.
 
-For this typed entry, move former service public/private settings and allowlists into the
-corresponding family object, subnet placement into the matching `privateEndpointSubnetResourceIds` member,
-and zone IDs into the supported namespace members. Select only applicable keys from Networking
+For this typed entry, configure public/private settings and allowlists in the corresponding family
+object, subnet placement in the matching `privateEndpointSubnetResourceIds` member, and zone IDs
+in the supported namespace members. Select only applicable keys from Networking
 outputs rather than passing the entire object into a narrower sealed parameter.
 
 Session Host Replacer keeps runtime Storage and operator app/SCM sources independent. Private
@@ -529,10 +486,6 @@ Offline checks do not prove Portal rendering, DNS resolution, or client connecti
 ### Image Management networking
 
 Image Management uses flat resource-specific networking parameters with unchanged CLI defaults:
-
-**Public-access parameter migration:** rename the former `paasPublicNetworkAccess` to
-`storagePublicNetworkAccess` in Image Management parameter files and module calls.
-The `Auto` default and allowed modes are unchanged; there is no legacy-name alias.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -553,32 +506,22 @@ The form keeps its Private default and emits explicit policy, with Restricted an
 It clears inapplicable fields when no Storage accounts are created. Existing encryption Key Vault
 and Compute Gallery networking remain unchanged.
 
-For parameter files exported from the experimental nested contract, resolve the effective
-`paasNetworking.storage` settings (including inherited defaults), then move public mode, IPs,
-and subnet IDs into the matching flat parameters. Map effective private endpoints to
-`storageNetworkAccess: PrivateEndpoint`; otherwise use ServiceEndpoint for restricted access or
-PublicEndpoint. Move `privateEndpointSubnetResourceIds.sharedResources` to
-`privateEndpointSubnetResourceId` and `privateDnsZoneResourceIds.blob` to
-`azureBlobPrivateDnsZoneResourceId`, then remove all three nested root inputs. Preserve values
-explicitly: omitted nested settings defaulted private/disabled, while restored omitted CLI
-settings are public/Auto. There are no nested aliases.
 See the [Image Management networking guide](../../deployments/imageManagement/README.md#networking--security).
 
 ### FSLogix module parameter alignment
 
 The shared FSLogix composer and its Azure Files adapter use Storage-prefixed inputs.
 Host Pool callers map their flat Storage placement input into the Storage subnet input;
-single-service callers keep Storage-prefixed subnet parameters. This breaks the former internal module contract;
-shared composer inputs remain separate parameters with unchanged types and defaults.
+single-service callers keep Storage-prefixed subnet parameters.
 Standard and Automated Host Pools map their flat inputs into those existing module inputs and
 forward independent Storage public-access policies, IP arrays and service-endpoint subnet arrays.
 
-| Former module input | FSLogix Storage entry, composer, and Azure Files adapter input | Resource-level destination |
-| --- | --- | --- |
-| `paasPublicNetworkAccess` | `storagePublicNetworkAccess` | `publicNetworkAccess` and `networkAcls.defaultAction` |
-| `permittedIPs` | `storagePermittedIPs` | `networkAcls.ipRules` |
-| `privateEndpoint` | `storagePrivateEndpoint` | Private endpoint deployment condition |
-| `privateEndpointSubnetResourceId` | `storagePrivateEndpointSubnetResourceId` | Private endpoint module `subnetResourceId`, then `properties.subnet.id` |
+| FSLogix Storage entry, composer, and Azure Files adapter input | Resource-level destination |
+| --- | --- |
+| `storagePublicNetworkAccess` | `publicNetworkAccess` and `networkAcls.defaultAction` |
+| `storagePermittedIPs` | `networkAcls.ipRules` |
+| `storagePrivateEndpoint` | Private endpoint deployment condition |
+| `storagePrivateEndpointSubnetResourceId` | Private endpoint module `subnetResourceId`, then `properties.subnet.id` |
 
 `storageServiceEndpointSubnetResourceIds` remains unchanged and supplies
 `networkAcls.virtualNetworkRules`. `filePrivateDnsZoneResourceId` remains namespace-based.
@@ -592,9 +535,7 @@ for the adapter boundary and an example of the mode-to-API translation.
 
 The shared Key Vault composer uses `keyVaultPublicNetworkAccess`,
 `keyVaultPermittedIPs`, `keyVaultPrivateEndpoint`, and
-`keyVaultPrivateEndpointSubnetResourceId`, replacing its former
-`paasPublicNetworkAccess`, `permittedIPs`, `privateEndpoint`, and
-`privateEndpointSubnetResourceId` inputs respectively.
+`keyVaultPrivateEndpointSubnetResourceId`.
 Host Pool callers map their operations subnet and Shared Services callers map their Operations
 subnet into the Key Vault subnet input; other callers retain their service-specific subnet input. Module argument keys use
 the current Key Vault names. Types, defaults, DNS inputs, subnet allowlists,
@@ -653,8 +594,6 @@ and from each other. Monitoring's AMPLS connectivity remains platform-owned.
 `keyVaultPublicNetworkAccess` controls the new shared Key Vault only and defaults to `Disabled`;
 explicit `Auto` remains available for legacy inference. Backup, monitoring and AVD networking
 are independent.
-Rename the former Shared Services `paasPublicNetworkAccess` input to
-`keyVaultPublicNetworkAccess` in parameter files and module calls; the old name is not accepted.
 `permittedIPs` retains its empty-array default; `keyVaultServiceEndpointSubnetResourceIds`
 adds an independent allowlist of existing Microsoft.KeyVault-enabled subnets. Subnets are never
 modified. Restricted (`EnabledWithRestrictions`) with neither subnet allowances nor nonblank IP
@@ -672,22 +611,15 @@ Explicit Backup values allow independent connectivity.
 Backup endpoints require Azure Backup, Blob, and Queue DNS IDs even when optional Key Vault
 DNS integration is disabled. Adopted resources are not reconfigured.
 
-**Migration from public defaults:** when new Key Vault or Backup endpoints are created,
-omitting networking now requires `privateEndpointSubnetResourceId`; private Backup also requires
-all three DNS IDs. Monitoring-only and entirely adopted resource paths require no new Operations
-subnet. To preserve public Key Vault deployments, explicitly set `privateEndpoint: false` and
+When new Key Vault or Backup endpoints are created, private connectivity requires
+`privateEndpointSubnetResourceId`; private Backup also requires all three DNS IDs. Monitoring-only
+and entirely adopted resource paths require no new Operations subnet. For public Key Vault deployments, set `privateEndpoint: false` and
 `keyVaultPublicNetworkAccess: Enabled` or `EnabledWithRestrictions`. For public Backup, explicitly set
 `backupPrivateEndpoint: false` and `backupPublicNetworkAccess: Enabled`. Existing IP/subnet rules
 do not turn on public access under the new Disabled default. AVD workspace/feed defaults remain unchanged.
 
-The grouped Shared Services networking contract is withdrawn. If using a parameter file
-exported from that approach, move `paasNetworking.keyVault` values into the flat Key Vault
-inputs, Backup values into the new flat Backup controls, and namespace DNS values into
-`azureKeyVaultPrivateDnsZoneResourceId`, `azureBackupPrivateDnsZoneResourceId`,
-`azureBlobPrivateDnsZoneResourceId`, `azureQueuePrivateDnsZoneResourceId`,
-`avdPrivateDnsZoneResourceId`, and `globalFeedPrivateDnsZoneResourceId`.
-Replace the shared subnet object with Operations and selected AVD subnet inputs; a nonempty
-workspace-feed subnet enables the feed endpoint when workspace management is selected.
+Operations and selected AVD subnet inputs are independent; a nonempty workspace-feed subnet
+enables the feed endpoint when workspace management is selected.
 See [Shared Services networking](../../deployments/sharedServices/README.md#networking-and-diagnostics).
 
 ### Private DNS parameter names
@@ -697,20 +629,17 @@ remain service-prefixed and independent. The table below describes native module
 non-host-pool entries other than Shared Services. Host Pools and Shared Services retain their established flat azure-prefixed
 names listed above. Existing Azure DNS zones are not renamed.
 
-| Former name | Current name | Consumer |
-| --- | --- | --- |
-| `azureFilePrivateDnsZoneResourceId` / `azureFilesPrivateDnsZoneResourceId` / `storageFilePrivateDnsZoneResourceId` | `filePrivateDnsZoneResourceId` | FSLogix Azure Files |
-| `azureBlobPrivateDnsZoneResourceId` / `storageBlobPrivateDnsZoneResourceId` | `blobPrivateDnsZoneResourceId` | Image Management, Function runtime Storage, Backup, or managed disks |
-| `azureQueuePrivateDnsZoneResourceId` / `storageQueuePrivateDnsZoneResourceId` | `queuePrivateDnsZoneResourceId` | Function runtime Storage or Backup |
-| `azureTablePrivateDnsZoneResourceId` / `storageTablePrivateDnsZoneResourceId` | `tablePrivateDnsZoneResourceId` | Function runtime Storage |
-| `azureKeyVaultPrivateDnsZoneResourceId` / `keyVaultPrivateDnsZoneResourceId` | `vaultPrivateDnsZoneResourceId` | Key Vault |
-| `azureFunctionAppPrivateDnsZoneResourceId` / `functionAppPrivateDnsZoneResourceId` | `websitesPrivateDnsZoneResourceId` | Function App |
-| `azureBackupPrivateDnsZoneResourceId` | `backupPrivateDnsZoneResourceId` | Recovery Services Backup |
+| Name | Consumer |
+| --- | --- |
+| `filePrivateDnsZoneResourceId` | FSLogix Azure Files |
+| `blobPrivateDnsZoneResourceId` | Image Management, Function runtime Storage, Backup, or managed disks |
+| `queuePrivateDnsZoneResourceId` | Function runtime Storage or Backup |
+| `tablePrivateDnsZoneResourceId` | Function runtime Storage |
+| `vaultPrivateDnsZoneResourceId` | Key Vault |
+| `websitesPrivateDnsZoneResourceId` | Function App |
+| `backupPrivateDnsZoneResourceId` | Recovery Services Backup |
 
-Networking also replaces `azureBlobZoneId`, `azureFilesZoneId`, `azureQueueZoneId`,
-`azureTableZoneId`, `azureKeyVaultZoneId`, `azureWebAppZoneId`, and
-`azureBackupZoneId` with the corresponding current names above. Its
-`privateDnsZoneResourceIds` output uses `blob`, `file`, `queue`, `table`, `vault`,
+Networking's `privateDnsZoneResourceIds` output uses `blob`, `file`, `queue`, `table`, `vault`,
 `websites`, and `backup` keys. For example, pass
 `privateDnsZoneResourceIds.blob` to `blobPrivateDnsZoneResourceId` in native modules or
 `azureBlobPrivateDnsZoneResourceId` at a Host Pool or Image Management entry.
@@ -885,8 +814,7 @@ Public is available as a last resort, is not recommended, and shows a warning.
 Inactive public-access allowlists export empty arrays. Both Host Pool forms always export empty IP
 allowlists; the owner forms can export configured nonblank IP rules.
 Owner-template parameter files retain independent endpoint/public policies, including IP-only
-or mixed rules where supported. Parameter renames and default changes are documented in the
-solution-specific migration sections above. Shared Services maps explicit Restricted with no usable
+or mixed rules where supported. Shared Services maps explicit Restricted with no usable
 subnet/IP rules to Disabled; explicit Auto retains legacy inference. Other owner entries retain
 their explicit deny-unmatched configurations with empty CLI allowlists.
 For advanced Host Pool networking, export the Portal parameters, edit the existing advanced inputs, then

@@ -5,28 +5,7 @@
 
 ## Upgrading an Existing Deployment
 
-This is a breaking contract change: remove `enableQueueContinuation` and the SHR-specific
-`queuePrivateDnsZoneResourceId` from existing SHR parameter files. Do not remove similarly named
-parameters from other solutions. There is no supported switch back to direct timer execution.
-
-### Parameter and networking migrations
-
-Replace `paasNetworking` or `functionAppNetworkingConfig` with
-`infrastructureNetworkingConfig`. Move policy and source fields into the `storage` and
-`functionApp` families. `privateEndpointSubnetResourceIds` now uses `storage` and `functionApp`
-keys instead of `sharedResources`; for a former shared placement, put the same subnet ID in both
-keys. `privateDnsZoneResourceIds` remains the DNS object. The former ten scalar network inputs and
-three DNS inputs are removed (118 to 108 root parameters); old names are not accepted. Explicitly
-retain former false private-endpoint defaults when needed because an omitted value now defaults to
-true. Regenerate and review Portal exports or migrate a copy of parameter files; customer files
-are not changed automatically. These input renames do not change runtime app settings or active
-continuation/recovery state. See the [networking guide](plan.md#deployment-networking-inputs).
-
-Other renamed inputs are `zoneRedundant` to `appServicePlanZoneRedundant`,
-`privateLinkScopeResourceId` to `azureMonitorPrivateLinkScopeResourceId`, and
-`tagScalingPlanExclusionTag` to `tagScalingPlanExclusion`. Types, defaults, and behavior are
-unchanged; old names are not accepted. The runtime setting remains
-`Tag_ScalingPlanExclusionTag`, and shared-module input names are unchanged.
+See the [networking guide](plan.md#deployment-networking-inputs) for current deployment inputs.
 
 ### Naming changes
 
@@ -47,21 +26,19 @@ is not moved; complete the storage/data transition before upgrading SHR. Replace
 role mappings. See [separate Profile and Office accounts](../../plan/architecture.md#separate-profile-and-office-azure-files-accounts).
 
 Before upgrading, hold new initiations, republish the additional-host Template Spec, and update
-SHR together. Update any external `sessionHostTemplateSpecResourceId`, rename old generic account
-keys to their explicit Profile counterparts, and regenerate/review the Portal parameter export.
+SHR together. Update any external `sessionHostTemplateSpecResourceId` and review the Portal parameter export.
 Resource-group tag names and shard order are unchanged. This does not migrate data, resize
 accounts, or convert legacy/v2 storage.
 
-Generic local/remote account aliases and legacy container labels are not accepted. Use
-`ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, or
+Use `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, or
 `CloudCacheProfileOfficeContainer`. `fslogixOSSGroups` contains ordered group names, not Entra
 object IDs. With session-host FSLogix configuration enabled, nonempty OSS groups require
 `ActiveDirectoryDomainServices` or `EntraDomainServices`; `EntraKerberos-Hybrid` creates Entra-only
 joined hosts and rejects OSS. Set `fslogixShardOptions` to the existing Azure Files mode in
-parameter files; its compatibility default is `None`. This does not migrate data, resize accounts,
+parameter files; its default is `None`. This does not migrate data, resize accounts,
 or convert legacy/v2 storage. See [Cloud Cache and sharding](../../plan/architecture.md#cloud-cache-and-sharding),
 [the OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity),
-and [consumer contract migration](../../plan/architecture.md#consumer-contract-migration-and-consistency).
+and [consumer contract](../../plan/architecture.md#consumer-contract-and-consistency).
 
 The FSLogix container-size default is 30,000 MB, but the Portal preserves an existing
 container-size tag rather than replacing it. Integrity monitoring defaults on. `diskSizeGB`

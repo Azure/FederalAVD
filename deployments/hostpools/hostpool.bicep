@@ -222,9 +222,7 @@ param startVMOnConnect bool = true
 // Each object must contain the following properties from the Entra Id group:
 //   id: Id
 //   name: DisplayName
-// If the 'fslogixShardGroups' is not defined, the value of this parameter is used to determine the
-// number of storage accounts and permissions for each.
-@description('Desktop groups with id/name; also shard groups when fslogixShardGroups is omitted.')
+@description('Desktop application group security groups, each with id and name.')
 param appGroupSecurityGroups entraGroupType[] = []
 
 @description('Determines if the scaling plan is deployed to the host pool.')
@@ -270,6 +268,7 @@ param sessionHostIndex int = 1
 
 @minValue(1)
 @maxValue(4)
+@description('Zero-padding width for generated session-host name indices and numeric suffix extraction.')
 param vmNameIndexLength int = 3
 
 @description('The resource ID of the subnet for the AVD session hosts.')
@@ -478,10 +477,10 @@ param fslogixSizeInMBs int = 30000
 // and if so how the Session Hosts are Configured.
 // - If 'None' is selected, then no sharding is performed and only 1 storage account is deployed when
 // deploying storage accounts.
-// - If 'ShardOSS' is selected, then the fslogixShardGroups are used to assign share permissions and
+// - If 'ShardOSS' is selected, then fslogixUserGroups are used to assign share permissions and
 // configure the session hosts with Object Specific Settings.
 // - If 'ShardPerms' is selected, then storage account permissions are assigned based on the groups
-// defined in "appGroupSecurityGroups" or "fslogixShardPrincpals".
+// defined in fslogixUserGroups.
 @description('Storage sharding mode; see README group and permission requirements.')
 @allowed([
   'None'
@@ -1999,7 +1998,9 @@ output fslogixLocalOfficeStorageAccountResourceIds array = deployFSLogixStorage
   : effectiveFslogixExistingLocalOfficeStorageAccountResourceIds
 output fslogixRemoteProfileStorageAccountResourceIds array = effectiveFslogixExistingRemoteProfileStorageAccountResourceIds
 output fslogixRemoteOfficeStorageAccountResourceIds array = effectiveFslogixExistingRemoteOfficeStorageAccountResourceIds
+@description('Deprecated: misspelled. Use hostResourceGroupId.')
 output hostResouceGroupId string = subscriptionResourceId('Microsoft.Resources/resourceGroups', effectiveHostsResourceGroup)
+output hostResourceGroupId string = subscriptionResourceId('Microsoft.Resources/resourceGroups', effectiveHostsResourceGroup)
 output virtualMachineNames array = sessionHosts.outputs.virtualMachineNames
 output workspaceFeedPrivateEndpointResourceId string = manageFeedWorkspace
   ? sharedAvdWorkspace!.outputs.workspaceFeedPrivateEndpointResourceId

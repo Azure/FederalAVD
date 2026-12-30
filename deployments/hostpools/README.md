@@ -255,14 +255,12 @@ nonnullable and match the automated host-pool and storage add-on interfaces.
 | `fslogixProfileStorageAccountNamePrefix` | Blank uses generated naming, including `namingConvention.fslogixProfileStoragePrefix` |
 
 NetApp defaults to Premium service level and rejects nondefault Azure Files billing, redundancy,
-performance and Office tuning. NetApp service level is ignored with Azure Files. Old generic tuning
-names and composite backend/tier values must be migrated; see the contract migration link below.
+performance and Office tuning. NetApp service level is ignored with Azure Files.
 
 Existing Profile account inputs use only `fslogixExistingLocalProfileStorageAccountResourceIds`
-and `fslogixExistingRemoteProfileStorageAccountResourceIds`, defaulting to empty arrays; generic
-account-ID aliases are removed. Resource-group discovery uses explicit Profile tags. Rename saved
-parameter/naming keys and redeploy to refresh tags before updating consumers; see
-[contract migration](../../docs/plan/architecture.md#consumer-contract-migration-and-consistency).
+and `fslogixExistingRemoteProfileStorageAccountResourceIds`, defaulting to empty arrays.
+Resource-group discovery uses explicit Profile tags; see the
+[consumer contract](../../docs/plan/architecture.md#consumer-contract-and-consistency).
 Authentication, shard count/order, groups and indices remain shared between Profile and Office.
 
 | Setting | Bicep default | Meaning |
@@ -470,7 +468,7 @@ and matching `*PrivateEndpointSubnetResourceId` overrides. Common endpoint/subne
 defaults; explicit service inputs win. Export the simple form's parameters, edit these inputs, and
 deploy/redeploy this same template. No predeployment is required just for IP-only/mixed rules,
 combined public/private access or independent service placement. See the
-[advanced inputs and migration example](../../docs/reference/parameters.md#standard-host-pool-networking).
+[advanced inputs](../../docs/reference/parameters.md#standard-host-pool-networking).
 AVD defaults to private host/feed routes for a new feed workspace, or host-only private routes
 for an adopted feed. Parameter-file public deployments must explicitly select
 `avdPrivateLinkPrivateRoutes: None`. New monitoring defaults to existing AMPLS attachment in the
@@ -495,7 +493,7 @@ Validate backup and restore for your configuration. Existing vault networking is
 AVD Private Link retains independent route/public-access settings and three explicit subnet
 selections. Its DNS subscription defaults to active PaaS DNS, otherwise Basics, and is overridable.
 Global-feed DNS/subnet selection is required only when creating the selected global endpoint.
-See [networking and migration](../../docs/reference/parameters.md#standard-host-pool-networking) and
+See [networking](../../docs/reference/parameters.md#standard-host-pool-networking) and
 [host-pool placement](../../docs/reference/parameters.md#host-pool-subnet-placement).
 
 ### Security & Encryption
@@ -565,7 +563,7 @@ For cross-solution parameters, see the [parameters reference index](../../docs/r
 The entry template retains concise parameter help to reduce the published payload.
 Detailed conditions and examples moved from emitted descriptions are retained below.
 Types, defaults and validation remain defined in the Bicep entry template; networking
-details and migration examples are in the [parameter guide](../../docs/reference/parameters.md#standard-host-pool-networking).
+details and examples are in the [parameter guide](../../docs/reference/parameters.md#standard-host-pool-networking).
 
 | Parameter | Detailed guidance |
 | --- | --- |
@@ -749,7 +747,8 @@ There is no separate GPU driver input; the driver is selected from the VM size.
 | `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. |
 | `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Existing remote Profile storage account resource IDs. |
 | `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Existing remote Office storage account resource IDs. |
-| `hostResouceGroupId` | `string` | Session host resource group ID. Spelled as in the template. |
+| `hostResourceGroupId` | `string` | Session host resource group ID. |
+| `hostResouceGroupId` | `string` | Deprecated misspelling of `hostResourceGroupId`. |
 | `virtualMachineNames` | `array` | Session host VM names. |
 | `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. |
 | `globalFeedWorkspaceResourceId` | `string` | Managed or existing global feed workspace resource ID. |

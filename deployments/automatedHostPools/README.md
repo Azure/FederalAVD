@@ -89,7 +89,7 @@ Parameters that behave the same as the standard template are listed by name belo
 | `fslogixPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Subnet for newly created Azure Files private endpoints. The Portal uses the common PaaS subnet; no session-host subnet fallback. |
 | `azureBlobPrivateDnsZoneResourceId` | Type: `string`. Default: `''`. Optional. Existing Blob private DNS zone ID for Backup private endpoint integration. Differs from the standard template: this is used for Backup private endpoints only, not Disk Access. |
 | `azureFilePrivateDnsZoneResourceId` | Type: `string`. Default: `''`. Optional. Existing File private DNS zone ID for newly created Azure Files private endpoints. |
-| `hostPoolPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Independent subnet for the AVD host-pool connection private endpoint. The standard template names this input `hostpoolPrivateEndpointSubnetResourceId`; rename it when you reuse a standard parameter file. |
+| `hostPoolPrivateEndpointSubnetResourceId` | Type: `string`. Default: `''`. Optional. Independent subnet for the AVD host-pool connection private endpoint. The standard template names this input `hostpoolPrivateEndpointSubnetResourceId`. |
 
 ### Monitoring
 
@@ -126,10 +126,12 @@ Parameters that behave the same as the standard template are listed by name belo
 
 | Parameter | Detailed guidance |
 | --- | --- |
-| `deployDiskEncryptionSet` | Type: `bool`. Default: `false`. Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts. |
-| `diskEncryptionSetResourceId` | Type: `string`. Default: `''`. Optional. Existing Disk Encryption Set resource ID used by the deployment helper and session-host policy. |
 | `encryptionKeyVaultResourceId` | Type: `string`. Default: `''`. Optional. Existing Key Vault resource ID used when creating the Disk Encryption Set. |
-| `keyManagementDisks` | Type: `string`. Default: `'CustomerManagedHSM'`. Allowed values or limits: `'CustomerManaged'`, `'CustomerManagedHSM'`, `'PlatformManagedAndCustomerManaged'`, `'PlatformManagedAndCustomerManagedHSM'`. Optional. Customer-managed encryption mode used when creating the Disk Encryption Set. These values apply only when `deployDiskEncryptionSet` is `true`; with its default `false`, disks use platform-managed keys. Differs from the standard template: the standard template also accepts and defaults to `PlatformManaged`. |
+| `keyManagementDisks` | Type: `string`. Default: `'PlatformManaged'`. Allowed values or limits: `'PlatformManaged'`, `'CustomerManaged'`, `'CustomerManagedHSM'`, `'PlatformManagedAndCustomerManaged'`, `'PlatformManagedAndCustomerManagedHSM'`. Optional. Customer-managed modes create a key and DES; `PlatformManaged` creates neither. |
+
+The portal form defaults to `CustomerManagedHSM` for Confidential VMs and
+`PlatformManagedAndCustomerManagedHSM` for other security types. Select **Platform-Managed Keys**
+in the form to use platform-managed disk keys without creating a DES.
 
 ## Parameters shared with the standard template
 
@@ -175,31 +177,27 @@ These parameters behave the same as in the standard template. Each name links to
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `hostPoolResourceId` | `string` | Host pool resource ID. <!-- automatedHostPool.bicep:1503 --> |
-| `workspaceResourceId` | `string` | Workspace resource ID. <!-- automatedHostPool.bicep:1504 --> |
-| `applicationGroupResourceId` | `string` | Application group resource ID. <!-- automatedHostPool.bicep:1505 --> |
-| `sessionHostConfigurationResourceId` | `string` | Session Host Configuration resource ID. <!-- automatedHostPool.bicep:1506 --> |
-| `sessionHostManagementResourceId` | `string` | Effective Session Host Management resource ID. <!-- automatedHostPool.bicep:1507 --> |
-| `sessionHostResourceGroupId` | `string` | Session-host resource group ID. <!-- automatedHostPool.bicep:1510 --> |
-| `fslogixLocalProfileStorageAccountResourceIds` | `array` | Local Profile storage account resource IDs. <!-- automatedHostPool.bicep:1511 --> |
-| `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. <!-- automatedHostPool.bicep:1512 --> |
-| `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Remote Profile storage account resource IDs. <!-- automatedHostPool.bicep:1513 --> |
-| `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Remote Office storage account resource IDs. <!-- automatedHostPool.bicep:1514 --> |
-| `policyIdentityResourceId` | `string` | Policy managed identity resource ID. <!-- automatedHostPool.bicep:1515 --> |
-| `scalingPlanResourceId` | `string` | Scaling plan resource ID. <!-- automatedHostPool.bicep:1516 --> |
-| `hostPoolPrivateEndpointResourceId` | `string` | Host-pool private endpoint resource ID. <!-- automatedHostPool.bicep:1517 --> |
-| `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1518 --> |
-| `globalFeedWorkspaceResourceId` | `string` | Managed or existing global-feed workspace resource ID. <!-- automatedHostPool.bicep:1521 --> |
-| `globalFeedPrivateEndpointResourceId` | `string` | Managed global-feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1524 --> |
+| `hostPoolResourceId` | `string` | Host pool resource ID. <!-- automatedHostPool.bicep:1494 --> |
+| `workspaceResourceId` | `string` | Workspace resource ID. <!-- automatedHostPool.bicep:1495 --> |
+| `applicationGroupResourceId` | `string` | Application group resource ID. <!-- automatedHostPool.bicep:1496 --> |
+| `sessionHostConfigurationResourceId` | `string` | Session Host Configuration resource ID. <!-- automatedHostPool.bicep:1497 --> |
+| `sessionHostManagementResourceId` | `string` | Effective Session Host Management resource ID. <!-- automatedHostPool.bicep:1498 --> |
+| `sessionHostResourceGroupId` | `string` | Session-host resource group ID. <!-- automatedHostPool.bicep:1501 --> |
+| `fslogixLocalProfileStorageAccountResourceIds` | `array` | Local Profile storage account resource IDs. <!-- automatedHostPool.bicep:1502 --> |
+| `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. <!-- automatedHostPool.bicep:1503 --> |
+| `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Remote Profile storage account resource IDs. <!-- automatedHostPool.bicep:1504 --> |
+| `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Remote Office storage account resource IDs. <!-- automatedHostPool.bicep:1505 --> |
+| `policyIdentityResourceId` | `string` | Policy managed identity resource ID. <!-- automatedHostPool.bicep:1506 --> |
+| `scalingPlanResourceId` | `string` | Scaling plan resource ID. <!-- automatedHostPool.bicep:1507 --> |
+| `hostPoolPrivateEndpointResourceId` | `string` | Host-pool private endpoint resource ID. <!-- automatedHostPool.bicep:1508 --> |
+| `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1509 --> |
+| `globalFeedWorkspaceResourceId` | `string` | Managed or existing global-feed workspace resource ID. <!-- automatedHostPool.bicep:1512 --> |
+| `globalFeedPrivateEndpointResourceId` | `string` | Managed global-feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1515 --> |
 
-## Networking parameter migration
+## Networking
 
-Remove experimental `paasNetworking`, `privateEndpointSubnetResourceIds`, and
-`privateDnsZoneResourceIds` objects; the established flat names above are restored.
 Use the flat service-endpoint subnet arrays for Restricted. For IP rules or independent service
 policies, configure the resource owners through parameter files before deployment and adopt their outputs.
-The former Auto public mode is not supported, and private defaults do not preserve former
-implicit VM-subnet placement. Regenerate form exports or migrate a customer-owned copy.
 See [networking inputs](../../docs/reference/parameters.md#standard-host-pool-networking) and copy the
 [starter parameters](../../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json)
 into `customer\parameters\automatedHostPools\` before customization.

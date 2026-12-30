@@ -210,7 +210,7 @@ resource-group assignment `avd-sh-config-profile`. Do not reuse the old definiti
 identity: Azure Policy does not support removing definition parameters in place. Existing
 deployments must retire the old `avd-sh-config` assignment through the approved operator process,
 then redeploy the automated host pool. Delete the old subscription definition only after all its
-assignments have migrated. See [contract migration](../../../../../../docs/plan/architecture.md#consumer-contract-migration-and-consistency).
+assignments have migrated. See [consumer contract](../../../../../../docs/plan/architecture.md#consumer-contract-and-consistency).
 The named `ConfigureSessionHost` Run Command and successful-provisioning compliance condition
 remain unchanged; this contract migration does not force already-compliant hosts to rerun.
 

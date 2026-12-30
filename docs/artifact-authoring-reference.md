@@ -92,11 +92,8 @@ the policy contract explicitly requires it. Distinguish `Unchanged` (no write/de
 `NotConfigured` (remove local policy) and `Disabled` (the policy's documented disabled
 encoding). Some policies intentionally map Disabled and NotConfigured to the same removal.
 
-Browser scripts now use `-DeveloperTools Allowed|Blocked|Unchanged|NotConfigured` instead
-of `AllowDeveloperTools`. OneDrive uses `-RemoteAppShell Enabled|Disabled|Unchanged|NotConfigured`
-instead of `EnableRemoteApp`. These are intentional interface changes with no aliases:
-migrate old Boolean false to Unchanged to preserve the old skip behavior, not to Blocked.
-For old true use Allowed; for the old RemoteApp switch use RemoteAppShell Enabled.
+Browser scripts use `-DeveloperTools Allowed|Blocked|Unchanged|NotConfigured`.
+OneDrive uses `-RemoteAppShell Enabled|Disabled|Unchanged|NotConfigured`.
 
 Use each artifact's `ResetPolicy` allowlist for targeted collection/scalar resets. A reset
 does not undo application/profile state, remove domain/MDM settings, or suppress the artifact's

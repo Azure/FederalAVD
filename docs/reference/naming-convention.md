@@ -446,7 +446,7 @@ supported. Wrong types, unknown top-level properties and unsupported component
 names are rejected by the typed deployment schema. Runtime validation checks
 selected tokens, delimiters, purposes and type-specific name budgets.
 
-Old parameter files and Portal outputs using `freeform1`/`freeform2` still work.
+Parameter files and Portal outputs may also use `freeform1`/`freeform2`.
 Either component spelling reads the same token. If both property spellings are
 supplied, their values must agree, including explicit empty strings; conflicting
 values fail rather than silently selecting one. Renaming aliases alone does not
@@ -576,9 +576,8 @@ RT-last is detected when `resourceType` is the **last non-`none` component** in 
 
 Networking uses this same typed `namingConvention` object, not a separate resource-type-at-end
 switch. Its Portal form offers these two layouts; parameter files accept the full convention.
-To migrate an old `nameConvResTypeAtEnd: true` setting, remove that parameter and set
-`components` to `["workload", "purpose", "location", "resourceType"]`. The default and
-equivalent resource-type-last settings preserve the existing network names. Explicit
+Set `components` to `["workload", "purpose", "location", "resourceType"]` for resource-type-last
+network names. Explicit
 resource group, VNet and subnet names are not rewritten; see the
 [Networking parameter reference](../../deployments/networking/README.md#namingconvention).
 
@@ -647,7 +646,7 @@ Generated Key Vault names must fit within **24 characters**; overlength names fa
 - RT-first default: `kv-avd-d527e9-use` (unique is the 3rd component, before location)
 - RT-last: `avd-d527e9-use2-kv` (unique is the 2nd component, before location and RT)
 
-The combined Premium AVD vault uses only the six-character uniqueness hash in the `purpose` slot, without a `sec`, `enc`, or `core` role token. The full name is assembled, normalized for Key Vault, then checked against the 24-character limit. Set `keyVaultNameOverride` to bypass an overlength generated name. This single input replaces the former role-specific name overrides; update existing parameter files to use one chosen name. Existing vault selections remain independent resource-ID inputs and existing resources are not renamed or consolidated automatically. Select existing vault IDs before redeploying a deployment that previously created separate vaults.
+The combined Premium AVD vault uses only the six-character uniqueness hash in the `purpose` slot, without a `sec`, `enc`, or `core` role token. The full name is assembled, normalized for Key Vault, then checked against the 24-character limit. Set `keyVaultNameOverride` to bypass an overlength generated name. Existing vault selections remain independent resource-ID inputs and existing resources are not renamed or consolidated automatically. Select existing vault IDs before redeploying a deployment that previously created separate vaults.
 
 Both purposes use the same scope hash:
 

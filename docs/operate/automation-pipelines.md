@@ -373,7 +373,7 @@ When configuring SHR or the additional-host template, map the producer's local/r
 account outputs to `fslogixLocalProfileStorageAccountResourceIds` and
 `fslogixRemoteProfileStorageAccountResourceIds`. Consumer generic input aliases are no longer
 accepted. Republish the session-host Template Spec and update SHR together; see the
-[consumer contract migration](../plan/architecture.md#consumer-contract-migration-and-consistency).
+[consumer contract](../plan/architecture.md#consumer-contract-and-consistency).
 
 ### Notes
 

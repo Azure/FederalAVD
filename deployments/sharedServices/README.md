@@ -234,7 +234,7 @@ regional workspace is owned elsewhere.
 The single `keyVaultResourceId` output identifies the newly created combined vault.
 Existing vaults are selected in consuming deployments. The two legacy existing-vault parameters
 remain accepted for compatibility and can suppress creation, but are not returned or modified. See the
-[unified contract and parameter migration](../../docs/plan/architecture.md#existing-and-newly-created-key-vaults).
+[unified Key Vault contract](../../docs/plan/architecture.md#existing-and-newly-created-key-vaults).
 
 Credential inputs are optional and written only to a newly created vault. Omitted values do not create empty secrets. Supply credentials as
 secure deployment parameters or populate the vault through an approved secrets-management process.
