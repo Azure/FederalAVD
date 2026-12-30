@@ -3,7 +3,7 @@
     // Azure Commercial only. Copy this file to customer/parameters/automatedHostPools before use.
     // Review every value for the intended environment; this starter is not a production baseline.
     // Deploy customer-examples/parameters/sharedServices/automatedHostPoolPrerequisites.sharedServices.parameters.json first,
-    // then replace credentialsKeyVaultResourceId below with its secretsKeyVaultResourceId output.
+    // then replace credentialsKeyVaultResourceId below with its keyVaultResourceId output.
     "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
     "contentVersion": "1.0.0.0",
     "parameters": {
@@ -88,7 +88,7 @@
                     ],
                     "rampUpStartTime": "06:30",
                     "rampUpLoadBalancingAlgorithm": "BreadthFirst",
-                    "rampUpMinimumHostsPct": "20",
+                    "rampUpMinimumHostsPct": "100",
                     "rampUpCapacityThresholdPct": "60",
                     "rampUpMinimumHostPoolSize": "2",
                     "rampUpMaximumHostPoolSize": "10",
@@ -96,7 +96,7 @@
                     "peakLoadBalancingAlgorithm": "BreadthFirst",
                     "rampDownStartTime": "17:00",
                     "rampDownLoadBalancingAlgorithm": "DepthFirst",
-                    "rampDownMinimumHostsPct": "10",
+                    "rampDownMinimumHostsPct": "100",
                     "rampDownCapacityThresholdPct": "90",
                     "rampDownMinimumHostPoolSize": "1",
                     "rampDownMaximumHostPoolSize": "5",
@@ -113,7 +113,7 @@
             "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-networking/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/snet-avd-hosts"
         },
         "credentialsKeyVaultResourceId": {
-            "value": "<secretsKeyVaultResourceId output from AVD Shared Services>"
+            "value": "<keyVaultResourceId output from AVD Shared Services>"
         },
         "appGroupSecurityGroupIds": {
             "value": [

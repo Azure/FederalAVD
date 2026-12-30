@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "3600037385357804009"
+      "templateHash": "16603089919119644713"
     }
   },
   "definitions": {
@@ -2764,7 +2764,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Existing Data Collection Rule resource ID. Required when enableMonitoring is true."
+        "description": "Existing Data Collection Rule resource ID; required when monitoring is enabled with an existing workspace."
       }
     },
     "dataCollectionEndpointResourceId": {
@@ -3188,20 +3188,6 @@
         "description": "Join helper VM with session-host credentials; requires DomainServices. NetApp auto-joins."
       }
     },
-    "deployDiskEncryptionSet": {
-      "type": "bool",
-      "defaultValue": false,
-      "metadata": {
-        "description": "Create a DES for helper/session-host OS disks with session-host policy enforcement."
-      }
-    },
-    "diskEncryptionSetResourceId": {
-      "type": "string",
-      "defaultValue": "",
-      "metadata": {
-        "description": "Existing DES ID for the helper and session-host policy."
-      }
-    },
     "encryptionKeyVaultResourceId": {
       "type": "string",
       "defaultValue": "",
@@ -3211,15 +3197,16 @@
     },
     "keyManagementDisks": {
       "type": "string",
-      "defaultValue": "CustomerManagedHSM",
+      "defaultValue": "PlatformManaged",
       "allowedValues": [
+        "PlatformManaged",
         "CustomerManaged",
         "CustomerManagedHSM",
         "PlatformManagedAndCustomerManaged",
         "PlatformManagedAndCustomerManagedHSM"
       ],
       "metadata": {
-        "description": "Customer-managed encryption mode used when creating the Disk Encryption Set."
+        "description": "Disk key-management mode; customer-managed modes create a Disk Encryption Set."
       }
     },
     "disableManagedDiskPublicNetworkAccess": {
@@ -3345,7 +3332,8 @@
     }
   },
   "variables": {
-    "encryptionKeyVaultIsRequired": "[or(and(parameters('deployDiskEncryptionSet'), empty(parameters('diskEncryptionSetResourceId'))), contains(parameters('fslogixKeyManagementStorage'), 'CustomerManaged'))]",
+    "deployDiskCmk": "[contains(parameters('keyManagementDisks'), 'CustomerManaged')]",
+    "encryptionKeyVaultIsRequired": "[or(variables('deployDiskCmk'), contains(parameters('fslogixKeyManagementStorage'), 'CustomerManaged'))]",
     "existingSharedEncryptionKeyVaultResourceId": "[if(not(empty(parameters('encryptionKeyVaultResourceId'))), parameters('encryptionKeyVaultResourceId'), parameters('fslogixEncryptionKeyVaultResourceId'))]",
     "keyVaultDeployment": "[__bicep.resolveKeyVaultDeployment(true(), parameters('credentialsKeyVaultResourceId'), variables('existingSharedEncryptionKeyVaultResourceId'), variables('encryptionKeyVaultIsRequired'))]",
     "createKeyVault": "[variables('keyVaultDeployment').createKeyVault]",
@@ -3426,7 +3414,6 @@
     "fslogixExistingNetAppConfigurationIsValid": "[if(and(variables('fslogixExistingLocalNetAppConfigurationIsValid'), variables('fslogixExistingRemoteNetAppConfigurationIsValid')), true(), fail('Existing Azure NetApp Files storage must include one volume per FSLogix share, in profile-then-Office order. Remote volumes are optional but must follow the same rule when supplied.'))]",
     "fslogixStorageIdentityConfigurationIsValid": "[if(or(or(not(parameters('deployFSLogixStorage')), not(equals(variables('fslogixStorageSolution'), 'AzureNetAppFiles'))), contains(parameters('identitySolution'), 'DomainServices')), true(), fail('Azure NetApp Files requires ActiveDirectoryDomainServices or EntraDomainServices.'))]",
     "fslogixStorageCmkConfigurationIsValid": "[if(or(or(not(variables('deployFslogixStorageCmk')), not(empty(variables('existingSharedEncryptionKeyVaultResourceId')))), variables('createKeyVault')), true(), fail('fslogixEncryptionKeyVaultResourceId is required when Azure Files uses customer-managed keys.'))]",
-    "diskEncryptionSetConfigurationIsValid": "[if(or(not(parameters('deployDiskEncryptionSet')), and(empty(parameters('diskEncryptionSetResourceId')), or(not(empty(variables('existingSharedEncryptionKeyVaultResourceId'))), variables('createKeyVault')))), true(), fail('When deployDiskEncryptionSet is true, encryptionKeyVaultResourceId is required and diskEncryptionSetResourceId must be empty.'))]",
     "effectiveDiskEncryptionSetName": "[if(contains(parameters('keyManagementDisks'), 'PlatformManagedAndCustomerManaged'), variables('naming').diskEncryptionSetNamePlatformAndCustomerManaged, variables('naming').diskEncryptionSetNameCustomerManaged)]",
     "hostPoolResourceId": "[format('/subscriptions/{0}/resourceGroups/{1}/providers/Microsoft.DesktopVirtualization/hostPools/{2}', subscription().subscriptionId, variables('naming').resourceGroupControlPlane, variables('naming').hostPoolName)]",
     "parentResourceTag": {
@@ -9407,7 +9394,7 @@
       }
     },
     "virtualMachinesDiskCmk": {
-      "condition": "[parameters('deployDiskEncryptionSet')]",
+      "condition": "[variables('deployDiskCmk')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
       "name": "[format('virtualMachinesDiskCmk-{0}', uniqueString('virtualMachinesDiskCmk', deployment().name))]",
@@ -9421,7 +9408,7 @@
           "resourceGroupName": {
             "value": "[variables('naming').resourceGroupHosts]"
           },
-          "keyVaultResourceId": "[if(variables('diskEncryptionSetConfigurationIsValid'), if(parameters('deployDiskEncryptionSet'), if(not(empty(parameters('encryptionKeyVaultResourceId'))), createObject('value', parameters('encryptionKeyVaultResourceId')), createObject('value', __bicep.selectKeyVaultResourceId(variables('existingSharedEncryptionKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')))), createObject('value', '')), if(parameters('deployDiskEncryptionSet'), if(not(empty(parameters('encryptionKeyVaultResourceId'))), createObject('value', parameters('encryptionKeyVaultResourceId')), createObject('value', __bicep.selectKeyVaultResourceId(variables('existingSharedEncryptionKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')))), createObject('value', '')))]",
+          "keyVaultResourceId": "[if(variables('deployDiskCmk'), if(not(empty(parameters('encryptionKeyVaultResourceId'))), createObject('value', parameters('encryptionKeyVaultResourceId')), createObject('value', __bicep.selectKeyVaultResourceId(variables('existingSharedEncryptionKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')))), createObject('value', ''))]",
           "keyManagementType": {
             "value": "[parameters('keyManagementDisks')]"
           },
@@ -10087,7 +10074,7 @@
           "desktopFriendlyName": {
             "value": "[parameters('desktopFriendlyName')]"
           },
-          "diskEncryptionSetResourceId": "[if(parameters('deployDiskEncryptionSet'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', parameters('diskEncryptionSetResourceId')))]",
+          "diskEncryptionSetResourceId": "[if(variables('deployDiskCmk'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', ''))]",
           "domainJoinUserPassword": "[if(variables('fslogixDomainCredentialsRequired'), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[2], split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')))), 'secretName', last(split(if(not(empty(parameters('domainJoinPasswordSecretUri'))), parameters('domainJoinPasswordSecretUri'), format('{0}/DomainJoinUserPassword', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/')))), createObject('value', ''))]",
           "domainJoinUserPrincipalName": "[if(variables('fslogixDomainCredentialsRequired'), createObject('reference', createObject('keyVault', createObject('id', extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[2], split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')[4]), 'Microsoft.KeyVault/vaults', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')))), 'secretName', last(split(if(not(empty(parameters('domainJoinUsernameSecretUri'))), parameters('domainJoinUsernameSecretUri'), format('{0}/DomainJoinUserPrincipalName', format('https://{0}{1}/secrets', last(split(__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, '')), '/')), environment().suffixes.keyvaultDns))), '/')))), createObject('value', ''))]",
           "domainName": {
@@ -11337,7 +11324,7 @@
           "credentialsKeyVaultResourceId": {
             "value": "[__bicep.selectKeyVaultResourceId(parameters('credentialsKeyVaultResourceId'), if(variables('createKeyVault'), reference('sharedKeyVault').outputs.keyVaultResourceId.value, ''))]"
           },
-          "diskEncryptionSetResourceId": "[if(parameters('deployDiskEncryptionSet'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', parameters('diskEncryptionSetResourceId')))]",
+          "diskEncryptionSetResourceId": "[if(variables('deployDiskCmk'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', ''))]",
           "avdServicePrincipalObjectId": "[if(parameters('deployDynamicScalingPlan'), createObject('value', parameters('avdServicePrincipalObjectId')), createObject('value', ''))]",
           "sessionHostConfigurationProperties": {
             "value": {
@@ -21589,7 +21576,7 @@
           "policyIdentityName": {
             "value": "[variables('naming').policyRemediationIdentityName]"
           },
-          "diskEncryptionSetResourceId": "[if(parameters('deployDiskEncryptionSet'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', parameters('diskEncryptionSetResourceId')))]",
+          "diskEncryptionSetResourceId": "[if(variables('deployDiskCmk'), createObject('value', reference('virtualMachinesDiskCmk').outputs.diskEncryptionSetResourceId.value), createObject('value', ''))]",
           "availabilitySetResourceId": "[if(variables('deployAvailabilitySet'), createObject('value', reference('availabilitySet').outputs.resourceId.value), createObject('value', ''))]",
           "disableManagedDiskPublicNetworkAccess": {
             "value": "[parameters('disableManagedDiskPublicNetworkAccess')]"

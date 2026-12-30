@@ -353,7 +353,7 @@ param logAnalyticsWorkspaceResourceId string = ''
 @description('Existing AMPLS resource ID for newly created monitoring resources. Empty selects public monitoring; adopted resources retain their networking.')
 param azureMonitorPrivateLinkScopeResourceId string = ''
 
-@description('Existing Data Collection Rule resource ID. Required when enableMonitoring is true.')
+@description('Existing Data Collection Rule resource ID; required when monitoring is enabled with an existing workspace.')
 param dataCollectionRuleResourceId string = ''
 
 @description('Existing Data Collection Endpoint resource ID.')
@@ -559,23 +559,18 @@ param domainJoinDeploymentVirtualMachine bool = false
 
 
 
-@description('Create a DES for helper/session-host OS disks with session-host policy enforcement.')
-param deployDiskEncryptionSet bool = false
-
-@description('Existing DES ID for the helper and session-host policy.')
-param diskEncryptionSetResourceId string = ''
-
 @description('Existing Key Vault resource ID used when creating the Disk Encryption Set.')
 param encryptionKeyVaultResourceId string = ''
 
 @allowed([
+  'PlatformManaged'
   'CustomerManaged'
   'CustomerManagedHSM'
   'PlatformManagedAndCustomerManaged'
   'PlatformManagedAndCustomerManagedHSM'
 ])
-@description('Customer-managed encryption mode used when creating the Disk Encryption Set.')
-param keyManagementDisks string = 'CustomerManagedHSM'
+@description('Disk key-management mode; customer-managed modes create a Disk Encryption Set.')
+param keyManagementDisks string = 'PlatformManaged'
 
 @description('Disable public network access for managed disks through policy.')
 param disableManagedDiskPublicNetworkAccess bool = true
@@ -632,7 +627,8 @@ param failedSessionHostCleanupPolicy string = 'KeepOne'
 @description('Tags keyed by Azure resource type.')
 param tags object = {}
 
-var encryptionKeyVaultIsRequired = deployDiskEncryptionSet && empty(diskEncryptionSetResourceId) || contains(
+var deployDiskCmk = contains(keyManagementDisks, 'CustomerManaged')
+var encryptionKeyVaultIsRequired = deployDiskCmk || contains(
   fslogixKeyManagementStorage,
   'CustomerManaged'
 )
@@ -738,7 +734,7 @@ module sharedKeyVault '../shared/modules/orchestration/keyVaults/keyVaults.bicep
 var createdKeyVaultResourceId = createKeyVault ? sharedKeyVault!.outputs.keyVaultResourceId : ''
 var effectiveCredentialsKeyVaultResourceId = selectKeyVaultResourceId(credentialsKeyVaultResourceId, createdKeyVaultResourceId)
 var effectiveEncryptionKeyVaultResourceId = selectKeyVaultResourceId(existingSharedEncryptionKeyVaultResourceId, createdKeyVaultResourceId)
-var effectiveDiskEncryptionKeyVaultResourceId = deployDiskEncryptionSet
+var effectiveDiskEncryptionKeyVaultResourceId = deployDiskCmk
   ? (!empty(encryptionKeyVaultResourceId) ? encryptionKeyVaultResourceId : effectiveEncryptionKeyVaultResourceId)
   : ''
 var effectiveFSLogixEncryptionKeyVaultResourceId = contains(fslogixKeyManagementStorage, 'CustomerManaged')
@@ -979,15 +975,10 @@ var fslogixStorageIdentityConfigurationIsValid = !deployFSLogixStorage || fslogi
 var fslogixStorageCmkConfigurationIsValid = !deployFslogixStorageCmk || !empty(existingSharedEncryptionKeyVaultResourceId) || createKeyVault
   ? true
   : fail('fslogixEncryptionKeyVaultResourceId is required when Azure Files uses customer-managed keys.')
-var diskEncryptionSetConfigurationIsValid = !deployDiskEncryptionSet || (empty(diskEncryptionSetResourceId) && (!empty(existingSharedEncryptionKeyVaultResourceId) || createKeyVault))
-  ? true
-  : fail('When deployDiskEncryptionSet is true, encryptionKeyVaultResourceId is required and diskEncryptionSetResourceId must be empty.')
 var effectiveDiskEncryptionSetName = contains(keyManagementDisks, 'PlatformManagedAndCustomerManaged')
   ? naming.diskEncryptionSetNamePlatformAndCustomerManaged
   : naming.diskEncryptionSetNameCustomerManaged
-var effectiveDiskEncryptionSetResourceId = deployDiskEncryptionSet
-  ? virtualMachinesDiskCmk!.outputs.diskEncryptionSetResourceId
-  : diskEncryptionSetResourceId
+var effectiveDiskEncryptionSetResourceId = deployDiskCmk ? virtualMachinesDiskCmk!.outputs.diskEncryptionSetResourceId : ''
 
 var hostPoolResourceId = '/subscriptions/${subscription().subscriptionId}/resourceGroups/${naming.resourceGroupControlPlane}/providers/Microsoft.DesktopVirtualization/hostPools/${naming.hostPoolName}'
 var parentResourceTag = { 'cm-resource-parent': hostPoolResourceId }
@@ -1076,10 +1067,10 @@ module avdServicePrincipalRbac '../shared/modules/orchestration/avdServicePrinci
   }
 }
 
-module virtualMachinesDiskCmk '../shared/modules/orchestration/customerManagedKeys/diskCmk.bicep' = if (deployDiskEncryptionSet) {
+module virtualMachinesDiskCmk '../shared/modules/orchestration/customerManagedKeys/diskCmk.bicep' = if (deployDiskCmk) {
   params: {
     resourceGroupName: naming.resourceGroupHosts
-    keyVaultResourceId: diskEncryptionSetConfigurationIsValid ? effectiveDiskEncryptionKeyVaultResourceId : effectiveDiskEncryptionKeyVaultResourceId
+    keyVaultResourceId: effectiveDiskEncryptionKeyVaultResourceId
     keyManagementType: keyManagementDisks
     keyExpirationInDays: 180
     location: location

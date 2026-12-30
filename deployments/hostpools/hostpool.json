@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "682316861647579439"
+      "templateHash": "10060387705290669144"
     }
   },
   "definitions": {
@@ -2413,7 +2413,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Desktop groups with id/name; also shard groups when fslogixShardGroups is omitted."
+        "description": "Desktop application group security groups, each with id and name."
       }
     },
     "deployScalingPlan": {
@@ -2494,7 +2494,10 @@
       "type": "int",
       "defaultValue": 3,
       "minValue": 1,
-      "maxValue": 4
+      "maxValue": 4,
+      "metadata": {
+        "description": "Zero-padding width for generated session-host name indices and numeric suffix extraction."
+      }
     },
     "virtualMachineSubnetResourceId": {
       "type": "string",
@@ -27898,6 +27901,13 @@
       "value": "[variables('effectiveFslogixExistingRemoteOfficeStorageAccountResourceIds')]"
     },
     "hostResouceGroupId": {
+      "type": "string",
+      "metadata": {
+        "description": "Deprecated: misspelled. Use hostResourceGroupId."
+      },
+      "value": "[subscriptionResourceId('Microsoft.Resources/resourceGroups', variables('effectiveHostsResourceGroup'))]"
+    },
+    "hostResourceGroupId": {
       "type": "string",
       "value": "[subscriptionResourceId('Microsoft.Resources/resourceGroups', variables('effectiveHostsResourceGroup'))]"
     },

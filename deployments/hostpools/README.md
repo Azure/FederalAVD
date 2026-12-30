@@ -749,7 +749,7 @@ There is no separate GPU driver input; the driver is selected from the VM size.
 | `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. |
 | `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Existing remote Profile storage account resource IDs. |
 | `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Existing remote Office storage account resource IDs. |
-| `hostResouceGroupId` | `string` | Session host resource group ID. Spelled as in the template. |
+| `hostResourceGroupId` | `string` | Session host resource group ID. |
 | `virtualMachineNames` | `array` | Session host VM names. |
 | `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. |
 | `globalFeedWorkspaceResourceId` | `string` | Managed or existing global feed workspace resource ID. |

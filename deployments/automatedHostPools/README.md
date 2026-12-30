@@ -126,10 +126,12 @@ Parameters that behave the same as the standard template are listed by name belo
 
 | Parameter | Detailed guidance |
 | --- | --- |
-| `deployDiskEncryptionSet` | Type: `bool`. Default: `false`. Optional. Deploy a Disk Encryption Set for the deployment helper and session-host OS disks, with policy enforcement for session hosts. |
-| `diskEncryptionSetResourceId` | Type: `string`. Default: `''`. Optional. Existing Disk Encryption Set resource ID used by the deployment helper and session-host policy. |
 | `encryptionKeyVaultResourceId` | Type: `string`. Default: `''`. Optional. Existing Key Vault resource ID used when creating the Disk Encryption Set. |
-| `keyManagementDisks` | Type: `string`. Default: `'CustomerManagedHSM'`. Allowed values or limits: `'CustomerManaged'`, `'CustomerManagedHSM'`, `'PlatformManagedAndCustomerManaged'`, `'PlatformManagedAndCustomerManagedHSM'`. Optional. Customer-managed encryption mode used when creating the Disk Encryption Set. These values apply only when `deployDiskEncryptionSet` is `true`; with its default `false`, disks use platform-managed keys. Differs from the standard template: the standard template also accepts and defaults to `PlatformManaged`. |
+| `keyManagementDisks` | Type: `string`. Default: `'PlatformManaged'`. Allowed values or limits: `'PlatformManaged'`, `'CustomerManaged'`, `'CustomerManagedHSM'`, `'PlatformManagedAndCustomerManaged'`, `'PlatformManagedAndCustomerManagedHSM'`. Optional. Customer-managed modes create a key and DES; `PlatformManaged` creates neither. |
+
+The portal form defaults to `CustomerManagedHSM` for Confidential VMs and
+`PlatformManagedAndCustomerManagedHSM` for other security types. Select **Platform-Managed Keys**
+in the form to use platform-managed disk keys without creating a DES.
 
 ## Parameters shared with the standard template
 

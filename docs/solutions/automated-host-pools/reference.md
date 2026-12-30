@@ -208,7 +208,7 @@ The deployment uses three identities for different operations:
 | Host-pool managed identity | Key Vault Secrets User on the credentials Key Vault | Always |
 | Azure Virtual Desktop enterprise application | Desktop Virtualization Power On Contributor, or Power On Off Contributor plus Desktop Virtualization Virtual Machine Contributor, at subscription scope | Start VM on Connect or dynamic autoscaling, respectively |
 | Azure Virtual Desktop enterprise application | Key Vault Secrets User on the credentials Key Vault | Dynamic autoscaling only, for session hosts created by the scaling plan |
-| Host-pool managed identity and Azure Virtual Desktop enterprise application | Reader on the selected Disk Encryption Set | Host-pool identity whenever a DES is selected; enterprise application additionally when dynamic autoscaling is enabled |
+| Host-pool managed identity and Azure Virtual Desktop enterprise application | Reader on the created Disk Encryption Set | Host-pool identity whenever a DES is created; enterprise application additionally when dynamic autoscaling is enabled |
 | Policy user-assigned identity | VM, network, tag, monitoring, managed-identity, and disk permissions required by the enabled post-provisioning policies | Always created; optional permissions are assigned only when their features are enabled |
 
 The host-pool managed identity is what Azure Virtual Desktop uses for Session Host Management
@@ -232,8 +232,10 @@ There is one retention input and one complete-name override. See the
 
 The automated entry orchestrator routes Key Vault ownership through Shared Services. For
 production customer-managed encryption, create the shared encryption Key Vault through the
-orchestrator or select an existing Shared Services vault. An existing Disk Encryption Set can
-still be supplied with `diskEncryptionSetResourceId` through Bicep or a parameter file.
+orchestrator or select an existing encryption vault. The deployment creates the disk
+encryption key and Disk Encryption Set.
+The Bicep default is `PlatformManaged`; the portal form defaults to `CustomerManagedHSM` for
+Confidential VMs and `PlatformManagedAndCustomerManagedHSM` for other security types.
 
 The form offers **Private connectivity** (default), **Public endpoint with service endpoints**,
 and **Unrestricted public connectivity** (not recommended).
