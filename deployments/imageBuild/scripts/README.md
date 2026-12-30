@@ -151,8 +151,10 @@ Removes image-build staging content and transient operating-system data before c
 ### [Get-ImageManifest.ps1](Get-ImageManifest.ps1)
 
 Records the operating-system version, installed applications, and Windows hotfixes for the completed
-image. When the report URI, identity client ID, and blob suffix are supplied, it collects local policy
-evidence and uploads a ZIP using the image VM identity. It does not refresh Group Policy.
+image. When the report URI, identity client ID, and blob suffix are supplied, it uploads an image
+manifest ZIP using the image VM identity. The ZIP contains the OS, application, hotfix, local policy,
+security database, audit policy, and collection status files. It is created only when a log storage
+container is configured and does not refresh Group Policy.
 
 - **Parameters:** `ReportBlobUri`, `UserAssignedIdentityClientId`, `APIVersion`, `BlobStorageSuffix`
 - **Output:** `C:\Windows\Logs\Image-Manifest.log`, also captured with customization logs when

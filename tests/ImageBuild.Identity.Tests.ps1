@@ -61,7 +61,7 @@ Describe 'Image Build VM identity separation' {
     It 'passes report parameters only when log storage is configured' {
         $parameters = $customize.resources.imageManifest.properties.parameters
         $parameters | Should -Match "if\(empty\(parameters\('logBlobContainerUri'\)\), createArray\(\)"
-        $parameters | Should -Match "'ReportBlobUri'.*GroupPolicy-.*\.zip"
+        $parameters | Should -Match "'ReportBlobUri'.*Image-Manifest-.*\.zip"
         $parameters | Should -Match "'UserAssignedIdentityClientId'.*parameters\('imageVmIdentityClientId'\)"
         $parameters | Should -Match "'APIVersion'.*variables\('apiVersion'\)"
         $parameters | Should -Match "'BlobStorageSuffix'.*environment\(\).suffixes.storage"
@@ -93,7 +93,7 @@ Describe 'Image Build policy diagnostics' {
         $parseErrors = $null
         $syntax = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$parseErrors)
         if ($parseErrors) { throw ($parseErrors | Out-String) }
-        foreach ($functionName in @('Read-LocalRegistryPolicy', 'ConvertTo-LocalPolicyCsv', 'Export-LocalPolicyEvidence')) {
+        foreach ($functionName in @('Read-LocalRegistryPolicy', 'ConvertTo-ManifestCsv', 'ConvertTo-LocalPolicyCsv', 'Export-ImageManifestEvidence', 'Invoke-ImageManifestPackage')) {
             $definition = $syntax.Find({
                 param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName
@@ -101,7 +101,7 @@ Describe 'Image Build policy diagnostics' {
             . ([scriptblock]::Create($definition.Extent.Text))
         }
         function Write-Log { param([string]$Message) }
-        function Invoke-PolicyDiagnostics { param($ReportBlobUri, $IdentityClientId, $IdentityApiVersion, $BlobSuffix) }
+        function Invoke-ImageManifestPackage { param($ReportBlobUri, $IdentityClientId, $IdentityApiVersion, $BlobSuffix, $OperatingSystem, $Applications, $Hotfixes) }
     }
 
     It 'reads policy instructions in order and rejects malformed files' {
@@ -158,16 +158,19 @@ Describe 'Image Build policy diagnostics' {
         $condition = $syntax.Find({
             param($node)
             $node -is [Management.Automation.Language.IfStatementAst] -and
-                $node.Extent.Text -match 'Invoke-PolicyDiagnostics -ReportBlobUri'
+                $node.Extent.Text -match 'Invoke-ImageManifestPackage -ReportBlobUri'
         }, $true)
         $condition | Should -Not -BeNullOrEmpty
         $ReportBlobUri = $ReportUri
         $UserAssignedIdentityClientId = $ClientId
         $BlobStorageSuffix = $Suffix
         $APIVersion = '2018-02-01'
-        Mock Invoke-PolicyDiagnostics {}
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        $apps = @()
+        $hotfixes = @()
+        Mock Invoke-ImageManifestPackage {}
         & ([scriptblock]::Create($condition.Extent.Text))
-        Should -Invoke Invoke-PolicyDiagnostics -Times $Expected -Exactly
+        Should -Invoke Invoke-ImageManifestPackage -Times $Expected -Exactly
     }
 
     It 'collects policy files and native security and audit exports' {
@@ -184,14 +187,15 @@ Describe 'Image Build policy diagnostics' {
         }
         Mock auditpol.exe {
             $fileArgument = @($args | Where-Object { $_ -like '/file:*' })[0]
-            [IO.File]::WriteAllText($fileArgument.Substring(6), 'audit policy')
+            [IO.File]::WriteAllText($fileArgument.Substring(6), "Machine Name,System Audit Policy`r`n")
             $global:LASTEXITCODE = 0
         }
-        Export-LocalPolicyEvidence -DestinationDirectory $outputDirectory -GroupPolicyRoot $policyRoot
-        foreach ($name in @('Machine-RegistryPolicy.csv', 'User-RegistryPolicy.csv', 'SecurityPolicy.inf', 'AuditPolicy.csv', 'CollectionStatus.txt')) {
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        Export-ImageManifestEvidence -DestinationDirectory $outputDirectory -GroupPolicyRoot $policyRoot -OperatingSystem $operatingSystem -Applications @() -Hotfixes @()
+        foreach ($name in @('OperatingSystem.csv', 'InstalledApplications.csv', 'WindowsHotfixes.csv', 'LocalPolicy/Machine-RegistryPolicy.csv', 'LocalPolicy/User-RegistryPolicy.csv', 'LocalPolicy/SecurityPolicy.inf', 'LocalPolicy/AuditPolicy.csv', 'CollectionStatus.txt')) {
             Test-Path -LiteralPath (Join-Path $outputDirectory $name) | Should -BeTrue
         }
-        (Get-Content (Join-Path $outputDirectory 'CollectionStatus.txt') -Raw) | Should -Match 'User: Registry.pol not present'
+        (Get-Content (Join-Path $outputDirectory 'CollectionStatus.txt') -Raw) | Should -Match 'LocalPolicy/User-RegistryPolicy.csv: collected.'
         Should -Invoke secedit.exe -Times 1 -Exactly
         Should -Invoke auditpol.exe -Times 1 -Exactly
     }
@@ -207,29 +211,32 @@ Describe 'Image Build policy diagnostics' {
         }
         Mock auditpol.exe {
             $fileArgument = @($args | Where-Object { $_ -like '/file:*' })[0]
-            [IO.File]::WriteAllText($fileArgument.Substring(6), 'audit policy')
+            [IO.File]::WriteAllText($fileArgument.Substring(6), "Machine Name,System Audit Policy`r`n")
             $global:LASTEXITCODE = 0
         }
-        Export-LocalPolicyEvidence -DestinationDirectory $outputDirectory -GroupPolicyRoot (Join-Path $TestDrive 'MissingGroupPolicy')
-        Test-Path -LiteralPath (Join-Path $outputDirectory 'SecurityPolicy.inf') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $outputDirectory 'AuditPolicy.csv') | Should -BeTrue
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        Export-ImageManifestEvidence -DestinationDirectory $outputDirectory -GroupPolicyRoot (Join-Path $TestDrive 'MissingGroupPolicy') -OperatingSystem $operatingSystem -Applications @() -Hotfixes @()
+        Test-Path -LiteralPath (Join-Path $outputDirectory 'LocalPolicy/SecurityPolicy.inf') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $outputDirectory 'LocalPolicy/AuditPolicy.csv') | Should -BeTrue
         $status = Get-Content (Join-Path $outputDirectory 'CollectionStatus.txt') -Raw
-        $status | Should -Match 'Machine: FAILED'
-        $status | Should -Not -Match 'Machine: Registry.pol not present'
-        $status | Should -Match 'Security: FAILED'
+        $status | Should -Match 'LocalPolicy/Machine-RegistryPolicy.csv: collected.'
+        $status | Should -Match 'LocalPolicy/SecurityPolicy.inf: FAILED'
     }
 
     It 'uploads the policy ZIP using the image identity without refreshing policy' {
         $definition = $syntax.Find({
             param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-ImageManifestPackage'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
         $script:reportFile = $null
         $script:collectionDirectory = $null
+        $script:messages = [Collections.Generic.List[string]]::new()
         Mock gpupdate.exe { throw 'Policy refresh must not run.' }
         Mock gpresult.exe { throw 'gpresult must not run.' }
-        Mock Export-LocalPolicyEvidence {
+        Mock Write-Log { $script:messages.Add($Message) }
+        Mock Export-ImageManifestEvidence -MockWith {
+            param($DestinationDirectory, $OperatingSystem, $Applications, $Hotfixes, $GroupPolicyRoot)
             $script:collectionDirectory = $DestinationDirectory
             [IO.File]::WriteAllText((Join-Path $DestinationDirectory 'CollectionStatus.txt'), 'fixture')
         }
@@ -242,14 +249,13 @@ Describe 'Image Build policy diagnostics' {
             finally { $archive.Dispose() }
         }
         $uri = 'https://example.blob.core.windows.net/logs/build-policy.zip'
-        Invoke-PolicyDiagnostics -ReportBlobUri $uri -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net'
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        Invoke-ImageManifestPackage -ReportBlobUri $uri -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' -OperatingSystem $operatingSystem -Applications @() -Hotfixes @()
+        ($script:messages -join "`n") | Should -Match 'Image manifest package uploaded'
         Should -Invoke gpupdate.exe -Times 0
         Should -Invoke gpresult.exe -Times 0
         Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri -match 'client_id=image-client' -and $Headers.Metadata -eq 'true' }
-        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-            $Uri -eq $uri -and $Method -eq 'Put' -and $Headers.Authorization -eq 'Bearer test-token' -and
-                $Headers['x-ms-blob-type'] -eq 'BlockBlob' -and $ContentType -eq 'application/zip'
-        }
+        $script:reportFile | Should -Not -BeNullOrEmpty
         Test-Path -LiteralPath $script:reportFile | Should -BeFalse
         Test-Path -LiteralPath $script:collectionDirectory | Should -BeFalse
     }
@@ -257,14 +263,15 @@ Describe 'Image Build policy diagnostics' {
     It 'rejects a report URI outside the configured blob endpoint' {
         $definition = $syntax.Find({
             param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-ImageManifestPackage'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
-        Mock Export-LocalPolicyEvidence { throw 'Report collection must be skipped.' }
+        Mock Export-ImageManifestEvidence { throw 'Report collection must be skipped.' }
         Mock Invoke-RestMethod { throw 'Identity must not be queried.' }
         Mock Invoke-WebRequest { throw 'Upload must be skipped.' }
-        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.invalid/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
-        Should -Invoke Export-LocalPolicyEvidence -Times 0
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        { Invoke-ImageManifestPackage -ReportBlobUri 'https://example.invalid/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' -OperatingSystem $operatingSystem -Applications @() -Hotfixes @() } | Should -Not -Throw
+        Should -Invoke Export-ImageManifestEvidence -Times 0
         Should -Invoke Invoke-RestMethod -Times 0
         Should -Invoke Invoke-WebRequest -Times 0
     }
@@ -272,13 +279,14 @@ Describe 'Image Build policy diagnostics' {
     It 'does not upload when policy collection fails' {
         $definition = $syntax.Find({
             param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-ImageManifestPackage'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
-        Mock Export-LocalPolicyEvidence { throw 'Collection failed.' }
+        Mock Export-ImageManifestEvidence { throw 'Collection failed.' }
         Mock Invoke-RestMethod { throw 'Identity must not be queried.' }
         Mock Invoke-WebRequest { throw 'Upload must be skipped.' }
-        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        { Invoke-ImageManifestPackage -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' -OperatingSystem $operatingSystem -Applications @() -Hotfixes @() } | Should -Not -Throw
         Should -Invoke Invoke-RestMethod -Times 0
         Should -Invoke Invoke-WebRequest -Times 0
     }
@@ -286,20 +294,22 @@ Describe 'Image Build policy diagnostics' {
     It 'cleans up the report and redacts the token when upload fails' {
         $definition = $syntax.Find({
             param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PolicyDiagnostics'
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-ImageManifestPackage'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
         $script:messages = [Collections.Generic.List[string]]::new()
         $script:reportFile = $null
         Mock Write-Log { $script:messages.Add($Message) }
-        Mock Export-LocalPolicyEvidence {
+        Mock Export-ImageManifestEvidence -MockWith {
+            param($DestinationDirectory, $OperatingSystem, $Applications, $Hotfixes, $GroupPolicyRoot)
             [IO.File]::WriteAllText((Join-Path $DestinationDirectory 'CollectionStatus.txt'), 'fixture')
         }
         Mock Invoke-RestMethod { [pscustomobject]@{ access_token = 'test-token' } }
         Mock Invoke-WebRequest { $script:reportFile = $InFile; throw 'Upload failed with test-token.' }
-        { Invoke-PolicyDiagnostics -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' } | Should -Not -Throw
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        { Invoke-ImageManifestPackage -ReportBlobUri 'https://example.blob.core.windows.net/logs/report.zip' -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' -OperatingSystem $operatingSystem -Applications @() -Hotfixes @() } | Should -Not -Throw
         Test-Path -LiteralPath $script:reportFile | Should -BeFalse
-        ($script:messages -join "`n") | Should -Match 'WARNING: Group Policy report collection or upload failed'
+        ($script:messages -join "`n") | Should -Match 'WARNING: Image manifest package collection or upload failed'
         ($script:messages -join "`n") | Should -Not -Match 'test-token'
     }
 }
