@@ -40,7 +40,7 @@ the rollout stays tied to the version that was tested.
 | Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](../storage-quota-manager.md) |
 | Profile ACL repair | Repair existing FSLogix profile permissions for identity-based access. | [FSLogix profile ACL repair](repair-fslogix-profile-acl.md) |
 | Add hosts | Deploy additional VMs into an existing standard-management pool; standard pools only. | [Session Hosts add-on](../add-ons/session-hosts/README.md) |
-| Force-tunneled Microsoft 365 routes | Keep Microsoft 365 route prefixes current and choose direct or firewall-inspected egress. | [Keep Microsoft 365 off the forced tunnel](../m365-route-table-updater.md) |
+| Force-tunneled Microsoft 365 routes | Keep Microsoft 365 route prefixes current and choose direct or firewall-inspected egress. | [Keep Microsoft 365 off the forced tunnel](../add-ons/m365-route-table-updater/README.md) |
 
 ## Your monthly image routine (connected clouds)
 
