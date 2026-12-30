@@ -811,7 +811,7 @@ resource imageManifest 'Microsoft.Compute/virtualMachines/runCommands@2023-07-01
       : [
           {
             name: 'ReportBlobUri'
-            value: '${logBlobContainerUri}${imageVmName}-GroupPolicy-${buildTimestamp}.zip'
+            value: '${logBlobContainerUri}${imageVmName}-Image-Manifest-${buildTimestamp}.zip'
           }
           {
             name: 'UserAssignedIdentityClientId'
