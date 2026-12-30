@@ -5,12 +5,15 @@
 
 ## Monitoring
 
-Select an existing Log Analytics workspace that accepts diagnostic settings from the storage
-resources. Azure Files emits storage diagnostics supported by the selected account and configuration;
-Azure NetApp Files monitoring depends on the NetApp resource configuration.
+Select an existing Log Analytics workspace that accepts diagnostic settings from Azure Files.
+The shared module does not configure NetApp diagnostics; manage those on the NetApp resources.
+See [Azure Files monitoring](https://learn.microsoft.com/azure/storage/files/storage-files-monitoring).
 
 Validate deployed account IDs, server FQDNs, backup protected items, private endpoint state, and
 role assignments after deployment. A successful ARM deployment does not prove SMB access or restore
-functionality.
+functionality. Monitor backup jobs and verify one Profile protected item per account, no Office
+protected items, and a successful scheduled snapshot and restore. See
+[Azure Backup monitoring](https://learn.microsoft.com/azure/backup/backup-azure-monitoring-built-in-monitor).
+Failed cleanup is visible in the deployment Run Command resources.
 
 **Next:** [Troubleshoot FSLogix Storage](troubleshoot.md)
