@@ -184,7 +184,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 **Template:** `deployments/imageManagement/imageManagement.json`
 
 Deploy directly using the [Image Management guide](../solutions/image-management/deploy.md), then
-upload artifacts with [Update-ImageArtifacts.ps1](../update-image-artifacts.md).
+upload artifacts with [Update-ImageArtifacts.ps1](../solutions/image-management/reference-artifact-script.md).
 
 ```text
 Inputs from Step 1 (if CMK):
@@ -279,7 +279,7 @@ update existing VMs separately; publication alone does not install software.
 For standard host pools, use direct VM assignment or customer-owned automation. FederalAVD does
 not apply the automated-host-pool assignment policy to standard hosts.
 
-See [Publish Artifact Packages as VM Applications](../vm-applications.md) for package eligibility,
+See [Publish Artifact Packages as VM Applications](../solutions/image-management/vm-applications.md) for package eligibility,
 lifecycle commands, versioning, and air-gapped publication.
 
 ---
@@ -593,8 +593,8 @@ customization, or endpoint-management workflows.
 
 - [Quick Start Guide](../get-started/README.md) — Step-by-step walkthrough with portal options
 - [Image Management reference](../solutions/image-management/reference.md) — Infrastructure parameters
-- [Update-ImageArtifacts Script](../update-image-artifacts.md) — Artifact upload options
-- [VM Application Publishing Guide](../vm-applications.md) — Explicit publication and assignment handoff
+- [Update-ImageArtifacts Script](../solutions/image-management/reference-artifact-script.md) — Artifact upload options
+- [VM Application Publishing Guide](../solutions/image-management/vm-applications.md) — Explicit publication and assignment handoff
 - [Image Build Guide](../image-build.md) — Image build parameters and monitoring
 - [Host Pool Deployment Guide](../solutions/host-pools/README.md) — Full host pool parameter reference
 - [Air-Gapped Cloud Guide](../plan/air-gapped-clouds.md) — Secret/Top Secret cloud considerations

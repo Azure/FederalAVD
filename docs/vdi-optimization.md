@@ -31,7 +31,7 @@ identity (Storage Blob Data Reader). Without artifact storage it uses the pinned
 URLs, unless the air-gapped option is on; then it skips the download. The configured package
 overwrites existing templates without comparing versions. Use approved packages appropriate for
 the installed products and any other template languages. A storage failure does not retry the public source.
-Run [`Update-ImageArtifacts.ps1`](update-image-artifacts.md) before the build. The pinned URLs change
+Run [`Update-ImageArtifacts.ps1`](solutions/image-management/reference-artifact-script.md) before the build. The pinned URLs change
 after a refreshed repository update is reviewed and adopted, not automatically on each build.
 After updating from a version that used `AdminTemplates_x64.exe`, upload the newly named Office
 package before running an Image Build with the updated template.

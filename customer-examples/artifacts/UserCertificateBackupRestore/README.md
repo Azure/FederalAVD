@@ -164,7 +164,7 @@ host startup, and the forms read them at their next launch. Without
 `-ConfigureLocalGpo`, supplied settings retain the direct-HKLM behavior.
 
 Package/upload using the repository's
-[Update-ImageArtifacts.ps1 workflow](../../../docs/update-image-artifacts.md).
+[Update-ImageArtifacts.ps1 workflow](../../../docs/solutions/image-management/reference-artifact-script.md).
 Reference the resulting ZIP in an image-build or session-host customization:
 
 ```json
@@ -231,7 +231,7 @@ version whenever the payload or lifecycle commands change.
 ```
 
 Use the returned version `packageReferenceId` for your VM/host-pool assignment
-as documented in [VM Applications](../../../docs/vm-applications.md).
+as documented in [VM Applications](../../../docs/solutions/image-management/vm-applications.md).
 The sample lifecycle manages **application files and shortcuts only**.
 Keep HKLM/local-GPO settings under image customization or your policy manager:
 the VM Application commands intentionally omit policy configuration and cleanup

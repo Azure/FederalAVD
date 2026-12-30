@@ -100,7 +100,7 @@ the script zips and uploads it.
 If you keep customer content outside the extracted repo zip, pass `-CustomerRootPath` to
 `Update-ImageArtifacts.ps1` or `Invoke-ImageBuilds.ps1` so they read from your external customer
 folder. Deploy [Image Management](../docs/solutions/image-management/deploy.md) with the external
-parameter file path, then run [Update-ImageArtifacts.ps1](../docs/update-image-artifacts.md) with
+parameter file path, then run [Update-ImageArtifacts.ps1](../docs/solutions/image-management/reference-artifact-script.md) with
 the deployment's `artifactsStorageAccountResourceId` output.
 
 ## Source Control for Customer Content

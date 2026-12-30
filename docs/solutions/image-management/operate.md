@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · **Operate** · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Artifacts](artifacts.md) · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · **Operate** · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Artifacts](artifacts.md) · [VM Applications](vm-applications.md)
 
 # Operate Image Management
 
@@ -17,7 +17,7 @@ with the updater. The uploading identity needs Storage Blob Data Contributor.
 ```
 
 See the [artifacts guide](artifacts.md) for package construction and usage, and the
-[updater guide](../../update-image-artifacts.md) for download, packaging, customer content,
+[updater guide](reference-artifact-script.md) for download, packaging, customer content,
 and air-gapped options. Do not run this upload against an empty storage-account output.
 
 ## Hand off to Image Build

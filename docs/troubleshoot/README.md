@@ -1135,7 +1135,7 @@ Get-Content "C:\WindowsAzure\Logs\Plugins\Microsoft.CPlat.Core.RunCommandWindows
 If you encounter issues not covered here:
 
 1. **Check existing documentation:**
-   - [Update-ImageArtifacts Script Guide](../update-image-artifacts.md)
+   - [Update-ImageArtifacts Script Guide](../solutions/image-management/reference-artifact-script.md)
    - [Troubleshooting Guide](README.md)
    - [Quick Start Guide](../get-started/README.md)
 

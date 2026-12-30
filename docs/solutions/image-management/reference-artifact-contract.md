@@ -1,5 +1,6 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Artifacts](artifacts.md) · **Artifact contract** · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · **Reference** · [Artifacts](artifacts.md) · [VM Applications](vm-applications.md)
+Reference pages: [Parameters](reference.md) · **Artifact contract** · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md) · [Artifact script](reference-artifact-script.md) · [Artifact downloads](reference-artifact-downloads.md) · [Artifact staging](reference-artifact-staging.md)
 
 # Artifact execution contract
 
@@ -249,7 +250,7 @@ Downloaded on = 12/15/2024 10:31:12 AM
 --------------------------------------------------
 ```
 
-> For the full packaging and staging details (rules, directory layout, `-CustomerRootPath` usage, air-gapped file placement), see [Update-ImageArtifacts.ps1 Script Guide — Artifacts Directory Structure](../../update-image-artifacts.md#artifacts-directory-structure).
+> For the full packaging and staging details (rules, directory layout, `-CustomerRootPath` usage, air-gapped file placement), see [Update-ImageArtifacts.ps1 Script Guide — Artifacts Directory Structure](reference-artifact-staging.md#artifacts-directory-structure).
 
 ### Maintainer reference
 

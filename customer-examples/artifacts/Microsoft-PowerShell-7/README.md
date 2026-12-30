@@ -95,10 +95,10 @@ The `PowerShell7` entry in
 `PowerShell-7.*-win-x64.zip` asset from the official
 [PowerShell releases](https://github.com/PowerShell/PowerShell/releases) and stages `PowerShell7.zip`.
 This uses the existing GitHub downloader without changes. When migrating an existing artifact
-folder, manually remove previously staged MSI/MSIX payloads and any other root-level ZIPs before
+folder, manually remove existing MSI/MSIX payloads and any other root-level ZIPs before
 packaging; keep the deployment script, README, and `PowerShell7.zip`. The updater does not clean
 old payloads from single-file download destinations.
-See the [GitHub download rules](../../../docs/update-image-artifacts.md#4-github-releases).
+See the [GitHub download rules](../../../docs/solutions/image-management/reference-artifact-downloads.md#4-github-releases).
 
 For an exact connected download, run from the repository root:
 
@@ -121,7 +121,7 @@ the complete selected artifact folder through the approved process. Pre-stage it
 
 Use `powershell.exe` lifecycle commands that expand the artifact ZIP before calling this script
 with `-DeploymentType Install` or `Uninstall`, following the
-[VM Applications guide](../../../docs/vm-applications.md). Publish/assign this application separately
+[VM Applications guide](../../../docs/solutions/image-management/vm-applications.md). Publish/assign this application separately
 from uploading artifacts. Do not also bake it into an image assigned the same VM Application unless
 you intend that application's removal to remove the baked installation.
 

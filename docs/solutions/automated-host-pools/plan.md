@@ -50,7 +50,7 @@ credentials and encryption vaults are independently selectable by resource ID an
   Each selected version must be replicated to the session-host region. Azure supports at most 25
   VM Applications per VM, one version of each application, 2 GB per application package, and 50 GB
   total across all application packages. FederalAVD artifact ZIPs can be published with the
-  [VM Application publishing workflow](../../vm-applications.md) before this deployment.
+  [VM Application publishing workflow](../image-management/vm-applications.md) before this deployment.
 - When PaaS private endpoints are enabled, endpoint subnets for Shared Services operations
   resources and FSLogix storage, plus the applicable Key Vault, Azure Files, Azure Backup, Blob,
   and Queue private DNS zone resource IDs.

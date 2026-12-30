@@ -1,12 +1,12 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent $PSScriptRoot
-    $document = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\vm-applications.md') -Raw
+    $document = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\image-management\vm-applications.md') -Raw
 }
 
 Describe 'VM Application placement and lifecycle documentation' {
     It 'references both existing placement and lifecycle images' {
         foreach ($image in @('vm-apps-one-image-many-pools.png', 'vm-apps-when-hosts-get-apps.png')) {
-            $document.Contains("](images/$image)") | Should -BeTrue
+            $document.Contains("](../../images/$image)") | Should -BeTrue
             Test-Path -LiteralPath (Join-Path $repoRoot "docs\images\$image") -PathType Leaf | Should -BeTrue
         }
     }

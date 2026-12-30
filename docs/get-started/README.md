@@ -132,7 +132,7 @@ Use this path when you need to build your own image or add advanced options such
 - **Custom image with CMK:** Approved encryption vault → Image Management → upload artifacts → Image Build → Host Pool.
 - **Shared workspace and profiles:** Shared Services → FSLogix Storage → Host Pool(s).
 
-For a custom image, use the **AVD Image Management** form, then [upload artifacts](../update-image-artifacts.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](../image-build.md) for the required networking and identity inputs.
+For a custom image, use the **AVD Image Management** form, then [upload artifacts](../solutions/image-management/reference-artifact-script.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](../image-build.md) for the required networking and identity inputs.
 
 Use the [Design Guide](../plan/architecture.md), [Compliance: start here](../plan/compliance/README.md#start-here), and [Host Pool Management Decision Guide](../plan/host-pool-types.md) to confirm production choices.
 

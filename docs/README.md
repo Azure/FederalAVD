@@ -27,7 +27,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Host pool deployment](solutions/host-pools/README.md): deploy a standard host pool.
 - [Image build](image-build.md): build a custom session-host image.
 - [Artifacts](solutions/image-management/artifacts.md): package and deploy software and configuration.
-- [VM Applications](vm-applications.md): publish packages to a Compute Gallery.
+- [VM Applications](solutions/image-management/vm-applications.md): publish packages to a Compute Gallery.
 - [Entra Kerberos, cloud-only](entra-kerberos-cloud-only.md) and
   [hybrid](entra-kerberos-hybrid.md): configure Azure Files identity.
 - [VDI optimization](vdi-optimization.md): review image settings and trade-offs.
@@ -45,7 +45,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Day-two operations](operate/README.md): plan routine operations.
 - [Monthly image operations](operate/monthly-image-release.md): run the air-gapped image cycle.
 - [Automation guide](operate/automation-pipelines.md): automate deployment and image refresh.
-- [Update Image Artifacts](update-image-artifacts.md): download, package, and upload artifacts.
+- [Update Image Artifacts](solutions/image-management/reference-artifact-script.md): download, package, and upload artifacts.
 - [Shared-resource chargeback](plan/chargeback.md): attribute infrastructure costs.
 
 ## Troubleshoot

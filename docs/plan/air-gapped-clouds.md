@@ -101,7 +101,7 @@ working AVD service and installer access; image availability alone does not esta
    These are not the only Image Build inputs: provide the build subnet and source image settings.
 6. **Stage and upload artifacts.** Follow [stage and upload on high](#stage-and-upload-on-high).
    Verify each selected package and referenced blob. For post-creation packages, confirm Compute
-   Gallery VM Applications are supported, then follow the [VM Application guide](../vm-applications.md).
+   Gallery VM Applications are supported, then follow the [VM Application guide](../solutions/image-management/vm-applications.md).
 7. **Build the custom image**, if selected. Set `downloadLatestMicrosoftContent = false` and
    `vdiOptimizationAirGapped = true`, and review the [custom image build](#custom-image-build)
    settings and Office dependency. Save parameters under `customer/parameters/imageBuild/` and
@@ -570,7 +570,7 @@ target environment.
 
 - [Quick Start](../get-started/README.md) and [host pool deployment](../solutions/host-pools/README.md)
 - [Image Management](../solutions/image-management/README.md), [image build](../image-build.md),
-  and [artifact uploader](../update-image-artifacts.md)
+  and [artifact uploader](../solutions/image-management/reference-artifact-script.md)
 - [Session Host Replacer](../add-ons/session-host-replacer/README.md) and [monthly image operations](../operate/monthly-image-release.md)
 - [Storage Quota Manager](../../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)
 - [Air-gapped release reference for maintainers](../reference/air-gapped-release.md)

@@ -96,11 +96,11 @@ Copy-Item -Path "customer-examples\parameters\imageManagement\vmApplications.jso
 ```
 
 Validate and publish it with `deployments/Publish-VMApplications.ps1`. See the
-[VM Application publishing guide](../../docs/vm-applications.md) for lifecycle command,
+[VM Application publishing guide](../../docs/solutions/image-management/vm-applications.md) for lifecycle command,
 versioning, managed identity, and air-gapped guidance.
 
 ## Further reading
 
 - [Parameters Reference](../../docs/reference/parameters.md)
 - [Quick Start](../../docs/get-started/README.md)
-- [Update-ImageArtifacts.ps1 Script Guide](../../docs/update-image-artifacts.md)
+- [Update-ImageArtifacts.ps1 Script Guide](../../docs/solutions/image-management/reference-artifact-script.md)

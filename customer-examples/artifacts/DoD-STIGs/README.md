@@ -1,4 +1,4 @@
-﻿# Apply-STIGsAVD.ps1
+# Apply-STIGsAVD.ps1
 
 ## Overview
 
@@ -21,7 +21,7 @@ The `DoDSTIGGPOPackage` entry in the
 JSON catalog, selects the newest GPO ZIP by publication date, and stages it as `STIGs.zip`.
 It excludes the separate Intune policy package and retains revision suffixes in the source URL.
 Add that entry and the required `LGPO` entry to your customer manifest on a connected preparation
-system. See [JSON download fields](../../../docs/update-image-artifacts.md#general-json-endpoints).
+system. See [JSON download fields](../../../docs/solutions/image-management/reference-artifact-downloads.md#general-json-endpoints).
 
 The LGPO download entry should target only `DoD-STIGs`. This artifact installs
 LGPO itself when needed; no separate LGPO customization is required. When migrating

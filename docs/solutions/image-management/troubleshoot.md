@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · **Troubleshoot** · [Reference](reference.md) · [Artifacts](artifacts.md) · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · **Troubleshoot** · [Reference](reference.md) · [Artifacts](artifacts.md) · [VM Applications](vm-applications.md)
 
 # Troubleshoot Image Management
 
@@ -36,5 +36,23 @@ Confidential VM key with this option enabled can fail. See
 - Parameters are missing or an installer fails: check the argument format and accepted exit-code list.
 - Upload returns 403: verify `Storage Blob Data Contributor` on artifact storage.
 - Review runner and Run Command logs using [artifact troubleshooting](../../troubleshoot/README.md#artifacts).
+
+## Artifact updater
+
+### Storage access denied (403)
+
+- Verify **Storage Blob Data Contributor** is assigned to your Entra identity on the storage account (not just at subscription/RG level)
+- Confirm the storage account has not disabled public network access without a private endpoint or service endpoint configured for your client
+
+### Download failures
+
+- Check internet connectivity from the machine running the script
+- Verify URLs in the downloads parameter file are still valid
+- On high, use `-CustomerDownloadsMode None` to keep public customer entries out of the download phase. If base endpoints are unreachable, obtain the required target-cloud files through approved internal distribution before using `-SkipDownloadingNewSources`. Do not replace them with public low-side outputs. See the [Air-Gapped Cloud Guide](../../plan/air-gapped-clouds.md).
+
+### Parameter file not found
+
+- The base downloads files are in `deployments/shared/data/` and are included with the repository — they should always be present
+- If you expect optional downloads to be merged, verify `customer/parameters/imageManagement/downloads.json` exists and contains valid JSON
 
 **Next:** [Reference](reference.md).
