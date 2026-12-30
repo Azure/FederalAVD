@@ -1,12 +1,9 @@
-﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Build
+[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md)
 
-> **Technical reference:** [Image Build template documentation](../deployments/imageBuild/README.md) covers every parameter and CI/CD usage.
+# Plan Image Build
 
-# Custom image build guide
-
-## Overview
-
-FederalAVD provisions a Windows build VM, applies selected software and optimizations, generalizes Windows, and publishes a version to Azure Compute Gallery. Bicep orchestrates provisioning and cleanup; VM customizations run through Azure VM Run Commands. The workflow does not use Azure VM Image Builder service. For a tool comparison with Packer and AIB, see [Image build approach](plan/architecture.md#image-build-approach).
+Choose the source image, network, credentials, and build options for the host lifecycle.
 
 ## Before you start
 
@@ -20,14 +17,6 @@ Deployed Image Management? You already have the gallery, artifact storage, ident
   `VirtualMachineAdminUserName` and `VirtualMachineAdminPassword`. Enable template deployment
   on the vault and grant the deployment identity `Microsoft.KeyVault/vaults/deploy/action`.
 - [ ] Review [Image hygiene](#image-hygiene), including MDE onboarding and encrypted OS disks, before using a captured image.
-
-## Build with the portal form
-
-For a first deployment, [publish the guided Template Spec forms](get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms).
-
-In Azure Portal, open **Template Specs**, select **AVD Custom Image**, and choose **Deploy**. After deployment, select **Download template and parameters**. Save the exported parameter file under `customer/parameters/imageBuild/`; remove the generated `timeStamp` parameter before reuse or later builds will reuse the same version timestamp.
-
-If Template Specs are unavailable, copy a sample from `deployments/imageBuild/parameters/` into the customer folder before editing; repository updates overwrite shared samples. The Blue Button is an alternative for connected clouds but is unavailable in air-gapped clouds; use Template Specs or PowerShell there. For connected clouds, use [Deploy to Azure](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2FimageBuild%2FimageBuild.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2FimageBuild%2FuiFormDefinition.json) or [Deploy to Azure Government](https://portal.azure.us/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2FimageBuild%2FimageBuild.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure%2FFederalAVD%2Fmain%2Fdeployments%2FimageBuild%2FuiFormDefinition.json).
 
 ## Common choices
 
@@ -46,7 +35,7 @@ credentials in parameter files or source control.
 
 Use credentials dedicated to image building: the account may remain in the captured image.
 Review the image and credential lifecycle before distributing it. See the
-[credential reference](../deployments/imageBuild/README.md#build-vm-credentials).
+[credential reference](../../../deployments/imageBuild/README.md#build-vm-credentials).
 
 ### Image Management inputs
 
@@ -88,7 +77,7 @@ The selected publisher, offer, and SKU are stamped as `sourceImagePublisher`, `s
 
 Teams attempts to install or update its prerequisites during image builds. Missing required
 components fail the build; WebRTC is optional unless selected above. See the
-[runtime checks and staging guidance](../deployments/imageBuild/README.md#requireteamswebrtc).
+[runtime checks and staging guidance](../../../deployments/imageBuild/README.md#requireteamswebrtc).
 The form selects Outlook Classic by default, excludes new Outlook unless `OutlookForWindows` is
 selected, and removes `Microsoft.OutlookForWindows` by default.
 
@@ -120,7 +109,7 @@ Use the exported ARM parameter-file structure. `blobNameOrUri` accepts a blob na
 }
 ```
 
-Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `Invoke-Customization.ps1`; native installer switches apply only to EXE, MSI, and BAT artifacts. Each customization runs as a separate VM Run Command. See [Understanding Artifacts](solutions/image-management/artifacts.md) and [Creating Custom Artifacts](solutions/image-management/artifacts.md#create-an-artifact).
+Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `Invoke-Customization.ps1`; native installer switches apply only to EXE, MSI, and BAT artifacts. Each customization runs as a separate VM Run Command. See [Understanding Artifacts](../image-management/artifacts.md) and [Creating Custom Artifacts](../image-management/artifacts.md#create-an-artifact).
 
 | Parameter | Description | Example |
 | --- | --- | --- |
@@ -133,7 +122,7 @@ Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `I
 
 ### Choose a VDI optimization profile
 
-![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](images/match-image-to-pool.png)
+![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](../../images/match-image-to-pool.png)
 
 | Host pool | How hosts get updates | Profile |
 | --- | --- | --- |
@@ -145,14 +134,14 @@ Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `I
 
 The form and template default to `None`; select a profile that matches how session hosts receive updates. `NonPersistent` is for image-managed pooled hosts, while `Persistent` leaves the profile-specific update-channel lockdown out for hosts serviced in place. Do not use `NonPersistent` for personal or in-place-serviced hosts: it disables Windows Update and selected application updates, and disables VSS, changing application-consistent Azure VM Backup behavior.
 
-`vdiOptimizationAirGapped` is independent of the profile, including when it is `None`; it is not an outbound firewall. The optimizer does not install or configure OneDrive or FSLogix. See the [VDI optimization guide](vdi-optimization.md) for the settings, profile differences, download caveats, commands, and verification steps, and [OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md) for related configuration guidance.
+`vdiOptimizationAirGapped` is independent of the profile, including when it is `None`; it is not an outbound firewall. The optimizer does not install or configure OneDrive or FSLogix. See the [VDI optimization guide](reference-vdi-optimization.md) for the settings, profile differences, download caveats, commands, and verification steps, and [OneDrive, FSLogix, and Storage Sense](../../onedrive-fslogix.md) for related configuration guidance.
 
 Full profiles obtain Edge and Office policy templates from configured artifact storage, or
 public Microsoft URLs when no container is configured and the air-gapped switch is off. With the
 switch on and no storage, the templates are skipped. The packages overwrite existing templates.
 Stage the native files and configure reachable
 storage for disconnected builds; see
-[VDI optimization](vdi-optimization.md#how-image-build-runs-it).
+[VDI optimization](reference-vdi-optimization.md#how-image-build-runs-it).
 
 Maintain a tested image-refresh and security-signature update process for image-managed hosts,
 including disconnected hosts.
@@ -164,142 +153,6 @@ including disconnected hosts.
 | **installUpdates** | Install Windows Updates during the build. | `true` |
 | **updateService** | Update source: `MU` or `WSUS`. With updates enabled, `MU` is rejected in Secret and Top Secret. | `MU` |
 | **wsusServer** | WSUS server URL; required when `updateService` is `WSUS`. | `https://<wsus-server>:<port>` |
-
-### Logging
-
-| Parameter | Description | Example |
-| --- | --- | --- |
-| **collectCustomizationLogs** | Upload configured build steps' Run Command output and local policy evidence to existing blob storage. | `true` (default `false`) |
-| **logStorageAccountResourceId** | Existing storage account receiving build logs; deploy Image Management with `deployBuildLogsStorageAccount = true` to create one. | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Storage/storageAccounts/{name}` |
-| **logContainerName** | Log container name. | `image-customization-logs` |
-
-## After the build
-
-### Gallery version and replication
-
-1. Confirm the subscription deployment succeeded and the new image version appears under the expected Compute Gallery image definition.
-2. Check publishing and regional replication status. Wait for replication to complete in every host-pool region before selecting the image.
-3. Keep the image-version number with the build record. Builds targeting one definition must use distinct version numbers.
-
-### Use the image in a host pool
-
-Set host-pool `customImageResourceId` to a Compute Gallery image definition ID to use its latest version, or to an image-version ID such as `.../versions/1.0.0` to pin that version:
-
-```json
-{
-  "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
-  "contentVersion": "1.0.0.0",
-  "parameters": {
-    "customImageResourceId": {
-      "value": "/subscriptions/<subscription-id>/resourceGroups/<gallery-resource-group>/providers/Microsoft.Compute/galleries/<gallery-name>/images/win11-25h2-avd"
-    }
-  }
-}
-```
-
-A definition ID uses the newest version that is not marked **Exclude from latest**. Do not use `/versions/latest`: Session Host Replacer treats it as a fixed version and skips its exclusion, replication, and rollout checks.
-
-### Monitoring image builds
-
-In **Subscriptions > Deployments**, inspect deployment status and nested errors. In the build resource group, inspect the build VM's **Run Commands** and their output.
-
-### Customization logs
-
-Log collection requires an existing log container and a user-assigned identity with Storage Blob Data Contributor on that account. Image Management can provision storage and grant the role when `deployBuildLogsStorageAccount = true`. Storage lifecycle settings control retention.
-
-| Log source | File naming convention |
-| --- | --- |
-| Remove Appx packages | `{vm-name}-Remove-AppxPackages-{timestamp}.log` |
-| FSLogix | `{vm-name}-FSLogix-{timestamp}.log` |
-| Microsoft 365 Apps | `{vm-name}-Office-{timestamp}.log` |
-| OneDrive | `{vm-name}-OneDrive-{timestamp}.log` |
-| Teams | `{vm-name}-Teams-{timestamp}.log` |
-| Custom and VDI artifacts | `{vm-name}-{artifact-name}-{timestamp}.log`; spaces in artifact names become hyphens. |
-| Windows Update | `{vm-name}-Install-Updates-{timestamp}.log` |
-| Optimization | `{vm-name}-Optimize-AVDImage-{timestamp}.log` |
-| Image cleanup | `{vm-name}-Cleanup-Image-{timestamp}.log` |
-| Image manifest | `{vm-name}-Image-Manifest-{timestamp}.log` |
-| Image manifest package | `{vm-name}-Image-Manifest-{timestamp}.zip` |
-| Servicing check | `{vm-name}-CbsCheck-{context}-{timestamp}.log` |
-| Conditional restart | `{vm-name}-ConditionalRestart-{context}-{timestamp}.log` |
-| Sysprep | `{vm-name}-Sysprep-{timestamp}.log` |
-
-The servicing-check and conditional-restart contexts are `PreBuild`, `PostUpdates`, and `PostCleanup` when those checks run.
-
-Only the output stream is uploaded. If a step fails, see [Monitoring image builds](#monitoring-image-builds).
-
-The image manifest ZIP is collected on the build VM after cleanup and before Sysprep, but only when
-a log storage container is configured. It is stored next to the image manifest `.log` in that container
-and contains:
-
-- `CollectionStatus.txt`: each file is listed as collected or FAILED. Failed files are omitted from
-  the ZIP; check this file before relying on the archive.
-- `OperatingSystem.csv`: `ProductName`, `EditionID`, `DisplayVersion`, `Build`, `InstallDateUtc`,
-  and `CollectedUtc`
-- `InstalledApplications.csv`: `DisplayName`, `DisplayVersion`, and `Publisher`
-- `WindowsHotfixes.csv`: `HotFixID`, `Description`, and `InstalledOn`
-- `LocalPolicy/Machine-RegistryPolicy.csv` and `LocalPolicy/User-RegistryPolicy.csv`: configured values
-  from the local machine and general local user `Registry.pol` files. Columns are `Path`, `ValueName`,
-  `Value`, and `Type`. String and integer values are decoded; binary and unsupported data is shown
-  as hex, and deletion directives are omitted. These are configured instructions, not effective
-  policy; per-user local GPOs and direct registry settings are not included.
-- `LocalPolicy/SecurityPolicy.inf`: a `secedit /export` of the live local security database for
-  `SECURITYPOLICY`, `USER_RIGHTS`, `GROUP_MGMT`, `REGKEYS`, `FILESTORE`, and `SERVICES`. The export
-  is not proof that every exported setting is enforced.
-- `LocalPolicy/AuditPolicy.csv`: the `auditpol /backup` export of system audit policy, per-user audit
-  policy, and audit options.
-
-Every generated CSV uses UTF-8 without a BOM and starts with its header row on line 1. CollectionStatus.txt
-also uses UTF-8 without a BOM. Collection does not refresh Group Policy or run a resultant-set report.
-Individual export, archive, and upload failures are warnings; a manifest Run Command timeout can still
-fail the build. The archive
-can contain internal policy details, account names, and SIDs. Restrict access to the build VM's temporary
-files and log storage, and choose an appropriate retention period. Temporary files are removed after the
-upload attempt when possible. Image Management's default log lifecycle makes blobs eligible for deletion
-after seven days; adjust it when build evidence must be retained longer.
-
-See [detailed log and Run Command steps](troubleshoot/README.md#image-build-logs). Typical builds take 45-90 minutes depending on customizations, installer complexity, Windows Update, and network download speeds. For automatic replacement of eligible standard pooled session hosts, see [Session Host Replacer](add-ons/session-host-replacer/README.md).
-
-## Rebuild with PowerShell or Azure CLI
-
-### Invoke-ImageBuilds.ps1
-
-The [`deployments/Invoke-ImageBuilds.ps1`](../deployments/Invoke-ImageBuilds.ps1) helper resolves its template and customer paths relative to the script and can run from any working directory. Examples are from the repository root:
-
-```powershell
-Connect-AzAccount -Environment AzureUSGovernment
-Set-AzContext -Subscription '<subscription-id>'
-.\deployments\Invoke-ImageBuilds.ps1 -Location 'usgovvirginia' -ParameterFilePrefixes @('demo.imageBuild')
-.\deployments\Invoke-ImageBuilds.ps1 -Location 'usgovvirginia' -ParameterFilePrefixes @('dev.imageBuild', 'test.imageBuild')
-```
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| **Location** | String | Yes | Subscription deployment location; build compute uses the subnet's region. |
-| **ParameterFilePrefixes** | Array | No | Names before `.parameters.json`; defaults to empty, so provide at least one prefix. |
-| **CustomerRootPath** | String | No | Customer root path; defaults to the repository's `customer` directory. |
-
-The helper checks the customer directory, then `deployments/imageBuild/parameters/`. Set the Azure subscription in the current context before running it. Distinct prefixes are recommended for concurrent launches.
-
-### Direct Azure PowerShell or Azure CLI deployment
-
-Run from the repository root with an exported parameter file:
-
-```powershell
-New-AzSubscriptionDeployment `
-  -Location 'usgovvirginia' `
-  -TemplateFile '.\deployments\imageBuild\imageBuild.json' `
-  -TemplateParameterFile '.\customer\parameters\imageBuild\<prefix>.imageBuild.parameters.json' `
-  -Name "<deployment-name>"
-```
-
-```bash
-az deployment sub create \
-  --location usgovvirginia \
-  --template-file ./deployments/imageBuild/imageBuild.json \
-  --parameters @./customer/parameters/imageBuild/'<prefix>'.imageBuild.parameters.json \
-  --name '<deployment-name>'
-```
 
 ## Advanced
 
@@ -333,11 +186,11 @@ The Azure identity running the subscription deployment needs:
 | **Quick: temporary resource group** | Owner, or Contributor plus User Access Administrator at subscription scope | Creates the temporary resource group and assigns Contributor to the orchestration VM identity. |
 | **Recommended: existing resource group** | `Microsoft.Resources/deployments/write` at subscription scope, Contributor on the build resource group, and Contributor on the gallery resource group | The template is subscription-scoped, deploys VMs to the existing group, and creates the image version in the gallery. No role assignments are created in this path. |
 
-The existing-resource-group path avoids subscription-level role-assignment rights. The supplied managed identity needs Contributor on the build resource group, Storage Blob Data Reader on artifact storage when used, and Storage Blob Data Contributor on log storage when collection is enabled. Image Management can grant these roles when corresponding resources are enabled. See [Storage Blob Data Access Fails with 403](troubleshoot/README.md#storage-blob-data-access-fails-with-403) for data-plane access details.
+The existing-resource-group path avoids subscription-level role-assignment rights. The supplied managed identity needs Contributor on the build resource group, Storage Blob Data Reader on artifact storage when used, and Storage Blob Data Contributor on log storage when collection is enabled. Image Management can grant these roles when corresponding resources are enabled. See [Storage Blob Data Access Fails with 403](../../troubleshoot/README.md#storage-blob-data-access-fails-with-403) for data-plane access details.
 
 ### Build architecture
 
-![Inside one image build, six steps on the build VM: 1 Prepare, marketplace image and remove unwanted apps; 2 Microsoft apps (FSLogix, Microsoft 365 Apps, OneDrive, Teams), then restart; 3 your customizations artifacts, then restart; 4 Windows Update from Microsoft Update or WSUS, then restart; 5 Finalize with vdiCustomizations, then optimization profile and cleanup, no restarts; 6 Publish: Sysprep, capture to Compute Gallery, replicate to regions. Typical build: 45-90 minutes.](images/image-build-steps.png)
+![Inside one image build, six steps on the build VM: 1 Prepare, marketplace image and remove unwanted apps; 2 Microsoft apps (FSLogix, Microsoft 365 Apps, OneDrive, Teams), then restart; 3 your customizations artifacts, then restart; 4 Windows Update from Microsoft Update or WSUS, then restart; 5 Finalize with vdiCustomizations, then optimization profile and cleanup, no restarts; 6 Publish: Sysprep, capture to Compute Gallery, replicate to regions. Typical build: 45-90 minutes.](../../images/image-build-steps.png)
 
 The source can also be an existing image selected with `customSourceImageResourceId`. Microsoft app installation, customizations, Windows Update, and their associated restarts run only when selected.
 
@@ -346,7 +199,7 @@ What the picture does not show:
 - **Two VMs.** The deployment uses the build resource group you selected, or creates a temporary one, and provisions the build VM (the one captured) and an orchestration VM. Customizations run as Run Commands on the build VM; the orchestration VM restarts it and removes finished Run Commands.
 - **Servicing checks.** The build checks for pending Windows servicing before any customization, after Windows Update when enabled, and, when there are no `vdiCustomizations`, before Sysprep. These checks restart the build VM only when servicing is pending.
 - **Windows Update script failures do not fail the build.** If the script fails, the build continues. Check the `Install-Updates` log. A failed restart after Windows Update still fails the build.
-- **Image manifest.** After cleanup and before Sysprep, the build records installed apps and Windows patches. With `collectCustomizationLogs` and a configured log identity, it uploads local policy evidence without refreshing Group Policy. See [customization logs](#customization-logs) for archive contents, limitations, and retention.
+- **Image manifest.** After cleanup and before Sysprep, the build records installed apps and Windows patches. With `collectCustomizationLogs` and a configured log identity, it uploads local policy evidence without refreshing Group Policy. See [customization logs](monitor.md#customization-logs) for archive contents, limitations, and retention.
 - **Cleanup after capture is asynchronous.** On the temporary path the resource group is deleted; on the existing-resource-group path the build resources are removed from the persistent group.
 
 ### Customer-managed key encryption
@@ -362,7 +215,7 @@ Gallery image versions support platform-managed keys, customer-managed keys, and
 | **imageVersionTargetRegions[].confidentialVMDiskEncryptionSetResourceId** | Confidential VM DES for an additional target region. | `/subscriptions/{sub}/resourceGroups/{regional-rg}/providers/Microsoft.Compute/diskEncryptionSets/{regional-cvm-des}` |
 | **remoteConfidentialVMDiskEncryptionSetResourceId** | Confidential VM DES for the remote region when guest-state encryption uses CMK. | `/subscriptions/{sub}/resourceGroups/{remote-rg}/providers/Microsoft.Compute/diskEncryptionSets/{remote-cvm-des}` |
 
-The primary and remote galleries have independent target lists. Selecting a remote gallery does not replicate the primary gallery version there. To add that region as a primary-gallery replica, list it explicitly in `imageVersionTargetRegions`. The deployment captures again from the same generalized VM because Azure does not support a CMK-encrypted gallery version as another version's source. The remote version includes its source/build region and remote region. Primary defaults use `imageVersionDefaultReplicaCount`, `imageVersionDefaultStorageAccountType`, and `imageVersionExcludeFromLatest`; `imageVersionTargetRegions` supplies regional overrides and additional replicas. Remote defaults use `remoteImageVersionDefaultReplicaCount`, `remoteImageVersionStorageAccountType`, and `remoteImageVersionExcludeFromLatest`. Image Build does not accept regional `excludeFromLatest`; use the image-level exclusion parameters. Existing gallery versions may still have regional exclusions that require separate inspection or correction. See the [publishing parameter contract](../deployments/imageBuild/README.md#imageversiontargetregions).
+The primary and remote galleries have independent target lists. Selecting a remote gallery does not replicate the primary gallery version there. To add that region as a primary-gallery replica, list it explicitly in `imageVersionTargetRegions`. The deployment captures again from the same generalized VM because Azure does not support a CMK-encrypted gallery version as another version's source. The remote version includes its source/build region and remote region. Primary defaults use `imageVersionDefaultReplicaCount`, `imageVersionDefaultStorageAccountType`, and `imageVersionExcludeFromLatest`; `imageVersionTargetRegions` supplies regional overrides and additional replicas. Remote defaults use `remoteImageVersionDefaultReplicaCount`, `remoteImageVersionStorageAccountType`, and `remoteImageVersionExcludeFromLatest`. Image Build does not accept regional `excludeFromLatest`; use the image-level exclusion parameters. Existing gallery versions may still have regional exclusions that require separate inspection or correction. See the [publishing parameter contract](../../../deployments/imageBuild/README.md#imageversiontargetregions).
 
 ### Image versioning
 
@@ -409,11 +262,4 @@ References: [BitLocker automatic device encryption](https://learn.microsoft.com/
 - **Security:** use managed identities, private endpoints where appropriate, least-privilege RBAC, securely stored installers, and approved compliance settings.
 - **Performance:** choose a recent base image, parallelize independent builds, build near artifact storage, minimize package sizes, and balance update frequency against build time.
 
-## Troubleshooting
-
-- **Artifact execution or storage 403:** check Run Command output and blob data roles; see [Storage Blob Data Access Fails with 403](troubleshoot/README.md#storage-blob-data-access-fails-with-403) and [image-build logs](troubleshoot/README.md#image-build-logs).
-- **Windows Update failure:** confirm `updateService`/WSUS reachability and inspect build logs; see [Image Build troubleshooting](troubleshoot/README.md#image-build-troubleshooting).
-- **Image not visible in a host region:** inspect gallery version replication and `imageVersionTargetRegions` status; see [Image Build troubleshooting](troubleshoot/README.md#image-build-troubleshooting).
-- **Stale version or CMK failure:** see [timestamp troubleshooting](troubleshoot/README.md#timestamp-in-parameter-file-causes-stale-image-versions) and [CMK troubleshooting](troubleshoot/README.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
-
-Next: [Host Pool Deployment](solutions/host-pools/README.md), [Artifacts and Image Management](solutions/image-management/artifacts.md), or [Monthly Image Operations](operate/monthly-image-release.md).
+**Next:** [Deploy](deploy.md).

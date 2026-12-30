@@ -73,7 +73,7 @@ ADMX-backed policy values are committed to Registry.pol; other tuning values are
 written directly to the registry. The full profiles overwrite Edge and Office
 templates from configured storage or, when not air-gapped, public Microsoft sources.
 Air-gapped builds without storage skip them; failures are nonfatal. See the
-[VDI optimization guide](../../../docs/vdi-optimization.md)
+[VDI optimization guide](../../../docs/solutions/image-build/reference-vdi-optimization.md)
 for the profile matrix, settings, run/skip steps, and verification.
 
 - **Parameters:** `OptimizationProfile`, `AirGapped`, `EdgePolicyUri`, `OfficePolicyUri`,
@@ -115,7 +115,7 @@ the article's literal recommendations) are documented separately below.
 #### Profiles, Air-Gapped Mode, and Storage Sense
 
 Profile and air-gapped behavior, Storage Sense values, CDP and cross-device settings, and the limits
-of restricted-network mode are documented in the [VDI optimization guide](../../../docs/vdi-optimization.md).
+of restricted-network mode are documented in the [VDI optimization guide](../../../docs/solutions/image-build/reference-vdi-optimization.md).
 Air-gapped mode reduces selected operating-system calls; it does not block outbound traffic.
 
 #### Deliberate Deviations from Microsoft VDI Guidance
@@ -137,7 +137,7 @@ Air-gapped mode reduces selected operating-system calls; it does not block outbo
 Microsoft recommends evaluating every optimization against application, security, servicing, and
 user-experience requirements. See the
 [Optimizing Windows configuration for VDI desktops](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration)
-and the [FederalAVD Image Build guide](../../../docs/image-build.md#customizations-array).
+and the [FederalAVD Image Build guide](../../../docs/solutions/image-build/plan.md#customizations-array).
 
 ### [Invoke-DiskCleanup.ps1](Invoke-DiskCleanup.ps1)
 
@@ -160,7 +160,7 @@ container is configured and does not refresh Group Policy.
 - **Output:** `C:\Windows\Logs\Image-Manifest.log`, also captured with customization logs when
   configured. The policy evidence is a separate blob; individual export failures appear in
   `CollectionStatus.txt` inside the ZIP. Collection and upload failures are warnings, but a Run
-  Command timeout can fail the build. See [customization logs](../../../docs/image-build.md#customization-logs)
+  Command timeout can fail the build. See [customization logs](../../../docs/solutions/image-build/monitor.md#customization-logs)
   for evidence scope and handling of sensitive content.
 
 ## Restart and Servicing Control

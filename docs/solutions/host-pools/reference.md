@@ -42,9 +42,9 @@ your own image, deploy Image Management, upload the required artifacts, and run 
 Image Management can also host runtime customization artifacts without an image build.
 Use `sessionHostCustomizations` to run selected artifacts from Image Management storage at host deployment; see the [Artifacts Guide](../image-management/artifacts.md).
 See [image parameters](../../../deployments/hostpools/README.md#extended-parameter-guidance) and the
-[Image Build guide](../../image-build.md).
+[Image Build guide](../image-build/README.md).
 
-If you build a custom image, select the [VDI optimization profile](../../image-build.md#choose-a-vdi-optimization-profile) that matches this pool type: Persistent for personal, NonPersistent for pooled.
+If you build a custom image, select the [VDI optimization profile](../image-build/plan.md#choose-a-vdi-optimization-profile) that matches this pool type: Persistent for personal, NonPersistent for pooled.
 
 ![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](../../images/match-image-to-pool.png)
 

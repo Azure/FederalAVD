@@ -159,7 +159,7 @@ tools/                ← utility scripts
 | First deployment | `docs/get-started/README.md` |
 | Understanding the architecture | `docs/plan/architecture.md` |
 | Deploying a host pool | `docs/solutions/host-pools/README.md` |
-| Building a custom image | `docs/image-build.md` |
+| Building a custom image | `docs/solutions/image-build/README.md` |
 | Adding software to an image | `docs/solutions/image-management/artifacts.md` → `docs/solutions/image-management/reference-artifact-script.md` |
 | Automating recurring image updates | `docs/operate/automation-pipelines.md` |
 | Compliance control mapping | `docs/plan/compliance/README.md` |

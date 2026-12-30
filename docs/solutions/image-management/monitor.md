@@ -13,7 +13,7 @@ When build-log storage is enabled, Image Management creates the `image-customiza
 and outputs its URI and account resource ID. Its lifecycle rule deletes block and append blobs
 more than seven days after modification; collect evidence before it expires. Image Build must also
 be configured to collect logs and use this account. See
-[Image Build customization logs](../../image-build.md#customization-logs).
+[Image Build customization logs](../image-build/monitor.md#customization-logs).
 
 ## Storage diagnostics
 
