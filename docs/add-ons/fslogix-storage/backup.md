@@ -24,7 +24,8 @@ policy, a shared regional vault, or a dedicated vault. No backup is the Portal d
 
 New vaults use a daily policy at 23:00 in the selected Windows time zone. Default retention is
 30 days, with an allowed range of 1 to 200 days. Snapshots remain in Azure Files under the storage
-account's encryption and networking controls; the vault holds backup metadata.
+account's encryption and networking controls; the vault holds backup metadata. Newly created vaults
+use locally redundant metadata storage and Microsoft-managed encryption.
 
 Backup vault connectivity is independent of storage networking. A backup vault private endpoint can
 be created, but Azure Files snapshot backup does not require one. The template defaults
@@ -34,7 +35,7 @@ access; Public enables public access without an endpoint. Advanced controls both
 initially private. Select the network subscription, VNet, and nondelegated subnet for private access.
 Create private endpoints before registering protected items. Do not switch a vault that already
 protects items to Private; use Existing or a new vault name. Adopted vaults and policies are never
-modified.
+modified. Hidden private-network choices are ignored for Public, Existing, No backup, or NetApp.
 
 For private backup endpoints, create or select the Azure Backup, Blob, and Queue private DNS zones.
 Link them to the endpoint VNet, or configure equivalent forwarding; the add-on creates no VNet links.

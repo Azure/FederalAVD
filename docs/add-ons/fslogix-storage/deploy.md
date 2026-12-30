@@ -94,8 +94,8 @@ The form exports service-endpoint subnets only for restricted public access and 
 endpoint subnet and DNS outputs when the selected scenario does not deploy private endpoints.
 
 The Storage access subnets selector lists only subnets with `Microsoft.Storage` in the storage region
-or `Microsoft.Storage.Global`; other or unconfigured service endpoints are excluded. Entries are
-identified as `VNETName | SubnetName`. The Azure Files private DNS selector defaults to the first
+or `Microsoft.Storage.Global`; other or unconfigured service endpoints are excluded. It starts with
+no selections. Entries are identified as `VNETName | SubnetName`. The Azure Files private DNS selector defaults to the first
 matching File zone in the selected DNS subscription; review the zone and resource group when several
 match. An empty-value option appears when inventory is unavailable or empty.
 
