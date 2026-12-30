@@ -64,7 +64,7 @@ Defaults apply to direct template deployments. The Portal form can select differ
 | `avdWorkspaceFriendlyName` | `string` | `''` | - | Friendly name for a new workspace. |
 | `avdControlPlaneResourceGroupNameOverride` | `string` | `''` | - | Complete resource-group name override for a new workspace. |
 | `avdWorkspaceNameOverride` | `string` | `''` | - | Complete new workspace name override. |
-| `avdWorkspacePublicNetworkAccess` | `'Disabled' &#124; 'Enabled'` | `empty(workspaceFeedPrivateEndpointSubnetResourceId) ? 'Enabled' : 'Disabled'` | `Enabled`, `Disabled` | Defaults to `Enabled` when the feed subnet ID is empty, otherwise `Disabled`. |
+| `avdWorkspacePublicNetworkAccess` | `string` | Conditional | `Enabled`, `Disabled` | Defaults to `Enabled` when the feed subnet ID is empty, otherwise `Disabled`. |
 | `workspaceFeedPrivateEndpointSubnetResourceId` | `string` | `''` | - | Feed endpoint subnet; empty disables endpoint management. |
 | `avdPrivateDnsZoneResourceId` | `string` | `''` | - | Optional AVD feed private DNS zone ID. |
 | `manageGlobalAvdWorkspace` | `bool` | `false` | - | Manage a global-feed workspace and deterministic private endpoint. |
@@ -86,7 +86,7 @@ Defaults apply to direct template deployments. The Portal form can select differ
 | `fslogixBackupRetentionDays` | `int` | `30` | 1-200 | Number of daily snapshots to retain. |
 | `fslogixBackupTimeZone` | `string` | `'UTC'` | - | Windows time zone for the daily backup schedule. |
 | `backupPrivateEndpoint` | `bool` | `true` | - | Enable the new backup vault endpoint; this default is independent of `privateEndpoint`. |
-| `backupPublicNetworkAccess` | `'Enabled' &#124; 'Disabled'` | `backupPrivateEndpoint ? 'Disabled' : 'Enabled'` | `Enabled`, `Disabled` | Defaults to `Disabled` when `backupPrivateEndpoint` is true, otherwise `Enabled`. |
+| `backupPublicNetworkAccess` | `string` | Conditional | `Enabled`, `Disabled` | Defaults to `Disabled` when `backupPrivateEndpoint` is true, otherwise `Enabled`. |
 | `backupPrivateDnsZoneIntegration` | `bool` | `true` | - | Integrate Backup endpoint DNS zones; false requires externally managed DNS. |
 | `azureBackupPrivateDnsZoneResourceId` | `string` | `''` | - | Backup private DNS zone ID for Backup endpoint integration. |
 | `azureBlobPrivateDnsZoneResourceId` | `string` | `''` | - | Blob private DNS zone ID for Backup endpoint integration. |
@@ -97,7 +97,7 @@ Defaults apply to direct template deployments. The Portal form can select differ
 | Parameter | Type | Default | Allowed / limits | Description |
 | --- | --- | --- | --- | --- |
 | `tags` | `object` | `{}` | - | Tags keyed by Azure resource type. |
-| `namingConvention` | `namingConventionConfig` | `{ components: ['resourceType', 'workload', 'purpose', 'location'] delimiter: '-' workload: 'avd' }` | - | Shared naming overrides; include `purpose` for vault uniqueness. |
+| `namingConvention` | `namingConventionConfig` | Resource type first, workload `avd`, hyphen delimiter | - | Shared naming overrides; include `purpose` for vault uniqueness. |
 | `keyVaultNameOverride` | `string` | `''` | Maximum 24 characters | Complete name override for the new combined vault. |
 
 ### Notes
