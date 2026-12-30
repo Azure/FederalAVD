@@ -13,7 +13,9 @@ Azure limits the number of routes in a route table. The runbook does not check t
 
 This error can occur when an Automation Account is deleted and recreated with the same name while Azure retains a cached schedule link.
 
-To address the conflict, set `createJobSchedule` to `false` (uncheck it in the Advanced tab) and redeploy. This skips creation of the link; verify that a working link exists and create one if needed. You can set the parameter back to `true` on a later deployment.
+The entry template also warns of a conflict on redeployments that leave `createJobSchedule` set to `true`.
+
+To address the conflict, set `createJobSchedule` to `false` (uncheck it in the Advanced tab) and redeploy. This skips creation of the link; verify that a working link exists and create one if needed. Follow the [redeployment guidance](operate.md#redeployment) for later deployments.
 
 Alternatively, use a different account name via `automationAccountNameOverride`.
 

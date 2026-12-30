@@ -20,10 +20,22 @@
 
 ## Redeployment
 
-The entry template defaults `createJobSchedule` to `true`. When set to `false`, the deployment
-does not create the job-schedule link; confirm an existing link runs, and restore or create it
-through the approved process if missing. If Azure reports a cached-link conflict after an account
-is recreated with the same name, see [troubleshooting](troubleshoot.md#deployment-fails-with-a-jobschedule-with-same-id-already-exists).
+> **Warning:** Read before redeploying.
+
+| Scenario | `createJobSchedule` |
+| --- | --- |
+| First deployment to a new Automation account name | `true` (default) |
+| Every redeployment to the same Automation account | `false` |
+
+Azure Automation caches the runbook-to-schedule link by account name, even after the account
+is deleted and recreated. ARM cannot create a job schedule that already exists and can return
+a Conflict error. With `false`, the deployment skips link creation; an existing link stays
+active and the runbook keeps running. Confirm the link exists and runs, and restore or create it
+through the approved process if missing.
+
+In the Portal form, open **Advanced** > **Job Schedule** and clear **Create Job Schedule Link**.
+In PowerShell, pass `-createJobSchedule $false`. For conflict handling, see
+[troubleshooting](troubleshoot.md#deployment-fails-with-a-jobschedule-with-same-id-already-exists).
 
 ### Managing the Job Schedule from Cloud Shell
 
