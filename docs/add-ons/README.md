@@ -1,4 +1,4 @@
-﻿[FederalAVD](../../README.md) › [Docs](../README.md) › Add-ons
+[FederalAVD](../../README.md) › [Docs](../README.md) › Add-ons
 **Overview**
 
 # Add-Ons
@@ -128,7 +128,7 @@ their VM lifecycle. See [Choose a Host Pool Management Approach](../plan/host-po
 
 ### Deploy when force-tunneling internet traffic
 
-- [**Keep Microsoft 365 off the forced tunnel**](../m365-route-table-updater.md) - Refreshes Microsoft 365 routes and helps you choose where to attach the route table.
+- [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater/README.md) - Refreshes Microsoft 365 routes and helps you choose where to attach the route table.
 
 ---
 
