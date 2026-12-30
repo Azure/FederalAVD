@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Design
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Design
 
@@ -37,7 +37,7 @@ parameters, even when their eventual resource field is named `protectedParameter
 Callers unwrap these envelopes only at the final resource boundary. Public deployment parameters,
 secret names, script arguments, and resource protected-field formats remain unchanged. Scripts and
 customizations must still avoid printing credentials into stdout, stderr, or diagnostic logs.
-Template updates protect future deployments; previously exposed values require credential rotation
+Template updates protect future deployments; exposed values require credential rotation
 and deployment-history remediation through the approved operator process.
 
 The standard and automated host-pool deployment helpers use the same local administrator
@@ -452,14 +452,14 @@ examples embed identical implementations from the authoring-only
 [`AST synchronization tool`](../../tools/Sync-ArtifactFramework.ps1) updates these copies while
 preserving product configuration; parity and idempotence tests prevent helper drift.
 No shared runtime module is packaged or downloaded. See the
-[artifact authoring contract](../artifact-authoring-reference.md#reusable-application-helpers) for matching,
+[artifact authoring contract](../solutions/image-management/reference-artifact-helpers.md#reusable-application-helpers) for matching,
 ambiguity, success-code, and error-handling requirements.
 
 ## Air-gapped release staging
 
 Code-only GitLab mirrors carry committed repository files, not GitHub release assets. Approved
 unchanged VC++ and WebRTC snapshots are staged automatically from shared artifacts, with a
-[separate inventory and 25 MiB per-file budget](../artifact-authoring-reference.md#bundled-teams-prerequisites).
+[separate inventory and 25 MiB per-file budget](../solutions/image-management/reference-artifact-authoring.md#bundled-teams-prerequisites).
 Customer files override snapshots; connected downloads may refresh the staging copy. The optional
 [prerequisite release publisher](../reference/air-gapped-release.md#air-gapped-prerequisite-release-publisher)
 collects complete offline WebView2, VC++, WebRTC, and WinGet installers into an inventoried transfer
@@ -484,7 +484,7 @@ Package availability does not prove classified-cloud service support or offline 
 
 ### Scheduled Refresh Ownership
 
-[Artifact refresh operations](../artifact-authoring-reference.md#scheduled-artifact-refresh) separates three paths:
+[Artifact refresh operations](../solutions/image-management/reference-artifact-authoring.md#scheduled-artifact-refresh) separates three paths:
 reviewed weekly PRs for the six bundled vendor snapshots; weekly changed-payload/monthly checkpoint
 offline candidates with protected publication; and privately scheduled customer artifact staging.
 The manual existing-release publisher remains available. A shared default-branch source revision,

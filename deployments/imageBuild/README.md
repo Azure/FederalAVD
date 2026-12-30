@@ -350,7 +350,7 @@ portal selects Outlook (Classic) and leaves new Outlook unchecked by default. Wh
 Teams requires machine-wide WebView2 and the x64 VC++ 14.x runtime. WebRTC is required only
 when `requireTeamsWebRtc` is `true`. For disconnected builds, stage an approved
 `WebView2.exe` standalone installer. VC++ and WebRTC installers are bundled; you can stage
-approved replacements. See [bundled Teams prerequisites](../../docs/artifact-authoring-reference.md#bundled-teams-prerequisites).
+approved replacements. See [bundled Teams prerequisites](../../docs/solutions/image-management/reference-artifact-authoring.md#bundled-teams-prerequisites).
 
 | Component | What the image build does |
 | --- | --- |

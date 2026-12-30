@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 ↩ **Back to:** [Host Pool Deployment](solutions/host-pools/README.md)
 
@@ -387,7 +387,7 @@ configuration and NTFS commands. They retry discovery of missing applications/se
 and fail explicitly instead of accepting a partial set. This guards against propagation delays;
 it does not replace live authentication and authorization checks.
 
-For a previously partial deployment, inspect Run Command output and the helper VM transcripts
+For a partially completed deployment, inspect Run Command output and the helper VM transcripts
 before cleanup, then repair each affected account through the approved operator process. Re-running
 manifest updates preserves existing identifiers and does not duplicate Private Link entries.
 Do not assume that redeploying a host pool forces unchanged successful Run Commands to execute.

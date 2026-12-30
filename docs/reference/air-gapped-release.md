@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Reference](README.md) › Air-gapped release reference
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Air-gapped release reference
 
@@ -52,7 +52,7 @@ carried by the corresponding repository revision instead.
    configured asset mirror after publication if used.
 
 This workflow does not run automatically on releases, pushes, or tags. The separate
-[scheduled artifact refresh](../artifact-authoring-reference.md#scheduled-artifact-refresh) prepares
+[scheduled artifact refresh](../solutions/image-management/reference-artifact-authoring.md#scheduled-artifact-refresh) prepares
 dated drafts weekly when payload identity changes, with a monthly checkpoint and protected
 publication approval. To build from the current default branch before a code release, run
 [Prepare offline artifact release](../../.github/workflows/refresh-offline-artifacts.yml); it

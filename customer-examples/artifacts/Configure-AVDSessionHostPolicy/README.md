@@ -494,8 +494,8 @@ defaults.
 
 For settings covered by the installed ADMX, the script writes machine settings to
 `C:\Windows\System32\GroupPolicy\Machine\Registry.pol`, preserves unrelated policy entries, and
-updates `gpt.ini`. `NotConfigured` writes the standard Group Policy deletion marker so a setting
-previously managed by this artifact is removed from the live registry on the next policy refresh.
+updates `gpt.ini`. `NotConfigured` writes the standard Group Policy deletion marker so an existing
+setting managed by this artifact is removed from the live registry on the next policy refresh.
 
 For settings not covered by the installed ADMX, it writes DWORD values directly under
 `HKLM:\Software\Policies\Microsoft\Windows NT\Terminal Services`. `NotConfigured` removes the
@@ -544,7 +544,7 @@ Review the changes, then copy the updated `AdminTemplates` folder and
 [AVDGPTemplate.LICENSE.txt](AVDGPTemplate.LICENSE.txt) into
 `customer/artifacts/Configure-AVDSessionHostPolicy/` and rerun `Update-ImageArtifacts.ps1`.
 For disconnected environments, transfer the complete updated artifact through the approved process.
-See [scheduled artifact refresh](../../../docs/artifact-authoring-reference.md#scheduled-artifact-refresh) for workflow setup.
+See [scheduled artifact refresh](../../../docs/solutions/image-management/reference-artifact-authoring.md#scheduled-artifact-refresh) for workflow setup.
 
 ### Template Installation
 

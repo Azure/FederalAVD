@@ -16,7 +16,7 @@ on:
       - 'tests/Artifacts.AirGappedPackage.Tests.ps1'
       - 'tests/ImageBuild.Teams.Tests.ps1'
       - 'tests/Artifacts.ConfigurePolicy.Tests.ps1'
-      - 'docs/artifacts-guide.md'
+      - 'docs/solutions/image-management/artifacts.md'
   push:
     branches:
       - master
@@ -35,7 +35,7 @@ on:
       - 'tests/Artifacts.AirGappedPackage.Tests.ps1'
       - 'tests/ImageBuild.Teams.Tests.ps1'
       - 'tests/Artifacts.ConfigurePolicy.Tests.ps1'
-      - 'docs/artifacts-guide.md'
+      - 'docs/solutions/image-management/artifacts.md'
   workflow_dispatch:
 
 permissions:

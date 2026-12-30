@@ -66,7 +66,7 @@ JSON escaping. The shared parser does not evaluate `@{}` hashtables or arbitrary
 objects. If an artifact accepts structured data as a string, serialize that payload in the format
 the artifact documents, such as the JSON string accepted by Edge `ManagedSearchEngines`.
 
-See [Artifact argument guidance](../../docs/artifacts-guide.md#the-invoke-customizationps1-orchestrator) for
+See [Artifact argument guidance](../../docs/solutions/image-management/reference-artifact-contract.md#the-invoke-customizationps1-orchestrator) for
 the complete shared argument contract. EXE, MSI, and BAT artifacts use their executable's own
 command-line syntax instead of PowerShell parameter splatting.
 
@@ -78,7 +78,7 @@ All 23 software installer examples keep canonical discovery/removal/process/logg
 in their root script, authored in [`ArtifactFramework.ps1`](../../tools/ArtifactFramework.ps1).
 The main script passes product matching rules, arguments, timeouts, and success codes explicitly;
 no external module is required. See the
-[reusable application helper contract](../../docs/artifact-authoring-reference.md#reusable-application-helpers).
+[reusable application helper contract](../../docs/solutions/image-management/reference-artifact-helpers.md#reusable-application-helpers).
 
 Update embedded definitions with
 `& .\tools\Sync-ArtifactFramework.ps1 -ArtifactPath <package directories>` from the repository root.
