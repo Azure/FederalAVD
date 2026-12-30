@@ -50,7 +50,7 @@ behavior. Reserve private customizations for provisioning-time configuration, bo
 or documented exceptions that cannot provide an independent VM Application lifecycle.
 
 For standard or externally managed session hosts, use the
-[Session Host Policy add-on](../deployments/add-ons/sessionHostPolicy/README.md), direct creation-time
+[Session Host Policy add-on](add-ons/session-host-policy/README.md), direct creation-time
 assignment, or customer-owned automation. The add-on applies the same VM Application policy as
 Automated Host Pools to every VM in a dedicated resource group. Existing VMs need an intentional
 update or policy remediation. These operations are asynchronous, so check readiness before admitting

@@ -40,7 +40,7 @@ else. SHR manages that transition in small, checked batches rather than replacin
 ## VM Applications
 
 SHR does not manage VM Application assignments or detect changes to them. Put SHR-managed hosts in
-a resource group covered by the [Session Host Policy add-on](../../../deployments/add-ons/sessionHostPolicy/README.md);
+a resource group covered by the [Session Host Policy add-on](../session-host-policy/README.md);
 new hosts receive its apps when created, once the policy is effective. SHR starts replacement for
 an eligible image update or an operator-authorized manual operation, not an app change.
 

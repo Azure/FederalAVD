@@ -307,8 +307,8 @@ inputs. Do not substitute Profile IDs for Office IDs.
 Changing generated names or enabling separation does not move data,
 rename accounts, delete old resources, or stop existing backup protection. Before updating an
 existing deployment, preserve its Profile prefix explicitly and plan any data migration and removal
-of previously enrolled Office backup items through an approved operator process. A previously
-co-located Office share cannot be reused by passing its Profile account ID.
+of existing enrolled Office backup items through an approved operator process. A co-located Office
+share cannot be reused by passing its Profile account ID.
 
 </details>
 
@@ -725,7 +725,7 @@ Start from a sample parameter file or a Portal-exported file, then deploy with [
 | [sample-pooled-adds-fslogix.hostpool.parameters.json](parameters/sample-pooled-adds-fslogix.hostpool.parameters.json) | Pooled AD DS hosts with FSLogix. |
 | [sample-pooled-govcloud-privateendpoints.hostpool.parameters.json](parameters/sample-pooled-govcloud-privateendpoints.hostpool.parameters.json) | Pooled Government hosts with private endpoints. |
 
-To add hosts to an existing pool, use the [Session Hosts add-on](../add-ons/sessionHosts/README.md).
+To add hosts to an existing pool, use the [Session Hosts add-on](../../docs/add-ons/session-hosts/README.md).
 
 There is no separate GPU driver input; the driver is selected from the VM size.
 

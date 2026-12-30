@@ -75,7 +75,7 @@ See [host-pool management](../../plan/host-pool-types.md) and [autoscale documen
 
 ### Add and remove hosts
 
-Use the [Session Hosts add-on](../../../deployments/add-ons/sessionHosts/README.md) to add hosts to an
+Use the [Session Hosts add-on](../../add-ons/session-hosts/README.md) to add hosts to an
 existing standard-management pool. Publish and deploy its Template Spec form first, then export its
 own parameter file; do not use the host-pool parameter file. Verify its registration token and other
 prerequisites, and select names or indexes that do not overlap existing hosts.

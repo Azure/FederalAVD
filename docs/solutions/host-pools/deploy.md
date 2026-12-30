@@ -17,7 +17,7 @@ Use the **AVD Host Pool** Template Spec form for every first deployment; [publis
 **Infrastructure-only option:** The form requires at least one VM. To deploy infrastructure without
 hosts, set `sessionHostCount` to `0` in an exported or sample parameter file and deploy it using
 [PowerShell or Azure CLI](#redeploy-with-powershell-or-azure-cli), then add hosts with the
-[Session Hosts add-on](../../../deployments/add-ons/sessionHosts/README.md). Some selected features can
+[Session Hosts add-on](../../add-ons/session-hosts/README.md). Some selected features can
 still create a temporary deployment-helper VM.
 
 ## Redeploy with PowerShell or Azure CLI
