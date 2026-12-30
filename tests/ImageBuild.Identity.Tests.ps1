@@ -173,6 +173,27 @@ Describe 'Image Build policy diagnostics' {
         Should -Invoke Invoke-ImageManifestPackage -Times $Expected -Exactly
     }
 
+    It 'passes an empty application array when no applications were found' {
+        $condition = $syntax.Find({
+            param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and
+                $node.Extent.Text -match 'Invoke-ImageManifestPackage -ReportBlobUri'
+        }, $true)
+        $ReportBlobUri = 'https://example.blob.core.windows.net/logs/report.zip'
+        $UserAssignedIdentityClientId = 'image-client'
+        $BlobStorageSuffix = 'blob.core.windows.net'
+        $APIVersion = '2018-02-01'
+        $operatingSystem = [pscustomobject]@{ ProductName = 'Test' }
+        $apps = $null
+        $hotfixes = @()
+        Mock Invoke-ImageManifestPackage {}
+        & ([scriptblock]::Create($condition.Extent.Text))
+        Should -Invoke Invoke-ImageManifestPackage -Times 1 -Exactly -ParameterFilter {
+            $null -ne $Applications -and $Applications.Count -eq 0 -and
+                $null -ne $Hotfixes -and $Hotfixes.Count -eq 0
+        }
+    }
+
     It 'collects policy files and native security and audit exports' {
         $policyRoot = Join-Path $TestDrive 'GroupPolicy'
         $machineDirectory = Join-Path $policyRoot 'Machine'
@@ -196,6 +217,29 @@ Describe 'Image Build policy diagnostics' {
             Test-Path -LiteralPath (Join-Path $outputDirectory $name) | Should -BeTrue
         }
         (Get-Content (Join-Path $outputDirectory 'CollectionStatus.txt') -Raw) | Should -Match 'LocalPolicy/User-RegistryPolicy.csv: collected.'
+        Should -Invoke secedit.exe -Times 1 -Exactly
+        Should -Invoke auditpol.exe -Times 1 -Exactly
+    }
+
+    It 'writes header-only inventory files when collections are null' {
+        $outputDirectory = Join-Path $TestDrive 'NullInventory'
+        [void][IO.Directory]::CreateDirectory($outputDirectory)
+        Mock secedit.exe {
+            $index = [Array]::IndexOf($args, '/cfg')
+            [IO.File]::WriteAllText($args[$index + 1], '[System Access]')
+            $global:LASTEXITCODE = 0
+        }
+        Mock auditpol.exe {
+            $fileArgument = @($args | Where-Object { $_ -like '/file:*' })[0]
+            [IO.File]::WriteAllText($fileArgument.Substring(6), "Machine Name,Policy`r`n")
+            $global:LASTEXITCODE = 0
+        }
+        $os = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
+        Export-ImageManifestEvidence -DestinationDirectory $outputDirectory -GroupPolicyRoot (Join-Path $TestDrive 'MissingPolicy') -OperatingSystem $os -Applications $null -Hotfixes $null
+        [IO.File]::ReadAllText((Join-Path $outputDirectory 'InstalledApplications.csv')) |
+            Should -BeExactly ('"DisplayName","DisplayVersion","Publisher"' + "`r`n")
+        [IO.File]::ReadAllText((Join-Path $outputDirectory 'WindowsHotfixes.csv')) |
+            Should -BeExactly ('"HotFixID","Description","InstalledOn"' + "`r`n")
         Should -Invoke secedit.exe -Times 1 -Exactly
         Should -Invoke auditpol.exe -Times 1 -Exactly
     }
@@ -248,13 +292,17 @@ Describe 'Image Build policy diagnostics' {
             try { @($archive.Entries.FullName) | Should -Contain 'CollectionStatus.txt' }
             finally { $archive.Dispose() }
         }
-        $uri = 'https://example.blob.core.windows.net/logs/build-policy.zip'
+        $expectedUploadUri = 'https://example.blob.core.windows.net/logs/build-policy.zip'
         $operatingSystem = [pscustomobject]@{ ProductName = 'Test'; EditionID = 'Test'; DisplayVersion = 'Test'; Build = '1.0'; InstallDateUtc = ''; CollectedUtc = '2026-01-01 00:00:00' }
-        Invoke-ImageManifestPackage -ReportBlobUri $uri -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' -OperatingSystem $operatingSystem -Applications @() -Hotfixes @()
+        Invoke-ImageManifestPackage -ReportBlobUri $expectedUploadUri -IdentityClientId 'image-client' -IdentityApiVersion '2018-02-01' -BlobSuffix 'blob.core.windows.net' -OperatingSystem $operatingSystem -Applications @() -Hotfixes @()
         ($script:messages -join "`n") | Should -Match 'Image manifest package uploaded'
         Should -Invoke gpupdate.exe -Times 0
         Should -Invoke gpresult.exe -Times 0
         Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri -match 'client_id=image-client' -and $Headers.Metadata -eq 'true' }
+        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+            $Uri -eq $expectedUploadUri -and $Method -eq 'Put' -and $Headers.Authorization -eq 'Bearer test-token' -and
+                $Headers['x-ms-blob-type'] -eq 'BlockBlob' -and $ContentType -eq 'application/zip'
+        }
         $script:reportFile | Should -Not -BeNullOrEmpty
         Test-Path -LiteralPath $script:reportFile | Should -BeFalse
         Test-Path -LiteralPath $script:collectionDirectory | Should -BeFalse

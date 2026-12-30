@@ -15,7 +15,7 @@ Describe 'Image manifest script' {
         [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
         $parseErrors.Count | Should -Be 0
         $scriptText | Should -Match '/areas SECURITYPOLICY USER_RIGHTS GROUP_MGMT REGKEYS FILESTORE SERVICES'
-        $scriptText | Should -Not -Match ('/' + 'mergedpolicy')
+        $scriptText | Should -Not -Match ('/' + 'merged' + 'policy')
     }
 
     It 'references every image manifest ZIP entry' {
@@ -37,6 +37,42 @@ Describe 'Image manifest script' {
         $scriptText | Should -Not -Match 'UTF8Encoding\]::new\(\$true\)'
         $scriptText | Should -Match 'ConvertTo-Csv -NoTypeInformation'
         $scriptText | Should -Match 'Machine Name,'
+    }
+
+    It 'constructs the bearer value in the script and compiled template without a masked placeholder' {
+        $bearerExpression = "'Bearer ' + " + '$token.access_token'
+        $maskedPlaceholder = [string]::new([char]42, 6)
+        $scriptText.Contains($bearerExpression) | Should -BeTrue
+        $scriptText.Contains($maskedPlaceholder) | Should -BeFalse
+        $armText.Contains($bearerExpression) | Should -BeTrue
+        $armText.Contains($maskedPlaceholder) | Should -BeFalse
+    }
+
+    It 'preserves original hotfix date formatting for DateTime and null' {
+        $errors = $null
+        $syntax = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$errors)
+        $assignment = $syntax.Find({
+            param($node)
+            $node -is [Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left.Extent.Text -eq '$hotfixes' -and $node.Right.Extent.Text -match 'InstalledOnDisplay'
+        }, $true)
+        $assignment | Should -Not -BeNullOrEmpty
+        $oldCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('en-US')
+            foreach ($date in @([datetime]::new(2026, 12, 1), $null)) {
+                $original = [pscustomobject]@{ HotFixID = 'KB1'; Description = 'Update'; InstalledOn = $date }
+                $hotfixes = @($original)
+                . ([scriptblock]::Create($assignment.Extent.Text))
+                $hf = $hotfixes[0]
+                $actual = '{0,-15} {1,-40} {2}' -f $hf.HotFixID, $hf.Description, $hf.InstalledOnDisplay
+                $expected = '{0,-15} {1,-40} {2}' -f $original.HotFixID, $original.Description, $original.InstalledOn
+                $actual | Should -BeExactly $expected
+            }
+        }
+        finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $oldCulture
+        }
     }
 
     It 'contains the image manifest blob name in Bicep and compiled ARM' {

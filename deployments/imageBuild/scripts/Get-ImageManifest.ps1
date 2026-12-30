@@ -110,11 +110,13 @@ function Export-ImageManifestEvidence {
     param(
         [Parameter(Mandatory = $true)][string]$DestinationDirectory,
         [Parameter(Mandatory = $true)][object]$OperatingSystem,
-        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Applications,
-        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Hotfixes,
+        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Applications,
+        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Hotfixes,
         [string]$GroupPolicyRoot = "$env:SystemRoot\System32\GroupPolicy"
     )
 
+    if ($null -eq $Applications) { $Applications = @() }
+    if ($null -eq $Hotfixes) { $Hotfixes = @() }
     $status = [Collections.Generic.List[string]]::new()
     $status.Add('The machine and user Registry.pol CSVs contain configured local instructions, not effective policy.')
     $status.Add('SecurityPolicy.inf is a secedit export of the live local security database for SECURITYPOLICY, USER_RIGHTS, GROUP_MGMT, REGKEYS, FILESTORE, and SERVICES.')
@@ -248,10 +250,12 @@ function Invoke-ImageManifestPackage {
         [string]$IdentityApiVersion,
         [string]$BlobSuffix,
         [Parameter(Mandatory = $true)][object]$OperatingSystem,
-        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Applications,
-        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Hotfixes
+        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Applications,
+        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object[]]$Hotfixes
     )
 
+    if ($null -eq $Applications) { $Applications = @() }
+    if ($null -eq $Hotfixes) { $Hotfixes = @() }
     $collectionPath = Join-Path ([IO.Path]::GetTempPath()) ("FederalAVD-ImageManifest-" + [guid]::NewGuid().ToString('N'))
     $reportPath = "$collectionPath.zip"
     $token = $null
@@ -275,8 +279,9 @@ function Invoke-ImageManifestPackage {
         $tokenUri = "http://169.254.169.254/metadata/identity/oauth2/token?api-version=$IdentityApiVersion&resource=$resource&client_id=$identity"
         $token = Invoke-RestMethod -Uri $tokenUri -Headers @{ Metadata = 'true' } -TimeoutSec 30
         if ([string]::IsNullOrWhiteSpace($token.access_token)) { throw 'Managed identity returned an empty access token.' }
+        $bearerValue = 'Bearer ' + $token.access_token
         $headers = @{
-            Authorization = "******"
+            Authorization = $bearerValue
             'x-ms-version' = '2017-11-09'
             'x-ms-date' = [DateTime]::UtcNow.ToString('R')
             'x-ms-blob-type' = 'BlockBlob'
@@ -350,13 +355,12 @@ try {
         Select-Object HotFixID, Description, InstalledOn |
         Sort-Object InstalledOn
     $hotfixes = @($hotfixes | ForEach-Object {
-        $display = if ($_.InstalledOn) { [string]$_.InstalledOn } else { '' }
         $csvDate = if ($_.InstalledOn) { ([datetime]$_.InstalledOn).ToString('yyyy-MM-dd') } else { '' }
         [pscustomobject]@{
             HotFixID = [string]$_.HotFixID
             Description = [string]$_.Description
             InstalledOn = $csvDate
-            InstalledOnDisplay = $display
+            InstalledOnDisplay = $_.InstalledOn
         }
     })
     Write-Log "WINDOWS HOTFIXES ($($hotfixes.Count) found)"
@@ -370,9 +374,10 @@ try {
     if (-not [string]::IsNullOrWhiteSpace($ReportBlobUri) -and
         -not [string]::IsNullOrWhiteSpace($UserAssignedIdentityClientId) -and
         -not [string]::IsNullOrWhiteSpace($BlobStorageSuffix)) {
+        if ($null -eq $apps) { $apps = @() }
         Invoke-ImageManifestPackage -ReportBlobUri $ReportBlobUri -IdentityClientId $UserAssignedIdentityClientId `
             -IdentityApiVersion $APIVersion -BlobSuffix $BlobStorageSuffix -OperatingSystem $operatingSystem `
-            -Applications $apps -Hotfixes $hotfixes
+            -Applications @($apps) -Hotfixes @($hotfixes)
     }
 
     Write-Log $Sep
