@@ -18,6 +18,18 @@ Deployed Image Management? You already have the gallery, artifact storage, ident
   on the vault and grant the deployment identity `Microsoft.KeyVault/vaults/deploy/action`.
 - [ ] Review [Image hygiene](#image-hygiene), including MDE onboarding and encrypted OS disks, before using a captured image.
 
+### Optional Resources
+
+1. **Private DNS Zones** (Private Endpoints)
+
+   - `privatelink.blob.core.windows.net` (Azure Commercial)
+   - `privatelink.blob.core.usgovcloudapi.net` (Azure Government)
+
+2. **Remote Compute Gallery** (Disaster Recovery)
+
+   - Second gallery in different region
+   - For multi-region image distribution
+
 ## Common choices
 
 Custom images help standardize desktop environments, preinstall large software packages, apply Windows updates or security baselines, optimize the OS, and prepare builds for restricted networks. Preinstalled software can reduce repeated per-host setup and improve consistency.
@@ -35,7 +47,7 @@ credentials in parameter files or source control.
 
 Use credentials dedicated to image building: the account may remain in the captured image.
 Review the image and credential lifecycle before distributing it. See the
-[credential reference](../../../deployments/imageBuild/README.md#build-vm-credentials).
+[credential reference](reference.md#build-vm-credentials).
 
 ### Image Management inputs
 
@@ -77,9 +89,9 @@ The selected publisher, offer, and SKU are stamped as `sourceImagePublisher`, `s
 
 Teams attempts to install or update its prerequisites during image builds. Missing required
 components fail the build; WebRTC is optional unless selected above. See the
-[runtime checks and staging guidance](../../../deployments/imageBuild/README.md#requireteamswebrtc).
-The form selects Outlook Classic by default, excludes new Outlook unless `OutlookForWindows` is
-selected, and removes `Microsoft.OutlookForWindows` by default.
+[runtime checks and staging guidance](reference.md#requireteamswebrtc).
+The form selects Outlook Classic by default and removes `Microsoft.OutlookForWindows` by default.
+For new Outlook, use `OutlookForWindows` in a parameter file and review the AppX removal selection.
 
 ### Customizations array
 
@@ -215,7 +227,7 @@ Gallery image versions support platform-managed keys, customer-managed keys, and
 | **imageVersionTargetRegions[].confidentialVMDiskEncryptionSetResourceId** | Confidential VM DES for an additional target region. | `/subscriptions/{sub}/resourceGroups/{regional-rg}/providers/Microsoft.Compute/diskEncryptionSets/{regional-cvm-des}` |
 | **remoteConfidentialVMDiskEncryptionSetResourceId** | Confidential VM DES for the remote region when guest-state encryption uses CMK. | `/subscriptions/{sub}/resourceGroups/{remote-rg}/providers/Microsoft.Compute/diskEncryptionSets/{remote-cvm-des}` |
 
-The primary and remote galleries have independent target lists. Selecting a remote gallery does not replicate the primary gallery version there. To add that region as a primary-gallery replica, list it explicitly in `imageVersionTargetRegions`. The deployment captures again from the same generalized VM because Azure does not support a CMK-encrypted gallery version as another version's source. The remote version includes its source/build region and remote region. Primary defaults use `imageVersionDefaultReplicaCount`, `imageVersionDefaultStorageAccountType`, and `imageVersionExcludeFromLatest`; `imageVersionTargetRegions` supplies regional overrides and additional replicas. Remote defaults use `remoteImageVersionDefaultReplicaCount`, `remoteImageVersionStorageAccountType`, and `remoteImageVersionExcludeFromLatest`. Image Build does not accept regional `excludeFromLatest`; use the image-level exclusion parameters. Existing gallery versions may still have regional exclusions that require separate inspection or correction. See the [publishing parameter contract](../../../deployments/imageBuild/README.md#imageversiontargetregions).
+The primary and remote galleries have independent target lists. Selecting a remote gallery does not replicate the primary gallery version there. To add that region as a primary-gallery replica, list it explicitly in `imageVersionTargetRegions`. The deployment captures again from the same generalized VM because Azure does not support a CMK-encrypted gallery version as another version's source. The remote version includes its source/build region and remote region. Primary defaults use `imageVersionDefaultReplicaCount`, `imageVersionDefaultStorageAccountType`, and `imageVersionExcludeFromLatest`; `imageVersionTargetRegions` supplies regional overrides and additional replicas. Remote defaults use `remoteImageVersionDefaultReplicaCount`, `remoteImageVersionStorageAccountType`, and `remoteImageVersionExcludeFromLatest`. Image Build does not accept regional `excludeFromLatest`; use the image-level exclusion parameters. Existing gallery versions may still have regional exclusions that require separate inspection or correction. See the [publishing parameter contract](reference.md#imageversiontargetregions).
 
 ### Image versioning
 
@@ -256,6 +268,15 @@ During Sysprep, a one-minute heartbeat records process CPU, threads, handles, wo
 References: [BitLocker automatic device encryption](https://learn.microsoft.com/windows-hardware/design/device-experiences/oem-bitlocker), [generalize a Windows VM](https://learn.microsoft.com/azure/virtual-machines/generalize), [Defender for Endpoint integration](https://learn.microsoft.com/azure/defender-for-cloud/enable-defender-for-endpoint) and its [architecture](https://learn.microsoft.com/azure/defender-for-cloud/integration-defender-for-endpoint), [Azure Policy exclusions](https://learn.microsoft.com/azure/governance/policy/concepts/assignment-structure#excluded-scopes) and [exemptions](https://learn.microsoft.com/azure/governance/policy/concepts/exemption-structure), and [MDE for non-persistent VDI](https://learn.microsoft.com/defender-endpoint/configure-endpoints-vdi).
 
 ### Operating practices
+
+Restrict the build subnet with an NSG and use private endpoints and private DNS for artifact
+storage where required. Restrict gallery publishing and artifact access with RBAC, keep secrets
+out of artifacts, and scan the captured image before release. See [image hygiene](#image-hygiene)
+and [Azure security guidance](https://learn.microsoft.com/azure/security/fundamentals/best-practices-and-patterns).
+
+Build VMs, storage, and gallery replicas incur charges; choose the number of replica regions and
+build frequency for the workload, and review estimates with the
+[Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/).
 
 - **Image management:** use generated timestamp versions or one consistent custom version scheme, test in dev/test, document image changes, retain previous versions for rollback, and automate rebuilds when artifacts change.
 - **Artifacts:** keep packages focused and modular, make scripts idempotent with error handling and detailed logs, and document dependencies and execution order.

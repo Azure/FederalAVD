@@ -477,7 +477,7 @@ synchronize after publication completes; it is not implied by a Git repository m
 The linked guide owns offline staging and target-cloud validation requirements.
 Teams attempts to service installed prerequisites during image builds. WebRTC remains optional
 unless required for supported endpoints. See the
-[runtime contract](../../deployments/imageBuild/README.md#requireteamswebrtc) for staging and failure behavior.
+[runtime contract](../solutions/image-build/reference.md#requireteamswebrtc) for staging and failure behavior.
 The UWP runtime defaults to upgrading existing image-provisioned apps; adding missing apps
 requires an explicit `-InstallMissing` opt-in. This does not implement per-user update selection.
 Package availability does not prove classified-cloud service support or offline application UX.

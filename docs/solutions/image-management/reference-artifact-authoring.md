@@ -45,7 +45,7 @@ The WebView2 standalone installer remains outside ordinary Git. Transfer it only
 when needed to install or service the actual image's runtime, using the
 [prerequisite transfer publisher](../../reference/air-gapped-release.md#air-gapped-prerequisite-release-publisher)
 or an approved source. Git mirroring does not carry GitHub release assets. See the
-[Teams runtime and optional WebRTC contract](../../../deployments/imageBuild/README.md#requireteamswebrtc).
+[Teams runtime and optional WebRTC contract](../image-build/reference.md#requireteamswebrtc).
 
 ### Policy artifact help standard
 
