@@ -58,7 +58,7 @@ During image build, the artifact:
 
 The image-build Sysprep script logs a warning when it detects active onboarding or local Defender
 device identity. It does not fail the build or attempt offboarding. See
-[Prevent image-builder MDE onboarding](../../../docs/image-build.md#prevent-image-builder-mde-onboarding)
+[Prevent image-builder MDE onboarding](../../../docs/solutions/image-build/plan.md#prevent-image-builder-mde-onboarding)
 for environment configuration guidance.
 
 At startup, the generated runner launches Microsoft's PowerShell script with Windows PowerShell

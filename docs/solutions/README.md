@@ -9,7 +9,7 @@ Deploy prerequisites before their consumers. Some stages are optional; the
 1. [Networking](../../deployments/networking/README.md): prepare network resources when needed.
 2. [Shared Services](../../deployments/sharedServices/README.md): prepare shared credentials, monitoring, or backup when needed.
 3. [Image Management](image-management/README.md): prepare the gallery, artifact storage, and identity when needed.
-4. [Image Build](../image-build.md): build a custom image when needed.
+4. [Image Build](image-build/README.md): build a custom image when needed.
 5. Deploy a [standard host pool](host-pools/README.md) or an
    [automated host pool](automated-host-pools/README.md).
 

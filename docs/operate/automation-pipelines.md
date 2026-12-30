@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Operate](README.md) › End-to-End Automation Guide
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../solutions/image-build/README.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # End-to-End Automation Guide
 
@@ -595,6 +595,6 @@ customization, or endpoint-management workflows.
 - [Image Management reference](../solutions/image-management/reference.md) — Infrastructure parameters
 - [Update-ImageArtifacts Script](../solutions/image-management/reference-artifact-script.md) — Artifact upload options
 - [VM Application Publishing Guide](../solutions/image-management/vm-applications.md) — Explicit publication and assignment handoff
-- [Image Build Guide](../image-build.md) — Image build parameters and monitoring
+- [Image Build Guide](../solutions/image-build/README.md) — Image build parameters and monitoring
 - [Host Pool Deployment Guide](../solutions/host-pools/README.md) — Full host pool parameter reference
 - [Air-Gapped Cloud Guide](../plan/air-gapped-clouds.md) — Secret/Top Secret cloud considerations

@@ -121,7 +121,7 @@ Disconnected environments may require approved artifact-transfer procedures and 
 | Deploy a host pool | [Host Pool Deployment](docs/solutions/host-pools/README.md) |
 | Configure security and compliance | [Compliance](docs/plan/compliance/README.md) |
 | Troubleshoot deployment issues | [Troubleshooting](docs/troubleshoot/README.md) |
-| Build custom Windows images | [Image Build](docs/image-build.md) |
+| Build custom Windows images | [Image Build](docs/solutions/image-build/README.md) |
 
 **[Browse All Documentation](docs/README.md)**
 

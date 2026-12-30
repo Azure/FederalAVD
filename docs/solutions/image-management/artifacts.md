@@ -295,7 +295,7 @@ Both host pools and the Session Hosts add-on accept `sessionHostCustomizations`.
 
 Configure-OneDrivePolicy requires `-TenantId`.
 
-For first deployments, use the Template Spec portal form; these parameter-file examples are for repeatable deployments. See [Image Build](../../image-build.md) and [Host Pool Deployment](../host-pools/README.md) for deployment workflows.
+For first deployments, use the Template Spec portal form; these parameter-file examples are for repeatable deployments. See [Image Build](../image-build/README.md) and [Host Pool Deployment](../host-pools/README.md) for deployment workflows.
 
 ### VM applications
 

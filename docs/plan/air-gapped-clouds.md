@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Air-gapped cloud deployment
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../solutions/image-build/README.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Air-gapped cloud deployment
 
@@ -375,7 +375,7 @@ filenames, dependencies, and checksums. Missing required files fail the artifact
 when configured; leave it false on high. `vdiOptimizationProfile` defaults to `None`, which
 skips profile optimization. `vdiOptimizationAirGapped` defaults to `false`; set it true for
 restricted-network settings independently of the profile. See
-[Choose a VDI optimization profile](../image-build.md#choose-a-vdi-optimization-profile).
+[Choose a VDI optimization profile](../solutions/image-build/plan.md#choose-a-vdi-optimization-profile).
 
 For `NonPersistent` or `Persistent`, stage the bundled native Edge and Office policy packages
 and configure reachable `artifactsContainerUri` with an identity authorized to read blobs. The
@@ -384,7 +384,7 @@ configured container, the air-gapped switch skips the downloads rather than usin
 Failures are logged and nonfatal; they do not trigger a public retry when storage was selected.
 When build logging is configured, the image manifest uploads a local policy evidence ZIP to the
 configured reachable log storage using the image VM identity. Collection uses Windows tools and does
-not refresh Group Policy or download software. See [customization logs](../image-build.md#customization-logs)
+not refresh Group Policy or download software. See [customization logs](../solutions/image-build/monitor.md#customization-logs)
 for scope, retention, and failure handling.
 
 ### Windows updates
@@ -490,7 +490,7 @@ Staging the Office Deployment Tool is not enough: built-in Office installation s
 target cloud's Office content endpoint from the build VM. If it is unavailable, use your
 environment's approved offline procedure; the built-in path does not expose a local Office
 payload source. Teams needs its bootstrapper, MSIX, and required runtime components; OneDrive
-uses the per-machine installer. See [built-in Microsoft content](../image-build.md#built-in-microsoft-content).
+uses the per-machine installer. See [built-in Microsoft content](../solutions/image-build/plan.md#built-in-microsoft-content).
 
 ## Session host deployment
 
@@ -569,7 +569,7 @@ target environment.
 ## Related guides
 
 - [Quick Start](../get-started/README.md) and [host pool deployment](../solutions/host-pools/README.md)
-- [Image Management](../solutions/image-management/README.md), [image build](../image-build.md),
+- [Image Management](../solutions/image-management/README.md), [image build](../solutions/image-build/README.md),
   and [artifact uploader](../solutions/image-management/reference-artifact-script.md)
 - [Session Host Replacer](../add-ons/session-host-replacer/README.md) and [monthly image operations](../operate/monthly-image-release.md)
 - [Storage Quota Manager](../../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)

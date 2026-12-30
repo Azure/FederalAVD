@@ -25,12 +25,12 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 
 - [Solutions hub](solutions/README.md): follow the deployment order and find each solution.
 - [Host pool deployment](solutions/host-pools/README.md): deploy a standard host pool.
-- [Image build](image-build.md): build a custom session-host image.
+- [Image build](solutions/image-build/README.md): build a custom session-host image.
 - [Artifacts](solutions/image-management/artifacts.md): package and deploy software and configuration.
 - [VM Applications](solutions/image-management/vm-applications.md): publish packages to a Compute Gallery.
 - [Entra Kerberos, cloud-only](entra-kerberos-cloud-only.md) and
   [hybrid](entra-kerberos-hybrid.md): configure Azure Files identity.
-- [VDI optimization](vdi-optimization.md): review image settings and trade-offs.
+- [VDI optimization](solutions/image-build/reference-vdi-optimization.md): review image settings and trade-offs.
 
 ## Add-ons
 

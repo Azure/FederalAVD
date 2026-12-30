@@ -14,7 +14,7 @@ the storage accounts and build resource group. Private endpoints, storage diagno
 customer-managed encryption are optional.
 
 Run [Update-ImageArtifacts.ps1](reference-artifact-script.md) to package and upload artifacts,
-then provide the relevant outputs to [Image Build](../../image-build.md). The gallery stores image
+then provide the relevant outputs to [Image Build](../image-build/README.md). The gallery stores image
 definitions and versions created by image builds; this deployment does not create a remote gallery.
 For Azure Compute Gallery concepts, see [Microsoft Learn](https://learn.microsoft.com/azure/virtual-machines/azure-compute-gallery).
 

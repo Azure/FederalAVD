@@ -4,7 +4,7 @@ BeforeAll {
     $optimizerPath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\scripts\Optimize-AVDImage.ps1'
     $optimizerReadmePath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\scripts\README.md'
     $imageBuildReadmePath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\README.md'
-    $imageBuildGuidePath = Join-Path -Path $repoRoot -ChildPath 'docs\image-build.md'
+    $imageBuildGuidePath = Join-Path -Path $repoRoot -ChildPath 'docs\solutions\image-build\plan.md'
     $sysprepPath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\scripts\Invoke-Sysprep.ps1'
     $generalizeVmPath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\modules\generalizeVm.bicep'
     $oneDriveArtifactPath = Join-Path -Path $repoRoot -ChildPath 'customer-examples\artifacts\Configure-OneDrivePolicy'
@@ -102,7 +102,7 @@ Describe 'ImageBuild script regression checks' {
         $optimizerPath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\scripts\Optimize-AVDImage.ps1'
         $optimizerReadmePath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\scripts\README.md'
         $imageBuildReadmePath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\README.md'
-        $imageBuildGuidePath = Join-Path -Path $repoRoot -ChildPath 'docs\image-build.md'
+        $imageBuildGuidePath = Join-Path -Path $repoRoot -ChildPath 'docs\solutions\image-build\plan.md'
         $sysprepPath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\scripts\Invoke-Sysprep.ps1'
         $generalizeVmPath = Join-Path -Path $repoRoot -ChildPath 'deployments\imageBuild\modules\generalizeVm.bicep'
         $oneDriveArtifactPath = Join-Path -Path $repoRoot -ChildPath 'customer-examples\artifacts\Configure-OneDrivePolicy'
@@ -242,7 +242,7 @@ Describe 'ImageBuild script regression checks' {
             }
         }
 
-        $vdiOptimizationGuide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\vdi-optimization.md') -Raw
+        $vdiOptimizationGuide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\solutions\image-build\reference-vdi-optimization.md') -Raw
         foreach ($expectedText in @('Storage cleanup', 'daily cadence', 'monthly cadence', 'defragsvc', 'Recycle Bin threshold')) {
             if (-not $vdiOptimizationGuide.Contains($expectedText)) {
                 throw "The VDI optimization guide is missing required guidance: $expectedText"
@@ -258,7 +258,7 @@ Describe 'ImageBuild script regression checks' {
         }
 
         $imageBuildGuide = Get-Content -LiteralPath $imageBuildGuidePath -Raw
-        if (-not $imageBuildGuide.Contains('[OneDrive, FSLogix, and Storage Sense](onedrive-fslogix.md)')) {
+        if (-not $imageBuildGuide.Contains('[OneDrive, FSLogix, and Storage Sense](../../onedrive-fslogix.md)')) {
             throw 'The image-build guide is missing the OneDrive, FSLogix, and Storage Sense guide link.'
         }
         $oneDriveGuide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\onedrive-fslogix.md') -Raw

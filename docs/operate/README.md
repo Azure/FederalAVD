@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Operate](README.md) › Run FederalAVD after day 1
-[**Home**](../../README.md) | [**Documentation**](../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Add-Ons**](../add-ons/README.md)
+[**Home**](../../README.md) | [**Documentation**](../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../solutions/image-build/README.md) | [**Add-Ons**](../add-ons/README.md)
 
 # Run FederalAVD after day 1
 
@@ -14,7 +14,7 @@ time. Routine image updates do not require redeploying the host-pool infrastruct
 
 Pool type decides who owns the VMs and how they get updates.
 
-| Pool type | Who owns the VMs | How hosts get updates | [Image profile](../image-build.md#choose-a-vdi-optimization-profile) |
+| Pool type | Who owns the VMs | How hosts get updates | [Image profile](../solutions/image-build/plan.md#choose-a-vdi-optimization-profile) |
 | --- | --- | --- | --- |
 | Personal | You (standard management) | In place, with Intune where the cloud has it, or Configuration Manager or WSUS where it doesn't. | Persistent |
 | Pooled, automated | AVD (session host configuration) | Native Session Host Update deploys hosts from the new image version. | NonPersistent |
@@ -34,7 +34,7 @@ the rollout stays tied to the version that was tested.
 
 | Chore | Use | Guide |
 | --- | --- | --- |
-| Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](../image-build.md), [Session Host Replacer](../add-ons/session-host-replacer/README.md), [Automation](automation-pipelines.md) |
+| Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](../solutions/image-build/README.md), [Session Host Replacer](../add-ons/session-host-replacer/README.md), [Automation](automation-pipelines.md) |
 | Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](../solutions/host-pools/operate.md#scaling-plans) |
 | Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](../avd-alerts.md) |
 | Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](../storage-quota-manager.md) |
@@ -50,7 +50,7 @@ image. Automated host pools use native Session Host Update instead of this SHR p
    sources, package artifacts, and upload them to Image Management storage. See the
    [Update-ImageArtifacts guide](../solutions/image-management/reference-artifact-script.md).
 
-2. **Build a new image version.** Use [Image Build](../image-build.md) to publish a
+2. **Build a new image version.** Use [Image Build](../solutions/image-build/README.md) to publish a
    gallery version. For repeat builds, [`Invoke-ImageBuilds.ps1`](../../deployments/Invoke-ImageBuilds.ps1)
    submits builds for the parameter-file prefixes you provide and waits for them.
 
@@ -76,4 +76,4 @@ release workflow.
 Service persistent or personal hosts in place with Intune where the cloud has it, or
 Configuration Manager or WSUS where it doesn't. The `Persistent` VDI optimization profile leaves
 software update channels and Windows Update tasks intact; see [Choose a VDI
-optimization profile](../image-build.md#choose-a-vdi-optimization-profile).
+optimization profile](../solutions/image-build/plan.md#choose-a-vdi-optimization-profile).

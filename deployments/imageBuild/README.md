@@ -1,6 +1,6 @@
 ﻿# AVD Custom Image Build Template
 
-> **📖 User Guide:** For deployment instructions and getting started, see the [Image Build Guide](../../docs/image-build.md)
+> **📖 User Guide:** For deployment instructions and getting started, see the [Image Build Guide](../../docs/solutions/image-build/README.md)
 >
 > **Script Reference:** See [Image Build PowerShell Scripts](scripts/README.md) for the scripts
 > embedded and executed by this solution.
@@ -53,7 +53,7 @@ The resulting image is stored in an Azure Compute Gallery for distribution to AV
 
 ### VDI optimization
 
-Image Build offers `NonPersistent`, `Persistent`, and `None` through `vdiOptimizationProfile`; the independent `vdiOptimizationAirGapped` option can add restricted-network settings even with `None`. The optimizer is embedded from `scripts/Optimize-AVDImage.ps1` and runs after image customizations when either option requests work. See the [VDI optimization guide](../../docs/vdi-optimization.md) for the settings, trade-offs, commands, and verification.
+Image Build offers `NonPersistent`, `Persistent`, and `None` through `vdiOptimizationProfile`; the independent `vdiOptimizationAirGapped` option can add restricted-network settings even with `None`. The optimizer is embedded from `scripts/Optimize-AVDImage.ps1` and runs after image customizations when either option requests work. See the [VDI optimization guide](../../docs/solutions/image-build/reference-vdi-optimization.md) for the settings, trade-offs, commands, and verification.
 
 Full profiles obtain Edge and Office policy templates from artifact storage
 when configured, otherwise from public Microsoft URLs unless the air-gapped
@@ -397,7 +397,7 @@ provide upstream requirements and version details.
 | `vdiOptimizationProfile` | String, `None` | Selects the optimization profile for the host lifecycle. |
 | `vdiOptimizationAirGapped` | Boolean, `false` | Adds restricted-network settings independently of the selected profile. |
 
-See the [VDI optimization guide](../../docs/vdi-optimization.md) for the setting groups, profile effects, runtime download caveat, run/skip steps, logging, and verification.
+See the [VDI optimization guide](../../docs/solutions/image-build/reference-vdi-optimization.md) for the setting groups, profile effects, runtime download caveat, run/skip steps, logging, and verification.
 
 ### Image Customizations - AppX Removal
 
@@ -497,7 +497,7 @@ See the [VDI optimization guide](../../docs/vdi-optimization.md) for the setting
 - **Description:** Upload configured build steps' Run Command output and a local policy evidence ZIP
   to an existing blob storage container; the error stream is not uploaded. Requires
   `logStorageAccountResourceId` and a UAI with **Storage Blob Data Contributor** on that account.
-  See [Image Build logging](../../docs/image-build.md#customization-logs) for evidence scope and retention.
+  See [Image Build logging](../../docs/solutions/image-build/monitor.md#customization-logs) for evidence scope and retention.
 
 #### `logStorageAccountResourceId`
 

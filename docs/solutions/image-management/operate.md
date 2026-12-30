@@ -30,7 +30,7 @@ account ID as `logStorageAccountResourceId`, and the build resource group ID as
 as `userAssignedIdentityResourceId`. Pass the standard or Confidential VM disk encryption set
 output to the corresponding Image Build parameter when applicable.
 
-See the [Image Build guide](../../image-build.md) and [output reference](reference.md#outputs).
+See the [Image Build guide](../image-build/README.md) and [output reference](reference.md#outputs).
 Image Management does not create a remote gallery; configure image distribution in Image Build.
 For a repeat deployment, use the [subscription-scope parameter-file workflow](deploy.md#parameter-file-deployment).
 

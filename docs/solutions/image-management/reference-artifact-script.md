@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · **Reference** · [Artifacts](artifacts.md) · [VM Applications](vm-applications.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · **Reference** · [Artifacts](artifacts.md) · [VM Applications](vm-applications.md)\
 Reference pages: [Parameters](reference.md) · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md) · **Artifact script** · [Artifact downloads](reference-artifact-downloads.md) · [Artifact staging](reference-artifact-staging.md)
 
 # Update-ImageArtifacts.ps1 Script Guide
@@ -263,7 +263,7 @@ are refreshed together. In disconnected clouds, transfer the approved native fil
 repository and upload them to artifact storage; blank download URLs do not fetch them from the
 internet. The optimizer uses configured storage even in air-gapped mode; without storage it
 skips the packages in air-gapped mode rather than reaching public URLs. See
-[VDI optimization](../../vdi-optimization.md#how-image-build-runs-it).
+[VDI optimization](../image-build/reference-vdi-optimization.md#how-image-build-runs-it).
 
 ## Download configuration and staging
 

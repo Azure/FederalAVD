@@ -264,7 +264,7 @@ subscription deployment location; build compute follows the configured subnet's 
 Monitor **Subscription > Deployments** for the `ImageBuild-<prefix>-...` records, then their nested
 deployments and build VM **Run Commands**. Verify **every** requested build succeeds, not merely
 that the helper returns. Review customization output/error logs; use blob logs if
-`collectCustomizationLogs` was enabled beforehand. See [build monitoring](../image-build.md#monitoring-image-builds).
+`collectCustomizationLogs` was enabled beforehand. See [build monitoring](../solutions/image-build/monitor.md#monitoring-image-builds).
 
 In Compute Gallery, record each actual image **version resource ID**, confirm provisioning succeeds,
 and verify replication is complete in every consuming region. Confirm the candidate is excluded

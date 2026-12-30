@@ -120,7 +120,7 @@ Use this path when you need to build your own image or add advanced options such
 | --- | --- |
 | A new approved network | [Networking](../../deployments/networking/README.md) |
 | Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../../deployments/sharedServices/README.md) |
-| Custom Windows images | [Image Management](../solutions/image-management/README.md), then [Image Build](../image-build.md) |
+| Custom Windows images | [Image Management](../solutions/image-management/README.md), then [Image Build](../solutions/image-build/README.md) |
 | Customer-managed keys for Image Management or the FSLogix Storage add-on | An approved encryption Key Vault (often via Shared Services) **before** either one |
 | Shared or standalone FSLogix storage | [FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md) |
 | Recurring host replacement for standard pooled hosts | [Session Host Replacer](../add-ons/session-host-replacer/README.md), after the host pool and image lifecycle are ready |
@@ -132,7 +132,7 @@ Use this path when you need to build your own image or add advanced options such
 - **Custom image with CMK:** Approved encryption vault → Image Management → upload artifacts → Image Build → Host Pool.
 - **Shared workspace and profiles:** Shared Services → FSLogix Storage → Host Pool(s).
 
-For a custom image, use the **AVD Image Management** form, then [upload artifacts](../solutions/image-management/reference-artifact-script.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](../image-build.md) for the required networking and identity inputs.
+For a custom image, use the **AVD Image Management** form, then [upload artifacts](../solutions/image-management/reference-artifact-script.md) to its artifacts storage account. Deploy the **AVD Custom Image** form using the Image Management outputs and wait for the gallery image version to be available in the host region before selecting it in **AVD Host Pool**. Follow the [Image Build Guide](../solutions/image-build/README.md) for the required networking and identity inputs.
 
 Use the [Design Guide](../plan/architecture.md), [Compliance: start here](../plan/compliance/README.md#start-here), and [Host Pool Management Decision Guide](../plan/host-pool-types.md) to confirm production choices.
 
@@ -172,4 +172,4 @@ For specific errors and fixes, see [Troubleshooting](../troubleshoot/README.md).
 
 ---
 
-**Next:** [Host Pool Deployment](../solutions/host-pools/README.md) · [Custom Image Build](../image-build.md) · [Complete Documentation](../README.md)
+**Next:** [Host Pool Deployment](../solutions/host-pools/README.md) · [Custom Image Build](../solutions/image-build/README.md) · [Complete Documentation](../README.md)
