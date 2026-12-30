@@ -65,9 +65,9 @@ joins an otherwise-required temporary helper using existing domain information a
 Host pools reuse the session-host OU; the add-on uses its deployment VM OU override or storage OU.
 The add-on cannot join externally managed helpers. Azure NetApp Files retains its automatic helper
 domain join. See the [standard host-pool guidance](../solutions/host-pools/plan.md#deployment-vm-domain-join)
-and [FSLogix Storage guidance](../../deployments/add-ons/fslogixStorage/README.md#deployment).
+and [FSLogix Storage guidance](../add-ons/fslogix-storage/deploy.md).
 
-The [FSLogix Storage backup contract](../../deployments/add-ons/fslogixStorage/README.md#azure-files-snapshot-backup)
+The [FSLogix Storage backup contract](../add-ons/fslogix-storage/backup.md#azure-files-snapshot-backup)
 supports existing vaults or opt-in shared/dedicated vault creation with `deployFSLogixBackupVault`,
 `backupVaultScope`, name overrides, `fslogixBackupRetentionDays`, and `fslogixBackupTimeZone`.
 New add-on vaults accept `backupConnectivity` (`Private` by default, `Public`, or `Custom`),
@@ -87,7 +87,7 @@ Generated accounts use central `fslpc` / `fsloc` prefixes; preserve explicit Pro
 updating an existing deployment. Data transfer, account rename/deletion, and removal of
 existing Office backup protection do not occur automatically. Azure NetApp Files retains separate volumes.
 See [standard host-pool storage](../../deployments/hostpools/README.md#profile-and-office-account-separation)
-and the [add-on role-array contract](../../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
+and the [add-on role-array contract](../add-ons/fslogix-storage/reference.md#profile-and-office-storage-accounts).
 The disposable Standard PoC remains Profile-only.
 
 New Azure Files storage always uses AES256 Kerberos tickets; there is no encryption selector in the
@@ -104,7 +104,7 @@ New Portal deployments default to SSD provisioned v2; omitted billing parameters
 template defaults. V2 uses `FileStorage` with `StandardV2_LRS/ZRS` or `PremiumV2_LRS/ZRS`.
 `StorageV2` does not mean provisioned-v2 billing. Cloud Cache retains existing support;
 Microsoft recommends SSD. See the
-[tier/billing and Cloud Cache guidance](../../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
+[tier/billing and Cloud Cache guidance](../add-ons/fslogix-storage/reference.md#profile-and-office-storage-accounts).
 
 | Setting | Canonical input |
 | --- | --- |
@@ -163,7 +163,7 @@ accept only the four canonical container values and explicit local/remote Profil
 
 Generic consumer account input aliases and alternate container labels are not accepted.
 Policy share-name parameters accepted for compatibility do not override the
-container type. The storage add-on retains its derived `fileShareNames` output.
+container type. The storage add-on's `fslogixConfiguration` output does not include that property.
 
 </details>
 See the [container configuration contract](../plan/architecture.md#container-type-is-the-fslogix-configuration-source-of-truth).

@@ -23,7 +23,7 @@
               "options": {
                 "style": "Warning",
                 "text": "Before deployment, verify that the deployment principal has the required resource and role-assignment permissions and that the selected subscription, networking, identity, and supporting services meet the prerequisites for your configuration. Review the complete prerequisite checklist before continuing.",
-                "uri": "https://github.com/Azure/FederalAVD/blob/main/deployments/add-ons/fslogixStorage/README.md#prerequisites"
+                "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/add-ons/fslogix-storage/plan.md#prerequisites"
               }
             },
             {

@@ -43,7 +43,7 @@ and deployment-history remediation through the approved operator process.
 The standard and automated host-pool deployment helpers use the same local administrator
 credentials as their session hosts. The standalone FSLogix Storage helper uses the add-on's
 manual administrator credentials or its existing credentials vault; direct deployments generate
-credentials when those parameters are omitted. See the [FSLogix Storage guidance](../../deployments/add-ons/fslogixStorage/README.md#deployment)
+credentials when those parameters are omitted. See the [FSLogix Storage guidance](../add-ons/fslogix-storage/deploy.md)
 for vault prerequisites and redeployment behavior.
 
 The helper receives security-resource-group RBAC Administrator permissions only when it also
@@ -306,10 +306,9 @@ SHR forwards one conditional FSLogix parameter object without alias resolution o
 Existing Profile and Office shard ordering is unchanged; public entry points validate selections.
 Profile-only PoC metadata and backup targets use literal names; NetApp volume counts are calculated
 directly instead of constructing a share array solely to count it.
-The storage add-on's `fileShareNames` output is derived data, not a naming override. The canonical
-policy/remediation contract removes obsolete share-name inputs and uses explicit Profile account
-parameters at every boundary. This changes neither the named Run Command compliance check nor the
-remediation lifecycle for already-compliant automated hosts.
+The storage add-on's `fslogixConfiguration` output does not expose a share-name property. The
+canonical policy/remediation contract uses explicit Profile account parameters at every boundary.
+The named Run Command compliance check and remediation lifecycle apply to automated hosts.
 
 Both initialization scripts and their Run Command callers use
 `LocalProfileStorageAccountNames`, `RemoteProfileStorageAccountNames`,
@@ -541,8 +540,8 @@ subnet when no IP rule supplies a client path. Its Custom mode also permits inde
 and public-access policies. The Host Pool entry
 templates pass explicit policies and IP/subnet arrays through without preset inference.
 Shared Services' entry adapter honors nonblank parameter-file IP rules and maps Restricted
-with no client allowances to Disabled. Explicit Private/Public and legacy Auto semantics
-are unchanged. Storage still requires explicitly allowed sources. Trusted-service access is not
+with no client allowances to Disabled. Its `Auto` setting infers access from the endpoint and
+allowlist inputs. Storage still requires explicitly allowed sources. Trusted-service access is not
 a substitute for a direct key/secret management network path.
 Shared Services names its public-access input `keyVaultPublicNetworkAccess` because it applies
 only to newly created Key Vaults, not Backup, monitoring or AVD resources. Its effective-mode
