@@ -11,7 +11,7 @@ complete the form, select **Review + create**, then **Create**. Export the deplo
 parameters for repeat runs. The [cover](../../../deployments/add-ons/runCommandsOnVms/README.md)
 also offers Azure Commercial and Government Blue Buttons.
 
-### PowerShell (Subsequent Deployments)
+## PowerShell (Subsequent Deployments)
 
 ### Example 1: Single Script from URI
 
@@ -74,7 +74,7 @@ $scripts = @(
     @{
         name = 'InstallAVDAgents'
         blobNameOrUri = 'Install-AVDAgents.ps1'
-        arguments = '-HostPoolToken "YOUR_TOKEN_HERE"'
+        arguments = '-DeploymentMode "Standard"'
     },
     @{
         name = 'ApplyGroupPolicies'

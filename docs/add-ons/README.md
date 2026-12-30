@@ -19,10 +19,10 @@ For the overall routine, start with [Run FederalAVD after day 1](../operate/READ
 | [**Image Validation**](../../deployments/add-ons/imageValidation/README.md) | Deploys a validation VM for candidate gallery images | After publishing a candidate image and before approving rollout |
 | [**Session Host Replacer**](session-host-replacer/README.md) | Automatically drains and replaces session hosts when a new gallery image version is published | Standard-management host pools using custom images with recurring image builds; not automated host pools |
 | [**Storage Quota Manager**](../../deployments/add-ons/storageQuotaManager/README.md) | Automatically expands Azure Files Premium share quotas before they fill up | Environments using Azure Files for FSLogix profile containers |
-| [**Keep Microsoft 365 off the forced tunnel**](../../deployments/add-ons/updateRouteTableWithM365Routes/README.md) | Keeps Microsoft 365 route prefixes current | Force-tunneled networks; choose direct egress or Azure Firewall inspection |
+| [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater/README.md) | Keeps Microsoft 365 route prefixes current | Force-tunneled networks; choose direct egress or Azure Firewall inspection |
 | [**Deploy Additional Session Hosts**](session-hosts/README.md) | Deploys additional VMs into an existing host pool without modifying host pool infrastructure | Scaling up capacity in an existing host pool |
 | [**Session Host Policy**](session-host-policy/README.md) | Applies shared application, monitoring, attestation, disk isolation, host encryption, DES, Availability Set, Accelerated Networking, and OS disk sizing policies | Standard or externally managed session hosts in a dedicated VM resource group |
-| [**Run Commands on VMs**](../../deployments/add-ons/runCommandsOnVms/README.md) | Executes one or more scripts on selected VMs in a resource group via ARM Run Commands | Ad-hoc patching, configuration, or diagnostics on session hosts |
+| [**Run Commands on VMs**](run-commands-on-vms/README.md) | Executes one or more scripts on selected VMs in a resource group via ARM Run Commands | Ad-hoc patching, configuration, or diagnostics on session hosts |
 | [**Update FSLogix Storage Key**](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) | Distributes an existing storage account key to selected session hosts | Environments using Entra ID-only identities with FSLogix key-based auth after an operator changes a key |
 
 ---

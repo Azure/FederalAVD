@@ -27,9 +27,12 @@ is recreated with the same name, see [troubleshooting](troubleshoot.md#deploymen
 
 ### Managing the Job Schedule from Cloud Shell
 
-Because `publicNetworkAccess` is `false` on the Automation Account, all job schedule management must be performed from **Azure Cloud Shell** (which runs inside Azure's network). Local PowerShell, the Azure CLI, and the Azure Portal browser-side calls cannot reach the Automation Account's child resources.
+The Automation Account has public network access disabled. If management operations fail, check
+the account's network access and your permissions; see
+[Azure Automation private networking](https://learn.microsoft.com/azure/automation/how-to/private-link-security).
+The following Azure Resource Manager calls can also be run from Azure Cloud Shell.
 
-**List and delete the job schedule link (Cloud Shell only):**
+**List and delete the job schedule link:**
 
 ```powershell
 $aaName = '<automation-account-name>'

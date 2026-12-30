@@ -11,9 +11,9 @@ Azure limits the number of routes in a route table. The runbook does not check t
 
 ### Deployment fails with "A jobSchedule with same id already exists"
 
-This error does **not** occur on a normal incremental redeployment to an existing account. It occurs specifically when the Automation Account was **deleted from ARM** and is being recreated with the same name — Azure Automation's backend cache persists through ARM deletion and conflicts the moment an account with the same name is recreated.
+This error can occur when an Automation Account is deleted and recreated with the same name while Azure retains a cached schedule link.
 
-To resolve: set `createJobSchedule` to `false` (uncheck in the Advanced tab) and redeploy. After the deployment succeeds, you can set it back to `true` on the next deployment.
+To address the conflict, set `createJobSchedule` to `false` (uncheck it in the Advanced tab) and redeploy. This skips creation of the link; verify that a working link exists and create one if needed. You can set the parameter back to `true` on a later deployment.
 
 Alternatively, use a different account name via `automationAccountNameOverride`.
 
@@ -42,6 +42,9 @@ Check the runbook job output in the Automation Account (via Portal → Automatio
 
 ### Cannot see child resources (runbook, schedule, variables) in local tools
 
-This is expected. `publicNetworkAccess: false` hides all child resources from tools running outside Azure's network. Use **Azure Cloud Shell** for all Automation Account management operations. The Azure Portal browser also cannot display child resources for this reason.
+Check your permissions and network access to the Automation Account, which has public network
+access disabled. Consult [Azure Automation private networking](https://learn.microsoft.com/azure/automation/how-to/private-link-security)
+and use the [Azure Resource Manager examples](operate.md#managing-the-job-schedule-from-cloud-shell)
+to investigate the schedule link.
 
 **Next:** [Reference](reference.md)
