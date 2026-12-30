@@ -160,7 +160,7 @@ The Azure identity running this deployment needs different rights depending on w
 
 Deploy [Image Management](../../docs/solutions/image-management/deploy.md) through its Template Spec portal form first,
 or deploy the template directly with an exported parameter file. Then run
-[Update-ImageArtifacts.ps1](../../docs/update-image-artifacts.md) with the deployment's
+[Update-ImageArtifacts.ps1](../../docs/solutions/image-management/reference-artifact-script.md) with the deployment's
 `artifactsStorageAccountResourceId` output:
 
 ```powershell
@@ -173,7 +173,7 @@ New-AzSubscriptionDeployment `
 .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId '<storage-account-resource-id>'
 ```
 
-See [Update-ImageArtifacts Script Guide](../../docs/update-image-artifacts.md) for details.
+See [Update-ImageArtifacts Script Guide](../../docs/solutions/image-management/reference-artifact-script.md) for details.
 
 ## Parameters
 
@@ -1593,7 +1593,7 @@ This sets the `endOfLifeDate` property, visible in Azure Portal and queryable vi
 
 ### Related Templates
 
-- [Update-ImageArtifacts Script Guide](../../docs/update-image-artifacts.md) - Upload artifacts to storage
+- [Update-ImageArtifacts Script Guide](../../docs/solutions/image-management/reference-artifact-script.md) - Upload artifacts to storage
 - [Invoke-ImageBuilds.ps1](../Invoke-ImageBuilds.ps1) - Batch build multiple images
 - [New-TemplateSpecs.ps1](../../tools/New-TemplateSpecs.ps1) - Create template specs
 

@@ -11,7 +11,7 @@ Use this workflow for content under `customer-examples/artifacts/` and entries i
 
 ## Procedure
 
-1. Read `docs/solutions/image-management/artifacts.md` and `docs/update-image-artifacts.md`.
+1. Read `docs/solutions/image-management/artifacts.md` and `docs/solutions/image-management/reference-artifact-script.md`.
 2. Inspect a neighboring artifact that uses the same installer or package type.
 3. Keep customer-specific content out of the example. Tell users to copy examples into the
    git-ignored `customer/artifacts/` folder before customization.

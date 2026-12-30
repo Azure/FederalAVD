@@ -91,7 +91,7 @@ Define -> Build -> Validate -> Deploy -> Observe -> Replace
 | Phase | Purpose | FederalAVD documentation |
 | --- | --- | --- |
 | Define | Declare naming, topology, security choices, software, and endpoint behavior as reviewed inputs | [Parameters](../reference/parameters.md), [Naming Convention](../reference/naming-convention.md), and [Artifacts](../solutions/image-management/artifacts.md) |
-| Build | Produce a versioned image from an approved source and controlled artifacts | [Image Build](../image-build.md) and [Update Image Artifacts](../update-image-artifacts.md) |
+| Build | Produce a versioned image from an approved source and controlled artifacts | [Image Build](../image-build.md) and [Update Image Artifacts](../solutions/image-management/reference-artifact-script.md) |
 | Validate | Test the image, applications, policies, network paths, monitoring, and workload behavior before broad release | Deployment-specific validation plus organization-owned acceptance procedures |
 | Deploy | Create the Azure control plane, supporting services, storage, and endpoint fleet | [Quick Start](../get-started/README.md) and [Host Pool Deployment](../solutions/host-pools/README.md) |
 | Observe | Collect platform health, performance, diagnostics, policy state, and operational alerts | [Features](../reference/features.md), [AVD Alerts](../avd-alerts.md), and organization-owned SIEM processes |

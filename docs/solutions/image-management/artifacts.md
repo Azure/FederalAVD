@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · **Artifacts** · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · **Artifacts** · [VM Applications](vm-applications.md)
 
 # Artifacts
 
@@ -7,7 +7,7 @@ Create and use Image Management artifacts for image builds and session-host cust
 
 ## Overview
 
-An artifact is either a ZIP containing exactly one root-level PowerShell entry script and its required payloads, or a single EXE, MSI, BAT, or PS1 file. Image-build and session-host customizations run an artifact during provisioning; a VM Application publishes an independently versioned package with install and remove commands. Uploading a ZIP does not publish or assign a VM Application. See the [VM Applications guide](../../vm-applications.md) for publication and assignment.
+An artifact is either a ZIP containing exactly one root-level PowerShell entry script and its required payloads, or a single EXE, MSI, BAT, or PS1 file. Image-build and session-host customizations run an artifact during provisioning; a VM Application publishes an independently versioned package with install and remove commands. Uploading a ZIP does not publish or assign a VM Application. See the [VM Applications guide](vm-applications.md) for publication and assignment.
 
 ![Update-ImageArtifacts.ps1 packages and uploads artifacts, the customization parameters declare them, and Bicep runs Invoke-Customization.ps1 for each one in order on the image build VM or session host.](../../images/artifact-flow.png)
 
@@ -28,7 +28,7 @@ downloads without a managed identity token.
 | Automated host pool application delivery | Bake into image | Reserve private customizations for exceptions | Preferred for independently manageable software |
 
 Creation-time VM Application assignments install during provisioning; assignments to existing
-VMs and policy remediation converge asynchronously. See the [VM Applications guide](../../vm-applications.md)
+VMs and policy remediation converge asynchronously. See the [VM Applications guide](vm-applications.md)
 for lifecycle, readiness, and assignment details.
 
 Publish only software that installs and removes silently, synchronously, and independently. Keep
@@ -212,7 +212,7 @@ The updater stages `deployments/shared/artifacts/` and overlays `customer/artifa
 
 The repository's `deployments/shared/artifacts` folder includes the VC++ and WebRTC installers and the native Edge (`MicrosoftEdgePolicyTemplates.cab`) and Office (`MicrosoftOfficeAdminTemplates_x64.exe`) policy packages. The updater uploads them as loose blobs. The VDI optimizer downloads the two policy packages directly; they need no customizations entry.
 
-`downloads.json` is an object of named entries. The updater chooses the base manifest for the connected cloud (or the public manifest for `-PackageOnly`) and, by default, overlays customer entries by name. Entries select a source and destination; full method fields, merge behavior, and updater parameters are in the [Update-ImageArtifacts guide](../../update-image-artifacts.md).
+`downloads.json` is an object of named entries. The updater chooses the base manifest for the connected cloud (or the public manifest for `-PackageOnly`) and, by default, overlays customer entries by name. Entries select a source and destination; full method fields, merge behavior, and updater parameters are in the [Update-ImageArtifacts guide](reference-artifact-script.md).
 
 ## Use artifacts
 
@@ -299,8 +299,8 @@ For first deployments, use the Template Spec portal form; these parameter-file e
 
 ### VM applications
 
-Use the same root script only when it has a real, tested install/remove lifecycle. Creation-time VM Application assignment is part of VM provisioning; assignments or policy remediation on existing VMs complete asynchronously and need readiness monitoring. Follow the [VM Applications guide](../../vm-applications.md) for manifest validation, versioning, publication, assignment, and remediation.
+Use the same root script only when it has a real, tested install/remove lifecycle. Creation-time VM Application assignment is part of VM provisioning; assignments or policy remediation on existing VMs complete asynchronously and need readiness monitoring. Follow the [VM Applications guide](vm-applications.md) for manifest validation, versioning, publication, assignment, and remediation.
 
 For common problems, see [artifact troubleshooting](troubleshoot.md#artifacts).
 
-**Next:** [Artifact contract](reference-artifact-contract.md).
+**Next:** [VM Applications](vm-applications.md).

@@ -655,7 +655,7 @@ software changes with the OS baseline or is required as part of the base image. 
 configuration, security onboarding, and shared host dependencies in their existing image,
 customization, or endpoint-management workflows.
 
-See [Publish Artifact Packages as VM Applications](../vm-applications.md) for package eligibility,
+See [Publish Artifact Packages as VM Applications](../solutions/image-management/vm-applications.md) for package eligibility,
 manifest fields, publication, versioning, assignment, and air-gapped considerations.
 
 ## Add-Ons

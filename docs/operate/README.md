@@ -48,7 +48,7 @@ image. Automated host pools use native Session Host Update instead of this SHR p
 
 1. **Refresh artifacts.** Run `Update-ImageArtifacts.ps1` to stage current software
    sources, package artifacts, and upload them to Image Management storage. See the
-   [Update-ImageArtifacts guide](../update-image-artifacts.md).
+   [Update-ImageArtifacts guide](../solutions/image-management/reference-artifact-script.md).
 
 2. **Build a new image version.** Use [Image Build](../image-build.md) to publish a
    gallery version. For repeat builds, [`Invoke-ImageBuilds.ps1`](../../deployments/Invoke-ImageBuilds.ps1)

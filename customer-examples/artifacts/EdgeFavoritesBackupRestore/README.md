@@ -179,7 +179,7 @@ Run on the target VM from the artifact folder; image builds and session-host cus
 ```
 
 After packaging/uploading with
-[Update-ImageArtifacts.ps1](../../../docs/update-image-artifacts.md), reference:
+[Update-ImageArtifacts.ps1](../../../docs/solutions/image-management/reference-artifact-script.md), reference:
 
 ```json
 {

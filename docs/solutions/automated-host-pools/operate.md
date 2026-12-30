@@ -253,7 +253,7 @@ The host-pool deployment does not run the publisher and the publisher does not u
 `sessionHostVmApplications`. Keep these as distinct pipeline approval stages: package, publish,
 then assign. See the [end-to-end automation guide](../../operate/automation-pipelines.md#optional-step-3a-publish-vm-applications)
 and [host-pool management strategy](../../plan/host-pool-types.md#choose-application-delivery-separately)
-for the complete operating model. See [when session hosts get apps](../../vm-applications.md#when-session-hosts-get-apps).
+for the complete operating model. See [when session hosts get apps](../image-management/vm-applications.md#when-session-hosts-get-apps).
 
 Configuration-only artifacts and packages without meaningful uninstall behavior should remain
 image-build or private-customization artifacts unless their VM Application lifecycle is explicitly

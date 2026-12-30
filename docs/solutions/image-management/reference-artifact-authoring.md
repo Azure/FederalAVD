@@ -1,5 +1,6 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Artifacts](artifacts.md) · [Artifact contract](reference-artifact-contract.md) · **Artifact authoring** · [Artifact helpers](reference-artifact-helpers.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · **Reference** · [Artifacts](artifacts.md) · [VM Applications](vm-applications.md)
+Reference pages: [Parameters](reference.md) · [Artifact contract](reference-artifact-contract.md) · **Artifact authoring** · [Artifact helpers](reference-artifact-helpers.md) · [Artifact script](reference-artifact-script.md) · [Artifact downloads](reference-artifact-downloads.md) · [Artifact staging](reference-artifact-staging.md)
 
 # Artifact authoring and maintenance
 
@@ -308,7 +309,7 @@ access is sufficient for the standalone report. See GitHub's
 #### Customer application refresh
 
 Customer software manifests and payloads stay in private customer-controlled scheduling, not these
-public workflows. Schedule the [artifact updater](../../update-image-artifacts.md) before each monthly
+public workflows. Schedule the [artifact updater](reference-artifact-script.md) before each monthly
 image cycle, with an additional approved emergency refresh path. Dynamic URLs/GitHub/WinGet sources
 resolve on each run; pinned URLs and versions still need deliberate review and editing. Assign an
 owner, alert on failed or missed runs, and retain an inventory of versions/hashes for each image cycle.

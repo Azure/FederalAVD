@@ -12,7 +12,7 @@ capability does not converge. Policy evaluation and guest installation are async
 - **VM Application failure:** Verify the version is replicated to the VM region and inspect
   provisioning and application status. `treatFailureAsDeploymentFailure` defaults to `true`;
   verify the guest is ready before admitting users. See
-  [VM Application failure handling](../../vm-applications.md#failure-handling).
+  [VM Application failure handling](../../solutions/image-management/vm-applications.md#failure-handling).
 - **Disk expansion:** Inspect the size-specific Run Command and the guest volume, not compliance
   alone. The add-on does not start, stop, or drain hosts; use the
   [disk expansion procedure](reference.md#os-disk-sizing-and-partition-expansion).

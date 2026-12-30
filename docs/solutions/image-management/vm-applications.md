@@ -1,4 +1,5 @@
-[**Home**](../README.md) | [**Documentation Index**](README.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Update Artifacts**](update-image-artifacts.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Artifacts](artifacts.md) · **VM Applications**
 
 # Publish Artifact Packages as VM Applications
 
@@ -12,7 +13,7 @@ VM Applications are an application-delivery choice, not a host-pool management a
 keep independently versioned software outside a session-host image while the selected host-pool
 model continues to own VM creation and replacement.
 
-![One image, many host pools](images/vm-apps-one-image-many-pools.png)
+![One image, many host pools](../../images/vm-apps-one-image-many-pools.png)
 
 Image Build bakes the OS baseline and shared settings into one image. Each host pool's resource group gets its own app list from the Session Host Policy assignment.
 
@@ -50,15 +51,15 @@ behavior. Reserve private customizations for provisioning-time configuration, bo
 or documented exceptions that cannot provide an independent VM Application lifecycle.
 
 For standard or externally managed session hosts, use the
-[Session Host Policy add-on](add-ons/session-host-policy/README.md), direct creation-time
+[Session Host Policy add-on](../../add-ons/session-host-policy/README.md), direct creation-time
 assignment, or customer-owned automation. The add-on applies the same VM Application policy as
 Automated Host Pools to every VM in a dedicated resource group. Existing VMs need an intentional
 update or policy remediation. These operations are asynchronous, so check readiness before admitting
 users. Keep OS-coupled software and shared host settings in the image or other existing workflows.
 
-See [Choose a Host Pool Management Approach](plan/host-pool-types.md#choose-application-delivery-separately),
-the [end-to-end automation guide](operate/automation-pipelines.md#optional-step-3a-publish-vm-applications), and
-the [automated host-pool deployment guide](solutions/automated-host-pools/operate.md#publish-and-assign-federalavd-artifacts-as-vm-applications).
+See [Choose a Host Pool Management Approach](../../plan/host-pool-types.md#choose-application-delivery-separately),
+the [end-to-end automation guide](../../operate/automation-pipelines.md#optional-step-3a-publish-vm-applications), and
+the [automated host-pool deployment guide](../automated-host-pools/operate.md#publish-and-assign-federalavd-artifacts-as-vm-applications).
 
 This workflow reuses the existing Image Management resources:
 
@@ -73,7 +74,7 @@ This workflow reuses the existing Image Management resources:
 
 ## When Session Hosts Get Apps
 
-![When do session hosts get apps?](images/vm-apps-when-hosts-get-apps.png)
+![When do session hosts get apps?](../../images/vm-apps-when-hosts-get-apps.png)
 
 - **New host:** Policy adds the apps on creation, including deployment, scale-out, and Session Host Replacer hosts, once the assignment is effective.
 - **New app version:** Publish the version, then update pinned policy assignments or use `latest` for new hosts. Publishing alone does not update existing hosts. Policy treats an older resolved version as compliant with `latest`, so remediation alone does not force an upgrade.
@@ -281,3 +282,5 @@ The publisher derives the blob DNS suffix from the active Az environment, so the
 environment-neutral. Do not add public URLs or SAS tokens to the manifest. Before adopting the
 workflow, verify that Azure Compute Gallery VM Applications are available in the target Secret or
 Top Secret environment and in every requested replication region.
+
+**Next:** [Artifact contract](reference-artifact-contract.md).

@@ -21,7 +21,7 @@ policy-management process when relinquishing enforcement. Removing an assignment
 that applications have been removed from hosts.
 
 See [VM Application lifecycle](plan.md#vm-application-lifecycle),
-[application delivery](../../vm-applications.md#when-session-hosts-get-apps), and Microsoft's
+[application delivery](../../solutions/image-management/vm-applications.md#when-session-hosts-get-apps), and Microsoft's
 [remediation guidance](https://learn.microsoft.com/azure/governance/policy/how-to/remediate-resources).
 
 **Next:** [Monitor](monitor.md).

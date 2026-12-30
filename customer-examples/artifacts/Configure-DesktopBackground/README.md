@@ -107,7 +107,7 @@ arguments that reference images removed from this example.
 
 Package and upload the customer folder using the
 [artifact workflow](../../../docs/solutions/image-management/artifacts.md) and
-[Update-ImageArtifacts guide](../../../docs/update-image-artifacts.md).
+[Update-ImageArtifacts guide](../../../docs/solutions/image-management/reference-artifact-script.md).
 The images are already bundled: no download command, external source URL, or
 `downloads.json` entry is needed. For disconnected deployments, transfer the
 approved complete package through your normal low-to-high process. Runtime

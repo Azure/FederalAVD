@@ -177,7 +177,7 @@ Copy-Item -Path "customer-examples\artifacts\DoD-STIGs" `
 
 **Step 2 — Upload to blob storage using `Update-ImageArtifacts.ps1`:**
 
-`Update-ImageArtifacts.ps1` packages `customer/artifacts/DoD-STIGs/` as `DoD-STIGs.zip` and uploads it to the artifacts storage account. It also downloads the STIG GPO package from the URL in `downloads.json` into the artifact folder before packaging. See [Artifacts Guide](../../solutions/image-management/artifacts.md) and [Update-ImageArtifacts.ps1 guide](../../update-image-artifacts.md) for full instructions.
+`Update-ImageArtifacts.ps1` packages `customer/artifacts/DoD-STIGs/` as `DoD-STIGs.zip` and uploads it to the artifacts storage account. It also downloads the STIG GPO package from the URL in `downloads.json` into the artifact folder before packaging. See [Artifacts Guide](../../solutions/image-management/artifacts.md) and [Update-ImageArtifacts.ps1 guide](../../solutions/image-management/reference-artifact-script.md) for full instructions.
 
 ```powershell
 .\deployments\Update-ImageArtifacts.ps1 -StorageAccountResourceId "<artifactsStorageAccountResourceId>"

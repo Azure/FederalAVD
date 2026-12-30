@@ -128,10 +128,10 @@ VM provisioning before dependent extensions and AVD-owned session-host configura
 After changing the list, existing hosts require a separate VM update or Azure Policy remediation;
 those installs are asynchronous and need readiness monitoring.
 
-See [Publish Artifact Packages as VM Applications](../vm-applications.md) for package eligibility,
+See [Publish Artifact Packages as VM Applications](../solutions/image-management/vm-applications.md) for package eligibility,
 publication, versioning, and lifecycle-command requirements.
-See the [placement picture](../vm-applications.md#where-this-fits) and
-[when session hosts get apps](../vm-applications.md#when-session-hosts-get-apps).
+See the [placement picture](../solutions/image-management/vm-applications.md#where-this-fits) and
+[when session hosts get apps](../solutions/image-management/vm-applications.md#when-session-hosts-get-apps).
 
 For automated host pools, start with VM Applications when software can be installed and removed
 independently. Use private customizations only for configuration, bootstrap actions, or a documented
@@ -236,7 +236,7 @@ the VM lifecycle boundary into the Azure Virtual Desktop service.
 - Deploy [a standard host pool](../solutions/host-pools/README.md).
 - Deploy [an automated host pool](../../deployments/automatedHostPools/README.md).
 - Add image lifecycle automation to a standard pool with [Session Host Replacer](../add-ons/session-host-replacer/README.md).
-- Publish independently versioned software with [Azure VM Applications](../vm-applications.md).
+- Publish independently versioned software with [Azure VM Applications](../solutions/image-management/vm-applications.md).
 - Review Microsoft's authoritative [Host pool management approaches](https://learn.microsoft.com/azure/virtual-desktop/host-pool-management-approaches).
 
 ## References

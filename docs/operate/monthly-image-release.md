@@ -223,7 +223,7 @@ For the fully pre-staged path:
 `CustomerDownloadsMode None` ignores the customer download overlay; it does **not** disable the
 selected cloud's base downloads. `SkipDownloadingNewSources` skips **all** downloads; it does not
 fill gaps or prove completeness. An intentionally maintained internal-source overlay is a separate,
-advanced workflow; see [upload modes](../update-image-artifacts.md).
+advanced workflow; see [upload modes](../solutions/image-management/reference-artifact-script.md).
 
 Inspect the script output and the destination artifact container. Confirm every selected artifact
 ZIP and required standalone file exists, is current, and matches the approved release content.

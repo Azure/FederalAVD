@@ -49,7 +49,7 @@ Publishing a version does not change the policy assignment. New or updated VMs r
 through Azure Policy `Modify`. Existing noncompliant VMs change only after an intentional VM update
 or a separate Azure Policy operation. Policy evaluation, extension deployment, associations, and
 application installation are asynchronous. Verify guest state and policy compliance before admitting
-users. See [when session hosts get apps](../../vm-applications.md#when-session-hosts-get-apps).
+users. See [when session hosts get apps](../../solutions/image-management/vm-applications.md#when-session-hosts-get-apps).
 
 ## Monitoring And Attestation
 

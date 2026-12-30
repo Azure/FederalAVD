@@ -1,5 +1,6 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Artifacts](artifacts.md) · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · **Artifact helpers**
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · **Reference** · [Artifacts](artifacts.md) · [VM Applications](vm-applications.md)
+Reference pages: [Parameters](reference.md) · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · **Artifact helpers** · [Artifact script](reference-artifact-script.md) · [Artifact downloads](reference-artifact-downloads.md) · [Artifact staging](reference-artifact-staging.md)
 
 # Artifact helper reference
 
@@ -24,7 +25,7 @@ graph TD
    M --> N[Azure runs install or remove command]
 ```
 
-VM Applications have a separate publication and assignment lifecycle; see the [VM Applications guide](../../vm-applications.md).
+VM Applications have a separate publication and assignment lifecycle; see the [VM Applications guide](vm-applications.md).
 
 ## Reusable application helpers
 
@@ -236,4 +237,4 @@ Before publishing the package as a VM Application, also verify:
 - [ ] `vmApplications.json` references the exact ZIP filename and root script
 - [ ] The manifest passes `Publish-VMApplications.ps1 -ValidateOnly`
 
-**Next:** [Artifacts](artifacts.md).
+**Next:** [Artifact script](reference-artifact-script.md).

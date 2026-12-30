@@ -11,7 +11,7 @@ This add-on is the supported path for delivering Compute Gallery VM Applications
 host pools. The standard host-pool deployment, Session Hosts add-on, and Session Host Replacer
 do not expose VM Application parameters. Automated host pools have their own
 `sessionHostVmApplications` input and are supported only in Azure Commercial.
-See the [VM Applications guide](../../vm-applications.md).
+See the [VM Applications guide](../../solutions/image-management/vm-applications.md).
 
 Capabilities include an authoritative ordered application list, Azure Monitor Agent and DCR
 associations, Guest Attestation, managed-disk isolation, host encryption, an existing Disk
