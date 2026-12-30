@@ -552,7 +552,7 @@ and reuse existing shared module contracts; the generic `paasPublicNetworkAccess
 Both forms derive Backup connectivity from the PaaS preset. Existing common
 endpoint/subnet inputs remain defaults, while per-service overrides take precedence.
 Operators can export, edit and redeploy the same Host Pool template without predeploying owners.
-Use standalone [Shared Services](../../deployments/sharedServices/README.md) or
+Use standalone [Shared Services](../solutions/shared-services/README.md) or
 [FSLogix Storage](../../deployments/add-ons/fslogixStorage/README.md) only when a separate/shared
 resource lifecycle is wanted. Adoption preserves the owner's networking.
 Conditional adoption alone does not reduce embedded ARM module size; publication budgets must

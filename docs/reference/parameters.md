@@ -49,7 +49,7 @@ share name across all configured subscriptions and storage accounts.
 | --- | --- | --- |
 | **Networking** | [Networking reference](../solutions/networking/reference.md) | [deployment guidance](../solutions/networking/deploy.md) |
 | **Standard PoC** | [hostpoolPoc/README.md](../../deployments/hostpoolPoc/README.md) | [example parameters](../../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
-| **AVD Shared Services** | [sharedServices/README.md — Parameters](../../deployments/sharedServices/README.md#parameters) | [shared-services examples](../../customer-examples/parameters/sharedServices/) |
+| **AVD Shared Services** | [Shared Services reference](../solutions/shared-services/reference.md) | [deployment guidance](../solutions/shared-services/deploy.md) |
 | **Image Management** | [Image Management parameters](../solutions/image-management/reference.md#parameters) | [Image Management examples](../solutions/image-management/deploy.md#examples) |
 | **Image Build** | [Image Build parameters](../solutions/image-build/reference.md#parameters) | [Image Build examples](../solutions/image-build/deploy.md#usage-examples) |
 | **Host Pool (standard management)** | [hostpools/README.md — Parameters](../../deployments/hostpools/README.md#parameters) | [hostpools/README.md — Examples](../../deployments/hostpools/README.md#usage-examples) |
@@ -318,7 +318,7 @@ parameters, edit the service-specific inputs, and deploy the same entry template
 predeployment is required solely for advanced networking. Subnet rules do not enable service
 endpoints on existing subnets. Public policies and private endpoint flags are independent.
 
-Use [Shared Services](../../deployments/sharedServices/README.md) or the
+Use [Shared Services](../solutions/shared-services/README.md) or the
 [FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md) when resources need a
 separate/shared ownership lifecycle, not merely to obtain IP rules or independent policies.
 For add-on-owned storage, select existing storage and pass its Profile and
@@ -584,7 +584,7 @@ The Key Vault Settings form asks whether the newly deployed vault will support c
 planned customer-managed keys, mapped to `keyVaultSupportsCustomerManagedKeys` (default `true`).
 CMK use forces soft delete and purge protection to Enabled in the form and deployment.
 Non-CMK use permits disabling purge protection; soft delete remains Enabled for new vaults.
-See [Shared Services vault parameters](../../deployments/sharedServices/README.md#shared-key-vault-and-credentials).
+See [Shared Services vault parameters](../solutions/shared-services/reference.md#key-vault-and-credentials).
 Operations selects `privateEndpointSubnetResourceId` for Key Vault and Backup endpoints.
 AVD Control Plane selects independent `workspaceFeedPrivateEndpointSubnetResourceId` and
 `globalFeedPrivateEndpointSubnetResourceId` values; those networks may differ from Operations
@@ -604,7 +604,7 @@ access without private endpoints or IP-only rules, use a parameter file. Explici
 and Enabled values are applied as supplied; `Auto` uses the inference described above.
 The existing AzureServices bypass supports documented trusted-service operations even when public
 access is disabled; arbitrary VM/helper/administrator access still needs an authorized path.
-`backupPrivateEndpoint` defaults to `privateEndpoint`, and
+`backupPrivateEndpoint` independently defaults to `true`, and
 `backupPublicNetworkAccess` defaults to Disabled with a Backup endpoint, otherwise Enabled.
 The Portal likewise defaults Backup to Private Endpoint with public access Disabled.
 Explicit Backup values allow independent connectivity.
@@ -620,7 +620,7 @@ do not turn on public access under the new Disabled default. AVD workspace/feed 
 
 Operations and selected AVD subnet inputs are independent; a nonempty workspace-feed subnet
 enables the feed endpoint when workspace management is selected.
-See [Shared Services networking](../../deployments/sharedServices/README.md#networking-and-diagnostics).
+See [Shared Services networking](../solutions/shared-services/plan.md#key-vault-and-network-access).
 
 ### Private DNS parameter names
 
