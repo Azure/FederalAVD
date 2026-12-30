@@ -6,7 +6,7 @@
 Deploy prerequisites before their consumers. Some stages are optional; the
 [quick start](../get-started/README.md) explains the available paths.
 
-1. [Networking](../../deployments/networking/README.md): prepare network resources when needed.
+1. [Networking](networking/README.md): prepare network resources when needed.
 2. [Shared Services](../../deployments/sharedServices/README.md): prepare shared credentials, monitoring, or backup when needed.
 3. [Image Management](image-management/README.md): prepare the gallery, artifact storage, and identity when needed.
 4. [Image Build](image-build/README.md): build a custom image when needed.
