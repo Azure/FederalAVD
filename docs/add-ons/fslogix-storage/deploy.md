@@ -63,6 +63,7 @@ the template defaults.
 The form checks the selected subscription and region's SKU inventory. It defaults to ZRS when
 available and warns for LRS; when no matching SKU is available, an empty option requires a new
 selection. Provisioned v2 availability checks do not fall back to legacy inventory or billing.
+Office ZRS is checked against the effective Office tier, including inherited Profile redundancy.
 Direct deployments default to `LocallyRedundant`; select `ZoneRedundant` explicitly if needed.
 
 For Cloud Cache, select a remote region and existing Azure Files accounts, or select a remote NetApp
@@ -95,7 +96,8 @@ endpoint subnet and DNS outputs when the selected scenario does not deploy priva
 
 The Storage access subnets selector lists only subnets with `Microsoft.Storage` in the storage region
 or `Microsoft.Storage.Global`; other or unconfigured service endpoints are excluded. It starts with
-no selections. Entries are identified as `VNETName | SubnetName`. The Azure Files private DNS selector defaults to the first
+no selections and remains visible while inventory loads. Entries are identified as
+`VNETName | SubnetName`. The Azure Files private DNS selector defaults to the first
 matching File zone in the selected DNS subscription; review the zone and resource group when several
 match. An empty-value option appears when inventory is unavailable or empty.
 
@@ -113,7 +115,8 @@ path shows an information box instead and does not require VM network, subnet, s
 Direct deployments can omit `deploymentVirtualMachineSubnetResourceId` on that path or when using an
 externally managed helper. The add-on requires it when creating a helper.
 For AD DS or Entra Domain Services, optional domain join is unchecked by default. NetApp hides the
-checkbox and requires domain join. See [temporary deployment identity](identity.md#temporary-deployment-identity).
+checkbox and requires domain join. The Portal exposes a helper OU override for NetApp; other optional
+joins reuse the storage OU. See [temporary deployment identity](identity.md#temporary-deployment-identity).
 
 ### Tags and Naming
 
