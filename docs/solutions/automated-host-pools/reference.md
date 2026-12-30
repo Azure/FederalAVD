@@ -279,7 +279,7 @@ service-specific inputs override the common endpoint/subnet defaults. Azure File
 edit advanced inputs and deploy/redeploy this same template. See the
 [advanced inputs](../../reference/parameters.md#standard-host-pool-networking).
 
-Use [Shared Services](../../../deployments/sharedServices/README.md) or the [FSLogix Storage add-on](../../../deployments/add-ons/fslogixStorage/README.md)
+Use [Shared Services](../shared-services/README.md) or the [FSLogix Storage add-on](../../../deployments/add-ons/fslogixStorage/README.md)
 when a separate/shared owner lifecycle is wanted, not merely for advanced networking. Pass its Profile and
 applicable Office account outputs to the matching `fslogixExistingLocal*StorageAccountResourceIds`
 inputs; preserve shard order and supply remote arrays separately when using Cloud Cache.

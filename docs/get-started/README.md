@@ -119,7 +119,7 @@ Use this path when you need to build your own image or add advanced options such
 | If you need... | Prepare this first |
 | --- | --- |
 | A new approved network | [Networking](../solutions/networking/README.md) |
-| Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../../deployments/sharedServices/README.md) |
+| Centrally owned workspace, vaults, monitoring, or shared resources | [AVD Shared Services](../solutions/shared-services/README.md) |
 | Custom Windows images | [Image Management](../solutions/image-management/README.md), then [Image Build](../solutions/image-build/README.md) |
 | Customer-managed keys for Image Management or the FSLogix Storage add-on | An approved encryption Key Vault (often via Shared Services) **before** either one |
 | Shared or standalone FSLogix storage | [FSLogix Storage add-on](../../deployments/add-ons/fslogixStorage/README.md) |

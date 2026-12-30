@@ -158,7 +158,7 @@ access does not change Storage, Key Vault, Backup, or monitoring access. See
 
 ## Data-plane roles and CMK
 
-Standalone [AVD Shared Services](../../../deployments/sharedServices/README.md) is optional when the
+Standalone [AVD Shared Services](../shared-services/README.md) is optional when the
 standard host pool can create or use a vault inline. Use an approved existing vault or deploy Shared
 Services first when a vault must preexist for Image Management CMK or a CMK-enabled FSLogix Storage
 add-on; deploy Shared Services independently when the vault needs separate ownership.
