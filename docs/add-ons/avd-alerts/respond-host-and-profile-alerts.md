@@ -3,7 +3,8 @@
 
 # Respond to host and profile alerts
 
-Use these responses for host pool, connection, local disk, and FSLogix alerts.
+Use these responses for host pool, connection, and FSLogix alerts. Check event details before
+applying service-specific remediation.
 
 ## Severity Reference
 

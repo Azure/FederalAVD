@@ -12,6 +12,10 @@ Inspect the host's extension and associations, then verify data ingestion using 
 [host-pool monitoring guide](../../solutions/host-pools/monitor.md). A successful deployment
 alone does not establish that telemetry is arriving.
 
+For host-pool health, session-host performance, and profile alerts, consider the separately
+deployed [AVD Alerts add-on](../avd-alerts/README.md). Configure its workspace and monitored
+host pools, then verify ingestion and notification routing.
+
 See Microsoft's [Azure Monitor Agent guidance](https://learn.microsoft.com/azure/azure-monitor/agents/azure-monitor-agent-overview)
 for agent operation and troubleshooting.
 
