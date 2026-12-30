@@ -647,7 +647,7 @@ Assignment changes require an intentional policy remediation or VM update for no
 hosts; those operations are asynchronous. A newer `latest` version alone does not make an older
 resolved version noncompliant. For standard
 host pools, use direct creation-time assignment, customer-owned fleet automation, or the
-[Session Host Policy add-on](../../deployments/add-ons/sessionHostPolicy/README.md), which applies an
+[Session Host Policy add-on](../add-ons/session-host-policy/README.md), which applies an
 ordered list to every VM in a dedicated session-host resource group.
 
 Creation-time VM Application assignment can provide software before first logon. Use an image when

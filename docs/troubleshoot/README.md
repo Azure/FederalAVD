@@ -113,7 +113,7 @@ protect the resource boundary, but do not redact an earlier nonsecure deployment
 The corrected modules use secure object contracts across these boundaries. See
 [secure deployment credential boundaries](../plan/architecture.md#secure-deployment-credential-boundaries).
 Rebuild and republish every consuming template before retrying. Updating the source alone does not
-replace scripts or contracts embedded in a previously published Template Spec.
+replace scripts or contracts embedded in an existing published Template Spec.
 
 Treat credentials visible in deployment history as exposed. Coordinate credential rotation, update
 their Key Vault secrets or approved parameter source, review access to the affected deployment
@@ -177,7 +177,7 @@ preventing subsequent agent registration.
 
 Use regenerated templates containing the self-contained native `CredWriteW` credential writer. The
 same correction is included in the storage-key update add-on. Updating repository scripts alone
-does not update an already published Template Spec or a previously submitted deployment.
+does not update an already published Template Spec or an existing submitted deployment.
 Rebuild/republish the affected template and retry through the approved host-deployment process.
 Do not regenerate an active account key merely to avoid its first character; coordinate all
 consumers using the [key-update add-on's rotation precautions](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md#credential-storage-and-rotation-safety).
@@ -535,9 +535,10 @@ does not generate one.
 
 ### Solution
 
-Generate a new host-pool registration token that remains valid for the entire deployment, then
-redeploy the Session Hosts add-on. See the [add-on prerequisites](../../deployments/add-ons/sessionHosts/README.md#prerequisites)
-for portal, PowerShell, and Azure CLI instructions. Do not copy the token into deployment parameters.
+Generate a new host-pool registration token that remains valid for the entire deployment using
+[Microsoft's registration-key instructions](https://learn.microsoft.com/azure/virtual-desktop/add-session-hosts-host-pool#generate-a-registration-key),
+then redeploy the Session Hosts add-on. See the [add-on prerequisites](../add-ons/session-hosts/plan.md#prerequisites).
+Do not copy the token into deployment parameters.
 
 ## Run Commands Stuck or Blocking Redeployment
 

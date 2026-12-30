@@ -1,3 +1,6 @@
+**For maintainers:** This guide covers the shared Session Host Policy implementation.
+[Session Host Policy overview](../../../../../../docs/add-ons/session-host-policy/README.md) · [Reference](../../../../../../docs/add-ons/session-host-policy/reference.md)
+
 # Session Host Policy Authoring
 
 This guide defines the source-of-truth and validation workflow for FederalAVD session-host Azure
@@ -80,7 +83,7 @@ zero target, preserving the previous initialization behavior without duplicating
 `avd-sh-compute` assignment handles only Encryption at Host with disk sizing disabled. VM-request
 sizing preserves larger disks. There is no separate managed-disk growth policy. Modify operation
 conditions must not use `field()`. The disk operation uses the integer parameter directly, matching
-the previously deployed automated-host-pool policy. Grow-only behavior relies on the sizing
+the deployed automated-host-pool policy. Grow-only behavior relies on the sizing
 assignment setting Encryption at Host to false and the encryption assignment setting disk size to
 zero; never combine both settings in one assignment. Before updating this definition, review any
 legacy combined `avd-sh-compute` assignment and set its disk size to zero or retire it, then use
@@ -106,7 +109,7 @@ Zero does not change Azure disk capacity. Existing hosts require explicit remedi
 an assignment update or periodic evaluation alone does not execute DINE on existing resources.
 Compliance checks successful provisioning of that size-specific command, not the live guest volume.
 Never apply Availability Set placement to existing VMs: they require recreation.
-See the [standalone provisioning and maintenance contract](../../../../../add-ons/sessionHostPolicy/README.md#os-disk-sizing-and-partition-expansion).
+See the [standalone provisioning and maintenance contract](../../../../../../docs/add-ons/session-host-policy/reference.md#os-disk-sizing-and-partition-expansion).
 
 - Policy definitions and initiatives under `modules/` directly declare
   `Microsoft.Authorization/policyDefinitions` or
@@ -250,3 +253,5 @@ PowerShell loaded with `loadTextContent()` must remain ASCII-only.
 - Adding a role to `roleDefinitionIds` without granting it to the assignment identity.
 - Using a broad policy predicate outside a dedicated session-host resource group.
 - Treating asynchronous policy deployment as proof that guest configuration has converged.
+
+**Back to [Session Host Policy](../../../../../../docs/add-ons/session-host-policy/README.md).**

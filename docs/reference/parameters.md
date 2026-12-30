@@ -13,7 +13,7 @@ The [Image Build Teams prerequisite reference](../../deployments/imageBuild/READ
 covers `requireTeamsWebRtc` (default `false`) and installed-runtime reuse. Enable it for host pools
 serving supported Linux thin clients or other approved WebRTC endpoints, independently of cloud.
 
-The [Session Host Policy parameter reference](../../deployments/add-ons/sessionHostPolicy/README.md#compute-and-placement-parameters)
+The [Session Host Policy parameter reference](../add-ons/session-host-policy/reference.md#compute-and-placement-parameters)
 covers opt-in `encryptionAtHost`, `diskEncryptionSetResourceId`, `availabilitySetResourceId`,
 `enableAcceleratedNetworking`, `enableOsDiskExpansion`, and optional `diskSizeGB` (zero leaves
 capacity unmanaged; 1-4095 GiB enables grow-only VM-request sizing). Partition expansion can run
@@ -76,7 +76,7 @@ Private connectivity requires `backupPrivateEndpointSubnetResourceId` and the ex
 `backupPrivateDnsZoneResourceId`, `blobPrivateDnsZoneResourceId`, and `queuePrivateDnsZoneResourceId`
 zones when `backupPrivateDnsZoneIntegration` is true (default). Set it false only with working
 external DNS. It is independent of storage networking; existing vaults are never reconfigured.
-All shared FSLogix backup registration excludes `office-containers`; previously enrolled Office
+All shared FSLogix backup registration excludes `office-containers`; existing enrolled Office
 shares require explicit operator removal from protection.
 
 Standard host pools and the FSLogix Storage add-on use separate Azure Files accounts whenever
@@ -395,7 +395,7 @@ Microsoft's [workload-specific guidance](https://learn.microsoft.com/en-us/azure
 states that Azure Files snapshot backup/restore and VM backup/disk restore do not require vault
 private endpoints; VM file-level recovery needs private connectivity when public access is
 disabled. Verify backup and restore for the target workload/cloud. No adopted vault ACLs change.
-Incremental deployments do not delete previously created private endpoints when flags are disabled.
+Incremental deployments do not delete existing private endpoints when flags are disabled.
 
 AVD routing, public access, three independent subnet selections, and AVD DNS integration remain
 separate from PaaS. New monitoring defaults to existing AMPLS attachment in the forms, with
@@ -825,7 +825,7 @@ IP-plus-subnet lists, combined public access/private endpoints where supported, 
 policies/placement, and source subnet IDs omitted from Portal inventory.
 Retain the edited file for subsequent deployments:
 resubmitting the simplified form emits its preset again, not the advanced settings. An incremental
-deployment with private endpoints disabled does not delete previously created private endpoints.
+deployment with private endpoints disabled does not delete existing private endpoints.
 Backup, AVD connectivity, and adopted resources retain their independent settings.
 
 Image Management and FSLogix Storage put the connectivity selector first in one **Storage Network
@@ -853,7 +853,7 @@ IP rules; Host Pool forms require a parameter file for that combination.
 Function App private endpoints cannot be combined with service-endpoint access restrictions. See
 [App Service limitations](https://learn.microsoft.com/azure/app-service/overview-access-restrictions#access-restriction-rules-based-on-service-endpoints).
 Outbound VNet integration and runtime Storage access remain separate from inbound app/SCM rules.
-SHR defaults Restricted Storage to the previously selected outbound subnet only after inventory
+SHR defaults Restricted Storage to the selected outbound subnet only after inventory
 confirms eligibility; operators can add other-VNet sources. No backend adds subnet rules implicitly.
 SHR's Function inbound rules retain the existing AzureCloud exception when restricted access
 is enabled; selected operator subnets are not the sole allowed sources. Selected operator scope
@@ -935,7 +935,7 @@ both bindings and app settings stay consistent. See
 | Add-On | Parameters |
 | --- | --- |
 | 🔄 **Session Host Replacer** | [sessionHostReplacer/README.md](../../deployments/add-ons/sessionHostReplacer/README.md) |
-| 🖥️ **Session Hosts** | [sessionHosts/README.md](../../deployments/add-ons/sessionHosts/README.md#parameters) |
+| 🖥️ **Session Hosts** | [session-hosts/reference.md](../add-ons/session-hosts/reference.md#parameters) |
 | 📊 **Storage Quota Manager** | [storageQuotaManager/README.md](../../deployments/add-ons/storageQuotaManager/README.md) |
 | 🔑 **Update Storage Keys** | [updateStorageAccountKeyOnSessionHosts/README.md](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) |
 | 📝 **Run Commands on VMs** | [runCommandsOnVms/README.md](../../deployments/add-ons/runCommandsOnVms/README.md) |
