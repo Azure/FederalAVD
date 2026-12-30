@@ -24,6 +24,7 @@ For the overall routine, start with [Run FederalAVD after day 1](../operate/READ
 | [**Session Host Policy**](session-host-policy/README.md) | Applies shared application, monitoring, attestation, disk isolation, host encryption, DES, Availability Set, Accelerated Networking, and OS disk sizing policies | Standard or externally managed session hosts in a dedicated VM resource group |
 | [**Run Commands on VMs**](run-commands-on-vms/README.md) | Executes one or more scripts on selected VMs in a resource group via ARM Run Commands | Ad-hoc patching, configuration, or diagnostics on session hosts |
 | [**Update FSLogix Storage Key**](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) | Distributes an existing storage account key to selected session hosts | Environments using Entra ID-only identities with FSLogix key-based auth after an operator changes a key |
+| [**AVD Hybrid (Azure Arc)**](avd-hybrid/README.md) | Deploys a standalone AVD Hybrid control plane with managed identity, Arc RG `Reader` RBAC, and optional `CloudDeviceExtension` onboarding | Onboarding on-premises, edge, or non-Azure Windows hosts via Azure Arc (not supported in air-gapped clouds) |
 
 ---
 
@@ -97,6 +98,7 @@ are selected. Do not combine `-AddOns` with `-CreateAddOns $false`.
 | Session Host Policy | `session-host-policy` |
 | AVD Alerts | `alerts` |
 | M365 Route Table Updater | `m365-route-table-updater` |
+| AVD Hybrid (Azure Arc) | `avd-hybrid` |
 
 FSLogix Profile Management is included in the default all-add-on selection when
 `-CreateAddOns $true`. Use `-AddOns 'fslogix-profile-management'` to select it alone.
@@ -129,6 +131,17 @@ their VM lifecycle. See [Choose a Host Pool Management Approach](../plan/host-po
 ### Deploy when force-tunneling internet traffic
 
 - [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater/README.md) - Refreshes Microsoft 365 routes and helps you choose where to attach the route table.
+
+### Deploy when onboarding non-Azure Windows session hosts via Azure Arc
+
+- [**AVD Hybrid (Azure Arc)**](avd-hybrid/README.md) - Provides a dedicated control plane and
+  `CloudDeviceExtension` onboarding for Arc-enabled Windows Server or single-session client hosts
+  without modifying the standard Azure IaaS host-pool orchestrator. Defaults to zero optional
+  metered Azure control-plane resources (diagnostics and host-pool Private Endpoint opt-in) and
+  `registrationTokenOperation: 'None'` in Bicep (Portal `Create` defaults to `'Update'` with a
+  4-hour expiration); enable Private Endpoints, restricted `publicNetworkAccess`, Log Analytics
+  diagnostics, restrictive `customRdpProperty`, and short registration token TTLs for federal Zero
+  Trust hardening. Unavailable in air-gapped clouds.
 
 ---
 

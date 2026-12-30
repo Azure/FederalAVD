@@ -1430,3 +1430,33 @@ Code is embedded during compilation; deployment does not fetch external function
 Az modules at runtime. Functions, PowerShell worker, plan SKU, ARM API and DNS support still require
 target-cloud validation. Existing share cooldown metadata remains authoritative.
 See the [SQM deployment guide](../add-ons/storage-quota-manager/deploy.md).
+
+## AVD Hybrid (Azure Arc) add-on
+
+AVD Hybrid is implemented as a standalone subscription-scoped add-on under
+`deployments/add-ons/avdHybrid/` paired with the sibling shared module
+`deployments/shared/modules/resourceModules/desktopVirtualization/hostPools/deployManagedIdentity.bicep`
+on GA API `2025-10-10`, rather than inside `deployments/hostpools/`.
+
+This boundary preserves three architectural properties:
+
+1. **Template Spec inline budget headroom:** `deployments/hostpools/hostpool.json` sits close to
+   the 2 MB inline Template Spec ceiling; isolating AVD Hybrid keeps `hostpool.json` and
+   `hostPools/deploy.bicep` untouched on `2023-09-05`.
+2. **Decoupled lifecycle and sovereign-cloud safety:** the standard orchestrator assumes Azure IaaS
+   VMs (`startVMOnConnect`, VM subnets, helper VM, availability sets). Keeping `deploy.bicep` on
+   `2023-09-05` preserves compatibility across sovereign and air-gapped clouds, while
+   `tools/New-TemplateSpecs.ps1` fails closed for `avd-hybrid` in air-gapped clouds
+   (`NotSupportedInAirGapped = $true`).
+3. **Direct feed workspace wiring and zero optional control-plane meters:** the add-on calls
+   `workspaces/deploy.bicep` directly after creating the application group to link
+   `applicationGroupReferences` without deploying a global workspace or workspace Private
+   Endpoint. Diagnostics and the host-pool Private Endpoint default to off (zero optional metered
+   Azure control-plane resources; external OS/AVD Hybrid licensing and optional Arc PAYG/ESU meters
+   are separate); regulated deployments opt into Private Endpoints with restricted
+   `publicNetworkAccess`, existing Log Analytics diagnostics, restrictive `customRdpProperty`, and
+   short registration token TTLs followed by `'Delete'` revocation.
+
+See [Plan AVD Hybrid (Azure Arc)](../add-ons/avd-hybrid/plan.md) for RBAC, licensing, and
+billing-trap details, and
+[Ordered teardown sequence](../add-ons/avd-hybrid/operate.md#ordered-teardown-sequence) for cleanup.

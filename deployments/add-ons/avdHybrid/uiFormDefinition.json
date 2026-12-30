@@ -1,0 +1,743 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json",
+  "view": {
+    "kind": "Form",
+    "properties": {
+      "title": "AVD Hybrid (Azure Arc) Add-On",
+      "steps": [
+        {
+          "name": "basics",
+          "label": "Basics",
+          "elements": [
+            {
+              "name": "intro",
+              "type": "Microsoft.Common.TextBlock",
+              "options": {
+                "text": "Deploy a standalone Azure Virtual Desktop Hybrid control plane with a system-assigned managed identity, least-privilege Reader RBAC on a dedicated Azure Arc session-host resource group, and optional CloudDeviceExtension onboarding. You can also onboard additional Arc-enabled session hosts onto an existing host pool."
+              }
+            },
+            {
+              "name": "resourceScope",
+              "type": "Microsoft.Common.ResourceScope",
+              "subscription": {
+                "resourceProviders": [
+                  "Microsoft.DesktopVirtualization/hostPools",
+                  "Microsoft.DesktopVirtualization/applicationGroups",
+                  "Microsoft.DesktopVirtualization/workspaces",
+                  "Microsoft.HybridCompute/machines",
+                  "Microsoft.Authorization/roleAssignments"
+                ]
+              },
+              "location": {
+                "label": "Control-plane region",
+                "resourceTypes": [
+                  "Microsoft.DesktopVirtualization/hostPools"
+                ]
+              }
+            },
+            {
+              "name": "subscriptionsApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "GET",
+                "path": "/subscriptions?api-version=2022-12-01"
+              }
+            },
+            {
+              "name": "hostPoolMode",
+              "type": "Microsoft.Common.OptionsGroup",
+              "label": "Deployment mode",
+              "defaultValue": "Create new AVD Hybrid host pool",
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  {
+                    "label": "Create new AVD Hybrid host pool",
+                    "value": "Create"
+                  },
+                  {
+                    "label": "Onboard hosts to existing host pool",
+                    "value": "Existing"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "identifier",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Workload identifier",
+              "defaultValue": "hybrid",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Create')]",
+              "toolTip": "Used by the shared FederalAVD naming convention to derive resource names in Create mode.",
+              "constraints": {
+                "required": "[equals(steps('basics').hostPoolMode, 'Create')]",
+                "regex": "^[A-Za-z0-9][A-Za-z0-9-]{0,20}[A-Za-z0-9]$",
+                "validationMessage": "Use 2-22 letters, numbers, or hyphens, starting and ending with a letter or number."
+              }
+            },
+            {
+              "name": "hostPoolSubscription",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Existing host pool subscription",
+              "defaultValue": "[steps('basics').resourceScope.subscription.displayName]",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Existing')]",
+              "constraints": {
+                "required": "[equals(steps('basics').hostPoolMode, 'Existing')]",
+                "allowedValues": "[if(or(empty(steps('basics').subscriptionsApi), equals(string(steps('basics').subscriptionsApi.value), 'null'), empty(steps('basics').subscriptionsApi.value)), parse('[]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
+              }
+            },
+            {
+              "name": "existingHostPoolsApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(equals(steps('basics').hostPoolMode, 'Existing'), not(empty(steps('basics').hostPoolSubscription.id)))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(if(empty(steps('basics').hostPoolSubscription.id), steps('basics').resourceScope.subscription.id, steps('basics').hostPoolSubscription.id), '/providers/Microsoft.DesktopVirtualization/hostPools?api-version=2025-10-10')]"
+              }
+            },
+            {
+              "name": "existingHostPool",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Existing host pool",
+              "multiLine": true,
+              "visible": "[equals(steps('basics').hostPoolMode, 'Existing')]",
+              "toolTip": "Select the target AVD Hybrid host pool. Enable a system-assigned managed identity on the host pool if assigning Reader RBAC on the Arc resource group.",
+              "constraints": {
+                "required": "[equals(steps('basics').hostPoolMode, 'Existing')]",
+                "allowedValues": "[if(or(empty(steps('basics').existingHostPoolsApi), equals(string(steps('basics').existingHostPoolsApi.value), 'null'), empty(steps('basics').existingHostPoolsApi.value)), parse('[]'), map(steps('basics').existingHostPoolsApi.value, (hp) => parse(concat('{\"label\":\"', hp.name, '\",\"description\":\"Resource Group: ', first(skip(split(hp.id, '/'), 4)), '\",\"value\":\"', hp.id, '\"}'))))]"
+              }
+            },
+            {
+              "name": "hybridOverviewInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "options": {
+                "style": "Info",
+                "text": "AVD Hybrid requires dual licensing (eligible Windows Server RDS CAL with SA / RDS USL or client OS entitlement plus the AVD Hybrid per-user license). Windows 10/11 Enterprise multi-session, Autoscale, Start VM on Connect, and mixing Azure IaaS VMs with Arc-enabled hosts in the same pool are not supported. Place Arc-enabled session hosts in a dedicated resource group containing only AVD Hybrid hosts.",
+                "uri": "https://learn.microsoft.com/azure/virtual-desktop/hybrid-overview"
+              }
+            },
+            {
+              "name": "perUserPricingWarning",
+              "type": "Microsoft.Common.InfoBox",
+              "options": {
+                "style": "Warning",
+                "text": "Billing trap: subscriptions enrolled in AVD per-user access pricing bill internal users even if they hold eligible M365, Windows, or RDS licenses, and per-user access pricing is unsupported for Windows Server session hosts. Deploy internal AVD Hybrid pools only in subscriptions that are not enrolled in AVD per-user access pricing.",
+                "uri": "https://learn.microsoft.com/azure/virtual-desktop/licensing"
+              }
+            },
+            {
+              "name": "arcBillingWarning",
+              "type": "Microsoft.Common.InfoBox",
+              "options": {
+                "style": "Warning",
+                "text": "Arc residual billing notice: Windows Server 2025 Arc pay-as-you-go does not support AVMA for guest VMs and continues billing after shutdown (stops within 24 hours on explicit disenrollment vs. up to 48 hours on Arc machine deletion). Windows Server 2016 reaches end of support on January 12, 2027; Arc ESU carries up to a 5-calendar-day deactivation tail, post-EOS one-time back-billing to January 12, 2027, and continued billing on activated-but-unlinked licenses. This add-on does not enable these paid Arc features."
+              }
+            }
+          ]
+        },
+        {
+          "name": "controlPlane",
+          "label": "Host Pool & Workspace",
+          "elements": [
+            {
+              "name": "existingModeSkippedInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Existing')]",
+              "options": {
+                "style": "Info",
+                "text": "Host pool, application group, workspace, monitoring, and Private Endpoint settings are skipped in Existing mode. Continue to Azure Arc Session Hosts to configure Reader RBAC and onboard hosts."
+              }
+            },
+            {
+              "name": "controlPlaneRgSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Control-plane resource group",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Create')]",
+              "elements": [
+                {
+                  "name": "createControlPlaneResourceGroup",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Create a new control-plane resource group",
+                  "defaultValue": true
+                },
+                {
+                  "name": "controlPlaneResourceGroupsApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('basics').hostPoolMode, 'Create'), not(equals(steps('controlPlane').controlPlaneRgSection.createControlPlaneResourceGroup, true)), not(empty(steps('basics').resourceScope.subscription.id)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(steps('basics').resourceScope.subscription.id, '/resourcegroups?api-version=2024-03-01')]"
+                  }
+                },
+                {
+                  "name": "existingControlPlaneResourceGroup",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Existing control-plane resource group",
+                  "visible": "[and(equals(steps('basics').hostPoolMode, 'Create'), not(equals(steps('controlPlane').controlPlaneRgSection.createControlPlaneResourceGroup, true)))]",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), not(equals(steps('controlPlane').controlPlaneRgSection.createControlPlaneResourceGroup, true)))]",
+                    "allowedValues": "[if(or(empty(steps('controlPlane').controlPlaneRgSection.controlPlaneResourceGroupsApi), equals(string(steps('controlPlane').controlPlaneRgSection.controlPlaneResourceGroupsApi.value), 'null'), empty(steps('controlPlane').controlPlaneRgSection.controlPlaneResourceGroupsApi.value)), parse('[]'), map(steps('controlPlane').controlPlaneRgSection.controlPlaneResourceGroupsApi.value, (rg) => parse(concat('{\"label\":\"', rg.name, '\",\"description\":\"', rg.location, '\",\"value\":\"', rg.name, '\"}'))))]"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "hostPoolSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Host pool & application group",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Create')]",
+              "elements": [
+                {
+                  "name": "hostPoolType",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Host pool type",
+                  "defaultValue": "Pooled (Breadth-First)",
+                  "constraints": {
+                    "required": "[equals(steps('basics').hostPoolMode, 'Create')]",
+                    "allowedValues": [
+                      { "label": "Pooled (Breadth-First)", "value": "Pooled BreadthFirst" },
+                      { "label": "Pooled (Depth-First)", "value": "Pooled DepthFirst" },
+                      { "label": "Personal (Automatic)", "value": "Personal Automatic" },
+                      { "label": "Personal (Direct)", "value": "Personal Direct" }
+                    ]
+                  }
+                },
+                {
+                  "name": "maxSessionLimit",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Maximum sessions per host",
+                  "defaultValue": "10",
+                  "toolTip": "Applies to pooled host pools. Must be a positive integer.",
+                  "constraints": {
+                    "required": "[equals(steps('basics').hostPoolMode, 'Create')]",
+                    "regex": "^[1-9][0-9]{0,3}$",
+                    "validationMessage": "Enter a positive integer between 1 and 9999."
+                  }
+                },
+                {
+                  "name": "validationEnvironment",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Configure as a validation host pool",
+                  "defaultValue": false
+                },
+                {
+                  "name": "customRdpProperty",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Custom RDP properties (optional)",
+                  "placeholder": "audiocapturemode:i:0;audiomode:i:0;drivestoredirect:s:;redirectclipboard:i:0;redirectprinters:i:0;usbdevicestoredirect:s:",
+                  "toolTip": "Optional semicolon-delimited RDP properties string applied to the host pool.",
+                  "constraints": {
+                    "required": false
+                  }
+                },
+                {
+                  "name": "rdpHardeningInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Success",
+                    "text": "Hardening tip: for regulated environments, consider disabling drive, clipboard, printer, and USB redirection in custom RDP properties (for example, drivestoredirect:s:;redirectclipboard:i:0;redirectprinters:i:0;usbdevicestoredirect:s:)."
+                  }
+                },
+                {
+                  "name": "preferredAppGroupType",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Application group type",
+                  "defaultValue": "Desktop",
+                  "constraints": {
+                    "required": "[equals(steps('basics').hostPoolMode, 'Create')]",
+                    "allowedValues": [
+                      { "label": "Desktop", "value": "Desktop" },
+                      { "label": "RemoteApp", "value": "RemoteApp" }
+                    ]
+                  }
+                },
+                {
+                  "name": "applicationGroupFriendlyName",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Application group friendly name (optional)",
+                  "constraints": {
+                    "required": false
+                  }
+                },
+                {
+                  "name": "appGroupSecurityGroups",
+                  "type": "Microsoft.Common.EditableGrid",
+                  "label": "Application group user security groups (optional)",
+                  "ariaLabel": "Microsoft Entra security group object IDs granted Desktop Virtualization User",
+                  "toolTip": "Enter Microsoft Entra security group object IDs to assign the Desktop Virtualization User role (principalType Group).",
+                  "constraints": {
+                    "width": "Full",
+                    "rows": {
+                      "count": {
+                        "min": 0,
+                        "max": 25
+                      }
+                    },
+                    "columns": [
+                      {
+                        "id": "objectId",
+                        "header": "Microsoft Entra Group Object ID",
+                        "width": "1fr",
+                        "element": {
+                          "type": "Microsoft.Common.TextBox",
+                          "placeholder": "00000000-0000-0000-0000-000000000000",
+                          "constraints": {
+                            "required": true,
+                            "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "validationMessage": "Enter a valid Microsoft Entra group object ID GUID."
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "workspaceSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Feed workspace",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Create')]",
+              "elements": [
+                {
+                  "name": "workspaceMode",
+                  "type": "Microsoft.Common.OptionsGroup",
+                  "label": "Feed workspace mode",
+                  "defaultValue": "Create a new feed workspace",
+                  "constraints": {
+                    "required": "[equals(steps('basics').hostPoolMode, 'Create')]",
+                    "allowedValues": [
+                      { "label": "Create a new feed workspace", "value": "Create" },
+                      { "label": "Link to an existing feed workspace", "value": "Update" }
+                    ]
+                  }
+                },
+                {
+                  "name": "workspaceFriendlyName",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Workspace friendly name (optional)",
+                  "visible": "[equals(steps('controlPlane').workspaceSection.workspaceMode, 'Create')]",
+                  "constraints": {
+                    "required": false
+                  }
+                },
+                {
+                  "name": "workspaceSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Existing workspace subscription",
+                  "defaultValue": "[steps('basics').resourceScope.subscription.displayName]",
+                  "visible": "[equals(steps('controlPlane').workspaceSection.workspaceMode, 'Update')]",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').workspaceSection.workspaceMode, 'Update'))]",
+                    "allowedValues": "[if(or(empty(steps('basics').subscriptionsApi), equals(string(steps('basics').subscriptionsApi.value), 'null'), empty(steps('basics').subscriptionsApi.value)), parse('[]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
+                  }
+                },
+                {
+                  "name": "workspacesApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').workspaceSection.workspaceMode, 'Update'), not(empty(steps('controlPlane').workspaceSection.workspaceSubscription.id)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(if(empty(steps('controlPlane').workspaceSection.workspaceSubscription.id), steps('basics').resourceScope.subscription.id, steps('controlPlane').workspaceSection.workspaceSubscription.id), '/providers/Microsoft.DesktopVirtualization/workspaces?api-version=2023-09-05')]"
+                  }
+                },
+                {
+                  "name": "existingFeedWorkspace",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Existing feed workspace",
+                  "multiLine": true,
+                  "visible": "[equals(steps('controlPlane').workspaceSection.workspaceMode, 'Update')]",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').workspaceSection.workspaceMode, 'Update'))]",
+                    "allowedValues": "[if(or(empty(steps('controlPlane').workspaceSection.workspacesApi), equals(string(steps('controlPlane').workspaceSection.workspacesApi.value), 'null'), empty(steps('controlPlane').workspaceSection.workspacesApi.value)), parse('[]'), map(steps('controlPlane').workspaceSection.workspacesApi.value, (ws) => parse(concat('{\"label\":\"', ws.name, '\",\"description\":\"Resource Group: ', first(skip(split(ws.id, '/'), 4)), '\",\"value\":\"', ws.id, '\"}'))))]"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "tokenSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Registration token lifecycle",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Create')]",
+              "elements": [
+                {
+                  "name": "registrationTokenOperation",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Registration token action",
+                  "defaultValue": "Generate / rotate token (Update)",
+                  "toolTip": "Choose Update when onboarding initial hosts from the Portal, None to preserve existing token state on redeploys, or Delete to revoke an active token.",
+                  "constraints": {
+                    "required": "[equals(steps('basics').hostPoolMode, 'Create')]",
+                    "allowedValues": [
+                      { "label": "Generate / rotate token (Update)", "value": "Update" },
+                      { "label": "Preserve current token state (None)", "value": "None" },
+                      { "label": "Revoke active token (Delete)", "value": "Delete" }
+                    ]
+                  }
+                },
+                {
+                  "name": "registrationTokenExpirationHours",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Token expiration (hours)",
+                  "defaultValue": "4",
+                  "visible": "[equals(steps('controlPlane').tokenSection.registrationTokenOperation, 'Update')]",
+                  "toolTip": "Valid range is 1 to 648 hours (27 days). Prefer short single-run lifetimes.",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').tokenSection.registrationTokenOperation, 'Update'))]",
+                    "regex": "^([1-9]|[1-9][0-9]|[1-5][0-9]{2}|6[0-3][0-9]|64[0-8])$",
+                    "validationMessage": "Enter an integer between 1 and 648."
+                  }
+                },
+                {
+                  "name": "tokenLifecycleInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "Use a short expiration window (1-4 hours) for initial onboarding, and revoke the registration token afterward by redeploying with Delete (or via Portal/PowerShell) so join tokens do not remain active longer than needed."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "monitoringAndNetworkingSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Optional monitoring & host-pool Private Endpoint (zero-meter defaults)",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Create')]",
+              "elements": [
+                {
+                  "name": "zeroMeterInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "options": {
+                    "style": "Info",
+                    "text": "By default, diagnostics and the host-pool Private Endpoint are disabled so this add-on deploys zero metered Azure infrastructure. Enable them below when connecting to an existing Log Analytics workspace or enforcing private-only session-host traffic."
+                  }
+                },
+                {
+                  "name": "enableDiagnostics",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Send WVDInsights diagnostics to an existing Log Analytics workspace",
+                  "defaultValue": false,
+                  "toolTip": "Shared modules emit categoryGroup allLogs Analytics-only tables (including non-applicable categories). Avoid daily caps on shared compliance or Sentinel workspaces because caps drop unrelated security logs."
+                },
+                {
+                  "name": "lawSubscription",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Log Analytics subscription",
+                  "defaultValue": "[steps('basics').resourceScope.subscription.displayName]",
+                  "visible": "[equals(steps('controlPlane').monitoringAndNetworkingSection.enableDiagnostics, true)]",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.enableDiagnostics, true))]",
+                    "allowedValues": "[if(or(empty(steps('basics').subscriptionsApi), equals(string(steps('basics').subscriptionsApi.value), 'null'), empty(steps('basics').subscriptionsApi.value)), parse('[]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
+                  }
+                },
+                {
+                  "name": "logAnalyticsApi",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.enableDiagnostics, true), not(empty(steps('controlPlane').monitoringAndNetworkingSection.lawSubscription.id)))]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat(if(empty(steps('controlPlane').monitoringAndNetworkingSection.lawSubscription.id), steps('basics').resourceScope.subscription.id, steps('controlPlane').monitoringAndNetworkingSection.lawSubscription.id), '/providers/Microsoft.OperationalInsights/workspaces?api-version=2023-09-01')]"
+                  }
+                },
+                {
+                  "name": "existingLogAnalyticsWorkspace",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Existing Log Analytics workspace",
+                  "multiLine": true,
+                  "visible": "[equals(steps('controlPlane').monitoringAndNetworkingSection.enableDiagnostics, true)]",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.enableDiagnostics, true))]",
+                    "allowedValues": "[if(or(empty(steps('controlPlane').monitoringAndNetworkingSection.logAnalyticsApi), equals(string(steps('controlPlane').monitoringAndNetworkingSection.logAnalyticsApi.value), 'null'), empty(steps('controlPlane').monitoringAndNetworkingSection.logAnalyticsApi.value)), parse('[]'), map(steps('controlPlane').monitoringAndNetworkingSection.logAnalyticsApi.value, (law) => parse(concat('{\"label\":\"', law.name, '\",\"description\":\"Resource Group: ', first(skip(split(law.id, '/'), 4)), '\",\"value\":\"', law.id, '\"}'))))]"
+                  }
+                },
+                {
+                  "name": "deployHostPoolPrivateEndpoint",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Deploy host-pool Private Endpoint (connection)",
+                  "defaultValue": false
+                },
+                {
+                  "name": "hostPoolPublicNetworkAccess",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Host pool public network access (with Private Endpoint)",
+                  "defaultValue": "Enabled for clients only (recommended with Private Endpoint)",
+                  "visible": "[equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true)]",
+                  "toolTip": "Disabled routes both client and session-host traffic through per-GB Private Link meters (EnabledForClientsOnly meters session hosts only and requires private DNS plus VPN/ExpressRoute reachability from Arc hosts).",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true))]",
+                    "allowedValues": [
+                      { "label": "Enabled for clients only (recommended with Private Endpoint)", "value": "EnabledForClientsOnly" },
+                      { "label": "Disabled (private-only clients and session hosts)", "value": "Disabled" },
+                      { "label": "Enabled for session hosts only", "value": "EnabledForSessionHostsOnly" }
+                    ]
+                  }
+                },
+                {
+                  "name": "peSubnetResourceId",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Private Endpoint subnet resource ID",
+                  "placeholder": "/subscriptions/<subscription-id>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<subnet>",
+                  "visible": "[equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true)]",
+                  "toolTip": "The Private Endpoint deploys in the subnet VNet region; match the host-pool region to avoid cross-region transfer charges.",
+                  "constraints": {
+                    "required": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true))]",
+                    "regex": "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$",
+                    "validationMessage": "Enter a valid subnet ARM resource ID."
+                  }
+                },
+                {
+                  "name": "avdPrivateDnsZoneResourceId",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "AVD private DNS zone resource ID (optional)",
+                  "placeholder": "/subscriptions/<subscription-id>/resourceGroups/<rg>/providers/Microsoft.Network/privateDnsZones/privatelink.wvd.microsoft.com",
+                  "visible": "[equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true)]",
+                  "constraints": {
+                    "required": false,
+                    "regex": "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.Network/privateDnsZones/[^/]+$",
+                    "validationMessage": "Enter a valid private DNS zone ARM resource ID."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arcHosts",
+          "label": "Azure Arc Session Hosts",
+          "elements": [
+            {
+              "name": "dedicatedRgInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "options": {
+                "style": "Info",
+                "text": "Select a dedicated resource group that contains only Azure Arc-enabled AVD session hosts. Reader RBAC is scoped strictly to that resource group (never subscription scope)."
+              }
+            },
+            {
+              "name": "assignArcResourceGroupReaderRole",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Assign Reader role to the host pool managed identity on the Arc resource group",
+              "defaultValue": true
+            },
+            {
+              "name": "arcSubscription",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Azure Arc subscription",
+              "defaultValue": "[steps('basics').resourceScope.subscription.displayName]",
+              "constraints": {
+                "required": true,
+                "allowedValues": "[if(or(empty(steps('basics').subscriptionsApi), equals(string(steps('basics').subscriptionsApi.value), 'null'), empty(steps('basics').subscriptionsApi.value)), parse('[]'), map(steps('basics').subscriptionsApi.value, (sub) => parse(concat('{\"label\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"value\":{\"displayName\":\"', replace(replace(sub.displayName, decodeUriComponent('%5C'), decodeUriComponent('%5C%5C')), decodeUriComponent('%22'), decodeUriComponent('%5C%22')), '\",\"id\":\"', sub.id, '\",\"subscriptionId\":\"', sub.subscriptionId, '\"}}'))))]"
+              }
+            },
+            {
+              "name": "allowCrossSubscriptionArcResourceGroup",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Allow cross-subscription Reader RBAC and Arc extension deployment",
+              "defaultValue": false,
+              "visible": "[and(not(empty(steps('arcHosts').arcSubscription.subscriptionId)), not(equals(toLower(steps('arcHosts').arcSubscription.subscriptionId), toLower(steps('basics').resourceScope.subscription.subscriptionId))))]",
+              "constraints": {
+                "required": "[and(not(empty(steps('arcHosts').arcSubscription.subscriptionId)), not(equals(toLower(steps('arcHosts').arcSubscription.subscriptionId), toLower(steps('basics').resourceScope.subscription.subscriptionId))))]",
+                "validationMessage": "Explicitly opt in before targeting an Azure Arc resource group in a different subscription."
+              }
+            },
+            {
+              "name": "arcResourceGroupsApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[not(empty(steps('arcHosts').arcSubscription.id))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(if(empty(steps('arcHosts').arcSubscription.id), steps('basics').resourceScope.subscription.id, steps('arcHosts').arcSubscription.id), '/resourcegroups?api-version=2024-03-01')]"
+              }
+            },
+            {
+              "name": "arcResourceGroup",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Dedicated Azure Arc session-host resource group",
+              "constraints": {
+                "required": "[or(equals(steps('arcHosts').assignArcResourceGroupReaderRole, true), greater(length(if(empty(steps('arcHosts').arcMachineNames), parse('[]'), steps('arcHosts').arcMachineNames)), 0))]",
+                "allowedValues": "[if(or(empty(steps('arcHosts').arcResourceGroupsApi), equals(string(steps('arcHosts').arcResourceGroupsApi.value), 'null'), empty(steps('arcHosts').arcResourceGroupsApi.value)), parse('[]'), map(steps('arcHosts').arcResourceGroupsApi.value, (rg) => parse(concat('{\"label\":\"', rg.name, '\",\"description\":\"', rg.location, '\",\"value\":\"', rg.name, '\"}'))))]"
+              }
+            },
+            {
+              "name": "arcMachinesApi",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(not(empty(steps('arcHosts').arcSubscription.id)), not(empty(steps('arcHosts').arcResourceGroup)))]",
+              "request": {
+                "method": "GET",
+                "path": "[concat(if(empty(steps('arcHosts').arcSubscription.id), steps('basics').resourceScope.subscription.id, steps('arcHosts').arcSubscription.id), '/resourceGroups/', if(empty(steps('arcHosts').arcResourceGroup), 'placeholder', steps('arcHosts').arcResourceGroup), '/providers/Microsoft.HybridCompute/machines?api-version=2024-07-10')]"
+              }
+            },
+            {
+              "name": "arcMachineNames",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Azure Arc machines to onboard (optional, max 100)",
+              "multiselect": true,
+              "toolTip": "Select existing Arc-enabled Windows machines in the resource group to install CloudDeviceExtension. Leave empty to configure only the control plane and Reader RBAC.",
+              "constraints": {
+                "required": false,
+                "allowedValues": "[if(or(empty(steps('arcHosts').arcMachinesApi), equals(string(steps('arcHosts').arcMachinesApi.value), 'null'), empty(steps('arcHosts').arcMachinesApi.value)), parse('[]'), map(steps('arcHosts').arcMachinesApi.value, (m) => parse(concat('{\"label\":\"', m.name, '\",\"description\":\"Location: ', m.location, '\",\"value\":\"', m.name, '\"}'))))]"
+              }
+            },
+            {
+              "name": "rdshRebootWarning",
+              "type": "Microsoft.Common.InfoBox",
+              "options": {
+                "style": "Warning",
+                "text": "Installing CloudDeviceExtension enables the RDSH role on Windows Server and automatically reboots the host. Pre-install RDSH to avoid an unexpected reboot. After extension deployment reports Succeeded, allow up to 15 minutes for the session host to report Available in AVD.",
+                "uri": "https://learn.microsoft.com/azure/virtual-desktop/deploy-azure-virtual-desktop-hybrid"
+              }
+            },
+            {
+              "name": "registrationTokenInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(or(equals(steps('basics').hostPoolMode, 'Existing'), and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').tokenSection.registrationTokenOperation, 'None'))), greater(length(if(empty(steps('arcHosts').arcMachineNames), parse('[]'), steps('arcHosts').arcMachineNames)), 0))]",
+              "options": {
+                "style": "Warning",
+                "text": "The target host pool must have a registration token that remains valid for the entire deployment. Existing mode and Create mode with registration token action None do not create one, and CloudDeviceExtension deployment fails without it. To generate a new token, open the host pool in the Azure portal -> Overview -> Registration key -> Generate new key.",
+                "uri": "https://learn.microsoft.com/azure/virtual-desktop/add-session-hosts-host-pool?tabs=portal%2Cgui&pivots=host-pool-standard"
+              }
+            },
+            {
+              "name": "registrationTokenConfirmed",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "I confirmed the selected host pool has a valid registration token that will not expire during this deployment.",
+              "visible": "[and(or(equals(steps('basics').hostPoolMode, 'Existing'), and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').tokenSection.registrationTokenOperation, 'None'))), greater(length(if(empty(steps('arcHosts').arcMachineNames), parse('[]'), steps('arcHosts').arcMachineNames)), 0))]",
+              "constraints": {
+                "required": "[and(or(equals(steps('basics').hostPoolMode, 'Existing'), and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').tokenSection.registrationTokenOperation, 'None'))), greater(length(if(empty(steps('arcHosts').arcMachineNames), parse('[]'), steps('arcHosts').arcMachineNames)), 0))]",
+                "validationMessage": "Generate a registration token that remains valid for the entire deployment before continuing."
+              }
+            },
+            {
+              "name": "forceUpdateTag",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Force extension update tag (optional)",
+              "toolTip": "Change this value when retrying CloudDeviceExtension onboarding on a machine where the extension already exists.",
+              "constraints": {
+                "required": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "tagsAndNaming",
+          "label": "Tags & Naming",
+          "elements": [
+            {
+              "name": "namingOverridesSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Name overrides (optional, Create mode only)",
+              "visible": "[equals(steps('basics').hostPoolMode, 'Create')]",
+              "elements": [
+                {
+                  "name": "controlPlaneResourceGroupNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "New control-plane resource group name override",
+                  "visible": "[equals(steps('controlPlane').controlPlaneRgSection.createControlPlaneResourceGroup, true)]",
+                  "constraints": {
+                    "required": false
+                  }
+                },
+                {
+                  "name": "hostPoolNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Host pool name override",
+                  "constraints": {
+                    "required": false
+                  }
+                },
+                {
+                  "name": "applicationGroupNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Application group name override",
+                  "constraints": {
+                    "required": false
+                  }
+                },
+                {
+                  "name": "workspaceNameOverride",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Feed workspace name override",
+                  "visible": "[equals(steps('controlPlane').workspaceSection.workspaceMode, 'Create')]",
+                  "constraints": {
+                    "required": false
+                  }
+                },
+                {
+                  "name": "workspaceResourceGroupName",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Feed workspace resource group name (optional)",
+                  "toolTip": "Defaults to the control-plane resource group when left blank.",
+                  "visible": "[equals(steps('controlPlane').workspaceSection.workspaceMode, 'Create')]",
+                  "constraints": {
+                    "required": false
+                  }
+                }
+              ]
+            },
+            {
+              "name": "tagsSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Tags",
+              "elements": [
+                {
+                  "name": "tags",
+                  "type": "Microsoft.Common.TagsByResource",
+                  "resources": [
+                    "Microsoft.Resources/resourceGroups",
+                    "Microsoft.DesktopVirtualization/hostPools",
+                    "Microsoft.DesktopVirtualization/applicationGroups",
+                    "Microsoft.DesktopVirtualization/workspaces",
+                    "Microsoft.Network/privateEndpoints",
+                    "Microsoft.HybridCompute/machines/extensions"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "outputs": {
+      "parameters": {
+        "hostPoolMode": "[steps('basics').hostPoolMode]",
+        "location": "[steps('basics').resourceScope.location.name]",
+        "identifier": "[if(equals(steps('basics').hostPoolMode, 'Create'), steps('basics').identifier, 'hybrid')]",
+        "namingConvention": "[parse('{}')]",
+        "tags": "[steps('tagsAndNaming').tagsSection.tags]",
+        "controlPlaneResourceGroupName": "[if(equals(steps('basics').hostPoolMode, 'Create'), if(equals(steps('controlPlane').controlPlaneRgSection.createControlPlaneResourceGroup, true), coalesce(steps('tagsAndNaming').namingOverridesSection.controlPlaneResourceGroupNameOverride, ''), coalesce(steps('controlPlane').controlPlaneRgSection.existingControlPlaneResourceGroup, '')), '')]",
+        "createControlPlaneResourceGroup": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').controlPlaneRgSection.createControlPlaneResourceGroup, true))]",
+        "hostPoolNameOverride": "[if(equals(steps('basics').hostPoolMode, 'Create'), coalesce(steps('tagsAndNaming').namingOverridesSection.hostPoolNameOverride, ''), '')]",
+        "hostPoolType": "[if(equals(steps('basics').hostPoolMode, 'Create'), steps('controlPlane').hostPoolSection.hostPoolType, 'Pooled BreadthFirst')]",
+        "maxSessionLimit": "[if(equals(steps('basics').hostPoolMode, 'Create'), int(steps('controlPlane').hostPoolSection.maxSessionLimit), 10)]",
+        "validationEnvironment": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').hostPoolSection.validationEnvironment, true))]",
+        "customRdpProperty": "[if(equals(steps('basics').hostPoolMode, 'Create'), coalesce(steps('controlPlane').hostPoolSection.customRdpProperty, ''), '')]",
+        "preferredAppGroupType": "[if(equals(steps('basics').hostPoolMode, 'Create'), steps('controlPlane').hostPoolSection.preferredAppGroupType, 'Desktop')]",
+        "applicationGroupNameOverride": "[if(equals(steps('basics').hostPoolMode, 'Create'), coalesce(steps('tagsAndNaming').namingOverridesSection.applicationGroupNameOverride, ''), '')]",
+        "applicationGroupFriendlyName": "[if(equals(steps('basics').hostPoolMode, 'Create'), coalesce(steps('controlPlane').hostPoolSection.applicationGroupFriendlyName, ''), '')]",
+        "appGroupSecurityGroups": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), not(empty(steps('controlPlane').hostPoolSection.appGroupSecurityGroups))), map(filter(steps('controlPlane').hostPoolSection.appGroupSecurityGroups, (row) => not(empty(row.objectId))), (row) => row.objectId), parse('[]'))]",
+        "workspaceMode": "[if(equals(steps('basics').hostPoolMode, 'Create'), steps('controlPlane').workspaceSection.workspaceMode, 'Create')]",
+        "existingFeedWorkspaceResourceId": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').workspaceSection.workspaceMode, 'Update')), coalesce(steps('controlPlane').workspaceSection.existingFeedWorkspace, ''), '')]",
+        "workspaceNameOverride": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').workspaceSection.workspaceMode, 'Create')), coalesce(steps('tagsAndNaming').namingOverridesSection.workspaceNameOverride, ''), '')]",
+        "workspaceFriendlyName": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').workspaceSection.workspaceMode, 'Create')), coalesce(steps('controlPlane').workspaceSection.workspaceFriendlyName, ''), '')]",
+        "workspaceResourceGroupName": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').workspaceSection.workspaceMode, 'Create')), coalesce(steps('tagsAndNaming').namingOverridesSection.workspaceResourceGroupName, ''), '')]",
+        "registrationTokenOperation": "[if(equals(steps('basics').hostPoolMode, 'Create'), steps('controlPlane').tokenSection.registrationTokenOperation, 'None')]",
+        "registrationTokenExpirationHours": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').tokenSection.registrationTokenOperation, 'Update')), int(steps('controlPlane').tokenSection.registrationTokenExpirationHours), 24)]",
+        "hostPoolPublicNetworkAccess": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true)), steps('controlPlane').monitoringAndNetworkingSection.hostPoolPublicNetworkAccess, 'Enabled')]",
+        "deployHostPoolPrivateEndpoint": "[and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true))]",
+        "hostPoolPrivateEndpointSubnetResourceId": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true)), coalesce(steps('controlPlane').monitoringAndNetworkingSection.peSubnetResourceId, ''), '')]",
+        "avdPrivateDnsZoneResourceId": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.deployHostPoolPrivateEndpoint, true)), coalesce(steps('controlPlane').monitoringAndNetworkingSection.avdPrivateDnsZoneResourceId, ''), '')]",
+        "existingLogAnalyticsWorkspaceResourceId": "[if(and(equals(steps('basics').hostPoolMode, 'Create'), equals(steps('controlPlane').monitoringAndNetworkingSection.enableDiagnostics, true)), coalesce(steps('controlPlane').monitoringAndNetworkingSection.existingLogAnalyticsWorkspace, ''), '')]",
+        "existingHostPoolResourceId": "[if(equals(steps('basics').hostPoolMode, 'Existing'), coalesce(steps('basics').existingHostPool, ''), '')]",
+        "assignArcResourceGroupReaderRole": "[equals(steps('arcHosts').assignArcResourceGroupReaderRole, true)]",
+        "arcSubscriptionId": "[steps('arcHosts').arcSubscription.subscriptionId]",
+        "allowCrossSubscriptionArcResourceGroup": "[and(not(equals(toLower(steps('arcHosts').arcSubscription.subscriptionId), toLower(steps('basics').resourceScope.subscription.subscriptionId))), equals(steps('arcHosts').allowCrossSubscriptionArcResourceGroup, true))]",
+        "arcResourceGroupName": "[coalesce(steps('arcHosts').arcResourceGroup, '')]",
+        "arcMachineNames": "[if(empty(steps('arcHosts').arcMachineNames), parse('[]'), steps('arcHosts').arcMachineNames)]",
+        "forceUpdateTag": "[coalesce(steps('arcHosts').forceUpdateTag, '')]"
+      },
+      "kind": "Subscription",
+      "subscriptionId": "[steps('basics').resourceScope.subscription.id]",
+      "location": "[steps('basics').resourceScope.location.name]"
+    }
+  }
+}
