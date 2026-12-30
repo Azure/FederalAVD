@@ -822,7 +822,7 @@ Copy-Item customer-examples/parameters/hostpools/hostpool.parameters.example.jso
 
 ### Symptom
 
-The [Image Management deployment](../../deployments/imageManagement/README.md) (Step 2) fails with an error such as:
+The [Image Management deployment](../solutions/image-management/deploy.md) (Step 2) fails with an error such as:
 
 ```text
 Resource 'kv-avd-…' was not found.

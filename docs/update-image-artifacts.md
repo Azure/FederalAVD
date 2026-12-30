@@ -8,7 +8,7 @@
 
 `Update-ImageArtifacts.ps1` stages repository artifacts and customer artifacts, processes the selected download sources, packages folders as ZIP files, and uploads or writes the results locally. Some sources resolve current versions; pinned URLs retain their specified versions until updated. Run the script when changing the artifacts available to image builds or session hosts.
 
-> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [imageManagement README](../deployments/imageManagement/README.md) or [Quick Start — Build and customize](get-started/README.md#path-c--build-and-customize)), then run this script to populate the storage account. Use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir` as needed. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
+> **Infrastructure vs. Artifacts:** This script does **not** deploy any Azure resources. To upload artifacts, deploy the imageManagement template first (see [Image Management deployment](solutions/image-management/deploy.md) or [Quick Start — Build and customize](get-started/README.md#path-c--build-and-customize)), then run this script to populate the storage account. Use `-SkipDownloadingNewSources`, `-DeleteExistingBlobs`, `-CustomerArtifactsMode`, `-CustomerDownloadsMode`, `-CopyDownloadsToCustomerArtifacts`, or `-TempDir` as needed. To create packages locally without an Azure subscription or storage account, use `-PackageOnly -OutputPath <folder>`.
 
 To publish selected uploaded ZIP files as Azure Compute Gallery VM Applications, continue with the
 [VM Application publishing guide](vm-applications.md). Uploading artifacts alone does not publish
@@ -708,7 +708,7 @@ Pass this URL as `artifactsContainerUri` in image build deployments.
 ## Related Resources
 
 - [Quick Start Guide](get-started/README.md) — End-to-end deployment walkthrough
-- [imageManagement README](../deployments/imageManagement/README.md) — Infrastructure deployment reference
+- [Image Management reference](solutions/image-management/reference.md) — Infrastructure deployment reference
 - [Artifacts Guide](artifacts-guide.md) — Creating and managing custom artifact packages
 - [Air-Gapped Cloud Guide](plan/air-gapped-clouds.md) — Secret/Top Secret cloud considerations
 - [Troubleshooting](troubleshoot/README.md) — Common issues and solutions

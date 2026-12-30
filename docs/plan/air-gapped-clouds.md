@@ -85,7 +85,7 @@ working AVD service and installer access; image availability alone does not esta
    Deployment alone does not grant an ATO; control owners assess evidence and residual
    gaps. See [compliance](compliance/README.md).
 5. **Deploy Image Management for a custom image or artifact hosting.** Use the
-   [Image Management form or direct deployment](../../deployments/imageManagement/README.md).
+   [Image Management form or direct deployment](../solutions/image-management/deploy.md).
    Retain `artifactsStorageAccountResourceId` for the uploader. For Image Build, the only required
    Image Management output in this table is the gallery ID; other outputs depend on the selected
    resources and build features:
@@ -311,7 +311,7 @@ customer\artifacts\
     Microsoft-VCRedistributable\
 ```
 
-After [Image Management deployment](../../deployments/imageManagement/README.md), upload using its
+After [Image Management deployment](../solutions/image-management/deploy.md), upload using its
 `artifactsStorageAccountResourceId` output:
 
 ```powershell
@@ -569,7 +569,7 @@ target environment.
 ## Related guides
 
 - [Quick Start](../get-started/README.md) and [host pool deployment](../solutions/host-pools/README.md)
-- [Image Management](../../deployments/imageManagement/README.md), [image build](../image-build.md),
+- [Image Management](../solutions/image-management/README.md), [image build](../image-build.md),
   and [artifact uploader](../update-image-artifacts.md)
 - [Session Host Replacer](../add-ons/session-host-replacer/README.md) and [monthly image operations](../operate/monthly-image-release.md)
 - [Storage Quota Manager](../../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)
