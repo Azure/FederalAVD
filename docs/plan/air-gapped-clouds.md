@@ -383,8 +383,9 @@ optimizer downloads and extracts them on the build VM, overwriting existing Edge
 configured container, the air-gapped switch skips the downloads rather than using public URLs.
 Failures are logged and nonfatal; they do not trigger a public retry when storage was selected.
 When build logging is configured, the image manifest uploads a local policy evidence ZIP to the
-configured reachable log storage using the image VM identity. Collection uses Windows tools and does
-not refresh Group Policy or download software. See [customization logs](../solutions/image-build/monitor.md#customization-logs)
+configured reachable log storage using the image VM identity. The ZIP also includes
+`ProvisionedUWPApps.csv` for provisioned apps available to new user profiles. Collection uses
+Windows tools and does not refresh Group Policy or download software. See [customization logs](../solutions/image-build/monitor.md#customization-logs)
 for scope, retention, and failure handling.
 
 ### Windows updates
