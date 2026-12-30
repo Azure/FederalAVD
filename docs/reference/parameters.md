@@ -47,7 +47,7 @@ share name across all configured subscriptions and storage accounts.
 
 | Solution | Parameters | Examples |
 | --- | --- | --- |
-| **Networking** | [networking/README.md](../../deployments/networking/README.md) | [parameter files](../../deployments/networking/README.md) |
+| **Networking** | [Networking reference](../solutions/networking/reference.md) | [deployment guidance](../solutions/networking/deploy.md) |
 | **Standard PoC** | [hostpoolPoc/README.md](../../deployments/hostpoolPoc/README.md) | [example parameters](../../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
 | **AVD Shared Services** | [sharedServices/README.md — Parameters](../../deployments/sharedServices/README.md#parameters) | [shared-services examples](../../customer-examples/parameters/sharedServices/) |
 | **Image Management** | [Image Management parameters](../solutions/image-management/reference.md#parameters) | [Image Management examples](../solutions/image-management/deploy.md#examples) |
@@ -84,8 +84,8 @@ Office containers are enabled. `fslogixOfficeStorageTier` and `fslogixOfficeStor
 default to `Inherit`; `fslogixOfficeShareSizeInGB = 0` inherits the Profile quota. Existing Office
 account arrays must be explicitly paired with Profile arrays in shard order and cannot overlap.
 Generated accounts use central `fslpc` / `fsloc` prefixes; preserve explicit Profile prefixes when
-updating an existing deployment. No data migration, account rename/deletion, or removal of
-existing Office backup protection occurs automatically. Azure NetApp Files retains separate volumes.
+updating an existing deployment. Data transfer, account rename/deletion, and removal of
+existing Office backup protection do not occur automatically. Azure NetApp Files retains separate volumes.
 See [standard host-pool storage](../../deployments/hostpools/README.md#profile-and-office-account-separation)
 and the [add-on role-array contract](../../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
 The disposable Standard PoC remains Profile-only.
@@ -100,8 +100,8 @@ for supported-client prerequisites and per-shard live validation.
 Azure Files media is `Standard` (HDD) or `Premium` (SSD). Billing is independently selected
 with `fslogixProfileStorageBillingModel` (`Legacy`, the Bicep default, or `ProvisionedV2`)
 and `fslogixOfficeStorageBillingModel` (`Inherit`, `Legacy`, or `ProvisionedV2`).
-New Portal deployments default to SSD provisioned v2; omitted parameters in old files preserve
-legacy behavior. V2 uses `FileStorage` with `StandardV2_LRS/ZRS` or `PremiumV2_LRS/ZRS`.
+New Portal deployments default to SSD provisioned v2; omitted billing parameters use their
+template defaults. V2 uses `FileStorage` with `StandardV2_LRS/ZRS` or `PremiumV2_LRS/ZRS`.
 `StorageV2` does not mean provisioned-v2 billing. Cloud Cache retains existing support;
 Microsoft recommends SSD. See the
 [tier/billing and Cloud Cache guidance](../../deployments/add-ons/fslogixStorage/README.md#profile-and-office-storage-accounts).
@@ -130,7 +130,7 @@ index is appended to each role. For example:
 With starting index 1 and two shards, these produce `myprofiles01`, `myprofiles02`, `myoffice01`,
 and `myoffice02`. Explicit account prefixes override the corresponding naming-convention prefix
 without changing the encryption-key naming convention. Preserve both effective prefixes when
-updating a deployment; changing a prefix creates different account names and does not migrate data.
+updating a deployment; changing a prefix creates different account names and does not transfer data.
 
 These names, types and meanings are identical across standard host pools, automated host pools and
 the storage add-on. Direct Bicep defaults preserve Standard media for standard/add-on deployments
@@ -149,7 +149,7 @@ to zero, selecting the recommendation calculated from that role's capacity. Nonz
 inputs require v2. V2 global limits are 32-262144 GiB, SSD 3000-102400 IOPS / 100-10340 MiB/s,
 and HDD 500-50000 IOPS / 60-5120 MiB/s. Regional/account limits can be lower; validate the target
 environment. Capacity and performance are billed as provisioned, not as consumed.
-Existing-resource arrays do not resize, convert or migrate accounts. See the
+Existing-resource arrays do not resize or convert accounts or transfer their data. See the
 [design compatibility contract](../plan/architecture.md#provisioned-v2-sizing-and-compatible-interfaces).
 
 ---
@@ -159,10 +159,10 @@ Profile modes use `profile-containers`; Profile + Office modes additionally use
 `office-containers`. The same selection determines Cloud Cache. SHR and additional-host templates
 accept only the four canonical container values and explicit local/remote Profile and Office arrays.
 <details>
-<summary><b>Legacy input handling</b></summary>
+<summary><b>Accepted inputs</b></summary>
 
-Generic consumer account input aliases and legacy container labels have been removed.
-Legacy policy share-name parameters remain accepted for compatibility but do not override the
+Generic consumer account input aliases and alternate container labels are not accepted.
+Policy share-name parameters accepted for compatibility do not override the
 container type. The storage add-on retains its derived `fileShareNames` output.
 
 </details>
@@ -187,7 +187,7 @@ aliases; if both spellings are supplied, their values must agree. See the
 [add-on quick start](naming-convention.md#add-on-developer-quick-start) for a
 complete naming-only Bicep example. No named preset selector is currently provided.
 
-Networking also accepts this typed object; see the [Networking naming example](../../deployments/networking/README.md#namingconvention)
+Networking also accepts this typed object; see the [Networking naming reference](../solutions/networking/reference.md#namingconvention)
 for the resource-type-last component order. Explicit network resource group,
 VNet and subnet names remain explicit.
 
@@ -590,9 +590,9 @@ AVD Control Plane selects independent `workspaceFeedPrivateEndpointSubnetResourc
 `globalFeedPrivateEndpointSubnetResourceId` values; those networks may differ from Operations
 and from each other. Monitoring's AMPLS connectivity remains platform-owned.
 
-`privateEndpoint` controls the shared Key Vault endpoint and now defaults to `true` in ARM/CLI and the Portal.
+`privateEndpoint` controls the shared Key Vault endpoint and defaults to `true` in ARM/CLI and the Portal.
 `keyVaultPublicNetworkAccess` controls the new shared Key Vault only and defaults to `Disabled`;
-explicit `Auto` remains available for legacy inference. Backup, monitoring and AVD networking
+explicit `Auto` infers access from the private endpoint and firewall rules. Backup, monitoring and AVD networking
 are independent.
 `permittedIPs` retains its empty-array default; `keyVaultServiceEndpointSubnetResourceIds`
 adds an independent allowlist of existing Microsoft.KeyVault-enabled subnets. Subnets are never
@@ -601,7 +601,7 @@ rules disables new vault public access. Selected subnet allowances or parameter-
 enable deny-by-default restricted public access. The Shared Services Portal form requires at least
 one eligible Key Vault client subnet in Restricted and emits no IP rules. For disabled public
 access without private endpoints or IP-only rules, use a parameter file. Explicit Disabled,
-Enabled, and legacy Auto behavior is unchanged.
+Enabled, and `Auto` are available through the parameter file.
 The existing AzureServices bypass supports documented trusted-service operations even when public
 access is disabled; arbitrary VM/helper/administrator access still needs an authorized path.
 `backupPrivateEndpoint` defaults to `privateEndpoint`, and
@@ -677,7 +677,7 @@ accepts only Disabled/Enabled and is independent of those firewall-capable servi
 The simplified forms default to Private connectivity; SHR separately defaults app public
 access Off, its app private endpoint On, outbound integration On, and Storage Private.
 CLI defaults remain solution-specific: Image Management retains `Auto`, and Shared Services
-accepts explicit `Auto` for legacy inference. Consult each entry's contract before omitting inputs.
+accepts explicit `Auto` to infer access from private endpoint and firewall settings. Consult each entry's contract before omitting inputs.
 Existing resources are not presented as editable ACLs.
 
 The simplified Host Pool forms have no IP/CIDR grids and emit empty IP arrays. Image Management,
@@ -743,7 +743,7 @@ loading; review the resulting selection and add any operator/recovery sources. T
 may be in other VNets. Advanced parameter files must explicitly include the outbound subnet
 when using subnet-restricted Storage without a private endpoint.
 
-FSLogix Profile Management and Image Validation are legacy-interface exceptions: their `service` mode
+FSLogix Profile Management and Image Validation are interface exceptions: their `service` mode
 explicitly passes both selected subnets to the shared runtime Storage and inbound
 Function App allowlists. Image Validation retains only its VM subnet in the
 encryption-vault allowlist. This does not authorize access to existing profile shares;
@@ -815,7 +815,7 @@ Inactive public-access allowlists export empty arrays. Both Host Pool forms alwa
 allowlists; the owner forms can export configured nonblank IP rules.
 Owner-template parameter files retain independent endpoint/public policies, including IP-only
 or mixed rules where supported. Shared Services maps explicit Restricted with no usable
-subnet/IP rules to Disabled; explicit Auto retains legacy inference. Other owner entries retain
+subnet/IP rules to Disabled; explicit `Auto` infers access from endpoint and firewall settings. Other owner entries retain
 their explicit deny-unmatched configurations with empty CLI allowlists.
 For advanced Host Pool networking, export the Portal parameters, edit the existing advanced inputs, then
 deploy using that file before creating resources. Both full Host Pool entries accept the
@@ -919,7 +919,7 @@ for numeric version ordering, safeguards, and the upgrade requirement.
 SHR always uses an initiation timer and a mode-specific reconciliation timer. `initiationEnabled`
 (default `true`) gates new batches and `continuationTimeoutHours` (default `168`, range `1-720`)
 sets the no-progress window for new operations, excluding schedule-only waits. A timeout blocks
-expansion but permits guarded completion of checkpointed recovery. Legacy operations retain their
+expansion but permits guarded completion of checkpointed recovery. Operations without recovery policy version 1 retain their
 fixed deadline until completion or checked deadline recovery. There is no execution-mode selector
 or SHR queue DNS parameter.
 See [two-timer execution](../add-ons/session-host-replacer/how-it-works.md#two-timer-execution).
@@ -1017,7 +1017,7 @@ The Portal form starts from the most secure baseline and collects the extra inpu
 >
 > **Encryption At Host vs. CMK disk encryption:** `encryptionAtHost = true` encrypts the VM's temp disk and OS/data disk caches at the physical host before data reaches Azure Storage. It is supplemental and does not replace the Server-Side Encryption with Customer-Managed Keys via a Disk Encryption Set described in [Azure Government IL5 guidance](https://learn.microsoft.com/en-us/azure/azure-government/documentation-government-impact-level-5#disk-encryption-for-virtual-machines). `keyManagementDisks = 'CustomerManagedHSM'` selects that CMK/HSM path. EAH and SSE+CMK are distinct settings; validate the required combination against the applicable baseline.
 >
-> **Storage infrastructure encryption:** `requireInfrastructureEncryption` defaults to `true` in the shared storage-account module for supported account kinds; the property is omitted for legacy `Storage` kind. Infrastructure encryption and CMK are separate settings. See the storage module contract and verify the resource kind used by the selected deployment.
+> **Storage infrastructure encryption:** `requireInfrastructureEncryption` defaults to `true` in the shared storage-account module for supported account kinds; the property is omitted for the `Storage` kind. Infrastructure encryption and CMK are separate settings. See the storage module contract and verify the resource kind used by the selected deployment.
 >
 > **Private endpoints:** Supply pre-provisioned DNS zone IDs through the [consumer-specific DNS inputs](#private-dns-parameter-names). `deployPrivateEndpoints` defaults the new-resource endpoint switches; `backupPrivateEndpoint` and `diskPrivateEndpoint` can be set independently. See [Host Pool Deployment Guide — DNS Requirements](../solutions/host-pools/plan.md#dns-and-required-endpoints).
 

@@ -134,9 +134,6 @@ provide upstream requirements and version details.
 | --- | --- | --- | --- | --- |
 | `vdiOptimizationProfile` | string | `None` | `None`, `NonPersistent`, `NonPersistent-Full`, `Persistent` | Select lifecycle optimization. |
 | `vdiOptimizationAirGapped` | bool | `false` | `true`, `false` | Apply restricted-network settings independently of the profile. |
-| `installUpdates` | bool | `false` | `true`, `false` | Install updates during the build. |
-| `updateService` | string | `MU` | `MU`, `WSUS` | Update source. |
-| `wsusServer` | string | `''` | Server URL | Required when selecting WSUS. |
 
 Image Build offers `NonPersistent`, `Persistent`, and `None` through `vdiOptimizationProfile`; the independent `vdiOptimizationAirGapped` option can add restricted-network settings even with `None`. The optimizer is embedded from `scripts/Optimize-AVDImage.ps1` and runs after image customizations when either option requests work. See the [VDI optimization guide](reference-vdi-optimization.md) for the settings, trade-offs, commands, and verification.
 
@@ -144,6 +141,14 @@ Full profiles obtain Edge and Office policy templates from artifact storage
 when configured, otherwise from public Microsoft URLs unless the air-gapped
 option is enabled, in which case they are skipped. The configured packages overwrite existing
 Edge and Office templates. Stage the native packages for disconnected builds as described in the guide.
+
+### Updates
+
+| Parameter | Type | Default | Allowed / limits | Description |
+| --- | --- | --- | --- | --- |
+| `installUpdates` | bool | `false` | `true`, `false` | Install updates during the build. |
+| `updateService` | string | `MU` | `MU`, `WSUS` | Update source. |
+| `wsusServer` | string | `''` | Server URL | Required when selecting WSUS. |
 
 - **Air-gapped clouds:** When updates are enabled, `MU` is rejected in Azure Government Secret and Top Secret; use `WSUS` with an approved server URL or turn updates off.
 
@@ -190,7 +195,7 @@ See [customization logs](monitor.md#customization-logs) for required identity ac
 | `remoteImageVersionDefaultReplicaCount` | int | `1` | No entry-template range decorator | Default remote region replica count. |
 | `remoteImageVersionStorageAccountType` | string | `Standard_LRS` | `Standard_LRS`, `Standard_ZRS`, `Premium_LRS` | Remote version storage type. |
 
-Set all version components to `-1` for the generated timestamp version, or specify all three. See [versioning and replication](plan.md#customer-managed-key-encryption).
+Set all version components to `-1` for the generated timestamp version, or specify all three. See [image versioning](plan.md#image-versioning).
 
 ### imageVersionTargetRegions
 

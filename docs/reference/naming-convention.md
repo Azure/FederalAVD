@@ -282,7 +282,7 @@ For each resource, the engine substitutes:
 | `location` | The region abbreviation (e.g., `use`, `usw2`, `use2`) |
 | `workload` | A static solution label (e.g., `avd`) |
 | `environment` | A static environment label (e.g., `prod`, `dev`) |
-| `customToken1` / `customToken2` | Optional static tokens at any position (legacy aliases: `freeform1` / `freeform2`) |
+| `customToken1` / `customToken2` | Optional static tokens at any position (accepted aliases: `freeform1` / `freeform2`) |
 | `none` | Ignored — removed from the output entirely |
 
 Empty-valued top-level components are removed before joining. Separators inside component values are not removed by this step.
@@ -310,14 +310,14 @@ region is a different scope, even within the same resource group. Storage and
 Function Apps use this same scope rule; scope-local resource types do not need an
 automatic hash.
 
-> **Existing deployments:** This replaces earlier hash recipes; generated vault,
-> storage and Function App names can change. Azure resources are not renamed or
-> migrated automatically. Before redeployment, use existing-resource IDs or
+> **Existing deployments:** Generated vault, storage and Function App names can
+> differ from names already in use. Azure resources are not renamed and data is
+> not transferred automatically. Before redeployment, use existing-resource IDs or
 > supported complete-name overrides to retain resources, and review Azure
 > what-if output. For FSLogix, retaining the old explicit storage prefix retains
 > its account naming. Image Management has no per-account name override: plan
-> migration of artifacts, access and downstream references before redeploying an
-> existing stack with this recipe. Do not assume it will rediscover old names.
+> the transfer of artifacts, access and downstream references before redeploying an
+> existing stack with this recipe. Do not assume it will rediscover existing names.
 
 Standard and automated Host Pool and Shared Services forms select the delimiter
 from **Hyphen (-)** or **Underscore (_)**, defaulting to Hyphen. Image Management
@@ -579,7 +579,7 @@ switch. Its Portal form offers these two layouts; parameter files accept the ful
 Set `components` to `["workload", "purpose", "location", "resourceType"]` for resource-type-last
 network names. Explicit
 resource group, VNet and subnet names are not rewritten; see the
-[Networking parameter reference](../../deployments/networking/README.md#namingconvention).
+[Networking parameter reference](../solutions/networking/reference.md#namingconvention).
 
 > **Important for add-ons:** Session Host Replacer and Session Hosts read `hpNamingConvention` and `hpIdentifier` from the associated host pool; they do not infer component order from the resource name. Storage Quota Manager uses the same shared naming framework independently of host pools, with shared defaults and explicit naming controls.
 
@@ -682,11 +682,11 @@ component list. Its six-character scope hash immediately follows the purpose
 Both accounts keep the same scope-hash inputs and 24-character length limit.
 FSLogix and Function App storage naming are unchanged.
 
-> **Existing Image Management deployments:** Moving the hash before the location
-> changes generated storage account names, including custom-prefix names. Existing
-> accounts are not renamed or migrated; redeployment targets different accounts.
-> Review what-if before redeploying, and plan artifact/log data migration and
-> updates to consuming image-build storage references when adopting the new names.
+> **Existing Image Management deployments:** The hash precedes the location in
+> generated storage account names, including custom-prefix names. Existing account
+> names can differ; accounts are not renamed and data is not transferred automatically.
+> Review what-if before redeploying, and plan artifact/log data transfer and
+> updates to consuming image-build storage references when adopting different names.
 
 ### Compute Gallery — underscores only
 
@@ -1018,9 +1018,9 @@ var remoteGroupName = resourceNameForType(namingConvention, 'Microsoft.DesktopVi
 ```
 
 Variants are case-insensitive. Missing or unsupported variants, variants on
-unambiguous types, unsupported resource types, and legacy type keys fail explicitly.
-Bundles supply their known variants internally. The API change does not change
-generated names, uniqueness seeds, or the existing `resourceTypeCodes` override keys.
+unambiguous types, unsupported resource types, and noncanonical type keys fail explicitly.
+Bundles supply their known variants internally. Generated names, uniqueness seeds,
+and `resourceTypeCodes` override keys follow the documented naming contract.
 
 The example import is relative to an add-on entry template. `context` supplies
 the actual target subscription, owning resource group, location and cloud. To
@@ -1077,7 +1077,7 @@ values or a Storage override.
 Compaction changes both generated names' hashes. Existing infrastructure that
 used an overlength naming recipe must retain its names via explicit
 overrides to avoid creating a new pair. Storage overrides bypass compaction and
-keep the generated app's legacy scope hash; app overrides are authoritative.
+keep the generated app's scope hash; app overrides are authoritative.
 Image Management and generated FSLogix prefixes
 use the common scope hash too, while retaining their specialized readable
 patterns. Per-build IDs and private-endpoint VNet shortening have separate
