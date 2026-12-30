@@ -52,6 +52,9 @@ and contains:
   and `CollectedUtc`
 - `InstalledApplications.csv`: `DisplayName`, `DisplayVersion`, and `Publisher`
 - `WindowsHotfixes.csv`: `HotFixID`, `Description`, and `InstalledOn`
+- `ProvisionedUWPApps.csv`: `DisplayName`, `PackageName`, `Version`, `Architecture`, `ResourceId`,
+  and `PublisherId`. Provisioned Microsoft Store (UWP) app packages available to new user profiles,
+  from Get-AppxProvisionedPackage. Per-user installs are not included.
 - `LocalPolicy/Machine-RegistryPolicy.csv` and `LocalPolicy/User-RegistryPolicy.csv`: configured values
   from the local machine and general local user `Registry.pol` files. Columns are `Path`, `ValueName`,
   `Value`, and `Type`. String and integer values are decoded; binary and unsupported data is shown
