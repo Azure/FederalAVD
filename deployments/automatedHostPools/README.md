@@ -177,22 +177,22 @@ These parameters behave the same as in the standard template. Each name links to
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `hostPoolResourceId` | `string` | Host pool resource ID. <!-- automatedHostPool.bicep:1503 --> |
-| `workspaceResourceId` | `string` | Workspace resource ID. <!-- automatedHostPool.bicep:1504 --> |
-| `applicationGroupResourceId` | `string` | Application group resource ID. <!-- automatedHostPool.bicep:1505 --> |
-| `sessionHostConfigurationResourceId` | `string` | Session Host Configuration resource ID. <!-- automatedHostPool.bicep:1506 --> |
-| `sessionHostManagementResourceId` | `string` | Effective Session Host Management resource ID. <!-- automatedHostPool.bicep:1507 --> |
-| `sessionHostResourceGroupId` | `string` | Session-host resource group ID. <!-- automatedHostPool.bicep:1510 --> |
-| `fslogixLocalProfileStorageAccountResourceIds` | `array` | Local Profile storage account resource IDs. <!-- automatedHostPool.bicep:1511 --> |
-| `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. <!-- automatedHostPool.bicep:1512 --> |
-| `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Remote Profile storage account resource IDs. <!-- automatedHostPool.bicep:1513 --> |
-| `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Remote Office storage account resource IDs. <!-- automatedHostPool.bicep:1514 --> |
-| `policyIdentityResourceId` | `string` | Policy managed identity resource ID. <!-- automatedHostPool.bicep:1515 --> |
-| `scalingPlanResourceId` | `string` | Scaling plan resource ID. <!-- automatedHostPool.bicep:1516 --> |
-| `hostPoolPrivateEndpointResourceId` | `string` | Host-pool private endpoint resource ID. <!-- automatedHostPool.bicep:1517 --> |
-| `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1518 --> |
-| `globalFeedWorkspaceResourceId` | `string` | Managed or existing global-feed workspace resource ID. <!-- automatedHostPool.bicep:1521 --> |
-| `globalFeedPrivateEndpointResourceId` | `string` | Managed global-feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1524 --> |
+| `hostPoolResourceId` | `string` | Host pool resource ID. <!-- automatedHostPool.bicep:1494 --> |
+| `workspaceResourceId` | `string` | Workspace resource ID. <!-- automatedHostPool.bicep:1495 --> |
+| `applicationGroupResourceId` | `string` | Application group resource ID. <!-- automatedHostPool.bicep:1496 --> |
+| `sessionHostConfigurationResourceId` | `string` | Session Host Configuration resource ID. <!-- automatedHostPool.bicep:1497 --> |
+| `sessionHostManagementResourceId` | `string` | Effective Session Host Management resource ID. <!-- automatedHostPool.bicep:1498 --> |
+| `sessionHostResourceGroupId` | `string` | Session-host resource group ID. <!-- automatedHostPool.bicep:1501 --> |
+| `fslogixLocalProfileStorageAccountResourceIds` | `array` | Local Profile storage account resource IDs. <!-- automatedHostPool.bicep:1502 --> |
+| `fslogixLocalOfficeStorageAccountResourceIds` | `array` | Local Office storage account resource IDs. <!-- automatedHostPool.bicep:1503 --> |
+| `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Remote Profile storage account resource IDs. <!-- automatedHostPool.bicep:1504 --> |
+| `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Remote Office storage account resource IDs. <!-- automatedHostPool.bicep:1505 --> |
+| `policyIdentityResourceId` | `string` | Policy managed identity resource ID. <!-- automatedHostPool.bicep:1506 --> |
+| `scalingPlanResourceId` | `string` | Scaling plan resource ID. <!-- automatedHostPool.bicep:1507 --> |
+| `hostPoolPrivateEndpointResourceId` | `string` | Host-pool private endpoint resource ID. <!-- automatedHostPool.bicep:1508 --> |
+| `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1509 --> |
+| `globalFeedWorkspaceResourceId` | `string` | Managed or existing global-feed workspace resource ID. <!-- automatedHostPool.bicep:1512 --> |
+| `globalFeedPrivateEndpointResourceId` | `string` | Managed global-feed private endpoint resource ID, when applicable. <!-- automatedHostPool.bicep:1515 --> |
 
 ## Networking
 

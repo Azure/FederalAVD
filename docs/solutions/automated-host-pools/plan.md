@@ -24,9 +24,8 @@ this repository, the automated deployment derives them from the selected naming 
 Customize the generated names with the **Tags and Naming** step. Resource-group selection is not
 currently exposed as a separate portal control.
 
-Use `keyVaultNameOverride` for the complete name of a new combined Premium AVD vault. It replaces
-the former role-specific name overrides. Existing credentials and encryption vaults remain
-independently selectable by resource ID; this change does not rename existing vaults.
+Use `keyVaultNameOverride` for the complete name of a new combined Premium AVD vault. Existing
+credentials and encryption vaults are independently selectable by resource ID and are not renamed.
 
 ## Prerequisites
 

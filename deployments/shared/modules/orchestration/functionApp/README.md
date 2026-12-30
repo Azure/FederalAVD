@@ -147,7 +147,6 @@ App restrictions also allow the `AzureCloud` service tag, storage retains `Azure
 bypass, and SCM uses the main app restrictions. Trusted-service bypass can still apply
 with public access Disabled; reachability does not grant authorization.
 Monitoring and adopted App Service plans remain separately owned/configured.
-The global mode, IP list, and combined PE inputs are removed, without compatibility aliases.
 
 Storage private-endpoint names are resolved into a shared array before the resource loop.
 The endpoints and their DNS zone groups use that array so Bicep's indexed-parent expansion

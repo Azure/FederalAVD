@@ -546,7 +546,7 @@ are unchanged. Storage still requires explicitly allowed sources. Trusted-servic
 a substitute for a direct key/secret management network path.
 Shared Services names its public-access input `keyVaultPublicNetworkAccess` because it applies
 only to newly created Key Vaults, not Backup, monitoring or AVD resources. Its effective-mode
-adapter retains the same fail-closed handling; no generic PaaS input or compatibility alias is exposed.
+adapter retains fail-closed handling.
 Both Host Pool entry templates expose independent policies and endpoint placement directly
 and reuse existing shared module contracts; the generic `paasPublicNetworkAccess` input is removed.
 Both forms derive Backup connectivity from the PaaS preset. Existing common
@@ -1232,8 +1232,7 @@ supported component names. `customToken1`/`customToken2` are position-neutral
 names for the existing freeform slots; old property and component spellings remain
 aliases. Supplying conflicting alias values fails. No named preset selector is
 provided until distinct layouts are agreed.
-Networking accepts this same typed object. Its former resource-type-at-end boolean
-and translation helper have been removed; component order selects the layout.
+Networking accepts this same typed object; component order selects the layout.
 Equivalent first/last component orders retain its generated names, while explicit
 resource group, VNet and subnet names remain caller-owned.
 Host pools, standalone FSLogix, Shared Services and Image Management call their

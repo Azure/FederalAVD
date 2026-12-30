@@ -68,11 +68,8 @@ endpoint flags from their typed networking object. Restricted common intent requ
 choice for newly created vaults, with no implicit public fallback. The standalone FSLogix Storage
 add-on retains its existing contract: enabled vault public access without a vault private endpoint.
 
-Direct module consumers must replace the former
-`resourceModules/recoveryServices/fslogixBackupVault.bicep` reference with
-`orchestration/recoveryServices/fslogixBackupVault.bicep` and pass `publicNetworkAccess`.
-This relocation does not change Backup Private Link generation, DNS requirements, CMK sequencing,
-policy retention, or storage registration and protection.
+Direct module consumers use `orchestration/recoveryServices/fslogixBackupVault.bicep`
+and pass `publicNetworkAccess`.
 
 ## Resource Modules
 

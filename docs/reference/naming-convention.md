@@ -446,7 +446,7 @@ supported. Wrong types, unknown top-level properties and unsupported component
 names are rejected by the typed deployment schema. Runtime validation checks
 selected tokens, delimiters, purposes and type-specific name budgets.
 
-Old parameter files and Portal outputs using `freeform1`/`freeform2` still work.
+Parameter files and Portal outputs may also use `freeform1`/`freeform2`.
 Either component spelling reads the same token. If both property spellings are
 supplied, their values must agree, including explicit empty strings; conflicting
 values fail rather than silently selecting one. Renaming aliases alone does not

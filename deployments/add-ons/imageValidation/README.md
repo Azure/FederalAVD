@@ -141,8 +141,8 @@ access on the artifact store.
 
 ## Networking
 
-The validation VM uses required `virtualMachineSubnetResourceId` (formerly
-`subnetResourceId`). It is independent of all PaaS PE and service-endpoint inputs.
+The validation VM uses required `subnetResourceId`; private mode also uses it for PaaS
+private endpoints.
 The original Portal form and 43-parameter interface are preserved. As with
 [FSLogix Profile Management](../fslogixProfileManagement/readme.md#configuration-and-permissions),
 the entry template adapts the legacy topology to the current shared modules;

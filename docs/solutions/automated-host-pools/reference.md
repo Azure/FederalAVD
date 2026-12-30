@@ -110,19 +110,17 @@ The same nonnullable interface is used by standard host pools and the storage ad
 selects NetApp `Standard`/`Premium` service level (default Premium). The sole Profile quota and
 redundancy inputs are `fslogixProfileShareSizeInGB` and `fslogixProfileStorageRedundancy`.
 `fslogixProfileStorageAccountNamePrefix` accepts blank for generated naming, including
-`namingConvention.fslogixProfileStoragePrefix`. Old tuning aliases and composite backend/tier values
-are removed. Existing account inputs use only the explicit
+`namingConvention.fslogixProfileStoragePrefix`. Existing account inputs use the explicit
 `fslogixExistingLocalProfileStorageAccountResourceIds` and
-`fslogixExistingRemoteProfileStorageAccountResourceIds` arrays; generic account-ID aliases are removed.
-The Portal exports canonical spellings only. Shared authentication, groups, count and index are unchanged.
+`fslogixExistingRemoteProfileStorageAccountResourceIds` arrays.
+The Portal exports canonical spellings. Shared authentication, groups, count and index are shared.
 Profile media is ignored with NetApp, NetApp service level is ignored with Azure Files, and nondefault
 Azure Files billing, performance, redundancy and Office tuning is rejected with NetApp. NetApp uses
 the Profile quota for both volumes. Explicit null tuning values are not accepted.
 
 The canonical account policy uses definition
 `avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and assignment
-`avd-sh-config-profile`. Existing deployments require retirement of the legacy assignment and
-renaming saved inputs/naming keys before redeployment; tags then refresh to the canonical names.
+`avd-sh-config-profile`. Resource-group discovery uses canonical Profile and Office account tags.
 See [consumer contract and policy](../../plan/architecture.md#consumer-contract-and-consistency).
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,

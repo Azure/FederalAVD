@@ -10,7 +10,7 @@ The networking form emits three sealed object parameters, each defaulting to `{}
 - `privateEndpointSubnetResourceIds.storage` and `.functionApp`: independent existing nondelegated subnets for Storage and app private endpoints.
 - `privateDnsZoneResourceIds`: only `blob`, `table`, and `websites` are supported. Queue Storage is disabled.
 
-`privateEndpointSubnetResourceIds` uses `storage` and `functionApp` keys, not the former `sharedResources` key. A prior shared placement maps the same subnet ID to both keys. There is no legacy alias. Inactive endpoint families need no subnet ID.
+`privateEndpointSubnetResourceIds` uses separate `storage` and `functionApp` keys. The same subnet ID can be used for both. Inactive endpoint families need no subnet ID.
 
 ## Page and control dependencies
 
