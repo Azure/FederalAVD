@@ -104,7 +104,7 @@ New Portal deployments default to SSD provisioned v2; omitted billing parameters
 template defaults. V2 uses `FileStorage` with `StandardV2_LRS/ZRS` or `PremiumV2_LRS/ZRS`.
 `StorageV2` does not mean provisioned-v2 billing. Cloud Cache retains existing support;
 Microsoft recommends SSD. See the
-[tier/billing and Cloud Cache guidance](../add-ons/fslogix-storage/reference.md).
+[tier/billing and Cloud Cache guidance](../add-ons/fslogix-storage/reference.md#profile-and-office-storage-accounts).
 
 | Setting | Canonical input |
 | --- | --- |
