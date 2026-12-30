@@ -15,7 +15,7 @@ The repository includes VC++, WebRTC, Edge policy CAB, and Office policy EXE sna
 
 > **Where to place pre-staged files:**
 >
-> - **Teams runtime installers:** VC++ and WebRTC snapshots are staged from repository artifacts. Put missing WebView2 or approved replacement installers directly in `customer/artifacts/` using the exact base-manifest filenames. Required installed runtimes can be reused without their blobs; see the [Teams runtime contract](../../../deployments/imageBuild/README.md#requireteamswebrtc).
+> - **Teams runtime installers:** VC++ and WebRTC snapshots are staged from repository artifacts. Put missing WebView2 or approved replacement installers directly in `customer/artifacts/` using the exact base-manifest filenames. Required installed runtimes can be reused without their blobs; see the [Teams runtime contract](../image-build/reference.md#requireteamswebrtc).
 > - **Optimizer policy packages:** The Edge CAB and Office EXE are staged from repository artifacts. Full optimization profiles use these loose files when artifact storage is configured.
 > - **Custom application packages**: place the installer and any scripts in a named subdirectory, e.g., `customer/artifacts/Google-Chrome-Enterprise/`. The subdirectory name becomes the zip/package name.
 > - **Prebuilt artifact ZIPs transferred from low**: place only selected approved ZIPs at the root of `customer/artifacts/`; they are uploaded unchanged. Do not copy the full local-package output, and do not also stage the same artifact's source folder.

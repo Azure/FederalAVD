@@ -9,7 +9,7 @@ contracts.
 
 Parameter documentation lives alongside each deployment template. Find the section for your solution below.
 
-The [Image Build Teams prerequisite reference](../../deployments/imageBuild/README.md#requireteamswebrtc)
+The [Image Build Teams prerequisite reference](../solutions/image-build/reference.md#requireteamswebrtc)
 covers `requireTeamsWebRtc` (default `false`) and installed-runtime reuse. Enable it for host pools
 serving supported Linux thin clients or other approved WebRTC endpoints, independently of cloud.
 
@@ -51,7 +51,7 @@ share name across all configured subscriptions and storage accounts.
 | **Standard PoC** | [hostpoolPoc/README.md](../../deployments/hostpoolPoc/README.md) | [example parameters](../../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
 | **AVD Shared Services** | [sharedServices/README.md — Parameters](../../deployments/sharedServices/README.md#parameters) | [shared-services examples](../../customer-examples/parameters/sharedServices/) |
 | **Image Management** | [Image Management parameters](../solutions/image-management/reference.md#parameters) | [Image Management examples](../solutions/image-management/deploy.md#examples) |
-| **Image Build** | [imageBuild/README.md — Parameters](../../deployments/imageBuild/README.md#parameters) | [imageBuild/README.md — Examples](../../deployments/imageBuild/README.md#usage-examples) |
+| **Image Build** | [Image Build parameters](../solutions/image-build/reference.md#parameters) | [Image Build examples](../solutions/image-build/deploy.md#usage-examples) |
 | **Host Pool (standard management)** | [hostpools/README.md — Parameters](../../deployments/hostpools/README.md#parameters) | [hostpools/README.md — Examples](../../deployments/hostpools/README.md#usage-examples) |
 | **Automated Host Pool (Session Host Configuration)** | [automatedHostPools/README.md](../../deployments/automatedHostPools/README.md) | [starter parameters](../../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json) |
 

@@ -352,7 +352,7 @@ snapshot versions, lengths, and hashes. The WebRTC MSI is installed on the Windo
 the Linux endpoint. `requireTeamsWebRtc` defaults to `false`; set it to `true` when supported
 endpoints require it. Otherwise a missing or failed optional installation warns and continues.
 Validate the endpoint, host components, and connectivity separately; omitting the MSI does not
-validate Windows App/SlimCore. See [runtime checks](../../deployments/imageBuild/README.md#requireteamswebrtc).
+validate Windows App/SlimCore. See [runtime checks](../solutions/image-build/reference.md#requireteamswebrtc).
 
 Copy selected complete AVD, Office, Edge, or Chrome policy example folders, including bundled
 ADMX, English ADML, and notices. These example artifacts copy staged templates without downloading

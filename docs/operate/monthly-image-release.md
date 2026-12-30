@@ -185,7 +185,7 @@ On high:
 3. Stage required standalone files with their exact expected names. For Teams, stage an approved
    `WebView2.exe` to install or update the runtime, and an approved `vc_redist.x64.exe` to
    refresh VC++ when newer than the installed version. A missing required runtime fails the build
-   if it cannot be installed. See the [Teams runtime checks](../../deployments/imageBuild/README.md#requireteamswebrtc)
+   if it cannot be installed. See the [Teams runtime checks](../solutions/image-build/reference.md#requireteamswebrtc)
    for details and optional WebRTC requirements.
 4. Assemble a **complete build input set**, including unchanged approved files already on high.
    Record what is reused, newly transferred, target-cloud downloaded, or unresolved.

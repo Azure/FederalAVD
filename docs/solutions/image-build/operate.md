@@ -74,4 +74,9 @@ az deployment sub create \
 
 Follow the [monthly image release process](../../operate/monthly-image-release.md) and validate new images with the [Image Validation add-on](../../../deployments/add-ons/imageValidation/README.md).
 
+Use distinct image-version numbers for concurrent builds. For automated releases, run the same
+subscription deployment with an approved parameter file and identity; see
+[automation pipelines](../../operate/automation-pipelines.md). Set `imageVersionEOLinDays` when
+the image version needs an end-of-life date, and manage retirement through your release process.
+
 **Next:** [Monitor](monitor.md).

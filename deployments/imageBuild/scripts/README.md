@@ -49,7 +49,7 @@ Installs the new Microsoft Teams client and AVD media optimization components.
 Installs or updates the Teams prerequisites from configured installers. WebRTC is optional unless
 `RequireWebRtc` is `true` for supported Linux thin clients or other approved WebRTC endpoints.
 The Run Command parameter accepts the strings `true` and `false`. See the
-[runtime checks and WebRTC parameter contract](../README.md#requireteamswebrtc).
+[runtime checks and WebRTC parameter contract](../../../docs/solutions/image-build/reference.md#requireteamswebrtc).
 
 ### [Remove-AppXPackages.ps1](Remove-AppXPackages.ps1)
 
@@ -251,4 +251,4 @@ Removes temporary image-build resources after the image version has been capture
 - Azure REST and private artifact-storage access use managed identity.
 - Every PowerShell file must remain ASCII-only because Bicep embeds it in generated ARM JSON.
 - Image Build logs can be collected in the configured log storage account; see
-  [Image Build logging](../README.md#logging).
+  [Image Build logging](../../../docs/solutions/image-build/reference.md#logging).
