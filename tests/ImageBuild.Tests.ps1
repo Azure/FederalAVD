@@ -258,11 +258,11 @@ Describe 'ImageBuild script regression checks' {
         }
 
         $imageBuildGuide = Get-Content -LiteralPath $imageBuildGuidePath -Raw
-        if (-not $imageBuildGuide.Contains('[OneDrive, FSLogix, and Storage Sense](../../onedrive-fslogix.md)')) {
+        if (-not $imageBuildGuide.Contains('[OneDrive, FSLogix, and Storage Sense](../../add-ons/fslogix-storage/plan.md#onedrive-fslogix-and-storage-sense)')) {
             throw 'The image-build guide is missing the OneDrive, FSLogix, and Storage Sense guide link.'
         }
-        $oneDriveGuide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\onedrive-fslogix.md') -Raw
-        foreach ($expectedText in @('# OneDrive, FSLogix, and Storage Sense', '## How Profile Space Is Reclaimed', '## KFM Rollout Checklist')) {
+        $oneDriveGuide = Get-Content -LiteralPath (Join-Path $repoRoot 'docs\add-ons\fslogix-storage\plan.md') -Raw
+        foreach ($expectedText in @('## OneDrive, FSLogix, and Storage Sense', '### How Profile Space Is Reclaimed', '### KFM Rollout Checklist')) {
             if (-not $oneDriveGuide.Contains($expectedText)) {
                 throw "The OneDrive, FSLogix, and Storage Sense guide is missing required guidance: $expectedText"
             }

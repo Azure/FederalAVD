@@ -18,7 +18,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Host pool management](plan/host-pool-types.md): compare standard and automated host pools.
 - [Compliance mappings](plan/compliance/README.md): review controls and configuration choices.
 - [Business continuity](plan/bcdr.md): plan availability and recovery.
-- [OneDrive and FSLogix](onedrive-fslogix.md): plan profile and storage settings.
+- [OneDrive and FSLogix](add-ons/fslogix-storage/plan.md#onedrive-fslogix-and-storage-sense): plan profile and storage settings.
 - [Secure endpoint architecture](plan/secure-endpoint-architecture.md): understand the security model.
 
 ## Solutions
