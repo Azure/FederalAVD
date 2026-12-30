@@ -961,7 +961,7 @@ private-endpoint inputs; the underlying vault resource module retains its Azure-
 Recovery Services public access supports `Enabled` and `Disabled`, not Storage/Key Vault-style
 IP or service-endpoint ACLs. Existing entry-point behavior is explicitly preserved at the callers.
 See the [Backup orchestration contract](../../deployments/shared/modules/README.md#backup-orchestration)
-for the relocated module path and direct-consumer migration.
+for the module path and direct-consumer inputs.
 
 Function App infrastructure lives in orchestration because it coordinates runtime storage,
 the app, RBAC, monitoring, and private connectivity. Its

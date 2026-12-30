@@ -30,13 +30,12 @@ SHR together. Update any external `sessionHostTemplateSpecResourceId` and review
 Resource-group tag names and shard order are unchanged. This does not migrate data, resize
 accounts, or convert legacy/v2 storage.
 
-Generic local/remote account aliases and legacy container labels are not accepted. Use
-`ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, or
+Use `ProfileContainer`, `ProfileOfficeContainer`, `CloudCacheProfileContainer`, or
 `CloudCacheProfileOfficeContainer`. `fslogixOSSGroups` contains ordered group names, not Entra
 object IDs. With session-host FSLogix configuration enabled, nonempty OSS groups require
 `ActiveDirectoryDomainServices` or `EntraDomainServices`; `EntraKerberos-Hybrid` creates Entra-only
 joined hosts and rejects OSS. Set `fslogixShardOptions` to the existing Azure Files mode in
-parameter files; its compatibility default is `None`. This does not migrate data, resize accounts,
+parameter files; its default is `None`. This does not migrate data, resize accounts,
 or convert legacy/v2 storage. See [Cloud Cache and sharding](../../plan/architecture.md#cloud-cache-and-sharding),
 [the OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity),
 and [consumer contract](../../plan/architecture.md#consumer-contract-and-consistency).
