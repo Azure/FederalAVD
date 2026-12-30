@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [**Documentation Index**](README.md) | [**Artifacts**](artifacts-guide.md) | [**Update Artifacts**](update-image-artifacts.md)
+[**Home**](../README.md) | [**Documentation Index**](README.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Update Artifacts**](update-image-artifacts.md)
 
 # Publish Artifact Packages as VM Applications
 

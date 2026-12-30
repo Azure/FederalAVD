@@ -247,7 +247,7 @@ not another artifact's helpers or the entire low-side package output.
 Use approved local/UNC storage within the authorized boundary. The artifact
 does not provision shares or transfer certificates between security boundaries.
 
-See the [FederalAVD artifact guide](../../../docs/artifacts-guide.md) for
+See the [FederalAVD artifact guide](../../../docs/solutions/image-management/artifacts.md) for
 packaging, customization arguments, and connected/air-gapped handoff.
 
 ## User application
@@ -588,7 +588,7 @@ The restore and backup Start Menu shortcuts and form windows use matching
 32-bit PNG frames at **16, 24, 32, 48, 64, 128, and 256 pixels** so Windows can
 select the appropriate size. The sign-in shortcut uses the restore icon.
 Re-running deployment refreshes shortcut icon locations; Windows may cache a
-previously displayed icon until the shell refreshes.
+existing icon until the shell refreshes.
 
 With `-Startup`, the PowerShell console is hidden by the installed startup command, and the form's minimize/maximize/close controls are hidden. Alt+F4/normal closing is blocked until a successful, nonempty import result has passed private-key and store read-back verification. Failures keep retry and folder selection available; **Remember folder** alone does not unlock closing. After success, the primary button becomes **Continue**. The per-user startup checkbox is hidden in this host/sign-in workflow.
 
@@ -610,14 +610,14 @@ powershell.exe -NoProfile -STA -File ".\scripts\CertificateBackup.ps1" -InputPat
 
 1. Complete certificate enrollment while the user's private key is accessible on that host.
 2. Check the destination folder. If unmanaged, type/browse to your chosen folder and optionally select **Remember folder** to reuse it for backup and restore. Review the Current User > Personal list and remembered identities available in the existing managed backup. The picker excludes public-only, CA, and unsupported-algorithm certificates. It does not export keys merely by listing them.
-3. Explicitly check the complete set of software identities to retain. Previously approved thumbprints are remembered; possible replacement/renewal certificates remain unchecked until approved. Uncheck superseded identities if you want to replace them in the managed set.
+3. Explicitly check the complete set of software identities to retain. Existing approved thumbprints are remembered; possible replacement/renewal certificates remain unchecked until approved. Uncheck superseded identities if you want to replace them in the managed set.
 4. Enter and confirm a **12-character minimum** password. When retaining identities from the existing managed backup, enter **that backup's current password** so the helper can unlock and reuse them. Separate old/new password fields and password rotation for retained identities are not provided. Confirmation is case-sensitive. Prefer a long, unique passphrase; the length minimum is not a guarantee of password strength.
 5. Select **Back up certificates**. All checked identities are exported into **one AES256/SHA256-encrypted PFX**, validated through ephemeral import/signing, and checked for every selected thumbprint.
 6. Review the success status, full path, last backup time, and warnings. All previous PFX versions remain intact. **Done** closes the helper; it does not unlock the restore form until restore itself succeeds.
 
 The CA supplies the certificate, not a portable copy of a private key generated during enrollment. A newly selected key must be accessible and exportable under its issuing template/enrollment/provider policy. Non-exportable new keys are rejected by the export operation; this application does not weaken stored-key policy, bypass hardware protection, or reconstruct a private key from a `.cer`.
 
-Previously approved identities can instead be reused from their existing password-encrypted PFX, including when the restored store key is non-exportable or missing. The helper validates that bundle and loads exportable **ephemeral copies of already-backed-up keys**; it never changes the export policy of keys in Personal. This allows a renewed identity and unchanged identities to form one complete new bundle. An incorrect existing-backup password produces an explicit failure and leaves the prior selection intact.
+Existing approved identities can instead be reused from their password-encrypted PFX, including when the restored store key is non-exportable or missing. The helper validates that bundle and loads exportable **ephemeral copies of already-backed-up keys**; it never changes the export policy of keys in Personal. This allows a renewed identity and unchanged identities to form one complete new bundle. An incorrect existing-backup password produces an explicit failure and leaves the prior selection intact.
 
 Each version is named `CertificateSignIn-<UTC time>-<random identifier>.pfx`. `CertificateSignIn.backup.json` records the last validated version, SHA256 hash, selected thumbprints, identity-matching metadata, certificate validity dates, and backup time. It contains **no password or private key**. Treat subject/issuer metadata as private and protect the folder against other users' reads/writes.
 
@@ -690,7 +690,7 @@ worker error stream as an export failure.
 
 The helper remembers the approved thumbprints and an identity fingerprint derived from exact subject/issuer distinguished names, template-extension data, and EKUs. A newer certificate with the same fingerprint and a different thumbprint is a **possible renewal**, not an automatically approved key. Changes in issuer, subject, template data/version, or EKUs may require manual selection rather than automatic matching.
 
-Warnings cover missing previously selected identities, possible renewals, and certificates expiring within **30 days** or already expired. The restore form checks backup health when it discovers the source. The helper's **Check renewals** button refreshes the list and warnings. It does not export automatically.
+Warnings cover missing identities selected earlier, possible renewals, and certificates expiring within **30 days** or already expired. The restore form checks backup health when it discovers the source. The helper's **Check renewals** button refreshes the list and warnings. It does not export automatically.
 
 Your existing enrollment/renewal workflow can invoke:
 
@@ -731,7 +731,7 @@ with the quoted `.ps1` path in their `-File` arguments and
 not the retired application executable. No current shortcut launches
 `CertificateSignIn.exe`. That name remains only in legacy migration/cleanup
 guidance and ownership checks. Re-run deployment on existing hosts to refresh
-their shortcuts; source changes alone do not update previously installed links.
+their shortcuts; source changes alone do not update existing installed links.
 
 Install and uninstall also remove old `Certificate Sign-In` and
 `Certificate Restore & Backup` shortcuts only when they target this application's
@@ -792,7 +792,7 @@ unrelated legacy shortcuts remain untouched.
 
 Certificates, private keys, PFX backups, user preferences, per-user Run entries,
 HKLM/local-GPO settings, and shared PolicyDefinitions templates remain by default.
-Any previously enabled per-user startup should be disabled through that user's
+Any existing enabled per-user startup should be disabled through that user's
 settings/management before removal; uninstall does not enumerate or load user
 hives. It does not repair FSLogix/DPAPI or remove Azure Gallery versions.
 

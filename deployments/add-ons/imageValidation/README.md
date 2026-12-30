@@ -130,7 +130,7 @@ not inline Run Command scripts:
 Each entry requires `name` and `blobNameOrUri`; `arguments` and comma-separated
 `successExitCodes` are optional. Blob names are relative to the container; full
 HTTP/HTTPS URIs are also supported by the shared workflow. Copy and package
-artifacts following the [artifacts guide](../../../docs/artifacts-guide.md).
+artifacts following the [artifacts guide](../../../docs/solutions/image-management/artifacts.md).
 Do not put secrets in arguments.
 
 The wrapper runs customizations only when **both** the artifact identity ID and

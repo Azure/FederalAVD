@@ -11,7 +11,7 @@ Use this workflow for content under `customer-examples/artifacts/` and entries i
 
 ## Procedure
 
-1. Read `docs/artifacts-guide.md` and `docs/update-image-artifacts.md`.
+1. Read `docs/solutions/image-management/artifacts.md` and `docs/update-image-artifacts.md`.
 2. Inspect a neighboring artifact that uses the same installer or package type.
 3. Keep customer-specific content out of the example. Tell users to copy examples into the
    git-ignored `customer/artifacts/` folder before customization.
@@ -29,7 +29,7 @@ Use this workflow for content under `customer-examples/artifacts/` and entries i
    the pre-staging alternative. Do not use `WingetId` as an air-gapped strategy.
 9. Keep every `.ps1` file ASCII-only.
    For policy artifacts, follow the comment-based help standard in
-   [the artifacts guide](../../../docs/artifact-authoring-reference.md#policy-artifact-help-standard).
+   [the artifacts guide](../../../docs/solutions/image-management/reference-artifact-authoring.md#policy-artifact-help-standard).
    Document every public parameter with `.PARAMETER` help grounded in the applicable
    ADMX and matching ADML; include policy provenance and operational caveats in `.NOTES`.
 10. Run the bundled validator from the repository root:

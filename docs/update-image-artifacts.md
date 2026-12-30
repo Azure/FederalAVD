@@ -1,6 +1,6 @@
-﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
-> **📚 Conceptual Guide:** For how the artifact system works, how artifacts are executed during image builds and session host deployments, and how to create custom artifact packages, see the [Artifacts and Image Management Guide](artifacts-guide.md).
+> **📚 Conceptual Guide:** For how the artifact system works, how artifacts are executed during image builds and session host deployments, and how to create custom artifact packages, see the [Artifacts and Image Management Guide](solutions/image-management/artifacts.md).
 
 # Update-ImageArtifacts.ps1 Script Guide
 
@@ -16,12 +16,12 @@ applications.
 
 ## Notes
 
-- For recurring operation, see [scheduled artifact refresh](artifact-authoring-reference.md#scheduled-artifact-refresh).
+- For recurring operation, see [scheduled artifact refresh](solutions/image-management/reference-artifact-authoring.md#scheduled-artifact-refresh).
     Repository snapshot PRs and offline releases have schedules; customer application staging runs in
     customer-controlled private scheduling and does not become automatic merely by merging workflows.
 
 - A code-only GitLab mirror carries committed files, not GitHub release assets. The
-    [bundled VC++ and WebRTC snapshots](artifact-authoring-reference.md#bundled-teams-prerequisites) are staged
+    [bundled VC++ and WebRTC snapshots](solutions/image-management/reference-artifact-authoring.md#bundled-teams-prerequisites) are staged
     automatically from repository artifacts. The native Edge CAB and Office EXE used by full
     optimization profiles are also staged from repository artifacts.
     The optional [prerequisite release publisher](reference/air-gapped-release.md#air-gapped-prerequisite-release-publisher)
@@ -675,7 +675,7 @@ verifying that all required sources are present.
 
 Each subdirectory is compressed into a zip file and uploaded to the `artifacts` blob container.
 
-**For full details on creating custom artifact packages:** [Artifacts and Image Management Guide](artifacts-guide.md)
+**For full details on creating custom artifact packages:** [Artifacts and Image Management Guide](solutions/image-management/artifacts.md)
 
 ## Output
 
@@ -709,6 +709,6 @@ Pass this URL as `artifactsContainerUri` in image build deployments.
 
 - [Quick Start Guide](get-started/README.md) — End-to-end deployment walkthrough
 - [Image Management reference](solutions/image-management/reference.md) — Infrastructure deployment reference
-- [Artifacts Guide](artifacts-guide.md) — Creating and managing custom artifact packages
+- [Artifacts Guide](solutions/image-management/artifacts.md) — Creating and managing custom artifact packages
 - [Air-Gapped Cloud Guide](plan/air-gapped-clouds.md) — Secret/Top Secret cloud considerations
 - [Troubleshooting](troubleshoot/README.md) — Common issues and solutions

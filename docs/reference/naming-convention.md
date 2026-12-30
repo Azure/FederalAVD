@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Reference](README.md) › Naming Convention
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](features.md) | [**Parameters**](parameters.md) | [**Compliance**](../plan/compliance/README.md) | [**BCDR**](../plan/bcdr.md)
 
 # Naming Convention
 
@@ -646,7 +646,7 @@ Generated Key Vault names must fit within **24 characters**; overlength names fa
 - RT-first default: `kv-avd-d527e9-use` (unique is the 3rd component, before location)
 - RT-last: `avd-d527e9-use2-kv` (unique is the 2nd component, before location and RT)
 
-The combined Premium AVD vault uses only the six-character uniqueness hash in the `purpose` slot, without a `sec`, `enc`, or `core` role token. The full name is assembled, normalized for Key Vault, then checked against the 24-character limit. Set `keyVaultNameOverride` to bypass an overlength generated name. Existing vault selections remain independent resource-ID inputs and existing resources are not renamed or consolidated automatically. Select existing vault IDs before redeploying a deployment that previously created separate vaults.
+The combined Premium AVD vault uses only the six-character uniqueness hash in the `purpose` slot, without a `sec`, `enc`, or `core` role token. The full name is assembled, normalized for Key Vault, then checked against the 24-character limit. Set `keyVaultNameOverride` to bypass an overlength generated name. Existing vault selections remain independent resource-ID inputs and existing resources are not renamed or consolidated automatically. Select existing vault IDs before redeploying a deployment with separate vaults.
 
 Both purposes use the same scope hash:
 
@@ -945,7 +945,7 @@ and hash seeds locally. Existing specialized callers and resource modules use
 internal role adapters; these are not an extension API for new add-ons. Roles and
 type-based calls share composition, convention validation and type-budget checks.
 Role rules retain established casing/delimiters and intentional empty-purpose or
-workload-free patterns. Invalid configurations that previously produced an empty,
+workload-free patterns. Invalid configurations that would produce an empty,
 malformed or overlength name now fail. Explicit resource-name patterns and
 temporary-computer-name fragments have separate lifecycle contracts.
 Host pools import `hostPoolNames` directly; standalone FSLogix imports
@@ -1075,7 +1075,7 @@ Fixed components leaving no identifier budget still require shorter convention
 values or a Storage override.
 
 Compaction changes both generated names' hashes. Existing infrastructure that
-previously used an overlength naming recipe must retain its names via explicit
+used an overlength naming recipe must retain its names via explicit
 overrides to avoid creating a new pair. Storage overrides bypass compaction and
 keep the generated app's legacy scope hash; app overrides are authoritative.
 Image Management and generated FSLogix prefixes

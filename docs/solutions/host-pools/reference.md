@@ -40,7 +40,7 @@ Choose a region-available marketplace image or an existing Azure Compute Gallery
 A nonempty `customImageResourceId` selects a gallery image instead of marketplace inputs. To build
 your own image, deploy Image Management, upload the required artifacts, and run Image Build first;
 Image Management can also host runtime customization artifacts without an image build.
-Use `sessionHostCustomizations` to run selected artifacts from Image Management storage at host deployment; see the [Artifacts Guide](../../artifacts-guide.md).
+Use `sessionHostCustomizations` to run selected artifacts from Image Management storage at host deployment; see the [Artifacts Guide](../image-management/artifacts.md).
 See [image parameters](../../../deployments/hostpools/README.md#extended-parameter-guidance) and the
 [Image Build guide](../../image-build.md).
 
@@ -186,5 +186,5 @@ FSLogix directories, services, and configured share locations remain; omitting t
 does not prove temporary VHDX files never exist. Review actual disk locations and
 [Microsoft's recommendations](https://learn.microsoft.com/fslogix/overview-prerequisites#configure-antivirus-file-and-folder-exclusions)
 when using differencing disks, and validate profile attachment and reconnect on representative hosts.
-Rerunning initialization does not remove previously configured exclusions; the owning policy must
+Rerunning initialization does not remove existing configured exclusions; the owning policy must
 remove them.

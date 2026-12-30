@@ -1,4 +1,4 @@
-﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](artifacts-guide.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](image-build.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
 
 > **Technical reference:** [Image Build template documentation](../deployments/imageBuild/README.md) covers every parameter and CI/CD usage.
 
@@ -120,7 +120,7 @@ Use the exported ARM parameter-file structure. `blobNameOrUri` accepts a blob na
 }
 ```
 
-Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `Invoke-Customization.ps1`; native installer switches apply only to EXE, MSI, and BAT artifacts. Each customization runs as a separate VM Run Command. See [Understanding Artifacts](artifacts-guide.md) and [Creating Custom Artifacts](artifacts-guide.md#create-an-artifact).
+Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `Invoke-Customization.ps1`; native installer switches apply only to EXE, MSI, and BAT artifacts. Each customization runs as a separate VM Run Command. See [Understanding Artifacts](solutions/image-management/artifacts.md) and [Creating Custom Artifacts](solutions/image-management/artifacts.md#create-an-artifact).
 
 | Parameter | Description | Example |
 | --- | --- | --- |
@@ -416,4 +416,4 @@ References: [BitLocker automatic device encryption](https://learn.microsoft.com/
 - **Image not visible in a host region:** inspect gallery version replication and `imageVersionTargetRegions` status; see [Image Build troubleshooting](troubleshoot/README.md#image-build-troubleshooting).
 - **Stale version or CMK failure:** see [timestamp troubleshooting](troubleshoot/README.md#timestamp-in-parameter-file-causes-stale-image-versions) and [CMK troubleshooting](troubleshoot/README.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
 
-Next: [Host Pool Deployment](solutions/host-pools/README.md), [Artifacts and Image Management](artifacts-guide.md), or [Monthly Image Operations](operate/monthly-image-release.md).
+Next: [Host Pool Deployment](solutions/host-pools/README.md), [Artifacts and Image Management](solutions/image-management/artifacts.md), or [Monthly Image Operations](operate/monthly-image-release.md).

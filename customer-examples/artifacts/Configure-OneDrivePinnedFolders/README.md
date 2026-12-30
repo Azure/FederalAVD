@@ -141,7 +141,7 @@ Nested paths are relative to the OneDrive root: `Documents\jsignout` targets
 escape it as `\\` inside a JSON string.
 
 Use this as image/provisioning configuration, not a VM Application. See the
-[artifact argument contract](../../../docs/artifacts-guide.md#powershell-argument-syntax).
+[artifact argument contract](../../../docs/solutions/image-management/reference-artifact-contract.md#powershell-argument-syntax).
 
 ## Verification and removal
 
@@ -176,7 +176,7 @@ Remove-Item -LiteralPath "$env:ProgramData\Scripts\Pin-OneDriveFolders.ps1" -Err
 ```
 
 Do not delete the shared `Scripts` directory. Removal does not stop existing
-processes, remove user logs, or unpin previously pinned content. Unpinning is a
+processes, remove user logs, or unpin existing pinned content. Unpinning is a
 separate user-data decision.
 
 ## Microsoft references

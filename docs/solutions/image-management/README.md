@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md)
+**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Artifacts](artifacts.md) · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md)
 
 # Image Management
 
@@ -26,5 +26,9 @@ For Azure Compute Gallery concepts, see [Microsoft Learn](https://learn.microsof
 - [Monitor](monitor.md) - Build logs and storage diagnostics.
 - [Troubleshoot](troubleshoot.md) - Storage and gallery checks.
 - [Reference](reference.md) - Parameters and outputs.
+- [Artifacts](artifacts.md) - Package, upload, and use customizations.
+- [Artifact contract](reference-artifact-contract.md) - Runner arguments, execution, and offline handoff.
+- [Artifact authoring](reference-artifact-authoring.md) - Maintainer guidance for bundled snapshots.
+- [Artifact helpers](reference-artifact-helpers.md) - Maintainer guidance for reusable application scripts.
 
 **Next:** [Plan](plan.md).

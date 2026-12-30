@@ -107,7 +107,7 @@ resources fail the artifact before policy configuration; no download or extracti
 
 - Applies a one-month window to the primary calendar by default
 - Does not disable synchronization of other calendars
-- Does not clean up previously downloaded calendar content
+- Does not clean up existing downloaded calendar content
 
 ### 3. Registry Configuration
 
@@ -224,7 +224,7 @@ substantially increase OST and FSLogix profile-container size.
 Use the AVD image defaults as a starting point, then pilot offline-history requirements,
 calendar behavior and storage growth. Smaller windows reduce available offline history;
 they do not guarantee smaller existing containers or faster sign-in. Calendar-window
-changes do not remove previously downloaded calendar content. Follow Microsoft's supported
+changes do not remove existing downloaded calendar content. Follow Microsoft's supported
 clear-offline-items and resynchronization procedure when required; do not delete user profiles
 as a routine troubleshooting step.
 
@@ -358,4 +358,4 @@ Review the changes, then copy the updated `AdminTemplates` folder and
 [AdminTemplates.NOTICE.txt](AdminTemplates.NOTICE.txt) into
 `customer/artifacts/Configure-Office365Policy/` and rerun `Update-ImageArtifacts.ps1`.
 For disconnected environments, transfer the complete updated artifact through the approved process.
-See [scheduled artifact refresh](../../../docs/artifact-authoring-reference.md#scheduled-artifact-refresh) for workflow setup.
+See [scheduled artifact refresh](../../../docs/solutions/image-management/reference-artifact-authoring.md#scheduled-artifact-refresh) for workflow setup.

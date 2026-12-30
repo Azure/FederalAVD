@@ -1,5 +1,5 @@
 [FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
-[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · **Troubleshoot** · [Reference](reference.md)
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · **Troubleshoot** · [Reference](reference.md) · [Artifacts](artifacts.md) · [Artifact contract](reference-artifact-contract.md) · [Artifact authoring](reference-artifact-authoring.md) · [Artifact helpers](reference-artifact-helpers.md)
 
 # Troubleshoot Image Management
 
@@ -28,5 +28,13 @@ For a customer-managed-key failure, confirm the existing vault, permissions, and
 settings. The Confidential VM key release policy is immutable; creating an already-existing
 Confidential VM key with this option enabled can fail. See
 [CMK deployment troubleshooting](../../troubleshoot/README.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
+
+## Artifacts
+
+- ZIP entry script is missing, nested, or duplicated: verify the archive root and leave exactly one root `.ps1`.
+- The script cannot find a payload: resolve it relative to `$PSScriptRoot` and confirm it was packaged.
+- Parameters are missing or an installer fails: check the argument format and accepted exit-code list.
+- Upload returns 403: verify `Storage Blob Data Contributor` on artifact storage.
+- Review runner and Run Command logs using [artifact troubleshooting](../../troubleshoot/README.md#artifacts).
 
 **Next:** [Reference](reference.md).

@@ -92,7 +92,7 @@ Each artifact folder typically contains:
 - An `Install-*.ps1` (or similar) script that performs the installation
 - The installer binary or configuration file(s)
 
-See `docs/artifacts-guide.md` for packaging rules and `customer-examples/artifacts/` for 20+
+See `docs/solutions/image-management/artifacts.md` for packaging rules and `customer-examples/artifacts/` for 20+
 ready-to-use example packages.
 
 ### downloads.json
@@ -160,7 +160,7 @@ tools/                ← utility scripts
 | Understanding the architecture | `docs/plan/architecture.md` |
 | Deploying a host pool | `docs/solutions/host-pools/README.md` |
 | Building a custom image | `docs/image-build.md` |
-| Adding software to an image | `docs/artifacts-guide.md` → `docs/update-image-artifacts.md` |
+| Adding software to an image | `docs/solutions/image-management/artifacts.md` → `docs/update-image-artifacts.md` |
 | Automating recurring image updates | `docs/operate/automation-pipelines.md` |
 | Compliance control mapping | `docs/plan/compliance/README.md` |
 | Air-gapped (Secret/Top Secret) deployment | `docs/plan/air-gapped-clouds.md` |

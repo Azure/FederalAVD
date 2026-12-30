@@ -1,5 +1,5 @@
 [FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Air-gapped cloud deployment
-[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../artifacts-guide.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
+[**Home**](../../README.md) | [**Quick Start**](../get-started/README.md) | [**Host Pool Deployment**](../solutions/host-pools/README.md) | [**Image Build**](../image-build.md) | [**Artifacts**](../solutions/image-management/artifacts.md) | [**Features**](../reference/features.md) | [**Parameters**](../reference/parameters.md) | [**Compliance**](compliance/README.md) | [**BCDR**](bcdr.md)
 
 # Air-gapped cloud deployment
 
@@ -359,8 +359,8 @@ ADMX, English ADML, and notices. These example artifacts copy staged templates w
 or extracting their source packages on the image VM. Windows inbox and installed OneDrive
 templates are not bundled. The OneDrive policy artifact uses the installed client's templates;
 Windows Update policy uses inbox definitions. See
-[bundled template layout](../artifact-authoring-reference.md#bundled-template-layout) and
-[template refresh](../artifact-authoring-reference.md#refresh-administrative-templates).
+[bundled template layout](../solutions/image-management/reference-artifact-authoring.md#bundled-template-layout) and
+[template refresh](../solutions/image-management/reference-artifact-authoring.md#refresh-administrative-templates).
 
 The optional [customer downloads example](../../customer-examples/parameters/imageManagement/downloads.json)
 is a public-source inventory for low-side preparation, not a high-side base manifest.
