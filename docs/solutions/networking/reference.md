@@ -81,7 +81,9 @@ resource type first or last; use a parameter file for other settings. See
 
 When `privateDnsZonesVnetId` is nonempty it takes precedence over linking to the new VNet.
 When creating zones, provide the DNS resource group name; existing zones can be linked without
-creating new zones. Obtain `<air-gapped-geo-code>` from authorized target-cloud documentation.
+creating new zones. When creating the Backup zone in an air-gapped cloud, set
+`azureRecoveryServicesGeoCode` to the deployment region's Recovery Services geo code from
+authorized target-cloud documentation.
 See [routing and private DNS planning](plan.md#private-dns-zones).
 
 The network module creates an inbound Shortpath NSG rule only for managed-network Shortpath.

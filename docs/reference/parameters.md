@@ -600,8 +600,8 @@ modified. Restricted (`EnabledWithRestrictions`) with neither subnet allowances 
 rules disables new vault public access. Selected subnet allowances or parameter-file IP rules
 enable deny-by-default restricted public access. The Shared Services Portal form requires at least
 one eligible Key Vault client subnet in Restricted and emits no IP rules. For disabled public
-access without private endpoints or IP-only rules, use a parameter file. Explicit Disabled,
-Enabled, and `Auto` are available through the parameter file.
+access without private endpoints or IP-only rules, use a parameter file. Explicit Disabled
+and Enabled values are applied as supplied; `Auto` uses the inference described above.
 The existing AzureServices bypass supports documented trusted-service operations even when public
 access is disabled; arbitrary VM/helper/administrator access still needs an authorized path.
 `backupPrivateEndpoint` defaults to `privateEndpoint`, and

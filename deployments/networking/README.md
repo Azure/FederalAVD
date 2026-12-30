@@ -5,9 +5,11 @@ It can also create or link private DNS zones without creating a VNet.
 
 ## First deployment
 
-Publish the Template Spec and deploy Networking through its Portal form. Use the Template Spec
-or a parameter file in Azure Government Secret and Top Secret; see the [deployment guide](../../docs/solutions/networking/deploy.md).
-This deployment does not provide a Blue Button link.
+The Networking form is not published by default. From the repository root, run
+`.\tools\New-TemplateSpecs.ps1` with `-createNetwork $true` (preview with `-WhatIf`
+first), then deploy it from Template Specs. See [publishing deployment forms](../../docs/get-started/README.md#3-prepare-the-repository-and-publish-deployment-forms).
+
+For Azure Government Secret and Top Secret, follow the [air-gapped cloud guidance](../../docs/plan/air-gapped-clouds.md).
 
 ## Repeat deployment
 

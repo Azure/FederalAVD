@@ -310,8 +310,9 @@ region is a different scope, even within the same resource group. Storage and
 Function Apps use this same scope rule; scope-local resource types do not need an
 automatic hash.
 
-> **Existing deployments:** Generated vault, storage and Function App names can
-> differ from names already in use. Azure resources are not renamed and data is
+> **Existing deployments:** The current scope-hash recipe can generate vault,
+> storage and Function App names that differ from names created by earlier FederalAVD
+> releases. Azure resources are not renamed and data is
 > not transferred automatically. Before redeployment, use existing-resource IDs or
 > supported complete-name overrides to retain resources, and review Azure
 > what-if output. For FSLogix, retaining the old explicit storage prefix retains
@@ -683,8 +684,9 @@ Both accounts keep the same scope-hash inputs and 24-character length limit.
 FSLogix and Function App storage naming are unchanged.
 
 > **Existing Image Management deployments:** The hash precedes the location in
-> generated storage account names, including custom-prefix names. Existing account
-> names can differ; accounts are not renamed and data is not transferred automatically.
+> generated storage account names, including custom-prefix names. These names can
+> differ from accounts created by earlier releases; redeployment then targets different
+> accounts. Accounts are not renamed and data is not transferred automatically.
 > Review what-if before redeploying, and plan artifact/log data transfer and
 > updates to consuming image-build storage references when adopting different names.
 
@@ -1019,8 +1021,9 @@ var remoteGroupName = resourceNameForType(namingConvention, 'Microsoft.DesktopVi
 
 Variants are case-insensitive. Missing or unsupported variants, variants on
 unambiguous types, unsupported resource types, and noncanonical type keys fail explicitly.
-Bundles supply their known variants internally. Generated names, uniqueness seeds,
-and `resourceTypeCodes` override keys follow the documented naming contract.
+Bundles supply their known variants internally. The type-and-variant mapping selects
+the naming rule without altering its generated names, uniqueness seeds, or
+`resourceTypeCodes` override keys.
 
 The example import is relative to an add-on entry template. `context` supplies
 the actual target subscription, owning resource group, location and cloud. To
@@ -1077,7 +1080,7 @@ values or a Storage override.
 Compaction changes both generated names' hashes. Existing infrastructure that
 used an overlength naming recipe must retain its names via explicit
 overrides to avoid creating a new pair. Storage overrides bypass compaction and
-keep the generated app's scope hash; app overrides are authoritative.
+keep the generated app's uncompacted scope hash; app overrides are authoritative.
 Image Management and generated FSLogix prefixes
 use the common scope hash too, while retaining their specialized readable
 patterns. Per-build IDs and private-endpoint VNet shortening have separate

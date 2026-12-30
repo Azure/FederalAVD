@@ -8,7 +8,14 @@ repeat deployments. The template is subscription-scoped.
 
 ## Portal form
 
-Publish the Template Spec using [`New-TemplateSpecs.ps1`](../../../tools/New-TemplateSpecs.ps1).
+The Networking form is published only when [`New-TemplateSpecs.ps1`](../../../tools/New-TemplateSpecs.ps1)
+is run with `-createNetwork $true`. From the repository root, preview, then publish:
+
+```powershell
+.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createNetwork $true -WhatIf
+.\tools\New-TemplateSpecs.ps1 -Location '<region>' -createNetwork $true
+```
+
 Deploy Networking from **Template Specs**, then download the template and parameters after submission.
 Republish after a form or template change; a sandbox preview does not validate the published pair.
 
@@ -20,8 +27,7 @@ When VNet creation is skipped, the form exports an empty `namingConvention` obje
 hidden naming controls. A deployment region is still required although private DNS zones are global.
 
 For Azure Government Secret and Top Secret, publish a Template Spec in the target cloud or use
-an approved parameter-file deployment. Blue Button is available only where a published button
-exists for the solution; this Networking cover does not provide one.
+an approved parameter-file deployment; see [air-gapped cloud guidance](../../plan/air-gapped-clouds.md).
 
 ## Parameter-file deployment
 

@@ -48,17 +48,17 @@ See [RDP Shortpath](https://learn.microsoft.com/azure/virtual-desktop/shortpath)
 
 Commercial private DNS zones and Government suffixes include:
 
-```text
-    ├── privatelink.blob.core.windows.net (or .usgovcloudapi.net)
-    ├── privatelink.file.core.windows.net (or .usgovcloudapi.net)
-    ├── privatelink.queue.core.windows.net (or .usgovcloudapi.net)
-    ├── privatelink.table.core.windows.net (or .usgovcloudapi.net)
-    ├── privatelink.vaultcore.azure.net (or .usgovcloudapi.net)
-    ├── privatelink.wvd.microsoft.com (or .azure.us)
-    ├── privatelink-global.wvd.microsoft.com (or .azure.us)
-    ├── privatelink.{region}.backup.windowsazure.com (or .us)
-    └── privatelink.azurewebsites.net (or .us)
-```
+| Service | Azure Commercial zone | Azure Government |
+| --- | --- | --- |
+| Blob | `privatelink.blob.core.windows.net` | `.usgovcloudapi.net` |
+| Files | `privatelink.file.core.windows.net` | `.usgovcloudapi.net` |
+| Queue | `privatelink.queue.core.windows.net` | `.usgovcloudapi.net` |
+| Table | `privatelink.table.core.windows.net` | `.usgovcloudapi.net` |
+| Key Vault | `privatelink.vaultcore.azure.net` | `.usgovcloudapi.net` |
+| AVD feed | `privatelink.wvd.microsoft.com` | `.azure.us` |
+| AVD global feed | `privatelink-global.wvd.microsoft.com` | `.azure.us` |
+| Backup | `privatelink.{region}.backup.windowsazure.com` | `.us` |
+| Web Apps | `privatelink.azurewebsites.net` | `.us` |
 
 Select only needed zones and link them to the new VNet or an existing VNet when required.
 See [Azure private endpoint DNS](https://learn.microsoft.com/azure/private-link/private-endpoint-dns)
