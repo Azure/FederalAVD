@@ -535,9 +535,10 @@ does not generate one.
 
 ### Solution
 
-Generate a new host-pool registration token that remains valid for the entire deployment, then
-redeploy the Session Hosts add-on. See the [add-on prerequisites](../add-ons/session-hosts/plan.md#prerequisites)
-for portal, PowerShell, and Azure CLI instructions. Do not copy the token into deployment parameters.
+Generate a new host-pool registration token that remains valid for the entire deployment using
+[Microsoft's registration-key instructions](https://learn.microsoft.com/azure/virtual-desktop/add-session-hosts-host-pool#generate-a-registration-key),
+then redeploy the Session Hosts add-on. See the [add-on prerequisites](../add-ons/session-hosts/plan.md#prerequisites).
+Do not copy the token into deployment parameters.
 
 ## Run Commands Stuck or Blocking Redeployment
 

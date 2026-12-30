@@ -935,7 +935,7 @@ both bindings and app settings stay consistent. See
 | Add-On | Parameters |
 | --- | --- |
 | 🔄 **Session Host Replacer** | [sessionHostReplacer/README.md](../../deployments/add-ons/sessionHostReplacer/README.md) |
-| 🖥️ **Session Hosts** | [sessionHosts/README.md](../add-ons/session-hosts/reference.md#parameters) |
+| 🖥️ **Session Hosts** | [session-hosts/reference.md](../add-ons/session-hosts/reference.md#parameters) |
 | 📊 **Storage Quota Manager** | [storageQuotaManager/README.md](../../deployments/add-ons/storageQuotaManager/README.md) |
 | 🔑 **Update Storage Keys** | [updateStorageAccountKeyOnSessionHosts/README.md](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) |
 | 📝 **Run Commands on VMs** | [runCommandsOnVms/README.md](../../deployments/add-ons/runCommandsOnVms/README.md) |

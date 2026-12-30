@@ -1,4 +1,4 @@
-[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Plan Session Hosts
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Hosts
 [Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md)
 
 # Plan Session Hosts
@@ -21,8 +21,6 @@ Before deploying session hosts, ensure the following are in place:
 
 6. *(Optional)* **Monitoring resources** — AVD Insights data collection rule, data collection endpoint resource IDs.
 
----
-
 ## Required Permissions
 
 This template deploys at **resource group scope** — no subscription-level role is required for deployment submission (unlike `hostpool.bicep`).
@@ -44,7 +42,5 @@ See [Key Vault roles](../../reference/custom-roles.md#key-vault-roles) for vault
 ### Comparison with `hostpool.bicep`
 
 The full `hostpool.bicep` template (`targetScope = 'subscription'`) additionally requires `Microsoft.Resources/deployments/write` at **subscription scope** even when no subscription-level resources are being created. This add-on template avoids that requirement because `main.bicep` defaults to `targetScope = 'resourceGroup'`, making it suitable for operators who are constrained to resource group scope.
-
----
 
 **Next:** [Deploy](deploy.md).

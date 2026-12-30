@@ -1,4 +1,4 @@
-[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Plan Session Host Policy
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › Session Host Policy
 [Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md)
 
 # Plan Session Host Policy

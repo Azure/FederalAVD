@@ -13,9 +13,13 @@ deployments, use an exported parameter file or copy
 `customer-examples/parameters/add-ons/sessionHostPolicy.parameters.json` into
 `customer/parameters/` and deploy at subscription scope.
 
-- [Overview and deployment](../../../docs/add-ons/session-host-policy/README.md)
-- [Plan and ownership](../../../docs/add-ons/session-host-policy/plan.md)
-- [Parameter reference](../../../docs/add-ons/session-host-policy/reference.md)
+- [Overview](../../../docs/add-ons/session-host-policy/README.md)
+- [Plan](../../../docs/add-ons/session-host-policy/plan.md)
+- [Deploy](../../../docs/add-ons/session-host-policy/deploy.md)
+- [Operate](../../../docs/add-ons/session-host-policy/operate.md)
+- [Monitor](../../../docs/add-ons/session-host-policy/monitor.md)
+- [Troubleshoot](../../../docs/add-ons/session-host-policy/troubleshoot.md)
+- [Reference](../../../docs/add-ons/session-host-policy/reference.md)
 
 **For maintainers:** See [Session Host Policy authoring](../../shared/modules/orchestration/sessionHostPolicy/docs/AUTHORING.md).
 

@@ -13,8 +13,11 @@ Portal form. Save the exported parameter file for subsequent resource-group depl
 [deployment guide](../../../docs/add-ons/session-hosts/deploy.md).
 
 - [Overview](../../../docs/add-ons/session-hosts/README.md)
-- [Plan and prerequisites](../../../docs/add-ons/session-hosts/plan.md)
+- [Plan](../../../docs/add-ons/session-hosts/plan.md)
 - [Deploy](../../../docs/add-ons/session-hosts/deploy.md)
-- [Parameter reference](../../../docs/add-ons/session-hosts/reference.md)
+- [Operate](../../../docs/add-ons/session-hosts/operate.md)
+- [Monitor](../../../docs/add-ons/session-hosts/monitor.md)
+- [Troubleshoot](../../../docs/add-ons/session-hosts/troubleshoot.md)
+- [Reference](../../../docs/add-ons/session-hosts/reference.md)
 
 **Next:** [Plan Session Hosts](../../../docs/add-ons/session-hosts/plan.md).

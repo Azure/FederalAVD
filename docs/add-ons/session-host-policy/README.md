@@ -21,16 +21,9 @@ inheritance, and private customizations are outside this add-on.
 
 ## Deploy
 
-Publish the add-on as a Template Spec and use its guided Portal form for a first deployment;
-retain the exported parameter file for repeat deployments. For direct subscription-scope
-deployment, copy `customer-examples/parameters/add-ons/sessionHostPolicy.parameters.json` to
-the git-ignored `customer/parameters/` tree, replace the example resource IDs, and deploy
-`deployments/add-ons/sessionHostPolicy/main.bicep`.
-
-The deployer needs permissions to create subscription policy definitions, resource-group policy
-assignments and managed identities, and role assignments on the target resource group and the
-referenced Compute Gallery, DCR, and optional DCE. Select at least one capability.
-See [planning and ownership](plan.md), [deployment steps](deploy.md), and the [reference](reference.md).
+For a first deployment, publish the add-on Template Spec and use its Portal form. For repeat
+deployments, use an exported or sample parameter file at subscription scope; see the
+[deployment steps](deploy.md).
 
 ## Cloud support
 
