@@ -51,6 +51,32 @@ Direct, PowerShell, and CI/CD deployments must set these explicitly to match the
 
 ## Profile and Office storage accounts
 
+### How the accounts are built
+
+Azure Files creates separate Profile and Office accounts for Office-container modes: one per role,
+or one pair per shard, sharing group order and `storageIndex`. Generated prefixes are `fslpc` and
+`fsloc`; optional overrides must differ and preserve room for a two-digit index. CMK creates distinct
+indexed keys for each role using one encryption identity. Office shares are not enrolled in backup.
+
+| Media and billing | Account kind | LRS / ZRS SKUs |
+| --- | --- | --- |
+| Standard, pay-as-you-go | `StorageV2` | `Standard_LRS` / `Standard_ZRS` |
+| Premium, provisioned v1 | `FileStorage` | `Premium_LRS` / `Premium_ZRS` |
+| Standard, provisioned v2 | `FileStorage` | `StandardV2_LRS` / `StandardV2_ZRS` |
+| Premium, provisioned v2 | `FileStorage` | `PremiumV2_LRS` / `PremiumV2_ZRS` |
+
+`StorageV2` is an account kind, not provisioned v2 billing. Office tier, redundancy, billing, and
+quota inherit Profile settings unless overridden. Zero provisioned IOPS or throughput calculates
+recommended sizing from that role's quota; nonzero values require v2. V2 quotas are 32–262144 GiB;
+legacy quotas have a 102400 GiB maximum and Premium has a 100 GiB minimum. V2 SSD permits
+3000–102400 IOPS and 100–10340 MiB/s; HDD permits 500–50000 IOPS and 60–5120 MiB/s.
+Check SKU availability in the selected cloud, subscription, and region. See
+[Azure Files scale targets](https://learn.microsoft.com/azure/storage/files/storage-files-scale-targets#storage-account-data-plane-limits).
+
+NetApp uses its independent service level and Profile quota for both volumes and rejects nondefault
+Azure Files-only billing, performance, redundancy, and Office overrides. Changes do not automatically
+migrate data or convert account SKUs. See [operating and migration responsibilities](operate.md).
+
 | Parameter | Type | Default | Allowed / limits | Description |
 | --- | --- | --- | --- | --- |
 | `fslogixStorageService` | string | `AzureFiles` | `AzureFiles`, `AzureNetAppFiles` | FSLogix storage backend. Azure Files media and NetApp service level are selected separately. |
@@ -82,6 +108,12 @@ Direct, PowerShell, and CI/CD deployments must set these explicitly to match the
 | `fslogixUserGroups` | entraGroupType[] | Empty list | - | Groups granted user access to FSLogix storage and used for authorization and sharding. AD DS and Entra Kerberos groups are assigned through Azure RBAC; Entra Domain Services groups are resolved to NTFS SIDs. OSS still requires host-side traditional AD SIDs. |
 
 ## Storage networking
+
+`storagePublicNetworkAccess` defaults to `Disabled`; `storagePermittedIPs` can be staged without
+enabling public access. Restricted access denies unmatched traffic even with empty allowlists.
+Configured `AzureServices` exceptions remain, including when public access is disabled. NetApp and
+existing Recovery Services vaults are not reconfigured by these controls. See
+[PaaS public network access](../../reference/parameters.md#paas-public-network-access).
 
 | Parameter | Type | Default | Allowed / limits | Description |
 | --- | --- | --- | --- | --- |
@@ -152,6 +184,13 @@ Direct, PowerShell, and CI/CD deployments must set these explicitly to match the
 | `tags` | object | Empty object | - | Tags keyed by Azure resource type, matching the host pool deployment tag contract. |
 
 ## Outputs
+
+The deployment returns Azure Files account IDs, NetApp volume IDs and SMB server FQDNs for
+monitoring, backup, RBAC, and operational integration. The `fslogixConfiguration` object contains:
+`identitySolution`, `storageService`, `containerType`, `localProfileStorageAccountResourceIds`,
+`remoteProfileStorageAccountResourceIds`, `localOfficeStorageAccountResourceIds`,
+`remoteOfficeStorageAccountResourceIds`, `localNetAppServerFqdns`, `remoteNetAppServerFqdns`,
+`objectSpecificSettingsGroups`, and `profileSizeInMBs`.
 
 | Output | Type | Pass to | Description |
 | --- | --- | --- | --- |

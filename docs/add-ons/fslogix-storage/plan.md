@@ -16,6 +16,19 @@ public-network and private-endpoint controls.
 
 The storage deployment does not create host-pool policy assignments or session hosts.
 
+## Capabilities
+
+| Capability | Azure Files | Azure NetApp Files |
+| --- | --- | --- |
+| AD DS and Entra Domain Services | Supported | Supported |
+| Entra Kerberos hybrid or cloud-only; Entra ID storage keys | Supported | Not supported |
+| Share permissions | Default SMB share permission and administrator Azure RBAC | Volume configuration |
+| NTFS permissions | Helper Run Command for identity-based authentication; skipped for storage keys | Helper Run Command |
+| Private networking | Private endpoint | Delegated subnet |
+| Customer-managed keys | Existing Key Vault; keys and identity created | Managed by NetApp account path |
+| Diagnostics | Existing Log Analytics workspace | Not configured by shared module |
+| Backup | Profile snapshots using existing or new vault and policy | Not configured by shared module |
+
 ## Prerequisites
 
 ### Deployment permissions
@@ -90,6 +103,9 @@ selected service level.
 
 For Cloud Cache, remote Azure Files accounts and NetApp volumes must be writable and reachable from
 the session hosts. NetApp cross-region replication and replica promotion are external responsibilities.
+Microsoft recommends SSD file shares for Cloud Cache because of latency and IOPS. This is guidance,
+not a deployment restriction; size and load-test Profile and Office storage for representative
+concurrency. See [virtual desktop workloads](https://learn.microsoft.com/azure/storage/files/virtual-desktop-workloads#fslogix-profile-containers).
 
 The Log Analytics workspace must already exist and accept diagnostic settings.
 

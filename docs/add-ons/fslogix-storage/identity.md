@@ -11,7 +11,7 @@ deployment VM or consuming session hosts.
 | Identity solution | Storage service | Intended use |
 | --- | --- | --- |
 | ActiveDirectoryDomainServices | Azure Files or Azure NetApp Files | Domain-joined users and storage computer objects |
-| EntraDomainServices | Azure Files | Microsoft Entra Domain Services authentication |
+| EntraDomainServices | Azure Files or Azure NetApp Files | Microsoft Entra Domain Services authentication |
 | EntraKerberos-Hybrid | Azure Files | Hybrid identities with Microsoft Entra Kerberos |
 | EntraKerberos-CloudOnly | Azure Files | Cloud-only identities with Microsoft Entra Kerberos |
 | EntraId | Azure Files | Storage-account-key authentication without a temporary deployment VM |
@@ -27,9 +27,9 @@ accounts and NTFS permissions.
 
 For the Portal path:
 
-1. Select the `EntraKerberos-Hybrid` authentication family.
-2. Select Azure Files as the storage method.
-3. Select Sharding via Object Specific Settings.
+1. Select **Microsoft Entra Kerberos or storage account keys** as the authentication family.
+2. Select **Microsoft Entra Kerberos for hybrid identities**.
+3. Select **Sharding via Object Specific Settings** and the synchronized security groups.
 4. Review the Profile and Office group order.
 5. Complete Entra Kerberos consent and application/client configuration, including Conditional Access requirements.
 
@@ -55,9 +55,12 @@ production.
 
 ## Temporary deployment identity
 
-For domain-backed and Entra Kerberos paths, the add-on creates a temporary resource group,
-deployment VM, and user-assigned identity. The deployment identity receives only the roles needed for
-storage registration and configuration.
+For domain-backed and Entra Kerberos paths, the add-on can create a temporary resource group,
+deployment VM, and user-assigned identity. Run Command registers domain-backed storage, updates
+Entra Kerberos applications and consent, and initializes permissions as applicable. Azure Files
+uses `Set-NtfsPermissionsAzureFiles.ps1` to set the root descriptor through its REST API; NetApp
+uses mounted SMB volumes and Windows file system APIs. The identity receives the necessary roles
+at the deployment and storage resource groups.
 
 Before the temporary resource group is deleted, the cleanup workflow removes external storage role
 assignments. Entra ID storage-account-key authentication skips the temporary VM and NTFS workflow.
@@ -70,20 +73,40 @@ VM administrator and domain credentials are secure parameters and are not emitte
 | Entra Domain Services + selected groups | Default share permission | Selected group NTFS ACL + Creator Owner |
 | Azure NetApp Files + selected groups | SMB share access | Selected group NTFS ACL + Creator Owner |
 
-`ShardPerms` assigns the configured groups at each shard's share and NTFS boundaries. `ShardOSS`
-maps ordered Entra groups to external AD SIDs in Object Specific Settings; group order equals shard
-order.
+`ShardPerms` restricts each shard using the selected identity's share or NTFS boundary. `ShardOSS`
+requires ordered group-to-SID and storage-path mappings on hosts; group order equals shard order.
+
+On new NetApp volumes the Portal defaults to selected-group NTFS restrictions. Select synchronized
+AD DS security groups for users and optional administrators and verify the names identify the
+intended domain groups: the helper uses names without verifying Entra IDs against AD SIDs.
+Select standard access to use Authenticated Users and Creator Owner instead. Existing volumes retain
+their ACLs.
+
+Choose group restriction, sharding, and user and administrator groups under **Storage
+Configuration**. `ShardPerms` uses denied-share fallback in ordered `VHDLocations`; `ShardOSS`
+requires host-side group SID and path mappings. AD DS and Entra Domain Services AVD hosts resolve
+ordered names to traditional AD SIDs; for standalone Entra Kerberos OSS, the external VDI owner
+does so. The add-on does not automate cross-forest lookup, SPN routing, or external-host SID
+resolution. The application-update identity does not authorize groups.
 
 Entra Kerberos automation requires `Application.ReadWrite.All` and
 `DelegatedPermissionGrant.ReadWrite.All` with tenant admin consent. The add-on does not grant these
 permissions. Use `tools/Set-EntraKerberosManagedIdentityPermissions.ps1` and
 `tools/Test-EntraKerberosManagedIdentityPermissions.ps1` for helper identity setup and validation.
 Neither helper selects or disconnects the Graph environment. MFA exclusions remain manual.
+The application-update identity obtains Graph tokens to update storage application manifests and
+private endpoint identifier URIs, enable cloud group SIDs for cloud-only Kerberos, and grant the
+storage enterprise applications delegated Graph consent. Complete these tasks manually when
+automation is not selected.
 
 `domainJoinDeploymentVirtualMachine` defaults to false. Enable it for AD DS or Entra Domain Services
 domain join; Azure NetApp Files always joins the helper VM. When
 `deploymentVirtualMachineOrganizationalUnitPath` is empty, the deployment uses `organizationalUnitPath`.
 After Azure cleanup, remove the helper's AD computer account through the approved directory cleanup process.
+Azure Files helpers remain in a workgroup unless optional domain join is selected. AD scripts install
+RSAT and use DNS-based DC Locator to find an ADWS-capable controller; TCP 9389 must be reachable.
+The storage OU controls AD DS computer object placement; an empty OU uses the domain's default
+Computers container.
 
 ## Security requirements
 

@@ -11,8 +11,8 @@ An enforced policy that denies shared-key access needs an approved exception bef
 It protects deployed Profile storage accounts for both standalone and host-pool deployments. Office
 container shares are not enrolled, and the backup setting does not change SMB identity authentication.
 
-Choose no backup, an existing vault and policy, a shared regional vault, or a dedicated vault on
-the Monitoring and Recovery page.
+On **Zero Trust Configuration > Monitoring and Recovery**, choose no backup, an existing vault and
+policy, a shared regional vault, or a dedicated vault. No backup is the Portal default.
 
 | Choice | Behavior |
 | --- | --- |
@@ -27,14 +27,18 @@ New vaults use a daily policy at 23:00 in the selected Windows time zone. Defaul
 Backup vault connectivity is independent of storage networking. A backup vault private endpoint can
 be created, but Azure Files snapshot backup does not require one. The template defaults
 `backupConnectivity` to Private and `backupPublicNetworkAccess` to Disabled.
+For Shared or Dedicated vaults, Private connectivity deploys an endpoint and disables public
+access; Public enables public access without an endpoint. Advanced controls both independently,
+initially private. Select the network subscription, VNet, and nondelegated subnet for private access.
 Create private endpoints before registering protected items. Do not switch a vault that already
 protects items to Private; use Existing or a new vault name. Adopted vaults and policies are never
 modified.
 
 For private backup endpoints, create or select the Azure Backup, Blob, and Queue private DNS zones.
 Link them to the endpoint VNet, or configure equivalent forwarding; the add-on creates no VNet links.
-The endpoint uses its VNet's region. Clear DNS integration only when external DNS works before
-registration and restore.
+The endpoint uses its VNet's region, which may differ from the storage and vault region. Clear DNS
+integration only when external DNS works before registration and restore. The vault and storage
+accounts must be in a supported configuration in the same subscription and region.
 
 Shared vaults use `rsv-avd-files-<locationAbbreviation>` and dedicated vaults use
 `rsv-avd-<identifier>-backup-<locationAbbreviation>`. `backupVaultName` overrides the generated name.
@@ -67,5 +71,6 @@ The add-on returns `fslogixBackupVaultResourceId`, `fslogixBackupPolicyName`, an
 `fslogixBackupPolicyResourceId`. Shared Services outputs can be passed directly to the existing-vault
 inputs.
 
-Smoke-test all backup choices and Azure NetApp Files switching in the portal. After a live deployment,
+Smoke-test all backup choices and Azure NetApp Files switching in the portal, and inspect downloaded
+parameters for stale hidden vault IDs and creation settings. After a live deployment,
 verify Profile protected items, no Office protected items, a scheduled snapshot, and a Profile restore.
