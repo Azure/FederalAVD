@@ -7,9 +7,8 @@ identity, customer-managed keys, diagnostics, and Azure Files snapshot backup.
 Use it for storage shared across host pools, storage whose lifecycle differs from a host pool,
 or external Citrix or VDI hosts that require ordered FSLogix sharding.
 
-The add-on uses `deployments/shared/modules/orchestration/fslogix/fslogix.bicep`. The automated
-host-pool deployment composes this template directly, and the standard host-pool deployment also
-composes the shared module. Neither host-pool entry embeds the standalone add-on template.
+Both the standard and automated host-pool deployments compose the shared `fslogix.bicep` module
+directly; neither embeds this standalone add-on template.
 
 ## Deploy
 

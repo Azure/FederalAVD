@@ -31,7 +31,7 @@ For **standalone storage** serving independently managed Citrix or other VDI hos
 `identitySolution: 'EntraKerberos-Hybrid'` selects storage authentication only. It does not join the
 hosts. The storage add-on can also provision OSS shards for supported AD DS hybrid-Entra joined
 hosts; the external VDI team owns host-side OSS configuration. Follow the
-[external-host storage workflow](add-ons/fslogix-storage/identity.md).
+[external-host storage workflow](add-ons/fslogix-storage/identity.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss).
 
 ## Authorization Matrix
 
