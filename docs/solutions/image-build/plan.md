@@ -146,7 +146,7 @@ Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `I
 
 The form and template default to `None`; select a profile that matches how session hosts receive updates. `NonPersistent` is for image-managed pooled hosts, while `Persistent` leaves the profile-specific update-channel lockdown out for hosts serviced in place. Do not use `NonPersistent` for personal or in-place-serviced hosts: it disables Windows Update and selected application updates, and disables VSS, changing application-consistent Azure VM Backup behavior.
 
-`vdiOptimizationAirGapped` is independent of the profile, including when it is `None`; it is not an outbound firewall. The optimizer does not install or configure OneDrive or FSLogix. See the [VDI optimization guide](reference-vdi-optimization.md) for the settings, profile differences, download caveats, commands, and verification steps, and [OneDrive, FSLogix, and Storage Sense](../../onedrive-fslogix.md) for related configuration guidance.
+`vdiOptimizationAirGapped` is independent of the profile, including when it is `None`; it is not an outbound firewall. The optimizer does not install or configure OneDrive or FSLogix. See the [VDI optimization guide](reference-vdi-optimization.md) for the settings, profile differences, download caveats, commands, and verification steps, and [OneDrive, FSLogix, and Storage Sense](../../add-ons/fslogix-storage/plan.md#onedrive-fslogix-and-storage-sense) for related configuration guidance.
 
 Full profiles obtain Edge and Office policy templates from configured artifact storage, or
 public Microsoft URLs when no container is configured and the air-gapped switch is off. With the

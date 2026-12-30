@@ -35,7 +35,7 @@ Installs OneDrive per-machine for all users and configures machine-wide startup.
 - **Output:** `C:\Windows\Logs\Install-OneDrive.log`
 
 OneDrive installation does not configure Known Folder Move. See the
-[OneDrive, FSLogix, and Storage Sense guidance](../../../docs/onedrive-fslogix.md).
+[OneDrive, FSLogix, and Storage Sense guidance](../../../docs/add-ons/fslogix-storage/plan.md#onedrive-fslogix-and-storage-sense).
 
 ### [Install-Teams.ps1](Install-Teams.ps1)
 
