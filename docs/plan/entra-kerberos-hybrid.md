@@ -214,8 +214,7 @@ Apply these checks to **every Profile and Office account**, not only the first s
   [Private Link error 1326 guidance][^2]; do not replace public endpoint identifiers.
 - Verify tenant-wide admin consent for `openid`, `profile`, and `User.Read` on every storage
   enterprise application.
-- Check the share-root NTFS ACL on each shard and confirm that its assigned group, not another
-  shard's group, can create a container. Test SMB access from representative session hosts.
+- Check each shard's file-share Azure RBAC assignment and its standard share-root NTFS ACL (Authenticated Users and Creator Owner). Confirm that its assigned group, not another shard's group, can create a container. Test SMB access from representative session hosts.
 
 The Graph Run Commands receive the same `StorageCount` and `StorageIndex` as hybrid domain
 configuration and NTFS commands. They retry discovery of missing applications/service principals
