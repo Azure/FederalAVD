@@ -43,7 +43,7 @@ and deployment-history remediation through the approved operator process.
 The standard and automated host-pool deployment helpers use the same local administrator
 credentials as their session hosts. The standalone FSLogix Storage helper uses the add-on's
 manual administrator credentials or its existing credentials vault; direct deployments generate
-credentials when those parameters are omitted. See the [FSLogix Storage guidance](../../deployments/add-ons/fslogixStorage/README.md#deployment)
+credentials when those parameters are omitted. See the [FSLogix Storage guidance](../add-ons/fslogix-storage/deploy.md)
 for vault prerequisites and redeployment behavior.
 
 The helper receives security-resource-group RBAC Administrator permissions only when it also

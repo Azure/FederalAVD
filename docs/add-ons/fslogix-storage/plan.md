@@ -1,6 +1,6 @@
 # FSLogix Storage plan
 
-[FederalAVD](../../../../README.md) › [Docs](../../../README.md) › [Add-ons](../../README.md) › FSLogix Storage
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › FSLogix Storage
 [Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Identity](identity.md) · [Backup](backup.md)
 
 ## Overview
@@ -23,6 +23,11 @@ The storage deployment does not create host-pool policy assignments or session h
 The deployment principal must create and delete resource groups and deploy compute, managed identity,
 storage, network, Azure NetApp Files, monitoring, and backup resources. It must create role
 assignments at the temporary resource group, storage resource group, and selected Key Vault scopes.
+Use Owner on the subscription, or Contributor plus Role Based Access Control Administrator at every
+affected scope.
+
+Azure Policy assignments must permit the resources, managed identities, role assignments, VM Run
+Commands, and cleanup operations.
 
 The signed-in user must read the subscriptions, resource groups, virtual networks, subnets,
 Key Vaults, workspaces, Recovery Services vaults, managed identities, and Microsoft Entra groups
@@ -46,16 +51,22 @@ Azure NetApp Files volumes, and any other services selected for the deployment.
 When credentials are supplied through a Key Vault, the vault must contain
 `VirtualMachineAdminUserName` and `VirtualMachineAdminPassword`. Domain-backed selections also require
 `DomainJoinUserPrincipalName` and `DomainJoinUserPassword`. The deployment principal must have
-`Microsoft.KeyVault/vaults/deploy/action` on the vault.
+`Microsoft.KeyVault/vaults/deploy/action` on the vault, and the vault must allow Azure Resource
+Manager template deployment.
+
+Parameter files that already supply a domain-credentials vault must add the two VM administrator
+secrets to it. Explicit empty VM credentials without a vault are rejected when the helper is required.
+See [secure deployment credential boundaries](../../plan/architecture.md#secure-deployment-credential-boundaries).
 
 The public template generates secure temporary values when they are omitted. For key precedence,
-the configured Key Vault wins over direct template values. Rotate credentials that were exposed in
-deployment parameters and remediate deployment records through the approved security process.
+the configured Key Vault wins over direct template values.
+"Rotate any credentials that were exposed in deployment parameters, and remediate those deployment records through the approved security process."
 
 ### Identity
 
 AD DS or Microsoft Entra Domain Services requires DNS reachability and domain-controller access.
 The supplied account must be able to create or join storage computer objects in the selected OU.
+Azure Files AD operations need Active Directory Web Services on TCP 9389.
 
 Entra Kerberos automation requires the application-update identity to have
 `Application.ReadWrite.All` and `DelegatedPermissionGrant.ReadWrite.All`, with tenant admin consent,
@@ -74,6 +85,18 @@ configuration access, and key-scoped role assignments. RSA-HSM keys require a Pr
 
 Azure NetApp Files requires subscription enablement and a subnet delegated to
 `Microsoft.NetApp/volumes`.
+A reused account must already have a valid AD connection, and a reused capacity pool must match the
+selected service level.
+
+For Cloud Cache, remote Azure Files accounts and NetApp volumes must be writable and reachable from
+the session hosts. NetApp cross-region replication and replica promotion are external responsibilities.
+
+The Log Analytics workspace must already exist and accept diagnostic settings.
+
+For backup, an existing vault and policy must be usable by the storage accounts. Never place a vault
+in the temporary deployment resource group. An enforced policy that denies shared-key access needs an
+approved exception before backup is enabled. The vault and storage accounts must be in the same
+subscription and region.
 
 ## Deployment choices
 

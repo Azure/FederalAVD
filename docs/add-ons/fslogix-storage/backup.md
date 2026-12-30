@@ -1,13 +1,15 @@
 # FSLogix Storage Azure Files backup
 
-[FederalAVD](../../../../README.md) › [Docs](../../../README.md) › [Add-ons](../../README.md) › FSLogix Storage
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › FSLogix Storage
 [Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · [Identity](identity.md) · **Backup**
 
 ## Azure Files snapshot backup
 
-Azure Files snapshot backup requires storage account key access. It protects deployed Profile
-storage accounts for both standalone and host-pool deployments. Office container shares are not
-enrolled, and the backup setting does not change SMB identity authentication.
+Azure Files snapshot backup requires storage account key access. Microsoft Learn describes
+[Azure Files backup prerequisites](https://learn.microsoft.com/en-us/azure/backup/azure-file-share-support-matrix).
+An enforced policy that denies shared-key access needs an approved exception before backup is enabled.
+It protects deployed Profile storage accounts for both standalone and host-pool deployments. Office
+container shares are not enrolled, and the backup setting does not change SMB identity authentication.
 
 Choose no backup, an existing vault and policy, a shared regional vault, or a dedicated vault on
 the Monitoring and Recovery page.
@@ -22,10 +24,20 @@ the Monitoring and Recovery page.
 New vaults use a daily policy at 23:00 in the selected Windows time zone. Default retention is
 30 days, with an allowed range of 1 to 200 days.
 
-The add-on is independent of storage private endpoints. A backup vault private endpoint can be
-created, but Azure Files snapshot backup does not require one. Backup private endpoints require the
-backup subnet and DNS zones selected by the private-connectivity parameters. The template defaults
+Backup vault connectivity is independent of storage networking. A backup vault private endpoint can
+be created, but Azure Files snapshot backup does not require one. The template defaults
 `backupConnectivity` to Private and `backupPublicNetworkAccess` to Disabled.
+Create private endpoints before registering protected items. Do not switch a vault that already
+protects items to Private; use Existing or a new vault name. Adopted vaults and policies are never
+modified.
+
+For private backup endpoints, create or select the Azure Backup, Blob, and Queue private DNS zones.
+Link them to the endpoint VNet, or configure equivalent forwarding; the add-on creates no VNet links.
+The endpoint uses its VNet's region. Clear DNS integration only when external DNS works before
+registration and restore.
+
+Shared vaults use `rsv-avd-files-<locationAbbreviation>` and dedicated vaults use
+`rsv-avd-<identifier>-backup-<locationAbbreviation>`. `backupVaultName` overrides the generated name.
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
@@ -41,9 +53,15 @@ backup subnet and DNS zones selected by the private-connectivity parameters. The
 | `fslogixBackupTimeZone` | `UTC` | Windows time-zone ID for the schedule. |
 
 The backup enrollment module always excludes `office-containers`, including case variations.
+This exclusion does not change Cloud Cache replication or share soft delete.
 Existing Office backup protection is not removed by an incremental deployment. Stop protection for
-any already enrolled Office shares through the approved backup-management process before relying on
-this deployment as the only backup configuration.
+any already enrolled Office shares through the approved backup-management process; review retention
+and deletion separately, and ensure external automation does not re-enroll the shares. The deployment
+never deletes recovery points or stops Office protection automatically.
+
+When expanding shards, reuse the returned `fslogixBackupVaultResourceId` and
+`fslogixBackupPolicyName`, and leave `deployFSLogixBackupVault` false. Pass them from Shared Services
+or a prior add-on run as `recoveryServicesVaultResourceId` and `fileSharePolicyName`.
 
 The add-on returns `fslogixBackupVaultResourceId`, `fslogixBackupPolicyName`, and
 `fslogixBackupPolicyResourceId`. Shared Services outputs can be passed directly to the existing-vault
