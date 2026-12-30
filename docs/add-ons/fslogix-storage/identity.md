@@ -22,8 +22,8 @@ The add-on supports external Citrix or other VDI hosts that are hybrid Microsoft
 use Microsoft Entra Kerberos with synchronized AD users and groups.
 
 Use `identitySolution: 'EntraKerberos-Hybrid'`, `fslogixShardOptions: 'ShardOSS'`, and an ordered
-`fslogixUserGroups` list. The group order is the same order used for Profile and Office storage
-accounts and NTFS permissions.
+`fslogixUserGroups` list with each group's Entra object ID (`id`) and display name (`name`). The
+group order is the same order used for Profile and Office storage accounts and NTFS permissions.
 
 For the Portal path:
 
@@ -40,8 +40,8 @@ are not inputs on this path.
 The `fslogixConfiguration.objectSpecificSettingsGroups` output carries the ordered group names for
 the external VDI team to map to AD SIDs. The optional Graph identity does not configure consuming hosts.
 
-Microsoft documents [OSS identity support](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-ad-ds-assign-permissions)
-and the [host-side FSLogix OSS configuration](https://learn.microsoft.com/en-us/azure/virtual-desktop/fslogix-object-specific-settings).
+Microsoft documents [OSS identity support](https://learn.microsoft.com/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)
+and the [host-side FSLogix OSS configuration](https://learn.microsoft.com/fslogix/how-to-configure-object-specific-settings).
 Offline template and form checks do not prove those outcomes.
 
 The add-on does not look up AD SIDs for this path. The external VDI team must translate the
@@ -49,6 +49,8 @@ selected Entra group names to the traditional AD SIDs required by FSLogix Object
 and configure the host-side paths.
 
 This is not support for OSS on Microsoft Entra-only joined hosts or with cloud-only identities.
+The Portal offers permission-based sharding, not OSS, for cloud-only Kerberos, which is Azure Public
+only; storage-account-key authentication does not offer sharding.
 Validate the Citrix or VDI and FSLogix versions, Windows build, Entra Kerberos SMB access, effective
 AD group SIDs, shard selection, cross-group isolation, repeat logons, and the target cloud before
 production.
@@ -83,7 +85,7 @@ Select standard access to use Authenticated Users and Creator Owner instead. Exi
 their ACLs.
 
 Choose group restriction, sharding, and user and administrator groups under **Storage
-Configuration**. `ShardPerms` uses denied-share fallback in ordered `VHDLocations`; `ShardOSS`
+Configuration**. The form does not expose a direct SID input. `ShardPerms` uses denied-share fallback in ordered `VHDLocations`; `ShardOSS`
 requires host-side group SID and path mappings. AD DS and Entra Domain Services AVD hosts resolve
 ordered names to traditional AD SIDs; for standalone Entra Kerberos OSS, the external VDI owner
 does so. The add-on does not automate cross-forest lookup, SPN routing, or external-host SID
@@ -100,8 +102,11 @@ storage enterprise applications delegated Graph consent. Complete these tasks ma
 automation is not selected.
 
 `domainJoinDeploymentVirtualMachine` defaults to false. Enable it for AD DS or Entra Domain Services
-domain join; Azure NetApp Files always joins the helper VM. When
+domain join; this requires an add-on-managed helper, a domain name, and domain credentials. Entra
+joined identity modes and externally managed helpers cannot use this option; join an external helper
+through its owning deployment. Azure NetApp Files always joins the helper VM. When
 `deploymentVirtualMachineOrganizationalUnitPath` is empty, the deployment uses `organizationalUnitPath`.
+Review the selected OU's policies for compatibility with the temporary Windows Server helper.
 After Azure cleanup, remove the helper's AD computer account through the approved directory cleanup process.
 Azure Files helpers remain in a workgroup unless optional domain join is selected. AD scripts install
 RSAT and use DNS-based DC Locator to find an ADWS-capable controller; TCP 9389 must be reachable.

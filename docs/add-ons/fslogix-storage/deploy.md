@@ -90,6 +90,8 @@ NetApp and independent of backup and the temporary VM network.
 Private endpoint and Azure Private DNS integration checkboxes default to selected. The IP/CIDR grid
 accepts up to five entries. Restricted access needs at least one IP/CIDR or eligible subnet allowance.
 Returning from Advanced to a preset replaces the custom choices.
+The form exports service-endpoint subnets only for restricted public access and clears private
+endpoint subnet and DNS outputs when the selected scenario does not deploy private endpoints.
 
 The Storage access subnets selector lists only subnets with `Microsoft.Storage` in the storage region
 or `Microsoft.Storage.Global`; other or unconfigured service endpoints are excluded. Entries are
@@ -110,6 +112,8 @@ Select the VM subnet, size, and optional domain join when a helper is needed. Th
 path shows an information box instead and does not require VM network, subnet, size, or OU inputs.
 Direct deployments can omit `deploymentVirtualMachineSubnetResourceId` on that path or when using an
 externally managed helper. The add-on requires it when creating a helper.
+For AD DS or Entra Domain Services, optional domain join is unchecked by default. NetApp hides the
+checkbox and requires domain join. See [temporary deployment identity](identity.md#temporary-deployment-identity).
 
 ### Tags and Naming
 

@@ -8,8 +8,9 @@
 Azure Files snapshot backup requires storage account key access. Microsoft Learn describes
 [Azure Files backup prerequisites](https://learn.microsoft.com/en-us/azure/backup/azure-file-share-support-matrix).
 An enforced policy that denies shared-key access needs an approved exception before backup is enabled.
-It protects deployed Profile storage accounts for both standalone and host-pool deployments. Office
-container shares are not enrolled, and the backup setting does not change SMB identity authentication.
+For protected Profile accounts, the shared FSLogix module enables key access regardless of the
+identity solution in both standalone and host-pool deployments. Office accounts retain their
+identity-based key-access setting and are not enrolled; SMB identity authentication is unchanged.
 
 On **Zero Trust Configuration > Monitoring and Recovery**, choose no backup, an existing vault and
 policy, a shared regional vault, or a dedicated vault. No backup is the Portal default.
@@ -22,7 +23,8 @@ policy, a shared regional vault, or a dedicated vault. No backup is the Portal d
 | Dedicated vault | Create an identifier-based vault and policy in the storage resource group. |
 
 New vaults use a daily policy at 23:00 in the selected Windows time zone. Default retention is
-30 days, with an allowed range of 1 to 200 days.
+30 days, with an allowed range of 1 to 200 days. Snapshots remain in Azure Files under the storage
+account's encryption and networking controls; the vault holds backup metadata.
 
 Backup vault connectivity is independent of storage networking. A backup vault private endpoint can
 be created, but Azure Files snapshot backup does not require one. The template defaults
