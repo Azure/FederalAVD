@@ -2176,7 +2176,7 @@
               "options": {
                 "style": "Info",
                 "text": "Entra Kerberos requires application configuration and consent. Automation needs Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All permissions. MFA exclusions remain manual.",
-                "uri": "[if(equals(steps('profiles').userIdentity, 'EntraKerberos-CloudOnly'), 'https://github.com/Azure/FederalAVD/blob/main/docs/entra-kerberos-cloud-only.md', 'https://github.com/Azure/FederalAVD/blob/main/docs/entra-kerberos-hybrid.md')]"
+                "uri": "[if(equals(steps('profiles').userIdentity, 'EntraKerberos-CloudOnly'), 'https://github.com/Azure/FederalAVD/blob/main/docs/plan/entra-kerberos-cloud-only.md', 'https://github.com/Azure/FederalAVD/blob/main/docs/plan/entra-kerberos-hybrid.md')]"
               }
             },
             {
