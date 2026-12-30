@@ -50,7 +50,7 @@ share name across all configured subscriptions and storage accounts.
 | **Networking** | [networking/README.md](../../deployments/networking/README.md) | [parameter files](../../deployments/networking/README.md) |
 | **Standard PoC** | [hostpoolPoc/README.md](../../deployments/hostpoolPoc/README.md) | [example parameters](../../customer-examples/parameters/hostpoolPoc/poc.hostpoolPoc.parameters.json) |
 | **AVD Shared Services** | [sharedServices/README.md — Parameters](../../deployments/sharedServices/README.md#parameters) | [shared-services examples](../../customer-examples/parameters/sharedServices/) |
-| **Image Management** | [imageManagement/README.md — Parameters](../../deployments/imageManagement/README.md#parameters) | [imageManagement/README.md — Examples](../../deployments/imageManagement/README.md#examples) |
+| **Image Management** | [Image Management parameters](../solutions/image-management/reference.md#parameters) | [Image Management examples](../solutions/image-management/deploy.md#examples) |
 | **Image Build** | [imageBuild/README.md — Parameters](../../deployments/imageBuild/README.md#parameters) | [imageBuild/README.md — Examples](../../deployments/imageBuild/README.md#usage-examples) |
 | **Host Pool (standard management)** | [hostpools/README.md — Parameters](../../deployments/hostpools/README.md#parameters) | [hostpools/README.md — Examples](../../deployments/hostpools/README.md#usage-examples) |
 | **Automated Host Pool (Session Host Configuration)** | [automatedHostPools/README.md](../../deployments/automatedHostPools/README.md) | [starter parameters](../../customer-examples/parameters/automatedHostPools/example.automatedHostPool.parameters.json) |
@@ -506,7 +506,7 @@ The form keeps its Private default and emits explicit policy, with Restricted an
 It clears inapplicable fields when no Storage accounts are created. Existing encryption Key Vault
 and Compute Gallery networking remain unchanged.
 
-See the [Image Management networking guide](../../deployments/imageManagement/README.md#networking--security).
+See the [Image Management networking guide](../solutions/image-management/plan.md#storage-networking).
 
 ### FSLogix module parameter alignment
 

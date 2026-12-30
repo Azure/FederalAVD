@@ -158,7 +158,7 @@ The Azure identity running this deployment needs different rights depending on w
 
 ### Deploy Prerequisites
 
-Deploy [Image Management](../imageManagement/README.md) through its Template Spec portal form first,
+Deploy [Image Management](../../docs/solutions/image-management/deploy.md) through its Template Spec portal form first,
 or deploy the template directly with an exported parameter file. Then run
 [Update-ImageArtifacts.ps1](../../docs/update-image-artifacts.md) with the deployment's
 `artifactsStorageAccountResourceId` output:

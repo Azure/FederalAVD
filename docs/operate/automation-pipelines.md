@@ -183,7 +183,7 @@ The deployment uses the `sharedServices` path and parameter-file name.
 
 **Template:** `deployments/imageManagement/imageManagement.json`
 
-Deploy directly using the [Image Management guide](../../deployments/imageManagement/README.md), then
+Deploy directly using the [Image Management guide](../solutions/image-management/deploy.md), then
 upload artifacts with [Update-ImageArtifacts.ps1](../update-image-artifacts.md).
 
 ```text
@@ -592,7 +592,7 @@ customization, or endpoint-management workflows.
 ## Related Resources
 
 - [Quick Start Guide](../get-started/README.md) — Step-by-step walkthrough with portal options
-- [imageManagement README](../../deployments/imageManagement/README.md) — Infrastructure parameters
+- [Image Management reference](../solutions/image-management/reference.md) — Infrastructure parameters
 - [Update-ImageArtifacts Script](../update-image-artifacts.md) — Artifact upload options
 - [VM Application Publishing Guide](../vm-applications.md) — Explicit publication and assignment handoff
 - [Image Build Guide](../image-build.md) — Image build parameters and monitoring

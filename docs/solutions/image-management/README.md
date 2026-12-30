@@ -1,0 +1,30 @@
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Solutions](../README.md) › Image Management
+**Overview** · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md)
+
+# Image Management
+
+Deploy Image Management to provide a Compute Gallery and optional storage and identity resources
+for custom images and artifacts. Use it before Image Build when those resources do not already
+exist, or deploy the gallery without the optional storage accounts.
+
+The subscription-scoped deployment creates a gallery and its resource group. By default it also
+creates an artifacts storage account and container, a build-log storage account and container, a
+user-assigned identity, and a persistent Image Build resource group. You can independently disable
+the storage accounts and build resource group. Private endpoints, storage diagnostics, and
+customer-managed encryption are optional.
+
+Run [Update-ImageArtifacts.ps1](../../update-image-artifacts.md) to package and upload artifacts,
+then provide the relevant outputs to [Image Build](../../image-build.md). The gallery stores image
+definitions and versions created by image builds; this deployment does not create a remote gallery.
+For Azure Compute Gallery concepts, see [Microsoft Learn](https://learn.microsoft.com/azure/virtual-machines/azure-compute-gallery).
+
+## Pages
+
+- [Plan](plan.md) - Permissions, networking, encryption, and costs.
+- [Deploy](deploy.md) - Portal and parameter-file deployment.
+- [Operate](operate.md) - Refresh artifacts and hand off outputs.
+- [Monitor](monitor.md) - Build logs and storage diagnostics.
+- [Troubleshoot](troubleshoot.md) - Storage and gallery checks.
+- [Reference](reference.md) - Parameters and outputs.
+
+**Next:** [Plan](plan.md).
