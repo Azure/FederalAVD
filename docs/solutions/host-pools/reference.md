@@ -70,7 +70,7 @@ Users and Creator Owner instead. NetApp group restrictions do not shard volumes.
 Existing storage keeps its own networking and access configuration; validate DNS, permissions,
 and session-host access.
 See [storage parameters](../../../deployments/hostpools/README.md#storage) and the
-[Entra Kerberos cloud-only](../../entra-kerberos-cloud-only.md) or [hybrid](../../entra-kerberos-hybrid.md) guides.
+[Entra Kerberos cloud-only](../../plan/entra-kerberos-cloud-only.md) or [hybrid](../../plan/entra-kerberos-hybrid.md) guides.
 
 When configuring session hosts for Azure Files, the Portal form and parameter-file guards both
 exclude `ShardOSS` for Entra Kerberos and `ShardPerms` with Cloud Cache. See the

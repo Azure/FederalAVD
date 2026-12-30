@@ -283,7 +283,7 @@ This hybrid approach allows session hosts to be Entra joined while still support
 > domain credentials, or helper-VM domain-controller connectivity. A Graph identity is optional for
 > storage application and consent automation.
 >
-> See [Entra Kerberos for Azure Files with Hybrid Identities](../entra-kerberos-hybrid.md).
+> See [Entra Kerberos for Azure Files with Hybrid Identities](../plan/entra-kerberos-hybrid.md).
 
 **Parameter Configuration:**
 
@@ -317,7 +317,7 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 > For Entra Kerberos with Cloud Only Identities, this solution can automate the required App Registration updates (Private Link URIs, group support tag, and admin consent), if you provide a User Assigned Managed Identity with the correct permissions.
 >
 >
-> See [Entra Kerberos Cloud Only Support for Azure Files](../entra-kerberos-cloud-only.md) for details on the required permissions and manual steps if you choose not to use the automation.
+> See [Entra Kerberos Cloud Only Support for Azure Files](../plan/entra-kerberos-cloud-only.md) for details on the required permissions and manual steps if you choose not to use the automation.
 
 **Limitations:**
 
