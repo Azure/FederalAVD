@@ -3,6 +3,8 @@
 
 # FSLogix Storage identity
 
+See also: [cloud-only Entra Kerberos](../../plan/entra-kerberos-cloud-only.md) and [hybrid Entra Kerberos](../../plan/entra-kerberos-hybrid.md).
+
 ## Identity and storage authentication
 
 The `identitySolution` parameter selects storage authentication. It does not join the add-on

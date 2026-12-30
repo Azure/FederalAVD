@@ -91,7 +91,7 @@ first or shared resources have a separately owned lifecycle.
 ## FSLogix storage-key credentials
 
 Existing storage-key profile shares have a separate, operator-driven
-[hybrid-identity ACL repair workflow](../entra-kerberos-hybrid.md#repair-an-existing-storage-key-profile-share).
+[hybrid-identity ACL repair workflow](../operate/repair-fslogix-profile-acl.md).
 It resolves cloud-SID folder identities through read-only Graph REST lookups using
 the active Az.Accounts tenant/environment, assigns AD SID ownership, and replaces
 filesystem permissions only after explicit apply.
