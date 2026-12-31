@@ -51,6 +51,17 @@ Required permissions are `Microsoft.Web/sites/read` and
 cancel external ARM work or stop autoscale. For recovery actions, use the
 [operator guide](troubleshoot.md#recover-after-fixing-the-original-cause).
 
+### Image references
+
+A gallery image reference can be an image definition ID (recommended), an exact version, or
+`.../versions/latest`, which SHR treats as the image definition.
+
+> [!WARNING]
+> **Before you update the add-on:** Pools using `.../versions/latest` with
+> `includeExcludedImageVersions=true` start considering excluded (pilot) versions on the next run,
+> which can start a replacement cycle. Set `includeExcludedImageVersions` to `false` first if that
+> is not intended.
+
 ## SHR Operator Quick Guide
 
 Use this runbook when replacements appear stuck, an invocation fails, or you need to change the
