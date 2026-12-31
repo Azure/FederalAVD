@@ -11,7 +11,8 @@ configuration, should provide enough context to reproduce and review a change.
 2. Clone the repository and open its root folder in your editor. Create a focused
    branch and check `git status` before editing; preserve unrelated local changes.
 3. Have Git and PowerShell available. Bicep changes and compilation checks require
-   Azure CLI with Bicep available through `az bicep`; see [Bicep version](#bicep-version). PowerShell tests use Pester;
+   the standalone Bicep CLI or Azure CLI with Bicep; see
+   [Bicep version](#bicep-version). PowerShell tests use Pester;
    Template Spec packaging checks also require Az.Resources. Use a Pester version
    compatible with the selected tests and their documented invocation.
 4. Azure sign-in is not needed for offline compilation and packaging checks.
@@ -29,12 +30,19 @@ Report vulnerabilities through the [security policy](SECURITY.md), not a public 
 ## Bicep version
 
 The supported version is pinned in [tools/bicep-version.txt](tools/bicep-version.txt).
-Install it with `az bicep install --version v0.50.24` or the
-[standalone Bicep CLI](https://learn.microsoft.com/azure/azure-resource-manager/bicep/install#install-manually).
-After changing Bicep, regenerate affected ARM JSON with `bicep build <file>.bicep --outfile <file>.json`,
+Install the
+[standalone Bicep CLI](https://learn.microsoft.com/azure/azure-resource-manager/bicep/install#install-manually)
+or run `az bicep install --version v0.50.24`. On Windows, prefer the standalone
+`bicep` CLI on `PATH` over `az bicep` to avoid local console-encoding errors on
+UTF-8 Bicep output. After changing Bicep,
+regenerate affected ARM JSON with `bicep build <file>.bicep --outfile <file>.json`,
 building generated dependencies first. Run `./tools/Test-BicepBuild.ps1` before opening a PR;
 its default exclusions are the Image Validation and FSLogix Profile Management add-ons.
-CI is tracked in [#65](https://github.com/Azure/FederalAVD/issues/65).
+Automated offline validation runs in the
+[Validate Contributions](.github/workflows/validate-contributions.yml) workflow and
+locally via `pwsh -File tools/Invoke-ContributionValidation.ps1`; see
+[Validate the change](#validate-the-change) and
+[Automated CI validation](#automated-ci-validation).
 
 ## Working with Copilot
 
@@ -113,9 +121,33 @@ parameter, target context, optional name overrides and complete resource-module 
 
 ## Validate the change
 
-Run checks from the repository root. Start with the smallest relevant test files;
-add regression coverage for changed behavior and broaden the selection when shared
-dependencies are affected. Read the selected tests for additional prerequisites.
+Run checks from the repository root. Before opening a PR, run the full offline
+contribution validation entry point:
+
+```powershell
+pwsh -File tools/Invoke-ContributionValidation.ps1
+```
+
+This script runs five read-only gates without modifying repository files or
+rewriting generated ARM JSON: PowerShell syntax, raw-byte ASCII, and `customer/`
+hygiene; Bicep-to-ARM synchronization via `./tools/Test-BicepBuild.ps1`; the
+Pester 5.7.1 suite (which can be narrowed with `-PesterPath`, auto-scoped to
+changed files with `-TestScope Auto -BaseRef origin/main`, or sharded with
+`-ShardIndex` and `-ShardCount`); offline Template Spec size-budget checks; and
+offline Markdown relative link and anchor checks via `tools/Test-DocsLinks.cjs`
+(plus an informational `tools/Test-DocsStructure.ps1` summary on the repository
+root). If Bicep-to-ARM drift is reported, rebuild the affected `.bicep` files in
+dependency order with `bicep build` and re-run validation.
+
+On Windows, both `tools/Invoke-ContributionValidation.ps1` and
+`tools/Test-BicepBuild.ps1` prefer the standalone `bicep` CLI over `az bicep`
+for UTF-8 compatibility. If `bicep` is not on `PATH`, `Invoke-ContributionValidation.ps1`
+also checks standard Azure CLI install locations (`$env:AZURE_CONFIG_DIR\bin` and
+`~\.azure\bin`) before running child checks.
+
+During iterative work, start with the smallest relevant test files; add regression
+coverage for changed behavior and broaden the selection when shared dependencies
+are affected. Read the selected tests for additional prerequisites.
 
 For example, after following the Bicep skill's build and synchronization steps:
 
@@ -224,10 +256,63 @@ active registry with `npm config get registry`; the lock file's public registry
 URLs allow npm to use that configured registry. Keep TLS certificate validation
 enabled. An offline install with `npm ci --prefix tools/markdownlint --ignore-scripts --offline`
 is possible only when the required packages are already cached.
-The same command runs in the Markdown GitHub Actions workflow for pull requests,
-pushes to `main`, and manual runs. The configuration allows HTML `<b>` for
-bold text in expandable HTML summaries, where Markdown emphasis may not render.
-This check does not validate links or rendered output.
+The same command runs in the [Validate Markdown](.github/workflows/validate-markdown.yml)
+GitHub Actions workflow for pull requests, pushes to `main`, and manual runs.
+The configuration allows HTML `<b>` for bold text in expandable HTML summaries,
+where Markdown emphasis may not render. `tools/Test-Markdown.ps1` validates formatting rules (`markdownlint-cli2`), while
+`tools/Invoke-ContributionValidation.ps1` delegates Gate 5 link and anchor checks
+to `node tools/Test-DocsLinks.cjs` (which uses `markdown-it` installed by
+`npm ci --prefix tools/markdownlint --ignore-scripts`) and appends
+`tools/Test-DocsStructure.ps1` counts as informational output; run both checks
+when editing Markdown.
+
+### Automated CI validation
+
+The [Validate Contributions](.github/workflows/validate-contributions.yml) workflow
+runs `tools/Invoke-ContributionValidation.ps1` across a `fast-checks` job (syntax,
+ASCII, `customer/` hygiene, Bicep build sync, Template Spec headroom, and Markdown
+links and anchors via `tools/Test-DocsLinks.cjs`) and a dynamic `pester` matrix
+(1-4 shards for targeted pull requests or 6 shards for full runs), reporting
+overall status through the `Validate Contributions` aggregator job.
+
+- **Coexistence with other workflows:** `validate-contributions.yml` runs alongside
+  [Validate Markdown](.github/workflows/validate-markdown.yml) (`./tools/Test-Markdown.ps1`)
+  and [Validate bundled artifacts](.github/workflows/validate-bundled-artifacts.yml).
+  The bundled-artifacts workflow remains separate for targeted artifact-path validation,
+  with follow-up consolidation into `validate-contributions.yml` planned.
+- **Required check and status badge:** The badge in [README.md](README.md) shows
+  `main` workflow status only and does not provide merge protection. Configure
+  repository branch protection or rulesets to require the exact check-run name
+  `Validate Contributions` pinned to the **GitHub Actions** app (not individual
+  shard checks, whose count varies by change scope).
+- **Offline CI vs. live Azure validation:** CI runs strictly offline on GitHub-hosted
+  runners with no Azure credentials. Passing CI does not establish deployment
+  acceptance across Azure Commercial, Azure Government, Azure Government Secret,
+  or Azure Government Top Secret; live multi-cloud validation remains required as
+  described in [Deployment validation](#deployment-validation).
+- **Triggers and fail-closed path-scoped Pester selection:**
+  `validate-contributions.yml` triggers on `pull_request` and `push` targeting
+  `main`, plus `workflow_dispatch` (PRs targeting non-`main` branches do not
+  trigger it). On `pull_request` events targeting `main`, the `changes` job
+  runs `tools/Invoke-ContributionValidation.ps1 -PlanOnly` to select matching
+  component, documentation, reverse-referenced (via `git grep`), and
+  cross-cutting suites (1-39 suites across 1-4 weight-balanced shards). Any
+  change under `deployments/shared/`, `.github/`, shared helper scripts,
+  `tests/**/*.md`, unknown paths, deleted tests, planner errors, empty diffs,
+  or >39 matched suites fails closed to the full 6-shard run, as do `push` to
+  `main` and `workflow_dispatch`. Run the same planner locally with
+  `pwsh -File tools/Invoke-ContributionValidation.ps1 -TestScope Auto -BaseRef origin/main`.
+- **Fork PR approvals, superseded runs, and private forks:** Fork PRs run with
+  read-only `contents: read` permissions on `pull_request`. Requiring maintainer
+  approval for all outside collaborators (rather than only first-time contributors)
+  tightens runner gating at the cost of extra approval clicks. Concurrency cancels
+  in-progress `pull_request` runs (`cancel-in-progress: true`), so pushing new
+  commits can briefly show the canceled `Validate Contributions` check on the
+  superseded commit in the PR UI until the latest run finishes. Private forks
+  should note that a full run consumes 7 `windows-latest` jobs (`fast-checks`
+  20m max plus 6 Pester shards 25m max) and 2 `ubuntu-latest` jobs (`changes`
+  and aggregator, 5m max each); targeted PRs consume 2-5 `windows-latest` jobs
+  plus 2 `ubuntu-latest` jobs.
 
 ## Submit a pull request
 

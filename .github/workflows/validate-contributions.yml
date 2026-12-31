@@ -1,0 +1,784 @@
+name: Validate Contributions
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-contributions-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SHARD_COUNT: '6'
+  AZURE_CORE_COLLECT_TELEMETRY: 'false'
+  POWERSHELL_UPDATECHECK: 'Off'
+  POWERSHELL_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      pester_mode: ${{ steps.filter.outputs.pester_mode }}
+      shard_count: ${{ steps.filter.outputs.shard_count }}
+      shard_matrix: ${{ steps.filter.outputs.shard_matrix }}
+      selected_tests: ${{ steps.filter.outputs.selected_tests }}
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify changed files
+        id: filter
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          function Write-PlanOutputs {
+            param(
+              [string]$Mode,
+              [int]$Count,
+              [int[]]$Matrix,
+              [string]$Selected,
+              [string]$Reason
+            )
+            $safeReason = ($Reason -replace '[\r\n]+', ' ').Trim()
+            $matrixJson = '[' + ($Matrix -join ',') + ']'
+            $outputLines = @(
+              "pester_mode=$Mode"
+              "shard_count=$Count"
+              "shard_matrix=$matrixJson"
+              "selected_tests=$Selected"
+            )
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, (($outputLines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
+            Write-Host "Plan: mode=$Mode shard_count=$Count matrix=$matrixJson reason=$safeReason"
+          }
+
+          $fullCount = [int]$env:SHARD_COUNT
+          $fullMatrix = @(1..$fullCount)
+          $maxTargetedSuites = 39
+          $maxTargetedShards = 4
+
+          if ($env:EVENT_NAME -ne 'pull_request') {
+            Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason "Event is '$($env:EVENT_NAME)'; running full suite."
+            return
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:BASE_SHA) -or [string]::IsNullOrWhiteSpace($env:HEAD_SHA)) {
+            Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason 'Missing pull_request base/head SHA; failing closed to full suite.'
+            return
+          }
+
+          $planFile = Join-Path $env:RUNNER_TEMP 'pester-plan.json'
+          try {
+            & "$env:GITHUB_WORKSPACE/tools/Invoke-ContributionValidation.ps1" `
+              -RepositoryRoot $env:GITHUB_WORKSPACE `
+              -PlanOnly `
+              -BaseRef $env:BASE_SHA `
+              -HeadRef $env:HEAD_SHA `
+              -PlanJsonPath $planFile
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $planFile -PathType Leaf)) {
+              Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason 'Planner exited non-zero; failing closed to full suite.'
+              return
+            }
+            $plan = Get-Content -LiteralPath $planFile -Raw -Encoding utf8 | ConvertFrom-Json
+            $planMode = [string]$plan.Mode
+            $planReason = [string]$plan.Reason
+            $selectedList = @($plan.SelectedTests | ForEach-Object { ([string]$_).Replace('\', '/').Trim() })
+            $targetCount = [int]$plan.ShardCount
+          }
+          catch {
+            Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason "Planner error ($($_.Exception.Message)); failing closed to full suite."
+            return
+          }
+
+          if ($planMode -ne 'targeted') {
+            Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason $planReason
+            return
+          }
+
+          if ($selectedList.Count -eq 0 -or $selectedList.Count -gt $maxTargetedSuites) {
+            Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason "Targeted list count ($($selectedList.Count)) outside 1..$maxTargetedSuites; failing closed to full suite."
+            return
+          }
+
+          $safePathRegex = '^tests/[A-Za-z0-9._-]+\.Tests\.ps1$'
+          foreach ($entry in $selectedList) {
+            if ($entry -cnotmatch $safePathRegex) {
+              Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason "Unexpected test path '$entry'; failing closed to full suite."
+              return
+            }
+          }
+
+          if ($targetCount -lt 1 -or $targetCount -gt $maxTargetedShards -or $targetCount -gt $fullCount) {
+            Write-PlanOutputs -Mode 'full' -Count $fullCount -Matrix $fullMatrix -Selected '' -Reason "Invalid shard count '$targetCount'; failing closed to full suite."
+            return
+          }
+          $targetMatrix = @(1..$targetCount)
+          Write-PlanOutputs -Mode 'targeted' -Count $targetCount -Matrix $targetMatrix -Selected ($selectedList -join ',') -Reason $planReason
+
+  fast-checks:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    needs: [changes]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve Bicep version and cache path
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          $versionPath = Join-Path $env:GITHUB_WORKSPACE 'tools\bicep-version.txt'
+          if (-not (Test-Path -LiteralPath $versionPath -PathType Leaf)) {
+            throw "Bicep version file not found: $versionPath"
+          }
+
+          $version = (Get-Content -LiteralPath $versionPath -Raw).Trim()
+          if ($version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') {
+            throw "Invalid Bicep version '$version' in $versionPath"
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+            throw 'LOCALAPPDATA environment variable is not set.'
+          }
+
+          $cacheDir = Join-Path (Join-Path $env:LOCALAPPDATA 'federalavd-bicep') $version
+          "BICEP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "BICEP_CACHE_DIR=$cacheDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Resolved Bicep version: $version (cache dir: $cacheDir)"
+
+      - name: Cache Bicep CLI
+        id: bicep-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.BICEP_CACHE_DIR }}
+          key: ${{ runner.os }}-${{ runner.arch }}-bicep-${{ env.BICEP_VERSION }}
+
+      - name: Download Bicep CLI on cache miss
+        env:
+          CACHE_HIT: ${{ steps.bicep-cache.outputs.cache-hit }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          if ($env:CACHE_HIT -eq 'true') {
+            Write-Host 'Bicep CLI cache hit; skipping download.'
+            return
+          }
+
+          $version = $env:BICEP_VERSION
+          if ($version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') {
+            throw "Invalid BICEP_VERSION: '$version'"
+          }
+
+          $cacheDir = $env:BICEP_CACHE_DIR
+          if (Test-Path -LiteralPath $cacheDir) {
+            Remove-Item -LiteralPath $cacheDir -Recurse -Force
+          }
+          $null = New-Item -ItemType Directory -Path $cacheDir -Force
+          $bicepExe = Join-Path $cacheDir 'bicep.exe'
+          $tempExe = Join-Path $cacheDir ("bicep.exe.tmp-{0}" -f ([guid]::NewGuid().ToString('N')))
+          $url = "https://github.com/Azure/bicep/releases/download/v$version/bicep-win-x64.exe"
+
+          $maxAttempts = 3
+          for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            try {
+              Write-Host "Downloading Bicep v$version (attempt $attempt/$maxAttempts)..."
+              Invoke-WebRequest -Uri $url -OutFile $tempExe -UseBasicParsing
+              Move-Item -LiteralPath $tempExe -Destination $bicepExe -Force
+              break
+            }
+            catch {
+              if (Test-Path -LiteralPath $tempExe) {
+                Remove-Item -LiteralPath $tempExe -Force -ErrorAction SilentlyContinue
+              }
+              if ($attempt -ge $maxAttempts) {
+                throw
+              }
+              $delaySeconds = [int]([Math]::Pow(2, $attempt) + (Get-Random -Minimum 1 -Maximum 5))
+              Write-Warning "Bicep download attempt $attempt failed: $($_.Exception.Message). Retrying in ${delaySeconds}s..."
+              Start-Sleep -Seconds $delaySeconds
+            }
+          }
+
+      - name: Verify Bicep CLI and configure PATH
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          $cacheDirItem = Get-Item -LiteralPath $env:BICEP_CACHE_DIR -Force
+          if (($cacheDirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Bicep cache directory must not be a reparse point: $($env:BICEP_CACHE_DIR)"
+          }
+          $cacheEntries = @(Get-ChildItem -LiteralPath $env:BICEP_CACHE_DIR -Force)
+          if ($cacheEntries.Count -ne 1 -or $cacheEntries[0].PSIsContainer -or [string]::Compare($cacheEntries[0].Name, 'bicep.exe', [System.StringComparison]::OrdinalIgnoreCase) -ne 0) {
+            $entryNames = ($cacheEntries | ForEach-Object { $_.Name }) -join ', '
+            throw "Bicep cache directory must contain only 'bicep.exe', found: [$entryNames]"
+          }
+
+          $bicepExe = Join-Path $env:BICEP_CACHE_DIR 'bicep.exe'
+          if (-not (Test-Path -LiteralPath $bicepExe -PathType Leaf)) {
+            throw "Expected Bicep binary not found: $bicepExe"
+          }
+
+          $item = Get-Item -LiteralPath $bicepExe -Force
+          if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Bicep binary must not be a reparse point: $bicepExe"
+          }
+
+          $sig = Get-AuthenticodeSignature -LiteralPath $bicepExe
+          if ($sig.Status -ne [System.Management.Automation.SignatureStatus]::Valid -or $null -eq $sig.SignerCertificate) {
+            throw "Bicep Authenticode signature is invalid (Status: $($sig.Status), Message: $($sig.StatusMessage))."
+          }
+
+          $cert = $sig.SignerCertificate
+          $subjectRdns = @($cert.SubjectName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          if (($subjectRdns -notcontains 'CN=Microsoft Corporation') -or ($subjectRdns -notcontains 'O=Microsoft Corporation')) {
+            throw "Unexpected Bicep certificate Subject: $($cert.Subject)"
+          }
+
+          $issuerRdns = @($cert.IssuerName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          $hasMicrosoftIssuerOrg = $issuerRdns -contains 'O=Microsoft Corporation'
+          $hasMicrosoftIssuerCn = @($issuerRdns | Where-Object { $_ -cmatch '^CN=Microsoft\s' }).Count -gt 0
+          if (-not ($hasMicrosoftIssuerOrg -and $hasMicrosoftIssuerCn)) {
+            throw "Unexpected Bicep certificate Issuer: $($cert.Issuer)"
+          }
+
+          $hasCodeSigningEku = $false
+          foreach ($ext in $cert.Extensions) {
+            if ($ext -is [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]) {
+              foreach ($oid in $ext.EnhancedKeyUsages) {
+                if ($oid.Value -eq '1.3.6.1.5.5.7.3.3') {
+                  $hasCodeSigningEku = $true
+                  break
+                }
+              }
+            }
+          }
+          if (-not $hasCodeSigningEku) {
+            throw 'Bicep certificate does not include Code Signing EKU (1.3.6.1.5.5.7.3.3).'
+          }
+
+          $chain = [System.Security.Cryptography.X509Certificates.X509Chain]::new()
+          try {
+            if (-not $chain.Build($cert)) {
+              $statuses = @($chain.ChainStatus | ForEach-Object { "$($_.Status): $($_.StatusInformation)" }) -join '; '
+              throw "Bicep certificate chain validation failed: $statuses"
+            }
+            $chainHasMicrosoftOrg = $false
+            foreach ($elem in $chain.ChainElements) {
+              $elemRdns = @($elem.Certificate.SubjectName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+              if ($elemRdns -contains 'O=Microsoft Corporation') {
+                $chainHasMicrosoftOrg = $true
+                break
+              }
+            }
+            if (-not $chainHasMicrosoftOrg) {
+              throw 'Bicep certificate chain does not contain an element with O=Microsoft Corporation.'
+            }
+          }
+          finally {
+            $chain.Dispose()
+          }
+
+          $env:BICEP_CACHE_DIR | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:PATH = "$($env:BICEP_CACHE_DIR);$($env:PATH)"
+
+          $resolvedBicep = (Get-Command bicep -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+          if ([string]::Compare($resolvedBicep, $bicepExe, [System.StringComparison]::OrdinalIgnoreCase) -ne 0) {
+            throw "Expected 'bicep' to resolve to '$bicepExe', but got '$resolvedBicep'."
+          }
+
+          & az config set bicep.use_binary_from_path=True bicep.check_version=False
+          if ($LASTEXITCODE -ne 0) {
+            throw "az config set failed with exit code $LASTEXITCODE"
+          }
+
+          $versionPattern = "(?<![\d.])$([regex]::Escape($env:BICEP_VERSION))(?![\d.])"
+          $bicepOut = (& bicep --version 2>&1) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $bicepOut -notmatch $versionPattern) {
+            throw "Unexpected 'bicep --version' output (exit $LASTEXITCODE): $bicepOut"
+          }
+
+          $azBicepOut = (& az bicep version 2>&1) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $azBicepOut -notmatch $versionPattern) {
+            throw "Unexpected 'az bicep version' output (exit $LASTEXITCODE): $azBicepOut"
+          }
+
+          Write-Host "Verified Bicep CLI: $bicepOut"
+          Write-Host "Verified az bicep: $azBicepOut"
+
+      - name: Verify Az PowerShell modules
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          foreach ($moduleName in @('Az.Accounts', 'Az.Resources', 'Az.Compute')) {
+            $mod = Get-Module -ListAvailable -Name $moduleName | Sort-Object -Property Version -Descending | Select-Object -First 1
+            if ($null -eq $mod) {
+              Write-Host "$moduleName not found on PSModulePath; installing from PSGallery..."
+              $maxAttempts = 3
+              for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                try {
+                  Install-Module -Name $moduleName -Scope CurrentUser -Force -AllowClobber -Repository PSGallery
+                  break
+                }
+                catch {
+                  if ($attempt -ge $maxAttempts) {
+                    throw
+                  }
+                  $delaySeconds = [int]([Math]::Pow(2, $attempt) + (Get-Random -Minimum 1 -Maximum 5))
+                  Write-Warning "Install-Module $moduleName attempt $attempt failed: $($_.Exception.Message). Retrying in ${delaySeconds}s..."
+                  Start-Sleep -Seconds $delaySeconds
+                }
+              }
+              $mod = Get-Module -ListAvailable -Name $moduleName | Sort-Object -Property Version -Descending | Select-Object -First 1
+              if ($null -eq $mod) {
+                throw "Failed to locate $moduleName after installation."
+              }
+            }
+            Write-Host ("{0}: {1}" -f $moduleName, $mod.Version)
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Install locked Markdownlint dependencies
+        run: npm ci --prefix tools/markdownlint --ignore-scripts
+
+      - name: Run fast contribution validation gates
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+          & "$env:GITHUB_WORKSPACE\tools\Invoke-ContributionValidation.ps1" `
+            -SkipPester `
+            -SummaryPath "$env:RUNNER_TEMP\validation-summary-fast-checks.md"
+
+      - name: Append validation summary
+        if: always()
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $summaryPath = "$env:RUNNER_TEMP\validation-summary-fast-checks.md"
+          if (Test-Path -LiteralPath $summaryPath -PathType Leaf) {
+            Get-Content -LiteralPath $summaryPath -Raw -Encoding utf8 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          }
+
+      - name: Upload fast-checks failure summary
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validation-fast-checks
+          path: ${{ runner.temp }}/validation-summary-fast-checks.md
+          retention-days: 5
+          if-no-files-found: ignore
+
+  pester:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    needs: [changes]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.changes.outputs.shard_matrix) }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve Bicep version and cache path
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          $versionPath = Join-Path $env:GITHUB_WORKSPACE 'tools\bicep-version.txt'
+          if (-not (Test-Path -LiteralPath $versionPath -PathType Leaf)) {
+            throw "Bicep version file not found: $versionPath"
+          }
+
+          $version = (Get-Content -LiteralPath $versionPath -Raw).Trim()
+          if ($version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') {
+            throw "Invalid Bicep version '$version' in $versionPath"
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+            throw 'LOCALAPPDATA environment variable is not set.'
+          }
+
+          $cacheDir = Join-Path (Join-Path $env:LOCALAPPDATA 'federalavd-bicep') $version
+          "BICEP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "BICEP_CACHE_DIR=$cacheDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Resolved Bicep version: $version (cache dir: $cacheDir)"
+
+      - name: Restore Bicep CLI cache
+        id: bicep-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.BICEP_CACHE_DIR }}
+          key: ${{ runner.os }}-${{ runner.arch }}-bicep-${{ env.BICEP_VERSION }}
+
+      - name: Download Bicep CLI on cache miss
+        env:
+          CACHE_HIT: ${{ steps.bicep-cache.outputs.cache-hit }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          if ($env:CACHE_HIT -eq 'true') {
+            Write-Host 'Bicep CLI cache hit; skipping download.'
+            return
+          }
+
+          $version = $env:BICEP_VERSION
+          if ($version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') {
+            throw "Invalid BICEP_VERSION: '$version'"
+          }
+
+          $cacheDir = $env:BICEP_CACHE_DIR
+          if (Test-Path -LiteralPath $cacheDir) {
+            Remove-Item -LiteralPath $cacheDir -Recurse -Force
+          }
+          $null = New-Item -ItemType Directory -Path $cacheDir -Force
+          $bicepExe = Join-Path $cacheDir 'bicep.exe'
+          $tempExe = Join-Path $cacheDir ("bicep.exe.tmp-{0}" -f ([guid]::NewGuid().ToString('N')))
+          $url = "https://github.com/Azure/bicep/releases/download/v$version/bicep-win-x64.exe"
+
+          $maxAttempts = 3
+          for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            try {
+              Write-Host "Downloading Bicep v$version (attempt $attempt/$maxAttempts)..."
+              Invoke-WebRequest -Uri $url -OutFile $tempExe -UseBasicParsing
+              Move-Item -LiteralPath $tempExe -Destination $bicepExe -Force
+              break
+            }
+            catch {
+              if (Test-Path -LiteralPath $tempExe) {
+                Remove-Item -LiteralPath $tempExe -Force -ErrorAction SilentlyContinue
+              }
+              if ($attempt -ge $maxAttempts) {
+                throw
+              }
+              $delaySeconds = [int]([Math]::Pow(2, $attempt) + (Get-Random -Minimum 1 -Maximum 5))
+              Write-Warning "Bicep download attempt $attempt failed: $($_.Exception.Message). Retrying in ${delaySeconds}s..."
+              Start-Sleep -Seconds $delaySeconds
+            }
+          }
+
+      - name: Verify Bicep CLI and configure PATH
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          $cacheDirItem = Get-Item -LiteralPath $env:BICEP_CACHE_DIR -Force
+          if (($cacheDirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Bicep cache directory must not be a reparse point: $($env:BICEP_CACHE_DIR)"
+          }
+          $cacheEntries = @(Get-ChildItem -LiteralPath $env:BICEP_CACHE_DIR -Force)
+          if ($cacheEntries.Count -ne 1 -or $cacheEntries[0].PSIsContainer -or [string]::Compare($cacheEntries[0].Name, 'bicep.exe', [System.StringComparison]::OrdinalIgnoreCase) -ne 0) {
+            $entryNames = ($cacheEntries | ForEach-Object { $_.Name }) -join ', '
+            throw "Bicep cache directory must contain only 'bicep.exe', found: [$entryNames]"
+          }
+
+          $bicepExe = Join-Path $env:BICEP_CACHE_DIR 'bicep.exe'
+          if (-not (Test-Path -LiteralPath $bicepExe -PathType Leaf)) {
+            throw "Expected Bicep binary not found: $bicepExe"
+          }
+
+          $item = Get-Item -LiteralPath $bicepExe -Force
+          if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Bicep binary must not be a reparse point: $bicepExe"
+          }
+
+          $sig = Get-AuthenticodeSignature -LiteralPath $bicepExe
+          if ($sig.Status -ne [System.Management.Automation.SignatureStatus]::Valid -or $null -eq $sig.SignerCertificate) {
+            throw "Bicep Authenticode signature is invalid (Status: $($sig.Status), Message: $($sig.StatusMessage))."
+          }
+
+          $cert = $sig.SignerCertificate
+          $subjectRdns = @($cert.SubjectName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          if (($subjectRdns -notcontains 'CN=Microsoft Corporation') -or ($subjectRdns -notcontains 'O=Microsoft Corporation')) {
+            throw "Unexpected Bicep certificate Subject: $($cert.Subject)"
+          }
+
+          $issuerRdns = @($cert.IssuerName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          $hasMicrosoftIssuerOrg = $issuerRdns -contains 'O=Microsoft Corporation'
+          $hasMicrosoftIssuerCn = @($issuerRdns | Where-Object { $_ -cmatch '^CN=Microsoft\s' }).Count -gt 0
+          if (-not ($hasMicrosoftIssuerOrg -and $hasMicrosoftIssuerCn)) {
+            throw "Unexpected Bicep certificate Issuer: $($cert.Issuer)"
+          }
+
+          $hasCodeSigningEku = $false
+          foreach ($ext in $cert.Extensions) {
+            if ($ext -is [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]) {
+              foreach ($oid in $ext.EnhancedKeyUsages) {
+                if ($oid.Value -eq '1.3.6.1.5.5.7.3.3') {
+                  $hasCodeSigningEku = $true
+                  break
+                }
+              }
+            }
+          }
+          if (-not $hasCodeSigningEku) {
+            throw 'Bicep certificate does not include Code Signing EKU (1.3.6.1.5.5.7.3.3).'
+          }
+
+          $chain = [System.Security.Cryptography.X509Certificates.X509Chain]::new()
+          try {
+            if (-not $chain.Build($cert)) {
+              $statuses = @($chain.ChainStatus | ForEach-Object { "$($_.Status): $($_.StatusInformation)" }) -join '; '
+              throw "Bicep certificate chain validation failed: $statuses"
+            }
+            $chainHasMicrosoftOrg = $false
+            foreach ($elem in $chain.ChainElements) {
+              $elemRdns = @($elem.Certificate.SubjectName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+              if ($elemRdns -contains 'O=Microsoft Corporation') {
+                $chainHasMicrosoftOrg = $true
+                break
+              }
+            }
+            if (-not $chainHasMicrosoftOrg) {
+              throw 'Bicep certificate chain does not contain an element with O=Microsoft Corporation.'
+            }
+          }
+          finally {
+            $chain.Dispose()
+          }
+
+          $env:BICEP_CACHE_DIR | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:PATH = "$($env:BICEP_CACHE_DIR);$($env:PATH)"
+
+          $resolvedBicep = (Get-Command bicep -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+          if ([string]::Compare($resolvedBicep, $bicepExe, [System.StringComparison]::OrdinalIgnoreCase) -ne 0) {
+            throw "Expected 'bicep' to resolve to '$bicepExe', but got '$resolvedBicep'."
+          }
+
+          & az config set bicep.use_binary_from_path=True bicep.check_version=False
+          if ($LASTEXITCODE -ne 0) {
+            throw "az config set failed with exit code $LASTEXITCODE"
+          }
+
+          $versionPattern = "(?<![\d.])$([regex]::Escape($env:BICEP_VERSION))(?![\d.])"
+          $bicepOut = (& bicep --version 2>&1) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $bicepOut -notmatch $versionPattern) {
+            throw "Unexpected 'bicep --version' output (exit $LASTEXITCODE): $bicepOut"
+          }
+
+          $azBicepOut = (& az bicep version 2>&1) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $azBicepOut -notmatch $versionPattern) {
+            throw "Unexpected 'az bicep version' output (exit $LASTEXITCODE): $azBicepOut"
+          }
+
+          Write-Host "Verified Bicep CLI: $bicepOut"
+          Write-Host "Verified az bicep: $azBicepOut"
+
+      - name: Ensure Pester 5.7.1 is available
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          $pester = Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -eq [version]'5.7.1' } | Select-Object -First 1
+          if ($null -eq $pester) {
+            Write-Host 'Pester 5.7.1 not found on PSModulePath; installing from PSGallery...'
+            $maxAttempts = 3
+            for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+              try {
+                Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -AllowClobber -Repository PSGallery
+                break
+              }
+              catch {
+                if ($attempt -ge $maxAttempts) {
+                  throw
+                }
+                $delaySeconds = [int]([Math]::Pow(2, $attempt) + (Get-Random -Minimum 1 -Maximum 5))
+                Write-Warning "Install-Module Pester 5.7.1 attempt $attempt failed: $($_.Exception.Message). Retrying in ${delaySeconds}s..."
+                Start-Sleep -Seconds $delaySeconds
+              }
+            }
+            $pester = Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -eq [version]'5.7.1' } | Select-Object -First 1
+            if ($null -eq $pester) {
+              throw 'Failed to locate Pester 5.7.1 after installation.'
+            }
+          }
+          Write-Host ("Pester: {0} ({1})" -f $pester.Version, $pester.ModuleBase)
+
+      - name: Verify Az PowerShell modules
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          foreach ($moduleName in @('Az.Accounts', 'Az.Resources', 'Az.Compute')) {
+            $mod = Get-Module -ListAvailable -Name $moduleName | Sort-Object -Property Version -Descending | Select-Object -First 1
+            if ($null -eq $mod) {
+              Write-Host "$moduleName not found on PSModulePath; installing from PSGallery..."
+              $maxAttempts = 3
+              for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                try {
+                  Install-Module -Name $moduleName -Scope CurrentUser -Force -AllowClobber -Repository PSGallery
+                  break
+                }
+                catch {
+                  if ($attempt -ge $maxAttempts) {
+                    throw
+                  }
+                  $delaySeconds = [int]([Math]::Pow(2, $attempt) + (Get-Random -Minimum 1 -Maximum 5))
+                  Write-Warning "Install-Module $moduleName attempt $attempt failed: $($_.Exception.Message). Retrying in ${delaySeconds}s..."
+                  Start-Sleep -Seconds $delaySeconds
+                }
+              }
+              $mod = Get-Module -ListAvailable -Name $moduleName | Sort-Object -Property Version -Descending | Select-Object -First 1
+              if ($null -eq $mod) {
+                throw "Failed to locate $moduleName after installation."
+              }
+            }
+            Write-Host ("{0}: {1}" -f $moduleName, $mod.Version)
+          }
+
+      - name: Run Pester validation shard
+        env:
+          PESTER_MODE: ${{ needs.changes.outputs.pester_mode }}
+          SHARD_COUNT: ${{ needs.changes.outputs.shard_count }}
+          SELECTED_TESTS: ${{ needs.changes.outputs.selected_tests }}
+          SHARD_INDEX: ${{ matrix.shard }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          # Use a short user-owned temp directory with a protected DACL so Windows
+          # PowerShell 5.1 subprocesses avoid MAX_PATH and NTFS ACL tests stay clean.
+          $savedTemp = $env:TEMP
+          $savedTmp = $env:TMP
+          $shortTemp = Join-Path $env:RUNNER_TEMP 't'
+          $null = New-Item -ItemType Directory -Force -Path $shortTemp
+          $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          & icacls $shortTemp /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*${userSid}:(OI)(CI)F" | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to configure protected DACL on '$shortTemp'."
+          }
+          $env:TEMP = $shortTemp
+          $env:TMP = $shortTemp
+          try {
+            $invokeArgs = @{
+              SkipSyntaxAndAscii = $true
+              SkipBicepBuild = $true
+              SkipTemplateSpecs = $true
+              SkipMarkdownLinks = $true
+              ShardIndex = [int]$env:SHARD_INDEX
+              ShardCount = [int]$env:SHARD_COUNT
+              TestResultsPath = (Join-Path $env:RUNNER_TEMP "pester-results-shard-$($env:SHARD_INDEX).xml")
+              SummaryPath = (Join-Path $env:RUNNER_TEMP "validation-summary-shard-$($env:SHARD_INDEX).md")
+            }
+
+            if ($env:PESTER_MODE -eq 'targeted') {
+              $safePathRegex = '^tests/[A-Za-z0-9._-]+\.Tests\.ps1$'
+              $selectedPaths = @($env:SELECTED_TESTS -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+              if ($selectedPaths.Count -eq 0) {
+                throw 'Targeted mode selected zero test files.'
+              }
+              foreach ($entry in $selectedPaths) {
+                if ($entry -cnotmatch $safePathRegex) {
+                  throw "Rejected unsafe test path in SELECTED_TESTS: '$entry'"
+                }
+              }
+              $invokeArgs['PesterPath'] = $selectedPaths
+              Write-Host "Running targeted shard $($env:SHARD_INDEX)/$($env:SHARD_COUNT) across $($selectedPaths.Count) suite(s)."
+            }
+            else {
+              Write-Host "Running full shard $($env:SHARD_INDEX)/$($env:SHARD_COUNT)."
+            }
+
+            & "$env:GITHUB_WORKSPACE\tools\Invoke-ContributionValidation.ps1" @invokeArgs
+          }
+          finally {
+            $env:TEMP = $savedTemp
+            $env:TMP = $savedTmp
+          }
+
+      - name: Append shard validation summary
+        if: always()
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $summaryPath = "$env:RUNNER_TEMP\validation-summary-shard-$($env:SHARD_INDEX).md"
+          if (Test-Path -LiteralPath $summaryPath -PathType Leaf) {
+            Get-Content -LiteralPath $summaryPath -Raw -Encoding utf8 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          }
+
+      - name: Upload shard failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validation-shard-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/pester-results-shard-${{ matrix.shard }}.xml
+            ${{ runner.temp }}/validation-summary-shard-${{ matrix.shard }}.md
+          retention-days: 5
+          if-no-files-found: ignore
+
+  validate-contributions:
+    name: Validate Contributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [changes, fast-checks, pester]
+    if: always()
+    permissions: {}
+    steps:
+      - name: Evaluate contribution validation results
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          PESTER_MODE: ${{ needs.changes.outputs.pester_mode }}
+          SHARD_COUNT: ${{ needs.changes.outputs.shard_count }}
+          FAST_CHECKS_RESULT: ${{ needs.fast-checks.result }}
+          PESTER_RESULT: ${{ needs.pester.result }}
+        run: |
+          set -euo pipefail
+          echo "changes.result=${CHANGES_RESULT}"
+          echo "changes.outputs.pester_mode=${PESTER_MODE}"
+          echo "changes.outputs.shard_count=${SHARD_COUNT}"
+          echo "fast-checks.result=${FAST_CHECKS_RESULT}"
+          echo "pester.result=${PESTER_RESULT}"
+
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "::error::changes job did not succeed (result=${CHANGES_RESULT})."
+            exit 1
+          fi
+          if [[ "$FAST_CHECKS_RESULT" != "success" ]]; then
+            echo "::error::fast-checks job did not succeed (result=${FAST_CHECKS_RESULT})."
+            exit 1
+          fi
+          if [[ "$PESTER_RESULT" != "success" ]]; then
+            echo "::error::pester job did not succeed (pester_mode=${PESTER_MODE}, shard_count=${SHARD_COUNT}, result=${PESTER_RESULT})."
+            exit 1
+          fi
+
+          echo "All required validation gates passed (mode=${PESTER_MODE}, shards=${SHARD_COUNT})."
