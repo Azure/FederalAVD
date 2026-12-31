@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "10060387705290669144"
+      "templateHash": "3379188255604449853"
     }
   },
   "definitions": {
@@ -27899,13 +27899,6 @@
     "fslogixRemoteOfficeStorageAccountResourceIds": {
       "type": "array",
       "value": "[variables('effectiveFslogixExistingRemoteOfficeStorageAccountResourceIds')]"
-    },
-    "hostResouceGroupId": {
-      "type": "string",
-      "metadata": {
-        "description": "Deprecated: misspelled. Use hostResourceGroupId."
-      },
-      "value": "[subscriptionResourceId('Microsoft.Resources/resourceGroups', variables('effectiveHostsResourceGroup'))]"
     },
     "hostResourceGroupId": {
       "type": "string",

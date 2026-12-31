@@ -143,6 +143,16 @@ Describe 'AVD workspace ownership contract' {
         $automatedControlPlane = Get-Content -LiteralPath $automatedControlPlanePath -Raw
     }
 
+    It 'exports only the correctly spelled host resource group output' {
+        $standardBicep | Should -Match '(?m)^output hostResourceGroupId string ='
+        $standardBicep | Should -Not -Match '(?m)^output hostResouceGroupId\b'
+        $standardTemplate.outputs.PSObject.Properties.Name | Should -Contain 'hostResourceGroupId'
+        $standardTemplate.outputs.PSObject.Properties.Name | Should -Not -Contain 'hostResouceGroupId'
+        $hostPoolReadme = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\hostpools\README.md') -Raw
+        $hostPoolReadme | Should -Match '\| `hostResourceGroupId` \|'
+        $hostPoolReadme | Should -Not -Match 'hostResouceGroupId'
+    }
+
     It 'keeps host-pool-specific workspace naming exclusive to the dedicated PoC' {
         $namingModule | Should -Match "resourceName\(convention, 'hostWorkspace', abbreviation, identifier,"
         $namingModule | Should -Match 'resourceGroupControlPlane: hostPoolControlPlaneGroup\(convention, identifier, context, abbreviation\)'

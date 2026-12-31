@@ -748,7 +748,6 @@ There is no separate GPU driver input; the driver is selected from the VM size.
 | `fslogixRemoteProfileStorageAccountResourceIds` | `array` | Existing remote Profile storage account resource IDs. |
 | `fslogixRemoteOfficeStorageAccountResourceIds` | `array` | Existing remote Office storage account resource IDs. |
 | `hostResourceGroupId` | `string` | Session host resource group ID. |
-| `hostResouceGroupId` | `string` | Deprecated misspelling of `hostResourceGroupId`. |
 | `virtualMachineNames` | `array` | Session host VM names. |
 | `workspaceFeedPrivateEndpointResourceId` | `string` | Managed workspace feed private endpoint resource ID, when applicable. |
 | `globalFeedWorkspaceResourceId` | `string` | Managed or existing global feed workspace resource ID. |
