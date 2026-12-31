@@ -274,7 +274,8 @@
                   "name": "rdpProperties",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Custom RDP properties",
-                  "toolTip": "Specify the configuration for the RDP properties on the AVD host pool.",
+                  "defaultValue": "[if(equals(steps('hosts').identity.machineIdentity, 'EntraID'), 'enablerdsaadauth:i:1;', '')]",
+                  "toolTip": "Enter semicolon-separated properties on one line. For Entra-joined hosts, enablerdsaadauth:i:1 enables single sign-on after tenant setup; enablerdsaadauth:i:0 turns it off. Users must refresh their client resources after changes. Supported RDP properties: https://learn.microsoft.com/azure/virtual-desktop/rdp-properties",
                   "constraints": {
                     "required": false
                   }
