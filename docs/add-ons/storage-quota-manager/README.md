@@ -3,18 +3,26 @@
 
 # Storage Quota Manager
 
+## When to use it
+
+- Keep FSLogix Profile and Office shares from filling up without manual quota changes, and reclaim unused provisioned capacity on a schedule.
+- Manage 1–20 storage resource groups with one quota policy.
+- Do not use it when you need per-share exclusions, per-role thresholds, or automatic IOPS or bandwidth scaling. See [limitations](plan.md#limitations).
+
+## How it works
+
+1. A timer starts the function every 15 minutes by default, using UTC.
+2. The function uses its managed identity and Azure Resource Manager to list supported SMB shares in each target resource group.
+3. It grows or shrinks each share's quota according to the [thresholds](operate.md#how-quota-changes-are-decided), service limits, and cooldowns.
+4. With monitoring and detailed logging enabled, it logs snapshots and confirmed changes to Application Insights for the [workbook](monitor.md).
+
 ## Overview
 
 The FSLogix Storage Quota Manager is a timer-triggered PowerShell Function App that monitors supported Azure Files SMB shares in an explicit array of storage resource groups and automatically increases or decreases capacity quotas. It supports provisioned v1 SSD, provisioned v2 HDD/SSD, and legacy StorageV2 pay-as-you-go accounts. Use it to manage share capacity across 1–20 resource groups with one scaling policy. See [quota decisions](operate.md#how-quota-changes-are-decided).
 
 ## Features
 
-Account discovery is resource-group-wide, not restricted to a legacy FSLogix prefix.
-Separate Profile (`fslpc`) and Office (`fsloc`) accounts in all selected resource groups are both
-discovered, and each share is evaluated against its own usage and current quota. The function
-uses one configured scaling policy for every target group, not independent per-role
-thresholds. Initial Office tier and quota overrides do not create a separate scaling policy.
-Quota management does not enroll shares in backup; Office backup exclusion remains unchanged.
+Session Host Replacer (SHR) shares the infrastructure framework.
 
 - **Automated Quota Management**: Discovers supported accounts across every target storage resource group and adjusts SMB share capacity; unsupported kinds, SKUs, and protocols are explicitly logged and skipped
 - **Smart Tiered Scaling**:
@@ -47,6 +55,15 @@ Quota management does not enroll shares in backup; Office backup exclusion remai
 | **Optional CMK / Private Endpoints / Monitoring** | Same shared modules and sequencing as SHR |
 | **Custom Role (Default)** | Four explicit storage management actions, available only on the target RGs |
 | **Role Assignments** | Selected role assigned to the app identity separately on each target storage RG |
+
+## Design notes
+
+Account discovery is resource-group-wide, not restricted to a legacy FSLogix prefix.
+Separate Profile (`fslpc`) and Office (`fsloc`) accounts in all selected resource groups are both
+discovered, and each share is evaluated against its own usage and current quota. The function
+uses one configured scaling policy for every target group, not independent per-role
+thresholds. Initial Office tier and quota overrides do not create a separate scaling policy.
+Quota management does not enroll shares in backup; Office backup exclusion remains unchanged.
 
 The entry template composes SHR's shared naming, networking, CMK, hosting-plan, Function App,
 RBAC, and native function-code modules. It does not duplicate infrastructure orchestration.

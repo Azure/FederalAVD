@@ -3,8 +3,6 @@
 
 # Troubleshoot Storage Quota Manager
 
-## Troubleshooting
-
 ### Function not executing
 
 - Verify the Function App is running and `storage-quota-manager` exists with a timer trigger.
