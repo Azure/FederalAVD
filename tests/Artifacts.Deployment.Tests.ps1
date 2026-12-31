@@ -1475,6 +1475,27 @@ Describe 'Customization PowerShell argument parsing' {
                 [bool]$AllowLocalUserRemoteInteractiveLogon
             } @parameterSplat) | Should -Be $true
     }
+
+    It 'preserves commas inside quoted string-array items' {
+        $argumentString = '-Rules @(''{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example, Inc."}}}'',''{"pattern":"https://portal.example.gov","filter":{}}'') -Folders @(''one,two'',''three'')'
+        $parameters = ConvertTo-ParametersSplat -ArgumentString $argumentString
+        $parameters.Rules.Count | Should -Be 2
+        ($parameters.Rules[0] | ConvertFrom-Json).filter.ISSUER.CN | Should -Be 'Example, Inc.'
+        ($parameters.Rules[1] | ConvertFrom-Json).pattern | Should -Be 'https://portal.example.gov'
+        $parameters.Folders.Count | Should -Be 2
+        $parameters.Folders[0] | Should -Be 'one,two'
+        $parameters.Folders[1] | Should -Be 'three'
+    }
+
+    It 'preserves doubled single quotes inside quoted array items' {
+        $parameters = ConvertTo-ParametersSplat -ArgumentString '-Names @(''O''''Brien, Inc.'',''Second'')'
+        $parameters.Names.Count | Should -Be 2
+        $parameters.Names[0] | Should -Be "O'Brien, Inc."
+    }
+
+    It 'rejects unterminated quoted array items' {
+        { ConvertTo-ParametersSplat -ArgumentString "-Names @('unclosed)" } | Should -Throw '*unterminated quote*'
+    }
 }
 
 Describe 'Customization success exit codes' {

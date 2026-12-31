@@ -93,12 +93,11 @@ validate browser URL-pattern syntax or the filter schema. Use the vendor format 
 certificate request. Use narrowly scoped patterns and issuer/subject filters; automatic
 selection can disclose a client certificate to a matching site.
 
-For an Image Build customization, pass a **single JSON array of rule objects** rather than
-the PowerShell `@(...)` form. The customization argument parser splits PowerShell arrays on
-commas, including commas inside JSON. In the Portal's **Arguments** field enter:
+For an Image Build customization, use the same `@(...)` string-array syntax as other list
+parameters. In the Portal's **Arguments** field enter:
 
 ```text
--AutoSelectCertificateForUrls '[{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}},{"pattern":"https://portal.example.gov","filter":{}}]'
+-AutoSelectCertificateForUrls @('{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}}','{"pattern":"https://portal.example.gov","filter":{}}')
 ```
 
 In an Image Build ARM parameter file, escape the inner JSON quotes:
@@ -108,14 +107,14 @@ In an Image Build ARM parameter file, escape the inner JSON quotes:
   "value": [{
     "name": "Configure-ChromePolicy",
     "blobNameOrUri": "Configure-ChromePolicy.zip",
-    "arguments": "-AutoSelectCertificateForUrls '[{\"pattern\":\"https://app.example.gov\",\"filter\":{\"ISSUER\":{\"CN\":\"Example Issuing CA\"}}},{\"pattern\":\"https://portal.example.gov\",\"filter\":{}}]'"
+    "arguments": "-AutoSelectCertificateForUrls @('{\"pattern\":\"https://app.example.gov\",\"filter\":{\"ISSUER\":{\"CN\":\"Example Issuing CA\"}}}','{\"pattern\":\"https://portal.example.gov\",\"filter\":{}}')"
   }]
 }
 ```
 
-The JSON-array form must contain at least one rule; the script converts each object into
-the browser's individual JSON-string list entries. The empty filter in the second example
-is intentionally broad and should be replaced with a suitable filter for production.
+Each item is an individual JSON-string rule, as required by the browser. The empty filter
+in the second example is intentionally broad and should be replaced with a suitable filter
+for production.
 
 The bundled `chrome.admx`/English ADML defines this policy for Computer and User under
 Content settings; this artifact writes mandatory Computer policy as numbered `REG_SZ`

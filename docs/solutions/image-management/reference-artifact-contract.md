@@ -19,7 +19,7 @@ Arguments for ZIP and PS1 artifacts are parsed as PowerShell named parameters. E
 | Switch | `[switch]$SkipShortcuts` | `-SkipShortcuts` (no value means `$true`) |
 | String array | `[string[]]$Domains` | `-Domains @('a.com', 'b.com')` |
 
-Use single-quoted `@()` values in JSON argument strings. Spaces after commas are fine, and items containing spaces must be quoted. Comma-separated quoted values also work, but JSON requires escaping their double quotes. The runner converts the arguments string to a named-parameter hashtable and splats it to the entry script.
+Use single-quoted `@()` values in JSON argument strings. Spaces after commas are fine, and items containing spaces or commas must be quoted. Comma-separated quoted values also work, but JSON requires escaping their double quotes. The runner converts the arguments string to a named-parameter hashtable and splats it to the entry script.
 
 ```json
 {

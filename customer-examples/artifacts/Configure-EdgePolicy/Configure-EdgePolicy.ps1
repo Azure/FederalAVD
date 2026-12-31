@@ -37,7 +37,6 @@
     each with a content-setting URL pattern and filter object, for example
     '{"pattern":"https://app.example.com","filter":{"ISSUER":{"CN":"Example CA"}}}'.
     A nonempty array replaces the numbered REG_SZ list; omitted, $null or @() preserves it.
-    For Image Build arguments, also accepts one JSON array of rule objects as a string.
     An empty filter adds no certificate restriction beyond the server's request. Review
     patterns and filters carefully. Use ResetPolicy AutoSelectCertificateForUrls to remove it.
 .PARAMETER SSLErrorOverrideAllowed
@@ -207,22 +206,6 @@ if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0 -and $SSLErrorOverrideAllowed
     throw 'SSLErrorOverrideAllowed must be explicitly set to Blocked when SSLErrorOverrideAllowedForOrigins is supplied.'
 }
 
-if ($null -ne $AutoSelectCertificateForUrls -and $AutoSelectCertificateForUrls.Count -eq 1 -and
-    -not [string]::IsNullOrWhiteSpace($AutoSelectCertificateForUrls[0]) -and
-    $AutoSelectCertificateForUrls[0].TrimStart().StartsWith('[')) {
-    $jsonRules = @(foreach ($item in (ConvertFrom-Json -InputObject $AutoSelectCertificateForUrls[0] -ErrorAction Stop)) { $item })
-    if ($jsonRules.Count -eq 0) {
-        throw 'AutoSelectCertificateForUrls JSON array must contain at least one rule; use ResetPolicy to remove the list.'
-    }
-    $AutoSelectCertificateForUrls = @(
-        foreach ($jsonRule in $jsonRules) {
-            if ($jsonRule -isnot [pscustomobject]) {
-                throw 'Each AutoSelectCertificateForUrls array entry must be a JSON object.'
-            }
-            ConvertTo-Json -InputObject $jsonRule -Depth 100 -Compress
-        }
-    )
-}
 foreach ($rule in $AutoSelectCertificateForUrls) {
     if ([string]::IsNullOrWhiteSpace($rule) -or -not $rule.TrimStart().StartsWith('{')) {
         throw 'Each AutoSelectCertificateForUrls entry must be a JSON object with a nonempty pattern string and a filter object.'

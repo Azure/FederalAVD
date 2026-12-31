@@ -376,8 +376,40 @@ function ConvertTo-ParametersSplat {
         elseif ($value -match '^@\((.+)\)$') {
           # @('val1', 'val2') or @("val1", "val2") array literal.
           # Split-ArgumentString keeps the whole @(...) as one token via paren-depth tracking.
-          $parameters[$paramName] = [string[]]($matches[1] -split ',' |
-            ForEach-Object { $_.Trim().Trim("'").Trim('"') } |
+          $arrayText = $matches[1]
+          $items = [System.Collections.Generic.List[string]]::new()
+          $itemStart = 0
+          $arrayQuote = $null
+          for ($position = 0; $position -lt $arrayText.Length; $position++) {
+            $character = $arrayText[$position]
+            if ($null -ne $arrayQuote) {
+              if ($character -eq $arrayQuote) {
+                if ($arrayQuote -eq "'" -and $position + 1 -lt $arrayText.Length -and $arrayText[$position + 1] -eq "'") {
+                  $position++
+                }
+                elseif ($arrayQuote -ne '"' -or $position -eq 0 -or $arrayText[$position - 1] -ne '`') {
+                  $arrayQuote = $null
+                }
+              }
+            }
+            elseif ($character -eq "'" -or $character -eq '"') {
+              $arrayQuote = $character
+            }
+            elseif ($character -eq ',') {
+              $items.Add($arrayText.Substring($itemStart, $position - $itemStart))
+              $itemStart = $position + 1
+            }
+          }
+          if ($null -ne $arrayQuote) { throw 'Array arguments contain an unterminated quote.' }
+          $items.Add($arrayText.Substring($itemStart))
+          $parameters[$paramName] = [string[]]($items |
+            ForEach-Object {
+              $item = $_.Trim()
+              if ($item.Length -ge 2 -and $item[0] -eq "'" -and $item[$item.Length - 1] -eq "'") {
+                $item.Substring(1, $item.Length - 2).Replace("''", "'")
+              }
+              else { $item.Trim("'").Trim('"') }
+            } |
             Where-Object { $_ -ne '' })
         }
         elseif ($value.EndsWith(',')) {
