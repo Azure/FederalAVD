@@ -51,7 +51,7 @@ param deploymentUserAssignedIdentityName string = ''
 @description('Optional. Create and clean up the deployment VM within this add-on. Disable when a parent deployment supplies an existing VM and identity.')
 param manageDeploymentVirtualMachine bool = true
 
-@description('Optional. Client ID of an externally managed deployment identity. Required when manageDeploymentVirtualMachine is false.')
+@description('Optional. Client ID of an externally managed deployment identity. Required when a deployment helper is needed and manageDeploymentVirtualMachine is false.')
 param existingDeploymentUserAssignedIdentityClientId string = ''
 
 @description('Required. Identity and storage authentication model.')
@@ -75,11 +75,11 @@ param virtualMachineAdminUserName string = take(replace(newGuid(), '-', ''), 20)
 @description('Local administrator password for the temporary VM. A new value is generated when omitted; the credentials Key Vault takes precedence.')
 param virtualMachineAdminPassword string = 'Aa1!${newGuid()}'
 
-@description('Optional. Domain account UPN. Required for AD DS and Azure NetApp Files, and for Entra Kerberos Hybrid only when AD group names must be resolved for NTFS permissions or sharding.')
+@description('Optional. Domain account UPN used for AD DS, Entra Domain Services, or Azure NetApp Files; not passed for Entra Kerberos or Entra ID.')
 @secure()
 param domainJoinUserPrincipalName string = ''
 
-@description('Optional. Domain join account password.')
+@description('Optional. Domain account password used for AD DS, Entra Domain Services, or Azure NetApp Files; not passed for Entra Kerberos or Entra ID.')
 @secure()
 param domainJoinUserPassword string = ''
 
@@ -151,7 +151,7 @@ param fslogixOfficeStorageRedundancy string = 'Inherit'
 
 @minValue(0)
 @maxValue(262144)
-@description('Optional. Office Azure Files share quota in GB; 0 inherits shareSizeInGB. Ignored for Azure NetApp Files.')
+@description('Optional. Office Azure Files share quota in GB; 0 inherits fslogixProfileShareSizeInGB. Ignored for Azure NetApp Files.')
 param fslogixOfficeShareSizeInGB int = 0
 
 @description('Optional. FSLogix container layout.')
@@ -204,10 +204,10 @@ param parentResourceId string = ''
 @description('Optional. Resource ID of the Azure Files private DNS zone.')
 param filePrivateDnsZoneResourceId string = ''
 
-@description('Required when privateEndpoint is true. Naming convention for private endpoints. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
+@description('Optional. Naming convention for private endpoints; empty uses the generated convention. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
 param privateEndpointNameConvention string = ''
 
-@description('Required when privateEndpoint is true. Naming convention for private endpoint NICs. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
+@description('Optional. Naming convention for private endpoint NICs; empty uses the generated convention. Supports RESOURCE, SUBRESOURCE, and VNETID tokens.')
 param privateEndpointNicNameConvention string = ''
 
 @description('Optional. Allowed subnet IDs for new Azure Files accounts with existing Storage service endpoints. Does not modify existing storage or subnets.')
@@ -268,16 +268,16 @@ param backupPublicNetworkAccess 'Enabled' | 'Disabled' = backupConnectivity == '
 @description('Optional. Integrate Backup endpoint DNS zones. False requires externally managed DNS; endpoints are still created.')
 param backupPrivateDnsZoneIntegration bool = true
 
-@description('Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region.')
+@description('Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required when deploying a new vault with backupPrivateEndpoint enabled.')
 param backupPrivateEndpointSubnetResourceId string = ''
 
-@description('Conditional. Existing Azure Backup private DNS zone ID for a new private Recovery Services vault.')
+@description('Conditional. Existing Azure Backup private DNS zone ID. Required for a new private vault endpoint when Backup DNS integration is enabled.')
 param backupPrivateDnsZoneResourceId string = ''
 
-@description('Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration.')
+@description('Conditional. Existing Blob private DNS zone ID. Required for a new private vault endpoint when Backup DNS integration is enabled.')
 param blobPrivateDnsZoneResourceId string = ''
 
-@description('Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration.')
+@description('Conditional. Existing Queue private DNS zone ID. Required for a new private vault endpoint when Backup DNS integration is enabled.')
 param queuePrivateDnsZoneResourceId string = ''
 
 @description('Optional. Name override for a newly deployed Recovery Services vault.')
