@@ -274,7 +274,7 @@
                   "name": "rdpProperties",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Custom RDP properties",
-                  "toolTip": "Enter semicolon-separated properties on one line. Microsoft Entra single sign-on is set with the checkbox on the Session Hosts step; an enablerdsaadauth value typed here takes precedence (enablerdsaadauth:i:0 turns it off). Users must refresh their client resources after changes. Supported RDP properties: https://learn.microsoft.com/azure/virtual-desktop/rdp-properties",
+                  "toolTip": "Semicolon-separated, on one line. Single sign-on is set on the Session Hosts step; an enablerdsaadauth value here takes precedence. Users refresh their client after changes. https://learn.microsoft.com/azure/virtual-desktop/rdp-properties",
                   "constraints": {
                     "required": false
                   }
@@ -1470,7 +1470,7 @@
                   "label": "Enable Microsoft Entra single sign-on",
                   "defaultValue": true,
                   "visible": "[or(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'))]",
-                  "toolTip": "Adds enablerdsaadauth:i:1 so users sign in once with Microsoft Entra ID. Requires tenant setup first, and Conditional Access alignment for the Windows Cloud Login app. Supported on Entra-joined and Entra hybrid-joined hosts; not on Entra Domain Services. Redeploying an existing pool with this checked turns SSO on for its users. Clear to leave it off."
+                  "toolTip": "Adds enablerdsaadauth:i:1 for Microsoft Entra single sign-on. Needs tenant setup and Conditional Access for Windows Cloud Login. Redeploying a pool with this checked turns SSO on. Clear to leave it off."
                 },
                 {
                   "name": "entraSsoEntraInfo",
@@ -1478,7 +1478,7 @@
                   "visible": "[and(equals(steps('hosts').identity.enableEntraSso, true), equals(steps('hosts').identity.machineIdentity, 'EntraID'))]",
                   "options": {
                     "style": "Info",
-                    "text": "Single sign-on requires tenant setup before users connect. If AD DS domain controllers are present, create a Kerberos server object for on-premises resources.",
+                    "text": "Complete single sign-on tenant setup before users connect. With AD DS domain controllers, also create a Kerberos server object.",
                     "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
                   }
                 },
@@ -1488,7 +1488,7 @@
                   "visible": "[and(equals(steps('hosts').identity.enableEntraSso, true), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'))]",
                   "options": {
                     "style": "Warning",
-                    "text": "SSO works only if these hosts are Microsoft Entra hybrid joined and a Kerberos server object exists. Otherwise users can see connection errors. Clear this box if that isn't set up.",
+                    "text": "Clear this unless the hosts are Microsoft Entra hybrid joined and a Kerberos server object exists; otherwise users can see connection errors.",
                     "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
                   }
                 },

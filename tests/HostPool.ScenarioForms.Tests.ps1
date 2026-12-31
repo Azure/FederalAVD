@@ -1,7 +1,7 @@
 BeforeDiscovery {
     $scenarioForms = @(
         @{ Folder = 'hostpools'; Standard = $true; CopyLimit = 16000 }
-        @{ Folder = 'automatedHostPools'; Standard = $false; CopyLimit = 12000 }
+        @{ Folder = 'automatedHostPools'; Standard = $false; CopyLimit = 12500 }
     )
 }
 
