@@ -7,6 +7,9 @@ Publish with `New-TemplateSpecs.ps1`: `-CreateAddOns $true` is the default and
 `-AddOns 'alerts'` narrows the add-on selection. Publish first, then deploy the selected
 Template Spec from the Portal; retain the exported parameters for repeat deployments.
 
+For redeployments with storage accounts, set `createJobSchedules` to `false`; the examples
+below omit this setting. See [redeployment guidance](operate.md#redeployment).
+
 ## Template Spec Portal Form (First Deployment)
 
 ```powershell
