@@ -1,6 +1,11 @@
 metadata name = 'AVD host pool with managed identity'
 metadata description = 'Deploys a standard AVD host pool on GA API 2025-10-10 with optional system-assigned managed identity, registration-token lifecycle (Update, None, Delete), and optional diagnostics. Session hosts, application groups and workspace links are managed separately.'
 
+// Standalone module; not yet used by an entry template. See #175.
+// API 2025-10-10 was live-validated in Azure Commercial only; verify availability in other clouds.
+// registrationTokenOperation defaults to Update; pass None to preserve an existing token.
+// enableSystemAssignedIdentity = true replaces an existing identity configuration.
+// false omits the identity block and does not remove an existing identity.
 // Uses GA API 2025-10-10 because 2023-09-05 rejects SystemAssigned identity at runtime
 // unless subscription feature flag Microsoft.DesktopVirtualization/ManagedIdentity is registered.
 // Leaves deploy.bicep untouched on 2023-09-05 to preserve standard host-pool compatibility
