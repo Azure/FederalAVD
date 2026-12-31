@@ -1469,6 +1469,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enable Microsoft Entra single sign-on",
                   "defaultValue": true,
+                  "visible": "[or(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'))]",
                   "toolTip": "Adds enablerdsaadauth:i:1 so users sign in once with Microsoft Entra ID. Requires tenant setup first, and Conditional Access alignment for the Windows Cloud Login app. Supported on Entra-joined and Entra hybrid-joined hosts; not on Entra Domain Services. Redeploying an existing pool with this checked turns SSO on for its users. Clear to leave it off."
                 },
                 {
@@ -1488,16 +1489,6 @@
                   "options": {
                     "style": "Warning",
                     "text": "SSO works only if these hosts are Microsoft Entra hybrid joined and a Kerberos server object exists. Otherwise users can see connection errors. Clear this box if that isn't set up.",
-                    "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
-                  }
-                },
-                {
-                  "name": "entraSsoEntraDsWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(steps('hosts').identity.enableEntraSso, true), equals(steps('hosts').identity.machineIdentity, 'EntraDomainServices'))]",
-                  "options": {
-                    "style": "Warning",
-                    "text": "Single sign-on isn't supported for Entra Domain Services-joined hosts. This setting is ignored.",
                     "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
                   }
                 },
@@ -6120,7 +6111,7 @@
         "hostPoolType": "[if(equals(steps('controlPlane').hostPool.type, 'Pooled'), concat(steps('controlPlane').hostPool.type, ' ', steps('controlPlane').hostPool.loadBalancerAlgorithm), concat(steps('controlPlane').hostPool.type, ' ', steps('controlPlane').hostPool.assignmentType))]",
         "hostPoolMaxSessionLimit": "[if(equals(steps('controlPlane').hostPool.type, 'Pooled'), steps('controlPlane').hostPool.maxSessions, 1)]",
         "hostPoolValidationEnvironment": "[steps('controlPlane').hostPool.validation]",
-        "hostPoolRDPProperties": "[if(and(equals(steps('hosts').identity.enableEntraSso, true), not(equals(steps('hosts').identity.machineIdentity, 'EntraDomainServices')), not(contains(toLower(coalesce(steps('controlPlane').hostPool.rdpProperties, '')), 'enablerdsaadauth'))), if(empty(steps('controlPlane').hostPool.rdpProperties), 'enablerdsaadauth:i:1;', if(equals(substring(steps('controlPlane').hostPool.rdpProperties, sub(length(steps('controlPlane').hostPool.rdpProperties), 1), 1), ';'), concat(steps('controlPlane').hostPool.rdpProperties, 'enablerdsaadauth:i:1;'), concat(steps('controlPlane').hostPool.rdpProperties, ';enablerdsaadauth:i:1;'))), coalesce(steps('controlPlane').hostPool.rdpProperties, ''))]",
+        "hostPoolRDPProperties": "[if(and(equals(steps('hosts').identity.enableEntraSso, true), or(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices')), not(contains(toLower(coalesce(steps('controlPlane').hostPool.rdpProperties, '')), 'enablerdsaadauth'))), if(empty(steps('controlPlane').hostPool.rdpProperties), 'enablerdsaadauth:i:1;', if(equals(substring(steps('controlPlane').hostPool.rdpProperties, sub(length(steps('controlPlane').hostPool.rdpProperties), 1), 1), ';'), concat(steps('controlPlane').hostPool.rdpProperties, 'enablerdsaadauth:i:1;'), concat(steps('controlPlane').hostPool.rdpProperties, ';enablerdsaadauth:i:1;'))), coalesce(steps('controlPlane').hostPool.rdpProperties, ''))]",
         "startVMOnConnect": "[steps('controlPlane').hostPool.startVMOnConnect]",
         "appGroupSecurityGroups": "[steps('controlPlane').assignments.groupPickerBlade.transformed.groups]",
         "deployScalingPlan": "[steps('controlPlane').scalingPlan.deployScalingPlan]",

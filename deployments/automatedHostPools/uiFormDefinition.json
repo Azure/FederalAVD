@@ -288,7 +288,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
-                    "text": "Autoscaling is optional. This solution offers only dynamic create/delete autoscaling; it does not offer a power-management-only scaling plan. If you use this dynamic plan with ephemeral OS disks, set Ramp-up Min % and Ramp-down Min % to 100 in every schedule. This keeps the minimum percentage of active hosts at 100% in every phase so autoscale creates and deletes hosts instead of attempting unsupported deallocation operations. Do not attach a separate power-management-only scaling plan to the host pool.",
+                    "text": "Autoscaling is optional and only dynamic create/delete is offered. With ephemeral OS disks, set Ramp-up Min % and Ramp-down Min % to 100 in every schedule. This keeps all phases at 100% minimum active hosts so autoscale creates and deletes hosts instead of unsupported deallocation. Do not attach a separate power-management-only scaling plan.",
                     "uri": "https://learn.microsoft.com/en-us/azure/virtual-desktop/deploy/session-hosts/ephemeral-os-disks?tabs=portal#dynamic-autoscaling-recommendations"
                   }
                 },
@@ -834,6 +834,7 @@
                   "type": "Microsoft.Common.CheckBox",
                   "label": "Enable Microsoft Entra single sign-on",
                   "defaultValue": true,
+                  "visible": "[or(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'))]",
                   "toolTip": "Adds enablerdsaadauth:i:1 so users sign in once with Microsoft Entra ID. Requires tenant setup first, and Conditional Access alignment for the Windows Cloud Login app. Supported on Entra-joined and Entra hybrid-joined hosts; not on Entra Domain Services. Redeploying an existing pool with this checked turns SSO on for its users. Clear to leave it off."
                 },
                 {
@@ -853,16 +854,6 @@
                   "options": {
                     "style": "Warning",
                     "text": "SSO works only if these hosts are Microsoft Entra hybrid joined and a Kerberos server object exists. Otherwise users can see connection errors. Clear this box if that isn't set up.",
-                    "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
-                  }
-                },
-                {
-                  "name": "entraSsoEntraDsWarning",
-                  "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(steps('hosts').identity.enableEntraSso, true), equals(steps('hosts').identity.machineIdentity, 'EntraDomainServices'))]",
-                  "options": {
-                    "style": "Warning",
-                    "text": "Single sign-on isn't supported for Entra Domain Services-joined hosts. This setting is ignored.",
                     "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
                   }
                 },
@@ -1619,7 +1610,7 @@
                   "visible": "[steps('hosts').capacity.useEphemeralOsDisk]",
                   "options": {
                     "style": "Warning",
-                    "text": "Ephemeral OS disk session hosts cannot be deallocated. Autoscaling is optional. This solution offers only Dynamic Create/Delete Autoscaling, not power-management-only scaling. If you enable it on Deployment Basics, set both Ramp-up Min % and Ramp-down Min % to 100 for every schedule. These settings keep all phases at 100% minimum active hosts and make autoscale create and delete hosts instead of starting and deallocating them. Do not attach a separate power-management-only scaling plan.",
+                    "text": "Ephemeral OS disk hosts cannot be deallocated. Autoscaling is optional and only dynamic create/delete is offered. If enabled on Deployment Basics, set Ramp-up Min % and Ramp-down Min % to 100 in every schedule. This keeps all phases at 100% minimum active hosts so autoscale creates and deletes hosts instead of starting and deallocating them. Do not attach a separate power-management-only scaling plan.",
                     "uri": "https://learn.microsoft.com/en-us/azure/virtual-desktop/deploy/session-hosts/ephemeral-os-disks?tabs=portal#dynamic-autoscaling-recommendations"
                   }
                 },
@@ -3145,7 +3136,7 @@
                   "type": "Microsoft.Common.InfoBox",
                   "options": {
                     "style": "Info",
-                    "text": "These settings do not start or schedule an update during this deployment. Azure stores them as defaults for future image and Session Host Configuration updates. During an update, selected hosts enter drain mode, connected users are notified, and users who remain after the delay are signed out before their host is replaced. You can override these defaults via the portal or using the image update script for an individual update."
+                    "text": "These settings do not start or schedule an update. Azure stores them as defaults for future image and Session Host Configuration updates. During an update, selected hosts enter drain mode, connected users are notified, and remaining users are signed out after the delay before host replacement. Override defaults for an individual update in the portal or image update script."
                   }
                 },
                 {
@@ -3952,7 +3943,7 @@
                   "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('controlPlane').workspace.createOption, 'update'), not(equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'HostPool')))]",
                   "options": {
                     "style": "Warning",
-                    "text": "Carefully review changes to this existing workspace. It may be shared by other host pools, so changing its public network access or feed private endpoint can affect feed download and client connectivity for every host pool registered to it. This selection explicitly authorizes the deployment to apply those workspace-level changes in the selected subnet. Confirm ownership and coordinate the change before continuing. Existing application group references are preserved."
+                    "text": "Review changes to this existing workspace: it may be shared, and changing public network access or its feed private endpoint can affect feed download and client connectivity for every registered host pool. This selection authorizes those workspace changes in the selected subnet. Confirm ownership and coordinate first. Existing application group references are preserved."
                   }
                 },
                 {
@@ -4042,7 +4033,7 @@
                   "visible": "[and(steps('zeroTrust').avdPrivateLink.enablePrivateLink, equals(steps('zeroTrust').avdPrivateLink.privateRoutes, 'All'), empty(filter(if(empty(steps('controlPlane').workspacesApi.value), parse('[]'), steps('controlPlane').workspacesApi.value), (workspace) => contains(workspace.name, 'global-feed'))))]",
                   "options": {
                     "style": "Warning",
-                    "text": "Azure Virtual Desktop permits only one global private endpoint. Automatic detection recognizes workspaces that follow the FederalAVD global-feed naming convention; it cannot prove that a custom-named workspace does not already own the global endpoint. Verify that no global private endpoint exists elsewhere before continuing."
+                    "text": "Azure Virtual Desktop permits only one global private endpoint. Automatic detection recognizes the FederalAVD global-feed naming convention, but cannot rule out an endpoint on a custom-named workspace. Verify no global private endpoint exists elsewhere before continuing."
                   }
                 },
                 {
@@ -4840,7 +4831,7 @@
         "desktopFriendlyName": "[steps('controlPlane').workspace.desktopFriendlyName]",
         "hostPoolMaxSessionLimit": "[steps('controlPlane').hostPool.maxSessionLimit]",
         "loadBalancerType": "[steps('controlPlane').hostPool.loadBalancerType]",
-        "hostPoolRDPProperties": "[if(and(equals(steps('hosts').identity.enableEntraSso, true), not(equals(steps('hosts').identity.machineIdentity, 'EntraDomainServices')), not(contains(toLower(coalesce(steps('controlPlane').hostPool.rdpProperties, '')), 'enablerdsaadauth'))), if(empty(steps('controlPlane').hostPool.rdpProperties), 'enablerdsaadauth:i:1;', if(equals(substring(steps('controlPlane').hostPool.rdpProperties, sub(length(steps('controlPlane').hostPool.rdpProperties), 1), 1), ';'), concat(steps('controlPlane').hostPool.rdpProperties, 'enablerdsaadauth:i:1;'), concat(steps('controlPlane').hostPool.rdpProperties, ';enablerdsaadauth:i:1;'))), coalesce(steps('controlPlane').hostPool.rdpProperties, ''))]",
+        "hostPoolRDPProperties": "[if(and(equals(steps('hosts').identity.enableEntraSso, true), or(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices')), not(contains(toLower(coalesce(steps('controlPlane').hostPool.rdpProperties, '')), 'enablerdsaadauth'))), if(empty(steps('controlPlane').hostPool.rdpProperties), 'enablerdsaadauth:i:1;', if(equals(substring(steps('controlPlane').hostPool.rdpProperties, sub(length(steps('controlPlane').hostPool.rdpProperties), 1), 1), ';'), concat(steps('controlPlane').hostPool.rdpProperties, 'enablerdsaadauth:i:1;'), concat(steps('controlPlane').hostPool.rdpProperties, ';enablerdsaadauth:i:1;'))), coalesce(steps('controlPlane').hostPool.rdpProperties, ''))]",
         "hostPoolValidationEnvironment": "[steps('controlPlane').hostPool.validationEnvironment]",
         "startVMOnConnect": "[steps('controlPlane').hostPool.startVMOnConnect]",
         "deployDynamicScalingPlan": "[steps('controlPlane').dynamicScaling.deploy]",
