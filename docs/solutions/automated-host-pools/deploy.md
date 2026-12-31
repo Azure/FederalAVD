@@ -31,7 +31,7 @@ Publishing a Template Spec makes its guided form available but does not deploy r
 [Detailed Deployment Instructions](#detailed-deployment-instructions) for the publication command,
 prerequisite deployment, Blue Button fallback, and repeatable PowerShell workflow.
 
-For Entra-joined hosts, the form pre-fills `enablerdsaadauth:i:1;` for SSO; complete [tenant setup](https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on) first. After selecting the join type, return to **Custom RDP Properties** and check the value before submitting: adding it on redeployment enables SSO for existing users. See [host pool identity guidance](../host-pools/reference.md#identity) for opt-out and Conditional Access.
+On **Session Hosts**, **Enable Microsoft Entra single sign-on** is checked by default and adds `enablerdsaadauth:i:1;` unless **Custom RDP Properties** already contains an `enablerdsaadauth` value. It supports Entra-joined and hybrid-joined hosts, and is ignored for Entra Domain Services; AD DS hosts require hybrid join and a Kerberos server object. Complete [tenant setup](https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on) first; on redeployment, clear the box to avoid adding the property and review the custom properties to retain intended settings. See [host pool identity guidance](../host-pools/reference.md#identity) for opt-out and Conditional Access.
 
 ## Detailed Deployment Instructions
 

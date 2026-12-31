@@ -104,8 +104,10 @@ pool before production rollout; see [monthly image operations](../../operate/mon
 
 To change host-pool settings, update the exported parameters and redeploy the host-pool template.
 Review changes to VM parameters and shared resources before submitting the deployment.
-When redeploying an existing Entra-joined pool through the Portal form, check **Custom RDP properties**
-before submitting: adding `enablerdsaadauth:i:1` turns on SSO for existing users.
+When redeploying an existing pool through the Portal form, the checked **Enable Microsoft Entra single
+sign-on** box turns on SSO for supported hosts unless **Custom RDP properties** contains an
+`enablerdsaadauth` value. Clear the box to avoid adding it, and check the custom properties to retain
+the intended existing settings.
 For storage quota management, storage-key updates, and VM Run Commands, see [Add-ons](../../add-ons/README.md).
 
 **Next:** [Monitor](monitor.md).
