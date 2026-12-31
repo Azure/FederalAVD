@@ -6,6 +6,10 @@
 Use the [design overview](README.md#what-operators-see) for the monitoring
 model and [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle) for workbook navigation.
 
+For host-pool and session-host health, the separately deployed
+[AVD Alerts add-on](../avd-alerts/README.md) complements the replacer's own operational
+monitoring; it does not monitor replacement cycles.
+
 ## Where Logs Go
 
 When `logAnalyticsWorkspaceResourceId` is nonempty, SHR creates workspace-based Application

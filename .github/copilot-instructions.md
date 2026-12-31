@@ -287,7 +287,7 @@ Key workbooks and their raw URLs:
 
 Alert queries that cover the same condition as a workbook query should use the workbook as the
 authoritative source. Deviations are intentional and documented in
-`deployments/add-ons/avdAlerts/README.md` under "Query Design and Validation".
+`docs/add-ons/avd-alerts/monitor.md` under "Query Design and Validation".
 
 ## Notes about UIFormDefinition files
 

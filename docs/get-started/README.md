@@ -157,7 +157,7 @@ After a successful full deployment:
 1. Start with [Run FederalAVD after day 1](../operate/README.md) for the connected-cloud operating routine.
 1. Download and retain the validated deployment parameters in your organization-owned [`customer/`](../../customer/README.md) area.
 1. Record the image version, host pool management model, network and storage dependencies, and owners of recurring operations.
-1. Review [Add-ons](../add-ons/README.md), [Monitoring and Alerts](../avd-alerts.md), [Business Continuity](../plan/bcdr.md), and [Monthly Image Operations](../operate/monthly-image-release.md) only as they become relevant.
+1. Review [Add-ons](../add-ons/README.md), [Monitoring and Alerts](../add-ons/avd-alerts/README.md), [Business Continuity](../plan/bcdr.md), and [Monthly Image Operations](../operate/monthly-image-release.md) only as they become relevant.
 1. For custom images, establish a tested image build, pilot validation, rollout, and rollback process before production updates.
 
 ## Common first-deployment mistakes

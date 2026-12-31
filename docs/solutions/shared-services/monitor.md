@@ -24,5 +24,8 @@ Existing monitoring IDs are consumed without table provisioning. See
 The general `privateEndpoint` setting does not create Azure Monitor private endpoints. AMPLS
 access modes, its private endpoint, DNS zones, and name resolution are owned by the networking
 platform. Shared Services does not create alert rules or notification receivers.
+For AVD host-pool and session-host alerts, deploy the separate
+[AVD Alerts add-on](../../add-ons/avd-alerts/README.md) with an existing global action group
+and a workspace receiving the required telemetry.
 
 **Next:** [Troubleshoot Shared Services](troubleshoot.md).

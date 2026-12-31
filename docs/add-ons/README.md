@@ -13,7 +13,7 @@ For the overall routine, start with [Run FederalAVD after day 1](../operate/READ
 
 | Add-On | Purpose | When to Deploy |
 | --- | --- | --- |
-| [**AVD Alerts**](../../deployments/add-ons/avdAlerts/README.md) | Azure Monitor alert rules for host pools, session hosts, FSLogix, VM performance, storage, and Service Health | Any production AVD environment |
+| [**AVD Alerts**](avd-alerts/README.md) | Azure Monitor alert rules for host pools, session hosts, FSLogix, VM performance, storage, and Service Health | Any production AVD environment |
 | [**FSLogix Storage**](../../deployments/add-ons/fslogixStorage/README.md) | Provisions standalone Azure Files or Azure NetApp Files profile storage | When profile storage must be deployed independently of a host pool |
 | [**FSLogix Profile Management**](../../deployments/add-ons/fslogixProfileManagement/readme.md) | Schedules cleanup of expired FSLogix profiles in Azure Files | After validating cleanup against disposable shares and maintaining profile backups |
 | [**Image Validation**](../../deployments/add-ons/imageValidation/README.md) | Deploys a validation VM for candidate gallery images | After publishing a candidate image and before approving rollout |

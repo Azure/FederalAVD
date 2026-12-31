@@ -94,7 +94,7 @@ Define -> Build -> Validate -> Deploy -> Observe -> Replace
 | Build | Produce a versioned image from an approved source and controlled artifacts | [Image Build](../solutions/image-build/README.md) and [Update Image Artifacts](../solutions/image-management/reference-artifact-script.md) |
 | Validate | Test the image, applications, policies, network paths, monitoring, and workload behavior before broad release | Deployment-specific validation plus organization-owned acceptance procedures |
 | Deploy | Create the Azure control plane, supporting services, storage, and endpoint fleet | [Quick Start](../get-started/README.md) and [Host Pool Deployment](../solutions/host-pools/README.md) |
-| Observe | Collect platform health, performance, diagnostics, policy state, and operational alerts | [Features](../reference/features.md), [AVD Alerts](../avd-alerts.md), and organization-owned SIEM processes |
+| Observe | Collect platform health, performance, diagnostics, policy state, and operational alerts | [Features](../reference/features.md), [AVD Alerts](../add-ons/avd-alerts/README.md), and organization-owned SIEM processes |
 | Replace | Drain and replace outdated or nonconformant hosts from the current endpoint definition | [Automation](../operate/automation-pipelines.md) and [Session Host Replacer](../add-ons/session-host-replacer/README.md) |
 
 Validation is an explicit phase rather than an implied result of a successful Azure deployment.

@@ -80,7 +80,7 @@ private routes can update an existing workspace's feed settings and affect every
 3. If FSLogix is configured, verify storage access and that a test profile attaches and persists
    across sign-out and sign-in.
 4. If monitoring is enabled, verify expected Log Analytics data and diagnostics, then configure the
-   required [alerts](../../avd-alerts.md).
+   required [alerts](../../add-ons/avd-alerts/README.md).
 5. If backup is enabled, verify the policy and protected items and test the recovery procedure.
 
 For failures, see [Troubleshooting](../../troubleshoot/README.md#session-host-and-connection-troubleshooting).

@@ -36,7 +36,7 @@ the rollout stays tied to the version that was tested.
 | --- | --- | --- |
 | Monthly updates | Custom Image plus Session Host Replacer for pooled standard-management image-managed fleets, or your own pipeline. | [Image Build](../solutions/image-build/README.md), [Session Host Replacer](../add-ons/session-host-replacer/README.md), [Automation](automation-pipelines.md) |
 | Right-size capacity | Schedule power management and review capacity settings for standard pools. | [Scaling plans](../solutions/host-pools/operate.md#scaling-plans) |
-| Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](../avd-alerts.md) |
+| Alerting | Monitor host-pool capacity, session-host health, profiles, storage, and service health. | [AVD Alerts](../add-ons/avd-alerts/README.md) |
 | Profile share capacity | Adjust supported Azure Files SMB profile-share quotas; Azure Files only. | [Storage Quota Manager](../storage-quota-manager.md) |
 | Profile ACL repair | Repair existing FSLogix profile permissions for identity-based access. | [FSLogix profile ACL repair](repair-fslogix-profile-acl.md) |
 | Add hosts | Deploy additional VMs into an existing standard-management pool; standard pools only. | [Session Hosts add-on](../add-ons/session-hosts/README.md) |
@@ -63,7 +63,7 @@ image. Automated host pools use native Session Host Update instead of this SHR p
    to replace eligible standard-pool hosts in controlled batches. SHR performs rollout;
    it does not build the image or redeploy the host-pool infrastructure.
 
-5. **Watch alerts and recover.** Monitor [AVD Alerts](../avd-alerts.md) and rollout status.
+5. **Watch alerts and recover.** Monitor [AVD Alerts](../add-ons/avd-alerts/README.md) and rollout status.
    If rollback is needed, use the [SHR operator guide](../add-ons/session-host-replacer/operate.md);
    rollback is operator-initiated, and retained-host rollback is optional in SideBySide
    and unavailable in DeleteFirst.

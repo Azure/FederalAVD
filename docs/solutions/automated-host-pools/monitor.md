@@ -8,6 +8,6 @@
 When monitoring is enabled without an existing workspace, the deployment creates shared monitoring
 resources. Otherwise, it adopts an existing workspace and data collection rule (DCR).
 See [standard host-pool monitoring and backup checks](../host-pools/monitor.md) and
-[AVD Alerts](../../avd-alerts.md).
+[AVD Alerts](../../add-ons/avd-alerts/README.md).
 
 **Next:** [Troubleshoot](troubleshoot.md).

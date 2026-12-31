@@ -9,6 +9,10 @@ Select an existing Log Analytics workspace that accepts diagnostic settings from
 The shared module does not configure NetApp diagnostics; manage those on the NetApp resources.
 See [Azure Files monitoring](https://learn.microsoft.com/azure/storage/files/storage-files-monitoring).
 
+The separately deployed [AVD Alerts add-on](../avd-alerts/README.md) can alert on FSLogix
+profile events and selected Azure Files or Azure NetApp Files storage conditions. Supply the
+relevant resources and workspace; verify telemetry and alert routing before relying on it.
+
 Validate deployed account IDs, server FQDNs, backup protected items, private endpoint state, and
 role assignments after deployment. A successful ARM deployment does not prove SMB access or restore
 functionality. Monitor backup jobs and verify one Profile protected item per account, no Office

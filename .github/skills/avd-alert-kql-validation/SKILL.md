@@ -10,8 +10,9 @@ Use this workflow for log-based alerts under `deployments/add-ons/avdAlerts/`.
 
 ## Procedure
 
-1. Read `deployments/add-ons/avdAlerts/README.md`, especially **Query Design and Validation**, and
-   locate the corresponding operator response in `deployments/add-ons/avdAlerts/docs/ALERT-RESPONSE.md`.
+1. Read `docs/add-ons/avd-alerts/monitor.md`, especially **Query Design and Validation**, and
+   locate the corresponding operator response in `docs/add-ons/avd-alerts/respond-host-and-profile-alerts.md`
+   or `docs/add-ons/avd-alerts/respond-vm-storage-and-platform-alerts.md`.
 2. Identify the authoritative AVD Insights workbook for the condition. Use the official Microsoft
    workbook sources listed in [workbook sources](./references/workbook-sources.md).
 3. Extract and structurally validate the repository queries:
@@ -31,7 +32,7 @@ Use this workflow for log-based alerts under `deployments/add-ons/avdAlerts/`.
    `numberOfEvaluationPeriods` and that persistent-event behavior matches `autoMitigate`.
 8. Preserve cloud compatibility. Do not introduce workspace-specific functions or preview-only KQL
    without confirming support in every target cloud.
-9. Document every intentional deviation in the add-on README. The reason must describe alert
+9. Document every intentional deviation in `docs/add-ons/avd-alerts/monitor.md` under Query Design and Validation. The reason must describe alert
    semantics, noise suppression, cloud compatibility, or source-data behavior.
-10. Build the affected Bicep entry template using the pinned [Bicep version](../../../CONTRIBUTING.md#bicep-version) and update `docs/ALERT-RESPONSE.md` under the add-on when operator action,
+10. Build the affected Bicep entry template using the pinned [Bicep version](../../../CONTRIBUTING.md#bicep-version) and update the matching response page (`respond-host-and-profile-alerts.md` or `respond-vm-storage-and-platform-alerts.md`) when operator action,
     thresholds, or dimensions change.

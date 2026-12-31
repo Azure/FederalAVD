@@ -1,11 +1,10 @@
-﻿# AVD Alerts - Alert Response Playbook
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › AVD Alerts
+[Overview](README.md) · [Plan](plan.md) · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md) · **Host and profile response** · [VM, storage and platform response](respond-vm-storage-and-platform-alerts.md)
 
-This document describes every alert rule deployed by the AVD Alerts Add-On, including its
-severity, trigger condition, what it means operationally, and the recommended response actions.
+# Respond to host and profile alerts
 
-Alerts are grouped by category matching the add-on's enable/disable parameters.
-
----
+Use these responses for host pool, connection, and FSLogix alerts. Check event details before
+applying service-specific remediation.
 
 ## Severity Reference
 
@@ -23,7 +22,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - Host Pool Capacity 50% — Sev 3
 
-**Trigger:** Host pool is at 50-84% capacity (active sessions / available MaxSessions), sustained for 15 or more continuous minutes.  
+**Trigger:** Host pool is at 50% or more capacity (active and inactive sessions / available MaxSessions), sustained for 15 or more continuous minutes.
+
 **Meaning:** The pool is filling up. If load continues to grow, users may encounter performance degradation or be blocked from connecting.
 
 **Response:**
@@ -37,7 +37,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - Host Pool Capacity 85% — Sev 2
 
-**Trigger:** Host pool is at 85-94% capacity, sustained for 15 or more continuous minutes.  
+**Trigger:** Host pool is at 85% or more capacity, sustained for 15 or more continuous minutes.
+
 **Meaning:** The pool is near-full. New user connections are at risk if growth continues.
 
 **Response:**
@@ -51,7 +52,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - Host Pool Capacity 95% — Sev 1
 
-**Trigger:** Host pool is at or above 95% capacity.  
+**Trigger:** Host pool is at or above 95% capacity.
+
 **Meaning:** Critical. New connections will fail imminently. Users are about to be blocked.
 
 **Response:**
@@ -69,7 +71,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - No Resources Available — Sev 1
 
-**Trigger:** Zero healthy session hosts are available for new connections in the host pool.  
+**Trigger:** Zero healthy session hosts are available for new connections in the host pool.
+
 **Meaning:** Catastrophic outage. No users can connect to this host pool.
 
 **Response:**
@@ -101,7 +104,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - Session Host Unhealthy — Sev 1
 
-**Trigger:** A session host in any host pool (Pooled or Personal) has been in a non-Available, non-Shutdown state for 15 or more continuous minutes, and `AllowNewSessions` is `true` (not in admin drain mode or shutdown by a scaling plan). Newly deployed hosts are excluded until they have been visible in the health status data for at least 15 minutes.  
+**Trigger:** A session host in any host pool (Pooled or Personal) has been in a non-Available, non-Shutdown, non-Upgrading state for 15 or more continuous minutes, and `AllowNewSessions` is `true` (not in admin drain mode or shutdown by a scaling plan). Newly deployed hosts are excluded until they have been visible in the health status data for at least 15 minutes.
+
 **Meaning:** The host is failing to serve connections but is not intentionally offline. In a Personal pool this directly impacts the assigned user. In a Pooled pool it reduces available capacity and may degrade experience for active users.
 
 **Response:**
@@ -120,7 +124,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - User Auth / Service Connection Failed — Sev 3
 
-**Trigger:** The same user accumulates 3 or more connection failures at the gateway or broker level (no session host was assigned) in a 15-minute window.  
+**Trigger:** The same user accumulates 3 or more connection failures at the gateway or broker level (no session host was assigned) in a 15-minute window.
+
 **Meaning:** The failure occurred before a session host was assigned — the broker could not authenticate the user or locate an available host. This points to an identity or service issue rather than a VM problem.
 
 **Response:**
@@ -132,9 +137,12 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ---
 
-### AVD - Session Host Connection Failed — Sev 2
+### Session host connection failure (retired alert)
 
-**Trigger:** A session host accumulates 3 or more post-assignment connection failures in a 15-minute window (a session host was assigned but the connection failed on the VM side).  
+The current template does not deploy this alert. The following diagnostic steps remain useful for investigation.
+
+**Former trigger:** A session host accumulated 3 or more post-assignment connection failures in a 15-minute window.
+
 **Meaning:** The broker successfully assigned a host, but the RDP session could not be established to that specific VM. This points to a problem on the VM itself.
 
 **Response:**
@@ -164,7 +172,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - Slow Session Logon — Sev 3
 
-**Trigger:** A user took longer than the configured threshold (default: 2 minutes; controlled by `slowLogonThresholdMinutes`) from connection start to a productive desktop.  
+**Trigger:** A user took longer than the configured threshold (default: 2 minutes; controlled by `slowLogonThresholdMinutes`) from connection start to a productive desktop.
+
 **Meaning:** Logon times above the threshold indicate a performance problem in the logon pipeline.
 
 **Response:**
@@ -180,49 +189,14 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ---
 
-## Session Host Local Disk
-
-> Controlled by `enableLocalDiskAlerts`. Disable if using ephemeral OS disks.
-
-### AVD - VM Local Disk Space Low - 10pct — Sev 2
-
-**Trigger:** A session host C: drive has 10% or less free space remaining.  
-**Meaning:** The OS disk is filling up. When it reaches 0%, the session host will become unstable and AVD services may fail.
-
-**Response:**
-
-- Identify the affected `ComputerName` from the alert dimensions.
-- Check what is consuming disk space. Common culprits:
-  - Windows temp files (`%TEMP%`, `C:\Windows\Temp`)
-  - Local FSLogix profile cache (if using `IsDynamic` VHDs without cloud cache)
-  - Application logs or crash dumps
-  - Windows Update cache
-- Run `cleanmgr` or a disk cleanup script. For a fleet-wide issue, use Run Commands on VMs.
-- Consider increasing the OS disk size or switching to ephemeral OS disks if this recurs.
-
----
-
-### AVD - VM Local Disk Space Low - 5pct — Sev 1
-
-**Trigger:** A session host C: drive has 5% or less free space.  
-**Meaning:** Critical. The session host is at risk of becoming unresponsive imminently.
-
-**Response:**
-
-- **Immediate:** Put the host in drain mode (Host Pool → Session Hosts → Allow New Sessions: off).
-- Connect to the host and free disk space immediately.
-- If you cannot free enough space, drain active sessions and reimage the host.
-- After resolution, investigate root cause to prevent recurrence.
-
----
-
 ## FSLogix Profile Alerts
 
 > Controlled by `enableFslogixAlerts`.
 
 ### AVD - FSLogix Profile < 5% Free Space — Sev 2
 
-**Trigger:** FSLogix Event ID 34 — a profile VHD has less than 5% free space.  
+**Trigger:** FSLogix Event ID 34 — a profile VHD has less than 5% free space.
+
 **Alert dimensions:** `UserName`, `ProfileID`, `SessionHostName`, `StorageAccount`
 
 **Meaning:** The user's profile container is nearly full. If it reaches 0%, FSLogix will mount a temporary profile and the user will lose any work done in that session.
@@ -241,7 +215,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - FSLogix Profile < 2% Free Space — Sev 1
 
-**Trigger:** FSLogix Event ID 33 — a profile VHD has less than 2% free space.  
+**Trigger:** FSLogix Event ID 33 — a profile VHD has less than 2% free space.
+
 **Alert dimensions:** `UserName`, `ProfileID`, `SessionHostName`, `StorageAccount`
 
 **Meaning:** Critical. The profile container is nearly full. The next significant write may cause FSLogix to fail over to a temporary profile — any work done in that session will be lost.
@@ -257,7 +232,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - FSLogix Network Issue — Sev 1
 
-**Trigger:** FSLogix Event ID 43 — the session host cannot reach the FSLogix profile storage account over the network.  
+**Trigger:** FSLogix Event ID 43 — the session host cannot reach the FSLogix profile storage account over the network.
+
 **Meaning:** Users on the affected host cannot load FSLogix profiles. They will receive temporary profiles and lose any work done in the session.
 
 **Response:**
@@ -272,7 +248,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - FSLogix Profile Disk Attach Failed — Sev 1
 
-**Trigger:** FSLogix Event ID 52 or 40 — the profile VHD failed to attach at logon.  
+**Trigger:** FSLogix Event ID 52 or 40 — the profile VHD failed to attach at logon.
+
 **Meaning:** FSLogix could not mount the profile container when the user logged in. The user received a temporary profile and their changes will not be saved.
 
 **Response:**
@@ -288,7 +265,8 @@ Alerts are grouped by category matching the add-on's enable/disable parameters.
 
 ### AVD - FSLogix VHD Reattach Failed — Sev 2
 
-**Trigger:** FSLogix Event ID 56 — a session host exhausted all VHD reattach retry attempts (>= 3 events for the same profile in 15 minutes) during a user reconnect.  
+**Trigger:** FSLogix Event ID 56 — a session host exhausted all VHD reattach retry attempts (>= 3 events for the same profile in 15 minutes) during a user reconnect.
+
 **Meaning:** The user's session already existed (they were disconnected, not logged off) and FSLogix could not remount the profile VHD when they reconnected. By default FSLogix retries 3 times at 10-second intervals (`ReAttachCount` / `ReAttachIntervalSeconds` registry values); the threshold of 3 events means at least one full retry cycle was exhausted.
 
 The `RenderedDescription` dimension contains the full profile path — use this to identify the affected user (e.g., `\\storage\share\profilecontainers\jdoe_S-1-5-21-...`). The `EventCount` dimension shows how many retry events fired for that user in the window.
@@ -307,7 +285,8 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 
 ### AVD - FSLogix Service Disabled — Sev 1
 
-**Trigger:** FSLogix Event ID 60 — the FSLogix Profile service is set to Disabled.  
+**Trigger:** FSLogix Event ID 60 — a required FSLogix service is disabled.
+
 **Meaning:** FSLogix is not running on the session host. All users on this host receive temporary profiles.
 
 **Response:**
@@ -315,11 +294,14 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 - **Immediate:** Put the host in drain mode.
 - Re-enable and start the FSLogix Profile service:
 
+  The event identifies the disabled service. If it is the FSLogix Profile service (frxsvc), re-enable and start it:
+
   ```powershell
   Set-Service -Name frxsvc -StartupType Automatic
   Start-Service -Name frxsvc
   ```
 
+- For any other named service, set it back to its required startup type and start it.
 - Investigate how the service was disabled — this should not happen spontaneously. Check for:
   - GPO or ConfigMgr policy applying a conflicting setting.
   - Antivirus disabling the service.
@@ -329,7 +311,8 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 
 ### AVD - FSLogix Profile Disk Compaction Failed — Sev 2
 
-**Trigger:** FSLogix Event ID 62 or 63 — profile disk compaction failed after it was attempted. Fires when 3 or more failure events are observed on the same session host within the 15-minute evaluation window (a single failed compaction attempt typically logs multiple events).  
+**Trigger:** FSLogix Event ID 62 or 63 — profile disk compaction failed after it was attempted. Fires when 3 or more failure events are observed on the same session host within the 15-minute evaluation window (a single failed compaction attempt typically logs multiple events).
+
 **Meaning:** The profile VHD was marked for compaction (to reclaim free space) but the operation failed mid-process. The VHD will continue to grow without compaction.
 
 **Response:**
@@ -345,7 +328,8 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 
 ### AVD - FSLogix Profile Disk In Use by Another VM — Sev 2
 
-**Trigger:** FSLogix Event ID 51 — a profile VHD is already attached to another VM. Fires when 3 or more Event 51 occurrences are observed on the same session host within the 15-minute evaluation window, because FSLogix retries attachment multiple times per incident.  
+**Trigger:** FSLogix Event ID 51 — a profile VHD is already attached to another VM. Fires when 3 or more Event 51 occurrences are observed on the same session host within the 15-minute evaluation window, because FSLogix retries attachment multiple times per incident.
+
 **Meaning:** The same user profile is mounted on two different session hosts simultaneously. This should not happen in a correctly configured environment.
 
 **Response:**
@@ -359,7 +343,8 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 
 ### AVD - FSLogix Corrupted / Temp Profile — Sev 1
 
-**Trigger:** FSLogix Event ID 28 — a user was loaded into a temporary profile because the profile VHD is corrupted or could not be mounted.  
+**Trigger:** FSLogix Event ID 28 — a user was loaded into a temporary profile because the profile VHD is corrupted or could not be mounted.
+
 **Alert dimensions:** `UserName`, `ProfileID`, `SessionHostName`, `StorageAccount`
 
 **Meaning:** The user's profile VHD is corrupted. Any work done in the current session will be lost when they log off.
@@ -378,7 +363,8 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 
 ### AVD - FSLogix Compaction Pre-Check Failed — Sev 3
 
-**Trigger:** FSLogix Event ID 58 (host disk too full for compaction) or 61 (VHD in use at compaction time).  
+**Trigger:** FSLogix Event ID 58 (host disk too full for compaction) or 61 (VHD in use at compaction time).
+
 **Meaning:** Compaction was scheduled but aborted before it started. Profile VHDs will grow unbounded over time without compaction.
 
 **Response:**
@@ -388,222 +374,4 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 
 ---
 
-## VM Performance
-
-> Controlled by `enableCpuAlerts`, `enableMemoryAlerts`, `enableOsDiskAlerts`. Metric alerts scoped to the VM resource group.
-
-### AVD - Session Host CPU > 85% — Sev 2
-
-**Trigger:** Average CPU utilization on a session host exceeded 85% over a 15-minute window.  
-**Meaning:** The host is under heavy CPU load. Users on this host may notice application sluggishness.
-
-**Response:**
-
-- Identify the affected VM from the alert resource metadata.
-- Check which processes are consuming CPU (Process Explorer, `Get-Process`).
-- Drain new connections to this host while investigating.
-- If caused by a runaway process, kill it. If the load is legitimate (too many users), drain users and redistribute.
-- Review the scaling plan to ensure load distribution is balanced across the pool.
-
----
-
-### AVD - Session Host CPU > 95% — Sev 1
-
-**Trigger:** Average CPU exceeded 95% over 15 minutes.  
-**Meaning:** The host is saturated. Users are experiencing severe performance degradation.
-
-**Response:**
-
-- **Immediate:** Set AllowNewSessions = false on this host.
-- If there are active sessions, gracefully log off or migrate users.
-- Investigate and resolve the CPU cause. If a user process is responsible, terminate it.
-- After remediation, re-enable the host and monitor.
-
----
-
-### AVD - Available Memory < 2 GB — Sev 2 / < 1 GB — Sev 1
-
-**Trigger:** Available memory dropped below 2 GB (Sev 2) or 1 GB (Sev 1).  
-**Meaning:** The session host is running low on memory. Application crashes and paging to disk will follow.
-
-**Response:**
-
-- Drain new connections to the affected host.
-- Identify high-memory processes. Common culprits: browser tabs, Teams, Office applications with large documents.
-- For < 1 GB: log off users immediately to prevent crashes.
-- Long-term: review the VM SKU for memory-to-user ratio. Add a memory-scaling trigger to the scaling plan.
-
----
-
-### AVD - OS Disk Bandwidth > 85% / > 95% — Sev 2 / 1
-
-**Trigger:** OS disk bandwidth consumed percentage at or above 85% (Sev 2) or 95% (Sev 1).  
-**Meaning:** The session host is near or at its disk I/O limit. This causes I/O queuing and latency spikes for all users on the host.
-
-**Response:**
-
-- Check if FSLogix profile I/O is the driver — large profiles with heavy write activity.
-- Check for antivirus scanning the OS disk during peak hours.
-- Consider upgrading the OS disk tier (Standard HDD → Standard SSD → Premium SSD → Ultra Disk).
-- Ephemeral OS disks eliminate OS disk bandwidth limits for read/write by using local NVMe — consider this if the VM SKU supports it.
-- For Sev 1: drain the host immediately and upgrade before re-enabling.
-
----
-
-## Storage (Azure Files)
-
-> Controlled by `enableStorageLatencyAlerts`, `enableStorageAvailabilityAlerts`, `enableStorageThrottlingAlerts`. Applies when `storageAccountResourceIds` is provided.
-
-### AVD - AzFiles Server Latency Warning / Critical — Sev 2 / 1
-
-**Trigger:** Server-side latency on the storage account has deviated above a dynamically learned
-baseline. The Sev 2 (Warning) rule uses medium sensitivity with 3 of 4 evaluation periods
-exceeding the baseline; the Sev 1 (Critical) rule uses low sensitivity with all 4 of 4 periods
-exceeding the baseline. Dynamic thresholds learn from historical patterns including peak vs.
-off-peak, so idle-period spikes from background maintenance operations do not generate alerts.
-
-> **Note:** Dynamic thresholds require approximately 3 days of metric history to establish a
-> reliable baseline. On fresh storage accounts, expect a brief warm-up period during which
-> the alert may be less accurate.
-
-**Meaning:** The Azure Files service itself is responding slowly. Elevated server latency will
-degrade FSLogix profile attach times and any I/O-intensive profile operations.
-
-**Response:**
-
-- Check Azure Status for Azure Files in the affected region.
-- Review the share's provisioned IOPS vs. consumed IOPS — if IOPS-limited, increase provisioned capacity.
-- Check for large concurrent profile loads (morning logon storm) and stagger logon times if possible.
-- For Critical (Sev 1): open an Azure support ticket referencing the storage account and time window.
-
----
-
-### AVD - AzFiles E2E Latency Warning / Critical — Sev 2 / 1
-
-**Trigger:** End-to-end latency from session host to storage has deviated above a dynamically
-learned baseline. Same dynamic threshold behavior as the Server Latency alert above — medium
-sensitivity (3 of 4 periods) for Warning, low sensitivity (4 of 4 periods) for Critical.
-
-**Meaning:** The total round-trip including the network path is elevated. E2E latency above the
-baseline when server latency is normal implies a network path problem between session hosts and
-the storage private endpoint.
-
-**Response:**
-
-- Compare against the Server Latency alerts. If server latency is at baseline but E2E is elevated,
-  the issue is the network path, not the storage service.
-- Verify the UDR on the session host subnet does not force-tunnel storage traffic through an on-premises appliance.
-- Check NSG flow logs for dropped packets on port 445.
-- Verify private DNS zone `privatelink.file.core.windows.net` (or cloud equivalent) resolves to the private endpoint IP.
-
----
-
-### AVD - Storage Availability < 99% — Sev 1
-
-**Trigger:** Storage account availability metric dropped below 99%.  
-**Meaning:** The Azure Files service is experiencing errors for a meaningful percentage of requests. Profile loads and saves are failing.
-
-**Response:**
-
-- Check Azure Service Health for Azure Files incidents in the region.
-- If no platform incident, investigate whether the share is full (check Share Capacity alerts).
-- Check for throttling (see Storage Throttling alert below).
-- Open an Azure support ticket if availability does not recover within 15 minutes and no platform issue is identified.
-
----
-
-### AVD - Storage Throttling — Sev 2
-
-**Trigger:** Azure Files file share IOPS are being throttled.  
-**Meaning:** The share's provisioned IOPS limit has been reached. Requests are being queued or failed with throttle responses.
-
-**Response:**
-
-- Increase the file share's provisioned capacity. For Azure Files Premium, IOPS scale with provisioned capacity (1 IOPS per GiB, minimum 400 IOPS).
-- Review whether the share is overprovisioned with users — reduce the concurrent session count or distribute profiles across multiple shares.
-- Check whether a compaction operation or large file transfer is causing a burst.
-
----
-
-### AVD - Azure Files Share Low Space - 15% Remaining / 5% Remaining — Sev 2 / 1
-
-**Trigger:** An Azure Files share has 15% (Sev 2) or 5% (Sev 1) or less free space remaining.  
-**Meaning:** The share is filling up. When it reaches 100%, new profile VHDs cannot be created and existing ones cannot grow.
-
-**Response:**
-
-- Identify the affected share from the alert dimensions.
-- Increase the share's provisioned size: Storage Account → File Shares → {share} → Quota → Edit.
-- Review whether old or orphaned VHDs exist in the share (profiles for users who have left).
-- Long-term: enable the FSLogix Storage Quota Manager add-on to automate quota increases.
-
----
-
-## Azure NetApp Files
-
-> Controlled by `enableAnfCapacityAlerts`. Applies when `anfVolumeResourceIds` is provided.
-
-### AVD - ANF Volume Capacity >= 85% — Sev 2 / >= 95% — Sev 1
-
-**Trigger:** ANF volume consumed capacity reached 85% (Sev 2) or 95% (Sev 1).  
-**Meaning:** The ANF volume is filling up. At 100%, profile VHDs cannot grow and FSLogix will fail.
-
-**Response:**
-
-- Increase the ANF volume size: NetApp Account → Capacity Pool → Volume → Resize.
-- Check whether volume auto-grow is configured — ANF supports automatic capacity expansion.
-- Review orphaned profile VHDs from departed users.
-
----
-
-## Azure Service Health
-
-> Controlled by `enableServiceHealthAlerts`. Subscription-scoped.
-
-### AVD - ServiceHealth: Incident — Sev 1 (implied by activity log)
-
-**Trigger:** An active Azure service incident affecting this subscription is detected.
-
-**Response:**
-
-- Open the Azure Service Health blade to review the incident scope and estimated resolution time.
-- Communicate the incident to users if AVD-affecting services are listed (Azure Virtual Desktop, Microsoft Entra ID, Azure Files, Azure Automation).
-- Check the [Azure Status page](https://azure.status.microsoft) for broader visibility.
-- No operational action is required until Microsoft resolves the platform incident.
-
----
-
-### AVD - ServiceHealth: Maintenance — Sev 2 (implied)
-
-**Trigger:** Azure has scheduled planned maintenance affecting services in this subscription.
-
-**Response:**
-
-- Review the maintenance window and affected services in Azure Service Health.
-- Notify users if maintenance falls during business hours.
-- For maintenance affecting session host VMs, consider a proactive reimage or drain before the window.
-
----
-
-### AVD - ServiceHealth: Advisory — Sev 3 (implied)
-
-**Trigger:** An Azure health advisory has been issued (feature deprecations, required configuration changes, service behavior changes).
-
-**Response:**
-
-- Review the advisory text. Determine if any action is required for your AVD environment.
-- Common advisories: TLS version requirements, storage API changes, networking endpoint changes.
-- Track action items in your change management backlog.
-
----
-
-### AVD - ServiceHealth: Security — Sev 1 (implied)
-
-**Trigger:** A security advisory has been issued for services in this subscription.
-
-**Response:**
-
-- **Immediate review required.** Treat as a potential vulnerability disclosure.
-- Review the advisory in Azure Service Health for affected services and recommended actions.
-- If the advisory relates to session host operating system components, accelerate the image refresh cycle.
-- Coordinate with your security team per your incident response process.
+**Next:** [VM, storage and platform response](respond-vm-storage-and-platform-alerts.md)
