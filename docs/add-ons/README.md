@@ -18,7 +18,7 @@ For the overall routine, start with [Run FederalAVD after day 1](../operate/READ
 | [**FSLogix Profile Management**](../../deployments/add-ons/fslogixProfileManagement/readme.md) | Schedules cleanup of expired FSLogix profiles in Azure Files | After validating cleanup against disposable shares and maintaining profile backups |
 | [**Image Validation**](../../deployments/add-ons/imageValidation/README.md) | Deploys a validation VM for candidate gallery images | After publishing a candidate image and before approving rollout |
 | [**Session Host Replacer**](session-host-replacer/README.md) | Automatically drains and replaces session hosts when a new gallery image version is published | Standard-management host pools using custom images with recurring image builds; not automated host pools |
-| [**Storage Quota Manager**](../../deployments/add-ons/storageQuotaManager/README.md) | Automatically expands Azure Files Premium share quotas before they fill up | Environments using Azure Files for FSLogix profile containers |
+| [**Storage Quota Manager**](storage-quota-manager/README.md) | Automatically adjusts supported Azure Files SMB share quotas | Environments using Azure Files for FSLogix profile containers |
 | [**Keep Microsoft 365 off the forced tunnel**](m365-route-table-updater/README.md) | Keeps Microsoft 365 route prefixes current | Force-tunneled networks; choose direct egress or Azure Firewall inspection |
 | [**Deploy Additional Session Hosts**](session-hosts/README.md) | Deploys additional VMs into an existing host pool without modifying host pool infrastructure | Scaling up capacity in an existing host pool |
 | [**Session Host Policy**](session-host-policy/README.md) | Applies shared application, monitoring, attestation, disk isolation, host encryption, DES, Availability Set, Accelerated Networking, and OS disk sizing policies | Standard or externally managed session hosts in a dedicated VM resource group |
@@ -138,7 +138,7 @@ Storage Quota Manager and Session Host Replacer use the shared Function App fram
 Automation Accounts. Their runtime storage and app inbound networking have independent controls,
 with private connectivity by default. Private runtime storage requires outbound VNet integration
 and DNS. SQM's quota operations use ARM only; Functions host coordination uses separate runtime
-Blob storage. See [Storage Quota Manager](../storage-quota-manager.md) for the full deployment contract.
+Blob storage. See [Storage Quota Manager](storage-quota-manager/README.md) for the full deployment contract.
 
 Each Automation Account add-on is designed to the same Zero Trust baseline as the core FederalAVD deployment:
 

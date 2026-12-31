@@ -1429,4 +1429,4 @@ runtime's storage-management role.
 Code is embedded during compilation; deployment does not fetch external function code or download
 Az modules at runtime. Functions, PowerShell worker, plan SKU, ARM API and DNS support still require
 target-cloud validation. Existing share cooldown metadata remains authoritative.
-See the [SQM deployment guide](../../deployments/add-ons/storageQuotaManager/README.md).
+See the [SQM deployment guide](../add-ons/storage-quota-manager/deploy.md).
