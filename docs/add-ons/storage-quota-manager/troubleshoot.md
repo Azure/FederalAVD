@@ -3,14 +3,14 @@
 
 # Troubleshoot Storage Quota Manager
 
-### Function not executing
+## Function not executing
 
 - Verify the Function App is running and `storage-quota-manager` exists with a timer trigger.
 - Confirm `TimerSchedule` is a valid six-field NCRONTAB expression; schedules use UTC.
 - Check runtime Blob DNS and outbound connectivity from the integration subnet.
 - Verify Blob Data Owner on runtime storage and allow time for RBAC propagation.
 
-### Quota not increasing
+## Quota not increasing
 
 1. **Permissions** — verify the managed identity has the selected quota-management role on each target storage resource group
   using `Get-AzRoleAssignment -ObjectId '<functionAppPrincipalId deployment output>'`.
@@ -20,12 +20,12 @@
    Verify cloud API/SKU availability and v2 service usage responses. Do not retry with an older
    API that omits v2 fields or silently change performance provisioning.
 
-### Authentication errors in invocation logs
+## Authentication errors in invocation logs
 
 - Confirm the configured managed identity is attached to the Function App and matches `functionAppPrincipalId`.
 - Re-run the role assignment module or assign the selected quota-management role.
 
-### Storage accounts not found
+## Storage accounts not found
 
 - Verify `storageResourceGroupIds` contains the correct full resource-group IDs (including subscriptions).
 - Confirm the storage accounts exist in those resource groups.
