@@ -24,7 +24,7 @@ param deployKeyVault bool = true
 @description('Optional. The new vault will support current or planned customer-managed keys. Enforces soft delete and purge protection when true.')
 param keyVaultSupportsCustomerManagedKeys bool = true
 
-@description('Optional. Existing credentials vault ID for legacy creation gating; not modified or returned. Select existing vaults in consuming deployments.')
+@description('Optional. Existing credentials vault ID. When deployKeyVault is enabled, a combined vault is created only for uncovered credential or encryption requirements; existing vaults are not modified or returned.')
 #disable-next-line secure-secrets-in-params
 param existingSecretsKeyVaultResourceId string = ''
 
@@ -71,7 +71,7 @@ param domainJoinUserPrincipalName string = ''
 // Confidential VM disk CMK uses the deployment VM identity to create its key through the data plane.
 // See docs/reference/custom-roles.md#key-vault-roles.
 
-@description('Optional. Existing encryption vault ID for legacy creation gating; not modified or returned. Select existing vaults in consuming deployments.')
+@description('Optional. Existing encryption vault ID. When deployKeyVault is enabled, a combined vault is created only for uncovered credential or encryption requirements; existing vaults are not modified or returned.')
 param existingEncryptionKeyVaultResourceId string = ''
 
 // ── Private Endpoints ──────────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ param privateEndpoint bool = true
 @description('Conditional. Existing subnet for selected Key Vault and Backup private endpoints. Required when either endpoint family is enabled.')
 param privateEndpointSubnetResourceId string = ''
 
-@description('Conditional. The resource ID of the Azure Key Vault Private DNS Zone. Required when privateEndpoint is true.')
+@description('Optional. Existing Azure Key Vault private DNS zone ID. Empty omits the endpoint DNS zone group; manage private DNS separately.')
 param azureKeyVaultPrivateDnsZoneResourceId string = ''
 
 // ── Permitted IPs ─────────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ param azureKeyVaultPrivateDnsZoneResourceId string = ''
 @description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of the new AVD vault. Use when managing from a trusted workstation outside the Azure network boundary.')
 param permittedIPs array = []
 
-@description('Optional. New Key Vault public access; Disabled by default. Restricted disables access without subnet/IP allowances. Auto retains legacy inference; trusted-service bypass remains.')
+@description('Optional. New Key Vault public access; Disabled by default. Auto infers endpoint and firewall behavior from privateEndpoint and configured rules; EnabledWithRestrictions without rules resolves to Disabled. AzureServices bypass remains.')
 param keyVaultPublicNetworkAccess publicNetworkAccessMode = 'Disabled'
 
 @description('Optional. Allowed subnet IDs for the new AVD vault. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults.')
@@ -216,8 +216,8 @@ param fslogixBackupRetentionDays int = 30
 @description('Optional. Time zone used by the shared Azure Files snapshot backup policy.')
 param fslogixBackupTimeZone string = 'UTC'
 
-// Backup inherits the private default; explicit values allow independent connectivity.
-@description('Optional. Deploy a private endpoint for a newly created Recovery Services vault. Enabled by default, independently of Key Vault endpoints.')
+// Backup defaults to a private endpoint independently of the Key Vault privateEndpoint parameter.
+@description('Optional. Deploy a private endpoint for a newly created Recovery Services vault. Defaults to true independently of Key Vault privateEndpoint.')
 param backupPrivateEndpoint bool = true
 
 @description('Optional. Public access for a newly created Recovery Services vault, independently of its private endpoint. Recovery Services has no IP or subnet firewall allowlists.')
@@ -497,10 +497,10 @@ output logAnalyticsWorkspaceName string = deployMonitoring ? logAnalyticsWorkspa
 @description('Shared Log Analytics workspace resource ID; empty when not deployed. Supply to host-pool and Image Management diagnostic settings.')
 output logAnalyticsWorkspaceResourceId string = effectiveLogAnalyticsWorkspaceResourceId
 
-@description('The resource ID of the AVD Insights Data Collection Rule. Empty if the Log Analytics Workspace is not deployed. Pass as "existingAVDInsightsDataCollectionRuleResourceId" to the host pool deployment.')
+@description('Created AVD Insights Data Collection Rule ID when monitoring is deployed; otherwise the supplied existing ID, or empty.')
 output avdInsightsDataCollectionRuleResourceId string = effectiveAvdInsightsDataCollectionRuleResourceId
 
-@description('The resource ID of the Data Collection Endpoint. Empty if the Log Analytics Workspace is not deployed. Pass as "existingDataCollectionEndpointResourceId" to the host pool deployment.')
+@description('Created Data Collection Endpoint ID when monitoring is deployed; otherwise the supplied existing ID, or empty.')
 output dataCollectionEndpointResourceId string = effectiveDataCollectionEndpointResourceId
 
 @description('The resource ID of the existing Azure Monitor Private Link Scope associated with the monitoring resources. Empty when monitoring or AMPLS integration is disabled.')

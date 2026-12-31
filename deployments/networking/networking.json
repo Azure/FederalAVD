@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "401074689937640436"
+      "templateHash": "14555402883971100786"
     }
   },
   "definitions": {
@@ -775,7 +775,7 @@
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Optional. Enables RDP Shortpath for public networks using STUN/ICE. Deploys a NAT Gateway for cone-shaped NAT, adds AVD service bypass routes on NVA deployments, and adds an NSG rule allowing inbound UDP 3390 from Internet."
+        "description": "Optional. Enables public-network RDP Shortpath using STUN/ICE. Creates a NAT Gateway for nat routing, or for NVA routing when AVD bypass routes or public Shortpath are enabled. Adds no inbound UDP 3390 rule; that rule is managed-network only."
       }
     },
     "namingConvention": {

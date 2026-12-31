@@ -150,9 +150,9 @@ existing Recovery Services vaults are not reconfigured by these controls. See
 | `backupPublicNetworkAccess` | string | Conditional | `Enabled`, `Disabled` | New Recovery Services vault public access. Defaults from backupConnectivity; no IP or subnet allowlists are supported. |
 | `backupPrivateDnsZoneIntegration` | bool | true | - | Integrate Backup endpoint DNS zones. When an endpoint is deployed, false requires externally managed DNS. |
 | `backupPrivateEndpointSubnetResourceId` | string | Empty | - | Conditional. Existing nondelegated subnet for a new Recovery Services vault endpoint. Required when that endpoint is deployed; it uses the subnet virtual network region. |
-| `backupPrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Azure Backup private DNS zone ID for a new private Recovery Services vault. |
-| `blobPrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration. |
-| `queuePrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration. |
+| `backupPrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Azure Backup private DNS zone ID; required for a new private vault endpoint when Backup DNS integration is enabled. |
+| `blobPrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Blob private DNS zone ID; required for a new private vault endpoint when Backup DNS integration is enabled. |
+| `queuePrivateDnsZoneResourceId` | string | Empty | - | Conditional. Existing Queue private DNS zone ID; required for a new private vault endpoint when Backup DNS integration is enabled. |
 | `backupVaultName` | string | Empty | - | Name override for a newly deployed Recovery Services vault. |
 | `backupResourceGroupName` | string | Empty | - | Operations resource group name override for a new Shared Recovery Services vault. Dedicated always uses the storage resource group. |
 | `fslogixBackupRetentionDays` | int | 30 | min 1, max 200 | Daily snapshot retention for a newly deployed backup policy. |

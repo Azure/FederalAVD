@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "8080012649500226606"
+      "templateHash": "15099003753579727098"
     }
   },
   "definitions": {
@@ -1803,7 +1803,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Client ID of an externally managed deployment identity. Required when manageDeploymentVirtualMachine is false."
+        "description": "Optional. Client ID of an externally managed deployment identity. Required when a deployment helper is needed and manageDeploymentVirtualMachine is false."
       }
     },
     "identitySolution": {
@@ -1844,14 +1844,14 @@
       "type": "securestring",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Domain account UPN. Required for AD DS and Azure NetApp Files, and for Entra Kerberos Hybrid only when AD group names must be resolved for NTFS permissions or sharding."
+        "description": "Optional. Domain account UPN used for AD DS, Entra Domain Services, or Azure NetApp Files; not passed for Entra Kerberos or Entra ID."
       }
     },
     "domainJoinUserPassword": {
       "type": "securestring",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Domain join account password."
+        "description": "Optional. Domain account password used for AD DS, Entra Domain Services, or Azure NetApp Files; not passed for Entra Kerberos or Entra ID."
       }
     },
     "domainName": {
@@ -2011,7 +2011,7 @@
       "minValue": 0,
       "maxValue": 262144,
       "metadata": {
-        "description": "Optional. Office Azure Files share quota in GB; 0 inherits shareSizeInGB. Ignored for Azure NetApp Files."
+        "description": "Optional. Office Azure Files share quota in GB; 0 inherits fslogixProfileShareSizeInGB. Ignored for Azure NetApp Files."
       }
     },
     "fslogixContainerType": {
@@ -2118,14 +2118,14 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Required when privateEndpoint is true. Naming convention for private endpoints. Supports RESOURCE, SUBRESOURCE, and VNETID tokens."
+        "description": "Optional. Naming convention for private endpoints; empty uses the generated convention. Supports RESOURCE, SUBRESOURCE, and VNETID tokens."
       }
     },
     "privateEndpointNicNameConvention": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Required when privateEndpoint is true. Naming convention for private endpoint NICs. Supports RESOURCE, SUBRESOURCE, and VNETID tokens."
+        "description": "Optional. Naming convention for private endpoint NICs; empty uses the generated convention. Supports RESOURCE, SUBRESOURCE, and VNETID tokens."
       }
     },
     "storageServiceEndpointSubnetResourceIds": {
@@ -2261,28 +2261,28 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required with Private backupConnectivity; the endpoint uses the subnet virtual network region."
+        "description": "Conditional. Existing nondelegated subnet for a new private Recovery Services vault endpoint. Required when deploying a new vault with backupPrivateEndpoint enabled."
       }
     },
     "backupPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing Azure Backup private DNS zone ID for a new private Recovery Services vault."
+        "description": "Conditional. Existing Azure Backup private DNS zone ID. Required for a new private vault endpoint when Backup DNS integration is enabled."
       }
     },
     "blobPrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing Blob private DNS zone ID for the shared backup private-endpoint configuration."
+        "description": "Conditional. Existing Blob private DNS zone ID. Required for a new private vault endpoint when Backup DNS integration is enabled."
       }
     },
     "queuePrivateDnsZoneResourceId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Conditional. Existing Queue private DNS zone ID for the shared backup private-endpoint configuration."
+        "description": "Conditional. Existing Queue private DNS zone ID. Required for a new private vault endpoint when Backup DNS integration is enabled."
       }
     },
     "backupVaultName": {

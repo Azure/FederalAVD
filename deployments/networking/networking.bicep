@@ -40,7 +40,7 @@ param includeAvdBypassRoutes bool = false
 @description('Optional. Enables RDP Shortpath for managed networks (ExpressRoute or VPN). Adds an NSG rule allowing inbound UDP 3390 from VirtualNetwork.')
 param rdpShortpathManagedNetworks bool = false
 
-@description('Optional. Enables RDP Shortpath for public networks using STUN/ICE. Deploys a NAT Gateway for cone-shaped NAT, adds AVD service bypass routes on NVA deployments, and adds an NSG rule allowing inbound UDP 3390 from Internet.')
+@description('Optional. Enables public-network RDP Shortpath using STUN/ICE. Creates a NAT Gateway for nat routing, or for NVA routing when AVD bypass routes or public Shortpath are enabled. Adds no inbound UDP 3390 rule; that rule is managed-network only.')
 param rdpShortpathPublicNetworks bool = false
 
 @description('Optional. Shared naming convention for generated network resource names. Explicit resource group, VNet and subnet names remain unchanged.')
