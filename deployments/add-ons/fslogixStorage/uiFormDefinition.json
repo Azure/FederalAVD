@@ -23,7 +23,7 @@
               "options": {
                 "style": "Warning",
                 "text": "Before deployment, verify that the deployment principal has the required resource and role-assignment permissions and that the selected subscription, networking, identity, and supporting services meet the prerequisites for your configuration. Review the complete prerequisite checklist before continuing.",
-                "uri": "https://github.com/Azure/FederalAVD/blob/main/deployments/add-ons/fslogixStorage/README.md#prerequisites"
+                "uri": "https://github.com/Azure/FederalAVD/blob/main/docs/add-ons/fslogix-storage/plan.md#prerequisites"
               }
             },
             {
@@ -406,7 +406,7 @@
               "options": {
                 "style": "Info",
                 "text": "Automation updates storage application manifests, enables cloud group SIDs for cloud-only users, and grants delegated Graph consent. Supply an existing identity with Application.ReadWrite.All and DelegatedPermissionGrant.ReadWrite.All application permissions. MFA exclusions remain manual.",
-                "uri": "[if(equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly'), 'https://github.com/Azure/FederalAVD/blob/main/docs/entra-kerberos-cloud-only.md', 'https://github.com/Azure/FederalAVD/blob/main/docs/entra-kerberos-hybrid.md')]"
+                "uri": "[if(equals(steps('identity').identitySolution, 'EntraKerberos-CloudOnly'), 'https://github.com/Azure/FederalAVD/blob/main/docs/plan/entra-kerberos-cloud-only.md', 'https://github.com/Azure/FederalAVD/blob/main/docs/plan/entra-kerberos-hybrid.md')]"
               }
             },
             {

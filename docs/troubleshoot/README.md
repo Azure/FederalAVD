@@ -180,7 +180,7 @@ same correction is included in the storage-key update add-on. Updating repositor
 does not update an already published Template Spec or an existing submitted deployment.
 Rebuild/republish the affected template and retry through the approved host-deployment process.
 Do not regenerate an active account key merely to avoid its first character; coordinate all
-consumers using the [key-update add-on's rotation precautions](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md#credential-storage-and-rotation-safety).
+consumers using the [key-update add-on's rotation precautions](../add-ons/fslogix-storage/key-distribution.md#credential-storage-and-rotation-safety).
 
 If the native write reports a Win32 error, verify the actual Run Command identity, permission to
 use `Add-Type`, effective credential-storage policy and required restart. The

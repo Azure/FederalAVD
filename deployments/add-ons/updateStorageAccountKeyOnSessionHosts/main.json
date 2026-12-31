@@ -5,27 +5,39 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "4922302377353200742"
+      "templateHash": "4855763308334656406"
     }
   },
   "parameters": {
     "vmNames": {
       "type": "array",
-      "defaultValue": []
+      "defaultValue": [],
+      "metadata": {
+        "description": "Required. Names of the session-host virtual machines on which to update the storage credential."
+      }
     },
     "location": {
       "type": "string",
-      "defaultValue": "[resourceGroup().location]"
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Optional. Azure region for the VM run-command resources."
+      }
     },
     "storageAccountResourceId": {
-      "type": "string"
+      "type": "string",
+      "metadata": {
+        "description": "Required. Resource ID of the Azure Storage account whose key credential will be updated."
+      }
     },
     "storageAccountKey": {
       "type": "int",
       "allowedValues": [
         1,
         2
-      ]
+      ],
+      "metadata": {
+        "description": "Required. Storage account key number to use in the session-host credential. Allowed values are 1 and 2."
+      }
     }
   },
   "variables": {

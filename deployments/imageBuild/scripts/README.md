@@ -35,7 +35,7 @@ Installs OneDrive per-machine for all users and configures machine-wide startup.
 - **Output:** `C:\Windows\Logs\Install-OneDrive.log`
 
 OneDrive installation does not configure Known Folder Move. See the
-[OneDrive, FSLogix, and Storage Sense guidance](../../../docs/onedrive-fslogix.md).
+[OneDrive, FSLogix, and Storage Sense guidance](../../../docs/add-ons/fslogix-storage/plan.md#onedrive-fslogix-and-storage-sense).
 
 ### [Install-Teams.ps1](Install-Teams.ps1)
 
@@ -152,9 +152,9 @@ Removes image-build staging content and transient operating-system data before c
 
 Records the operating-system version, installed applications, and Windows hotfixes for the completed
 image. When the report URI, identity client ID, and blob suffix are supplied, it uploads an image
-manifest ZIP using the image VM identity. The ZIP contains the OS, application, hotfix, local policy,
-security database, audit policy, and collection status files. It is created only when a log storage
-container is configured and does not refresh Group Policy.
+manifest ZIP using the image VM identity. The ZIP contains the OS, application, hotfix,
+`ProvisionedUWPApps.csv`, local policy, security database, audit policy, and collection status files.
+It is created only when a log storage container is configured and does not refresh Group Policy.
 
 - **Parameters:** `ReportBlobUri`, `UserAssignedIdentityClientId`, `APIVersion`, `BlobStorageSuffix`
 - **Output:** `C:\Windows\Logs\Image-Manifest.log`, also captured with customization logs when

@@ -283,7 +283,7 @@ This hybrid approach allows session hosts to be Entra joined while still support
 > domain credentials, or helper-VM domain-controller connectivity. A Graph identity is optional for
 > storage application and consent automation.
 >
-> See [Entra Kerberos for Azure Files with Hybrid Identities](../entra-kerberos-hybrid.md).
+> See [Entra Kerberos for Azure Files with Hybrid Identities](../plan/entra-kerberos-hybrid.md).
 
 **Parameter Configuration:**
 
@@ -317,7 +317,7 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 > For Entra Kerberos with Cloud Only Identities, this solution can automate the required App Registration updates (Private Link URIs, group support tag, and admin consent), if you provide a User Assigned Managed Identity with the correct permissions.
 >
 >
-> See [Entra Kerberos Cloud Only Support for Azure Files](../entra-kerberos-cloud-only.md) for details on the required permissions and manual steps if you choose not to use the automation.
+> See [Entra Kerberos Cloud Only Support for Azure Files](../plan/entra-kerberos-cloud-only.md) for details on the required permissions and manual steps if you choose not to use the automation.
 
 **Limitations:**
 
@@ -401,7 +401,7 @@ With `None`, selecting groups restricts the single account pair to those groups;
 
 ### Object Specific Settings and Session-Host Identity
 
-Object Specific Settings need traditional AD group SIDs on a domain-joined or hybrid-Entra joined host ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)). FederalAVD's Entra Kerberos options use Entra-only joined hosts, even for hybrid users, so they can't use `ShardOSS`. Host-pool, additional-host, replacement and policy deployments reject OSS for those options instead of switching to permission sharding. The standalone storage add-on can provision OSS shards for separately managed hybrid-Entra joined hosts; see the [external-host storage workflow](../../deployments/add-ons/fslogixStorage/README.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss). Design detail: [Object Specific Settings and session-host identity](../plan/architecture.md#object-specific-settings-and-session-host-identity).
+Object Specific Settings need traditional AD group SIDs on a domain-joined or hybrid-Entra joined host ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)). FederalAVD's Entra Kerberos options use Entra-only joined hosts, even for hybrid users, so they can't use `ShardOSS`. Host-pool, additional-host, replacement and policy deployments reject OSS for those options instead of switching to permission sharding. The standalone storage add-on can provision OSS shards for separately managed hybrid-Entra joined hosts; see the [external-host storage workflow](../add-ons/fslogix-storage/identity.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss). Design detail: [Object Specific Settings and session-host identity](../plan/architecture.md#object-specific-settings-and-session-host-identity).
 
 ### Container Types
 
@@ -579,7 +579,7 @@ When using Azure NetApp Files (`fslogixStorageService = 'AzureNetAppFiles'`):
 
 **Management Resources (Azure Files Premium only):**
 
-- Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../../deployments/add-ons/storageQuotaManager/README.md))
+- Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../add-ons/storage-quota-manager/README.md))
 - App Service Plan, Application Insights, and metadata storage account
 
 **Backup Resources (optional):**
@@ -681,7 +681,7 @@ Automatically monitors and increases Azure Files Premium file share quotas for F
 - Growing user populations requiring proactive storage capacity management
 - Compliance scenarios requiring automated capacity management
 
-**Documentation:** [Storage Quota Manager Add-On](../../deployments/add-ons/storageQuotaManager/README.md)
+**Documentation:** [Storage Quota Manager Add-On](../add-ons/storage-quota-manager/README.md)
 
 ### Session Host Replacer
 

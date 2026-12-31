@@ -8,7 +8,7 @@
 Enable monitoring when required, or select approved existing Log Analytics, data collection rule
 (DCR), and data collection endpoint (DCE) resources. Policy-governed subscriptions may require the
 workspace before other resources are deployed. Validate ingestion and alerts after deployment.
-See [monitoring parameters](../../../deployments/hostpools/README.md#monitoring) and [AVD Alerts](../../avd-alerts.md).
+See [monitoring parameters](../../../deployments/hostpools/README.md#monitoring) and [AVD Alerts](../../add-ons/avd-alerts/README.md).
 
 ## Backup verification
 

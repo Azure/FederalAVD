@@ -166,8 +166,8 @@ tools/                ← utility scripts
 | Air-gapped (Secret/Top Secret) deployment | `docs/plan/air-gapped-clouds.md` |
 | Troubleshooting errors | `docs/troubleshoot/README.md` |
 | Parameter reference | `docs/reference/parameters.md` |
-| FSLogix with Entra ID (cloud-only) | `docs/entra-kerberos-cloud-only.md` |
-| FSLogix with Entra ID (hybrid) | `docs/entra-kerberos-hybrid.md` |
+| FSLogix with Entra ID (cloud-only) | `docs/plan/entra-kerberos-cloud-only.md` |
+| FSLogix with Entra ID (hybrid) | `docs/plan/entra-kerberos-hybrid.md` |
 | Custom RBAC roles | `docs/reference/custom-roles.md` |
 | Session Host Replacer (auto-drain/replace) | `docs/add-ons/session-host-replacer/README.md` |
 | BCDR / DR strategy | `docs/plan/bcdr.md` |
@@ -287,7 +287,7 @@ Key workbooks and their raw URLs:
 
 Alert queries that cover the same condition as a workbook query should use the workbook as the
 authoritative source. Deviations are intentional and documented in
-`deployments/add-ons/avdAlerts/README.md` under "Query Design and Validation".
+`docs/add-ons/avd-alerts/monitor.md` under "Query Design and Validation".
 
 ## Notes about UIFormDefinition files
 

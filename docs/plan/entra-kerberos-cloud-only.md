@@ -1,6 +1,5 @@
-﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](solutions/image-build/README.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
-
-↩ **Back to:** [Host Pool Deployment](solutions/host-pools/README.md)
+[FederalAVD](../../README.md) › [Docs](../README.md) › [Plan](README.md) › Entra Kerberos cloud-only
+**Cloud-only** · [Hybrid](entra-kerberos-hybrid.md)
 
 # Entra Kerberos for Azure Files (Cloud-Only Identities)
 
@@ -41,6 +40,7 @@ For the official Microsoft documentation see [Enable Microsoft Entra Kerberos Au
 | Region | Azure Public only for cloud-only identities |
 
 Windows 10 and Windows Server 2022 do not meet the cloud-only client prerequisites.
+See Microsoft's [identity and client prerequisites](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cintune).
 
 ### User Assigned Managed Identity (Optional)
 
@@ -61,48 +61,24 @@ The User Assigned Managed Identity requires the following **Application** permis
 | `Application.ReadWrite.All` | Application | Required to search for and update the App Registration created by the Storage Account, including adding `identifierUris` and `requiredResourceAccess`. |
 | `DelegatedPermissionGrant.ReadWrite.All` | Application | Required to grant Admin Consent (`oauth2PermissionGrants`) for the API permissions. |
 
-#### Creating the Identity and Assigning Permissions
+#### Creating the identity and assigning permissions
 
-You can use the following PowerShell script to create the User Assigned Managed Identity and assign the required Graph permissions.
+Create a user-assigned managed identity in the target Azure environment and connect Microsoft Graph
+separately in its authorized environment. Follow the [Microsoft Entra Kerberos setup guidance](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cintune) and use the repository helpers below; these are not the Session Host Replacer device-cleanup permission helper.
 
-Use `tools/Set-EntraKerberosManagedIdentityPermissions.ps1` to grant the two permissions, then use
-`tools/Test-EntraKerberosManagedIdentityPermissions.ps1` to verify them. These tools are separate
-from the Session Host Replacer permission helper, which grants device-cleanup permissions.
-
-> [!IMPORTANT]
-> To run this script successfully, you need permissions in two scopes:
->
-> 1. **Entra ID**: You must be a **Privileged Role Administrator** or **Global Administrator**. The `Application Administrator` role is **insufficient** because it cannot grant `Application.ReadWrite.All` for the Microsoft Graph API.
-> 2. **Azure Subscription/Resource Group**: You must be a **Contributor** or **Managed Identity Contributor** to create the User Assigned Managed Identity resource.
+To grant application permissions, use **Privileged Role Administrator** or **Global Administrator**;
+**Application Administrator** cannot grant `Application.ReadWrite.All`. Creating the identity
+requires **Contributor** or **Managed Identity Contributor** on the Azure subscription or resource group.
+Connect Graph with `Application.Read.All` and `AppRoleAssignment.ReadWrite.All`, then verify
+`Get-MgContext` before running from the repository root:
 
 ```powershell
-# Parameters
-$SubscriptionId = "<Your Subscription ID>"
-$ResourceGroupName = "<Your Resource Group Name>"
-$IdentityName = "<managed-identity-name>"
-$Location = "<Region>"
-$Environment = "<authorized-azure-environment-name>"
-
-# Connect to Azure
-Connect-AzAccount -Environment $Environment
-Set-AzContext -SubscriptionId $SubscriptionId
-
-# 1. Create the User Assigned Managed Identity
-$identity = Get-AzUserAssignedIdentity -ResourceGroupName $ResourceGroupName -Name $IdentityName -ErrorAction SilentlyContinue
-if (-not $identity) {
-    New-AzUserAssignedIdentity -ResourceGroupName $ResourceGroupName -Name $IdentityName -Location $Location
-    $identity = Get-AzUserAssignedIdentity -ResourceGroupName $ResourceGroupName -Name $IdentityName
-}
-Write-Host "Identity Created: $($identity.Name)"
-
-# 2. Connect Microsoft Graph separately.
-# Follow the connection instructions for the target environment. Do not infer the Graph
-# environment name or endpoint from the Azure environment in Secret or Top Secret.
-$requiredScopes = @('Application.Read.All', 'AppRoleAssignment.ReadWrite.All')
-Connect-MgGraph -Environment '<authorized-graph-environment-name>' -Scopes $requiredScopes
+Connect-AzAccount -Environment '<authorized-azure-environment-name>'
+Set-AzContext -SubscriptionId '<subscription-id>'
+$identity = Get-AzUserAssignedIdentity -ResourceGroupName '<resource-group-name>' -Name '<managed-identity-name>'
+Connect-MgGraph -Environment '<authorized-graph-environment-name>' -Scopes @('Application.Read.All', 'AppRoleAssignment.ReadWrite.All')
 Get-MgContext | Select-Object Account, TenantId, Environment, Scopes
 
-# 3. Grant and verify the application-update identity permissions.
 .\tools\Set-EntraKerberosManagedIdentityPermissions.ps1 `
     -ManagedIdentityObjectId $identity.PrincipalId `
     -ManagedIdentityClientId $identity.ClientId
@@ -138,42 +114,28 @@ If you provide the Resource ID of the Managed Identity with the required permiss
 
 ### Without User Assigned Managed Identity
 
-If you do **not** provide the Managed Identity:
-
-1. **Authorization**: Storage access uses the same default or selected-group RBAC policy shown above.
-2. **Manual Configuration Required**: You must manually perform the following steps after deployment:
-    * **Grant Admin Consent**[^1]:
-        1. Navigate to **App registrations** in the Azure Portal.
-        2. Select **All applications** and search for the storage account name.
-        3. Select **API permissions** and click **Grant admin consent for [Tenant Name]**.
-    * **Update Manifest (Private Link)**[^2]:
-        1. Navigate to **App registrations** and select the storage account application.
-        2. Select **Manifest**.
-        3. Locate the `identifierUris` array and add the private link URIs (e.g., `api://<storageAccountName>.privatelink.file.core.windows.net`).
-        4. Save the changes.
-    * **Enable Cloud Groups**[^3]:
-        1. In the **Manifest**, locate the `tags` array.
-        2. Add `"kdc_enable_cloud_group_sids"` to the array.
-        3. Save the changes.
-    * **File-share RBAC**: If the deployment did not create role assignments, assign `Storage File Data SMB Share Contributor` to the intended group at the `fileshares` scope.
+Without the identity, apply the same default or selected-group RBAC policy and manually grant
+[admin consent][^1], update the application's [Private Link identifier URIs][^2], and add
+`kdc_enable_cloud_group_sids` to its [tags][^3] without replacing existing tags. If the deployment
+did not create role assignments, grant `Storage File Data SMB Share Contributor` to each intended
+group at `fileshares` scope.
 
 > [!NOTE]
 > When an application-update managed identity is supplied, shared orchestration performs these
 > operations with
-> [`Update-StorageAccountApplicationManifest.ps1`](../deployments/shared/scripts/Update-StorageAccountApplicationManifest.ps1)
+> [`Update-StorageAccountApplicationManifest.ps1`](../../deployments/shared/scripts/Update-StorageAccountApplicationManifest.ps1)
 > and
-> [`Grant-StorageAccountApplicationConsent.ps1`](../deployments/shared/scripts/Grant-StorageAccountApplicationConsent.ps1).
+> [`Grant-StorageAccountApplicationConsent.ps1`](../../deployments/shared/scripts/Grant-StorageAccountApplicationConsent.ps1).
 > Without that identity, the manual steps above remain required.
 
 ## Post Deployment Manual Steps
 
-Regardless of whether you use the Managed Identity or not, the following step is required:
-
-* **MFA Exclusion**: The storage account application(s) must be excluded from Conditional Access policies requiring MFA.
-    1. Navigate to **Entra ID > Security > Conditional Access**.
-    2. Identify policies that enforce MFA for all cloud apps or specific apps.
-    3. Exclude the storage account application (Service Principal) created by the deployment. The storage account app should have the same name as the storage account in the conditional access exclusion list. When searching for the storage account app in the conditional access exclusion list, search for: `[Storage Account] <your-storage-account-name>.file.<environmentSuffix>`. Remember to replace `<your-storage-account-name>` with the proper value.
+Regardless of identity automation, exclude each storage account application from Conditional Access
+policies requiring MFA; search for `[Storage Account] <your-storage-account-name>.file.<environmentSuffix>`.
+See Microsoft's [MFA exclusion guidance](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cintune#disable-multifactor-authentication-on-the-storage-account).
 
 [^1]: [Grant Admin Consent to the New Service Principal](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cregkey#grant-admin-consent-to-the-new-service-principal)
 [^2]: [Update the identifier Uris](https://learn.microsoft.com/en-us/troubleshoot/azure/azure-storage/files/security/files-troubleshoot-smb-authentication?toc=%2Fazure%2Fstorage%2Ffiles%2Ftoc.json&tabs=azure-portal#error-1326---the-username-or-password-is-incorrect-when-using-private-link)
 [^3]: [Enable Cloud Group Support](https://learn.microsoft.com/en-us/entra/identity/authentication/kerberos#group-sid-limit-in-entra-kerberos)
+
+**Next:** [Plan hybrid Entra Kerberos](entra-kerberos-hybrid.md).

@@ -9,6 +9,8 @@ your environment before deploying.
 - [Management approach](host-pool-types.md): compare standard and automated pools.
 - [Design](architecture.md) and [secure endpoint architecture](secure-endpoint-architecture.md): review resource and security boundaries.
 - [Limitations](limitations.md): check cloud and scenario restrictions.
+- [Entra Kerberos cloud-only](entra-kerberos-cloud-only.md): plan identity-based access for cloud-only users.
+- [Entra Kerberos hybrid](entra-kerberos-hybrid.md): plan identity-based access for hybrid users.
 - [Compliance mappings](compliance/README.md): review configuration choices against your requirements.
 - [Business continuity](bcdr.md): plan resilience, backup, and recovery.
 - [Air-gapped clouds](air-gapped-clouds.md): plan transfer and private connectivity.

@@ -1,14 +1,21 @@
-﻿[**Home**](../README.md) | [**Quick Start**](get-started/README.md) | [**Add-Ons**](add-ons/README.md) | [**Host Pool Deployment**](solutions/host-pools/README.md) | [**Image Build**](solutions/image-build/README.md) | [**Artifacts**](solutions/image-management/artifacts.md) | [**Features**](reference/features.md) | [**Parameters**](reference/parameters.md) | [**Compliance**](plan/compliance/README.md) | [**BCDR**](plan/bcdr.md)
+[FederalAVD](../../../README.md) › [Docs](../../README.md) › [Add-ons](../README.md) › M365 Route Table Updater
+[Overview](README.md) · **Plan** · [Deploy](deploy.md) · [Operate](operate.md) · [Monitor](monitor.md) · [Troubleshoot](troubleshoot.md) · [Reference](reference.md)
 
-# Keep Microsoft 365 off the forced tunnel
+# Plan M365 Route Table Updater
 
-## What it does
+## Prerequisites
 
-Many federal networks send all traffic on-premises with a default route (forced tunneling). That slows Microsoft 365 and Teams and uses VPN/ExpressRoute bandwidth. This add-on keeps a route table filled with Microsoft 365 address ranges pointing to the internet, so that traffic takes the direct path, and refreshes them on a schedule.
+Use an existing route table in the deployment subscription. The deployment principal needs
+permission to deploy and create role assignments in the operations and route-table resource
+groups, such as Owner or Contributor plus User Access Administrator. No dedicated subnet or
+private endpoint is required for the Automation Account.
 
-![Two ways to use the M365 route table](images/m365-routes-two-patterns.png)
+The account disables public inbound access and local authentication. The runbook's sandbox
+still needs outbound access to the Microsoft 365 IP/URL service and the cloud's ARM endpoint.
 
-_Attach the managed route table to the host pool subnet (A) or to the Azure Firewall subnet (B)._
+![Two ways to use the M365 route table](../../images/m365-routes-two-patterns.png)
+
+_Attach the managed route table to the host pool subnet (A) or Azure Firewall subnet (B)._
 
 ## Choose where to attach it
 
@@ -47,21 +54,4 @@ The runbook adds every Microsoft 365 endpoint range that has IP addresses, acros
 - The runbook leaves your other routes alone, with one exception: if you already have a route for exactly the same address range as a Microsoft 365 route, the runbook replaces it, because Azure doesn't allow two routes with the same prefix.
 - Routes change when Microsoft publishes a new endpoint version. Before go-live, inspect a session host NIC's effective routes and confirm the M365 prefixes use next hop **Internet**.
 
-## How it works
-
-1. A schedule starts the runbook at the configured interval.
-2. The runbook checks the selected Microsoft 365 endpoint version against its per-instance route-table tag. If the version is unchanged, it exits.
-3. It downloads the selected endpoint list from Microsoft's IP/URL web service.
-4. It builds routes from endpoint entries with IP addresses and skips duplicate CIDRs.
-5. It replaces that instance's Microsoft 365 routes in one route-table update. Your other routes stay (see Plan for).
-6. It stores the endpoint version in a per-instance tag.
-
-## Security defaults
-
-- The Automation Account has `publicNetworkAccess: false` and `disableLocalAuth: true`.
-- A system-assigned managed identity authenticates to Azure; no credentials are stored.
-- The identity receives Network Contributor on the route table's resource group.
-
-## Deploy the add-on
-
-For deployment, parameters, redeployment, and troubleshooting, see [Keep Microsoft 365 off the forced tunnel](../deployments/add-ons/updateRouteTableWithM365Routes/README.md).
+**Next:** [Deploy](deploy.md)

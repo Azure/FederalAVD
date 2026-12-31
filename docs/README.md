@@ -18,7 +18,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Host pool management](plan/host-pool-types.md): compare standard and automated host pools.
 - [Compliance mappings](plan/compliance/README.md): review controls and configuration choices.
 - [Business continuity](plan/bcdr.md): plan availability and recovery.
-- [OneDrive and FSLogix](onedrive-fslogix.md): plan profile and storage settings.
+- [OneDrive and FSLogix](add-ons/fslogix-storage/plan.md#onedrive-fslogix-and-storage-sense): plan profile and storage settings.
 - [Secure endpoint architecture](plan/secure-endpoint-architecture.md): understand the security model.
 
 ## Solutions
@@ -28,17 +28,17 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Image build](solutions/image-build/README.md): build a custom session-host image.
 - [Artifacts](solutions/image-management/artifacts.md): package and deploy software and configuration.
 - [VM Applications](solutions/image-management/vm-applications.md): publish packages to a Compute Gallery.
-- [Entra Kerberos, cloud-only](entra-kerberos-cloud-only.md) and
-  [hybrid](entra-kerberos-hybrid.md): configure Azure Files identity.
+- [Entra Kerberos, cloud-only](plan/entra-kerberos-cloud-only.md) and
+  [hybrid](plan/entra-kerberos-hybrid.md): configure Azure Files identity.
 - [VDI optimization](solutions/image-build/reference-vdi-optimization.md): review image settings and trade-offs.
 
 ## Add-ons
 
 - [Add-on catalog](add-ons/README.md): choose operational add-ons.
 - [Session Host Replacer](add-ons/session-host-replacer/README.md): understand controlled host replacement.
-- [AVD Alerts](avd-alerts.md): monitor host pools and infrastructure.
-- [Storage Quota Manager](storage-quota-manager.md): manage Azure Files share quotas.
-- [Microsoft 365 routes](m365-route-table-updater.md): plan route-table updates.
+- [AVD Alerts](add-ons/avd-alerts/README.md): monitor host pools and infrastructure.
+- [Storage Quota Manager](add-ons/storage-quota-manager/README.md): manage Azure Files share quotas.
+- [Microsoft 365 routes](add-ons/m365-route-table-updater/README.md): plan route-table updates.
 
 ## Operate
 

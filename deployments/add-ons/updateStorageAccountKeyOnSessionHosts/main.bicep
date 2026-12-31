@@ -1,6 +1,13 @@
+@description('Required. Names of the session-host virtual machines on which to update the storage credential.')
 param vmNames array = []
+
+@description('Optional. Azure region for the VM run-command resources.')
 param location string = resourceGroup().location
+
+@description('Required. Resource ID of the Azure Storage account whose key credential will be updated.')
 param storageAccountResourceId string
+
+@description('Required. Storage account key number to use in the session-host credential. Allowed values are 1 and 2.')
 @allowed([1, 2])
 param storageAccountKey int
 
