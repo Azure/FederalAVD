@@ -1998,8 +1998,6 @@ output fslogixLocalOfficeStorageAccountResourceIds array = deployFSLogixStorage
   : effectiveFslogixExistingLocalOfficeStorageAccountResourceIds
 output fslogixRemoteProfileStorageAccountResourceIds array = effectiveFslogixExistingRemoteProfileStorageAccountResourceIds
 output fslogixRemoteOfficeStorageAccountResourceIds array = effectiveFslogixExistingRemoteOfficeStorageAccountResourceIds
-@description('Deprecated: misspelled. Use hostResourceGroupId.')
-output hostResouceGroupId string = subscriptionResourceId('Microsoft.Resources/resourceGroups', effectiveHostsResourceGroup)
 output hostResourceGroupId string = subscriptionResourceId('Microsoft.Resources/resourceGroups', effectiveHostsResourceGroup)
 output virtualMachineNames array = sessionHosts.outputs.virtualMachineNames
 output workspaceFeedPrivateEndpointResourceId string = manageFeedWorkspace
