@@ -274,7 +274,7 @@
                   "name": "rdpProperties",
                   "type": "Microsoft.Common.TextBox",
                   "label": "Custom RDP properties",
-                  "toolTip": "Specify the configuration for the RDP properties on the AVD host pool.",
+                  "toolTip": "Semicolon-separated, on one line. Single sign-on is set on the Session Hosts step; an enablerdsaadauth value here takes precedence. Users refresh their client after changes. https://learn.microsoft.com/azure/virtual-desktop/rdp-properties",
                   "constraints": {
                     "required": false
                   }
@@ -1462,6 +1462,34 @@
                         "description": "Session hosts are Microsoft Entra joined with no domain controller. Fully cloud-native; no line-of-sight requirements. The FSLogix Azure Files authentication method is configured on the User Profiles step."
                       }
                     ]
+                  }
+                },
+                {
+                  "name": "enableEntraSso",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "Enable Microsoft Entra single sign-on",
+                  "defaultValue": true,
+                  "visible": "[or(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'))]",
+                  "toolTip": "Adds enablerdsaadauth:i:1 for Microsoft Entra single sign-on. Needs tenant setup and Conditional Access for Windows Cloud Login. Redeploying a pool with this checked turns SSO on. Clear to leave it off."
+                },
+                {
+                  "name": "entraSsoEntraInfo",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(steps('hosts').identity.enableEntraSso, true), equals(steps('hosts').identity.machineIdentity, 'EntraID'))]",
+                  "options": {
+                    "style": "Info",
+                    "text": "Complete single sign-on tenant setup before users connect. With AD DS domain controllers, also create a Kerberos server object.",
+                    "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
+                  }
+                },
+                {
+                  "name": "entraSsoAddsWarning",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(steps('hosts').identity.enableEntraSso, true), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices'))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "Clear this unless the hosts are Microsoft Entra hybrid joined and a Kerberos server object exists; otherwise users can see connection errors.",
+                    "uri": "https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on"
                   }
                 },
                 {
@@ -6083,7 +6111,7 @@
         "hostPoolType": "[if(equals(steps('controlPlane').hostPool.type, 'Pooled'), concat(steps('controlPlane').hostPool.type, ' ', steps('controlPlane').hostPool.loadBalancerAlgorithm), concat(steps('controlPlane').hostPool.type, ' ', steps('controlPlane').hostPool.assignmentType))]",
         "hostPoolMaxSessionLimit": "[if(equals(steps('controlPlane').hostPool.type, 'Pooled'), steps('controlPlane').hostPool.maxSessions, 1)]",
         "hostPoolValidationEnvironment": "[steps('controlPlane').hostPool.validation]",
-        "hostPoolRDPProperties": "[steps('controlPlane').hostPool.rdpProperties]",
+        "hostPoolRDPProperties": "[if(and(equals(steps('hosts').identity.enableEntraSso, true), or(equals(steps('hosts').identity.machineIdentity, 'EntraID'), equals(steps('hosts').identity.machineIdentity, 'ActiveDirectoryDomainServices')), not(contains(toLower(coalesce(steps('controlPlane').hostPool.rdpProperties, '')), 'enablerdsaadauth'))), if(empty(steps('controlPlane').hostPool.rdpProperties), 'enablerdsaadauth:i:1;', if(equals(substring(steps('controlPlane').hostPool.rdpProperties, sub(length(steps('controlPlane').hostPool.rdpProperties), 1), 1), ';'), concat(steps('controlPlane').hostPool.rdpProperties, 'enablerdsaadauth:i:1;'), concat(steps('controlPlane').hostPool.rdpProperties, ';enablerdsaadauth:i:1;'))), coalesce(steps('controlPlane').hostPool.rdpProperties, ''))]",
         "startVMOnConnect": "[steps('controlPlane').hostPool.startVMOnConnect]",
         "appGroupSecurityGroups": "[steps('controlPlane').assignments.groupPickerBlade.transformed.groups]",
         "deployScalingPlan": "[steps('controlPlane').scalingPlan.deployScalingPlan]",

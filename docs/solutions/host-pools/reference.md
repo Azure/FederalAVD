@@ -16,7 +16,7 @@ See [identity parameters](../../../deployments/hostpools/README.md#identity--aut
 
 In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
 
-For Microsoft Entra joined hosts, the standard form does not turn on single sign-on: add `enablerdsaadauth:i:1` to **Custom RDP properties** and configure [Entra single sign-on](https://learn.microsoft.com/en-us/azure/virtual-desktop/configure-single-sign-on).
+The Portal form's **Session Hosts** step shows **Enable Microsoft Entra single sign-on**, checked by default, for Entra ID and AD DS; it is hidden for unsupported Entra Domain Services hosts. It adds `enablerdsaadauth:i:1;` unless **Custom RDP properties** contains an `enablerdsaadauth` value, which takes precedence; use `enablerdsaadauth:i:0` to opt out explicitly. AD DS hosts must be Microsoft Entra hybrid joined and have a Kerberos server object; otherwise clear the checkbox to avoid user connection errors. Complete [Entra single sign-on tenant setup](https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on) and align Conditional Access and sign-in frequency for Windows Cloud Login and Azure Virtual Desktop; see [MFA guidance](https://learn.microsoft.com/azure/virtual-desktop/set-up-mfa). Parameter-file and CLI deployments use exactly the `hostPoolRDPProperties` value you set; the template doesn't add it. Users must refresh their client resources after changes.
 
 For Entra-joined session hosts, choose the sign-in role assigned to the desktop groups on the hosts resource group:
 

@@ -104,6 +104,11 @@ pool before production rollout; see [monthly image operations](../../operate/mon
 
 To change host-pool settings, update the exported parameters and redeploy the host-pool template.
 Review changes to VM parameters and shared resources before submitting the deployment.
+The **Enable Microsoft Entra single sign-on** box is checked by default for Entra ID and AD DS, hidden
+for Entra Domain Services, and subject to the [identity guidance](reference.md#identity). On AD DS,
+clear it unless hosts are hybrid joined with a Kerberos server object. When redeploying an existing
+pool, the checked box turns on SSO unless **Custom RDP properties** contains an `enablerdsaadauth`
+value; clear it to avoid adding the property and review custom properties to retain existing settings.
 For storage quota management, storage-key updates, and VM Run Commands, see [Add-ons](../../add-ons/README.md).
 
 **Next:** [Monitor](monitor.md).

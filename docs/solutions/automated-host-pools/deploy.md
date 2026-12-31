@@ -31,6 +31,8 @@ Publishing a Template Spec makes its guided form available but does not deploy r
 [Detailed Deployment Instructions](#detailed-deployment-instructions) for the publication command,
 prerequisite deployment, Blue Button fallback, and repeatable PowerShell workflow.
 
+On **Session Hosts**, **Enable Microsoft Entra single sign-on** is checked by default for Entra ID and AD DS, and hidden for Entra Domain Services; see [host pool identity guidance](../host-pools/reference.md#identity) for AD DS prerequisites, Custom RDP property precedence, and parameter-file/CLI behavior. Complete [tenant setup](https://learn.microsoft.com/azure/virtual-desktop/configure-single-sign-on) and align Conditional Access for Windows Cloud Login; when redeploying an existing pool, clear the box to avoid adding SSO and review Custom RDP properties to retain the intended settings.
+
 ## Detailed Deployment Instructions
 
 An automated host pool requires a credentials Key Vault, but the entry orchestrator can create a
