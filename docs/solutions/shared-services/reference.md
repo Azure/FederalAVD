@@ -20,7 +20,7 @@ Defaults apply to direct template deployments. The Portal form can select differ
 | --- | --- | --- | --- | --- |
 | `deployKeyVault` | `bool` | `true` | - | Create a combined Premium AVD vault for missing credentials or encryption roles. |
 | `keyVaultSupportsCustomerManagedKeys` | `bool` | `true` | - | Enforce soft delete and purge protection for current or planned customer-managed keys. |
-| `existingSecretsKeyVaultResourceId` | `string` | `''` | - | Existing vault ID used for creation gating; not exposed in the form, modified, or returned. |
+| `existingSecretsKeyVaultResourceId` | `string` | `''` | - | Existing credentials vault ID; not exposed in the form, modified, or returned. A new combined vault is still created when required encryption is not covered by an existing vault. |
 | `keyVaultEnableSoftDelete` | `bool` | `true` | - | Enable soft delete; customer-managed keys enforce it. |
 | `keyVaultEnablePurgeProtection` | `bool` | `true` | - | Enable purge protection; customer-managed keys enforce it. |
 | `keyVaultRetentionInDays` | `int` | `90` | 7-90 | Retention for soft-deleted objects; use 7 for tests and 90 for production. |
@@ -28,7 +28,7 @@ Defaults apply to direct template deployments. The Portal form can select differ
 | `virtualMachineAdminUserName` | `string` (secure) | `''` | - | Store as `VirtualMachineAdminUserName` only in the new vault. |
 | `domainJoinUserPassword` | `string` (secure) | `''` | - | Store as `DomainJoinUserPassword` only in the new vault. |
 | `domainJoinUserPrincipalName` | `string` (secure) | `''` | - | Store as `DomainJoinUserPrincipalName` only in the new vault. |
-| `existingEncryptionKeyVaultResourceId` | `string` | `''` | - | Existing vault ID used for creation gating; not exposed in the form, modified, or returned. |
+| `existingEncryptionKeyVaultResourceId` | `string` | `''` | - | Existing encryption vault ID; not exposed in the form, modified, or returned. A new combined vault is still created when required credentials are not covered by an existing vault. |
 
 ### Key Vault networking
 
