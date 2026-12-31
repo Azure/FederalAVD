@@ -294,11 +294,14 @@ The `RenderedDescription` dimension contains the full profile path — use this 
 - **Immediate:** Put the host in drain mode.
 - Re-enable and start the FSLogix Profile service:
 
+  The event identifies the disabled service. If it is the FSLogix Profile service (frxsvc), re-enable and start it:
+
   ```powershell
   Set-Service -Name frxsvc -StartupType Automatic
   Start-Service -Name frxsvc
   ```
 
+- For any other named service, set it back to its required startup type and start it.
 - Investigate how the service was disabled — this should not happen spontaneously. Check for:
   - GPO or ConfigMgr policy applying a conflicting setting.
   - Antivirus disabling the service.
