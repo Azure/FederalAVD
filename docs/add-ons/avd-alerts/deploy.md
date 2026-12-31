@@ -69,16 +69,4 @@ az deployment sub create \
     hostPoolInfo='[{"hostPoolResourceId":"<host-pool-resource-id>","vmResourceGroupId":"<vm-resource-group-resource-id>","hostPoolType":"Pooled"}]'
 ```
 
-## Alternate PowerShell example
-
-```powershell
-New-AzSubscriptionDeployment `
-  -Location 'eastus2' `
-  -TemplateFile '.\deployments\add-ons\avdAlerts\main.json' `
-  -resourceGroupName '<operations-resource-group>' `
-  -logAnalyticsWorkspaceResourceId '<log-analytics-workspace-resource-id>' `
-  -actionGroupResourceId '<action-group-resource-id>' `
-  -hostPoolInfo @(@{hostPoolResourceId='<host-pool-resource-id>'; vmResourceGroupId='<vm-resource-group-resource-id>'; hostPoolType='Pooled'})
-```
-
 **Next:** [Operate](operate.md)
