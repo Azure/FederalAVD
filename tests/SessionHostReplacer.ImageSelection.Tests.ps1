@@ -326,6 +326,79 @@ Describe 'Session Host Replacer numeric gallery selection and pilot exclusions' 
         ($requestedVersions -join ',') | Should -Be '1.0.0'
     }
 
+    It 'normalizes a gallery <AliasSuffix> alias to definition selection without mutating the caller reference' -TestCases @(
+        @{ AliasSuffix = '/versions/latest' }
+        @{ AliasSuffix = '/versions/Latest' }
+        @{ AliasSuffix = '/Versions/LATEST' }
+    ) {
+        param($AliasSuffix)
+        $definitionId = $selectionParameters.ImageReference.id
+        $callerId = "$definitionId$AliasSuffix"
+        $selectionParameters.ImageReference.id = $callerId
+        $script:selectionVersions = @(
+            New-SelectionTestVersion -Name '1.0.0'
+            New-SelectionTestVersion -Name '2.0.0'
+            New-SelectionTestVersion -Name '3.0.0' -Excluded $true
+        )
+        $result = Get-LatestImageVersion @selectionParameters
+        $result.Definition | Should -Be $definitionId
+        $result.Version | Should -Be '2.0.0'
+        ($requestedVersions -join ',') | Should -Be '2.0.0'
+        $requestedVersions | Should -Not -Contain 'latest'
+        $selectionParameters.ImageReference.id | Should -Be $callerId
+    }
+
+    It 'applies pilot exclusion rules and replication checks for a gallery /versions/latest alias' {
+        $definitionId = $selectionParameters.ImageReference.id
+        $selectionParameters.ImageReference.id = "$definitionId/versions/latest"
+        $script:selectionVersions = @(
+            New-SelectionTestVersion -Name '1.0.0'
+            New-SelectionTestVersion -Name '2.0.0' -Excluded $true
+            New-SelectionTestVersion -Name '3.0.0' -Excluded $true -ReplicationState 'InProgress'
+        )
+        $result = Get-LatestImageVersion @selectionParameters -IncludeExcludedImageVersions $true
+        $result.Definition | Should -Be $definitionId
+        $result.Version | Should -Be '2.0.0'
+        ($requestedVersions -join ',') | Should -Be '3.0.0,2.0.0'
+    }
+
+    It 'fails closed for a gallery /versions/latest alias when no eligible replicated version exists' -TestCases @(
+        @{ Case = 'all excluded'; Excluded = $true; ReplicationState = 'Completed'; ExpectedError = '*No eligible image versions*' }
+        @{ Case = 'not replicated'; Excluded = $false; ReplicationState = 'InProgress'; ExpectedError = '*No replicated image versions*' }
+    ) {
+        param($Case, $Excluded, $ReplicationState, $ExpectedError)
+        $selectionParameters.ImageReference.id += '/versions/latest'
+        $script:selectionVersions = @(
+            New-SelectionTestVersion -Name '2.0.0' -Excluded $Excluded -ReplicationState $ReplicationState
+        )
+        { Get-LatestImageVersion @selectionParameters } | Should -Throw -ExpectedMessage $ExpectedError
+        $requestedVersions | Should -Not -Contain 'latest'
+    }
+
+    It 'rejects a gallery /versions/latest alias with a trailing newline' {
+        $selectionParameters.ImageReference.id += "/versions/latest`n"
+        { Get-LatestImageVersion @selectionParameters } | Should -Throw -ExpectedMessage '*does not match expected format*'
+        $requestedVersions.Count | Should -Be 0
+    }
+
+    It 'resolves a gallery /versions/latest alias to an exact version accepted by Get-ImageReplicaDeploymentLimit' {
+        $definitionId = $selectionParameters.ImageReference.id
+        $selectionParameters.ImageReference.id = "$definitionId/versions/latest"
+        $candidate = New-SelectionTestVersion -Name '2.0.0'
+        $candidate.properties.publishingProfile.replicaCount = 3
+        $candidate.properties.publishingProfile.targetRegions[0].regionalReplicaCount = 2
+        $script:selectionVersions = @($candidate)
+        $resolved = Get-LatestImageVersion @selectionParameters
+        $resolved.Version | Should -Be '2.0.0'
+        $resolved.Definition | Should -Be $definitionId
+        $limit = Get-ImageReplicaDeploymentLimit -ARMToken 'test-token' -ResourceManagerUri 'https://arm.example.invalid' -Image $resolved -Location 'eastus'
+        $limit | Should -Be 40
+        Assert-MockCalled Invoke-AzureRestMethod -Times 2 -Exactly -Scope It -ParameterFilter {
+            $Method -eq 'Get' -and
+            $Uri -eq "https://arm.example.invalid$definitionId/versions/2.0.0?`$expand=ReplicationStatus&api-version=2024-03-03"
+        }
+    }
+
     It 'leaves marketplace latest and pinned selection unchanged' {
         $selectionParameters.ImageReference = @{ publisher = 'publisher'; offer = 'offer'; sku = 'sku'; version = 'latest' }
         $script:selectionVersions = @(

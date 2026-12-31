@@ -128,6 +128,8 @@ Both modes use progressive scale-up when enabled. New image versions reset the p
 | `allowImageVersionRollback` | `false` | Allow replacement when the current image is newer than the latest available image. The default prevents accidental downgrade. |
 | `includeExcludedImageVersions` | `false` | Pilot pools only: include globally or regionally excluded gallery versions in numeric selection. Replication and other safeguards still apply. |
 
+Gallery image references ending in `/versions/latest` (case-insensitive) are normalized to the parent image definition and follow the same numeric `major.minor.patch` ordering, exclusion filtering (including `includeExcludedImageVersions`), rollout delay, and completed regional replication checks. Specific `/versions/<major.minor.patch>` references remain pinned; other version names aren't supported; use the image definition ID or an exact version.
+
 Use the [monthly image release gate](../../operate/monthly-image-release.md#establish-the-pilot-release-gate-before-publication) to validate a candidate before production adoption. A delay is not an approval gate.
 
 ## Session host tags
