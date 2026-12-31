@@ -132,6 +132,8 @@ Gallery image references ending in `/versions/latest` (case-insensitive) are nor
 
 Exact gallery version IDs and Marketplace `version` values are accepted in parameter files; see [image references and pinning](operate.md#image-references) before using them.
 
+A pinned Marketplace version's age comes from the date in its version number (for example `.250605` = June 5, 2025); a version without a date is exempt from the delay.
+
 Use the [monthly image release gate](../../operate/monthly-image-release.md#establish-the-pilot-release-gate-before-publication) to validate a candidate before production adoption. A delay is not an approval gate.
 
 ## Session host tags

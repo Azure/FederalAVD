@@ -411,6 +411,109 @@ Describe 'Session Host Replacer numeric gallery selection and pilot exclusions' 
     }
 }
 
+Describe 'Pinned Marketplace image age (#241)' {
+    BeforeEach {
+        $script:marketplaceVersions = @()
+        $script:marketplaceParameters = @{
+            ARMToken = 'test-token'
+            ResourceManagerUri = 'https://arm.example.invalid'
+            SubscriptionId = '11111111-1111-1111-1111-111111111111'
+            ImageReference = @{
+                publisher = 'pub'
+                offer = 'offer'
+                sku = 'sku'
+                version = '26100.4061.250605'
+            }
+            Location = 'eastus'
+        }
+        Mock Write-LogEntry {}
+        Mock Invoke-AzureRestMethod { return @($script:marketplaceVersions) }
+    }
+
+    It 'uses the date in a pinned Marketplace version without querying Azure' {
+        $result = Get-LatestImageVersion @marketplaceParameters
+
+        $result.Date | Should -Be (Get-Date -Date '2025-06-05')
+        $result.Version | Should -Be '26100.4061.250605'
+        $result.Definition | Should -Be 'marketplace:pub/offer/sku'
+        Assert-MockCalled Invoke-AzureRestMethod -Times 0 -Exactly -Scope It
+        Assert-MockCalled Write-LogEntry -Times 1 -Exactly -Scope It -ParameterFilter {
+            $Message -like "Pinned Marketplace version '26100.4061.250605' image date * (from version)" -and
+            $Level -eq 'Trace'
+        }
+    }
+
+    It 'allows an old pinned Marketplace version through a seven-day delay' {
+        $result = Get-LatestImageVersion @marketplaceParameters
+        $ageDays = (New-TimeSpan -Start $result.Date -End (Get-Date -AsUTC)).TotalDays
+
+        $ageDays | Should -BeGreaterOrEqual 7
+    }
+
+    It 'treats a version without a date as UTC MinValue and exempt from the delay' {
+        $marketplaceParameters.ImageReference.version = '1.0.0'
+        $result = Get-LatestImageVersion @marketplaceParameters
+        $ageDays = (New-TimeSpan -Start $result.Date -End (Get-Date -AsUTC)).TotalDays
+
+        $result.Date | Should -Be ([datetime]::SpecifyKind([datetime]::MinValue, [DateTimeKind]::Utc))
+        $result.Date.Kind | Should -Be ([DateTimeKind]::Utc)
+        $ageDays | Should -BeGreaterOrEqual 30
+        Assert-MockCalled Write-LogEntry -Times 1 -Exactly -Scope It -ParameterFilter {
+            $Message -eq "Pinned Marketplace version '1.0.0' has no date in its version; treating it as exempt from the image publication delay." -and
+            $Level -eq 'Warning'
+        }
+        Assert-MockCalled Invoke-AzureRestMethod -Times 0 -Exactly -Scope It
+    }
+
+    It 'treats a version containing an invalid date as exempt without throwing' {
+        $marketplaceParameters.ImageReference.version = '1.0.991399'
+
+        { Get-LatestImageVersion @marketplaceParameters } | Should -Not -Throw
+        $result = Get-LatestImageVersion @marketplaceParameters
+        $result.Date | Should -Be ([datetime]::SpecifyKind([datetime]::MinValue, [DateTimeKind]::Utc))
+    }
+
+    It 'parses Marketplace latest dates and preserves the existing error for an unrecognized version' {
+        $marketplaceParameters.ImageReference.version = 'latest'
+        $script:marketplaceVersions = @([pscustomobject]@{ name = '1.0.261020' })
+
+        $result = Get-LatestImageVersion @marketplaceParameters
+
+        $result.Version | Should -Be '1.0.261020'
+        $result.Date | Should -Be (Get-Date -Date '2026-10-20')
+        Assert-MockCalled Invoke-AzureRestMethod -Times 1 -Exactly -Scope It
+
+        $script:marketplaceVersions = @([pscustomobject]@{ name = 'unrecognized' })
+        { Get-LatestImageVersion @marketplaceParameters } |
+            Should -Throw -ExpectedMessage 'Image version does not match expected format. Could not extract image date.'
+    }
+
+    It 'preserves parsed and exempt dates through continuation checkpoint serialization' -TestCases @(
+        @{ Version = '26100.4061.250605'; Expected = (Get-Date -Date '2025-06-05') }
+        @{ Version = '1.0.0'; Expected = [datetime]::SpecifyKind([datetime]::MinValue, [DateTimeKind]::Utc) }
+    ) {
+        param($Version, $Expected)
+        $marketplaceParameters.ImageReference.version = $Version
+        $image = Get-LatestImageVersion @marketplaceParameters
+        $checkpointImage = @{
+            Definition = $image.Definition
+            Version = $image.Version
+            Date = ([DateTimeOffset]$image.Date).ToString('o')
+        }
+        $checkpoint = @{ Image = $checkpointImage } | ConvertTo-Json -Depth 10 -Compress
+        $restored = [pscustomobject](($checkpoint | ConvertFrom-Json -AsHashtable).Image)
+        $restoredDate = [datetime]::Parse(
+            [string]$restored.Date,
+            [Globalization.CultureInfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::RoundtripKind
+        )
+        $ageDays = (New-TimeSpan -Start $restoredDate -End (Get-Date -AsUTC)).TotalDays
+
+        $restoredDate | Should -Be $Expected
+        $ageDays | Should -BeGreaterOrEqual 7
+    }
+}
+
 Describe 'Session Host Replacer pilot setting deployment contract' {
     It 'defaults off and maps the form checkbox to the ARM parameter and app setting' {
         $form = Get-Content -LiteralPath (Join-Path $shrRoot 'uiFormDefinition.json') -Raw | ConvertFrom-Json
