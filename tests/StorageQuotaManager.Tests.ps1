@@ -557,7 +557,7 @@ Describe 'Function App deployment and form parity' {
         $quotaForm = Get-Content "$addonRoot\storageQuotaManager\uiFormDefinition.json" -Raw | ConvertFrom-Json
         $replacerForm = Get-Content "$addonRoot\sessionHostReplacer\uiFormDefinition.json" -Raw | ConvertFrom-Json
         $quotaSource = Get-Content "$addonRoot\storageQuotaManager\main.bicep" -Raw
-        $quotaReadme = Get-Content (Join-Path $PSScriptRoot '..\docs\add-ons\storage-quota-manager\monitor.md') -Raw
+        $quotaReadme = Get-Content "$addonRoot\..\..\docs\add-ons\storage-quota-manager\monitor.md" -Raw
         $workbookQueries = @([regex]::Matches($quotaReadme, '(?ms)^```kusto\r?\n(.*?)^```') | ForEach-Object { $_.Groups[1].Value.Trim() })
         . (Join-Path $PSScriptRoot 'NamingTestHelpers.ps1')
         $workbookSource = Get-Content "$addonRoot\storageQuotaManager\modules\workBook\workbook.bicep" -Raw
