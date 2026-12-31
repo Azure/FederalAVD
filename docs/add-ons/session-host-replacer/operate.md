@@ -3,6 +3,18 @@
 
 # Operate Session Host Replacer
 
+## If a new image causes problems
+
+Start at the top row and go only as far as needed.
+
+| Situation | Do this | What happens |
+| --- | --- | --- |
+| Stop starting new batches | [Hold new batches, not existing recovery](#hold-new-batches-not-existing-recovery). | New batches stop; work in flight finishes and recovery continues. |
+| Finish the active rollout on a different version | [Request a different image for future batches](#request-a-different-image-for-future-batches). | Once the request is applied and the next batch is authorized, remaining batches use that exact version. |
+| Put the previous hosts back | For SideBySide with shutdown retention, [roll back to shutdown-retention hosts](#roll-back-to-shutdown-retention-hosts). | Retained hosts restart and bad-image hosts drain; the pool stays pinned until `-ResumeLatest`. |
+| Keep pools off the bad version | In [Azure Compute Gallery](https://learn.microsoft.com/azure/virtual-machines/shared-image-galleries), set **Exclude from latest** on the version or publish a fixed higher version. | Pools following the definition skip the excluded version when `includeExcludedImageVersions=false`; a fixed higher version must pass selection safeguards. Exact-version pins and pilot pools can still select the bad version. |
+| Last resort: stop everything | Stop the Function App; use the [recovery guide](troubleshoot.md#recover-after-fixing-the-original-cause) before restarting. | Both timers stop, but accepted ARM work is not cancelled, drains and deletions are not undone, and autoscale keeps running. |
+
 ## Review or Update Existing Operational Settings
 
 Use [Set-SessionHostReplacerConfiguration.ps1](../../../deployments/add-ons/sessionHostReplacer/tools/Set-SessionHostReplacerConfiguration.ps1)
@@ -55,6 +67,13 @@ cancel external ARM work or stop autoscale. For recovery actions, use the
 
 A gallery image reference can be an image definition ID (recommended), an exact version, or
 `.../versions/latest`, which SHR treats as the image definition.
+
+Exact gallery version IDs and Marketplace `version` values are accepted in parameter files; the
+rollback tool also pins a pool to an exact gallery version. For problems with a new image, use the
+[ladder above](#if-a-new-image-causes-problems) instead of hand-pinning. A hand pin remains until
+you redeploy with the image definition ID, or without a Marketplace version for a Marketplace
+image. Do not redeploy during a rollback pin: deployment parameters replace the pin; use
+`-ResumeLatest` for guided rollback recovery.
 
 > [!WARNING]
 > **Before you update the add-on:** Pools using `.../versions/latest` with
