@@ -22,7 +22,7 @@ The FSLogix Storage Quota Manager is a timer-triggered PowerShell Function App t
 
 ## Features
 
-Session Host Replacer (SHR) shares the infrastructure framework.
+It uses the same shared Function App infrastructure as the Session Host Replacer (SHR) add-on.
 
 - **Automated Quota Management**: Discovers supported accounts across every target storage resource group and adjusts SMB share capacity; unsupported kinds, SKUs, and protocols are explicitly logged and skipped
 - **Smart Tiered Scaling**:
