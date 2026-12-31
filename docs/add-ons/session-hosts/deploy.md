@@ -15,6 +15,11 @@ Publish the add-on Template Specs with
 Azure portal and deploy **AVD Session Hosts**. On **Review + create**, select **Create**. After the
 deployment is submitted, select **Download template and parameters** and retain the working
 parameter file for subsequent PowerShell, Azure CLI, or Session Host Replacer deployments.
+The host pool selector searches the selected subscription using Azure Resource Graph. Recently
+created pools may take time to appear. Select a standard host pool only. The form shows an error
+for pools tagged `hostPoolManagementType: Automated`, but cannot identify automated pools with a
+missing or incorrect tag. The message does not block deployment. Automated pools manage their
+own session hosts and are not supported.
 
 ## Blue Button (Azure Commercial / Government Alternative)
 
