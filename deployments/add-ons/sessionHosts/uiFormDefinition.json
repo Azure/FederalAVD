@@ -34,22 +34,16 @@
               }
             },
             {
-              "name": "hostPoolsApi",
-              "type": "Microsoft.Solutions.ArmApiControl",
-              "condition": "[not(empty(steps('basics').subscription.id))]",
-              "request": {
-                "method": "GET",
-                "path": "[concat(steps('basics').subscription.id, '/providers/Microsoft.DesktopVirtualization/hostPools?api-version=2024-04-03')]"
-              }
-            },
-            {
               "name": "hostPool",
-              "type": "Microsoft.Common.DropDown",
+              "type": "Microsoft.Solutions.ResourceSelector",
               "label": "Host Pool",
-              "multiLine": true,
-              "toolTip": "Select a standard host pool to add session hosts to. Automated host pools are managed by Azure Virtual Desktop and are excluded.",
+              "resourceType": "Microsoft.DesktopVirtualization/hostPools",
+              "visible": "[not(empty(steps('basics').subscription.subscriptionId))]",
+              "toolTip": "Select a standard host pool to add session hosts to.",
+              "scope": {
+                "subscriptionId": "[steps('basics').subscription.subscriptionId]"
+              },
               "constraints": {
-                "allowedValues": "[map(filter(steps('basics').hostPoolsApi.value, (hp) => not(equals(toLower(coalesce(hp.tags.hostPoolManagementType, '')), 'automated'))), (hp) => parse(concat('{\"label\":\"', hp.name, '\",\"description\":\"Resource Group: ', first(skip(split(hp.id, '/'), 4)), '\",\"value\":{\"id\":\"', hp.id, '\",\"name\":\"', hp.name, '\"}}')))]",
                 "required": true
               }
             },
@@ -80,6 +74,15 @@
               "request": {
                 "method": "GET",
                 "path": "[concat(steps('basics').hostPool.id, '?api-version=2024-04-03')]"
+              }
+            },
+            {
+              "name": "hostPoolManagementError",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(not(empty(steps('basics').hostPool)), equals(toLower(coalesce(steps('basics').hostPoolProps.tags.hostPoolManagementType, '')), 'automated'))]",
+              "options": {
+                "style": "Error",
+                "text": "The selected host pool is tagged as automated. Automated host pools manage their own session hosts and are not supported by this add-on. Select a standard host pool."
               }
             },
             {
