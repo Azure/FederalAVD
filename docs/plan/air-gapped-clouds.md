@@ -573,5 +573,5 @@ target environment.
 - [Image Management](../solutions/image-management/README.md), [image build](../solutions/image-build/README.md),
   and [artifact uploader](../solutions/image-management/reference-artifact-script.md)
 - [Session Host Replacer](../add-ons/session-host-replacer/README.md) and [monthly image operations](../operate/monthly-image-release.md)
-- [Storage Quota Manager](../../deployments/add-ons/storageQuotaManager/README.md#air-gapped-deployment)
+- [Storage Quota Manager](../add-ons/storage-quota-manager/plan.md#air-gapped-deployment)
 - [Air-gapped release reference for maintainers](../reference/air-gapped-release.md)

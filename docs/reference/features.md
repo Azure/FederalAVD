@@ -579,7 +579,7 @@ When using Azure NetApp Files (`fslogixStorageService = 'AzureNetAppFiles'`):
 
 **Management Resources (Azure Files Premium only):**
 
-- Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../../deployments/add-ons/storageQuotaManager/README.md))
+- Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../add-ons/storage-quota-manager/README.md))
 - App Service Plan, Application Insights, and metadata storage account
 
 **Backup Resources (optional):**
@@ -681,7 +681,7 @@ Automatically monitors and increases Azure Files Premium file share quotas for F
 - Growing user populations requiring proactive storage capacity management
 - Compliance scenarios requiring automated capacity management
 
-**Documentation:** [Storage Quota Manager Add-On](../../deployments/add-ons/storageQuotaManager/README.md)
+**Documentation:** [Storage Quota Manager Add-On](../add-ons/storage-quota-manager/README.md)
 
 ### Session Host Replacer
 
