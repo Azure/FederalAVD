@@ -70,6 +70,10 @@ group role assignments are deployed only when storage accounts are supplied. Its
 identity and disabled local authentication avoid stored credentials. Assess outbound connectivity
 and your selected cloud's security baseline separately.
 
+The identity receives Log Analytics Contributor on the workspace resource group and Storage
+Account Contributor on each selected storage resource group. The account stores `ResourceManagerUri`
+and `StorageAccountResourceIDs` variables and schedules the storage runbook every 15 minutes.
+
 Capacity rules apply only to pooled pools; session-host health rules apply to both pool types.
 Host-pool and VM alerts receive the `cm-resource-parent` tag; do not assume storage or
 Service Health alerts have it. User-provided tags apply to the Automation Account, its runbook,
