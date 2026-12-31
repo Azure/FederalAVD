@@ -20,15 +20,15 @@
 | `storageQuotaManagerUserAssignedIdentityResourceId` | string | Empty | None specified | Existing same-region user-assigned identity for the Function App. Empty uses system-assigned identity. |
 | `existingAppServicePlanResourceId` | string | Empty | None specified | Existing App Service plan resource ID. Empty deploys a new plan. |
 | `appServicePlanResourceGroupName` | string | Empty | None specified | Resource group for a new App Service plan. Empty uses the Function App resource group; ignored when an existing plan ID is supplied. |
-| `appServicePlanSku` | string | PremiumV3_P0v3 | PremiumV3_P0v3, PremiumV3_P1v3, PremiumV3_P2v3, PremiumV3_P3v3 | SKU for a new App Service plan; ignored when an existing plan ID is supplied. |
-| `zoneRedundant` | bool | false | None specified | Zone redundancy for a new App Service plan. |
+| `appServicePlanSku` | string | `PremiumV3_P0v3` | `PremiumV3_P0v3`, `PremiumV3_P1v3`, `PremiumV3_P2v3`, `PremiumV3_P3v3` | SKU for a new App Service plan; ignored when an existing plan ID is supplied. |
+| `zoneRedundant` | bool | false | None specified | Zone redundancy for a new App Service plan. Verify regional support. |
 | `functionAppDelegatedSubnetResourceId` | string | Empty | None specified | Existing delegated subnet for outbound VNet integration. Required for private runtime Storage; independent of inbound private endpoints and firewall allowlists. |
 | `infrastructureNetworkingConfig` | object | Empty object | None specified | Runtime Storage and Function App inbound networking. Omitted fields use private endpoints and disabled public access. Each family has independent IP and service-endpoint subnet lists. |
 | `privateEndpointSubnetResourceIds` | object | Empty object | None specified | Independent existing storage and functionApp private endpoint subnet IDs. They may share a nondelegated subnet, but must be separate from outbound integration. |
 | `privateDnsZoneResourceIds` | object | Empty object | None specified | Blob and websites private DNS zone IDs. Empty values require approved external DNS; Queue and Table are not used by this timer-only add-on. |
 | `encryptionKeyVaultResourceId` | string | Empty | None specified | Existing encryption Key Vault resource ID when customer-managed runtime Storage encryption is selected. |
 | `keyManagementStorageAccounts` | string | PlatformManaged | PlatformManaged, CustomerManaged, CustomerManagedHSM | Runtime storage key management solution. |
-| `logAnalyticsWorkspaceResourceId` | string | Empty | None specified | Log Analytics workspace resource ID for Application Insights. The form enables monitoring by default. |
+| `logAnalyticsWorkspaceResourceId` | string | Empty | None specified | Log Analytics workspace resource ID for Application Insights. Empty disables monitoring (no Application Insights or workbook). The form enables monitoring by default. |
 | `deployWorkbook` | bool | true | None specified | Deploy the quota and usage workbook in the Function App resource group when a Log Analytics workspace is selected. |
 | `enableDetailedLogging` | bool | true | None specified | Emit a structured quota/usage snapshot for every supported share on every check. Changes and run/error events are always logged. Select a workspace to persist telemetry for workbooks. |
 | `privateLinkScopeResourceId` | string | Empty | None specified | Private Link Scope resource ID for Application Insights. |
@@ -36,7 +36,7 @@
 | `storageResourceGroupIds` | array of strings | Required | 1–20 entries | Explicit storage resource-group IDs in the same tenant and cloud. Deduplicated; all targets are equal and each receives an RG-scoped quota-management role assignment. |
 | `existingStorageQuotaManagerRoleDefinitionId` | string | Empty | None specified | Existing quota-management role GUID or full resource ID. Empty creates a least-privilege custom role. Storage Account Contributor: 17d1049b-9a84-46fb-8f53-869881c3d3ab. |
 | `storageQuotaManagerRoleNameOverride` | string | Empty | maxLength: 256 | Tenant-unique display name for the new custom role. Empty uses the Function App name. Ignored when selecting an existing role. |
-| `timerSchedule` | string | 0 */15 * * * * | None specified | Six-field NCRONTAB timer schedule including seconds. Default checks every 15 minutes. |
+| `timerSchedule` | string | `0 */15 * * * *` | None specified | Six-field NCRONTAB timer schedule, including seconds, in UTC. Default checks every 15 minutes. The Portal form builds the schedule from frequency, hours, days and minute offset; Bicep and parameter files accept a custom expression. |
 
 SQM has no host-pool association or inherited naming. Infrastructure tags come from the
 explicit resource-type tag bags; SQM does not add host-pool parent tags.
