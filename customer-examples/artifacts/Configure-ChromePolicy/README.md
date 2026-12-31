@@ -74,47 +74,46 @@ domain and MDM policies are not removed. Empty arrays preserve existing managed 
 
 ### `AutoSelectCertificateForUrls`
 
-An optional string array of JSON objects, one per URL pattern. Each object has a `pattern`
-string and a `filter` object; for example:
+One rule per URL pattern. Each rule has a `pattern` string and a `filter` object, supplied as
+a hashtable (or a JSON string); for example:
 
 ```powershell
 $rules = @(
-    '{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}}',
-    '{"pattern":"https://portal.example.gov","filter":{"SUBJECT":{"O":"Example Organization"}}}'
+    @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }
+    @{ pattern = 'https://portal.example.gov'; filter = @{ SUBJECT = @{ O = 'Example Organization' } } }
 )
 .\Configure-ChromePolicy.ps1 -AutoSelectCertificateForUrls $rules
 ```
 
 Nonempty input replaces the local list; omission, `$null`, or `@()` preserves it.
 `-ResetPolicy AutoSelectCertificateForUrls` removes it; do not combine reset and input.
-The script checks JSON, a nonempty `pattern`, and an object-valued `filter`; it does not
+The script checks for a nonempty `pattern` and an object-valued `filter`; it does not
 validate browser URL-pattern syntax or the filter schema. Use the vendor format and inspect
-`chrome://policy`. An empty filter (`{}`) imposes no extra restriction beyond the server's
+`chrome://policy`. An empty filter (`@{}`) imposes no extra restriction beyond the server's
 certificate request. Use narrowly scoped patterns and issuer/subject filters; automatic
 selection can disclose a client certificate to a matching site.
 
-For an Image Build customization, use the same `@(...)` string-array syntax as other list
-parameters. In the Portal's **Arguments** field enter:
+For an Image Build customization, separate the rules with commas. In the Portal's
+**Arguments** field enter:
 
 ```text
--AutoSelectCertificateForUrls @('{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}}','{"pattern":"https://portal.example.gov","filter":{}}')
+-AutoSelectCertificateForUrls @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }, @{ pattern = 'https://portal.example.gov'; filter = @{} }
 ```
 
-In an Image Build ARM parameter file, escape the inner JSON quotes:
+In an Image Build ARM parameter file, use the same text; single quotes need no JSON escaping:
 
 ```json
 "vdiCustomizations": {
   "value": [{
     "name": "Configure-ChromePolicy",
     "blobNameOrUri": "Configure-ChromePolicy.zip",
-    "arguments": "-AutoSelectCertificateForUrls @('{\"pattern\":\"https://app.example.gov\",\"filter\":{\"ISSUER\":{\"CN\":\"Example Issuing CA\"}}}','{\"pattern\":\"https://portal.example.gov\",\"filter\":{}}')"
+    "arguments": "-AutoSelectCertificateForUrls @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }, @{ pattern = 'https://portal.example.gov'; filter = @{} }"
   }]
 }
 ```
 
-Each item is an individual JSON-string rule, as required by the browser. The empty filter
-in the second example is intentionally broad and should be replaced with a suitable filter
-for production.
+The empty filter in the second example is intentionally broad and should be replaced with a
+suitable filter for production.
 
 The bundled `chrome.admx`/English ADML defines this policy for Computer and User under
 Content settings; this artifact writes mandatory Computer policy as numbered `REG_SZ`
@@ -164,7 +163,8 @@ does not automatically select a certificate. See the
 
 ### `ExtensionSettings`
 
-Complete Chrome extension-management JSON. Empty preserves policy; a nonempty value replaces
+Complete Chrome extension-management policy, as a hashtable keyed by extension ID (or a JSON
+object string). Empty preserves policy; a nonempty value replaces
 the complete value and is not merged with other browser-management sources. Include all required
 extensions. Reset it with `-ResetPolicy ExtensionSettings`.
 
@@ -176,7 +176,7 @@ commercial-cloud deployments and clients.
 ### `MultimediaRedirectionAllowedVideoSites`, `MultimediaRedirectionAllowedCallSites`, `MultimediaRedirectionHideAdvancedSettings`
 
 These optional values are written under the MMR extension's `3rdparty\extensions` policy key.
-Site lists are semicolon-delimited FQDNs. `HideAdvancedSettings` accepts a nullable Boolean.
+Site lists are string arrays of FQDNs; the script stores them semicolon-delimited. `HideAdvancedSettings` accepts a nullable Boolean.
 Omitted/empty values preserve existing policy. `-ResetPolicy MultimediaRedirection` removes the
 three extension-specific values while leaving `ExtensionSettings` intact.
 
@@ -187,11 +187,22 @@ three extension-specific values while leaving `ExtensionSettings` intact.
 Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
 
 ```powershell
-$extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"force_installed","update_url":"https://clients2.google.com/service/update2/crx"}}'
+$extensionSettings = @{
+    lfmemoeeciijgkjkgbgikoonlkabmlno = @{
+        installation_mode = 'force_installed'
+        update_url        = 'https://clients2.google.com/service/update2/crx'
+    }
+}
 .\Configure-ChromePolicy.ps1 `
     -ExtensionSettings $extensionSettings `
     -MultimediaRedirectionAllowedCallSites 'calls.example.com' `
     -MultimediaRedirectionHideAdvancedSettings $true
+```
+
+The same settings in the **Arguments** field or a parameter file `arguments` value:
+
+```text
+-ExtensionSettings @{ lfmemoeeciijgkjkgbgikoonlkabmlno = @{ installation_mode = 'force_installed'; update_url = 'https://clients2.google.com/service/update2/crx' } } -MultimediaRedirectionAllowedCallSites 'calls.example.com' -MultimediaRedirectionHideAdvancedSettings $true
 ```
 
 ### Basic Usage (Default Settings)

@@ -33,9 +33,9 @@
     [*.]azure.net. A nonempty array replaces numbered REG_SZ list entries. $null or
     @() leaves existing entries unchanged. Does not globally enable pop-up windows.
 .PARAMETER AutoSelectCertificateForUrls
-    'Automatically select client certificates for these sites'. Array of JSON strings,
-    each with a content-setting URL pattern and filter object, for example
-    '{"pattern":"https://app.example.com","filter":{"ISSUER":{"CN":"Example CA"}}}'.
+    'Automatically select client certificates for these sites'. One rule per item, each
+    a hashtable (or JSON string) with a content-setting URL pattern and filter object, for
+    example @{ pattern = 'https://app.example.com'; filter = @{ ISSUER = @{ CN = 'Example CA' } } }.
     A nonempty array replaces the numbered REG_SZ list; omitted, $null or @() preserves it.
     An empty filter adds no certificate restriction beyond the server's request. Review
     patterns and filters carefully. Use ResetPolicy AutoSelectCertificateForUrls to remove it.
@@ -54,10 +54,11 @@
     search. Null/omitted skips the write and preserves existing policy. Configure
     $true explicitly when selecting a managed search provider. This is not a switch.
 .PARAMETER ManagedSearchEngines
-    'Manage Search Engines' (ManagedSearchEngines), a JSON string stored as REG_SZ.
-    Default empty string: preserve existing policy. A non-whitespace value is written
-    verbatim only when DefaultSearchProviderSearchURL is empty; JSON is not validated
-    by this script. Use Edge's documented JSON schema, up to 100 engines, with a default.
+    'Manage Search Engines' (ManagedSearchEngines), stored as a JSON REG_SZ. Supply one
+    hashtable per engine, or one JSON array string.
+    Default empty: preserve existing policy. Written only when
+    DefaultSearchProviderSearchURL is empty; a string is written verbatim and the engine
+    schema is not validated. Use Edge's documented schema, up to 100 engines, with a default.
     Selecting managed engines removes the legacy provider URL/name/keyword/suggestion
     values. Cannot be combined with a nonempty DefaultSearchProviderSearchURL.
     Requires a supporting Edge version (100+); browser restart required.
@@ -84,15 +85,17 @@
     provider means removal. No search-mode selection preserves it. Edge also
     requires an enabled default provider. This is not a global suggestion toggle.
 .PARAMETER ExtensionSettings
-    'Configure extension management settings' JSON written to ExtensionSettings.
+    'Configure extension management settings' written to ExtensionSettings as JSON. Supply
+    a hashtable keyed by extension ID, or a JSON object string.
     Empty preserves existing policy. This replaces the complete browser policy JSON,
     so include every managed extension; it is not merged. Use the vendor schema and
     the Microsoft MMR extension ID when configuring multimedia redirection.
 .PARAMETER MultimediaRedirectionAllowedVideoSites
-    Semicolon-delimited allowed video-redirection sites for the MMR extension. Empty
-    preserves the extension policy value; use ResetPolicy MultimediaRedirection to remove it.
+    Allowed video-redirection sites for the MMR extension, as a string array. They are
+    stored semicolon-delimited; one already-delimited string also works. Empty preserves
+    the extension policy value; use ResetPolicy MultimediaRedirection to remove it.
 .PARAMETER MultimediaRedirectionAllowedCallSites
-    Semicolon-delimited allowed call-redirection sites for the MMR extension. Empty
+    Allowed call-redirection sites for the MMR extension, as a string array. Empty
     preserves the extension policy value.
 .PARAMETER MultimediaRedirectionHideAdvancedSettings
     Nullable Boolean for the MMR extension's HideAdvancedSettings value. Null preserves
@@ -137,7 +140,8 @@ param (
     [Parameter(Mandatory = $false)]
     [string[]]$PopupsAllowedForUrls = @('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net'),
 
-    [string[]]$AutoSelectCertificateForUrls = @(),
+    # Hashtables or JSON strings, one per rule.
+    [object[]]$AutoSelectCertificateForUrls = @(),
 
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$SSLErrorOverrideAllowed = 'Unchanged',
@@ -151,10 +155,10 @@ param (
     [Nullable[bool]]$DefaultSearchProviderEnabled = $null,
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
-    # JSON array of search engine objects, one marked "is_default": true. Leave empty to skip.
+    # Search engine hashtables (or one JSON array string), one marked is_default. Leave empty to skip.
     # NOTE: do not also set DefaultSearchProviderSearchURL - Edge ignores ManagedSearchEngines if that policy is set.
     [Parameter(Mandatory = $false)]
-    [string]$ManagedSearchEngines = '',
+    [object]$ManagedSearchEngines = '',
 
     # Simpler alternative to ManagedSearchEngines - enforces a single default provider.
     # Only written when DefaultSearchProviderSearchURL is non-empty. Do not set both this and
@@ -175,18 +179,36 @@ param (
     [Parameter(Mandatory = $false)]
     [string]$DefaultSearchProviderSuggestURL = '',
 
+    # Hashtable keyed by extension ID, or a JSON object string.
     [Parameter(Mandatory = $false)]
-    [string]$ExtensionSettings = '',
+    [object]$ExtensionSettings = '',
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedVideoSites = '',
+    [string[]]$MultimediaRedirectionAllowedVideoSites = @(),
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedCallSites = '',
+    [string[]]$MultimediaRedirectionAllowedCallSites = @(),
 
     [Parameter(Mandatory = $false)]
     [Nullable[bool]]$MultimediaRedirectionHideAdvancedSettings = $null
 )
+
+# Policy registry values are text, so convert native PowerShell values here.
+if ($ManagedSearchEngines -isnot [string]) {
+    $engines = @($ManagedSearchEngines | Where-Object { $null -ne $_ })
+    $ManagedSearchEngines = if ($engines.Count) { ConvertTo-Json -InputObject $engines -Compress -Depth 20 } else { '' }
+}
+if ($null -ne $ExtensionSettings -and $ExtensionSettings -isnot [string]) {
+    if ($ExtensionSettings -isnot [System.Collections.IDictionary]) { throw 'ExtensionSettings must be a hashtable or a JSON string.' }
+    $ExtensionSettings = ConvertTo-Json -InputObject $ExtensionSettings -Compress -Depth 20
+}
+if ($null -ne $AutoSelectCertificateForUrls) {
+    $AutoSelectCertificateForUrls = @($AutoSelectCertificateForUrls | ForEach-Object {
+            if ($_ -is [string]) { $_ } else { ConvertTo-Json -InputObject $_ -Compress -Depth 20 }
+        })
+}
+[string]$MultimediaRedirectionAllowedVideoSites = $MultimediaRedirectionAllowedVideoSites -join ';'
+[string]$MultimediaRedirectionAllowedCallSites = $MultimediaRedirectionAllowedCallSites -join ';'
 
 if (-not [string]::IsNullOrWhiteSpace($ManagedSearchEngines) -and -not [string]::IsNullOrWhiteSpace($DefaultSearchProviderSearchURL)) {
     throw 'ManagedSearchEngines and DefaultSearchProviderSearchURL are mutually exclusive.'

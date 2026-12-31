@@ -31,9 +31,9 @@
     [*.]azure.net. A nonempty array replaces numbered REG_SZ entries; $null or @()
     leaves existing policy unchanged. Does not globally enable pop-up windows.
 .PARAMETER AutoSelectCertificateForUrls
-    'Automatically select client certificates for these sites'. Array of JSON strings,
-    each with a content-setting URL pattern and filter object, for example
-    '{"pattern":"https://app.example.com","filter":{"ISSUER":{"CN":"Example CA"}}}'.
+    'Automatically select client certificates for these sites'. One rule per item, each
+    a hashtable (or JSON string) with a content-setting URL pattern and filter object, for
+    example @{ pattern = 'https://app.example.com'; filter = @{ ISSUER = @{ CN = 'Example CA' } } }.
     A nonempty array replaces the numbered REG_SZ list; omitted, $null or @() preserves it.
     An empty filter adds no certificate restriction beyond the server's request. Review
     patterns and filters carefully. Use ResetPolicy AutoSelectCertificateForUrls to remove it.
@@ -73,14 +73,16 @@
     DefaultSearchProviderSearchURL are non-whitespace. Otherwise preserved, not removed.
     Requires an enabled default provider; does not globally control all suggestions.
 .PARAMETER ExtensionSettings
-    Extension management settings JSON. Empty preserves policy. A supplied value replaces
+    Extension management settings written as JSON. Supply a hashtable keyed by extension ID,
+    or a JSON object string. Empty preserves policy. A supplied value replaces
     the complete browser policy JSON; include every managed extension rather than relying
     on a merge with another management source.
 .PARAMETER MultimediaRedirectionAllowedVideoSites
-    Semicolon-delimited allowed video-redirection sites for the MMR extension. Empty
-    preserves the extension value.
+    Allowed video-redirection sites for the MMR extension, as a string array. They are
+    stored semicolon-delimited; one already-delimited string also works. Empty preserves
+    the extension value.
 .PARAMETER MultimediaRedirectionAllowedCallSites
-    Semicolon-delimited allowed call-redirection sites for the MMR extension. Empty
+    Allowed call-redirection sites for the MMR extension, as a string array. Empty
     preserves the extension value.
 .PARAMETER MultimediaRedirectionHideAdvancedSettings
     Nullable Boolean for the MMR extension's HideAdvancedSettings value. Null preserves
@@ -127,7 +129,8 @@ param (
     [Parameter(Mandatory = $false)]
     [string[]]$PopupsAllowedForUrls = @('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net'),
 
-    [string[]]$AutoSelectCertificateForUrls = @(),
+    # Hashtables or JSON strings, one per rule.
+    [object[]]$AutoSelectCertificateForUrls = @(),
 
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$SSLErrorOverrideAllowed = 'Unchanged',
@@ -159,18 +162,32 @@ param (
     [Parameter(Mandatory = $false)]
     [string]$DefaultSearchProviderSuggestURL = '',
 
+    # Hashtable keyed by extension ID, or a JSON object string.
     [Parameter(Mandatory = $false)]
-    [string]$ExtensionSettings = '',
+    [object]$ExtensionSettings = '',
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedVideoSites = '',
+    [string[]]$MultimediaRedirectionAllowedVideoSites = @(),
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedCallSites = '',
+    [string[]]$MultimediaRedirectionAllowedCallSites = @(),
 
     [Parameter(Mandatory = $false)]
     [Nullable[bool]]$MultimediaRedirectionHideAdvancedSettings = $null
 )
+
+# Policy registry values are text, so convert native PowerShell values here.
+if ($null -ne $ExtensionSettings -and $ExtensionSettings -isnot [string]) {
+    if ($ExtensionSettings -isnot [System.Collections.IDictionary]) { throw 'ExtensionSettings must be a hashtable or a JSON string.' }
+    $ExtensionSettings = ConvertTo-Json -InputObject $ExtensionSettings -Compress -Depth 20
+}
+if ($null -ne $AutoSelectCertificateForUrls) {
+    $AutoSelectCertificateForUrls = @($AutoSelectCertificateForUrls | ForEach-Object {
+            if ($_ -is [string]) { $_ } else { ConvertTo-Json -InputObject $_ -Compress -Depth 20 }
+        })
+}
+[string]$MultimediaRedirectionAllowedVideoSites = $MultimediaRedirectionAllowedVideoSites -join ';'
+[string]$MultimediaRedirectionAllowedCallSites = $MultimediaRedirectionAllowedCallSites -join ';'
 
 foreach ($policyName in $ResetPolicy) {
     $hasMmrData = $PSBoundParameters.Keys | Where-Object { $_ -like 'MultimediaRedirection*' }

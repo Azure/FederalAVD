@@ -356,83 +356,48 @@ function Get-MsiArgumentList {
   return $msiArguments
 }
 
-function ConvertTo-ParametersSplat {
+function ConvertTo-ArtifactInvocation {
   param([string]$ArgumentString)
 
-  if ([string]::IsNullOrWhiteSpace($ArgumentString)) { return @{} }
-
-  $tokens = @(Split-ArgumentString -ArgumentString $ArgumentString)
-  $parameters = @{}
-  $i = 0
-  while ($i -lt $tokens.Count) {
-    $token = $tokens[$i]
-    if ($token -match '^-(\w+)$') {
-      $paramName = $matches[1]
-      if (($i + 1) -lt $tokens.Count -and $tokens[$i + 1] -notmatch '^-\w+$') {
-        $i++
-        $value = $tokens[$i]
-        if ($value -eq '$true') { $parameters[$paramName] = $true }
-        elseif ($value -eq '$false') { $parameters[$paramName] = $false }
-        elseif ($value -match '^@\((.+)\)$') {
-          # @('val1', 'val2') or @("val1", "val2") array literal.
-          # Split-ArgumentString keeps the whole @(...) as one token via paren-depth tracking.
-          $arrayText = $matches[1]
-          $items = [System.Collections.Generic.List[string]]::new()
-          $itemStart = 0
-          $arrayQuote = $null
-          for ($position = 0; $position -lt $arrayText.Length; $position++) {
-            $character = $arrayText[$position]
-            if ($null -ne $arrayQuote) {
-              if ($character -eq $arrayQuote) {
-                if ($arrayQuote -eq "'" -and $position + 1 -lt $arrayText.Length -and $arrayText[$position + 1] -eq "'") {
-                  $position++
-                }
-                elseif ($arrayQuote -ne '"' -or $position -eq 0 -or $arrayText[$position - 1] -ne '`') {
-                  $arrayQuote = $null
-                }
-              }
-            }
-            elseif ($character -eq "'" -or $character -eq '"') {
-              $arrayQuote = $character
-            }
-            elseif ($character -eq ',') {
-              $items.Add($arrayText.Substring($itemStart, $position - $itemStart))
-              $itemStart = $position + 1
-            }
-          }
-          if ($null -ne $arrayQuote) { throw 'Array arguments contain an unterminated quote.' }
-          $items.Add($arrayText.Substring($itemStart))
-          $parameters[$paramName] = [string[]]($items |
-            ForEach-Object {
-              $item = $_.Trim()
-              if ($item.Length -ge 2 -and $item[0] -eq "'" -and $item[$item.Length - 1] -eq "'") {
-                $item.Substring(1, $item.Length - 2).Replace("''", "'")
-              }
-              else { $item.Trim("'").Trim('"') }
-            } |
-            Where-Object { $_ -ne '' })
-        }
-        elseif ($value.EndsWith(',')) {
-          # "val1", "val2" style: first token ended with a comma; collect the rest.
-          $items = [System.Collections.Generic.List[string]]::new()
-          $items.Add($value.TrimEnd(',').Trim('"').Trim("'"))
-          while (($i + 1) -lt $tokens.Count -and $tokens[$i + 1] -notmatch '^-\w+$') {
-            $i++
-            $nextVal = $tokens[$i]
-            $items.Add($nextVal.TrimEnd(',').Trim('"').Trim("'"))
-            if (-not $nextVal.EndsWith(',')) { break }
-          }
-          $parameters[$paramName] = [string[]]$items
-        }
-        else { $parameters[$paramName] = $value.Trim('"') }
-      }
-      else {
-        $parameters[$paramName] = $true
-      }
-    }
-    $i++
+  # Arguments use native PowerShell syntax so that PowerShell binds every parameter type itself.
+  # The text becomes part of a script block, so only literal values are accepted.
+  $commandText = "x $("$ArgumentString".Trim())"
+  $tokens = $null
+  $parseErrors = $null
+  $syntaxTree = [System.Management.Automation.Language.Parser]::ParseInput($commandText, [ref]$tokens, [ref]$parseErrors)
+  $hint = 'Enclose text values in single quotes.'
+  if ($parseErrors) { throw "Invalid artifact arguments: $($parseErrors[0].Message) $hint" }
+  if ($syntaxTree.EndBlock.Statements.Count -ne 1 -or ($tokens | Where-Object { $_.Kind -eq 'Comment' })) {
+    throw "Invalid artifact arguments: ';', '#', and line breaks are not allowed outside quotes. $hint"
   }
-  return $parameters
+
+  $command = $syntaxTree.EndBlock.Statements[0].PipelineElements[0]
+  $literalNodeTypes = @(
+    'ScriptBlockAst', 'NamedBlockAst', 'PipelineAst', 'StatementBlockAst', 'CommandExpressionAst',
+    'CommandParameterAst', 'StringConstantExpressionAst', 'ConstantExpressionAst', 'ArrayLiteralAst',
+    'ArrayExpressionAst', 'ParenExpressionAst', 'HashtableAst'
+  )
+  foreach ($node in $syntaxTree.FindAll({ $true }, $true)) {
+    $isLiteral = $node.GetType().Name -in $literalNodeTypes -or [object]::ReferenceEquals($node, $command)
+    if ($node -is [System.Management.Automation.Language.VariableExpressionAst]) {
+      $isLiteral = -not $node.Splatted -and $node.VariablePath.UserPath -in @('true', 'false', 'null')
+    }
+    if (-not $isLiteral) {
+      throw "Invalid artifact arguments: '$($node.Extent.Text)' is not a literal value. $hint"
+    }
+  }
+
+  # Unquoted true and false are accepted as Booleans, the same as $true and $false.
+  $booleanWords = @($command.CommandElements | Where-Object {
+      $_ -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+      $_.StringConstantType -eq 'BareWord' -and $_.Value -in @('true', 'false')
+    })
+  for ($index = $booleanWords.Count - 1; $index -ge 0; $index--) {
+    $commandText = $commandText.Insert($booleanWords[$index].Extent.StartOffset, '$')
+  }
+
+  # The status must be read here because $? is lost when this script block returns.
+  return [scriptblock]::Create("param(`$__ArtifactPath, `$__Status)`n& `$__ArtifactPath $($commandText.Substring(2))`n`$__Status.Succeeded = `$?")
 }
 
 function ConvertTo-SuccessExitCodes {
@@ -566,19 +531,15 @@ try {
         }
       }
       'ps1' {
-        If ($Arguments) {
-          Write-Log "Calling '$DestFile' with arguments '$Arguments'"
-          $parameterSplat = ConvertTo-ParametersSplat -ArgumentString $Arguments
-          $LASTEXITCODE = 0
-          & $DestFile @parameterSplat *>&1 | ForEach-Object { $line = "$_"; Add-Content -Path $LogFile -Value $line -ErrorAction SilentlyContinue; $line }
-        }
-        Else {
-          Write-Log "Calling '$DestFile'"
-          $LASTEXITCODE = 0
-          & $DestFile *>&1 | ForEach-Object { $line = "$_"; Add-Content -Path $LogFile -Value $line -ErrorAction SilentlyContinue; $line }
-        }
-        $ScriptSucceeded = $?
-        $ScriptExitCode = $LASTEXITCODE
+        Write-Log "Calling '$DestFile' with arguments '$Arguments'"
+        $invocation = ConvertTo-ArtifactInvocation -ArgumentString $Arguments
+        $status = @{ Succeeded = $false }
+        # A local $LASTEXITCODE would hide the value set by the script's 'exit' statement.
+        $global:LASTEXITCODE = 0
+        & $invocation $DestFile $status *>&1 | ForEach-Object { $line = "$_"; Add-Content -Path $LogFile -Value $line -ErrorAction SilentlyContinue; $line }
+        $ScriptSucceeded = $status.Succeeded
+        # A successful script can leave a nonzero code behind from a native command; ignore it.
+        $ScriptExitCode = if ($ScriptSucceeded) { 0 } else { $global:LASTEXITCODE }
         if (-not (Test-ArtifactExecutionSuccess -ExitCode $ScriptExitCode -AcceptedExitCodes $AcceptedExitCodes -InvocationSucceeded $ScriptSucceeded -IsPowerShellScript $true)) {
           throw "Script '$DestFile' failed with exit code $ScriptExitCode."
         }
@@ -593,19 +554,13 @@ try {
         Write-Log "Finding PowerShell script in '$DestinationPath'."
         $PSScript = (Get-ChildItem -Path $DestinationPath -Filter '*.ps1').FullName
         If ($PSScript.Count -gt 1) { $PSScript = $PSScript[0] }
-        If ($Arguments) {
-          Write-Log "Calling '$PSScript' with arguments '$Arguments'"
-          $parameterSplat = ConvertTo-ParametersSplat -ArgumentString $Arguments
-          $LASTEXITCODE = 0
-          & $PSScript @parameterSplat *>&1 | ForEach-Object { $line = "$_"; Add-Content -Path $LogFile -Value $line -ErrorAction SilentlyContinue; $line }
-        }
-        Else {
-          Write-Log "Calling '$PSScript'"
-          $LASTEXITCODE = 0
-          & $PSScript *>&1 | ForEach-Object { $line = "$_"; Add-Content -Path $LogFile -Value $line -ErrorAction SilentlyContinue; $line }
-        }
-        $ScriptSucceeded = $?
-        $ScriptExitCode = $LASTEXITCODE
+        Write-Log "Calling '$PSScript' with arguments '$Arguments'"
+        $invocation = ConvertTo-ArtifactInvocation -ArgumentString $Arguments
+        $status = @{ Succeeded = $false }
+        $global:LASTEXITCODE = 0
+        & $invocation $PSScript $status *>&1 | ForEach-Object { $line = "$_"; Add-Content -Path $LogFile -Value $line -ErrorAction SilentlyContinue; $line }
+        $ScriptSucceeded = $status.Succeeded
+        $ScriptExitCode = if ($ScriptSucceeded) { 0 } else { $global:LASTEXITCODE }
         if (-not (Test-ArtifactExecutionSuccess -ExitCode $ScriptExitCode -AcceptedExitCodes $AcceptedExitCodes -InvocationSucceeded $ScriptSucceeded -IsPowerShellScript $true)) {
           throw "Script '$PSScript' failed with exit code $ScriptExitCode."
         }

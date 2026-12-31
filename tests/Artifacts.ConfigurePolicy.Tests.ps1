@@ -1051,6 +1051,71 @@ Describe 'Policy artifact input guards' {
         { & $validation -AutoSelectCertificateForUrls $rules } | Should -Not -Throw
     }
 
+    Context 'Native argument values: <Artifact>' -ForEach @(
+        @{ Artifact = 'Configure-EdgePolicy' }
+        @{ Artifact = 'Configure-ChromePolicy' }
+    ) {
+        BeforeAll {
+            $root = Split-Path -Parent $PSScriptRoot
+            $runnerAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'deployments/shared/scripts/Invoke-Customization.ps1'), [ref]$null, [ref]$null)
+            $definition = $runnerAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'ConvertTo-ArtifactInvocation' }, $false)
+            . ([scriptblock]::Create($definition.Extent.Text))
+
+            $artifactAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root "customer-examples/artifacts/$Artifact/$Artifact.ps1"), [ref]$null, [ref]$null)
+            $firstFunction = $artifactAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] } | Select-Object -First 1
+            $guards = @($artifactAst.EndBlock.Statements | Where-Object { $_.Extent.EndOffset -le $firstFunction.Extent.StartOffset })
+            $conversion = [scriptblock]::Create($artifactAst.ParamBlock.Extent.Text + "`n" + ($guards.Extent.Text -join "`n") + "`n" +
+                '[pscustomobject]@{ Extensions = $ExtensionSettings; Video = $MultimediaRedirectionAllowedVideoSites; Calls = $MultimediaRedirectionAllowedCallSites }')
+        }
+
+        It 'converts hashtables and string arrays to policy text' {
+            $arguments = "-ExtensionSettings @{ '*' = @{ installation_mode = 'blocked'; runtime_blocked_hosts = @('a.example') } } -MultimediaRedirectionAllowedVideoSites 'one.example','two.example' -MultimediaRedirectionAllowedCallSites 'calls.example'"
+            $result = & (ConvertTo-ArtifactInvocation -ArgumentString $arguments) $conversion @{}
+
+            $settings = $result.Extensions | ConvertFrom-Json
+            $settings.'*'.installation_mode | Should -BeExactly 'blocked'
+            $result.Extensions | Should -Match '"runtime_blocked_hosts":\["a\.example"\]'
+            $result.Video | Should -BeExactly 'one.example;two.example'
+            $result.Calls | Should -BeExactly 'calls.example'
+        }
+
+        It 'passes existing JSON and semicolon-delimited strings through unchanged' {
+            $json = '{"*":{"installation_mode":"blocked"}}'
+            $result = & $conversion -ExtensionSettings $json -MultimediaRedirectionAllowedVideoSites 'one.example;two.example'
+
+            $result.Extensions | Should -BeExactly $json
+            $result.Video | Should -BeExactly 'one.example;two.example'
+            $result.Calls | Should -BeExactly ''
+        }
+
+        It 'rejects ExtensionSettings that are not an object' {
+            { & $conversion -ExtensionSettings 5 } | Should -Throw '*hashtable or a JSON string*'
+        }
+    }
+
+    It 'converts Edge search engine hashtables to a JSON array, including a single engine' {
+        $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'customer-examples/artifacts/Configure-EdgePolicy/Configure-EdgePolicy.ps1'
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $firstFunction = $artifactAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] } | Select-Object -First 1
+        $guards = @($artifactAst.EndBlock.Statements | Where-Object { $_.Extent.EndOffset -le $firstFunction.Extent.StartOffset })
+        $conversion = [scriptblock]::Create($artifactAst.ParamBlock.Extent.Text + "`n" + ($guards.Extent.Text -join "`n") + "`n" + '$ManagedSearchEngines')
+
+        $engines = & $conversion -ManagedSearchEngines @{ keyword = 'go'; is_default = $true }
+
+        $engines | Should -Match '^\[\{.*\}\]$'
+        ($engines | ConvertFrom-Json)[0].is_default | Should -BeTrue
+        & $conversion -ManagedSearchEngines @() | Should -BeExactly ''
+    }
+
+    It 'binds the Windows Update deferral as a bounded integer' {
+        $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'customer-examples/artifacts/Configure-WindowsUpdatePolicy/Configure-WindowsUpdatePolicy.ps1'
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $binding = [scriptblock]::Create($artifactAst.ParamBlock.Extent.Text + "`n" + '$DeferQualityUpdatesPeriodInDays')
+
+        & $binding -DeferQualityUpdatesPeriodInDays '7' | Should -BeOfType ([int])
+        { & $binding -DeferQualityUpdatesPeriodInDays 31 } | Should -Throw
+    }
+
     It 'passes Image Build JSON arguments through the customization parser: <Artifact>' -TestCases @(
         @{ Artifact = 'Configure-EdgePolicy' }
         @{ Artifact = 'Configure-ChromePolicy' }
@@ -1058,7 +1123,7 @@ Describe 'Policy artifact input guards' {
         param($Artifact)
         $root = Split-Path -Parent $PSScriptRoot
         $runnerAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'deployments/shared/scripts/Invoke-Customization.ps1'), [ref]$null, [ref]$null)
-        foreach ($definition in $runnerAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | Where-Object Name -In @('Split-ArgumentString', 'ConvertTo-ParametersSplat')) {
+        foreach ($definition in $runnerAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | Where-Object Name -EQ 'ConvertTo-ArtifactInvocation') {
             . ([scriptblock]::Create($definition.Extent.Text))
         }
         $path = Join-Path $root "customer-examples/artifacts/$Artifact/$Artifact.ps1"
@@ -1074,8 +1139,7 @@ Describe 'Policy artifact input guards' {
         $parameterFile = ('{' + $parameterExample.Groups[1].Value + '}') | ConvertFrom-Json
         $examples = @($portalExample.Groups[1].Value, $parameterFile.vdiCustomizations.value[0].arguments)
         foreach ($arguments in $examples) {
-            $parameters = ConvertTo-ParametersSplat -ArgumentString $arguments
-            $rules = @(& $validation @parameters)
+            $rules = @(& (ConvertTo-ArtifactInvocation -ArgumentString $arguments) $validation @{})
             $rules.Count | Should -Be 2
             $first = $rules[0] | ConvertFrom-Json
             $second = $rules[1] | ConvertFrom-Json
@@ -1709,7 +1773,7 @@ Describe 'Image Build browser policy customization pipeline' {
         function Find-EmbeddedCustomizationRunner {
             param($Node)
             if ($Node -is [string]) {
-                if ($Node.Contains('function ConvertTo-ParametersSplat')) { $Node }
+                if ($Node.Contains('function ConvertTo-ArtifactInvocation')) { $Node }
             }
             elseif ($Node -is [System.Collections.IDictionary]) {
                 foreach ($value in $Node.Values) { Find-EmbeddedCustomizationRunner $value }

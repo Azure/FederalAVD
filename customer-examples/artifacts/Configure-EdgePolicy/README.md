@@ -75,47 +75,46 @@ policy; use a reset to remove the managed list.
 
 ### `AutoSelectCertificateForUrls`
 
-An optional string array of JSON objects, one per URL pattern. Each object has a `pattern`
-string and a `filter` object; for example:
+One rule per URL pattern. Each rule has a `pattern` string and a `filter` object, supplied as
+a hashtable (or a JSON string); for example:
 
 ```powershell
 $rules = @(
-    '{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}}',
-    '{"pattern":"https://portal.example.gov","filter":{"SUBJECT":{"O":"Example Organization"}}}'
+    @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }
+    @{ pattern = 'https://portal.example.gov'; filter = @{ SUBJECT = @{ O = 'Example Organization' } } }
 )
 .\Configure-EdgePolicy.ps1 -AutoSelectCertificateForUrls $rules
 ```
 
 Nonempty input replaces the local list; omission, `$null`, or `@()` preserves it.
 `-ResetPolicy AutoSelectCertificateForUrls` removes it; do not combine reset and input.
-The script checks JSON, a nonempty `pattern`, and an object-valued `filter`; it does not
+The script checks for a nonempty `pattern` and an object-valued `filter`; it does not
 validate browser URL-pattern syntax or the filter schema. Use the vendor format and inspect
-`edge://policy`. An empty filter (`{}`) imposes no extra restriction beyond the server's
+`edge://policy`. An empty filter (`@{}`) imposes no extra restriction beyond the server's
 certificate request. Use narrowly scoped patterns and issuer/subject filters; automatic
 selection can disclose a client certificate to a matching site.
 
-For an Image Build customization, use the same `@(...)` string-array syntax as other list
-parameters. In the Portal's **Arguments** field enter:
+For an Image Build customization, separate the rules with commas. In the Portal's
+**Arguments** field enter:
 
 ```text
--AutoSelectCertificateForUrls @('{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}}','{"pattern":"https://portal.example.gov","filter":{}}')
+-AutoSelectCertificateForUrls @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }, @{ pattern = 'https://portal.example.gov'; filter = @{} }
 ```
 
-In an Image Build ARM parameter file, escape the inner JSON quotes:
+In an Image Build ARM parameter file, use the same text; single quotes need no JSON escaping:
 
 ```json
 "vdiCustomizations": {
   "value": [{
     "name": "Configure-EdgePolicy",
     "blobNameOrUri": "Configure-EdgePolicy.zip",
-    "arguments": "-AutoSelectCertificateForUrls @('{\"pattern\":\"https://app.example.gov\",\"filter\":{\"ISSUER\":{\"CN\":\"Example Issuing CA\"}}}','{\"pattern\":\"https://portal.example.gov\",\"filter\":{}}')"
+    "arguments": "-AutoSelectCertificateForUrls @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }, @{ pattern = 'https://portal.example.gov'; filter = @{} }"
   }]
 }
 ```
 
-Each item is an individual JSON-string rule, as required by the browser. The empty filter
-in the second example is intentionally broad and should be replaced with a suitable filter
-for production.
+The empty filter in the second example is intentionally broad and should be replaced with a
+suitable filter for production.
 
 The bundled `msedge.admx`/English ADML defines this policy for Computer and User under
 Content settings; this artifact writes mandatory Computer policy as numbered `REG_SZ`
@@ -157,9 +156,9 @@ does not automatically select a certificate. See the
 
 ### `ManagedSearchEngines`
 
-- **Type:** String (JSON array), optional
+- **Type:** One hashtable per engine, or one JSON array string; optional
 - **Default:** `''` (not applied)
-- **Description:** A JSON array of up to 100 search engine objects, one marked `"is_default": true`. When set as a mandatory policy, users cannot add, remove, or edit entries but can pick which listed engine is the default. Each engine can also carry its own `keyword` - typing that keyword followed by a space in the address bar searches with that engine directly, without changing the default.
+- **Description:** Up to 100 search engines, one marked `is_default = $true`. When set as a mandatory policy, users cannot add, remove, or edit entries but can pick which listed engine is the default. Each engine can also carry its own `keyword` - typing that keyword followed by a space in the address bar searches with that engine directly, without changing the default.
 - **Policy Reference:** [ManagedSearchEngines](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines)
 - **Transitions:** Do not combine this with `DefaultSearchProviderSearchURL`; the script
   rejects that ambiguity before writes. Managed engines remove the legacy URL, name,
@@ -176,7 +175,8 @@ does not automatically select a certificate. See the
 
 ### `ExtensionSettings`
 
-Complete Edge `ExtensionSettings` JSON. Empty preserves the existing policy; a nonempty value
+Complete Edge `ExtensionSettings` policy, as a hashtable keyed by extension ID (or a JSON object
+string). Empty preserves the existing policy; a nonempty value
 replaces the complete browser extension-management value. It is not merged with prior local,
 domain or MDM JSON. Include every managed extension that must remain enforced. Reset with
 `-ResetPolicy ExtensionSettings`.
@@ -190,8 +190,8 @@ Azure Government, so do not enable it there; keep the policy for commercial-clou
 
 These values are written beneath
 `HKLM\Software\Policies\Microsoft\Edge\3rdparty\extensions\joeclbldhdmoijbaagobkhlpfjglcihd\policy`.
-Site lists are semicolon-delimited FQDNs, optionally followed by one path segment, as documented
-by Microsoft. Empty strings preserve prior values. `HideAdvancedSettings` is a nullable Boolean;
+Site lists are string arrays of FQDNs, optionally followed by one path segment, as documented
+by Microsoft; the script stores them semicolon-delimited. Empty lists preserve prior values. `HideAdvancedSettings` is a nullable Boolean;
 `$true` writes DWORD `1`, `$false` writes `0`, and omission preserves policy. Use
 `-ResetPolicy MultimediaRedirection` to remove these three extension-specific values without
 removing the complete `ExtensionSettings` policy.
@@ -203,11 +203,22 @@ removing the complete `ExtensionSettings` policy.
 Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
 
 ```powershell
-$extensionSettings = '{"joeclbldhdmoijbaagobkhlpfjglcihd":{"installation_mode":"force_installed","update_url":"https://edge.microsoft.com/extensionwebstorebase/v1/crx"}}'
+$extensionSettings = @{
+    joeclbldhdmoijbaagobkhlpfjglcihd = @{
+        installation_mode = 'force_installed'
+        update_url        = 'https://edge.microsoft.com/extensionwebstorebase/v1/crx'
+    }
+}
 .\Configure-EdgePolicy.ps1 `
     -ExtensionSettings $extensionSettings `
-    -MultimediaRedirectionAllowedVideoSites 'learn.microsoft.com;video.example.com' `
+    -MultimediaRedirectionAllowedVideoSites 'learn.microsoft.com', 'video.example.com' `
     -MultimediaRedirectionHideAdvancedSettings $true
+```
+
+The same settings in the **Arguments** field or a parameter file `arguments` value:
+
+```text
+-ExtensionSettings @{ joeclbldhdmoijbaagobkhlpfjglcihd = @{ installation_mode = 'force_installed'; update_url = 'https://edge.microsoft.com/extensionwebstorebase/v1/crx' } } -MultimediaRedirectionAllowedVideoSites 'learn.microsoft.com','video.example.com' -MultimediaRedirectionHideAdvancedSettings $true
 ```
 
 ### Basic Usage (Default Settings)
@@ -259,7 +270,13 @@ $popups = @('[*.]mil', '[*.]gov', '[*.]contoso.com')
 ### Enforce a Single Managed Search Engine
 
 ```powershell
-$searchEngines = '[{"is_default": true, "keyword": "bing.com", "name": "Bing", "search_url": "https://www.bing.com/search?q={searchTerms}", "suggest_url": "https://www.bing.com/osjson.aspx?query={searchTerms}"}]'
+$searchEngines = @{
+    is_default  = $true
+    keyword     = 'bing.com'
+    name        = 'Bing'
+    search_url  = 'https://www.bing.com/search?q={searchTerms}'
+    suggest_url = 'https://www.bing.com/osjson.aspx?query={searchTerms}'
+}
 
 .\Configure-EdgePolicy.ps1 -ManagedSearchEngines $searchEngines
 ```
@@ -284,28 +301,29 @@ the default. Typing `go <query>` (keyword, then space, then search terms) in the
 searches with that specific engine, bypassing the default:
 
 ```powershell
-$searchEngines = @'
-[
-  {
-    "is_default": true,
-    "keyword": "search.contoso.mil",
-    "name": "Contoso Enterprise Search",
-    "search_url": "https://search.contoso.mil/search?q={searchTerms}",
-    "suggest_url": "https://search.contoso.mil/suggest?q={searchTerms}"
-  },
-  {
-    "keyword": "go",
-    "name": "Contoso Quick Search",
-    "search_url": "https://go.contoso.mil/search?q={searchTerms}"
-  }
-]
-'@
+$searchEngines = @(
+    @{
+        is_default  = $true
+        keyword     = 'search.contoso.mil'
+        name        = 'Contoso Enterprise Search'
+        search_url  = 'https://search.contoso.mil/search?q={searchTerms}'
+        suggest_url = 'https://search.contoso.mil/suggest?q={searchTerms}'
+    }
+    @{
+        keyword    = 'go'
+        name       = 'Contoso Quick Search'
+        search_url = 'https://go.contoso.mil/search?q={searchTerms}'
+    }
+)
 
 .\Configure-EdgePolicy.ps1 -ManagedSearchEngines $searchEngines
 ```
 
-**Note:** JSON whitespace (including newlines) between tokens is valid and does not need to
-be collapsed - the multi-line here-string above can be passed directly.
+As an **Arguments** value:
+
+```text
+-ManagedSearchEngines @{ is_default = $true; keyword = 'search.contoso.mil'; name = 'Contoso Enterprise Search'; search_url = 'https://search.contoso.mil/search?q={searchTerms}' }, @{ keyword = 'go'; name = 'Contoso Quick Search'; search_url = 'https://go.contoso.mil/search?q={searchTerms}' }
+```
 
 ### Disable Address Bar Search
 
