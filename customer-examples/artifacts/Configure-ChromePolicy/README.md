@@ -33,6 +33,7 @@ Chrome's registry root and policy names.
 - Enable or disable Developer Tools (F12) for authorized users
 - Configure a Safe Browsing allowlist for trusted domains
 - Allow popups for specific trusted URLs
+- Optionally select client certificates for specified sites
 - Optionally limit certificate-warning click-through to approved HTTPS origins
 - Optionally enforce address-bar search availability and a single default search provider
 
@@ -51,7 +52,7 @@ Chrome's registry root and policy names.
 
 Array of owned policy names: `SafeBrowsingAllowlistDomains`, `PopupsAllowedForUrls`,
 `SearchProvider`, `DownloadRestrictions`, `ExtensionSettings`, `MultimediaRedirection`,
-`SSLErrorOverrides`. Default: empty. Removes selected local policy
+`SSLErrorOverrides`, `AutoSelectCertificateForUrls`. Default: empty. Removes selected local policy
 after applying other image defaults. `SearchProvider` removes the five managed provider
 values. Explicit data and a reset for the same setting cannot be combined. Unrelated,
 domain and MDM policies are not removed. Empty arrays preserve existing managed lists.
@@ -70,6 +71,59 @@ domain and MDM policies are not removed. Empty arrays preserve existing managed 
 - **Default:** `@('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net')`
 - **Description:** URL patterns allowed to display popup windows
 - **Policy Reference:** [PopupsAllowedForUrls](https://chromeenterprise.google/policies/?policy=PopupsAllowedForUrls)
+
+### `AutoSelectCertificateForUrls`
+
+An optional string array of JSON objects, one per URL pattern. Each object has a `pattern`
+string and a `filter` object; for example:
+
+```powershell
+$rules = @(
+    '{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}}',
+    '{"pattern":"https://portal.example.gov","filter":{"SUBJECT":{"O":"Example Organization"}}}'
+)
+.\Configure-ChromePolicy.ps1 -AutoSelectCertificateForUrls $rules
+```
+
+Nonempty input replaces the local list; omission, `$null`, or `@()` preserves it.
+`-ResetPolicy AutoSelectCertificateForUrls` removes it; do not combine reset and input.
+The script checks JSON, a nonempty `pattern`, and an object-valued `filter`; it does not
+validate browser URL-pattern syntax or the filter schema. Use the vendor format and inspect
+`chrome://policy`. An empty filter (`{}`) imposes no extra restriction beyond the server's
+certificate request. Use narrowly scoped patterns and issuer/subject filters; automatic
+selection can disclose a client certificate to a matching site.
+
+For an Image Build customization, pass a **single JSON array of rule objects** rather than
+the PowerShell `@(...)` form. The customization argument parser splits PowerShell arrays on
+commas, including commas inside JSON. In the Portal's **Arguments** field enter:
+
+```text
+-AutoSelectCertificateForUrls '[{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}},{"pattern":"https://portal.example.gov","filter":{}}]'
+```
+
+In an Image Build ARM parameter file, escape the inner JSON quotes:
+
+```json
+"vdiCustomizations": {
+  "value": [{
+    "name": "Configure-ChromePolicy",
+    "blobNameOrUri": "Configure-ChromePolicy.zip",
+    "arguments": "-AutoSelectCertificateForUrls '[{\"pattern\":\"https://app.example.gov\",\"filter\":{\"ISSUER\":{\"CN\":\"Example Issuing CA\"}}},{\"pattern\":\"https://portal.example.gov\",\"filter\":{}}]'"
+  }]
+}
+```
+
+The JSON-array form must contain at least one rule; the script converts each object into
+the browser's individual JSON-string list entries. The empty filter in the second example
+is intentionally broad and should be replaced with a suitable filter for production.
+
+The bundled `chrome.admx`/English ADML defines this policy for Computer and User under
+Content settings; this artifact writes mandatory Computer policy as numbered `REG_SZ`
+values under `Software\Policies\Google\Chrome\AutoSelectCertificateForUrls`. Use a currently
+supported browser and Windows build. Verify the effective policy and certificate selection
+in a new browser session; domain/MDM policy can override local settings. Unconfigured policy
+does not automatically select a certificate. See the
+[Chrome Enterprise policy reference](https://chromeenterprise.google/policies/?policy=AutoSelectCertificateForUrls).
 
 ### `SSLErrorOverrideAllowed`, `SSLErrorOverrideAllowedForOrigins`
 

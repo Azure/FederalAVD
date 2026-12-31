@@ -1008,10 +1008,17 @@ Describe 'Policy artifact input guards' {
         @{ Artifact = 'Configure-EdgePolicy'; Case = 'search reset'; Inputs = @{ ResetPolicy = 'SearchProvider'; DefaultSearchProviderEnabled = $false }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-EdgePolicy'; Case = 'SSL origins without global block'; Inputs = @{ SSLErrorOverrideAllowedForOrigins = @('https://internal.example.gov') }; Message = '*must be explicitly set to Blocked*' }
         @{ Artifact = 'Configure-EdgePolicy'; Case = 'SSL reset'; Inputs = @{ ResetPolicy = 'SSLErrorOverrides'; SSLErrorOverrideAllowed = 'Blocked' }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'certificate list reset'; Inputs = @{ ResetPolicy = 'AutoSelectCertificateForUrls'; AutoSelectCertificateForUrls = @() }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'certificate filter'; Inputs = @{ AutoSelectCertificateForUrls = @('{"pattern":"https://example.com","filter":null}') }; Message = '*filter object*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'invalid certificate JSON array'; Inputs = @{ AutoSelectCertificateForUrls = @('["not an object"]') }; Message = '*JSON object*' }
+        @{ Artifact = 'Configure-EdgePolicy'; Case = 'empty certificate JSON array'; Inputs = @{ AutoSelectCertificateForUrls = @('[]') }; Message = '*at least one rule*' }
         @{ Artifact = 'Configure-ChromePolicy'; Case = 'list reset'; Inputs = @{ ResetPolicy = 'SafeBrowsingAllowlistDomains'; SafeBrowsingAllowlistDomains = @() }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-ChromePolicy'; Case = 'search reset'; Inputs = @{ ResetPolicy = 'SearchProvider'; DefaultSearchProviderEnabled = $false }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-ChromePolicy'; Case = 'SSL origins without global block'; Inputs = @{ SSLErrorOverrideAllowedForOrigins = @('https://internal.example.gov') }; Message = '*must be explicitly set to Blocked*' }
         @{ Artifact = 'Configure-ChromePolicy'; Case = 'SSL reset'; Inputs = @{ ResetPolicy = 'SSLErrorOverrides'; SSLErrorOverrideAllowed = 'Blocked' }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-ChromePolicy'; Case = 'certificate list reset'; Inputs = @{ ResetPolicy = 'AutoSelectCertificateForUrls'; AutoSelectCertificateForUrls = @() }; Message = '*cannot be combined*' }
+        @{ Artifact = 'Configure-ChromePolicy'; Case = 'certificate filter'; Inputs = @{ AutoSelectCertificateForUrls = @('{"pattern":"https://example.com","filter":null}') }; Message = '*filter object*' }
+        @{ Artifact = 'Configure-ChromePolicy'; Case = 'certificate missing pattern'; Inputs = @{ AutoSelectCertificateForUrls = @('{"filter":{}}') }; Message = '*pattern string*' }
         @{ Artifact = 'Configure-OneDrivePolicy'; Case = 'threshold reset'; Inputs = @{ TenantId = '11111111-2222-3333-4444-555555555555'; ResetPolicy = 'MinDiskSpaceLimitInMB'; MinDiskSpaceLimitInMB = 0 }; Message = '*cannot be combined*' }
         @{ Artifact = 'Configure-OneDrivePolicy'; Case = 'tenant reset'; Inputs = @{ TenantId = '11111111-2222-3333-4444-555555555555'; ResetPolicy = 'AllowTenantList'; AdditionalAllowedTenantIds = @() }; Message = '*cannot be combined*' }
     ) {
@@ -1026,6 +1033,58 @@ Describe 'Policy artifact input guards' {
         $guards.Count | Should -BeGreaterThan 0
         $validation = [scriptblock]::Create($artifactAst.ParamBlock.Extent.Text + "`n" + ($guards.Extent.Text -join "`n"))
         { & $validation @Inputs } | Should -Throw $Message
+    }
+
+    It 'accepts valid client certificate rules before initialization: <Artifact>' -TestCases @(
+        @{ Artifact = 'Configure-EdgePolicy' }
+        @{ Artifact = 'Configure-ChromePolicy' }
+    ) {
+        param($Artifact)
+        $path = Join-Path (Split-Path -Parent $PSScriptRoot) "customer-examples/artifacts/$Artifact/$Artifact.ps1"
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $firstFunction = $artifactAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] } | Select-Object -First 1
+        $guards = @($artifactAst.EndBlock.Statements | Where-Object { $_.Extent.EndOffset -le $firstFunction.Extent.StartOffset })
+        $validation = [scriptblock]::Create($artifactAst.ParamBlock.Extent.Text + "`n" + ($guards.Extent.Text -join "`n"))
+        $rules = @(
+            '{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example CA"}}}'
+            '{"pattern":"https://portal.example.gov","filter":{}}'
+        )
+        { & $validation -AutoSelectCertificateForUrls $rules } | Should -Not -Throw
+    }
+
+    It 'passes Image Build JSON arguments through the customization parser: <Artifact>' -TestCases @(
+        @{ Artifact = 'Configure-EdgePolicy' }
+        @{ Artifact = 'Configure-ChromePolicy' }
+    ) {
+        param($Artifact)
+        $root = Split-Path -Parent $PSScriptRoot
+        $runnerAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'deployments/shared/scripts/Invoke-Customization.ps1'), [ref]$null, [ref]$null)
+        foreach ($definition in $runnerAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | Where-Object Name -In @('Split-ArgumentString', 'ConvertTo-ParametersSplat')) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        $path = Join-Path $root "customer-examples/artifacts/$Artifact/$Artifact.ps1"
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $firstFunction = $artifactAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] } | Select-Object -First 1
+        $guards = @($artifactAst.EndBlock.Statements | Where-Object { $_.Extent.EndOffset -le $firstFunction.Extent.StartOffset })
+        $validation = [scriptblock]::Create($artifactAst.ParamBlock.Extent.Text + "`n" + ($guards.Extent.Text -join "`n") + "`n" + '$AutoSelectCertificateForUrls')
+        $readme = Get-Content -LiteralPath (Join-Path $root "customer-examples/artifacts/$Artifact/README.md") -Raw
+        $portalExample = [regex]::Match($readme, '(?s)```text\s*\r?\n(-AutoSelectCertificateForUrls [^\r\n]+)\r?\n```')
+        $parameterExample = [regex]::Match($readme, '(?s)```json\s*\r?\n("vdiCustomizations":\s*\{.*?\})\r?\n```')
+        $portalExample.Success | Should -BeTrue
+        $parameterExample.Success | Should -BeTrue
+        $parameterFile = ('{' + $parameterExample.Groups[1].Value + '}') | ConvertFrom-Json
+        $examples = @($portalExample.Groups[1].Value, $parameterFile.vdiCustomizations.value[0].arguments)
+        foreach ($arguments in $examples) {
+            $parameters = ConvertTo-ParametersSplat -ArgumentString $arguments
+            $rules = @(& $validation @parameters)
+            $rules.Count | Should -Be 2
+            $first = $rules[0] | ConvertFrom-Json
+            $second = $rules[1] | ConvertFrom-Json
+            $first.pattern | Should -Be 'https://app.example.gov'
+            $first.filter.ISSUER.CN | Should -Be 'Example Issuing CA'
+            $second.pattern | Should -Be 'https://portal.example.gov'
+            @($second.filter.PSObject.Properties).Count | Should -Be 0
+        }
     }
 }
 
@@ -1177,6 +1236,7 @@ Describe 'Configure artifact policy regressions' {
             $script:AdmxImported = $AdmxImported
             $SmartScreenAllowListDomains = @()
             $PopupsAllowedForUrls = @()
+            $AutoSelectCertificateForUrls = @()
             $SSLErrorOverrideAllowed = 'Unchanged'
             $SSLErrorOverrideAllowedForOrigins = @()
             $DeveloperTools = 'Allowed'
@@ -1306,6 +1366,7 @@ Describe 'Configure artifact policy regressions' {
             $chromeKeyPath = 'Software\Policies\Google\Chrome'
             $SafeBrowsingAllowlistDomains = @()
             $PopupsAllowedForUrls = @()
+            $AutoSelectCertificateForUrls = @()
             $SSLErrorOverrideAllowed = 'Unchanged'
             $SSLErrorOverrideAllowedForOrigins = @()
             $DefaultSearchProviderEnabled = $null
@@ -1366,6 +1427,73 @@ Describe 'Configure artifact policy regressions' {
                 Should -Invoke Clear-PolicyRegistryKeyValues -Times 1 -Exactly -ParameterFilter { $RegistryKeyPath -eq "$chromeKeyPath\SafeBrowsingAllowlistDomains" }
             } else {
                 Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq "HKLM:\$chromeKeyPath\SafeBrowsingAllowlistDomains" }
+            }
+        }
+    }
+
+    Context 'Client certificate selection: <Browser> (<Mode>)' -ForEach @(
+        @{ Browser = 'Edge'; Mode = 'Registry.pol'; AdmxImported = $true; Key = 'Software\Policies\Microsoft\Edge' }
+        @{ Browser = 'Edge'; Mode = 'registry fallback'; AdmxImported = $false; Key = 'Software\Policies\Microsoft\Edge' }
+        @{ Browser = 'Chrome'; Mode = 'Registry.pol'; AdmxImported = $true; Key = 'Software\Policies\Google\Chrome' }
+        @{ Browser = 'Chrome'; Mode = 'registry fallback'; AdmxImported = $false; Key = 'Software\Policies\Google\Chrome' }
+    ) {
+        BeforeAll {
+            $browserBlock = Get-ArtifactPolicyBlock "Configure-${Browser}Policy\Configure-${Browser}Policy.ps1" 'If ($Script:AdmxImported)'
+        }
+        BeforeEach {
+            $script:AdmxImported = $AdmxImported
+            $chromeKeyPath = 'Software\Policies\Google\Chrome'
+            $SmartScreenAllowListDomains = @()
+            $SafeBrowsingAllowlistDomains = @()
+            $PopupsAllowedForUrls = @()
+            $AutoSelectCertificateForUrls = @()
+            $SSLErrorOverrideAllowed = 'Unchanged'
+            $SSLErrorOverrideAllowedForOrigins = @()
+            $DeveloperTools = 'Unchanged'
+            $ResetPolicy = @()
+        }
+
+        It 'preserves existing certificate rules when omitted' {
+            . $browserBlock
+            $listKey = if ($AdmxImported) { "$Key\AutoSelectCertificateForUrls" } else { "HKLM:\$Key\AutoSelectCertificateForUrls" }
+            @(@($script:PolicyWrites) + @($script:DirectWrites) | Where-Object RegistryKeyPath -eq $listKey).Count | Should -Be 0
+            Should -Invoke Clear-PolicyRegistryKeyValues -Times 0 -ParameterFilter { $RegistryKeyPath -eq $listKey }
+            Should -Invoke Remove-Item -Times 0 -ParameterFilter { $LiteralPath -eq $listKey }
+        }
+
+        It 'replaces the list with numbered machine string values' {
+            $AutoSelectCertificateForUrls = @(
+                '{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example CA"}}}'
+                '{"pattern":"https://portal.example.gov","filter":{}}'
+            )
+            if (-not $AdmxImported) { Mock New-Item {} }
+            . $browserBlock
+            $listKey = if ($AdmxImported) { "$Key\AutoSelectCertificateForUrls" } else { "HKLM:\$Key\AutoSelectCertificateForUrls" }
+            $writes = @(@($script:PolicyWrites) + @($script:DirectWrites) | Where-Object RegistryKeyPath -eq $listKey)
+            $writes.Count | Should -Be 2
+            for ($index = 0; $index -lt 2; $index++) {
+                $writes[$index].RegistryValue | Should -Be ($index + 1)
+                $writes[$index].RegistryType | Should -Be 'String'
+                $writes[$index].RegistryData | Should -Be $AutoSelectCertificateForUrls[$index]
+                if ($AdmxImported) { $writes[$index].Scope | Should -Be 'Computer' }
+            }
+            if ($AdmxImported) {
+                Should -Invoke Clear-PolicyRegistryKeyValues -Times 1 -Exactly -ParameterFilter { $RegistryKeyPath -eq $listKey }
+            } else {
+                Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq $listKey }
+            }
+        }
+
+        It 'resets only the selected certificate list' {
+            $ResetPolicy = @('AutoSelectCertificateForUrls')
+            . $browserBlock
+            $listKey = if ($AdmxImported) { "$Key\AutoSelectCertificateForUrls" } else { "HKLM:\$Key\AutoSelectCertificateForUrls" }
+            if ($AdmxImported) {
+                Should -Invoke Clear-PolicyRegistryKeyValues -Times 1 -Exactly -ParameterFilter { $RegistryKeyPath -eq $listKey }
+                Should -Invoke Remove-PolicyRegistryValue -Times 0
+            } else {
+                Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq $listKey }
+                Should -Invoke Remove-ItemProperty -Times 0
             }
         }
     }

@@ -33,6 +33,7 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 - Enable developer tools for authorized users
 - Configure SmartScreen allowlist for trusted domains
 - Allow popups for specific trusted URLs
+- Optionally select client certificates for specified sites
 - Optionally limit certificate-warning click-through to approved HTTPS origins
 - Optimize Edge for AVD environments
 
@@ -52,7 +53,7 @@ This PowerShell script configures Microsoft Edge browser policies for Azure Virt
 Array of owned policy names: `SmartScreenAllowListDomains`, `PopupsAllowedForUrls`,
 `SearchProvider`, `DownloadRestrictions`, `HideFirstRunExperience`,
 `NonRemovableProfileEnabled`, `HttpsUpgradesEnabled`, `ExtensionSettings`,
-`MultimediaRedirection`, `SSLErrorOverrides`. Default: empty. Resets remove selected local policy after applying
+`MultimediaRedirection`, `SSLErrorOverrides`, `AutoSelectCertificateForUrls`. Default: empty. Resets remove selected local policy after applying
 other image defaults; they do not
 erase unrelated/domain/MDM settings. `SearchProvider` removes all provider values.
 Do not pass explicit data and a reset for the same setting. Empty list data preserves
@@ -71,6 +72,60 @@ policy; use a reset to remove the managed list.
 - **Default:** `@('[*.]mil', '[*.]gov', '[*.]portal.azure.us', '[*.]usgovcloudapi.net', '[*.]azure.com', '[*.]azure.net')`
 - **Description:** URL patterns allowed to display popup windows
 - **Policy Reference:** [PopupsAllowedForUrls](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#popupsallowedforurls)
+
+### `AutoSelectCertificateForUrls`
+
+An optional string array of JSON objects, one per URL pattern. Each object has a `pattern`
+string and a `filter` object; for example:
+
+```powershell
+$rules = @(
+    '{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}}',
+    '{"pattern":"https://portal.example.gov","filter":{"SUBJECT":{"O":"Example Organization"}}}'
+)
+.\Configure-EdgePolicy.ps1 -AutoSelectCertificateForUrls $rules
+```
+
+Nonempty input replaces the local list; omission, `$null`, or `@()` preserves it.
+`-ResetPolicy AutoSelectCertificateForUrls` removes it; do not combine reset and input.
+The script checks JSON, a nonempty `pattern`, and an object-valued `filter`; it does not
+validate browser URL-pattern syntax or the filter schema. Use the vendor format and inspect
+`edge://policy`. An empty filter (`{}`) imposes no extra restriction beyond the server's
+certificate request. Use narrowly scoped patterns and issuer/subject filters; automatic
+selection can disclose a client certificate to a matching site.
+
+For an Image Build customization, pass a **single JSON array of rule objects** rather than
+the PowerShell `@(...)` form. The customization argument parser splits PowerShell arrays on
+commas, including commas inside JSON. In the Portal's **Arguments** field enter:
+
+```text
+-AutoSelectCertificateForUrls '[{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example Issuing CA"}}},{"pattern":"https://portal.example.gov","filter":{}}]'
+```
+
+In an Image Build ARM parameter file, escape the inner JSON quotes:
+
+```json
+"vdiCustomizations": {
+  "value": [{
+    "name": "Configure-EdgePolicy",
+    "blobNameOrUri": "Configure-EdgePolicy.zip",
+    "arguments": "-AutoSelectCertificateForUrls '[{\"pattern\":\"https://app.example.gov\",\"filter\":{\"ISSUER\":{\"CN\":\"Example Issuing CA\"}}},{\"pattern\":\"https://portal.example.gov\",\"filter\":{}}]'"
+  }]
+}
+```
+
+The JSON-array form must contain at least one rule; the script converts each object into
+the browser's individual JSON-string list entries. The empty filter in the second example
+is intentionally broad and should be replaced with a suitable filter for production.
+
+The bundled `msedge.admx`/English ADML defines this policy for Computer and User under
+Content settings; this artifact writes mandatory Computer policy as numbered `REG_SZ`
+values under `Software\Policies\Microsoft\Edge\AutoSelectCertificateForUrls`. Edge's
+documented minimum is version 77; use a currently supported browser and Windows build.
+Dynamic refresh is supported, but verify the effective policy and certificate selection in
+a new browser session. Domain/MDM policy can override local settings. Unconfigured policy
+does not automatically select a certificate. See the
+[Microsoft policy reference](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/autoselectcertificateforurls).
 
 ### `SSLErrorOverrideAllowed`, `SSLErrorOverrideAllowedForOrigins`
 
