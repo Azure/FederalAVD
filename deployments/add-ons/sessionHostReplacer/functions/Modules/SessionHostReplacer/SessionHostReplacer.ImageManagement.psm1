@@ -73,6 +73,25 @@ function Compare-ImageVersion {
     }
 }
 
+function Get-MarketplaceImageVersionDate {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string] $Version
+    )
+
+    $match = [regex]::Match($Version, '\d+\.\d+\.(?<Year>\d{2})(?<Month>\d{2})(?<Day>\d{2})')
+    if (-not $match.Success) {
+        return $null
+    }
+
+    try {
+        return Get-Date -Date ("20{0}-{1}-{2}" -f $match.Groups['Year'].Value, $match.Groups['Month'].Value, $match.Groups['Day'].Value)
+    }
+    catch {
+        return $null
+    }
+}
+
 function Get-LatestImageVersion {
     [CmdletBinding()]
     param (
@@ -108,8 +127,15 @@ function Get-LatestImageVersion {
         if ($null -ne $ImageReference.version -and $ImageReference.version -ne 'latest') {
             Write-LogEntry  "Image version is not set to latest. Returning version '$($ImageReference.version)'" -Level Trace
             $azImageVersion = $ImageReference.version
-            # For specific marketplace versions, use current date as fallback since we can't determine actual publish date
-            $azImageDate = Get-Date -AsUTC
+            # A pin is an explicit admin choice; versions without a date are exempt from the publication delay.
+            $azImageDate = Get-MarketplaceImageVersionDate -Version $azImageVersion
+            if ($null -ne $azImageDate) {
+                Write-LogEntry -Message "Pinned Marketplace version '$azImageVersion' image date $azImageDate (from version)" -Level Trace
+            }
+            else {
+                $azImageDate = [DateTime]::SpecifyKind([DateTime]::MinValue, 'Utc')
+                Write-LogEntry -Message "Pinned Marketplace version '$azImageVersion' has no date in its version; treating it as exempt from the image publication delay." -Level Warning
+            }
         }
         else {
             Write-LogEntry -Message "Getting latest version of image publisher: $($ImageReference.publisher), offer: $($ImageReference.offer), sku: $($ImageReference.sku) in region: $($Location)" -Level Trace
@@ -140,8 +166,8 @@ function Get-LatestImageVersion {
             
             Write-LogEntry -Message "Latest version of image is $azImageVersion" -Level Trace
 
-            if ($azImageVersion -match "\d+\.\d+\.(?<Year>\d{2})(?<Month>\d{2})(?<Day>\d{2})") {
-                $azImageDate = Get-Date -Date ("20{0}-{1}-{2}" -f $Matches.Year, $Matches.Month, $Matches.Day)
+            $azImageDate = Get-MarketplaceImageVersionDate -Version $azImageVersion
+            if ($null -ne $azImageDate) {
                 Write-LogEntry  "Image date is $azImageDate" -Level Trace
             }
             else {
