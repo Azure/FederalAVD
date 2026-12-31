@@ -30,7 +30,6 @@
 //       Incident, Maintenance, Health Advisory, Security.
 //
 // Role assignments granted to the Automation Account managed identity:
-//   - Desktop Virtualization Reader on the subscription (to enumerate host pools and sessions)
 //   - Log Analytics Contributor on the Log Analytics workspace resource group
 //   - Storage Account Contributor on each storage account resource group (when applicable)
 //

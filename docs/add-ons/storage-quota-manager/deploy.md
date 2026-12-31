@@ -26,7 +26,7 @@ From the repository root, publish the add-on Template Specs:
   -CreateAddOns $true
 ```
 
-In the Azure portal, open **Template Specs**, select **Azure Files Premium Quota Manager**, and
+In the Azure portal, open **Template Specs**, select **AVD Storage Quota Manager**, and
 choose **Deploy**. On **Review + create**, select **Create**. After the deployment is submitted,
 select **Download template and parameters** and retain the working parameter file for subsequent
 deployments.
