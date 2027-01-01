@@ -48,11 +48,11 @@ This PowerShell script configures Windows Update policies for Azure Virtual Desk
 
 ### `DeferQualityUpdatesPeriodInDays`
 
-- **Type:** String
-- **Default:** `"0"`
-- **Range:** `"0"` to `"30"` days
+- **Type:** Integer
+- **Default:** `0`
+- **Range:** `0` to `30` days
 - **Description:** Number of days to defer quality updates (security and bug fixes) after release
-- **Recommendation:** `"7"` to `"14"` days for testing before deployment
+- **Recommendation:** `7` to `14` days for testing before deployment
 
 ### `ScheduledInstallDay`
 

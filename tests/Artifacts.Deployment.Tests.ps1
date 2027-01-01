@@ -1447,33 +1447,143 @@ Describe 'Customization PowerShell argument parsing' {
         if ($parseErrors.Count -gt 0) {
             throw "Invoke-Customization.ps1 has parser errors: $($parseErrors.Message -join '; ')"
         }
-        foreach ($functionName in @('Split-ArgumentString', 'ConvertTo-ParametersSplat')) {
-            $functionDefinition = $syntaxTree.Find({
-                param($node)
-                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-                    $node.Name -eq $functionName
-            }, $true)
-            if (-not $functionDefinition) {
-                throw "Customization argument function '$functionName' AST was not found."
-            }
-            Invoke-Expression $functionDefinition.Extent.Text
+        $functionDefinition = $syntaxTree.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -eq 'ConvertTo-ArtifactInvocation'
+        }, $true)
+        if (-not $functionDefinition) {
+            throw "Customization argument function AST was not found."
+        }
+        Invoke-Expression $functionDefinition.Extent.Text
+
+        function Get-ArtifactBinding {
+            param([string]$ArgumentString, [scriptblock]$Artifact)
+            & (ConvertTo-ArtifactInvocation -ArgumentString $ArgumentString) $Artifact @{}
         }
     }
 
     AfterAll {
-        Remove-Item function:\Split-ArgumentString -ErrorAction SilentlyContinue
-        Remove-Item function:\ConvertTo-ParametersSplat -ErrorAction SilentlyContinue
+        Remove-Item function:\ConvertTo-ArtifactInvocation -ErrorAction SilentlyContinue
     }
 
-    It 'binds a single switch argument as true' {
-        $parameterSplat = ConvertTo-ParametersSplat -ArgumentString '-AllowLocalUserRemoteInteractiveLogon'
+    It 'binds native PowerShell types from the arguments string' {
+        $argumentString = '-Text 007 -Number 5 -Codes 0,3010 -Map @{ Name = ''a''; Items = @(1, 2) } -Enabled $false -Legacy true -Force -Skip:$false'
+        $result = Get-ArtifactBinding -ArgumentString $argumentString -Artifact {
+            param([string]$Text, $Number, [int[]]$Codes, [hashtable]$Map, [bool]$Enabled, [bool]$Legacy, [switch]$Force, [switch]$Skip)
+            $PSBoundParameters
+        }
 
-        $parameterSplat.ContainsKey('AllowLocalUserRemoteInteractiveLogon') | Should -Be $true
-        $parameterSplat.AllowLocalUserRemoteInteractiveLogon | Should -Be $true
-        (& {
-                param([switch]$AllowLocalUserRemoteInteractiveLogon)
-                [bool]$AllowLocalUserRemoteInteractiveLogon
-            } @parameterSplat) | Should -Be $true
+        $result.Text | Should -BeExactly '007'
+        $result.Number | Should -BeOfType ([int])
+        ($result.Codes -is [int[]]) | Should -BeTrue
+        $result.Codes[1] | Should -Be 3010
+        $result.Map.Name | Should -BeExactly 'a'
+        $result.Map.Items.Count | Should -Be 2
+        $result.Enabled | Should -BeFalse
+        $result.Legacy | Should -BeTrue
+        $result.Force.IsPresent | Should -BeTrue
+        $result.Skip.IsPresent | Should -BeFalse
+    }
+
+    It 'rejects arguments that are not literal values: <ArgumentString>' -TestCases @(
+        @{ ArgumentString = '-Value (Get-Date)' }
+        @{ ArgumentString = '-Value $(Get-Date)' }
+        @{ ArgumentString = '-Value $env:TEMP' }
+        @{ ArgumentString = '-Value "$env:TEMP"' }
+        @{ ArgumentString = '-Value @{ Key = Get-Date }' }
+        @{ ArgumentString = '-Value { Get-Date }' }
+        @{ ArgumentString = '-Value 1; Get-Date' }
+        @{ ArgumentString = "-Value 1`nGet-Date" }
+        @{ ArgumentString = '-Value 1 | Get-Date' }
+        @{ ArgumentString = '-Value 1 > out.txt' }
+        @{ ArgumentString = '-Value #1' }
+        @{ ArgumentString = '-Value 1 `' }
+    ) {
+        param($ArgumentString)
+
+        { ConvertTo-ArtifactInvocation -ArgumentString $ArgumentString } | Should -Throw 'Invalid artifact arguments*'
+    }
+
+    It 'preserves commas inside quoted string-array items' {
+        $argumentString = '-Rules @(''{"pattern":"https://app.example.gov","filter":{"ISSUER":{"CN":"Example, Inc."}}}'',''{"pattern":"https://portal.example.gov","filter":{}}'') -Folders @(''one,two'',''three'')'
+        $parameters = Get-ArtifactBinding -ArgumentString $argumentString -Artifact {
+            param([string[]]$Rules, [string[]]$Folders)
+            $PSBoundParameters
+        }
+        $parameters.Rules.Count | Should -Be 2
+        ($parameters.Rules[0] | ConvertFrom-Json).filter.ISSUER.CN | Should -Be 'Example, Inc.'
+        ($parameters.Rules[1] | ConvertFrom-Json).pattern | Should -Be 'https://portal.example.gov'
+        $parameters.Folders.Count | Should -Be 2
+        $parameters.Folders[0] | Should -Be 'one,two'
+        $parameters.Folders[1] | Should -Be 'three'
+    }
+
+    It 'preserves doubled single quotes inside quoted array items' {
+        $parameters = Get-ArtifactBinding -ArgumentString '-Names @(''O''''Brien, Inc.'',''Second'')' -Artifact {
+            param([string[]]$Names)
+            $PSBoundParameters
+        }
+        $parameters.Names.Count | Should -Be 2
+        $parameters.Names[0] | Should -Be "O'Brien, Inc."
+    }
+
+    It 'rejects unterminated quoted array items' {
+        { ConvertTo-ArtifactInvocation -ArgumentString "-Names @('unclosed)" } | Should -Throw 'Invalid artifact arguments*'
+    }
+}
+
+Describe 'Customization PowerShell script execution' {
+    BeforeAll {
+        $runnerPath = Join-Path $repoRoot 'deployments\shared\scripts\Invoke-Customization.ps1'
+        $runnerAst = [System.Management.Automation.Language.Parser]::ParseFile($runnerPath, [ref]$null, [ref]$null)
+        foreach ($definition in $runnerAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+            if ($definition.Name -ne 'Invoke-ArtifactDownload') {
+                . ([scriptblock]::Create($definition.Extent.Text))
+            }
+        }
+        function Invoke-ArtifactDownload {
+            param($Uri, $DestinationPath, $TokenUri)
+            Set-Content -LiteralPath $DestinationPath -Value $script:artifactBody
+        }
+        function Start-Sleep { param($Seconds) }
+        $mainTry = $runnerAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TryStatementAst] } | Select-Object -Last 1
+        $bodyText = $mainTry.Body.Extent.Text
+        $runnerBody = [scriptblock]::Create($bodyText.Substring(1, $bodyText.Length - 2))
+
+        function Invoke-RunnerWithArtifact {
+            param([string]$Body, [string]$Arguments)
+            $script:artifactBody = $Body
+            $Name = 'Probe'
+            $Uri = 'https://artifacts.example.invalid/Probe.ps1'
+            $BlobStorageSuffix = 'storage.example.invalid'
+            $UserAssignedIdentityClientId = ''
+            $BuildDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $SuccessExitCodes = '0,3010'
+            $LogFile = Join-Path $TestDrive 'Probe.log'
+            Push-Location
+            try { & $runnerBody }
+            finally { Pop-Location }
+        }
+    }
+
+    It 'accepts <Case>' -TestCases @(
+        @{ Case = 'an explicit accepted exit code'; Body = 'exit 3010' }
+        @{ Case = 'a successful script with a leftover native exit code'; Body = '$global:LASTEXITCODE = 1' }
+    ) {
+        param($Body)
+
+        { Invoke-RunnerWithArtifact -Body $Body } | Should -Not -Throw
+    }
+
+    It 'reports the exit code of a failed script' {
+        { Invoke-RunnerWithArtifact -Body 'exit 1603' } | Should -Throw '*failed with exit code 1603.'
+    }
+
+    It 'passes typed arguments to the artifact script' {
+        $output = Invoke-RunnerWithArtifact -Body 'param([int]$Count, [switch]$Force) "Count=$Count Force=$Force"' -Arguments '-Count 5 -Force'
+
+        $output | Should -Contain 'Count=5 Force=True'
     }
 }
 

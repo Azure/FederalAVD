@@ -8,18 +8,22 @@ Use this Image Management reference for customization arguments, execution, logg
 
 ## Arguments and exit codes
 
-Arguments for ZIP and PS1 artifacts are parsed as PowerShell named parameters. EXE, MSI, and BAT arguments use native installer or process syntax.
+Arguments for ZIP and PS1 artifacts use native PowerShell syntax: write them as you would after the script name at a Windows PowerShell prompt. PowerShell binds them to the types in the script's `param()` block. EXE, MSI, and BAT arguments use native installer or process syntax.
 
 ### PowerShell argument syntax
 
 | Type | Script declaration | Arguments string syntax |
 | --- | --- | --- |
-| String | `[string]$Mode = 'Full'` | `-Mode Minimal` or `-Mode "my value"` |
-| Boolean | `[bool]$Enable = $true` | `-Enable true` or `-Enable $true` (`false` or `$false`) |
-| Switch | `[switch]$SkipShortcuts` | `-SkipShortcuts` (no value means `$true`) |
-| String array | `[string[]]$Domains` | `-Domains @('a.com', 'b.com')` |
+| String | `[string]$Mode = 'Full'` | `-Mode Minimal` or `-Mode 'my value'` |
+| Number | `[int]$Days` | `-Days 30` |
+| Boolean | `[bool]$Enable = $true` | `-Enable $true` or `-Enable $false` (unquoted `true` and `false` also work) |
+| Switch | `[switch]$SkipShortcuts` | `-SkipShortcuts`, or `-SkipShortcuts:$false` |
+| Array | `[string[]]$Domains`, `[int[]]$Codes` | `-Domains 'a.com','b.com'` or `-Domains @('a.com','b.com')`; `-Codes 0,3010` |
+| Hashtable | `[hashtable]$Settings` | `-Settings @{ Name = 'value'; Count = 2 }` |
 
-Use single-quoted `@()` values in JSON argument strings. Spaces after commas are fine, and items containing spaces must be quoted. Comma-separated quoted values also work, but JSON requires escaping their double quotes. The runner converts the arguments string to a named-parameter hashtable and splats it to the entry script.
+Only literal values are accepted. Variables other than `$true`, `$false`, and `$null`, subexpressions, commands, pipelines, redirections, and `;` or `#` outside quotes fail the customization before the script runs.
+
+Enclose text in single quotes when it contains spaces or characters such as `$ & ; | ( ) { } < > # ,`. Single quotes need no JSON escaping. In a JSON file, write each backslash as `\\`.
 
 ```json
 {
@@ -33,8 +37,8 @@ Use single-quoted `@()` values in JSON argument strings. Spaces after commas are
 
 | Extension | Execution behavior | Arguments handling |
 | --- | --- | --- |
-| `.ps1` | Executed directly with PowerShell | Parsed into named parameters and splatted |
-| `.zip` | Extracted, then the first root-level `.ps1` is invoked | Parsed into named parameters and splatted; package exactly one root-level script because the runner does not reject duplicates |
+| `.ps1` | Executed directly with PowerShell | Bound natively by PowerShell (literal values only) |
+| `.zip` | Extracted, then the first root-level `.ps1` is invoked | Bound natively by PowerShell (literal values only); package exactly one root-level script because the runner does not reject duplicates |
 | `.exe` | Executed with `Start-Process` | Split into tokens and passed to the executable |
 | `.msi` | Installed with `msiexec.exe /i` | Tokenized; `/quiet` and `/norestart` added when absent; package-operation and forced/prompted restart switches rejected |
 | `.bat` | Executed with `cmd.exe` | Split into tokens and passed to the batch file |
@@ -110,17 +114,13 @@ Never pass secrets in customization arguments or artifact URIs: the runner logs 
    ├─ .BAT:
    │  └─ Split Arguments into tokens and execute with cmd.exe
    ├─ .PS1:
-   │  ├─ If Arguments provided:
-   │  │  ├─ Parse Arguments string into parameter hashtable
-   │  │  └─ Call script with splatted parameters: & $Script @params
-   │  └─ Else: & $Script
+   │  ├─ Reject any argument that is not a literal value
+   │  └─ Call script and let PowerShell bind the arguments: & $Script <Arguments>
    └─ .ZIP:
       ├─ Extract to subfolder in temp directory
       ├─ Find first .ps1 file in root of extracted content
-      ├─ If Arguments provided:
-      │  ├─ Parse Arguments into parameter hashtable
-      │  └─ Call script with splatted parameters: & $Script @params
-      └─ Else: & $Script
+      ├─ Reject any argument that is not a literal value
+      └─ Call script and let PowerShell bind the arguments: & $Script <Arguments>
    ↓
 7. On success, clean up the temp directory if its parent is $env:TEMP
    ↓

@@ -61,8 +61,8 @@ Downloads and executes an artifact during image or session-host provisioning.
 - **Parameters:** `APIVersion`, `Arguments`, `BlobStorageSuffix`, `BuildDir`, `Name`, `Uri`,
   `UserAssignedIdentityClientId`
 - **Behavior:** Downloads public or managed-identity-protected content, extracts ZIP packages,
-  discovers the package entry point, converts the arguments string to typed PowerShell parameters,
-  executes the customization, and reports actionable errors.
+  discovers the package entry point, binds the arguments string to PowerShell artifacts using native
+  PowerShell syntax (literal values only), executes the customization, and reports actionable errors.
 - **Output:** Customization output and logs named for the supplied customization `Name`
 
 ## FSLogix Storage Configuration

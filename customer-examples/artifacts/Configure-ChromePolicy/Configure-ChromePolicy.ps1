@@ -12,7 +12,7 @@
 .PARAMETER ResetPolicy
     Array of owned policy names, default empty. Choices: SafeBrowsingAllowlistDomains,
     PopupsAllowedForUrls, SearchProvider, DownloadRestrictions, ExtensionSettings,
-    MultimediaRedirection, SSLErrorOverrides. SearchProvider removes all provider
+    MultimediaRedirection, SSLErrorOverrides, AutoSelectCertificateForUrls. SearchProvider removes all provider
     values; SSLErrorOverrides removes the global value and origin list.
     Cannot combine a reset with explicit data for that same setting. Does not remove
     domain/MDM policy or unrelated values. Empty list data still means preserve.
@@ -30,6 +30,13 @@
     [*.]mil, [*.]gov, [*.]portal.azure.us, [*.]usgovcloudapi.net, [*.]azure.com,
     [*.]azure.net. A nonempty array replaces numbered REG_SZ entries; $null or @()
     leaves existing policy unchanged. Does not globally enable pop-up windows.
+.PARAMETER AutoSelectCertificateForUrls
+    'Automatically select client certificates for these sites'. One rule per item, each
+    a hashtable (or JSON string) with a content-setting URL pattern and filter object, for
+    example @{ pattern = 'https://app.example.com'; filter = @{ ISSUER = @{ CN = 'Example CA' } } }.
+    A nonempty array replaces the numbered REG_SZ list; omitted, $null or @() preserves it.
+    An empty filter adds no certificate restriction beyond the server's request. Review
+    patterns and filters carefully. Use ResetPolicy AutoSelectCertificateForUrls to remove it.
 .PARAMETER SSLErrorOverrideAllowed
     Controls whether users can proceed from HTTPS warning pages. Allowed writes 1;
     Blocked writes 0; Unchanged preserves; NotConfigured removes the policy. A scoped
@@ -66,14 +73,16 @@
     DefaultSearchProviderSearchURL are non-whitespace. Otherwise preserved, not removed.
     Requires an enabled default provider; does not globally control all suggestions.
 .PARAMETER ExtensionSettings
-    Extension management settings JSON. Empty preserves policy. A supplied value replaces
+    Extension management settings written as JSON. Supply a hashtable keyed by extension ID,
+    or a JSON object string. Empty preserves policy. A supplied value replaces
     the complete browser policy JSON; include every managed extension rather than relying
     on a merge with another management source.
 .PARAMETER MultimediaRedirectionAllowedVideoSites
-    Semicolon-delimited allowed video-redirection sites for the MMR extension. Empty
-    preserves the extension value.
+    Allowed video-redirection sites for the MMR extension, as a string array. They are
+    stored semicolon-delimited; one already-delimited string also works. Empty preserves
+    the extension value.
 .PARAMETER MultimediaRedirectionAllowedCallSites
-    Semicolon-delimited allowed call-redirection sites for the MMR extension. Empty
+    Allowed call-redirection sites for the MMR extension, as a string array. Empty
     preserves the extension value.
 .PARAMETER MultimediaRedirectionHideAdvancedSettings
     Nullable Boolean for the MMR extension's HideAdvancedSettings value. Null preserves
@@ -99,6 +108,8 @@
 .LINK
     https://chromeenterprise.google/policies/?policy=DefaultSearchProviderKeyword
 .LINK
+    https://chromeenterprise.google/policies/?policy=AutoSelectCertificateForUrls
+.LINK
     https://learn.microsoft.com/en-us/azure/virtual-desktop/multimedia-redirection
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
@@ -107,7 +118,7 @@ param (
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$DeveloperTools = 'Allowed',
 
-    [ValidateSet('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'ExtensionSettings', 'MultimediaRedirection', 'SSLErrorOverrides')]
+    [ValidateSet('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'AutoSelectCertificateForUrls', 'SearchProvider', 'DownloadRestrictions', 'ExtensionSettings', 'MultimediaRedirection', 'SSLErrorOverrides')]
     [string[]]$ResetPolicy = @(),
 
     # https://chromeenterprise.google/policies/?policy=SafeBrowsingAllowlistDomains
@@ -117,6 +128,9 @@ param (
     # https://chromeenterprise.google/policies/?policy=PopupsAllowedForUrls
     [Parameter(Mandatory = $false)]
     [string[]]$PopupsAllowedForUrls = @('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net'),
+
+    # Hashtables or JSON strings, one per rule.
+    [object[]]$AutoSelectCertificateForUrls = @(),
 
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$SSLErrorOverrideAllowed = 'Unchanged',
@@ -148,18 +162,32 @@ param (
     [Parameter(Mandatory = $false)]
     [string]$DefaultSearchProviderSuggestURL = '',
 
+    # Hashtable keyed by extension ID, or a JSON object string.
     [Parameter(Mandatory = $false)]
-    [string]$ExtensionSettings = '',
+    [object]$ExtensionSettings = '',
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedVideoSites = '',
+    [string[]]$MultimediaRedirectionAllowedVideoSites = @(),
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedCallSites = '',
+    [string[]]$MultimediaRedirectionAllowedCallSites = @(),
 
     [Parameter(Mandatory = $false)]
     [Nullable[bool]]$MultimediaRedirectionHideAdvancedSettings = $null
 )
+
+# Policy registry values are text, so convert native PowerShell values here.
+if ($null -ne $ExtensionSettings -and $ExtensionSettings -isnot [string]) {
+    if ($ExtensionSettings -isnot [System.Collections.IDictionary]) { throw 'ExtensionSettings must be a hashtable or a JSON string.' }
+    $ExtensionSettings = ConvertTo-Json -InputObject $ExtensionSettings -Compress -Depth 20
+}
+if ($null -ne $AutoSelectCertificateForUrls) {
+    $AutoSelectCertificateForUrls = @($AutoSelectCertificateForUrls | ForEach-Object {
+            if ($_ -is [string]) { $_ } else { ConvertTo-Json -InputObject $_ -Compress -Depth 20 }
+        })
+}
+[string]$MultimediaRedirectionAllowedVideoSites = $MultimediaRedirectionAllowedVideoSites -join ';'
+[string]$MultimediaRedirectionAllowedCallSites = $MultimediaRedirectionAllowedCallSites -join ';'
 
 foreach ($policyName in $ResetPolicy) {
     $hasMmrData = $PSBoundParameters.Keys | Where-Object { $_ -like 'MultimediaRedirection*' }
@@ -174,6 +202,20 @@ foreach ($policyName in $ResetPolicy) {
 
 if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0 -and $SSLErrorOverrideAllowed -ne 'Blocked') {
     throw 'SSLErrorOverrideAllowed must be explicitly set to Blocked when SSLErrorOverrideAllowedForOrigins is supplied.'
+}
+
+foreach ($rule in $AutoSelectCertificateForUrls) {
+    if ([string]::IsNullOrWhiteSpace($rule) -or -not $rule.TrimStart().StartsWith('{')) {
+        throw 'Each AutoSelectCertificateForUrls entry must be a JSON object with a nonempty pattern string and a filter object.'
+    }
+    $parsedRule = ConvertFrom-Json -InputObject $rule -ErrorAction Stop
+    if ($parsedRule -isnot [pscustomobject] -or
+        $parsedRule.PSObject.Properties.Name -cnotcontains 'pattern' -or
+        $parsedRule.pattern -isnot [string] -or [string]::IsNullOrWhiteSpace($parsedRule.pattern) -or
+        $parsedRule.PSObject.Properties.Name -cnotcontains 'filter' -or
+        $parsedRule.filter -isnot [pscustomobject]) {
+        throw 'Each AutoSelectCertificateForUrls entry must be a JSON object with a nonempty pattern string and a filter object.'
+    }
 }
 
 # ============================================================
@@ -833,6 +875,16 @@ If ($Script:AdmxImported) {
             $i++
         }
     }
+    if ($null -ne $AutoSelectCertificateForUrls -and $AutoSelectCertificateForUrls.Count -gt 0) {
+        # AutoSelectCertificateForUrls: an empty filter accepts any server-matching certificate.
+        # https://chromeenterprise.google/policies/?policy=AutoSelectCertificateForUrls
+        Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "$chromeKeyPath\AutoSelectCertificateForUrls"
+        $i = 1
+        foreach ($rule in $AutoSelectCertificateForUrls) {
+            Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath "$chromeKeyPath\AutoSelectCertificateForUrls" -RegistryValue $i -RegistryType STRING -RegistryData $rule
+            $i++
+        }
+    }
     # https://chromeenterprise.google/policies/?policy=DefaultSearchProviderEnabled
     if ($null -ne $DefaultSearchProviderEnabled) {
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath $chromeKeyPath -RegistryValue 'DefaultSearchProviderEnabled' -RegistryType 'DWORD' -RegistryData ([int]$DefaultSearchProviderEnabled)
@@ -865,7 +917,7 @@ If ($Script:AdmxImported) {
         Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKeyPath -RegistryValue HideAdvancedSettings -RegistryType DWORD -RegistryData ([int]$MultimediaRedirectionHideAdvancedSettings)
     }
     foreach ($policyName in $ResetPolicy) {
-        if ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls')) {
+        if ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls', 'AutoSelectCertificateForUrls')) {
             Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "$chromeKeyPath\$policyName"
         } elseif ($policyName -eq 'MultimediaRedirection') {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
@@ -926,6 +978,18 @@ If ($Script:AdmxImported) {
             $i++
         }
     }
+    if ($null -ne $AutoSelectCertificateForUrls -and $AutoSelectCertificateForUrls.Count -gt 0) {
+        $certificateKey = "$chromeKey\AutoSelectCertificateForUrls"
+        if (Test-Path -LiteralPath $certificateKey) {
+            Remove-Item -LiteralPath $certificateKey -Recurse -Force -ErrorAction Stop
+        }
+        New-Item -Path $certificateKey -Force -ErrorAction Stop | Out-Null
+        $i = 1
+        foreach ($rule in $AutoSelectCertificateForUrls) {
+            Set-ItemProperty -Path $certificateKey -Name $i -Value $rule -Type String -Force -ErrorAction Stop
+            $i++
+        }
+    }
     # https://chromeenterprise.google/policies/?policy=DefaultSearchProviderEnabled
     if ($null -ne $DefaultSearchProviderEnabled) {
         Set-ItemProperty -Path $chromeKey -Name 'DefaultSearchProviderEnabled' -Value ([int]$DefaultSearchProviderEnabled) -Type DWord -Force
@@ -961,7 +1025,12 @@ If ($Script:AdmxImported) {
         }
     }
     foreach ($policyName in $ResetPolicy) {
-        if ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls')) {
+        if ($policyName -eq 'AutoSelectCertificateForUrls') {
+            $certificateKey = "$chromeKey\AutoSelectCertificateForUrls"
+            if (Test-Path -LiteralPath $certificateKey) {
+                Remove-Item -LiteralPath $certificateKey -Recurse -Force -ErrorAction Stop
+            }
+        } elseif ($policyName -in @('SafeBrowsingAllowlistDomains', 'PopupsAllowedForUrls')) {
             Remove-Item -LiteralPath "$chromeKey\$policyName" -Recurse -Force -ErrorAction SilentlyContinue
         } elseif ($policyName -eq 'MultimediaRedirection') {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
