@@ -81,11 +81,7 @@ Disabled. Soft delete remains Enabled for new vaults. Once enabled, neither prot
 Parameter files can select public access independently of private endpoints. `Disabled` retains
 supplied IP rules. `EnabledWithRestrictions` disables public access when both the subnet list and
 nonblank IP allowances are empty, or enables deny-by-default restricted access when either has rules.
-`Enabled` allows all networks. Explicit `Auto` infers public access and firewall behavior from the
-private endpoint and configured rules.
-
-With `Auto`, private endpoints without IPs or subnet rules disable public access; IP or subnet rules
-enable restricted access; without endpoints or rules, all networks are allowed. See the
+`Enabled` allows all networks. See the
 [shared access-mode contract](../../reference/parameters.md#paas-public-network-access).
 Supported trusted-service operations retain the AzureServices bypass, including with public access
 disabled; arbitrary VM, helper, or administrator access still needs an authorized network path.
@@ -97,9 +93,7 @@ Set `backupPrivateEndpoint: false` and `backupPublicNetworkAccess: Enabled` for 
 vault. Recovery Services supports Enabled/Disabled public access, not IP or subnet firewall allowlists.
 `backupPrivateEndpoint` independently defaults to `true`.
 
-Use explicit `Auto` when endpoint-and-rule inference is intended. Review customer parameter files
-before redeployment: IP/subnet allowlists alone do not enable Key Vault public access when the
-access mode is `Disabled`.
+IP/subnet allowlists alone do not enable Key Vault public access when the access mode is `Disabled`.
 
 ## AVD workspaces and feeds
 

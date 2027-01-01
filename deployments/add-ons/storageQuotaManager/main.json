@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "13398836261258479466"
+      "templateHash": "2288781734808411388"
     }
   },
   "definitions": {
@@ -4260,27 +4260,12 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "9091328792378732490"
+              "templateHash": "13021716687955779277"
             },
             "name": "Function App infrastructure",
             "description": "Deploys Windows PowerShell Function App infrastructure, runtime storage, storage RBAC, and optional monitoring/private endpoints. Plan, code, and storage CMK provisioning remain caller-owned."
           },
           "definitions": {
-            "_2.publicNetworkAccessMode": {
-              "type": "string",
-              "allowedValues": [
-                "Auto",
-                "Disabled",
-                "Enabled",
-                "EnabledWithRestrictions"
-              ],
-              "metadata": {
-                "description": "Public endpoint mode. Auto preserves legacy private-endpoint/firewall inference and is not offered in Portal forms.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../networking/functions.bicep"
-                }
-              }
-            },
             "servicePublicNetworkAccessMode": {
               "type": "string",
               "allowedValues": [
@@ -4333,23 +4318,15 @@
                 "resolveNetworkAccess": {
                   "parameters": [
                     {
-                      "$ref": "#/definitions/_2.publicNetworkAccessMode",
+                      "$ref": "#/definitions/servicePublicNetworkAccessMode",
                       "name": "mode"
-                    },
-                    {
-                      "type": "bool",
-                      "name": "privateEndpoint"
-                    },
-                    {
-                      "type": "bool",
-                      "name": "hasRules"
                     }
                   ],
                   "output": {
                     "type": "object",
                     "value": {
-                      "publicNetworkAccess": "[if(or(equals(parameters('mode'), 'Disabled'), and(and(equals(parameters('mode'), 'Auto'), parameters('privateEndpoint')), not(parameters('hasRules')))), 'Disabled', 'Enabled')]",
-                      "defaultAction": "[if(or(equals(parameters('mode'), 'Enabled'), and(and(equals(parameters('mode'), 'Auto'), not(parameters('privateEndpoint'))), not(parameters('hasRules')))), 'Allow', 'Deny')]"
+                      "publicNetworkAccess": "[if(equals(parameters('mode'), 'Disabled'), 'Disabled', 'Enabled')]",
+                      "defaultAction": "[if(equals(parameters('mode'), 'Enabled'), 'Allow', 'Deny')]"
                     }
                   },
                   "metadata": {
@@ -4727,8 +4704,8 @@
             "effectiveFunctionAppPermittedIPs": "[filter(parameters('functionAppPermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
             "storageSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('storageServiceEndpointSubnetResourceIds'))]",
             "functionAppSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('functionAppServiceEndpointSubnetResourceIds'))]",
-            "networkAccess": "[__bicep.resolveNetworkAccess(parameters('functionAppPublicNetworkAccess'), parameters('functionAppPrivateEndpoint'), or(not(empty(variables('effectiveFunctionAppPermittedIPs'))), not(empty(variables('functionAppSubnetIds')))))]",
-            "storageNetworkAccess": "[__bicep.resolveNetworkAccess(parameters('storagePublicNetworkAccess'), parameters('storagePrivateEndpoint'), or(not(empty(variables('effectiveStoragePermittedIPs'))), not(empty(variables('storageSubnetIds')))))]",
+            "networkAccess": "[__bicep.resolveNetworkAccess(parameters('functionAppPublicNetworkAccess'))]",
+            "storageNetworkAccess": "[__bicep.resolveNetworkAccess(parameters('storagePublicNetworkAccess'))]",
             "parentTag": "[if(empty(parameters('hostPoolResourceId')), createObject(), createObject('cm-resource-parent', parameters('hostPoolResourceId')))]",
             "restrictPublicAccess": "[equals(variables('networkAccess').defaultAction, 'Deny')]",
             "azureCloudRestriction": [

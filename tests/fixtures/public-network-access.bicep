@@ -1,16 +1,10 @@
 targetScope = 'subscription'
 
-import { publicNetworkAccessMode, servicePublicNetworkAccessMode, resolveNetworkAccess } from '../../deployments/shared/modules/orchestration/networking/functions.bicep'
-
-// Keep legacy helper vectors while all entry/multi-family inputs remain explicit.
-func explicitMode(mode publicNetworkAccessMode, privateEndpoint bool, hasRules bool) servicePublicNetworkAccessMode => resolveNetworkAccess(mode, privateEndpoint, hasRules).publicNetworkAccess == 'Disabled'
-  ? 'Disabled'
-  : resolveNetworkAccess(mode, privateEndpoint, hasRules).defaultAction == 'Allow'
-    ? 'Enabled'
-    : 'EnabledWithRestrictions'
+import { servicePublicNetworkAccessMode } from '../../deployments/shared/modules/orchestration/networking/functions.bicep'
 
 param cases {
-  mode: publicNetworkAccessMode
+  mode: servicePublicNetworkAccessMode
+  functionAppMode: servicePublicNetworkAccessMode?
   privateEndpoint: bool
   ipRules: bool
   vnetRules: bool
@@ -27,7 +21,7 @@ module vaults '../../deployments/shared/modules/orchestration/keyVaults/keyVault
     resourceGroupName: 'network-tests'
     location: 'eastus'
     keyVaultName: 'kv-avd-${i}'
-    keyVaultPublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || cases[i].vnetRules)
+    keyVaultPublicNetworkAccess: cases[i].mode
     keyVaultPrivateEndpoint: cases[i].privateEndpoint
     keyVaultPrivateEndpointSubnetResourceId: subnetId
     privateEndpointNameConv: 'pe-RESOURCE-SUBRESOURCE'
@@ -61,7 +55,7 @@ module files '../../deployments/shared/modules/orchestration/fslogix/modules/azu
     location: 'eastus'
     logAnalyticsWorkspaceId: ''
     ouPath: ''
-    storagePublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || cases[i].vnetRules)
+    storagePublicNetworkAccess: cases[i].mode
     storagePrivateEndpoint: cases[i].privateEndpoint
     privateEndpointNameConv: 'pe-RESOURCE-SUBRESOURCE'
     privateEndpointNICNameConv: 'nic-RESOURCE-SUBRESOURCE'
@@ -101,8 +95,8 @@ module apps '../../deployments/shared/modules/orchestration/functionApp/function
     hostPoolResourceId: '/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/network-tests/providers/Microsoft.DesktopVirtualization/hostPools/test'
     keyManagementStorageAccounts: 'PlatformManaged'
     location: 'eastus'
-    storagePublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || cases[i].vnetRules)
-    functionAppPublicNetworkAccess: explicitMode(cases[i].mode, cases[i].privateEndpoint, cases[i].ipRules || (cases[i].?functionAppVnetRules ?? cases[i].vnetRules))
+    storagePublicNetworkAccess: cases[i].mode
+    functionAppPublicNetworkAccess: cases[i].?functionAppMode ?? cases[i].mode
     storagePrivateEndpoint: cases[i].privateEndpoint
     functionAppPrivateEndpoint: cases[i].privateEndpoint
     privateEndpointNameConv: 'pe-RESOURCE-SUBRESOURCE'

@@ -69,7 +69,7 @@ Describe 'Shared Services resource-oriented networking' {
         $outputs.Keys | Should -Not -Contain 'paasPublicNetworkAccess'
         $mode = $template.definitions.($template.parameters.keyVaultPublicNetworkAccess.'$ref'.Replace('#/definitions/', ''))
         $mode.type | Should -Be 'string'
-        @($mode.allowedValues | Sort-Object) | Should -Be @('Auto', 'Disabled', 'Enabled', 'EnabledWithRestrictions')
+        @($mode.allowedValues | Sort-Object) | Should -Be @('Disabled', 'Enabled', 'EnabledWithRestrictions')
         $template.resources.keyVault.properties.parameters.keyVaultPublicNetworkAccess.value |
             Should -Be "[variables('effectiveKeyVaultPublicNetworkAccess')]"
         $template.variables.keyVaultNetworkAccess | Should -Match "parameters\('keyVaultPublicNetworkAccess'\)"
@@ -510,20 +510,18 @@ Describe 'Shared Services resource-oriented networking' {
         Invoke-CuiExpression $outputs.globalFeedPrivateDnsZoneResourceId $fixture -PortalLambdaScope | Should -BeExactly ''
     }
 
-    It 'preserves explicitly selected Auto access semantics including subnet-only rules' {
+    It 'resolves explicit public access without inferring from endpoints or rules' {
         $modulePath = [IO.Path]::GetRelativePath($TestDrive, (Join-Path $repoRoot 'deployments\shared\modules\orchestration\networking\functions.bicep')).Replace('\', '/')
         $fixturePath = Join-Path $TestDrive 'legacy-access.bicep'
         [IO.File]::WriteAllText($fixturePath, @"
 targetScope = 'local'
 import { resolveNetworkAccess } from '$modulePath'
-output encodedResults string = base64(string({ results: [resolveNetworkAccess('Auto', false, false), resolveNetworkAccess('Auto', true, false), resolveNetworkAccess('Auto', true, true), resolveNetworkAccess('Auto', false, true)], privateDefaults: [resolveNetworkAccess('Disabled', true, false), resolveNetworkAccess('Disabled', true, true)] }))
+output encodedResults string = base64(string({ results: [resolveNetworkAccess('Disabled'), resolveNetworkAccess('EnabledWithRestrictions'), resolveNetworkAccess('Enabled')] }))
 "@)
         $evaluated = Invoke-TestNamingVectors -TemplateFile $fixturePath
         $values = $evaluated.results.value
-        @($values.publicNetworkAccess) | Should -Be @('Enabled', 'Disabled', 'Enabled', 'Enabled')
-        @($values.defaultAction) | Should -Be @('Allow', 'Deny', 'Deny', 'Deny')
-        @($evaluated.privateDefaults.value.publicNetworkAccess) | Should -Be @('Disabled', 'Disabled')
-        @($evaluated.privateDefaults.value.defaultAction) | Should -Be @('Deny', 'Deny')
+        @($values.publicNetworkAccess) | Should -Be @('Disabled', 'Enabled', 'Enabled')
+        @($values.defaultAction) | Should -Be @('Deny', 'Deny', 'Allow')
     }
 
     It 'requires a flat subnet only for newly created private endpoint families' {

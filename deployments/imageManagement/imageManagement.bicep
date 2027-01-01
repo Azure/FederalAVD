@@ -1,7 +1,7 @@
 targetScope = 'subscription'
 
 import { imageManagementNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
-import { publicNetworkAccessMode, resolveNetworkAccess, serviceEndpointSubnetIds } from '../shared/modules/orchestration/networking/functions.bicep'
+import { servicePublicNetworkAccessMode, resolveNetworkAccess, serviceEndpointSubnetIds } from '../shared/modules/orchestration/networking/functions.bicep'
 import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
 
 // Deploys the Azure Virtual Desktop image management infrastructure: storage account for build artifacts,
@@ -29,8 +29,8 @@ param privateEndpointSubnetResourceId string = ''
 @description('Optional. IP addresses or CIDR ranges permitted through the storage public endpoint. Does not control private endpoint placement.')
 param storagePermittedIPs string[] = []
 
-@description('Optional. Public-access mode for artifacts and build logs. Auto preserves main-branch private-endpoint/firewall inference; explicit modes retain independent allowlists.')
-param storagePublicNetworkAccess publicNetworkAccessMode = 'Auto'
+@description('Optional. Public-access mode for artifacts and build logs. Private endpoints and allowlists are configured independently.')
+param storagePublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 
 @description('Optional. Existing service-endpoint subnet resource IDs allowed through the storage public endpoint. This deployment never enables endpoints or modifies subnets.')
 param storageServiceEndpointSubnetResourceIds string[] = []
@@ -338,11 +338,7 @@ module confidentialVmCmk '../shared/modules/orchestration/customerManagedKeys/cu
 // Azure Compute Gallery requires trusted-service access to ingest private VM Application packages.
 var effectiveStoragePermittedIPs = filter(storagePermittedIPs, ip => !empty(trim(ip)))
 var storageSubnetIds = serviceEndpointSubnetIds(storageServiceEndpointSubnetResourceIds)
-var networkAccess = resolveNetworkAccess(
-  storagePublicNetworkAccess,
-  storagePrivateEndpoint,
-  !empty(effectiveStoragePermittedIPs) || !empty(storageSubnetIds)
-)
+var networkAccess = resolveNetworkAccess(storagePublicNetworkAccess)
 var storageIpRules = [for ip in effectiveStoragePermittedIPs: { value: ip, action: 'Allow' }]
 var storageVnetRules = [for id in storageSubnetIds: { id: id, action: 'Allow' }]
 var storageNetworkAcls = {

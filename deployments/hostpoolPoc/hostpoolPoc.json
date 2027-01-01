@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "8990831777497500889"
+      "templateHash": "9119115690376498732"
     }
   },
   "definitions": {
@@ -8792,7 +8792,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "11897735341492358786"
+              "templateHash": "640820763565896217"
             },
             "name": "FSLogix storage orchestration",
             "description": "Composes FSLogix storage with optional Azure Files backup registration."
@@ -10500,7 +10500,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.50.24.23643",
-                      "templateHash": "8635812309515718359"
+                      "templateHash": "13651666218576007375"
                     },
                     "name": "FSLogix Azure Files orchestration",
                     "description": "Composes FSLogix Azure Files storage and helper-based configuration."
@@ -10532,21 +10532,6 @@
                         "description": "Resolved Azure Files account and share provisioning settings; empty legacy fields are omitted by consuming modules.",
                         "__bicep_imported_from!": {
                           "sourceTemplate": "../../../resourceModules/storage/storageAccounts/deploy.bicep"
-                        }
-                      }
-                    },
-                    "_3.publicNetworkAccessMode": {
-                      "type": "string",
-                      "allowedValues": [
-                        "Auto",
-                        "Disabled",
-                        "Enabled",
-                        "EnabledWithRestrictions"
-                      ],
-                      "metadata": {
-                        "description": "Public endpoint mode. Auto preserves legacy private-endpoint/firewall inference and is not offered in Portal forms.",
-                        "__bicep_imported_from!": {
-                          "sourceTemplate": "../../networking/functions.bicep"
                         }
                       }
                     },
@@ -10639,23 +10624,15 @@
                         "resolveNetworkAccess": {
                           "parameters": [
                             {
-                              "$ref": "#/definitions/_3.publicNetworkAccessMode",
+                              "$ref": "#/definitions/servicePublicNetworkAccessMode",
                               "name": "mode"
-                            },
-                            {
-                              "type": "bool",
-                              "name": "privateEndpoint"
-                            },
-                            {
-                              "type": "bool",
-                              "name": "hasRules"
                             }
                           ],
                           "output": {
                             "type": "object",
                             "value": {
-                              "publicNetworkAccess": "[if(or(equals(parameters('mode'), 'Disabled'), and(and(equals(parameters('mode'), 'Auto'), parameters('privateEndpoint')), not(parameters('hasRules')))), 'Disabled', 'Enabled')]",
-                              "defaultAction": "[if(or(equals(parameters('mode'), 'Enabled'), and(and(equals(parameters('mode'), 'Auto'), not(parameters('privateEndpoint'))), not(parameters('hasRules')))), 'Allow', 'Deny')]"
+                              "publicNetworkAccess": "[if(equals(parameters('mode'), 'Disabled'), 'Disabled', 'Enabled')]",
+                              "defaultAction": "[if(equals(parameters('mode'), 'Enabled'), 'Allow', 'Deny')]"
                             }
                           },
                           "metadata": {
@@ -11088,7 +11065,7 @@
                     "accountConfigurations": "[flatten(map(variables('storageRoles'), lambda('role', map(range(0, parameters('storageCount')), lambda('index', union(lambdaVariables('role'), createObject('name', format('{0}{1}', lambdaVariables('role').prefix, padLeft(add(lambdaVariables('index'), parameters('storageIndex')), 2, '0')), 'keyName', replace(lambdaVariables('role').keyPattern, '##', padLeft(add(lambdaVariables('index'), parameters('storageIndex')), 2, '0')))))))))]",
                     "effectivePermittedIPs": "[filter(parameters('storagePermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
                     "storageSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('storageServiceEndpointSubnetResourceIds'))]",
-                    "networkAccess": "[__bicep.resolveNetworkAccess(parameters('storagePublicNetworkAccess'), parameters('storagePrivateEndpoint'), or(not(empty(variables('effectivePermittedIPs'))), not(empty(variables('storageSubnetIds')))))]",
+                    "networkAccess": "[__bicep.resolveNetworkAccess(parameters('storagePublicNetworkAccess'))]",
                     "storageNetworkAcls": {
                       "bypass": "AzureServices",
                       "defaultAction": "[variables('networkAccess').defaultAction]",

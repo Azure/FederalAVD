@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "673382746612785650"
+      "templateHash": "10548949106710163506"
     }
   },
   "definitions": {
@@ -252,16 +252,15 @@
         }
       }
     },
-    "publicNetworkAccessMode": {
+    "servicePublicNetworkAccessMode": {
       "type": "string",
       "allowedValues": [
-        "Auto",
         "Disabled",
         "Enabled",
         "EnabledWithRestrictions"
       ],
       "metadata": {
-        "description": "Public endpoint mode. Auto preserves legacy private-endpoint/firewall inference and is not offered in Portal forms.",
+        "description": "Explicit service-family public endpoint policy. Independent of private endpoints and allowlists.",
         "__bicep_imported_from!": {
           "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
         }
@@ -1219,23 +1218,15 @@
         "resolveNetworkAccess": {
           "parameters": [
             {
-              "$ref": "#/definitions/publicNetworkAccessMode",
+              "$ref": "#/definitions/servicePublicNetworkAccessMode",
               "name": "mode"
-            },
-            {
-              "type": "bool",
-              "name": "privateEndpoint"
-            },
-            {
-              "type": "bool",
-              "name": "hasRules"
             }
           ],
           "output": {
             "type": "object",
             "value": {
-              "publicNetworkAccess": "[if(or(equals(parameters('mode'), 'Disabled'), and(and(equals(parameters('mode'), 'Auto'), parameters('privateEndpoint')), not(parameters('hasRules')))), 'Disabled', 'Enabled')]",
-              "defaultAction": "[if(or(equals(parameters('mode'), 'Enabled'), and(and(equals(parameters('mode'), 'Auto'), not(parameters('privateEndpoint'))), not(parameters('hasRules')))), 'Allow', 'Deny')]"
+              "publicNetworkAccess": "[if(equals(parameters('mode'), 'Disabled'), 'Disabled', 'Enabled')]",
+              "defaultAction": "[if(equals(parameters('mode'), 'Enabled'), 'Allow', 'Deny')]"
             }
           },
           "metadata": {
@@ -1426,10 +1417,10 @@
       }
     },
     "keyVaultPublicNetworkAccess": {
-      "$ref": "#/definitions/publicNetworkAccessMode",
+      "$ref": "#/definitions/servicePublicNetworkAccessMode",
       "defaultValue": "Disabled",
       "metadata": {
-        "description": "Optional. New Key Vault public access; Disabled by default. Auto infers endpoint and firewall behavior from privateEndpoint and configured rules; EnabledWithRestrictions without rules resolves to Disabled. AzureServices bypass remains."
+        "description": "Optional. New Key Vault public access; Disabled by default. EnabledWithRestrictions without rules resolves to Disabled. AzureServices bypass remains."
       }
     },
     "keyVaultServiceEndpointSubnetResourceIds": {
@@ -1752,7 +1743,7 @@
     "createKeyVault": "[variables('keyVaultDeployment').createKeyVault]",
     "createFSLogixBackupVault": "[and(parameters('deployFSLogixBackupVault'), empty(parameters('existingFSLogixBackupVaultResourceId')))]",
     "deployOperationsResourceGroup": "[or(variables('createKeyVault'), variables('createFSLogixBackupVault'))]",
-    "keyVaultNetworkAccess": "[__bicep.resolveNetworkAccess(parameters('keyVaultPublicNetworkAccess'), parameters('privateEndpoint'), or(not(empty(filter(parameters('permittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip')))))))), not(empty(parameters('keyVaultServiceEndpointSubnetResourceIds')))))]",
+    "keyVaultNetworkAccess": "[__bicep.resolveNetworkAccess(parameters('keyVaultPublicNetworkAccess'))]",
     "effectiveKeyVaultPublicNetworkAccess": "[if(or(and(and(equals(parameters('keyVaultPublicNetworkAccess'), 'EnabledWithRestrictions'), empty(parameters('keyVaultServiceEndpointSubnetResourceIds'))), empty(filter(parameters('permittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip')))))))), equals(variables('keyVaultNetworkAccess').publicNetworkAccess, 'Disabled')), 'Disabled', if(equals(variables('keyVaultNetworkAccess').defaultAction, 'Deny'), 'EnabledWithRestrictions', 'Enabled'))]",
     "operationsPrivateEndpointSubnetResourceId": "[__bicep.requireSubnetResourceId(parameters('privateEndpointSubnetResourceId'), or(and(variables('createKeyVault'), parameters('privateEndpoint')), and(variables('createFSLogixBackupVault'), parameters('backupPrivateEndpoint'))), 'privateEndpointSubnetResourceId')]",
     "backupDnsConfigurationIsValid": "[if(or(or(or(not(variables('createFSLogixBackupVault')), not(parameters('backupPrivateEndpoint'))), not(parameters('backupPrivateDnsZoneIntegration'))), and(and(not(empty(trim(parameters('azureBackupPrivateDnsZoneResourceId')))), not(empty(trim(parameters('azureBlobPrivateDnsZoneResourceId'))))), not(empty(trim(parameters('azureQueuePrivateDnsZoneResourceId')))))), true(), fail('Backup private endpoints require Azure Backup, Blob, and Queue private DNS zone resource IDs.'))]",
@@ -5190,27 +5181,12 @@
             "_generator": {
               "name": "bicep",
               "version": "0.50.24.23643",
-              "templateHash": "3350370679696885125"
+              "templateHash": "5439319814224613646"
             },
             "name": "Shared Key Vault orchestration",
             "description": "Composes a Premium Key Vault for credentials and encryption."
           },
           "definitions": {
-            "_2.publicNetworkAccessMode": {
-              "type": "string",
-              "allowedValues": [
-                "Auto",
-                "Disabled",
-                "Enabled",
-                "EnabledWithRestrictions"
-              ],
-              "metadata": {
-                "description": "Public endpoint mode. Auto preserves legacy private-endpoint/firewall inference and is not offered in Portal forms.",
-                "__bicep_imported_from!": {
-                  "sourceTemplate": "../networking/functions.bicep"
-                }
-              }
-            },
             "servicePublicNetworkAccessMode": {
               "type": "string",
               "allowedValues": [
@@ -5322,23 +5298,15 @@
                 "resolveNetworkAccess": {
                   "parameters": [
                     {
-                      "$ref": "#/definitions/_2.publicNetworkAccessMode",
+                      "$ref": "#/definitions/servicePublicNetworkAccessMode",
                       "name": "mode"
-                    },
-                    {
-                      "type": "bool",
-                      "name": "privateEndpoint"
-                    },
-                    {
-                      "type": "bool",
-                      "name": "hasRules"
                     }
                   ],
                   "output": {
                     "type": "object",
                     "value": {
-                      "publicNetworkAccess": "[if(or(equals(parameters('mode'), 'Disabled'), and(and(equals(parameters('mode'), 'Auto'), parameters('privateEndpoint')), not(parameters('hasRules')))), 'Disabled', 'Enabled')]",
-                      "defaultAction": "[if(or(equals(parameters('mode'), 'Enabled'), and(and(equals(parameters('mode'), 'Auto'), not(parameters('privateEndpoint'))), not(parameters('hasRules')))), 'Allow', 'Deny')]"
+                      "publicNetworkAccess": "[if(equals(parameters('mode'), 'Disabled'), 'Disabled', 'Enabled')]",
+                      "defaultAction": "[if(equals(parameters('mode'), 'Enabled'), 'Allow', 'Deny')]"
                     }
                   },
                   "metadata": {
@@ -5580,7 +5548,7 @@
             "deployKeyVaultPrivateEndpoint": "[and(and(parameters('createKeyVault'), parameters('keyVaultPrivateEndpoint')), not(empty(parameters('keyVaultPrivateEndpointSubnetResourceId'))))]",
             "effectivePermittedIPs": "[filter(parameters('keyVaultPermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
             "keyVaultSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('keyVaultServiceEndpointSubnetResourceIds'))]",
-            "networkAccess": "[__bicep.resolveNetworkAccess(parameters('keyVaultPublicNetworkAccess'), parameters('keyVaultPrivateEndpoint'), or(not(empty(variables('effectivePermittedIPs'))), not(empty(variables('keyVaultSubnetIds')))))]",
+            "networkAccess": "[__bicep.resolveNetworkAccess(parameters('keyVaultPublicNetworkAccess'))]",
             "keyVaultNetworkAcls": {
               "bypass": "AzureServices",
               "defaultAction": "[variables('networkAccess').defaultAction]",

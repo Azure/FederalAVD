@@ -157,6 +157,16 @@ Describe 'Image Management main-style Portal resource selection' {
         }
     }
 
+    It 'emits Disabled public access when neither storage account is created' {
+        $state = @{
+            storageAccounts = @{
+                deployArtifactsStorageAccount = $false
+                deployBuildLogsStorageAccount = $false
+            }
+        }
+        Invoke-CuiExpression $parameters.storagePublicNetworkAccess $state | Should -Be 'Disabled'
+    }
+
     It 'groups public access sources without a separate subnet section and hides inactive inventory controls' {
         $settings = $storage.elements | Where-Object name -eq paasConnectivity
         $settings.label | Should -Be 'Storage Network Access'

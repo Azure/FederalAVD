@@ -540,8 +540,7 @@ subnet when no IP rule supplies a client path. Its Custom mode also permits inde
 and public-access policies. The Host Pool entry
 templates pass explicit policies and IP/subnet arrays through without preset inference.
 Shared Services' entry adapter honors nonblank parameter-file IP rules and maps Restricted
-with no client allowances to Disabled. Its `Auto` setting infers access from the endpoint and
-allowlist inputs. Storage still requires explicitly allowed sources. Trusted-service access is not
+with no client allowances to Disabled. Storage still requires explicitly allowed sources. Trusted-service access is not
 a substitute for a direct key/secret management network path.
 Shared Services names its public-access input `keyVaultPublicNetworkAccess` because it applies
 only to newly created Key Vaults, not Backup, monitoring or AVD resources. Its effective-mode
@@ -571,8 +570,7 @@ and unrestricted Public as a last resort. Advanced configuration (`Custom`) rest
 private-endpoint and public-access controls in these infrastructure-owner forms. Shared Services
 also offers Custom for its Recovery Services vault, without IP/subnet firewall controls.
 Image Management Custom requires an IP/CIDR or eligible subnet for restricted public access,
-independently of private endpoints, and exposes only explicit public-access modes. Its parameter-file
-`Auto` behavior remains for compatibility; it is not offered in the form.
+independently of private endpoints, and exposes only explicit public-access modes.
 The forms retain service-specific entry parameters and DNS/ownership guards. Export configured
 parameters for repeatable deployments; use parameter files for advanced inputs not exposed in a form.
 Do not deploy permissively first and tighten access afterward.
@@ -663,11 +661,11 @@ runtime Storage/app rules, while the encryption vault retains only the VM subnet
 Only the entry point adapts these inputs; shared modules and timer behavior remain
 unchanged. See its [networking reference](../../deployments/add-ons/imageValidation/README.md#networking).
 
-Image Management uses resource-specific flat networking names and retains CLI defaults, while its
+Image Management uses resource-specific flat networking names and explicit CLI defaults, while its
 Portal form keeps Private as the default and emits explicit public-access policy.
 Both created Storage accounts share independent IP/subnet allowlists, one private endpoint subnet,
 and one optional Blob DNS zone. The [networking reference](../reference/parameters.md#image-management-networking)
-documents the PublicEndpoint/Auto CLI defaults.
+documents the PublicEndpoint/Disabled CLI defaults.
 Shared network-access and subnet-validation helpers remain reused; resource modules are unchanged.
 Its `storagePublicNetworkAccess` input applies to both new artifacts and build-log accounts,
 not the gallery or existing encryption Key Vault. No generic PaaS alias is exposed.

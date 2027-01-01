@@ -17,7 +17,7 @@ Defaults below apply to direct deployments; the Portal form can select different
 | `storageNetworkAccess` | string | `PublicEndpoint` | `PublicEndpoint`, `PrivateEndpoint`, `ServiceEndpoint` | Storage endpoint topology; only `PrivateEndpoint` creates private endpoints. |
 | `privateEndpointSubnetResourceId` | string | `''` | Existing subnet resource ID or empty | Required for private endpoints when either storage account is created. |
 | `storagePermittedIPs` | string[] | `[]` | IP addresses or CIDR ranges | Public endpoint IP allowlist for both created accounts. |
-| `storagePublicNetworkAccess` | string | `Auto` | `Auto`, `Disabled`, `EnabledWithRestrictions`, `Enabled` | Public-access mode independent of endpoint placement. |
+| `storagePublicNetworkAccess` | string | `Disabled` | `Disabled`, `EnabledWithRestrictions`, `Enabled` | Public-access mode independent of endpoint placement. |
 | `storageServiceEndpointSubnetResourceIds` | string[] | `[]` | Existing subnet resource IDs | Storage public endpoint subnet allowlist; subnets are not modified. |
 | `tags` | object | `{}` | Resource-type keyed object | Tags applied to resources created by the deployment. |
 | `deployArtifactsStorageAccount` | bool | `true` | `true`, `false` | Create the artifacts storage account and container. |
@@ -34,10 +34,9 @@ Defaults below apply to direct deployments; the Portal form can select different
 
 ### Networking and storage notes
 
-The Portal form defaults to private connectivity. Direct deployments default to public endpoint
-and `Auto`: with no rules and no private endpoint, public access is unrestricted; with rules it is
-restricted; with a private endpoint and no rules it is disabled. Choose explicit modes for your
-network policy. See [planning](plan.md#storage-networking) and the
+The Portal form defaults to private connectivity. Direct deployments default to `PublicEndpoint`
+and public access `Disabled`; this does not create a private endpoint. Select a network path for
+authorized clients. See [planning](plan.md#storage-networking) and the
 [common Portal connectivity model](../../reference/parameters.md#secure-first-portal-connectivity).
 
 Both storage accounts use `Standard_LRS` and Hot tier. The artifacts container has no public

@@ -1,6 +1,6 @@
 targetScope = 'subscription'
 
-import { publicNetworkAccessMode, resolveNetworkAccess } from '../shared/modules/orchestration/networking/functions.bicep'
+import { servicePublicNetworkAccessMode, resolveNetworkAccess } from '../shared/modules/orchestration/networking/functions.bicep'
 import { requireSubnetResourceId } from '../shared/modules/orchestration/networking/scenarios.bicep'
 import { sharedServicesNames, namingConventionConfig } from '../shared/modules/orchestration/naming/naming.bicep'
 import { resolveKeyVaultDeployment } from '../shared/modules/orchestration/keyVaults/keyVaults.bicep'
@@ -90,8 +90,8 @@ param azureKeyVaultPrivateDnsZoneResourceId string = ''
 @description('Optional. Array of permitted IP addresses or CIDR blocks allowed through the firewall of the new AVD vault. Use when managing from a trusted workstation outside the Azure network boundary.')
 param permittedIPs array = []
 
-@description('Optional. New Key Vault public access; Disabled by default. Auto infers endpoint and firewall behavior from privateEndpoint and configured rules; EnabledWithRestrictions without rules resolves to Disabled. AzureServices bypass remains.')
-param keyVaultPublicNetworkAccess publicNetworkAccessMode = 'Disabled'
+@description('Optional. New Key Vault public access; Disabled by default. EnabledWithRestrictions without rules resolves to Disabled. AzureServices bypass remains.')
+param keyVaultPublicNetworkAccess servicePublicNetworkAccessMode = 'Disabled'
 
 @description('Optional. Allowed subnet IDs for the new AVD vault. Each subnet must already have a Microsoft.KeyVault service endpoint; this deployment does not modify subnets or adopted vaults.')
 param keyVaultServiceEndpointSubnetResourceIds string[] = []
@@ -284,7 +284,7 @@ var keyVaultDeployment = resolveKeyVaultDeployment(deployKeyVault, existingSecre
 var createKeyVault = keyVaultDeployment.createKeyVault
 var createFSLogixBackupVault = deployFSLogixBackupVault && empty(existingFSLogixBackupVaultResourceId)
 var deployOperationsResourceGroup = createKeyVault || createFSLogixBackupVault
-var keyVaultNetworkAccess = resolveNetworkAccess(keyVaultPublicNetworkAccess, privateEndpoint, !empty(filter(permittedIPs, ip => !empty(trim(ip)))) || !empty(keyVaultServiceEndpointSubnetResourceIds))
+var keyVaultNetworkAccess = resolveNetworkAccess(keyVaultPublicNetworkAccess)
 var effectiveKeyVaultPublicNetworkAccess = (keyVaultPublicNetworkAccess == 'EnabledWithRestrictions' && empty(keyVaultServiceEndpointSubnetResourceIds) && empty(filter(permittedIPs, ip => !empty(trim(ip))))) || keyVaultNetworkAccess.publicNetworkAccess == 'Disabled'
   ? 'Disabled'
   : keyVaultNetworkAccess.defaultAction == 'Deny' ? 'EnabledWithRestrictions' : 'Enabled'
