@@ -7,7 +7,7 @@ Start with the symptom and check the detailed entries below.
 
 | Symptom | Start here |
 | --- | --- |
-| First-deployment RBAC propagation | [RBAC propagation delay](../../troubleshoot/deployment.md#rbac-propagation-delay) |
+| First-deployment RBAC propagation | [RBAC propagation delay](../../troubleshoot/deployment-permissions.md#rbac-propagation-delay) |
 | Run Commands stuck | [Run Commands stuck](../../troubleshoot/deployment.md#run-commands-stuck-or-blocking-redeployment) |
 | Image update blocked or autoscale left disabled | [Image updates](operate.md#image-updates) |
 | Profile/Office pairing errors | [Paired Profile and Office accounts](reference.md#paired-profile-and-office-azure-files-accounts) |

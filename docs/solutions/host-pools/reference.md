@@ -195,7 +195,7 @@ assign that role.
 
 For administrator roles, vault connectivity, and key rotation, see [Key Vault roles](../../reference/custom-roles.md#key-vault-roles).
 
-See [CMK troubleshooting](../../troubleshoot/deployment.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
+See [CMK troubleshooting](../../troubleshoot/deployment-permissions.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
 and [custom roles](../../reference/custom-roles.md).
 
 ## FSLogix antivirus exclusions

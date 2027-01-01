@@ -7,7 +7,7 @@ Use deployment errors and build logs to isolate image build failures.
 
 ## Troubleshooting
 
-- **Storage 403:** see [Storage Blob Data Access Fails with 403](../../troubleshoot/deployment.md#storage-blob-data-access-fails-with-403).
+- **Storage 403:** see [Storage Blob Data Access Fails with 403](../../troubleshoot/deployment-permissions.md#storage-blob-data-access-fails-with-403).
 - **CMK failure:** see [CMK troubleshooting](../../troubleshoot/deployment.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services).
 
 See [central troubleshooting](../../troubleshoot/README.md) for additional deployment issues.
@@ -43,7 +43,7 @@ After generating or exporting an Image Build parameter file, **remove the `timeS
 
 ### Build fails during artifact execution
 
-Check the artifact PowerShell script for errors, verify the build identity has Storage Blob Data Reader on artifact storage, and inspect the image VM's Run Command output. Test the artifact on a disposable VM before rebuilding the image. See [Storage Blob Data Access Fails with 403](../../troubleshoot/deployment.md#storage-blob-data-access-fails-with-403) for data-plane role requirements.
+Check the artifact PowerShell script for errors, verify the build identity has Storage Blob Data Reader on artifact storage, and inspect the image VM's Run Command output. Test the artifact on a disposable VM before rebuilding the image. See [Storage Blob Data Access Fails with 403](../../troubleshoot/deployment-permissions.md#storage-blob-data-access-fails-with-403) for data-plane role requirements.
 
 ### Windows Update times out or fails
 

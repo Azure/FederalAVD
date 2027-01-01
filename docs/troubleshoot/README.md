@@ -11,8 +11,8 @@ The most common errors on a first FederalAVD deployment. Each links to a full sy
 
 > **Pre-flight tip:** Run `tools/Test-AvdVmSize.ps1 -Location <your-region>` before deploying to catch VM size availability and vCPU quota issues before they fail a 20-minute deployment. See [vCPU Quota Exhaustion](../solutions/host-pools/troubleshoot.md#vcpu-quota-exhaustion).
 
-1. [Storage data-plane RBAC — 403 when uploading artifacts](deployment.md#storage-blob-data-access-fails-with-403)
-2. [Key Vault Crypto Officer missing — CMK deployment fails with Forbidden](deployment.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
+1. [Storage data-plane RBAC — 403 when uploading artifacts](deployment-permissions.md#storage-blob-data-access-fails-with-403)
+2. [Key Vault Crypto Officer missing — CMK deployment fails with Forbidden](deployment-permissions.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden)
 3. [timeStamp in parameter file causes stale versions or naming conflicts](../solutions/image-build/troubleshoot.md#timestamp-in-parameter-file-causes-stale-image-versions)
 4. [Editing `customer-examples/` instead of `customer/parameters/` — changes disappear on git pull](deployment.md#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten)
 5. [Image Management deployed before AVD Shared Services — CMK encryption fails](deployment.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services)
@@ -21,19 +21,19 @@ The most common errors on a first FederalAVD deployment. Each links to a full sy
 
 | Symptom or error text you see | Go to |
 | --- | --- |
-| Role Assignment Failure | [Troubleshoot](deployment.md#role-assignment-failure) |
+| Role Assignment Failure | [Troubleshoot](deployment-permissions.md#role-assignment-failure) |
 | Credentials Are Visible in Nested Deployment Parameters | [Troubleshoot](deployment.md#credentials-are-visible-in-nested-deployment-parameters) |
 | Existing Key Vault Is Defined More Than Once | [Troubleshoot](deployment.md#existing-key-vault-is-defined-more-than-once) |
 | Redeployment | [Troubleshoot](deployment.md#redeployment) |
 | WinError 193 | [Troubleshoot](deployment.md#winerror-193) |
 | Encryption at Host Not Enabled | [Troubleshoot](deployment.md#encryption-at-host-not-enabled) |
 | Key Vault Name Conflict After Cleanup | [Troubleshoot](deployment.md#key-vault-name-conflict-after-cleanup) |
-| RBAC Propagation Delay | [Troubleshoot](deployment.md#rbac-propagation-delay) |
-| Managed Identity Token Request Fails with HTTP 400 | [Troubleshoot](deployment.md#managed-identity-token-request-fails-with-http-400) |
-| LinkedAuthorizationFailed for DES, DCR, or DCE | [Troubleshoot](deployment.md#linkedauthorizationfailed-for-des-dcr-or-dce) |
+| RBAC Propagation Delay | [Troubleshoot](deployment-permissions.md#rbac-propagation-delay) |
+| Managed Identity Token Request Fails with HTTP 400 | [Troubleshoot](deployment-permissions.md#managed-identity-token-request-fails-with-http-400) |
+| LinkedAuthorizationFailed for DES, DCR, or DCE | [Troubleshoot](deployment-permissions.md#linkedauthorizationfailed-for-des-dcr-or-dce) |
 | Run Commands Stuck or Blocking Redeployment | [Troubleshoot](deployment.md#run-commands-stuck-or-blocking-redeployment) |
-| Storage Blob Data Access Fails with 403 | [Troubleshoot](deployment.md#storage-blob-data-access-fails-with-403) |
-| Key Vault Crypto Officer Missing — CMK Deployment Fails with Forbidden | [Troubleshoot](deployment.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden) |
+| Storage Blob Data Access Fails with 403 | [Troubleshoot](deployment-permissions.md#storage-blob-data-access-fails-with-403) |
+| Key Vault Crypto Officer Missing — CMK Deployment Fails with Forbidden | [Troubleshoot](deployment-permissions.md#key-vault-crypto-officer-missing--cmk-deployment-fails-with-forbidden) |
 | Editing customer-examples/ Instead of customer/ — Changes Missing or Overwritten | [Troubleshoot](deployment.md#editing-customer-examples-instead-of-customer--changes-missing-or-overwritten) |
 | CMK Deployment Fails — Image Management Deployed Before AVD Shared Services | [Troubleshoot](deployment.md#cmk-deployment-fails--image-management-deployed-before-avd-shared-services) |
 
