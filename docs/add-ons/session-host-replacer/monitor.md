@@ -411,4 +411,5 @@ For alert guidance, see [Alerts](alerts.md).
 - [Trace one replacement cycle](monitor.md#trace-one-replacement-cycle)
 - [Create Azure Monitor log search alert rules](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-create-log-alert-rule)
 
+For workbook implementation details, see [SHR workbook telemetry](../../contribute/shr-workbook-telemetry.md).
 **Next:** [Alerts](alerts.md).
