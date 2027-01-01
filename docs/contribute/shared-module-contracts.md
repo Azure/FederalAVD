@@ -2,7 +2,7 @@
 [For maintainers](README.md) · **Shared module contracts**
 **For maintainers.** This page explains FederalAVD internals for people changing the code.
 
-# Shared module contracts
+# Shared module implementation
 
 ## Shared module contracts
 
