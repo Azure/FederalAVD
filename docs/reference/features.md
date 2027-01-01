@@ -35,6 +35,10 @@ prerequisites, defaults, operational steps, and cloud-specific limitations.
 
 ## Security & compliance
 
+FederalAVD combines configurable identity, network, encryption, monitoring, and lifecycle
+controls in a Zero Trust design. Customers select and validate the controls and operating
+procedures appropriate to their environment.
+
 - [Customer-managed keys](../plan/security-keys.md): select encryption key management per service.
 - [DoD IL4 and IL5](../plan/compliance/dod-srg.md): review isolation and authorization considerations.
 - [Compliance mappings](../plan/compliance/README.md): review control evidence and customer responsibilities.

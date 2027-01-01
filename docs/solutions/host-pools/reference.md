@@ -59,6 +59,7 @@ If you build a custom image, select the [VDI optimization profile](../image-buil
 For recognized NVIDIA A10, AMD NVv4, and AMD V710 VM sizes, the session-host orchestration deploys
 the corresponding GPU driver extension and passes the GPU type to initialization. Verify size and
 extension availability in the target cloud and region; see [GPU acceleration](https://learn.microsoft.com/azure/virtual-desktop/configure-vm-gpu).
+For NVv4, review Microsoft's [retirement and migration guidance](https://learn.microsoft.com/azure/virtual-machines/sizes/lifecycle/retirement/nvv4-retirement).
 
 The standard host-pool template defaults `startVMOnConnect` to `true`; disable it when on-demand
 power-on is not wanted. See [Start VM on Connect](https://learn.microsoft.com/azure/virtual-desktop/start-virtual-machine-connect).
