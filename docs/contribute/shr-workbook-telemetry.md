@@ -4,6 +4,8 @@
 
 # Session Host Replacer workbook telemetry
 
+## Telemetry contracts
+
 ### SHR workbook telemetry boundary
 
 SHR retains Application Insights instrumentation but queries its primary workload workspace

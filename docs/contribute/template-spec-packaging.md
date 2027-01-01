@@ -4,6 +4,8 @@
 
 # Template Spec packaging
 
+## Publication contracts
+
 ### Generated-template size budgets
 
 Check size after changing shared modules: their content can appear in multiple
