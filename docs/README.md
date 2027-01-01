@@ -64,6 +64,6 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Naming convention](reference/naming-convention.md): review resource names and overrides.
 - [Graph permissions](reference/graph-permissions.md): configure managed identity permissions.
 
-**Next:** [Get started with FederalAVD](get-started/README.md).
-
 Changing FederalAVD? See [For maintainers](contribute/README.md).
+
+**Next:** [Get started with FederalAVD](get-started/README.md).
